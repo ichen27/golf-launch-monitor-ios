@@ -98,21 +98,11 @@ tune them so the model reproduces TrackMan's PGA Tour averages (12 clubs, each
 with launch numbers plus carry, height and landing angle), check the result
 against the LPGA averages, then re-tune on our own shot-by-shot data.
 
-## What is already in this repo
+## Starting from scratch
 
-13 Swift files from an earlier prototype. There is no Xcode project file and no
-tests, and the code has not been built in this plan's work.
-
-| File | What it does now | Plan |
-|---|---|---|
-| `Services/CameraService.swift` | 240 fps on the main lens, 1/2000 s exposure, half-second frame buffer, impact trigger from the motion sensor with sound as an alternative | Starting point for the recorder. Make sound the default trigger, shorten the exposure, add the ultra-wide lens and height calibration, save clips with metadata |
-| `Services/BallTracker.swift` | Finds the ball with Vision circle and contour detection; scales from ball diameter in a single flat view | Replace the maths with the 3D fit from phase 3 and the detection with the trained detector from phases 4 and 7 |
-| `Services/BallFlightCalculator.swift` | 2D flight with constant drag and hand-set lift; spin from a per-club lookup; roll as a percentage of carry | Replace with the phase 1 flight model and the phase 2 spin estimate |
-| `Models/`, `Views/`, `Services/DataStore.swift` | Sessions, shot history, stats and settings screens | Keep |
-
-Known problem: `ShotData` and `ClubType` are each defined twice, in `Models/`
-and again in `BallFlightCalculator.swift`, so the files will not compile
-together as one target.
+The earlier prototype (13 Swift files under `SwingScope/`) was removed on
+2026-12-12, and every phase is built new. The old files remain in git history
+at commit `f5c30c9` if anything from them is ever wanted.
 
 ## Rules for TrackMan sessions
 
