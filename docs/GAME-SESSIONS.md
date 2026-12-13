@@ -1,0 +1,54 @@
+# Range, courses and saved sessions
+
+The iPhone and Mac Catalyst apps share the same session history format. Each installation has its own local archive. The Mac uses example clips. iPhone camera capture requires permission and a compatible device.
+
+## Play and review
+
+1. Choose **Range** or **Play a Course**. A session is saved immediately, including when you exit without hitting a ball. Range includes a closest-to-pin drill. Pebble Beach opens at hole 1.
+2. Choose **Hit shot** for a preset or **Record swing** to open the camera and replay controls. On the course you can also enter launch data or select a local CSV row. **Save** returns a recorded shot to the map. A missing or unusable launch reading leaves the lie unchanged and keeps the available data in history.
+3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
+4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
+5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
+
+## What gets saved
+
+Under the app's Documents/SwingScope directory, Sessions/&lt;session UUID&gt;.json holds the stable map ID, mode, title, start and optional end time, and latest game checkpoint. Each &lt;shot UUID&gt; directory holds shot.json and swing.mov. JSON writes use atomic replacement. Timestamps are ISO 8601. Shots refer to the session by roundID and have an independent sequence number, so incomplete swings and mulligans remain identifiable.
+
+- Camera shots retain the original silent video. Example shots retain their synthetic source clip. Available calibration, frame times, tracking, launch, spin and its source, foam projection, manual references and errors stay with the same shot.
+- A preset, manual entry or CSV launch gets a labeled four-second H.264 side view rendered from the saved flight trace. This shows the ball flight only. The app retries an interrupted render when you reopen the shot. A camera failure cannot be reconstructed this way.
+- Map results include the launch used for play, conditions, club and power where supplied, flight, landing, roll, lie and scoring or target context. Flight distances and foam-to-regulation projections are simulations. Missing estimates stay unavailable. The importer keeps only the selected launch values from a CSV.
+- Storage is local, with no automatic cloud sync or pruning. Videos consume device space. Export important shots before removing the app. A failed capture or full disk can prevent a movie or record from being saved.
+
+## Add a map
+
+1. Give the map a permanent ID and a unique HTML resource name. Bundle a self-contained offline file in [project.yml](../iOS/project.yml) beside the existing examples. Run `cd iOS && xcodegen generate` and commit the project changes. Keep older IDs resolvable so their sessions can resume.
+2. Register a course in [GameMap.courses](../iOS/App/Games.swift) with its hole count and `.web(resource: "nameWithoutExtension")`. The launcher shows a chooser when multiple courses are present. To replace the practice view, keep the `range` ID and update its resource. Keep the existing two home buttons.
+3. Use [sessionBridge](../course/session.js) and [the bundled page host](../iOS/App/CourseView.swift). The host restricts navigation and accepts messages from the bundled top-level page. The renderer owns geometry, physics and scoring. Swift owns session selection, shot IDs for captures, file paths and media. A native renderer can use [Session.accept](../iOS/App/GameBridge.swift) with the same typed events. The standalone Unity scene and browser previews have no native archive.
+4. At startup, read `window.swingScopeSession`. A new session has no snapshot. On resume, restore `state`, an optional pending course `shot`, and range `marks` in yards. Render these without sending a new stroke. See [course play](../course/app.js) and [range play](../course/range/play.js).
+
+### Event contract
+
+Use `sessionBridge(window.webkit?.messageHandlers?.swingScope)`. When active, await `bridge.send(action, state, shot)` before continuing. It sends a JSON string containing those fields. Serialize requests, handle rejection visibly and keep the round open for recovery. The authoritative shapes are [GameCheckpoint, GameLaunch and GameStroke](../iOS/App/Games.swift). The message size limit is 512,000 bytes.
+
+| Action | Behavior |
+| --- | --- |
+| `record` | Send the current checkpoint without a pending stroke. The reply is null on cancellation or insufficient measurements, otherwise a shot UUID, club and five launch values. Simulate that launch and send a capture stroke with the returned UUID. |
+| `shot` | Use a fresh UUID for preset, manual and CSV shots. Send the pre-shot state and complete stroke before animation. Course state has the same UUID in pending. Range has no pending stroke. The host writes the result and links the movie. |
+| `checkpoint` | After accepting a result or changing holes, save the new position, scores and stroke count with no pending ID. |
+| `mulligan` | Send the original pre-shot checkpoint with pending cleared. The host retains the stroke and marks it as a mulligan. |
+
+The hole number is one-based (1 on the range). Scores has one entry per course hole, null until scored, or is empty on the range. The stroke number is the pre-shot count plus one. Aim and wind bearing are in radians, wind and ball speed in mph, launch angles and axis in degrees, spin in rpm. Positions are local horizontal pairs in metres. Each trace sample is [elapsed seconds, first horizontal coordinate, second horizontal coordinate, height in metres]. On the range the horizontal axes are forward and right. The range target is in yards, zero for the centerline, and the aim offset is in degrees.
+
+### Verify a map change
+
+From the repository root, rebuild the bundled maps and run the physics and bridge tests.
+
+```sh
+cd course
+npm ci
+npm run build
+npm run range
+npm test
+```
+
+Then run the [Xcode tests](../iOS/README.md#interpretation-and-tests). Verify a preset, a recorded or example shot, an incomplete reading, save and relaunch, and video playback. For a course also test a penalty, replay, mulligan and next hole. Use a physical phone to verify real camera timing and storage.

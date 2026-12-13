@@ -1,5 +1,7 @@
 # Driving range
 
+Choose **Range** in SwingScope for offline practice. **Record swing** opens the native recorder. **Hit shot** plays a preset. Both feed the [session archive](GAME-SESSIONS.md) in the app. The separate browser preview and Unity project run independently.
+
 Download [range.html](../examples/range/range.html) and open it in a current WebGL 2 browser. It runs offline with a mouse or touch. On phones, landscape leaves the most room for the shot controls.
 
 ![Range preview](../examples/range/driving-range.png)

@@ -8,17 +8,17 @@
 
 ![Seventh hole in the iPhone simulator](../examples/pebble/iphone.jpg)
 
-Tap the green flag on the SwingScope recorder to open the bundled course offline. The camera stops during play. Close the course with × to return to the recorder. The app presents the same WebGL simulator in a full-screen WebKit view. Shot data entry and CSV import remain manual.
+Choose **Play a Course** in SwingScope. The bundled WebGL map opens offline at the first hole. Use **Record swing** for the camera or an example clip. Open **…** to review shots, save and exit, or finish the round. [Session history and map integration](GAME-SESSIONS.md).
 
 In Safari, open a hosted copy of the HTML, turn the phone sideways and use the touch controls. A file opened directly in the Files preview may not execute the simulator. Use the sun button for sunset or daylight and the crosshair for a higher camera. The lighting switch changes appearance only. The mobile renderer reduces texture size and visual mesh density. Physics still samples the full elevation grid. Scores are local to the browser or app and do not sync between them.
 
 ## Play
 
-The first visit starts at the downhill seventh. Use the hole number to start a round from 1 or jump to any of the 18 holes. The heading shows the blue scorecard yardage along the hole. The pin label shows straight-line horizontal distance from the current lie. The elevation difference is in feet.
+The standalone browser version starts at the downhill seventh. Use the hole number to start a round from 1 or jump to any of the 18 holes. The heading shows the blue scorecard yardage along the hole. The pin label shows straight-line horizontal distance from the current lie. The elevation difference is in feet.
 
 1. Tap the course or map to aim, then adjust by half a degree with the arrow keys. A map click changes direction and displays the distance to that point. It leaves club and power under your control. V toggles the elevated view. Click the wind indicator to change weather.
 2. Select a club and power and press Space. For an actual launch reading use **Shot data** instead. A positive launch direction starts right of aim. A positive spin axis curves right. Club presets reduce speed in rough and sand. Entered launch speed already reflects the strike.
-3. Check carry, total displacement, apex and launch data. Press R for replay, select Mulligan to discard the shot or press Space to accept. Water and off-map landings cost an extra stroke and a rehit. A missed green at five over ends the hole. Scores and accepted lies resume when browser storage is available. Refreshing before accepting discards the last shot. Wind resets on reload.
+3. Check carry, total displacement, apex and launch data. Press R for replay, select Mulligan to exclude the shot from the score while retaining it in app history or press Space to accept. Water and off-map landings cost an extra stroke and a rehit. A missed green at five over ends the hole. Scores and accepted lies resume when browser storage is available. Refreshing before accepting discards the last shot. Wind resets on reload.
 4. Auto-putting awards one stroke under 10 ft, two through 65 ft and three beyond on the target green. A resting ball inside 54 mm counts as holed. This uses the distances in [Trackman’s fixed putting description](https://support.trackmangolf.com/hc/en-us/articles/36934481228059-Virtual-Golf-Auto-Putting-In-TPS). There is no physical putting input.
 
 ## Replay a launch
