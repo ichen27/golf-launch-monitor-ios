@@ -81,7 +81,11 @@ extension Session {
   func initialGameData(_ item: RoundRecord) throws -> String {
     guard let checkpoint = item.checkpoint else { return "null" }
     struct Mark: Encodable {
-      let x, z, miss, carry, target: Double
+      let club: String
+      let hole: Int
+      let end: [Double]
+      let miss, carry: Double
+      let target: Double?
       let hit: Bool?
     }
     struct Resume: Encodable {
@@ -89,17 +93,19 @@ extension Session {
       let shot: GameStroke?
       let marks: [Mark]
     }
-    let marks =
-      item.mode != .course
-      ? currentShots.reversed().compactMap { shot -> Mark? in
-        guard let game = shot.game, let target = game.target, game.first.count == 2 else {
-          return nil
-        }
-        return Mark(
-          x: game.first[1] / 0.9144, z: game.first[0] / 0.9144, miss: game.remaining / 0.9144,
-          carry: game.carry / 0.9144, target: target, hit: game.onGreen)
-      } : []
-    let pending = currentShots.first(where: { $0.id == checkpoint.pending })?.game
+    // Keep the original game coordinates. Pin games score the first bounce.
+    // The pending stroke is drawn by playback until accepted or discarded.
+    let history = shots(in: item.id)
+    let marks = history.reversed().compactMap { shot -> Mark? in
+      guard let game = shot.game, game.mulligan != true, shot.id != checkpoint.pending,
+        game.first.count == 2, game.end.count == 2
+      else { return nil }
+      return Mark(
+        club: game.club, hole: game.hole, end: item.mode == .closest ? game.first : game.end,
+        miss: game.remaining / 0.9144, carry: game.carry / 0.9144, target: game.target,
+        hit: game.onGreen)
+    }
+    let pending = history.first(where: { $0.id == checkpoint.pending })?.game
     if checkpoint.pending != nil && pending == nil { throw Issue("Saved shot missing.") }
     return String(
       decoding: try JSONEncoder().encode(Resume(state: checkpoint, shot: pending, marks: marks)),

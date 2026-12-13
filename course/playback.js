@@ -35,6 +35,7 @@ export function courseCamera(t, hang) {
 export function rangeCamera(t, {hang, carry, peak}) {
   const f = Math.min(1, Math.max(0, t / Math.max(hang, 0.001)));
   return {
+    side: smoothstep(f, .015, .66) * Math.min(24, carry * .23),
     advance: Math.max(0, f - 0.14) * carry * 0.94,
     lift: Math.sin(Math.PI * f) * peak * 0.66 + f * Math.min(14 * 0.9144, carry / 3),
     focus: smoothstep(f, 0, 0.14),

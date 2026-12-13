@@ -87,6 +87,40 @@ final class GameTests: XCTestCase {
     XCTAssertNil(SavedPlay(shot))
   }
 
+  @MainActor func testMapMarksUseClubAndScoredPositionOnResume() throws {
+    let state = Session()
+    for map in [GameMap.range, .closest, GameMap.courses[0]] {
+      var room = RoundRecord(map)
+      var shot = Shot(calibration: .initial, capture: FlightMovie.format, reference: Reference())
+      shot.roundID = room.id
+      let pin: Double? = map.mode == .closest ? 150 : map.mode == .range ? 0 : nil
+      shot.game = GameStroke(
+        id: shot.id, source: .capture, hole: 1, stroke: 1, club: "SW 56°",
+        launch: GameLaunch(speed: 60, loft: 32, direction: 1, spin: 4800, axis: 4), aim: 0,
+        wind: 0, bearing: 0, start: [0, 0], first: [33, 8], end: [40, 9], lie: "fairway",
+        land: "fairway", penalty: false, putts: nil, picked: false, remaining: 8, carry: 34,
+        total: 41, peak: 7, hang: 2, time: 3, trace: [], target: pin)
+      room.checkpoint = GameCheckpoint(
+        number: 1, strokes: 1, scores: [], pos: [0, 0], aim: 0, wind: 0, bearing: 0,
+        pending: nil, target: pin)
+      func marks() throws -> [[String: Any]] {
+        let data = Data(try state.initialGameData(room).utf8)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return try XCTUnwrap(json?["marks"] as? [[String: Any]])
+      }
+      state.saved = [shot]
+      let previous = try marks()
+      XCTAssertEqual(previous.count, 1)
+      XCTAssertEqual(previous.first?["club"] as? String, "SW 56°")
+      XCTAssertEqual(previous.first?["end"] as? [Double], map.mode == .closest ? [33, 8] : [40, 9])
+      room.checkpoint?.pending = shot.id
+      XCTAssertTrue(try marks().isEmpty)
+      room.checkpoint?.pending = nil
+      state.saved[0].game?.mulligan = true
+      XCTAssertTrue(try marks().isEmpty)
+    }
+  }
+
   func testLargeBucketOfBalls() throws {
     let bucket = GameCheckpoint(
       number: 1, strokes: 150, scores: [], pos: [0, 0],

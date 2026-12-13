@@ -198,3 +198,69 @@ test("range camera rises and travels during flight with stable landing offsets",
     assert.ok(at(1).lift <= shot.carry / 3 + 1e-6);
   }
 });
+
+import { clubKey, plotFlight, plotMarks, practicePoint } from "./shotMap.js";
+
+test("club keys distinguish the whole bag and preserve untagged shots", () => {
+  const clubs = ["Driver", "SW", "GW", "LW", "PW"];
+  for (const n of [3,4,5,7,9]) clubs.push(n + " wood");
+  for (let n=2; n<=9; n++) clubs.push(n + " iron");
+  for (let n=2; n<=7; n++) clubs.push(n + " hybrid");
+  for (let n=44; n<=64; n+=2) {
+    const type = n<=48 ? "PW" : n<=52 ? "GW" : n<=56 ? "SW" : "LW";
+    clubs.push(type + " " + n + "°");
+  }
+  for (const key of ["label", "color"]) {
+    const values = new Set(clubs.map(club => clubKey(club)[key]));
+    assert.equal(values.size, clubs.length);
+    assert.ok(!values.has(clubKey("Recorded swing")[key]));
+  }
+  assert.equal(clubKey("SW 56°").label, "56°");
+  assert.equal(clubKey("7 iron").label, "7i");
+});
+
+test("range dots show rest, pin dots show first impact, both use the captured club", () => {
+  const swing = {club:"SW 56°", speed:82, loft:27, direction:3, spin:6700, axis:5};
+  for (const target of [null, pin]) {
+    const {shot, mark} = rangeStroke("club", target, 0, preset, swing, 0);
+    assert.equal(mark.club, swing.club);
+    assert.notDeepEqual(shot.first, shot.end);
+    assert.deepEqual(mark.end, target ? shot.first : shot.end);
+    const [x,y] = practicePoint(mark.end);
+    assert.ok(x > 100 && y < 340);
+  }
+});
+
+test("overhead route follows the interpolated head, including seeks and roll", () => {
+  const {shot} = rangeStroke("curve", null, 3, preset, null, 0);
+  const lines = [], dots = [], arrows = [];
+  const g = {
+    canvas: {width:200, height:360},
+    beginPath(){}, save(){}, restore(){}, stroke(){}, fill(){}, closePath(){},
+    lineTo(x,y){ lines.push([x,y]); }, arc(x,y){ dots.push([x,y]); },
+    translate(x,y){ arrows.push([x,y]); }, rotate(){}, moveTo(){},
+  };
+  for (const t of [shot.time, .016, shot.hang, 0]) {
+    const sample = playback(shot,t);
+    lines.length = dots.length = 0;
+    plotFlight(g, shot, sample, practicePoint, 3);
+    const tip = practicePoint(sample.frame.slice(1,3));
+    assert.deepEqual(lines.at(-1), tip);
+    assert.deepEqual(dots.at(-1), tip);
+    assert.equal(lines.length, sample.index + 2);
+    assert.equal(dots.length, t >= shot.hang ? 3 : 2);
+  }
+  plotMarks(g, Array.from({length:150}, () => ({end:[400, 10], club:"Driver"})), practicePoint, 3);
+  assert.equal(arrows.length, 150);
+  assert.ok(arrows.every(([x,y]) => x > 100 && y > 0 && y < 6));
+});
+
+test("side view opens in flight and holds through contact without moving the tee", () => {
+  for (const carry of [5, 40, 280]) {
+    const side = t => rangeCamera(t, {hang: 2, carry, peak: 10}).side;
+    assert.equal(side(0),0);
+    assert.ok(side(1)>0 && side(1)<side(2));
+    assert.ok(side(2)<=24 && side(2)<=carry/4);
+    assert.equal(side(2),side(3));
+  }
+});

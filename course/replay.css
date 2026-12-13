@@ -16,3 +16,24 @@
 #replayBar input { min-width:30px; flex:1; height:36px; accent-color:#bef77b; margin:0; }
 #replayBar output { min-width:52px; text-align:center; }
 @media (max-width:620px) { #replayBar { width:85%; } }
+
+#clubKey:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:safe center;
+  gap:10px;
+  overflow-x:auto;
+  scrollbar-width:none;
+  font-weight:650;
+  color:white;
+  font-variant-numeric:tabular-nums;
+}
+#clubKey span { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+#clubKey span::before {
+  content:"";
+  width:.8em;
+  height:.8em;
+  background:var(--club);
+  border-radius:50%;
+  box-shadow:0 0 0 1px #071b23;
+}

@@ -1,3 +1,4 @@
+import { legend, plotFlight, plotMarks } from "./shotMap.js";
 import { mountReplay } from "./replay.js";
 import { courseCamera, playback, swingInput } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
@@ -81,6 +82,11 @@ const map = $("map"),
   g = map.getContext("2d"),
   overlay = $("overlay"),
   o = overlay.getContext("2d");
+const baseMap = document.createElement("canvas");
+baseMap.width = map.width;
+baseMap.height = map.height;
+let mapPoint;
+let marks = window.swingScopeSession?.marks ?? [];
 const flat = { height: () => 0, surface: () => "fairway" };
 function inputs() {
   let [, speed, loft, spin] = bag[+$("club").value],
@@ -163,7 +169,7 @@ function saveRound() {
   try {
     localStorage.setItem(
       "swingscope.pebble.1",
-      JSON.stringify({ scores, number, pos, strokes }),
+      JSON.stringify({ scores, number, pos, strokes, marks }),
     );
   } catch {
     /* Private browsing may disable storage. */
@@ -208,6 +214,10 @@ function resume() {
       r.pos.every(Number.isFinite) &&
       !["out", "water"].includes(c.surface(r.pos))
     ) {
+      if (Array.isArray(r.marks)) {
+        marks = r.marks.filter(m => Number.isInteger(m?.hole) && typeof m.club === "string"
+          && Array.isArray(m.end) && m.end.length === 2 && m.end.every(Number.isFinite));
+      }
       scores = r.scores;
       number = r.number;
       path = c.paths[number - 1];
@@ -348,17 +358,20 @@ function paintMap() {
     let aimPoint = move(pos, aim, aimDist);
     line([pos, aimPoint], "#fcfcfa", 3);
     dot(aimPoint, "white", 7);
-  } else if (!playing)
-    line(
-      result.trace.map((p) => p.slice(1, 3)),
-      "#ffb949",
-      6,
-    );
+  }
   dot(target, "white", 14);
   dot(target, "#ff512b", 10);
-  dot(result && !playing ? result.end : pos, "#153333", 15);
-  dot(result && !playing ? result.end : pos, "white", 11);
+  dot(pos, "#153333", 15);
+  dot(pos, "white", 11);
+  const previous = marks.filter(m => m.hole === number);
+  plotMarks(g, previous, point, 17);
+  legend($("clubKey"), previous, result?.club);
   g.restore();
+  if (result) {
+    mapPoint = point;
+    baseMap.getContext("2d").drawImage(map, 0, 0);
+    if (!playing) plotFlight(g, result, playback(result, result.time), point, 17);
+  }
   $("maptext").textContent = result
     ? "HOLE " + number
     : yd(aimDist) + " YD · TAP TO AIM";
@@ -395,9 +408,10 @@ async function play(data, source="preset", captureID, capturedClub) {
   if (data) {
     shotData = data;
     result = simulate(c, pos, aim, data);
+    const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
+    result.club = club;
     if (bridge.active) {
       const id = captureID || crypto.randomUUID();
-      const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
       const state = checkpoint(id);
       const shot = strokeRecord(id, source, club, state, data, result, score());
       shot.evening = evening;
@@ -476,6 +490,7 @@ function finish() {
   $("result").hidden = false;
 }
 function advance() {
+  marks.push({hole: number, club: result.club, end: result.end});
   const { putts, count, done } = score();
   if (done) {
     scores[number - 1] = count + (putts ?? 0);
@@ -535,6 +550,7 @@ function scorecard() {
     return;
   }
   $("new").onclick = () => {
+    marks = [];
     scores.fill(null);
     $("modal").close();
     hole(1);
@@ -758,11 +774,10 @@ function draw(clock, savedTime) {
     o.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
   o.clearRect(0, 0, w, h);
-  let idx = 0, follow;
+  let sample, follow;
   if (result) {
-    const sample = playback(result, savedTime ?? (clock - startTime) / 1000);
+    sample = playback(result, savedTime ?? (clock - startTime) / 1000);
     frame = sample.frame;
-    idx = sample.index;
     follow = courseCamera(frame[0], result.hang);
     if (!archived && sample.done && playing) finish();
   }
@@ -772,38 +787,12 @@ function draw(clock, savedTime) {
     target,
     teeLine: strokes === 0 ? defaultAim : null,
     high,
-    frame, follow,
+    frame, follow, sample, flight: result,
     clock: clock / 1000,
   });
   if (result && playing) {
-    o.lineJoin = "round";
-    o.beginPath();
-    let visible = false;
-    for (let i = 0; i <= idx + 1; i++) {
-      const [, x, z, y] = i > idx ? frame : result.trace[i],
-        p = scene.project([x, z], y);
-      if (!p[2]) {
-        visible = false;
-        continue;
-      }
-      if (visible) o.lineTo(...p.slice(0, 2));
-      else o.moveTo(...p.slice(0, 2));
-      visible = true;
-    }
-    o.strokeStyle = "#6c2b1588";
-    o.lineWidth = 6;
-    o.stroke();
-    o.strokeStyle = "#ff7534";
-    o.lineWidth = 3;
-    o.stroke();
-    const [, x, z, y] = frame;
-    const point = scene.project([x, z], y);
-    if (point[2]) {
-      o.beginPath();
-      o.arc(point[0], point[1], 4.5, 0, Math.PI * 2);
-      o.fillStyle = "white";
-      o.fill();
-    }
+    g.drawImage(baseMap, 0, 0);
+    plotFlight(g, result, sample, mapPoint, 17);
     label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), archived ? 30 : h - 55);
   } else if (!result) {
     const [x, y, ok] = scene.project(target, c.height(target) + 2.65);

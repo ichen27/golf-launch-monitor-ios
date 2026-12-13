@@ -1,3 +1,6 @@
+import { createTracer } from "../tracer.js";
+import { legend, plotFlight, plotMarks, practicePoint } from "../shotMap.js";
+import { height } from "./terrain.js";
 import { mountReplay } from "../replay.js";
 import { sessionBridge } from "../session.js";
 import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
@@ -168,15 +171,20 @@ const shadow = object(
   -0.05,
 );
 shadow.rotation.x = -Math.PI / 2;
+shadow.material.transparent = true;
 const line = new T.Line(
   new T.BufferGeometry(),
   new T.LineBasicMaterial({ color: "#fffeca" }),
 );
 scene.add(line);
-const trail = document.createElement("canvas");
-trail.id = "trail";
-$("view").append(trail);
-const pen = trail.getContext("2d");
+const toWorld = ([, forward, right, y]) => point(right / yard, y / yard, forward / yard);
+const tracer = createTracer(scene, ball, camera, toWorld);
+const marks = $("marks").getContext("2d");
+const route = $("route").getContext("2d");
+const mapPoint = p => practicePoint(p).map(v => v * 3);
+function clearMap(g) {
+  g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+}
 const distance = document.createElement("output");
 distance.id = "flightDistance";
 distance.hidden = true;
@@ -201,8 +209,10 @@ function tee() {
   camera.updateMatrixWorld();
   ball.position.copy(point(0, 0.135, 0));
   ball.scale.setScalar(1);
-  shadow.visible = true;
-  pen.clearRect(0, 0, trail.width, trail.height);
+  tracer(null);
+  shadow.position.set(-.06, .009, .05);
+  shadow.scale.setScalar(1);
+  shadow.material.opacity = 1;
   distance.hidden = true;
   line.geometry.dispose();
   line.geometry = new T.BufferGeometry().setFromPoints([
@@ -225,35 +235,9 @@ function chart(current) {
   if (range)
     $("overlay").innerHTML =
       '<circle cx="100" cy="340" r="3.2" fill="white" stroke="#15332b" stroke-width="1"/>';
-  $("marks").innerHTML =
-    history
-      .slice(-100)
-      .map(
-        (p, i, a) =>
-          '<circle cx="' +
-          (100 + p.x) +
-          '" cy="' +
-          (340 - p.z) +
-          '" r="' +
-          (i === a.length - 1 ? 3.4 : 2.2) +
-          '" fill="' +
-          (range
-            ? i === a.length - 1
-              ? "#ff9c5d"
-              : "#fff"
-            : p.hit
-              ? "#d7ff8d"
-              : "#ff9572") +
-          '" stroke="#122" stroke-width="1"/>',
-      )
-      .join("") +
-    (current
-      ? '<circle cx="' +
-        (100 + current.x) +
-        '" cy="' +
-        (340 + current.z) +
-        '" r="3" fill="white"/>'
-      : "");
+  clearMap(marks);
+  plotMarks(marks, history, mapPoint, 12);
+  legend($("clubKey"), history, current);
   $("count").textContent = history.length;
   $("score").textContent = history.length
     ? Math.round((100 * history.filter((p) => p.hit).length) / history.length) +
@@ -287,6 +271,7 @@ function update() {
 }
 function select(p) {
   pin = p;
+  clearMap(route);
   aim = 0;
   $("yd").textContent = p.yd;
   document.body.style.setProperty("--pin", p.color);
@@ -338,7 +323,9 @@ $("right").onclick = () => {
   update();
 };
 $("reset").onclick = () => {
+  stored = stored.filter(p => (p.target === 0) !== range);
   history = [];
+  clearMap(route);
   update();
 };
 function lock(state) {
@@ -382,11 +369,10 @@ function showFlight(flight, finish) {
   const origin = camera.position.clone();
   const direction = camera.getWorldDirection(new T.Vector3());
   const look = origin.clone().addScaledVector(direction, 32);
-  const toWorld = ([, forward, right, height]) => point(right / yard, height / yard, forward / yard);
-  const points = flight.trace.map(toWorld);
+  clearMap(route);
+  chart(flight.club);
   const landing = point(flight.first[1] / yard, 0.021335 / yard, flight.first[0] / yard);
   line.visible = false;
-  shadow.visible = false;
   distance.hidden = false;
   function render(seconds) {
     const sample = playback(flight, seconds);
@@ -395,6 +381,9 @@ function showFlight(flight, finish) {
     const t = sample.frame[0];
     const view = rangeCamera(t, flight);
     camera.position.copy(origin).add(world(view.advance / yard, view.lift / yard));
+    // A small lateral sweep reveals the arc even on a perfectly straight shot.
+    camera.position.x += Math.cos(angle()) * view.side / yard;
+    camera.position.z += Math.sin(angle()) * view.side / yard;
     // Carry the landing camera along the roll without jumping back to the tee.
     if (t > flight.hang) {
       camera.position.x += pos.x - landing.x;
@@ -402,36 +391,15 @@ function showFlight(flight, finish) {
     }
     const target = pos.clone().lerp(landing, view.lead);
     frameBall(camera, look.clone().lerp(target, view.focus), pos);
-    ball.scale.setScalar(Math.max(1, pos.distanceTo(camera.position) * 0.035));
-    chart(pos);
+    tracer(flight, sample);
+    const ground = range ? height(pos.x, -pos.z) : 0;
+    const gap = Math.max(0, pos.y - ground);
+    shadow.position.set(pos.x, ground + .035, pos.z);
+    shadow.scale.setScalar(1 + Math.min(4, gap * .3));
+    shadow.material.opacity = .64 / (1 + gap * .075);
+    clearMap(route);
+    plotFlight(route, flight, sample, mapPoint, 12);
     draw();
-    const w = trail.width, h = trail.height;
-    pen.clearRect(0, 0, w, h);
-    pen.beginPath();
-    let visible = false;
-    function tracePoint(v) {
-      const q = v.clone().project(camera);
-      if (q.z < -1 || q.z > 1) { visible = false; return; }
-      const x = (1 + q.x) * w / 2, y = (1 - q.y) * h / 2;
-      if (visible) pen.lineTo(x,y); else pen.moveTo(x,y);
-      visible = true;
-      return [x,y];
-    }
-    for (let i = 0; i <= sample.index; i++) tracePoint(points[i]);
-    const tip = tracePoint(pos);
-    pen.lineJoin = "round";
-    pen.lineWidth = 5 * w / trail.clientWidth;
-    pen.strokeStyle = "#53240088";
-    pen.stroke();
-    pen.lineWidth *= 0.55;
-    pen.strokeStyle = "#ff843d";
-    pen.stroke();
-    if (tip) {
-      pen.beginPath();
-      pen.arc(...tip, 4 * w / trail.clientWidth, 0, Math.PI * 2);
-      pen.fillStyle = "white";
-      pen.fill();
-    }
     distance.textContent = Math.hypot(pos.x, pos.z).toFixed(1) + " yd";
     return sample.done;
   }
@@ -450,7 +418,9 @@ function finishSwing(event) {
   const previous = closest ? pinScore(history, pin.yd).best : null;
   if (closest) mark.target = pin.yd;
   history.push(mark);
-  if (bridge.active) stored.push({...mark,target:event.shot.target});
+  clearMap(route);
+  plotFlight(route, flight, playback(flight, flight.time), mapPoint, 12, false);
+  stored.push({...mark, target: flight.target});
   chart();
   setTimeout(() => {
     lock(false);
@@ -489,8 +459,6 @@ function finishSwing(event) {
 function resize() {
   const w = $("view").clientWidth,
     h = $("view").clientHeight;
-  trail.width = w * Math.min(2, devicePixelRatio);
-  trail.height = h * Math.min(2, devicePixelRatio);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
@@ -530,7 +498,7 @@ if (bridge.active) {
   $("reset").hidden = true;
 }
 const session = window.swingScopeSession;
-const stored = session?.marks ?? [];
+let stored = session?.marks ?? [];
 const closest = archived ? archived.target > 0 : bridge.active && window.swingScopeMode === "closest-to-pin";
 if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {

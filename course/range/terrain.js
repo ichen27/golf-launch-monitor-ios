@@ -36,7 +36,7 @@ const hills = [
   [-41, 338, 48, 21, 9],
 ];
 
-function height(x, z) {
+export function height(x, z) {
   const t = Math.max(
     0,
     Math.min(1, (Math.abs(x) - 4 - 0.142 * Math.max(0, z)) / 15),
