@@ -64,6 +64,7 @@ final class FlightTests: XCTestCase {
     let practice = try await Analyzer.analyze(
       Assets.file("Practice/Replay.mov"), calibration: Assets.replay("Practice/"))
     XCTAssertNil(practice.launch)
+    XCTAssertEqual(practice.spin?.source, .unavailable)
     if Assets.hasDetector {
       let result = try XCTUnwrap(drive.launch, "Tracked \(drive.track.count)")
       XCTAssertEqual(result.mph, 116.14, accuracy: 3.0)
@@ -112,5 +113,110 @@ final class FlightTests: XCTestCase {
     XCTAssertTrue(r.valid)
     r.speed = "invalid"
     XCTAssertFalse(r.valid)
+  }
+}
+
+extension FlightTests {
+  func testSpinReplays() async throws {
+    for (prefix, source, rpm, axis, speed) in [
+      ("Marked/", SpinReading.Source.optical, 3708.6, -24.22, 153.65),
+      ("Foam/", .unavailable, 0, 0, 70.88),
+      ("FoamDots/", .optical, 3770.7, 2.79, 70.88),
+      ("", .estimated, 0, 0, 81.19),
+    ] {
+      let c = try Assets.replay(prefix)
+      let a = try await Analyzer.analyze(Assets.file(prefix + "Replay.mov"), calibration: c)
+      let reading = try XCTUnwrap(a.spin)
+      XCTAssertEqual(
+        a.regulationProjection != nil,
+        c.foam != nil && Assets.hasDetector && FoamModel.current != nil)
+      print("Spin replay", prefix, a.track.count, String(describing: a.launch), reading)
+      if Assets.hasDetector {
+        let launch = try XCTUnwrap(a.launch)
+        XCTAssertEqual(launch.mph, speed, accuracy: 3)
+      }
+      if Assets.hasDetector && SpinModels.current != nil {
+        XCTAssertEqual(reading.source, source, prefix)
+        if source == .optical {
+          XCTAssertEqual(reading.rpm ?? -1, rpm, accuracy: 300)
+          XCTAssertEqual(reading.axisDegrees ?? -100, axis, accuracy: 5)
+        }
+      } else {
+        XCTAssertEqual(reading.source, .unavailable)
+      }
+    }
+  }
+
+  func testSpinRouting() throws {
+    let launch = Launch(
+      mph: 100, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)
+    let same = SpinVote(rpm: 3000, axis: 4, score: 0.92)
+    let conflict = SpinVote(rpm: 8200, axis: 4, score: 0.65)
+    let models = SpinModels.current
+    XCTAssertNil(AutomaticSpin.optical([nil, same, same]))
+    XCTAssertNil(AutomaticSpin.optical([same, same, conflict]))
+    XCTAssertNil(AutomaticSpin.optical([same]))
+    XCTAssertEqual(
+      AutomaticSpin.resolve(launch: nil, foam: nil, windows: [same, same], models: models).source,
+      .unavailable)
+    XCTAssertEqual(
+      AutomaticSpin.resolve(
+        launch: launch, foam: PracticeBall(), windows: [same, same], models: models
+      ).source, .optical)
+    XCTAssertEqual(
+      AutomaticSpin.resolve(launch: launch, foam: PracticeBall(), windows: [], models: models)
+        .source, .unavailable)
+    if let models {
+      let value = try XCTUnwrap(models.estimate(launch))
+      XCTAssertEqual(value.rpm ?? 0, 3845.55, accuracy: 0.1)
+      XCTAssertEqual(value.axisDegrees ?? 0, 8.70, accuracy: 0.01)
+      XCTAssertNil(
+        models.estimate(
+          Launch(mph: 190, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)))
+    }
+  }
+}
+
+extension FlightTests {
+  func testFoamFlightParityAndStorage() throws {
+    let sample = try Assets.replay("Foam/")
+    let ball = try XCTUnwrap(sample.foam)
+    XCTAssertEqual(ball.grams, 9)
+    XCTAssertEqual(sample.ballRadius, 0.0213, accuracy: 1e-8)
+    var heavier = ball
+    heavier.grams = 13
+    XCTAssertGreaterThan(
+      heavier.travelTime(speed: 30, dt: 0.03), ball.travelTime(speed: 30, dt: 0.03))
+    var bad = sample
+    bad.foam?.grams = 0
+    XCTAssertThrowsError(try bad.solve())
+    if let model = FoamModel.current {
+      let shot = Launch(
+        mph: 70.94, elevation: 15.32, direction: -6.24, impactSeconds: 0, medianPixelError: 0)
+      let p = try XCTUnwrap(model.project(ball, launch: shot, spin: nil))
+      XCTAssertEqual(p.launch.mph, 78.777, accuracy: 0.01)
+      XCTAssertEqual(p.carryYards, 86.863, accuracy: 0.01)
+      XCTAssertEqual(p.sideYards, -10.448, accuracy: 0.01)
+      XCTAssertEqual(p.peakFeet, 23.019, accuracy: 0.01)
+      XCTAssertEqual(p.points.last?.z, 0)
+      XCTAssertFalse(p.usedOpticalSpin)
+      let data = try JSONEncoder().encode(p)
+      let decoded = try JSONDecoder().decode(RegulationProjection.self, from: data)
+      XCTAssertEqual(decoded.points, p.points)
+      let optical = SpinReading(source: .optical, rpm: 3800, axisDegrees: 6, reason: "Test")
+      let dotted = try XCTUnwrap(
+        model.project(
+          ball,
+          launch: Launch(
+            mph: 71.406, elevation: 15.168, direction: -6.497, impactSeconds: 0, medianPixelError: 0
+          ), spin: optical))
+      XCTAssertTrue(dotted.usedOpticalSpin)
+      XCTAssertEqual(dotted.carryYards, 93.652, accuracy: 0.02)
+      XCTAssertNil(
+        model.project(
+          ball,
+          launch: Launch(
+            mph: 1, elevation: 12, direction: 0, impactSeconds: 0, medianPixelError: 0), spin: nil))
+    }
   }
 }

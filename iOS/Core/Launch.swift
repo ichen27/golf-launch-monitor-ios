@@ -26,12 +26,13 @@ enum Estimator {
       var out = [Double]()
       for p in points {
         let dt = p.time - originTime + q.w / 240
-        let travel = dt / (1 + 0.0025 * speed * dt)
+        let travel =
+          setup.foam?.travelTime(speed: speed, dt: dt) ?? (dt / (1 + 0.0025 * speed * dt))
         let xyz = pose.center + velocity * travel - pose.up * (4.903325 * dt * dt)
         let uv = setup.project(xyz)
         out += [
           uv.x - p.pixel.x, uv.y - p.pixel.y,
-          0.55 * (2 * radius * setup.focal / xyz.z - p.diameter),
+          0.55 * (2 * setup.ballRadius * setup.focal / xyz.z - p.diameter),
         ]
       }
       return out

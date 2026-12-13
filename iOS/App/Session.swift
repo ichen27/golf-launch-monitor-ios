@@ -19,7 +19,49 @@ final class Session: ObservableObject {
     case iron = "Outdoor iron"
     case drive = "Indoor drive"
     case practice = "Practice swing"
-    var prefix: String { self == .iron ? "" : self == .drive ? "Drive/" : "Practice/" }
+    case marked = "Dotted drive"
+    case foam = "Foam iron"
+    case foamDots = "Dotted foam"
+    var prefix: String {
+      switch self {
+      case .iron: return ""
+      case .drive: return "Drive/"
+      case .practice: return "Practice/"
+      case .marked: return "Marked/"
+      case .foam: return "Foam/"
+      case .foamDots: return "FoamDots/"
+      }
+    }
+    var isFoam: Bool { self == .foam || self == .foamDots }
+    var fullHD: Bool { isFoam || self == .marked }
+  }
+  private static let profileKey = "SwingScope.practiceBall"
+  private var liveProfile: PracticeBall? {
+    guard let data = UserDefaults.standard.data(forKey: Self.profileKey),
+      let profile = try? JSONDecoder().decode(PracticeBall.self, from: data), profile.isValid
+    else { return nil }
+    return profile
+  }
+
+  func selectBall(_ foam: PracticeBall?) {
+    guard phase == .setup, foam?.isValid != false else { return }
+    if demo {
+      if example.isFoam != (foam != nil) {
+        example = foam == nil ? .iron : .foam
+        loadReplay()
+      }
+      return
+    }
+    if let foam {
+      UserDefaults.standard.set(try? JSONEncoder().encode(foam), forKey: Self.profileKey)
+    } else {
+      UserDefaults.standard.removeObject(forKey: Self.profileKey)
+    }
+    if calibration.foam != foam {
+      calibration.foam = foam
+      hasBall = false
+      reference.ballType = ""
+    }
   }
   @Published var hasBall = false
   @Published var movement = false
@@ -44,7 +86,8 @@ final class Session: ObservableObject {
       preview = UIImage(contentsOfFile: Assets.file(example.prefix + "Preview.jpg").path)?.cgImage
       hasBall = true
       format = CaptureInfo(
-        fps: 240, width: 960, height: 540, exposure: 0, iso: 0, camera: example.rawValue, demo: true
+        fps: 240, width: example.fullHD ? 1920 : 960, height: example.fullHD ? 1080 : 540,
+        exposure: example.fullHD ? 0.0002 : 0, iso: 0, camera: example.rawValue, demo: true
       )
     } catch { notice = error.localizedDescription }
   }
@@ -79,6 +122,7 @@ final class Session: ObservableObject {
         self.demo = false
         self.phase = .setup
         self.calibration = .initial
+        self.calibration.foam = self.liveProfile
         self.preview = nil
         self.hasBall = false
         self.format = nil
@@ -133,7 +177,8 @@ final class Session: ObservableObject {
       if demo {
         shot.reference = Reference()
         shot.reference.environment = example == .iron ? "Outdoor" : "Indoor"
-        shot.reference.club = example == .iron ? "Iron" : "Driver"
+        shot.reference.club = example == .iron || example.isFoam ? "Iron" : "Driver"
+        shot.reference.ballType = calibration.ballName
         shot.reference.outcome = example == .practice ? "Practice" : "Strike"
       }
       shot.error = "Recording incomplete"
@@ -177,6 +222,8 @@ final class Session: ObservableObject {
         var analysis = try await Analyzer.analyze(item.movie, calibration: item.calibration)
         if moved {
           analysis.launch = nil
+          analysis.regulationProjection = nil
+          analysis.spin = .none("Camera moved during the shot.")
           analysis.status = "Phone moved · capture only"
         }
         shot.analysis = analysis

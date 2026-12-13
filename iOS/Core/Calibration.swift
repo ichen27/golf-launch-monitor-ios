@@ -25,6 +25,10 @@ struct Calibration: Codable {
   var readout: Double
   var ball: Pixel
   var target: Pixel
+  // Missing on legacy shots and regulation profiles.
+  var foam: PracticeBall?
+  var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }
+  var ballName: String { foam == nil ? "Regulation" : "Foam" }
   static let initial = Calibration(
     up: V3(0, 0, 0), focal: 0, height: 0.9, tee: 0, k1: 0, readout: 0, ball: Pixel(450, 400),
     target: Pixel(660, 300))
@@ -45,6 +49,8 @@ struct Calibration: Codable {
     guard abs(simd_length(up) - 1) < 0.01, up.y > 0.7, focal > 100, focal < 4000 else {
       throw Issue("Hold the phone level in landscape with the top edge on the left.")
     }
+    guard foam?.isValid != false else { throw Issue("Check foam weight and diameter.") }
+    let radius = ballRadius
     guard height > tee + radius + 0.01, height <= 2, tee >= 0, tee < 0.09 else {
       throw Issue("Check lens and tee height.")
     }

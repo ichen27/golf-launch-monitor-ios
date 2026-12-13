@@ -13,6 +13,7 @@ struct RecorderView: View {
   @StateObject var state = Session()
   @State var library = false
   @State var height = false
+  @State var ballSheet = false
   @State var help = false
   @Environment(\.scenePhase) var scene
   var body: some View {
@@ -34,7 +35,7 @@ struct RecorderView: View {
             } label: {
               Label(state.example.rawValue, systemImage: "chevron.down.circle")
             }
-            .disabled(state.busy)
+            .disabled(state.busy).accessibilityIdentifier("examples")
           }
           #if !targetEnvironment(macCatalyst)
             Button {
@@ -70,6 +71,7 @@ struct RecorderView: View {
     }
     .sheet(item: $state.selected) { s in ShotEditor(state: state, shot: s) }
     .sheet(isPresented: $library) { History(state: state) }
+    .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
     .sheet(isPresented: $height) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }
     .alert(
@@ -99,7 +101,20 @@ struct RecorderView: View {
       state.phase == .recording
       ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
     VStack(alignment: .leading, spacing: 7) {
-      Text(title).font(.system(size: 24, weight: .semibold, design: .rounded))
+      HStack {
+        Text(title).font(.system(size: 23, weight: .semibold, design: .rounded))
+        Spacer(minLength: 4)
+        Button {
+          ballSheet = true
+        } label: {
+          HStack(spacing: 4) {
+            Image(systemName: "circle.dotted")
+            Text(state.calibration.ballName)
+            if !locked { Image(systemName: "chevron.down").font(.caption2) }
+          }.padding(.horizontal, 9).padding(.vertical, 8).background(panel, in: Capsule())
+        }.disabled(locked).foregroundStyle(accent).font(.caption.bold()).accessibilityIdentifier(
+          "ballProfile")
+      }.lineLimit(1).minimumScaleFactor(0.7)
       ScrollView {
         VStack(alignment: .leading, spacing: 9) {
           Text(
@@ -109,6 +124,10 @@ struct RecorderView: View {
                 : "Record one swing. Capture stops after 8 seconds.")
               : "Drag the ring to the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
+          if let foam = state.calibration.foam {
+            Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
+              accent)
+          }
           Button {
             height = true
           } label: {

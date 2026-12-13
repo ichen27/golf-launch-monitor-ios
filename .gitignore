@@ -17,3 +17,7 @@ xcuserdata/
 iOS/Fixtures/BallNet.bin
 iOS/Fixtures/LaunchWeights.json
 iOS/DerivedData/
+
+# On-device experimental model exports
+iOS/Fixtures/SpinModels.json
+iOS/Fixtures/FoamModel.json

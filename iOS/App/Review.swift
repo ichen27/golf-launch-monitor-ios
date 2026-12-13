@@ -49,7 +49,12 @@ struct Help: View {
             "Lock, record, swing once and stay still. The recorder stops after 8 seconds. Bright lighting helps. Shots are stored on the phone with no microphone recording. Add the matching TrackMan values and player code to each shot."
           )
           Text(
-            "Replay uses a simulated iron shot. Live results use estimated camera geometry and unmeasured row timing. Validate them against a reference device."
+            "Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
+          )
+        }
+        Section("4   Ball and spin") {
+          Text(
+            "Tap Regulation or Foam next to Align shot before locking. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
           )
         }
       }.navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline).toolbar {
@@ -74,12 +79,15 @@ struct History: View {
               Text(
                 s.capture.demo
                   ? "Synthetic replay · " + s.capture.camera
-                  : "\(s.reference.player)  \(s.reference.club) · \(s.reference.environment)"
+                  : "\(s.calibration.ballName) · \(s.reference.player)  \(s.reference.club) · \(s.reference.environment)"
               ).bold()
               Text(s.date.formatted()).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(s.analysis?.launch.map { String(format: "%.1f mph", $0.mph) } ?? s.status).font(
+            Text(
+              s.analysis?.regulationProjection.map { String(format: "~%.0f yd", $0.carryYards) }
+                ?? s.analysis?.launch.map { String(format: "%.1f mph", $0.mph) } ?? s.status
+            ).font(
               .subheadline
             ).foregroundStyle(accent)
             Image(systemName: "chevron.right").foregroundStyle(.secondary)
@@ -103,17 +111,33 @@ struct ShotEditor: View {
   @State var replay = false
   @State var share = false
   @State var inspect = false
+  @State var flight = false
   @Environment(\.dismiss) var dismiss
   var body: some View {
     NavigationStack {
       Form {
-        Section(shot.capture.demo ? "Simulated footage · " + shot.status : shot.status) {
+        if let projected = shot.analysis?.regulationProjection {
+          Section("Foam at Home · Simulated regulation ball") {
+            ProjectionCard(projection: projected) { flight = true }
+            Text(
+              "Estimated from a foam strike. Rebound varies by ball and can change carry by tens of yards."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+          }
+        }
+        Section(
+          (shot.capture.demo ? "Simulated · " : "") + shot.calibration.ballName + " · "
+            + shot.status
+        ) {
           if let result = shot.analysis?.launch {
             HStack {
               metric("Ball speed", String(format: "%.1f mph", result.mph))
               metric("Launch", String(format: "%.1f°", result.elevation))
               metric("Direction", String(format: "%+.1f°", result.direction))
             }
+          }
+          if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
+            SpinSummary(reading: spin)
           }
           if let a = shot.analysis {
             let gaps = zip(a.times, a.times.dropFirst()).filter {
@@ -138,6 +162,15 @@ struct ShotEditor: View {
               } catch { self.error = error.localizedDescription }
             }
           }.buttonStyle(.bordered).tint(accent)
+        }
+        if let foam = shot.calibration.foam {
+          Section("Foam practice") {
+            Text(foam.summary)
+            if shot.analysis?.regulationProjection == nil {
+              Text("Projection unavailable. Check the model, launch and camera alignment.").font(
+                .footnote)
+            }
+          }
         }
         if !shot.capture.demo {
           Section("Shot details") {
@@ -182,6 +215,9 @@ struct ShotEditor: View {
             urls: [shot.metadata, shot.movie].filter {
               FileManager.default.fileExists(atPath: $0.path)
             })
+        }
+        .sheet(isPresented: $flight) {
+          if let p = shot.analysis?.regulationProjection { FlightView(projection: p) }
         }
         .sheet(isPresented: $inspect) {
           if let a = shot.analysis { Inspection(shot: shot, analysis: a) }
@@ -299,5 +335,104 @@ struct Inspection: View {
           }
         }
       }
+  }
+}
+
+struct BallSettings: View {
+  @ObservedObject var state: Session
+  @State private var useFoam: Bool
+  @State private var profile: PracticeBall
+  @Environment(\.dismiss) var dismiss
+
+  init(state: Session) {
+    self.state = state
+    _useFoam = State(initialValue: state.calibration.foam != nil)
+    _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
+  }
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          Picker("Ball", selection: $useFoam) {
+            Text("Regulation").tag(false)
+            Text("Foam").tag(true)
+          }.pickerStyle(.segmented)
+          if useFoam {
+            if state.demo {
+              Text("Foam at Home · 9 g EVA · 42.6 mm").font(.headline)
+              Text(
+                "The replay matches this fixed ball. In camera mode, set the material, weight and diameter of your own ball."
+              )
+            } else {
+              Picker("Material", selection: $profile.material) {
+                ForEach(PracticeBall.Material.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
+              }.onChange(of: profile.material) { _, material in profile.grams = material.typicalMass
+              }
+              Stepper(
+                String(format: "Mass   %.1f g", profile.grams), value: $profile.grams, in: 3...14,
+                step: 0.5)
+              Slider(value: $profile.grams, in: 3...14, step: 0.5).accessibilityLabel("Ball mass")
+              Stepper(
+                String(format: "Diameter   %.1f mm", profile.diameterMM),
+                value: $profile.diameterMM, in: 40...45, step: 0.1)
+              Text(
+                "Use the listed weight or weigh one ball. Material selects a starting weight. Diameter sets the scale."
+              ).font(.footnote)
+            }
+          } else {
+            Text("Regulation · 45.93 g · 42.67 mm")
+          }
+        }
+        Section(useFoam ? "Foam at Home" : "Automatic spin") {
+          Text(
+            useFoam
+              ? "Hit a white foam ball to simulate a regulation shot. Try dark dots for optical spin. A separate model estimates regulation flight even when foam spin is unavailable."
+              : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
+          )
+          if useFoam {
+            Text(
+              "This model learned from virtual swings. Foam rebound varies, so treat distances as approximate."
+            ).font(.footnote)
+          }
+        }
+      }
+      .navigationTitle(state.demo ? "Replay ball" : "Practice ball").navigationBarTitleDisplayMode(
+        .inline
+      )
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Apply") {
+            state.selectBall(useFoam ? profile : nil)
+            dismiss()
+          }.accessibilityIdentifier("applyProfile")
+        }
+      }
+    }
+  }
+}
+
+struct SpinSummary: View {
+  let reading: SpinReading
+  var body: some View {
+    let color =
+      reading.source == .optical ? accent : reading.source == .estimated ? Color.orange : quiet
+    VStack(alignment: .leading, spacing: 5) {
+      HStack {
+        Label(
+          reading.source == .optical
+            ? "Optical spin" : reading.source == .estimated ? "Estimated spin" : "Spin unavailable",
+          systemImage: reading.source == .optical
+            ? "scope" : reading.source == .estimated ? "function" : "minus.circle"
+        )
+        .font(.subheadline.bold()).foregroundStyle(color)
+        Spacer()
+        if let rpm = reading.rpm, let axis = reading.axisDegrees {
+          Text(String(format: "%.0f rpm", rpm)).fontWeight(.semibold)
+          Text(String(format: "Axis %+.1f°", axis)).fontWeight(.semibold)
+        }
+      }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
+      Text(reading.reason).font(.caption).foregroundStyle(.secondary)
+    }
   }
 }

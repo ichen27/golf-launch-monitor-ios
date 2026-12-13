@@ -4,7 +4,11 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 [Inspect clubhead speed and spin](examples/motion/index.html) · [Read the simulation results and reproduce training](docs/MOTION.md)
 
-Download the self-contained impact report and open it locally to step through actual rendered frames. ClubNet and SpinNet run in the Python experiment. The iPhone app still shows launch measurements only.
+Download the self-contained impact report and open it locally to step through actual rendered frames. The app checks for visible rotation and labels spin as optical, estimated or unavailable. Clubhead speed remains a Python experiment.
+
+[Foam at Home](docs/FOAM.md) simulates a regulation shot from a tracked foam strike. The app keeps the original foam reading and a separate projected flight. The transfer model has only seen simulated pairs. Real carry error is unknown.
+
+![Simulated regulation flight from a synthetic foam strike](examples/ios/foam-flight.png)
 
 [Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
 

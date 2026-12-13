@@ -148,6 +148,8 @@ struct Analysis: Codable {
   var track: [Detection]
   var launch: Launch?
   var status: String
+  var spin: SpinReading?
+  var regulationProjection: RegulationProjection?
 }
 
 enum Analyzer {
@@ -168,6 +170,8 @@ enum Analyzer {
     let detector = try Detector()
     var tracker = Tracker(rest: calibration.ball)
     var times = [Double]()
+    var patches = [Double: BallPatch]()
+    let models = SpinModels.current
     while let sample = output.copyNextSampleBuffer() {
       let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
       guard time.isFinite, let buffer = CMSampleBufferGetImageBuffer(sample) else {
@@ -179,6 +183,17 @@ enum Analyzer {
           try detector.detections(buffer, at: time, readout: calibration.readout)
         }
         tracker.observe(detections, at: time)
+        if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
+          patches[latest.time] == nil,
+          detections.contains(where: { $0.time == latest.time && $0.pixel == latest.pixel }),
+          let patch = BallPatch(buffer, latest)
+        {
+          patches[latest.time] = patch
+          if patches.count > 40 {
+            let keep = Set((tracker.path.prefix(16) + tracker.best.prefix(16)).map { $0.time })
+            patches = patches.filter { keep.contains($0.key) }
+          }
+        }
       }
     }
     guard reader.status == .completed, times.count >= 5 else {
@@ -189,6 +204,20 @@ enum Analyzer {
       !useNetwork
       ? "Collection only · no model"
       : result == nil ? "No reliable flight" : "Experimental estimate"
-    return Analysis(times: times, track: tracker.best, launch: result, status: reason)
+    var votes = [SpinVote?]()
+    if let result, let models {
+      votes = RotationFit.votes(
+        tracker.best.compactMap { patches[$0.time] }, launch: result, setup: calibration,
+        ranker: models.optical)
+    }
+    let spin = AutomaticSpin.resolve(
+      launch: result, foam: calibration.foam, windows: votes, models: models)
+    var projection: RegulationProjection?
+    if let foam = calibration.foam, let result {
+      projection = FoamModel.current?.project(foam, launch: result, spin: spin)
+    }
+    return Analysis(
+      times: times, track: tracker.best, launch: result, status: reason, spin: spin,
+      regulationProjection: projection)
   }
 }

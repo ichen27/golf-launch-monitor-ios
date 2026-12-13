@@ -1,0 +1,45 @@
+# Foam at Home
+
+What would a regulation ball have done under the same club delivery? SwingScope tracks the foam ball on camera and uses a separate model to estimate that counterfactual. The projection is experimental. Two balls of the same size and weight can rebound differently enough to imply different swings from the same observed launch.
+
+[Try a replay](../iOS/README.md) · [Inspect the results](../examples/motion/foam.json) · [View the flight screen](../examples/ios/foam-flight.png)
+
+## What the camera sees
+
+The plain and dotted foam replays share a synthetic iron delivery, seed 860003. The renderer positions the club, ground and 42.6 mm ball in 3D, changes the club and ball velocities at impact, then samples the ball under gravity and quadratic drag. A 1080p virtual camera records 240 fps with a short exposure, rolling readout, lens distortion, blur and noise. The replay supplies camera setup and ball profile. The detector and rotation solver work from decoded frames. These two clips exercise the video pipeline on one swing. They cannot establish camera accuracy.
+
+In live mode, enter the actual mass (3–14 g) and diameter (40–45 mm). The defaults are 9 g EVA and 42.6 mm. Soft sponge, EVA, polyurethane and compressed foam have starting masses of 4, 9, 9 and 13 g. The short-flight fit uses the radius for scale and a constant drag coefficient of 0.35 with the selected area and mass. The camera still needs alignment, lens height and a level hitting surface.
+
+## How the conversion learns
+
+1. Sample a 3D club delivery including face angle, path, loft, attack, speed and head mass. Resolve two centered collisions from that same delivery with a normal impulse and friction-limited tangential impulse. One uses a 45.93 g regulation ball. The other varies foam grade, mass, diameter, compliance and restitution. The four foam rebound coefficients center on 0.28, 0.42, 0.47 and 0.56 in the order above. These are scenario assumptions. The renderer does not model deformation of individual cells or measure the material properties of any product.
+2. Train a small neural network on 36,000 such pairs. Inputs are foam launch speed, elevation and direction, ball profile and optional optical spin. Half the examples mask spin at random. Simulated observation noise has standard deviations of 1.5 mph, 0.75° elevation, 0.65° direction, 150 rpm and 3° tilt. Training uses launch quantities. It does not render 36,000 videos or use club labels as inputs.
+3. Predict the change in speed and angles plus regulation spin and tilt. Integrate the resulting regulation trajectory through still air with gravity, drag, lift and spin decay. Carry ends at first landing. A no-read or launch outside the training limits can suppress the projection. Projected spin remains an estimate even if the foam rotation is visible.
+
+## Synthetic validation
+
+Four evaluations reuse the same 4,000 unseen deliveries. The optical condition supplies noisy simulated rotation. It does not measure the likelihood of obtaining optical spin on a phone. Errors include returned projections only.
+
+| Foam input | Returned | Mean absolute carry error | 90th percentile absolute error |
+| --- | ---: | ---: | ---: |
+| Plain | 4,000 | 9.92 yd | 22.96 yd |
+| With spin | 3,987 | 8.75 yd | 19.55 yd |
+| Plain, rebound increased by 0.15 | 3,983 | 20.35 yd | 41.85 yd |
+| With spin, rebound increased by 0.15 | 3,970 | 17.50 yd | 35.50 yd |
+
+On the plain set the model reduced mean absolute speed error from 7.68 mph (copying foam speed) to 4.37 mph. Under the rebound shift, copying foam speed did better at 6.87 mph versus 8.99 mph. That reversal matters for an unknown ball. The TrackMan calibration informs regulation flight only. It cannot establish foam rebound.
+
+Before using distances for club selection, measure foam rebound across speeds and record alternating shots with verified club delivery, ball model and player IDs. Prefer a repeatable swing rig or independent club tracking to match deliveries. Hold out entire ball models and players, include misses and compare with a simple speed baseline. Report error, direction and no-read rates by ball and environment.
+
+## Reproduce
+
+Follow the [vision setup](MOTION.md) and use the repository root. Install FFmpeg with libx264 for replay generation. Use a fresh folder for rendered clips.
+
+```sh
+mkdir -p private/practice
+python -m vision.foam private/practice/FoamModel.json private/practice/report.json
+python -m vision.ios_practice private/practice
+python -m unittest discover -s tests -p test_foam.py -v
+```
+
+The command uses the default flight coefficients. For calibrated flight add `--flight private/model.json` to the first Python command. The published report used a private regulation fit. See the [app setup](../iOS/README.md) for inference and validation. The source checkout includes the synthetic clips and omits private models.
