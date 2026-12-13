@@ -642,11 +642,22 @@ function edit(weather = false) {
     } else play(data, $("record")?.value ? "csv" : "manual");
   };
 }
-$("help").onclick = () =>
+$("help").onclick = () => {
+  const instructions = automatic
+    ? window.swingScopeDemo
+      ? "This example plays a recorded synthetic swing. Choose Next example to repeat it."
+      : "Wait for Ready, then swing. Keep the phone fixed. Use Camera setup in the round menu to realign the ball and ground arrow."
+    : "Select a club and power, then choose Hit shot or press Space. Use Shot data for manual entry, V for an aerial view and R to replay.";
   show(
     "How to play",
-    '<p>Tap the hole number for the scorecard or to switch holes. Tap the map or course to set direction. Select a club and adjust power separately. Aim distance is a reference, not an automatic carry.</p><p>Use ← → for half-degree adjustments, Space to hit or continue, V for aerial view and R to replay. Pick <b>Shot data</b> to enter a launch reading manually.</p><p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p><p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. In the app, align the ball and ground arrow before play. Wait for Ready, then swing. Preview controls allow manual input. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p><p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>',
+    `<p>${instructions}</p>
+    <p>Tap the map or course to aim. The arrows adjust aim by half a degree. Tap the hole number for the scorecard or to switch holes.</p>
+    <p>The tracer follows the simulated ball. The view moves after first contact. Accept the shot to continue or take a mulligan.</p>
+    <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p>
+    <p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
+    <p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>`,
   );
+};
 $("holes").onclick = scorecard;
 $("breeze").onclick = () => edit(true);
 $("launch").onclick = () => edit();

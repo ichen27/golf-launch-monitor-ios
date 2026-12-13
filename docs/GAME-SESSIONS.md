@@ -5,10 +5,18 @@ The iPhone and Mac Catalyst apps share the same session history format. Each ins
 ## Play and review
 
 1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Choose **Hit shot** for a preset or **Record swing** to open the camera and replay controls. On the course you can also enter launch data or select a local CSV row. **Save** returns a recorded shot to the map. A missing or unusable launch reading leaves the lie unchanged and keeps the available data in history.
+2. Follow [camera setup](../iOS/README.md#play-a-swing). Lock once, then wait for Ready and swing. The game plays automatically from the analyzed clip. The Mac and simulator offer a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
+
+## Automatic capture and playback
+
+The phone checks for a stationary ball near the aligned marker and at least 250 ms of stable brightness. Three consecutive darker frames flag a possible departure. The encoder keeps about two seconds of compressed frames in memory and ends the clip 220 ms after the trigger. A short setup may produce a shorter clip. BallNet and the calibrated fit still have to recover a moving track. Spin may be optical or estimated. A no-read keeps the available clip and leaves the lie and score unchanged. Attempts that never trigger do not create a clip.
+
+The map accepts the saved speed, elevation, direction, spin and axis. For foam it uses the projected regulation launch. Launch and spin errors affect the entire simulated flight. A single rear camera cannot independently verify the landing from an indoor net. The game interpolates the timestamped physics trace at normal speed. The tracer ends at the current ball position. The camera starts moving only after first contact and transitions over 0.65 seconds. Shots that stop immediately have no roll to follow. Range markers show first impact. Total distance includes bounce and roll.
+
+When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
 
 ## What gets saved
 

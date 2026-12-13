@@ -41,15 +41,15 @@ struct Help: View {
             "Set the lens and tee heights relative to a level mat. Center the white ring on the resting ball. Drag the green arrow to a ground point on the target line. The ± number shows the largest heading change from a two-pixel endpoint shift along either image axis."
           )
           Text(
-            "Above 2° you can still record, but the estimate is withheld. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
+            "Above 2°, move the arrow farther along the target line before starting a game. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
           )
         }
         Section("3   Capture") {
           Text(
-            "Lock, record, swing once and stay still. The recorder stops after 8 seconds. Bright lighting helps. Shots are stored on the phone with no microphone recording. Add the matching TrackMan values and player code to each shot."
+            "Choose Lock & start. Wait for Ready, then swing. Keep the phone fixed. A tracked swing plays automatically. Replace the ball on the mark for the next shot. In course play, accept the result or take a mulligan first."
           )
           Text(
-            "Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
+            "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
           )
         }
         Section("4   Ball and spin") {

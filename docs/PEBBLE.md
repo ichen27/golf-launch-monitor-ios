@@ -8,7 +8,7 @@
 
 ![Seventh hole in the iPhone simulator](../examples/pebble/iphone.jpg)
 
-Choose **Play a Course** in SwingScope. The bundled WebGL map opens offline at the first hole. Use **Record swing** for the camera or an example clip. Open **…** to review shots, save and exit, or finish the round. [Session history and map integration](GAME-SESSIONS.md).
+Choose **Play a Course** in SwingScope. The bundled WebGL map opens offline at the first hole. Align the camera and wait for Ready before swinging, or use **Play example swing** on Mac. Choose **Preview controls** to use presets. Open **…** to review shots, save and exit, or finish the round. [Session history and map integration](GAME-SESSIONS.md).
 
 In Safari, open a hosted copy of the HTML, turn the phone sideways and use the touch controls. A file opened directly in the Files preview may not execute the simulator. Use the sun button for sunset or daylight and the crosshair for a higher camera. The lighting switch changes appearance only. The mobile renderer reduces texture size and visual mesh density. Physics still samples the full elevation grid. Scores are local to the browser or app and do not sync between them.
 
