@@ -237,7 +237,7 @@ extension Session {
   }
   func open(_ item: RoundRecord) {
     guard item.ended == nil, item.map != nil, !busy else { return }
-    reference = Reference()
+    reference = Reference(club: ClubBag.current())
     round = item
   }
   func persist(_ item: RoundRecord) throws {

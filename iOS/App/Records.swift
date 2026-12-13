@@ -77,3 +77,36 @@ enum Store {
     }.sorted { $0.date > $1.date }
   }
 }
+
+/// Labels describe the club in hand. The camera still measures launch.
+enum ClubBag {
+  struct Group {
+    let title: String
+    let clubs: [String]
+  }
+  static let groups = [
+    Group(title: "Wedges", clubs: ["PW", "GW", "SW", "LW"]),
+    Group(
+      title: "Wedge loft",
+      clubs: stride(from: 44, through: 64, by: 2).map { loft in
+        let type = loft <= 48 ? "PW" : loft <= 52 ? "GW" : loft <= 56 ? "SW" : "LW"
+        return "\(type) \(loft)°"
+      }),
+    Group(title: "Irons", clubs: (2...9).map { "\($0) iron" }),
+    Group(title: "Hybrids", clubs: (2...7).map { "\($0) hybrid" }),
+    Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "7 wood", "9 wood"]),
+  ]
+  static let key = "SwingScope.liveClub"
+  static func valid(_ name: String) -> Bool {
+    name.isEmpty || groups.contains { $0.clubs.contains(name) }
+  }
+  static func current(
+    defaults: UserDefaults = .standard,
+    preset: URL = URL.applicationSupportDirectory.appendingPathComponent("DefaultClub.txt")
+  ) -> String {
+    let name =
+      defaults.string(forKey: key) ?? (try? String(contentsOf: preset, encoding: .utf8))?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return valid(name) ? name : ""
+  }
+}

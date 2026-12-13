@@ -170,3 +170,33 @@ final class GameTests: XCTestCase {
     XCTAssertEqual(tracks.count, 1)
   }
 }
+
+extension GameTests {
+  func testLiveClubSelectionAndImpactLock() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    let file = URL.temporaryDirectory.appendingPathComponent(name)
+    defer {
+      defaults.removePersistentDomain(forName: name)
+      try? FileManager.default.removeItem(at: file)
+    }
+    try "SW 56°\n".write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertEqual(ClubBag.current(defaults: defaults, preset: file), "SW 56°")
+    let session = Session()
+    session.demo = false
+    session.selectClub("SW 56°", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "SW 56°")
+    session.phase = .ready
+    session.updateTrigger(.armed)
+    session.selectClub("6 iron", defaults: defaults)
+    XCTAssertEqual(ClubBag.current(defaults: defaults, preset: file), "6 iron")
+    session.updateTrigger(.impact)
+    session.selectClub("Driver", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "6 iron")
+    session.updateTrigger(.waiting)
+    session.selectClub("invalid", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "6 iron")
+    session.selectClub("", defaults: defaults)
+    XCTAssertEqual(ClubBag.current(defaults: defaults, preset: file), "")
+  }
+}

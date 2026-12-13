@@ -205,6 +205,11 @@ struct CourseView: View {
         if state.showDetection {
           LivePlacementView(state: state).ignoresSafeArea().transition(.opacity)
         }
+        if state.locatingBall || state.readyToSwing {
+          ClubMenu(state: state)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 78)
+        }
         if state.readyToSwing {
           Button {
             state.inspectCamera.toggle()
