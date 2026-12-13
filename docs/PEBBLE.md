@@ -1,6 +1,8 @@
 # Pebble Beach in SwingScope
 
-[Download the standalone simulator](../examples/pebble/index.html) using the raw file download button. Open the saved HTML in a recent Chrome with hardware acceleration and WebGL 2. All terrain, code and artwork are embedded. No account, server or game installation is required.
+The [Unity edition](../Unity/README.md) includes all 18 holes, Closest to Pin and Range in one player. The instructions below cover the browser and Swift editions.
+
+[Download the standalone browser simulator](../examples/pebble/index.html) using the raw file download button. Open the saved HTML in a recent Chrome with hardware acceleration and WebGL 2. All terrain, code and artwork are embedded. No account, server or game installation is required.
 
 ![View from the seventh tee](../examples/pebble/preview.jpg)
 

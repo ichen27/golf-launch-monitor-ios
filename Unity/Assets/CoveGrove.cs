@@ -74,7 +74,7 @@ namespace SwingScope
                         j == 0 ? 3 : (y < .65f ? 1 : 2));
                 }
             }
-            var mesh = new Mesh { name = "Cypress grove", subMeshCount = faces.Length };
+            var mesh = new Mesh { name = "Cypress grove", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = faces.Length };
             mesh.SetVertices(vertices);
             for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
             mesh.RecalculateNormals();

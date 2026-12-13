@@ -12,32 +12,108 @@ namespace SwingScope
         // Opt-in checks run in the shipped Mac player with the actual shaders and assets.
         IEnumerator Start()
         {
-            if (!Environment.GetCommandLineArgs().Contains("-rangeSmoke")) yield break;
+            if (!Environment.GetCommandLineArgs().Contains("-rangeSmoke"))
+                yield break;
             Application.runInBackground = true;
             var folder = Path.Combine(Application.temporaryCachePath, "RangeChecks");
             Directory.CreateDirectory(folder);
             Debug.Log($"Range checks at {folder}");
             yield return new WaitForSeconds(.5f);
+            yield return Capture(folder, "pebble");
+            bool courseOK = CheckCourse();
+            var wedge = Preset(10, 100);
+            Debug.Log($"Seventh: {wedge.carry/PebbleCourse.Yard:F2} yd, {wedge.lie}");
+            courseOK &= wedge.lie == "green" && (wedge.end - Hole.Pin).magnitude < 3;
+            StartCoroutine(WatchShot(wedge));
+            yield return new WaitForSeconds(1f);
+            yield return Capture(folder, "coast-flight");
+            while (flying)
+                yield return null;
+            yield return Capture(folder, "green");
+            Accept();
+            courseOK &= round.number == 7 && round.scores[6] > 0;
+            yield return Capture(folder, "eighth");
+            panel = Panel.Scores;
+            yield return Capture(folder, "scorecard");
+            StartHole(6);
+            pending = Preset(0, 100);
+            courseOK &= pending.Penalty;
+            Accept();
+            courseOK &= round.strokes == 2 && round.pos == Hole.Tee;
+            StartHole(0);
+            yield return Capture(folder, "first");
+            round.scores = new int[18];
+            int strokes = 0;
+            while (round.scores.Any(score => score == 0) && strokes++ < 200)
+            {
+                pending = Preset(club, power);
+                Accept();
+                if (panel == Panel.Scores)
+                    break;
+                if (round.strokes == 0)
+                    yield return null;
+            }
+            courseOK &= round.scores.All(score => score > 0) && panel == Panel.Scores;
+            Debug.Log($"Round simulation: {string.Join(",",round.scores)}. Shots {strokes}. Checks {courseOK}");
+            Switch(Mode.Range);
             yield return Capture(folder, "tee");
             aim = -1;
             StartCoroutine(Play());
             yield return new WaitForSeconds(1.3f);
             yield return Capture(folder, "flight");
-            while (flying) yield return null;
+            while (flying)
+                yield return null;
             yield return Capture(folder, "landing");
-            bool passed = attempts == 1 && Mathf.Abs(totalCarry - 159.9f) < .1f
-                && Mathf.Abs(marks[0].x + 2.8f) < .1f;
+            bool passed =
+                attempts == 1 && Mathf.Abs(totalCarry - 159.9f) < .1f && Mathf.Abs(marks[0].x + 2.8f) < .1f;
             Debug.Log($"Range check: {result}");
-            SetMode(false);
+            Switch(Mode.Pins);
             Select(model.pins.First(p => p.yd == 175));
             yield return Capture(folder, "pin");
             yield return Play();
             passed &= hits == 1 && attempts == 1 && marks.Count == 1;
             Debug.Log($"Pin check: {result}");
-            SetMode(true);
+            yield return Capture(folder, "pin-result");
+            passed &= courseOK && Best(175) > 1 && Best(175) < 1.6f && !ScorePin(target.radius + 1);
+            float before = Best(175);
+            passed &= !ScorePin(before / 3 + .25f) && Best(175) == before;
+            foreach (var flag in model.pins)
+            {
+                Select(flag);
+                passed &= model.shots.Any(s => Mathf.Abs(s.carry - flag.yd) <= flag.radius);
+            }
+            Switch(Mode.Range);
             passed &= attempts == 0 && marks.Count == 0 && Shot.club == "7 iron";
             Debug.Log(passed ? "Range checks passed" : "Range checks failed");
             Application.Quit(passed ? 0 : 1);
+        }
+
+        bool CheckCourse()
+        {
+            float maxError = 0;
+            bool ok = coast.holes.Length == 18 && coast.clubs.Length == 13;
+            string header = "ball_speed_mph,launch_angle_deg,launch_direction_deg,spin_rate_rpm,spin_axis_" +
+                            "deg,reduced_accuracy";
+            var samples =
+                LaunchReadings.Parse(header + "\n78,31,0,9100,0,[]\n74,30,0,9100,0,flagged\n,30,0,9100,0,");
+            ok &= samples.Count == 1 && samples[0][0] == "78";
+            ok &= GolfFlight.Putts(.02f) == 0 && GolfFlight.Putts(1) == 1 && GolfFlight.Putts(10) == 2 &&
+                  GolfFlight.Putts(22) == 3;
+            foreach (var hole in coast.holes)
+            {
+                ok &= coast.Surface(hole.Tee) == "tee" && coast.Surface(hole.Pin) == "green";
+                for (int i = 0; i < coast.clubs.Length; i++)
+                {
+                    var c = coast.clubs[i];
+                    var shot = GolfFlight.Launch(coast, hole.Tee, hole.Direction, c.speed, c.loft, c.spin,
+                                                 Vector2.zero);
+                    float error = Mathf.Abs(shot.carry - hole.carries[i]);
+                    maxError = Mathf.Max(error, maxError);
+                    ok &= error < .1f && float.IsFinite(shot.total);
+                }
+            }
+            Debug.Log($"234 tee shots, maximum carry error {maxError:F4} m. Checks {ok}");
+            return ok;
         }
 
         IEnumerator Capture(string folder, string name)
