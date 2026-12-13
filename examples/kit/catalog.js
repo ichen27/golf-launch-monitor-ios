@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "92d0216fe4c8",
+    "revision": "98925e95bcf7",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "3f49329b7778",
+    "revision": "a212b5a995f1",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "5343fd8b1620",
+    "revision": "714e5377e3cc",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "34f5c65d82b9",
+    "revision": "52e8df1029d4",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {

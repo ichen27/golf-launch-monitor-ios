@@ -216,7 +216,9 @@ Shader "SwingScope/TourLinks"
                 marker+=sun.direction.xz*.061;
                 marker.x=abs(marker.x)-(mapped?(course?1.78:1.6):1.94);
                 marker.y-=.12;
-                col*=1-.67*exp(-dot(marker,marker)*92);
+                // Pin practice rotates the mat with every aim change. Its markers
+                // use their own real-time shadows instead of a fixed contact patch.
+                if (_Layout != 2) col*=1-.67*exp(-dot(marker,marker)*92);
                 float2 lean=-3.55*sun.direction.xz/max(.1,sun.direction.y);
                 float t=saturate(dot(delta,lean)/dot(lean,lean));
                 float post=length(delta-t*lean);
