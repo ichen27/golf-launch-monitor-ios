@@ -8,7 +8,11 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 ![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
 
-**[Open the driving range](examples/range/range.html)** · [Practice controls](docs/RANGE.md) · [Unity player, editable project and iOS export](Unity/README.md)
+**[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
+
+![Pebble Beach seventh hole in Unity](examples/pebble/unity/pebble.png)
+
+**[Open the driving range](examples/range/range.html)** · [Practice controls](docs/RANGE.md)
 
 ![Driving range with transverse yardage lines and a yellow centerline](examples/range/driving-range.png)
 

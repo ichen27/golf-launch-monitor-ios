@@ -13,7 +13,7 @@ namespace SwingScope
     {
         const string ScenePath = "Assets/CypressCove.unity";
 
-        [MenuItem("SwingScope/Prepare driving range")]
+        [MenuItem("SwingScope/Prepare golf scene")]
         public static void Prepare()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -34,7 +34,7 @@ namespace SwingScope
             QualitySettings.renderPipeline = urp;
             PlayerSettings.iOS.targetOSVersionString = "17.0";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            PlayerSettings.productName = "SwingScope Range";
+            PlayerSettings.productName = "SwingScope Golf";
             PlayerSettings.companyName = "SwingScope";
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 780;
@@ -44,7 +44,7 @@ namespace SwingScope
                 "com.ichen27.swingscope.range.mac");
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,
                 "com.ichen27.swingscope.range");
-            foreach (string key in new[] { "Chart", "Field", "Lanes", "Range" })
+            foreach (string key in new[] { "Chart", "Field", "Lanes", "Range", "PebbleTurf", "PebbleMaps" })
             {
                 var asset = (TextureImporter)AssetImporter.GetAtPath("Assets/Resources/" + key + ".png");
                 asset.npotScale = TextureImporterNPOTScale.None;
@@ -72,10 +72,10 @@ namespace SwingScope
             AssetDatabase.SaveAssets();
         }
 
-        [MenuItem("SwingScope/Build range for Mac")]
-        public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/SwingScope Range.app");
+        [MenuItem("SwingScope/Build golf for Mac")]
+        public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/SwingScope Golf.app");
 
-        [MenuItem("SwingScope/Export range to Xcode")]
+        [MenuItem("SwingScope/Export golf to Xcode")]
         public static void Export() => Build(BuildTarget.iOS, "Builds/iOS");
 
         static void Build(BuildTarget target, string path)
