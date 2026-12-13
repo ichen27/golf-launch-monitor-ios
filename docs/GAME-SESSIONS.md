@@ -36,6 +36,10 @@ To plug in a dedicated pin map, bundle a self-contained **closest-to-pin.html** 
 - Fill in `first` for the first impact in metres, `remaining` for horizontal distance from first impact to the pin in metres and `onGreen` for a hit on that target green. Roll is preserved separately. Distances are shown in feet. See [rangeStroke](../course/rangeSession.js) for the reference implementation.
 - Restore the selected pin from state.target and prior attempts from marks. Count shots at the current target. The smallest on-green distance wins per target, with the earlier shot winning an exact tie. Misses, different pins and incomplete captures never replace that best. Sessions keep every shot and video regardless of eligibility.
 
+![A 175-yard pin attempt in the iPhone simulator](../examples/ios/closest-to-pin.png)
+
+Tap the trophy in [saved shots](../examples/ios/pin-history.png) to open the winning attempt and its video.
+
 ### Event contract
 
 Use `sessionBridge(window.webkit?.messageHandlers?.swingScope)`. When active, await `bridge.send(action, state, shot)` before continuing. It sends a JSON string containing those fields. Serialize requests, handle rejection visibly and keep the round open for recovery. The authoritative shapes are [GameCheckpoint, GameLaunch and GameStroke](../iOS/App/Games.swift). The message size limit is 512,000 bytes.
