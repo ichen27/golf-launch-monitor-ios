@@ -2,6 +2,8 @@
 
 Practice offline with simulated shots on five coastal greens. Select **Tour Range** in [SwingScope Golf](../Unity/README.md), or use the standalone macOS player below. In Golf, **Back to Golf** returns to the round or practice session you left.
 
+The [shared scenery guide](../Unity/README.md#shared-scenery) explains how the other maps use the Tour renderer and where their shot models differ.
+
 Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **G** to inspect the sand and flag up close and **Space** to hit from the tee. Compare the [previous tee view](https://github.com/ichen27/golf-launch-monitor-ios/blob/tour-range-v0.2.2/examples/tour/tee.png) from the same camera.
 
 ![Headland tee with five practice greens](../examples/tour/tee.png)
