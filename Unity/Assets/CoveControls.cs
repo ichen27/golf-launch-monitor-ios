@@ -21,41 +21,110 @@ namespace SwingScope
             return GUI.Button(rect, title, text);
         }
 
-        static Vector2 Plot(Rect r, Vector3 p) => new Vector2(r.x + (100 + p.x) * r.width / 200,
-                                                              r.y + (340 - p.z) * r.height / 360);
-
         void Map(Rect r)
         {
             Fill(new Rect(r.x, 0, r.width, Screen.height / GUI.matrix.m11), Ink);
-            GUI.DrawTexture(r, chart);
-            if (!practice)
-                foreach (var p in model.pins)
+            if (!yardage.Ready)
+                return;
+            GUI.DrawTexture(r, yardage.Image);
+            Label(new Rect(r.x, (r.y - 28) * .5f, r.width, 28),
+                  practice ? $"CARRY    {Shot.carry:F0} yd" : $"TARGET    {target.yd} yd", true);
+            string alignment = aim == 0 ? "Straight" : $"{Math.Abs(aim)}° {(aim < 0 ? "left" : "right")}";
+            Label(new Rect(r.x, r.yMax + (r.y - 28) * .5f, r.width, 28),
+                  practice ? "Aim    " + alignment : $"Radius    {target.radius:F0} yd");
+            var tee = yardage.Plot(r, Vector3.zero);
+            var end = yardage.Plot(r, Direction * (practice ? Shot.carry : target.yd));
+            var delta = end - tee;
+            for (float d = 0; d < delta.magnitude; d += 6)
+            {
+                var p = tee + delta.normalized * d;
+                if (r.Contains(p))
+                    Dot(p, 1, Color.white);
+            }
+            if (!practice && aim != 0 && r.Contains(end))
+            {
+                Dot(end, 5, Ink);
+                Dot(end, 3, Color.white);
+            }
+            if (practice)
+            {
+                foreach (var flag in model.spots)
                 {
-                    var center = Plot(r, p.Center);
-                    // Leave the landing mark visible at the exact centre of the green.
-                    float offset = p.x > 0 ? -40 : 40;
-                    var frame = new Rect(center.x + offset - 17, center.y - 13, 34, 26);
-                    Fill(frame, Tint(p.color), 10);
-                    if (Button(new Rect(frame.x + 2, frame.y + 2, 30, 22), p.yd.ToString(), p == target) ||
-                        GUI.Button(new Rect(center.x - 14, center.y - 13, 28, 26), GUIContent.none,
-                                   GUIStyle.none))
-                        Select(p);
+                    var flagPoint = yardage.Plot(r, new Vector3(flag.x, 0, flag.z));
+                    Dot(flagPoint, 3.35f, Ink);
+                    Dot(flagPoint, 2.45f, Tint("#ff8059"));
                 }
-            var tee = Plot(r, Vector3.zero);
-            Fill(new Rect(tee.x - 4, tee.y - 4, 8, 8), Color.white, 4);
+                text.fontSize = 10;
+                for (int yd = 50; yd <= 300; yd += 50)
+                {
+                    var p = yardage.Plot(r, Vector3.forward * yd);
+                    Fill(new Rect(r.xMax - 39, p.y - .5f, 10, 1), Color.white);
+                    Fill(new Rect(r.xMax - 28, p.y - 8, 26, 16), Ink, 5);
+                    Label(new Rect(r.xMax - 28, p.y - 9, 26, 18), yd.ToString());
+                }
+                text.fontSize = 13;
+                if (r.Contains(end))
+                {
+                    Dot(end, 6, Ink);
+                    Dot(end, 4, Lime);
+                    Dot(end, 2, Ink);
+                }
+                var e = Event.current;
+                if (GUI.enabled && e.type == EventType.MouseDown && r.Contains(e.mousePosition))
+                {
+                    var p = yardage.Point(r, e.mousePosition);
+                    if (p.z > 1)
+                    {
+                        aim = Mathf.Clamp(Mathf.RoundToInt(Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg), -8, 8);
+                        Tee();
+                    }
+                    e.Use();
+                }
+            }
+            else
+            {
+                text.fontSize = 11;
+                foreach (var pin in model.pins)
+                {
+                    var centre = yardage.Plot(r, pin.Center);
+                    float side = pin.x < 0 ? -1 : 1;
+                    float x = Mathf.Clamp(centre.x + side * 36, r.x + 19, r.xMax - 19);
+                    var tag = new Rect(x - 17, centre.y - 11, 34, 22);
+                    Fill(new Rect(Mathf.Min(centre.x, x), centre.y - .5f, Mathf.Abs(x - centre.x), 1),
+                         Color.white);
+                    Dot(centre, pin == target ? 7 : 4, Ink);
+                    Dot(centre, pin == target ? 5 : 3, Tint(pin.color));
+                    if (Button(tag, pin.yd.ToString(), pin == target) ||
+                        GUI.Button(new Rect(centre.x - 11, centre.y - 11, 22, 22), GUIContent.none,
+                                   GUIStyle.none))
+                        Select(pin);
+                }
+                text.fontSize = 13;
+            }
+            Dot(tee, 5, Ink);
+            Dot(tee, 3.5f, Color.white);
             foreach (var mark in marks)
             {
-                var spot = Plot(r, mark);
+                var spot = yardage.Plot(r, mark);
                 if (!r.Contains(spot))
                     continue;
-                Fill(new Rect(spot.x - 4, spot.y - 4, 8, 8), Ink, 4);
-                Fill(new Rect(spot.x - 3, spot.y - 3, 6, 6), Tint("#ff9c5d"), 3);
+                Dot(spot, 4, Ink);
+                Dot(spot, 3, Tint("#ff9c5d"));
+            }
+            if (flying)
+            {
+                var spot = yardage.Plot(r, ball.position);
+                if (r.Contains(spot))
+                {
+                    Dot(spot, 5, Ink);
+                    Dot(spot, 3.5f, Color.white);
+                }
             }
         }
 
         float MapWidth(float width, float height) => mode == Mode.Pebble
                                                          ? Mathf.Min(width * .24f, (height - 90) / 2)
-                                                         : Mathf.Min(width * .32f, height * 5 / 9);
+                                                         : Mathf.Min(width * .245f, (height - 76) * 5 / 9);
 
         // Set the viewport before rendering. OnGUI runs too late for a camera
         // switched in the same frame, leaving a blank strip under the map.
@@ -134,6 +203,7 @@ namespace SwingScope
         void PracticeHUD(float view, float height, float mapWidth, float mapHeight)
         {
             Map(new Rect(view, (height - mapHeight) / 2, mapWidth, mapHeight));
+            text.normal.textColor = Color.white;
             if (!practice)
             {
                 if (!flying)

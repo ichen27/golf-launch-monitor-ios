@@ -75,6 +75,7 @@ namespace SwingScope
                                 terrain.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2) &&
                                 UsesTour(landMaterial);
                     yield return Capture(folder, $"hole-{round.number+1:00}");
+                    yardage.Check(flag.position);
                     yield return Inspect($"approach-{round.number+1:00}");
                 }
                 pending = Preset(club, power);
@@ -88,6 +89,8 @@ namespace SwingScope
             Debug.Log($"Round simulation: {string.Join(",",round.scores)}. Shots {strokes}. Checks {courseOK}");
             Switch(Mode.Range);
             yield return Capture(folder, "tee");
+            foreach (var spot in model.spots)
+                yardage.Check(new Vector3(spot.x, 0, spot.z));
             yield return Inspect("range-green");
             courseOK &= UsesTour(lanes) && UsesTour(targets) && drillGround.vertexCount > 100000 &&
                         banks.vertexCount > 100000 && practiceSea.shader == style.finish;
@@ -116,9 +119,12 @@ namespace SwingScope
             passed &= courseOK && Best(175) > 1 && Best(175) < 1.6f && !ScorePin(target.radius + 1);
             float before = Best(175);
             passed &= !ScorePin(before / 3 + .25f) && Best(175) == before;
+            // Scoring probes above are not additional swings.
+            ResetStats();
             foreach (var flag in model.pins)
             {
                 Select(flag);
+                yardage.Check(flag.Center);
                 var projected = eye.WorldToViewportPoint(pinGround.At(flag.x, flag.z) + Vector3.up * 3);
                 passed &= projected.z > 0 && projected.x > .1f && projected.x < .9f && projected.y > .15f &&
                           projected.y < .9f;

@@ -37,6 +37,8 @@ namespace SwingScope
                 yield return null;
             if (shots.Count != 1 || !last.hit)
                 throw new InvalidOperationException("Embedded 160-yard shot missed");
+            foreach (var green in greens)
+                overview.Check(PinAt(green));
             Debug.Log("Tour 160-yard target passed");
         }
 
@@ -122,6 +124,7 @@ namespace SwingScope
             bool visible = true;
             foreach (var g in greens)
             {
+                overview.Check(PinAt(g));
                 var q = Project(PinAt(g));
                 if (q.x < 0 || q.x > W || q.y < 0 || q.y > H)
                     visible = false;

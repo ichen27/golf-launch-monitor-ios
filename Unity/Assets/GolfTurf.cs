@@ -46,6 +46,13 @@ namespace SwingScope
             if (!changingScene)
             {
                 FitView();
+                if (mode == Mode.Pebble)
+                    yardage.Update(world, 2 * round.number + (daylight ? 0 : 1),
+                                   Horizontal((Hole.Tee + Hole.Pin) * .5f), Horizontal(Hole.Direction),
+                                   Hole.MapSize);
+                else
+                    yardage.Update(world, practice ? 40 : 41, new Vector3(0, 0, 160), Vector3.forward, 360,
+                                   true);
                 var p = ball.position;
                 Shader.SetGlobalVector("_GolfBall", new Vector4(p.x, p.y, p.z, ball.localScale.x * .56f));
             }
@@ -126,16 +133,59 @@ namespace SwingScope
             }
             if (!map.Course)
             {
-                Specimen(map.pins ? -12 : -14.3f, 17, 1.12f, 103);
-                Specimen(-22.8f, 27, .88f, -47);
+                Specimen(map.pins ? -17.8f : -16.5f, 17, 1.05f, 103);
+                Specimen(-25.8f, 27, .88f, -47);
+                Specimen(-35, 47, .92f, 74);
+                Specimen(-40, 58, .97f, 99);
+                Specimen(-58, 116, 1.21f, 152);
+                Specimen(-64, 124, .85f, 30);
+                Specimen(57, 151, 1.18f, 92);
+                Specimen(64, 167, 1.06f, 182);
+                Specimen(-55, 226, 1.18f, 109);
                 if (!map.pins)
-                    Specimen(15, 25, .87f, 36);
+                    Specimen(23, 23, .87f, 36);
             }
             else if (round.number < 3 || (round.number >= 10 && round.number <= 15))
             {
                 float side = round.number % 2 == 0 ? -1 : 1;
                 Specimen(side * 10.3f, 18, 1.11f, 71 + round.number * 31);
                 Specimen(side * 19, 29, .94f, 89 - round.number * 13);
+            }
+            // Mixed pine stands frame the inland holes and the outer practice banks.
+            // Keep the open coastal holes and the approaches to the flags clear.
+            if (!map.Course || round.number < 3 || (round.number >= 10 && round.number <= 15))
+                for (int i = 0; i < 22; i++)
+                {
+                    float sign = (i < 9 ? -1 : 1);
+                    float along = i < 9 ? 40 : 67;
+                    float offset = map.Course ? (i < 9 ? 21 : 28) : (i < 9 ? 36 : 47);
+                    var at = tee + right * (sign * (offset + R(-5, 9))) + forward * (along + R(-14, 18));
+                    var p = map.At(at.x, at.z);
+                    var cut = map.Cuts(p.x, p.z);
+                    if (p.y < map.water + 1.45f || cut.x < 3 || cut.y < 2 ||
+                        (map.Course && (cut.w < 2 || cut.z < 2)))
+                        continue;
+                    var pine = Instantiate(library.pine, p - Vector3.up * .23f, Quaternion.Euler(0, i * 137, 0),
+                                           parent);
+                    pine.transform.localScale *= R(.71f, 1.26f);
+                }
+            // Staggered understory gives depth to the tee without crossing the shot corridor.
+            for (int i = 0; i < 18; i++)
+            {
+                float side = (i % 2 == 0 ? 1 : -1);
+                float z = R(4, 33);
+                float x = side * (R(3.1f, 6.9f) + z * R(.34f, .54f));
+                var at = tee + right * x + forward * z;
+                for (int j = 0; j < 9; j++)
+                {
+                    var root = map.At(at.x + R(-1.85f, 1.85f), at.z + R(-1.76f, 1.76f));
+                    var cut = map.Cuts(root.x, root.z);
+                    if (root.y < map.water + .58f || cut.y < .38f || cut.x < 1 || (map.Course && cut.w < .65f))
+                        continue;
+                    planting.Heath(brush, root, R(.52f, 1.16f));
+                    if (j == 0)
+                        Plant(root, i, R(.86f, 1.47f));
+                }
             }
             // A low, clean strip through the middle keeps the ball and markers visible.
             for (int i = 0; i < 12600; i++)
@@ -161,7 +211,7 @@ namespace SwingScope
             var normals = terrainMesh.normals;
             var cuts = new System.Collections.Generic.List<Vector4>();
             terrainMesh.GetUVs(2, cuts);
-            int shelves = 0, clumps = 0, bushes = 0;
+            int shelves = 0, clumps = 0, bushes = 0, heath = 0;
             var green = map.Course ? map.At(Hole.Pin) : Vector3.zero;
             for (int j = 0; j < vertices.Length; j++)
             {
@@ -176,6 +226,17 @@ namespace SwingScope
                     shelves++;
                     continue;
                 }
+                if (!map.Course && cut.w > .5f && cut.w < 3.75f && cut.x > 2 && cut.y > .75f &&
+                    Mathf.PerlinNoise(.24f * p.x, .29f * p.z) > .46f && R(0, 1) < .15f)
+                {
+                    for (int k = 0; k < 6; k++)
+                    {
+                        var root = map.At(p.x + R(-.3f, .3f), p.z + R(-.3f, .3f));
+                        planting.Tuft(root, R(.53f, 1.32f), Color.Lerp(olive, oat, R(.12f, .78f)));
+                    }
+                    if (R(0, 1) > .73f)
+                        planting.Heath(brush, p, R(.56f, 1.25f));
+                }
                 if (coast && shelves < 900 && R(0, 1) < (map.Course ? .15f : .13f))
                 {
                     float size = R(.36f, map.Course || map.pins ? 1.54f : .86f);
@@ -186,15 +247,29 @@ namespace SwingScope
                 }
                 if (p.y < map.water + .12f || cut.x < .66f || cut.y < .09f)
                     continue;
-                if (map.Course && (p - tee).sqrMagnitude > 140 * 140 && (p - green).sqrMagnitude > 110 * 110)
+                if (map.Course && (p - tee).sqrMagnitude > 200 * 200 && (p - green).sqrMagnitude > 170 * 170)
                     continue;
                 bool collar = cut.y < 1.15f;
                 bool wild = cut.z > .75f && (!map.Course || cut.w > 1);
                 if (!wild && !collar)
                     continue;
                 float noise = Mathf.PerlinNoise(.17f * p.x + 61, .17f * p.z + 17);
+                if (wild && !collar && noise > .61f && heath < 620 && cut.x > 2.4f &&
+                    (map.Course || Mathf.Abs(p.x) > 24) && R(0, 1) < .18f)
+                {
+                    planting.Heath(brush, p, R(.48f, 1.17f));
+                    heath++;
+                }
                 if (noise < .33f || R(0, 1) > (collar ? .68f : .095f))
                     continue;
+                if (collar && cut.y > .25f && cut.y < .84f && noise > .44f)
+                {
+                    for (int k = 0; k < 8; k++)
+                    {
+                        var root = map.At(p.x + R(-.18f, .18f), p.z + R(-.18f, .18f));
+                        planting.Tuft(root, R(.08f, .27f), Color.Lerp(olive, oat, R(.26f, .90f)));
+                    }
+                }
                 if (clumps < 6400)
                 {
                     for (int k = 0; k < 4; k++)

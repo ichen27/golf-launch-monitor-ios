@@ -24,6 +24,7 @@ namespace SwingScope
             eye.pixelRect = frame;
             eye.aspect = W / H;
             MoveView();
+            overview.Update(transform, 0, new Vector3(-12, 0, 148), Vector3.forward, 336);
         }
 
         void Box(Rect r, Color c, float radius = 0) => GUI.DrawTexture(r, Texture2D.whiteTexture,
@@ -249,11 +250,12 @@ namespace SwingScope
 
         void MiniMap()
         {
-            var map = new Rect(W - 178, 34, 144, 288);
+            if (!overview.Ready)
+                return;
+            var map = new Rect(W - 212, 34, 178, 356);
             Box(new Rect(map.x - 3, map.y - 3, map.width + 6, map.height + 6), Stroke, 15);
-            GUI.DrawTexture(map, overview, ScaleMode.StretchToFill, true, 0, Color.white, 0, 13);
-            Vector2 Plot(Vector2 p) =>
-                new Vector2(map.center.x + p.x * map.width / 200, map.yMax - (28 + p.y) * map.height / 400);
+            GUI.DrawTexture(map, overview.Image, ScaleMode.StretchToFill, true, 0, Color.white, 0, 13);
+            Vector2 Plot(Vector2 p) => overview.Plot(map, new Vector3(p.x, 0, p.y));
             var origin = Plot(Vector2.zero);
             float a = Aim * Mathf.Deg2Rad;
             var end = Plot(new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * Pin.yards);
@@ -264,7 +266,11 @@ namespace SwingScope
                 var pin = Plot(greens[i].pos);
                 Dot(pin, i == target ? 8 : 4.5f, Navy);
                 Dot(pin, i == target ? 5.5f : 3.3f, i == target ? Hex("FF642C") : Paper);
-                if (GUI.Button(new Rect(pin.x - 14, pin.y - 14, 28, 28), GUIContent.none, GUIStyle.none))
+                var tag = new Rect(pin.x + (greens[i].pos.x < 0 ? 12 : -52), pin.y - 11, 40, 22);
+                Box(tag, i == target ? Mint : Navy, 6);
+                Text(tag, greens[i].yards.ToString(), 16, i == target ? Navy : Paper);
+                if (GUI.Button(tag, GUIContent.none, GUIStyle.none) ||
+                    GUI.Button(new Rect(pin.x - 11, pin.y - 13, 22, 26), GUIContent.none, GUIStyle.none))
                     Choose(i);
             }
             for (int i = Mathf.Max(0, shots.Count - 40); i < shots.Count; i++)
@@ -289,6 +295,9 @@ namespace SwingScope
             var e = Event.current;
             if (GUI.enabled && e.type == EventType.MouseDown && map.Contains(e.mousePosition))
             {
+                foreach (var green in greens)
+                    if ((e.mousePosition - Plot(green.pos)).sqrMagnitude < 13 * 13)
+                        return;
                 var d = e.mousePosition - origin;
                 if (d.y < -2)
                     offset = Mathf.Clamp(Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg, -20, 20) - Pin.Bearing;

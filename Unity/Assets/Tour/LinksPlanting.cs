@@ -73,6 +73,24 @@ namespace SwingScope
             }
         }
 
+        // Layer broad shadowed sprays below staggered sunlit tips in each coastal shrub.
+        internal void Heath(Batch leaves, Vector3 root, float scale)
+        {
+            float rust = Mathf.PerlinNoise(root.x * .26f + 123, root.z * .26f + 31);
+            Color baseTint = Color.Lerp(Hex("294725"), Hex("778238"), R(.13f, .83f));
+            Color tip = Color.Lerp(Hex("9CA243"), Hex("C7632B"), Blend(.48f, .76f, rust));
+            for (int i = 0; i < 12; i++)
+            {
+                var side = Radial(i * 2.4f) * R(.22f, 1.05f);
+                var centre = root + side * (.31f * scale);
+                var top = centre + (side * .54f + up * (1.04f - .48f * side.magnitude)) * scale;
+                leaves.Bough(centre - up * .09f, top, scale * .36f, baseTint * R(.62f, 1.09f));
+                if (i % 3 == 0)
+                    leaves.Bough(Vector3.Lerp(centre, top, .65f), top + up * (.155f * scale), .22f * scale,
+                                 tip);
+            }
+        }
+
         internal Batch Headlands()
         {
             // Place two rocky headlands across the bay. Keep an opening to the ocean.

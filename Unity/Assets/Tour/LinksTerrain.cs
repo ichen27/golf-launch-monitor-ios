@@ -79,7 +79,9 @@ namespace SwingScope
                                (sand + .33f * folds * turf * Blend(-1, 3, cut.z) * Blend(0, 3, cut.y));
             }
             float fan = Blend(3, 26, z + Mathf.Abs(x) * .48f);
-            float valley = -(pins ? 8.8f : 6.9f) * Blend(2, 42, z) + 5 * Blend(75, 333, z);
+            // Roll away immediately beyond the level tee so the near flags clear the lip.
+            float descent = 1 - Mathf.Exp(-.067f * Mathf.Max(0, z - 2.5f));
+            float valley = -(pins ? 10.6f : 7.4f) * descent + 5.65f * Blend(65, 322, z);
             float side = Blend(26, 78, Mathf.Abs(x));
             float banks = pins ? side * (5 + 2 * folds) : Banks(x, z);
             float y = valley + fan * (banks + turf * folds * (.7f + side) + .32f * (1 - turf) + sand);

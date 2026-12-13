@@ -33,18 +33,10 @@ namespace SwingScope
 
         void PebbleMap(Rect r)
         {
-            int index = round.number;
-            GUI.DrawTextureWithTexCoords(r, charts,
-                                         new Rect(index % 6 / 6f, (2 - index / 6) / 3f, 1 / 6f, 1 / 3f));
-            var forward = Hole.Direction;
-            var right = Right(forward);
-            var center = (Hole.Tee + Hole.Pin) * .5f;
-            float units = Hole.MapSize / r.height;
-            Vector2 PlotPoint(Vector2 point)
-            {
-                var d = point - center;
-                return r.center + new Vector2(Vector2.Dot(d, right), -Vector2.Dot(d, forward)) / units;
-            }
+            if (!yardage.Ready)
+                return;
+            GUI.DrawTexture(r, yardage.Image);
+            Vector2 PlotPoint(Vector2 point) => yardage.Plot(r, Horizontal(point));
             var a = PlotPoint(round.pos);
             var b = PlotPoint(round.pos + heading * aimDistance);
             var pin = PlotPoint(Hole.Pin);
@@ -57,7 +49,11 @@ namespace SwingScope
                         Dot(dot, 1, Color.white);
                 }
                 if (r.Contains(b))
-                    Dot(b, 3, Lime);
+                {
+                    Dot(b, 6, Ink);
+                    Dot(b, 4.4f, Lime);
+                    Dot(b, 2.1f, Ink);
+                }
             }
             else
             {
@@ -73,6 +69,8 @@ namespace SwingScope
                 if (!flying && r.Contains(stop))
                     Dot(stop, 4, Color.white);
             }
+            Fill(new Rect(pin.x - .7f, pin.y - 15, 1.4f, 15), Color.white);
+            Fill(new Rect(pin.x, pin.y - 15, 9, 6), Tint("#ff623d"), 1);
             Dot(pin, 6, Ink);
             Dot(pin, 4, Tint("#ff7555"));
             if (r.Contains(a))
@@ -83,9 +81,9 @@ namespace SwingScope
             var e = Event.current;
             if (GUI.enabled && e.type == EventType.MouseDown && r.Contains(e.mousePosition))
             {
-                var p = (e.mousePosition - r.center) * units;
+                var worldPoint = yardage.Point(r, e.mousePosition);
                 var aimPoint =
-                    (e.mousePosition - pin).magnitude < 8 ? Hole.Pin : center + right * p.x - forward * p.y;
+                    (e.mousePosition - pin).magnitude < 9 ? Hole.Pin : new Vector2(worldPoint.x, -worldPoint.z);
                 if (Vector2.Distance(aimPoint, round.pos) > 1)
                 {
                     heading = (aimPoint - round.pos).normalized;

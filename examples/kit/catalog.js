@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "a0f704af5f50",
+    "revision": "92d0216fe4c8",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "9ffad9730f31",
+    "revision": "3f49329b7778",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "410df6ab10cf",
+    "revision": "6396901879e9",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "cc1a61307fc6",
+    "revision": "5343fd8b1620",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,7 +470,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "59feba918fdc",
+    "revision": "508938e1679c",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "80069ea5a0a4",
+    "revision": "22c8b60cdd40",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -508,7 +508,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "392286ad1205",
+    "revision": "fbf4fd2c5e4c",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "28e74c3e9a52",
+    "revision": "d19f85fc4b2e",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "cc7b80ec0357",
+    "revision": "62506b097f88",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "33ce1c0b1755",
+    "revision": "a204f5b955fd",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -582,7 +582,48 @@ const pieces = [
       "PebblePlay.cs"
     ],
     "kind": "Component",
-    "revision": "cac5b82d8d2b",
+    "revision": "598b6e8ae537",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
+  },
+  {
+    "name": "Overhead course map",
+    "category": "Cameras",
+    "source": "Tour/LinksMap.cs",
+    "description": "A cached view of the playable terrain, water and trees, with separate aiming and shot overlays.",
+    "use": "Call Update from LateUpdate with a new key when the layout or light changes. Match the display rectangle to the render aspect. Use Plot and Point for markers and aiming. Release the texture on teardown.",
+    "views": [
+      "pebble/unity/pebble.png",
+      "range/unity/pin.png"
+    ],
+    "related": [
+      "GolfTurf.cs",
+      "CoveControls.cs",
+      "PebbleControls.cs",
+      "Tour/TourHud.cs",
+      "Tour/Links.shader"
+    ],
+    "kind": "Component",
+    "revision": "34f5c65d82b9",
+    "guid": "a4bfc26edee2497fa7b6410213018285"
+  },
+  {
+    "name": "Coastal shrubs and reeds",
+    "category": "Plants",
+    "source": "Tour/LinksPlanting.cs",
+    "description": "Clustered foliage with shaded lower branches and olive or russet tips. Tufts line the practice shore and bunker lips.",
+    "use": "Use LinksPlanting.Heath with a foliage batch anchored on terrain. Use Tuft for fine reeds. Match the material to the leaf or grass mesh and leave the landing area clear.",
+    "views": [
+      "range/unity/tee.png",
+      "pebble/unity/eighth.png"
+    ],
+    "related": [
+      "GolfTurf.cs",
+      "Tour/TourPlanting.cs",
+      "CoastalKit/Batch.cs",
+      "CoastalKit/Grove.shader"
+    ],
+    "kind": "Component",
+    "revision": "ef32691b0443",
+    "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   }
 ];

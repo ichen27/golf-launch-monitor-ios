@@ -20,7 +20,7 @@ namespace SwingScope
         Transform ball;
         LineRenderer trace;
         Material lit, accent;
-        Texture2D chart;
+        readonly LinksMap yardage = new();
         Mesh banks, rangeTrees, drillTrees;
         Material lanes, targets;
         Light sun;
@@ -182,7 +182,6 @@ namespace SwingScope
             practice = drivingRange;
             range.SetActive(practice);
             challenge.SetActive(!practice);
-            chart = Resources.Load<Texture2D>(practice ? "Range" : "Chart");
             Select(model.pins.First(p => p.yd == 150));
             if (practice)
                 shotIndex = Array.FindIndex(model.shots, s => s.club == "7 iron" && s.power == 100);
@@ -207,8 +206,8 @@ namespace SwingScope
             var facing = Quaternion.LookRotation(practice ? Vector3.forward : Direction);
             eye.fieldOfView = 40;
             mat.transform.rotation = facing;
-            eye.transform.SetPositionAndRotation(facing * new Vector3(0, 2.26f, -6.5f),
-                                                 facing * Quaternion.Euler(8.8f, 0, 0));
+            eye.transform.SetPositionAndRotation(facing * new Vector3(0, 2.68f, -7.15f),
+                                                 facing * Quaternion.Euler(9.7f, 0, 0));
         }
 
         IEnumerator Play()
@@ -272,6 +271,7 @@ namespace SwingScope
 
         void OnDestroy()
         {
+            yardage.Release();
             DisposeCoast();
             if (flagMesh)
                 Destroy(flagMesh);
