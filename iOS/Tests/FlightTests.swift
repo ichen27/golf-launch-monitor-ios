@@ -253,6 +253,20 @@ extension FlightTests {
     XCTAssertNotNil(gate.departure)
   }
 
+  func testPartialShotReplays() async throws {
+    guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
+    for (prefix, speed, elevation, direction) in [
+      ("HalfIron/", 62.24, 19.82, -1.92), ("Chip/", 19.97, 23.27, -3.84),
+    ] {
+      let result = try await Analyzer.analyze(
+        Assets.file(prefix + "Replay.mov"), calibration: Assets.replay(prefix))
+      let launch = try XCTUnwrap(result.launch, prefix + result.status)
+      XCTAssertEqual(launch.mph, speed, accuracy: 3, prefix)
+      XCTAssertEqual(launch.elevation, elevation, accuracy: 1.5, prefix)
+      XCTAssertEqual(launch.direction, direction, accuracy: 1.5, prefix)
+    }
+  }
+
   func testColoredFoamReplays() async throws {
     guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
     for prefix in ["OrangeFoam/", "YellowFoam/"] {

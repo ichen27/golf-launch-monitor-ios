@@ -18,6 +18,9 @@ uniform bool indoor;
 // Unset uniforms preserve the original white-ball scenes.
 uniform vec3 paint, matGain, illuminant;
 uniform float shadeEdge;
+// Ball-tracking scenarios can adjust the shaft and compact wood profile.
+uniform float shaftLength, woodScale;
+uniform bool putter;
 out vec4 rgba;
 uniform float R;
 float hash(vec2 p){
@@ -54,9 +57,14 @@ float tube(vec3 p,vec3 d,vec3 a,vec3 u,float len,float r){
     return s>0.&&s<len&&t>0.?t:1e4;
 }
 float clubShape(vec3 p){
+    if(putter){
+        vec3 q=abs(p+vec3(.015,0.,0.))-vec3(.015,.053,.013);
+        return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);
+    }
     if(club==0){
         // Convex crown and a flat striking face.
-        vec3 q=(p+vec3(.041,0.,0.))/vec3(.064,.062,.030);
+        float size=woodScale>0.?woodScale:1.;
+        vec3 q=(p+vec3(.041*size,0.,0.))/(vec3(.064,.062,.030)*size);
         return max((length(q)-1.)*.029,p.x);
     }
     // Wider sole and a thinner top line. Raise the toe and round the corners.
@@ -206,7 +214,7 @@ vec4 trace(vec3 d){
     s=oval(d,vec3(0,-.79,1.2),vec3(.239,.174,.405));
     if(s<t){t=s;c=vec3(.11,.27,.36)*(.8+.19*noise((eye+t*d).xz*22.));}
     vec3 a=head-face[1]*(club==0?.046:.041)-face[0]*.011;
-    float len=club==0?1.135:(club==1?.916:.885);
+    float len=shaftLength>0.?shaftLength:(club==0?1.135:(club==1?.916:.885));
     s=tube(eye,d,a,shaft,len,.005);
     if(s<t){
         t=s;

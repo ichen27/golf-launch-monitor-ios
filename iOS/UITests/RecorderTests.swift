@@ -336,10 +336,12 @@ extension RecorderTests {
       web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'ft to pin'")).firstMatch
         .waitForExistence(timeout: 5))
   }
-  func testAutomaticOrangeFoam() throws { try verifyFoam("Orange foam") }
-  func testAutomaticYellowFoam() throws { try verifyFoam("Yellow foam") }
+  func testAutomaticHalfIron() throws { try verifyExampleShot("50% 6 iron") }
+  func testAutomaticChip() throws { try verifyExampleShot("PW chip") }
+  func testAutomaticOrangeFoam() throws { try verifyExampleShot("Orange foam") }
+  func testAutomaticYellowFoam() throws { try verifyExampleShot("Yellow foam") }
 
-  private func verifyFoam(_ example: String) throws {
+  private func verifyExampleShot(_ example: String) throws {
     let app = try playExample("range", example: example)
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 40))
     let web = app.webViews.firstMatch

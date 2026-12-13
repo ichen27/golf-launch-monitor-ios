@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwingScope · Shot library</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1080px;background:#f5f5ed;color:#123c34;font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:32px 4%}
+header,nav,.metrics,.layout{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #bccbc1;padding-bottom:15px;font-size:14px}
+h1,h2,p{margin:10px 0}h1{font:normal clamp(38px,6vw,58px)/1.1 Georgia,serif;margin-top:28px}
+h2{font-size:22px;margin-top:30px}small,label,th{font-size:13px;font-weight:600}small{letter-spacing:1.3px;text-transform:uppercase}
+nav{margin:20px 0 12px;gap:12px}label{flex:1;min-width:100px}select{display:block;width:100%;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;background:white;padding:10px;color:inherit;border:1px solid #b6c4be;border-radius:7px;margin-top:4px}
+section{background:#103d33;color:white;padding:22px 25px;border-radius:15px}
+.metrics{justify-content:space-between;gap:10px}.metrics div{font-size:13px;color:#c2d8cd}.metrics b{font-size:26px;display:block;color:#dcff98;font-variant-numeric:tabular-nums}
+.layout{margin:12px 0}.layout>div{flex:1;min-width:220px}svg{display:block;width:100%;height:auto}section p{font-size:14px;color:#e2ede5;margin:3px 0}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}td,th{padding:8px;text-align:right;border-bottom:1px solid #d5ded6;white-space:nowrap}
+th{background:#e1e8de}td:first-child,th:first-child{text-align:left}tr:first-child td{font-weight:700}article{overflow:auto;margin-top:16px}
+.note{font-size:14px;color:#45675c}details{margin:16px 0}summary{cursor:pointer;font-weight:600}
+@media(max-width:560px){.metrics div{width:45%}section{padding:16px}body{padding-top:16px}}
+</style>
+<header><b>SwingScope</b><small>Synthetic video study</small></header>
+<h1>Shot library</h1>
+<p>Explore 4,342 synthetic training clips across 33 clubs and 44 shot types. Each selection shows the inputs to one simulated swing. The detector learns to locate the ball in video.</p>
+<nav>
+<label>Club<select id="club"></select></label>
+<label>Shot<select id="kind"></select></label>
+<label>Training clip<select id="clip"></select></label>
+</nav>
+<section>
+<div class="metrics" id="stats"></div>
+<div id="plots" class="layout"></div>
+<p id="impact"></p><p id="launch"></p><p id="context"></p>
+</section>
+<p class="note" id="basis"></p>
+<h2>How well did tracking work?</h2>
+<p id="summary"></p>
+<p class="note">Tracking requires five visible moving ball centers within three pixels. Launch passes require speed within 3 mph and both angles within 1.5°. A failed read counts as a miss. Each row shows successes over attempts.</p>
+<label>Results by<select id="group"><option value="kind">Shot type</option><option value="club">Club</option></select></label>
+<article><table><thead><tr><th id="category">Shot type</th><th>Training clips</th><th>Tracked before</th><th>Tracked now</th><th>Launch before</th><th>Launch now</th></tr></thead><tbody id="results"></tbody></table></article>
+<details open><summary>Limits of this test</summary>
+<p>The Python evaluation uses pre-cut synthetic clips with camera calibration. It skips live triggering. The launch solver is limited to 15–205 mph, 0.1–60° elevation and directions inside ±30°. It can return a misleading estimate near those limits.<span id="extremes"></span></p>
+<p>Individual groups are small. These trials cannot establish real-world shot accuracy, spin or distance. Club path, face angle and impact location are simulated inputs. Foam shots count toward tracking only.</p></details>
+<script>
+/* PHYSICS */
+const library=/* TRIALS */null;
+const el=id=>document.getElementById(id), clubs=el('club'), kinds=el('kind'), clips=el('clip');
+const options=(node,items)=>node.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
+const fixed=x=>x.toFixed(1), signed=x=>(x>0?'+':'')+fixed(x);
+function chart(label,points,top){
+  const ys=points.map(p=>p[1]),lo=Math.min(...ys,0),hi=Math.max(...ys,top?0:1),span=Math.max(hi-lo,top?6:1);
+  const xs=points.map(p=>p[0]),left=Math.min(...xs),width=Math.max(...xs)-left;
+  const y=v=>108-92*((v-(hi+lo)/2)/span+0.5);
+  const path=points.map(([a,b])=>[8+374*(a-left)/Math.max(width,0.001),y(b)]);
+  const [x1,y1]=path.at(-1);
+  return '<div><small>'+label+'</small><svg viewBox="0 0 390 120" aria-label="'+label+'"><path d="M8 '+y(0)+'h374" stroke="#8eafa2" stroke-dasharray="4 4"/><polyline fill="none" stroke="#dcff98" stroke-width="2.4" points="'+path.join(' ')+'"/><circle cx="'+x1+'" cy="'+y1+'" r="4.5" fill="#fff"/></svg></div>';
+}
+function render(){
+  const r=library.training[Number(clips.value)];
+  const stats=[['Club speed',fixed(r.speed)+' mph'],['Ball speed',r.shot?fixed(r.shot[0])+' mph':'No strike']];
+  let basis='Percentages refer to the sampled full clubhead speed. Club speed is shown before any turf loss.';
+  el('plots').innerHTML='';
+  if(r.shot){
+    const [speed,loft,direction,spin,axis]=r.shot;
+    stats.push(['Launch',fixed(loft)+'°']);
+    if(!r.foam){
+      const flight=simulate({height:()=>0,surface:()=>'fairway'},[0,0],0,{speed,loft,direction,spin,axis,wind:r.wind});
+      stats.push(['Carry',fixed(flight.carry/yard)+' yd'],['Total',fixed(flight.total/yard)+' yd']);
+      const side=flight.trace.map(([,x,,z])=>[x/yard,(z-0.021335)/yard]);
+      const plan=flight.trace.map(([,x,y])=>[x/yard,-y/yard]);
+      el('plots').innerHTML=chart('Side · '+fixed(flight.peak/yard)+' yd peak',side,false)+chart('Overhead · '+fixed(Math.abs(flight.end[1]/yard))+' yd '+(flight.end[1]<0?'left':'right'),plan,true);
+      basis='Illustrative flight from the input launch on a flat fairway, '+(r.wind?r.wind+' mph tailwind':'still air')+'. Axes are scaled separately. '+basis;
+      if(r.wind)basis+=' This speed exceeds the camera solver limit.';
+    }else basis='Foam tracking only. Regulation carry is omitted. '+basis;
+  }
+  el('stats').innerHTML=stats.map(([name,value])=>'<div>'+name+'<b>'+value+'</b></div>').join('');
+  el('impact').textContent='Path '+signed(r.path)+'°  ·  Face '+signed(r.face)+'°  ·  Attack '+signed(r.attack)+'°  ·  '+(r.miss?'No contact':'Impact '+fixed(Math.abs(r.side))+' mm toward '+(r.side>0?'toe':'heel')+', '+fixed(Math.abs(r.height))+' mm '+(r.height>0?'high':'low'));
+  el('launch').textContent=r.shot?'Direction '+signed(r.shot[2])+'°  ·  Spin '+Math.round(r.shot[3])+' rpm  ·  Axis '+signed(r.shot[4])+'°':'';
+  el('context').textContent=(r.inside?'Indoor':'Outdoor')+'  ·  '+r.color+' '+(r.foam?r.grams+' g foam':'regulation')+'  ·  '+r.light+' light  ·  '+r.positive+' positive crops  ·  Seed '+r.seed;
+  el('basis').textContent=basis;
+}
+function chooseClips(){
+  const entries=library.training.flatMap((r,i)=>r.club===clubs.value&&r.kind===kinds.value?[[i,(r.foam?'Foam':'Reg')+' · '+r.color+' · '+r.light]]:[]);
+  entries.sort((a,b)=>Number(library.training[a[0]].foam)-Number(library.training[b[0]].foam));
+  options(clips,entries.map(([i,label],n)=>[i,(n+1)+' · '+label]));render();
+}
+function chooseKinds(){
+  const prev=kinds.value||'50%';
+  const names=[...new Set(library.training.filter(r=>r.club===clubs.value).map(r=>r.kind))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  options(kinds,names.map(k=>[k,k]));
+  kinds.value=names.includes(prev)?prev:names.includes('full')?'full':names[0];chooseClips();
+}
+function overview(){
+  const hit=library.tests.filter(r=>!r.miss),reg=hit.filter(r=>!r.foam),miss=library.tests.filter(r=>r.miss);
+  const change=(rows,key)=>'<b>'+rows.filter(r=>r.before[key]).length+' → '+rows.filter(r=>r[key]).length+'</b>';
+  el('summary').innerHTML='Before and after retraining, tracking on '+hit.length+' strikes was '+change(hit,'tracked')+'. Launches within tolerance on '+reg.length+' regulation strikes were '+change(reg,'passed')+'. False tracks on '+miss.length+' practice swings were '+change(miss,'linked')+'.';
+  const extreme=reg.filter(r=>['shank','400-yard'].includes(r.kind));
+  el('extremes').textContent=' On shanks and 400-yard shots combined, '+extreme.filter(r=>r.passed).length+' of '+extreme.length+' launches met the error limits.';
+}
+function table(){
+  const key=el('group').value;
+  el('category').textContent=key==='club'?'Club':'Shot type';
+  const names=key==='club'?library.clubs:[...new Set(library.tests.map(t=>t.kind))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  el('results').innerHTML=['All',...names].map(label=>{
+    const match=r=>label==='All'||r[key]===label;
+    const strikes=library.tests.filter(t=>match(t)&&!t.miss),reg=strikes.filter(t=>!t.foam);
+    const score=(rows,k,old)=>rows.length?rows.filter(r=>(old?r.before:r)[k]).length+' / '+rows.length:'—';
+    return '<tr>'+[label,library.training.filter(match).length,score(strikes,'tracked',true),score(strikes,'tracked'),score(reg,'passed',true),score(reg,'passed')].map(s=>'<td>'+s+'</td>').join('')+'</tr>';
+  }).join('');
+}
+options(clubs,library.clubs.map(c=>[c,c]));clubs.value='6i';clubs.onchange=chooseKinds;kinds.onchange=chooseClips;clips.onchange=render;el('group').onchange=table;chooseKinds();overview();table();
+</script></html>

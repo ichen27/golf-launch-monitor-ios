@@ -44,4 +44,4 @@ python -m vision.color_report "$root/data" "$root/score.json" "$root/foam.png"
 python -m unittest discover -s tests -p test_color.py -v
 ```
 
-Follow [Enable inference](../iOS/README.md#enable-inference) to export the second checkpoint. The filename foam.pt identifies the final ball detector for all colors and both ball types. The independent foam-to-regulation model is unchanged. Private checkpoints and training caches stay outside Git. The two new synthetic clips, camera metadata and previews live under [OrangeFoam](../iOS/Fixtures/OrangeFoam) and [YellowFoam](../iOS/Fixtures/YellowFoam).
+Continue with the [shot library](SHOTS.md#reproduce) for the current detector. The filename foam.pt identifies the color-stage ball detector for all colors and both ball types. The independent foam-to-regulation model is unchanged. Private checkpoints and training caches stay outside Git. The two new synthetic clips, camera metadata and previews live under [OrangeFoam](../iOS/Fixtures/OrangeFoam) and [YellowFoam](../iOS/Fixtures/YellowFoam).

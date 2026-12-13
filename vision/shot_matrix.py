@@ -1,0 +1,393 @@
+"""Synthetic shot design, in mph, degrees, millimeters and seconds.
+
+Profiles are sampling assumptions, never measured specifications. The impact
+model supplies the base launch. Exceptional contacts have explicit overrides.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+import numpy as np
+
+from flight import INITIAL, RADIUS, step
+from vision.foam import impact, launch_values
+from vision.impact import Delivery, direction, unit
+
+
+@dataclass(frozen=True)
+class Club:
+    family: str
+    loft: float
+    speed: float
+    length: float
+    mass: float
+
+
+CLUBS = {"Driver": Club("driver", 10.5, 106, 1.135, 0.203)}
+for number, loft in zip((2, 3, 4, 5, 7, 9), (13, 15, 17, 19, 22, 25)):
+    CLUBS[f"{number}W"] = Club(
+        "wood", loft, 103 - number * 1.7, 1.13 - 0.012 * number, 0.207 + 0.003 * number
+    )
+for number in range(2, 8):
+    CLUBS[f"{number}H"] = Club(
+        "hybrid",
+        12 + 3 * number,
+        98 - 2 * number,
+        1.065 - 0.012 * number,
+        0.225 + 0.004 * number,
+    )
+for number, loft in enumerate((17, 20, 23, 26, 30, 34, 38, 42), 2):
+    CLUBS[f"{number}i"] = Club(
+        "iron", loft, 99 - 2.5 * number, 1.008 - 0.013 * number, 0.217 + 0.007 * number
+    )
+for loft in range(44, 65, 2):
+    name = {46: "PW", 50: "GW", 56: "SW", 60: "LW"}.get(loft, f"{loft}°")
+    CLUBS[name] = Club("wedge", loft, 80 - 0.42 * (loft - 44), 0.884, 0.291)
+CLUBS["Putter"] = Club("putter", 3, 9, 0.86, 0.35)
+
+EXTRA = {
+    "driver": ("sky", "low-drive", "long-drive", "400-yard", "pop-up"),
+    "wood": ("off-deck", "sky", "low-drive"),
+    "hybrid": ("recovery", "stinger"),
+    "iron": ("punch", "stinger", "shank", "bump-run", "chip", "flyer"),
+    "wedge": (
+        "10%",
+        "35%",
+        "60%",
+        "90%",
+        "chip",
+        "pitch",
+        "bump-run",
+        "flop",
+        "bunker",
+        "shank",
+        "flyer",
+        "heavy",
+    ),
+}
+SHAPES = {
+    "draw": (3, -1, 4, 13),
+    "fade": (-3, 1, 4, 13),
+    "hook": (7, -1, 20, 44),
+    "slice": (-7, 1, 20, 44),
+    "pull-hook": (-2, -1, 22, 48),
+    "push-slice": (2, 1, 22, 48),
+}
+
+
+def cases():
+    for name, club in CLUBS.items():
+        if club.family == "putter":
+            for kind in ("tap-in", "lag", "whiff"):
+                yield name, kind
+            continue
+        for kind in (
+            "full",
+            "25%",
+            "50%",
+            "75%",
+            "choke-down",
+            "thin",
+            "chunk",
+            "top",
+            "toe",
+            "heel",
+            "high-face",
+            "low-face",
+            "push",
+            "pull",
+            "whiff",
+            *SHAPES,
+            *EXTRA[club.family],
+        ):
+            yield name, kind
+
+
+START = {"train": 4100000, "test": 4200000}
+
+
+def plan(split):
+    by_kind = defaultdict(list)
+    for club, kind in cases():
+        by_kind[kind].append(club)
+    rng = np.random.default_rng(124 if split == "train" else 125)
+    jobs = []
+    for kind, clubs in by_kind.items():
+        if split == "train":
+            count = max(len(clubs) * 4, 48)
+            if kind.endswith("%") or kind in ("chip", "pitch", "flop", "choke-down"):
+                count += len(clubs) * 2
+        else:
+            count = max(len(clubs), 12)
+        for i in range(count):
+            club = clubs[i % len(clubs)]
+            rep = i // len(clubs)
+            jobs.append((club, kind, rep))
+    rng.shuffle(jobs)
+    for j, (club, kind, rep) in enumerate(jobs):
+        seed = START[split] + j
+        # Every training combination includes regulation and, when applicable, foam.
+        foam = rep % 4 == 3 if split == "train" else j % 4 == 3
+        yield seed, club, kind, foam
+
+
+def sample(name, kind, seed, foam=False):
+    c = CLUBS[name]
+    f = c.family
+    rng = np.random.default_rng(seed)
+    u = rng.uniform
+    # At 50% halve this delivery's sampled full club speed, not its carry.
+    full = c.speed * u(0.69, 1.13)
+    fraction = float(kind[:-1]) / 100 if kind.endswith("%") else 1.0
+    path = u(-10, 10)
+    face = path + u(-4, 4)
+    attack = (
+        u(-4, 8)
+        if f == "driver"
+        else u(-7, 2)
+        if f in ("wood", "hybrid")
+        else u(-10, 1)
+    )
+    loft = max(4, c.loft + u(-9, 3))
+    tee = u(0.022, 0.048) if f == "driver" else 0.002
+    side, height = u(-6, 6), u(-4, 4)
+    length = c.length
+    if kind in SHAPES:
+        base, sign, lo, hi = SHAPES[kind]
+        path = base + u(-1, 1)
+        face = path + sign * (u(1.8, 3.5) if lo == 4 else u(5, 10))
+    elif kind in ("push", "pull"):
+        path = (1 if kind == "push" else -1) * u(8, 18)
+        face = path + u(-0.7, 0.7)
+    elif kind == "choke-down":
+        length -= u(0.025, 0.085)
+        fraction = u(0.62, 0.91)
+    elif kind in ("punch", "stinger", "low-drive", "recovery"):
+        loft = u(4, 13)
+        attack = u(-7, -1)
+        fraction = u(0.7, 1)
+    elif kind == "off-deck":
+        tee = 0
+        attack = u(-6, 0)
+    elif kind in ("toe", "heel", "shank"):
+        side = {"toe": u(19, 32), "heel": u(-34, -21), "shank": u(-44, -38)}[kind]
+    elif kind in ("high-face", "low-face", "thin", "top"):
+        height = {
+            "high-face": u(12, 19),
+            "low-face": u(-10, -6),
+            "thin": u(-14, -9),
+            "top": u(-22, -16),
+        }[kind]
+    elif kind in ("chunk", "heavy"):
+        attack = u(-14, -5)
+        height = u(7, 16)
+    elif kind in ("sky", "pop-up"):
+        tee = u(0.042, 0.056)
+        height = u(22, 30)
+        attack = u(-5, 6)
+    elif kind in ("chip", "pitch", "bump-run", "flop", "bunker"):
+        fraction = {
+            "chip": u(0.1, 0.32),
+            "pitch": u(0.29, 0.66),
+            "bump-run": u(0.14, 0.41),
+            "flop": u(0.47, 0.9),
+            "bunker": u(0.38, 0.84),
+        }[kind]
+        loft = {
+            "chip": u(19, 42),
+            "pitch": u(34, 55),
+            "bump-run": u(7, 18),
+            "flop": u(61, 76),
+            "bunker": u(48, 68),
+        }[kind]
+        attack = u(-12, -3) if kind == "bunker" else u(-7, 1)
+    elif kind in ("long-drive", "400-yard"):
+        full = u(124, 146) if kind == "long-drive" else u(148, 154)
+        path = u(-2, 2)
+        face = path + u(-0.7, 0.7)
+        attack = u(4, 9)
+        loft = u(13, 19)
+    elif f == "putter":
+        full = u(1.5, 4) if kind == "tap-in" else u(6, 14)
+        loft, attack, face, path = 3, 1, u(-3, 3), u(-3, 3)
+    foam = bool(foam and kind not in ("400-yard", "long-drive", "tap-in", "lag"))
+    grams = float(rng.choice([4, 9, 13])) if foam else 45.93
+    rebound = {4: 0.28, 9: 0.42, 13: 0.56}.get(grams, 0.8)
+    mass = grams / 1000
+    radius = 0.0213 if foam else RADIUS
+    speed = full * fraction
+    # Model loss before ball contact and reduced effective mass off center.
+    loss = (
+        u(0.2, 0.61)
+        if kind in ("chunk", "heavy")
+        else u(0.45, 0.78)
+        if kind == "bunker"
+        else 1.0
+    )
+    velocity = direction(path, attack) * speed * 0.44704 * loss
+    normal = direction(face, loft)
+    effective = c.mass / (1 + (side / 50) ** 2 + (height / 38) ** 2)
+    v, w = impact(
+        velocity[None, :],
+        normal[None, :],
+        np.array([effective]),
+        np.array([mass]),
+        np.array([radius]),
+        np.array([rebound]),
+        np.array([u(0.12, 0.33)]),
+        np.array([u(0.6, 0.95)]),
+    )
+    mph, elev, az, rpm, tilt = launch_values(v, w)[0]
+    # Approximate gear effect. A positive face coordinate is toe-side.
+    tilt -= side * (0.5 if f in ("wood", "hybrid", "driver") else 0.12)
+    rpm -= height * 35
+    if kind in SHAPES:
+        tilt = sign * u(lo, hi)
+    if kind in ("sky", "pop-up", "thin", "top", "shank", "flyer"):
+        # Templates for edge, turf and hosel interactions outside a planar collision.
+        if kind in ("sky", "pop-up"):
+            mph *= u(0.35, 0.72)
+            elev = u(43, 73)
+            rpm = u(2800, 7900)
+        if kind == "thin":
+            elev = u(2, 9)
+            rpm *= 0.52
+        if kind == "top":
+            mph *= u(0.24, 0.64)
+            elev = u(0.25, 2.5)
+            tilt = u(150, 179)
+        if kind == "shank":
+            az = u(32, 70)
+            elev = u(3, 19)
+            mph *= u(0.45, 0.83)
+        if kind == "flyer":
+            rpm *= 0.46
+            mph *= 1.04
+    if kind == "400-yard":
+        # Long-distance stress distribution. Verify carry with the game integrator.
+        mph, elev, az, rpm, tilt = (
+            u(225.5, 226.5),
+            u(16.8, 17.2),
+            u(-0.6, 0.6),
+            u(2300, 2400),
+            u(-1, 1),
+        )
+    wind = 15 if kind == "400-yard" else 0
+    shot = [
+        float(np.clip(mph, 1, 230)),
+        float(np.clip(elev, 0.2, 82)),
+        float(np.clip(az, -80, 80)),
+        float(np.clip(rpm, 30, 15500)),
+        float(np.clip(tilt, -179, 179)),
+    ]
+    return dict(
+        seed=seed,
+        club=name,
+        kind=kind,
+        full=full,
+        fraction=fraction,
+        speed=speed,
+        path=path,
+        attack=attack,
+        face=face,
+        loft=loft,
+        side=side,
+        height=height,
+        length=length,
+        tee=tee,
+        loss=loss,
+        wind=wind,
+        shot=shot,
+        foam=foam,
+        grams=grams,
+        miss=kind == "whiff",
+    )
+
+
+class MatrixSwing(Delivery):
+    """Use the delivery arc and shaft, with explicit impact location and launch."""
+
+    def __init__(self, s):
+        c = CLUBS[s["club"]]
+        self.club = (
+            0
+            if c.family in ("driver", "wood", "hybrid")
+            else 2
+            if c.family == "wedge"
+            else 1
+        )
+        self.radius = 0.0213 if s["foam"] else RADIUS
+        self.origin = np.array([0.0, 0.0, self.radius + s["tee"]])
+        self.velocity = (
+            direction(s["path"], s["attack"]) * s["speed"] * 0.44704 * s["loss"]
+        )
+        normal = direction(s["face"], s["loft"])
+        lateral = direction(s["face"] + 90, 0)
+        self.basis = np.column_stack([normal, lateral, np.cross(normal, lateral)])
+        self.local_center = np.array(
+            [-0.04 if self.club == 0 else -0.008, 0.0, 0.0 if self.club == 0 else 0.013]
+        )
+        self.contact = (
+            self.origin
+            - normal * self.radius
+            - self.basis @ np.array([0, s["side"], s["height"]]) / 1000
+        )
+        if s["miss"]:
+            self.contact += np.array([0, 0.16, 0.055])
+        self.center = self.contact + self.basis @ self.local_center
+        self.shaft = direction(s["path"] - 90, 57 + 10 * (1.15 - s["length"]))
+        self.hinge = unit(np.cross(self.velocity, self.shaft))
+        self.arm = unit(np.cross(self.velocity, self.hinge)) * (s["length"] + 0.48)
+        self.texture = rotation_texture(s["seed"])
+        mph, elev, yaw, rpm, tilt = s["shot"]
+        v = direction(yaw, elev) * mph * 0.44704
+        right = direction(yaw + 90, 0)
+        self.axis = -np.cos(np.radians(tilt)) * right + np.sin(
+            np.radians(tilt)
+        ) * np.cross(unit(v), right)
+        self.omega = rpm * np.pi / 30
+        if s["miss"]:
+            v[:] = 0
+            self.omega = 0
+        mass = s["grams"] / 1000
+        self.after = self.velocity - v * mass / c.mass
+        self.samples = [self.origin]
+        drag = 0.5 * 1.184 * np.pi * self.radius**2 * 0.35 / mass
+        wind = np.array([s["wind"] * 0.44704, 0.0, 0.0])
+        dt = 1 / 960
+        ground = False
+        for i in range(108):
+            last = self.samples[-1]
+            if s["miss"]:
+                pos = last
+            elif ground:
+                pos = last + v * dt
+                v *= 0.997
+            elif s["foam"]:
+                a = -drag * np.linalg.norm(v) * v - [0, 0, 9.80665]
+                pos = last + v * dt + 0.5 * a * dt * dt
+                v += a * dt
+            else:
+                pos, rel = step(
+                    last[:, None],
+                    (v - wind)[:, None],
+                    i * dt,
+                    dt,
+                    self.axis[:, None],
+                    np.array([self.omega * self.radius]),
+                    INITIAL,
+                )
+                pos = pos[:, 0] + wind * dt
+                v = rel[:, 0] + wind
+            if pos[2] < self.radius:
+                pos[2] = self.radius
+                v[2] = 0
+                ground = True
+            self.samples.append(pos)
+        self.samples = np.array(self.samples)
+
+
+def rotation_texture(seed):
+    from scipy.spatial.transform import Rotation
+
+    return Rotation.random(random_state=seed).as_matrix()

@@ -57,7 +57,7 @@ def fixture(path, folder):
         u, v, _ = cam.project(p)
         return dict(x=float(u), y=float(v))
 
-    tee = 0.035 if info["club"] == "Driver" else 0.002
+    tee = info.get("tee", 0.035 if info["club"] == "Driver" else 0.002)
     setup = dict(
         up=cam.matrix[:, 2].tolist(),
         focal=float(cam.focal),

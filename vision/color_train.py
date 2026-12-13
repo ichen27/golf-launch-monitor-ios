@@ -11,9 +11,9 @@ from vision.color_candidates import candidates
 from vision.dataset import read
 
 
-def examples(path):
+def examples(path, *, decoded=None):
     cv2.setNumThreads(1)
-    frames, _, truth, info = read(path)
+    frames, _, truth, info = read(path) if decoded is None else decoded
     rng = np.random.default_rng(info["seed"])
     crops, targets = [], []
     for i in range(int(rng.integers(2)), len(frames), 2):

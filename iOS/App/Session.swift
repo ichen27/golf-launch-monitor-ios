@@ -19,6 +19,8 @@ final class Session: ObservableObject {
   @Published var example = Example.iron
   enum Example: String, CaseIterable {
     case iron = "Outdoor iron"
+    case halfIron = "50% 6 iron"
+    case chip = "PW chip"
     case drive = "Indoor drive"
     case practice = "Practice swing"
     case marked = "Dotted drive"
@@ -29,6 +31,8 @@ final class Session: ObservableObject {
     var prefix: String {
       switch self {
       case .iron: return ""
+      case .halfIron: return "HalfIron/"
+      case .chip: return "Chip/"
       case .drive: return "Drive/"
       case .practice: return "Practice/"
       case .marked: return "Marked/"
@@ -250,8 +254,12 @@ final class Session: ObservableObject {
       try link(&shot)
       if demo {
         shot.reference = Reference()
-        shot.reference.environment = example == .iron ? "Outdoor" : "Indoor"
-        shot.reference.club = example == .iron || example.isFoam ? "Iron" : "Driver"
+        shot.reference.environment = example == .iron || example == .halfIron ? "Outdoor" : "Indoor"
+        switch example {
+        case .halfIron: shot.reference.club = "6 iron"
+        case .chip: shot.reference.club = "PW"
+        default: shot.reference.club = example == .iron || example.isFoam ? "Iron" : "Driver"
+        }
         shot.reference.ballType = calibration.ballName
         shot.reference.outcome = example == .practice ? "Practice" : "Strike"
       }
