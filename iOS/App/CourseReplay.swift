@@ -48,7 +48,7 @@ struct CourseReplay: View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
         if let play {
-          Text(play.title).font(.headline)
+          Label(play.title, systemImage: play.map.mode.icon).font(.headline)
           if let number = sequence { Text("Shot #\(number)").foregroundStyle(quiet) }
           Spacer()
           Text(
@@ -63,7 +63,7 @@ struct CourseReplay: View {
         Button("Done") { dismiss() }.frame(minWidth: 58, minHeight: 44)
           .accessibilityIdentifier("closeCourseReplay")
       }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.horizontal, 12).background(panel)
+        .padding(.horizontal, 14).background(ink)
       if let play, !failed {
         IsolatedPage(file: play.file, script: play.script, ready: $ready, failed: $failed)
           .overlay {
@@ -77,11 +77,20 @@ struct CourseReplay: View {
             if !Task.isCancelled && !ready { failed = true }
           }
       } else {
-        ContentUnavailableView(
-          "Course replay unavailable", systemImage: "flag.slash",
-          description: Text("The saved path or its map could not be loaded."))
+        ContentUnavailableView {
+          Label("Course replay unavailable", systemImage: "flag.slash")
+        } description: {
+          Text(play == nil ? "The saved path or its map is missing." : "The course could not load.")
+        } actions: {
+          if play != nil {
+            Button("Try again") {
+              ready = false
+              failed = false
+            }.buttonStyle(ToolButton())
+          }
+        }
       }
-    }.background(ink.ignoresSafeArea()).foregroundStyle(.white)
+    }.background(backdrop).foregroundStyle(.white)
       .statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }
@@ -149,30 +158,42 @@ struct ShotLab: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Label("Shot Lab", systemImage: "slider.horizontal.3").bold()
+        Label("Shot Lab", systemImage: "slider.horizontal.3").bold().foregroundStyle(accent)
         Text("Simulated · Right-handed · + points right").foregroundStyle(quiet)
         Spacer()
         Button("Done") { dismiss() }.bold().frame(minWidth: 58, minHeight: 44)
           .accessibilityIdentifier("closeLab")
       }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.horizontal, 12).background(panel)
+        .padding(.horizontal, 14).background(ink)
       if let file = Bundle.main.url(forResource: "range", withExtension: "html"), !failed {
-        IsolatedPage(file: file, script: "window.swingScopeLab = true;", ready: $ready, failed: $failed)
-          .overlay {
-            if !ready {
-              ProgressView("Loading Shot Lab").frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(ink)
-            }
+        IsolatedPage(
+          file: file, script: "window.swingScopeLab = true;", ready: $ready, failed: $failed
+        )
+        .overlay {
+          if !ready {
+            ProgressView("Loading Shot Lab").frame(maxWidth: .infinity, maxHeight: .infinity)
+              .background(ink)
           }
-          .task {
-            try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled && !ready { failed = true }
-          }
+        }
+        .task {
+          try? await Task.sleep(for: .seconds(20))
+          if !Task.isCancelled && !ready { failed = true }
+        }
       } else {
-        ContentUnavailableView("Shot Lab unavailable", systemImage: "flag.slash",
-          description: Text("Close Shot Lab and try opening the range again."))
+        ContentUnavailableView {
+          Label("Shot Lab unavailable", systemImage: "flag.slash")
+        } description: {
+          Text("The practice range could not load.")
+        } actions: {
+          if failed {
+            Button("Try again") {
+              ready = false
+              failed = false
+            }.buttonStyle(ToolButton())
+          }
+        }
       }
-    }.background(ink.ignoresSafeArea()).foregroundStyle(.white).tint(accent)
+    }.background(backdrop).foregroundStyle(.white).tint(accent)
       .statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }

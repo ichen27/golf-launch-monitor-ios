@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct SessionHistory: View {
@@ -17,8 +18,7 @@ struct SessionHistory: View {
               })
           } label: {
             HStack(spacing: 14) {
-              Image(systemName: round.mode.icon).foregroundStyle(
-                accent)
+              ModeIcon(mode: round.mode)
               VStack(alignment: .leading, spacing: 4) {
                 Text(round.title).bold()
                 Text(round.started.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(
@@ -37,14 +37,18 @@ struct SessionHistory: View {
             }
           }.accessibilityIdentifier("sessionRow")
         }
+        .listRowBackground(panel)
         if state.saved.contains(where: {
           $0.roundID == nil || !state.rounds.map(\.id).contains($0.roundID!)
         }) {
           NavigationLink("Earlier shots") { SessionDetail(state: state, round: nil) }
+            .listRowBackground(panel)
         }
-      }.overlay {
+      }.reviewSurface().overlay {
         if state.saved.isEmpty && state.rounds.isEmpty {
-          ContentUnavailableView("No sessions yet", systemImage: "clock")
+          ContentUnavailableView(
+            "No sessions yet", systemImage: "clock.arrow.circlepath",
+            description: Text("Start a round or a practice session to see your shots here."))
         }
       }.navigationTitle("Sessions").navigationBarTitleDisplayMode(.inline).toolbar {
         Button("Done") { dismiss() }
@@ -71,7 +75,8 @@ struct SessionDetail: View {
     List {
       if let round {
         Section {
-          HStack {
+          HStack(spacing: 12) {
+            ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
               Text(round.title).font(.title3.bold())
               Text(round.started.formatted(date: .abbreviated, time: .standard)).font(.caption)
@@ -80,8 +85,9 @@ struct SessionDetail: View {
             }
             Spacer()
             if let open, round.ended == nil, round.map != nil {
-              Button("Resume", action: open).buttonStyle(.bordered).accessibilityIdentifier(
-                "resumeSession")
+              Button("Resume", action: open).buttonStyle(.borderedProminent).foregroundStyle(ink)
+                .accessibilityIdentifier(
+                  "resumeSession")
             } else if round.ended != nil {
               Text("Finished").foregroundStyle(quiet)
             }
@@ -90,10 +96,12 @@ struct SessionDetail: View {
             let strokes = items.reversed().compactMap(\.game)
             let winners = GameStroke.closestByTarget(strokes)
             HStack {
-              info("Shots", "\(items.count)")
-              info("Videos", "\(items.filter(\.hasMovie).count)")
-              info("On green", "\(strokes.filter { $0.onGreen == true }.count) / \(strokes.count)")
-              info("Pins hit", "\(winners.count)")
+              Reading(label: "Shots", value: "\(items.count)")
+              Reading(label: "Videos", value: "\(items.filter(\.hasMovie).count)")
+              Reading(
+                label: "On green",
+                value: "\(strokes.filter { $0.onGreen == true }.count) / \(strokes.count)")
+              Reading(label: "Pins hit", value: "\(winners.count)")
             }
             Text("Closest first landing on each green wins. Unreadable shots stay in history.")
               .font(.caption).foregroundStyle(quiet)
@@ -119,19 +127,26 @@ struct SessionDetail: View {
           if round.mode == .range {
             let distances = items.compactMap(\.carry)
             HStack {
-              info("Shots", "\(items.count)")
-              info("Videos", "\(items.filter(\.hasMovie).count)")
-              info(
-                "Avg. carry",
-                distances.isEmpty
-                  ? "—"
-                  : String(format: "%.0f yd", distances.reduce(0, +) / Double(distances.count)))
-              info("Longest", distances.max().map { String(format: "%.0f yd", $0) } ?? "—")
+              Reading(label: "Shots", value: "\(items.count)")
+              Reading(label: "Videos", value: "\(items.filter(\.hasMovie).count)")
+              Reading(
+                label: "Avg. carry",
+                value: distances.isEmpty
+                  ? "—" : String(format: "%.0f", distances.reduce(0, +) / Double(distances.count)),
+                unit: "yd", highlight: true)
+              Reading(
+                label: "Longest", value: distances.max().map { String(format: "%.0f", $0) } ?? "—",
+                unit: "yd")
             }
+            if distances.count > 1 { CarryHistory(shots: items) }
             if !distances.isEmpty {
-              Text(
+              let coverage =
                 "Simulated carry · \(distances.count) of \(items.count) shots with a flight estimate"
-              ).font(.footnote).foregroundStyle(quiet)
+              Text(
+                coverage
+                  + (distances.count < items.count && distances.count > 1 ? " · × No estimate" : "")
+              )
+              .font(.footnote).foregroundStyle(quiet)
             }
           }
           if let scores = round.checkpoint?.scores, !scores.isEmpty {
@@ -140,13 +155,14 @@ struct SessionDetail: View {
                 ForEach(scores.indices, id: \.self) { i in
                   VStack {
                     Text("\(i+1)").font(.caption2).foregroundStyle(quiet)
-                    Text(scores[i].map(String.init) ?? "–").bold()
-                  }
+                    Text(scores[i].map(String.init) ?? "–").bold().foregroundStyle(
+                      scores[i] == nil ? quiet : accent)
+                  }.frame(maxWidth: .infinity).padding(.vertical, 6).surface(radius: 8, fill: ink)
                 }
               }
             }
           }
-        }
+        }.listRowBackground(panel)
       }
       Section("Shots · newest first") {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
@@ -186,7 +202,7 @@ struct SessionDetail: View {
                   } ?? s.carry.map { String(format: "%.0f yd", $0) } ?? s.analysis?.launch.map {
                     String(format: "%.1f mph", $0.mph)
                   } ?? s.status
-                ).foregroundStyle(accent).font(.subheadline)
+                ).foregroundStyle(accent).font(.headline.monospacedDigit())
                 Image(systemName: "chevron.right").foregroundStyle(quiet)
               }.contentShape(Rectangle())
             }.foregroundStyle(.primary).accessibilityIdentifier(
@@ -202,19 +218,100 @@ struct SessionDetail: View {
             }
           }.buttonStyle(.plain)
         }
-      }
-    }.listSectionSpacing(8).contentMargins(.top, 6, for: .scrollContent)
+      }.listRowBackground(panel)
+    }.reviewSurface()
       .navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline)
       .toolbar { if open == nil { Button("Done") { dismiss() } } }
       .fullScreenCover(item: $courseReplay) { CourseReplay(shot: $0) }
       .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
       .sheet(item: $edit) { s in ShotEditor(state: state, shot: s) }
   }
-  private func info(_ title: String, _ value: String) -> some View {
-    VStack(alignment: .leading) {
-      Text(title).font(.caption).foregroundStyle(quiet)
-      Text(value).bold().foregroundStyle(accent)
-    }.frame(maxWidth: .infinity, alignment: .leading)
+}
+
+private struct ModeIcon: View {
+  let mode: GameMode
+  var body: some View {
+    Image(systemName: mode.icon).font(.title3.weight(.medium))
+      .foregroundStyle(accent).frame(width: 44, height: 44)
+      .surface(radius: 13, fill: accent.opacity(0.09)).accessibilityHidden(true)
+  }
+}
+
+/// Keep missing attempts on the time axis. A no-read is not a zero-yard carry.
+private struct CarryHistory: View {
+  let shots: [Shot]
+  @State private var selection: String?
+  @State private var expanded = true
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Button {
+        expanded.toggle()
+        selection = nil
+      } label: {
+        HStack {
+          Text("Carry by shot").font(.subheadline.bold()).foregroundStyle(.white)
+          Spacer()
+          if expanded {
+            if let selection, let number = Int(selection), (1...shots.count).contains(number) {
+              let shot = shots[shots.count - number]
+              let value = shot.carry.map { String(format: "%.1f yd", $0) } ?? "No estimate"
+              Text("Shot #\(shot.sequence ?? number)  ·  \(value)").font(.subheadline.bold())
+                .foregroundStyle(accent)
+            } else {
+              Text("Yards · oldest to newest").font(.caption).foregroundStyle(quiet)
+            }
+          }
+          Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            .font(.caption.bold()).foregroundStyle(accent)
+        }.frame(minHeight: 38).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityIdentifier("carryDisclosure")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+      if expanded {
+        Chart {
+          ForEach(shots.indices, id: \.self) { index in
+            let shot = shots[shots.count - 1 - index]
+            let attempt = String(index + 1)
+            if let yards = shot.carry {
+              BarMark(
+                x: .value("Attempt", attempt), y: .value("Carry", yards),
+                width: shots.count < 12 ? .fixed(26) : .ratio(0.68)
+              )
+              .foregroundStyle(
+                LinearGradient(
+                  colors: [accent, accent.opacity(0.35)],
+                  startPoint: .top, endPoint: .bottom)
+              )
+              .cornerRadius(3)
+              .opacity(selection == nil || selection == attempt ? 1 : 0.36)
+            } else {
+              PointMark(x: .value("Attempt", attempt), y: .value("Baseline", 0))
+                .symbol(.cross).foregroundStyle(quiet).accessibilityValue("No estimate")
+            }
+          }
+        }.chartOverlay { proxy in
+          GeometryReader { geometry in
+            if let frame = proxy.plotFrame {
+              let plot = geometry[frame]
+              Rectangle().fill(.clear).contentShape(Rectangle())
+                .frame(width: plot.width, height: plot.height)
+                .onTapGesture { point in selection = proxy.value(atX: point.x, as: String.self) }
+                .simultaneousGesture(
+                  DragGesture().onChanged { drag in
+                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    selection = proxy.value(atX: drag.location.x, as: String.self)
+                  }
+                )
+                .position(x: plot.midX, y: plot.midY)
+            }
+          }
+        }
+        .chartXAxis(.hidden).chartYAxis {
+          AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+        }
+        .frame(height: 80).accessibilityIdentifier("carryHistory")
+      }
+    }
   }
 }
 
@@ -270,12 +367,11 @@ struct GameMetrics: View {
             + (stroke.putts.map { " · \($0) auto-putts" } ?? "")
         ).font(.subheadline)
       }
-    }
+    }.listRowBackground(panel)
   }
   private func cell(_ label: String, _ value: Double, _ unit: String) -> some View {
-    VStack(alignment: .leading) {
-      Text(label).foregroundStyle(quiet).font(.caption)
-      Text(String(format: "%.1f %@", value, unit)).bold().monospacedDigit().foregroundStyle(accent)
-    }.frame(maxWidth: .infinity, alignment: .leading)
+    Reading(
+      label: label, value: String(format: unit == "rpm" ? "%.0f" : "%.1f", value),
+      unit: unit, highlight: label == "Carry" || label == "To pin")
   }
 }

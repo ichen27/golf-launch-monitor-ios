@@ -329,6 +329,8 @@ for (const p of pins) {
   b.style.left = 50 + p.x / 2 + "%";
   b.style.top = (340 - p.z) / 3.6 + "%";
   b.style.setProperty("--c", p.color);
+  // Label outward across the center pair. Keep the far-right pin inside the map.
+  b.classList.toggle("label-right", p.x >= 0 && p.x < 40);
   const label = document.createElement("span");
   label.textContent = p.yd;
   b.append(label);
@@ -468,33 +470,27 @@ function finishSwing(event) {
   setTimeout(() => {
     lock(false);
     update();
-    if (!range && !closest)
-      $("result").innerHTML =
-        "<b>" +
-        (mark.hit ? "On green" : "Missed") +
-        "</b> " +
-        carry.toFixed(1) +
-        " yd carry &nbsp; " +
-        mark.miss.toFixed(1) +
-        " yd to pin";
-    if (closest) {
-      const label = !mark.hit ? "Off green" :
-        !previous || mark.miss < previous.miss ? "New best" : "On green";
-      $("result").innerHTML = "<b>" + label + "</b> " +
-        (mark.miss * 3).toFixed(1) + " ft to pin · " + carry.toFixed(1) + " yd carry";
-    }
-    if (range)
-      $("result").innerHTML =
-        "<b>" +
-        carry.toFixed(1) +
-        " yd carry</b> " +
-        (Math.abs(mark.x) < 0.05
-          ? "Center"
-          : Math.abs(mark.x).toFixed(1) +
-            " yd " +
-            (mark.x < 0 ? "left" : "right"));
+    const rows = range
+      ? [
+          carry.toFixed(1) + " yd carry",
+          (flight.total / yard).toFixed(1) + " yd total",
+          Math.abs(mark.x) < 0.05 ? "Center" :
+            Math.abs(mark.x).toFixed(1) + (mark.x < 0 ? " yd left" : " yd right"),
+          Math.round(flight.launch.speed) + " mph ball speed",
+        ]
+      : [
+          !mark.hit ? "Off green" : closest && (!previous || mark.miss < previous.miss)
+            ? "New best" : "On green",
+          closest ? (mark.miss * 3).toFixed(1) + " ft to pin" : mark.miss.toFixed(1) + " yd to pin",
+          carry.toFixed(1) + " yd carry",
+          (flight.total / yard).toFixed(1) + " yd total",
+        ];
+    $("result").replaceChildren(...rows.map((text, index) => {
+      const row = document.createElement(index === 0 ? "b" : "span");
+      row.textContent = text;
+      return row;
+    }));
     $("result").hidden = false;
-    $("result").insertAdjacentText("beforeend", " · " + (flight.total / yard).toFixed(1) + " yd total");
     $("pin").style.visibility = "hidden";
     arm();
   }, 750);
@@ -562,6 +558,7 @@ let stored = session?.marks ?? [];
 const closest = archived ? archived.target > 0 : bridge.active && window.swingScopeMode === "closest-to-pin";
 if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {
+  document.body.classList.add("embedded");
   $("mode").value = closest ? "pins" : "range";
   $("mode").hidden = true;
   const title = document.createElement("strong");
@@ -584,10 +581,22 @@ if (session) {
 }
 resize();
 let redrawReplay;
-new ResizeObserver(() => {
+const layout = new ResizeObserver(() => {
   resize();
   redrawReplay?.();
-}).observe($("view"));
+});
+layout.observe($("view"));
+if (player) {
+  layout.observe($("chart"));
+  // WebKit can report the safe area after the first frame. The floating map
+  // then moves horizontally without resizing the full-bleed camera or map.
+  if (bridge.active) {
+    const inset = document.createElement("div");
+    inset.style.cssText = "position:fixed;visibility:hidden;width:env(safe-area-inset-right);height:1px";
+    document.body.append(inset);
+    layout.observe(inset);
+  }
+}
 if (archived) {
   if (closest) select(pins.find(p => p.yd === archived.target));
   const heading = closest ? Math.atan2(pin.x, pin.z) : 0;
@@ -603,8 +612,6 @@ const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
   error => { $("result").textContent = error.message; $("result").hidden = false; });
 if (automatic) {
   document.body.classList.add("automatic");
-  $("controls").insertAdjacentHTML("afterbegin", '<strong class="live"></strong>');
-  document.querySelector(".live").textContent = window.swingScopeDemo ? "Example swing" : "Swing to play";
   arm();
 }
 

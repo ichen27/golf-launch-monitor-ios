@@ -18,7 +18,7 @@ struct Heights: View {
           Text(
             "Use zero on the mat. Measure to the bottom of a teed ball. Height errors change the speed estimate."
           ).font(.footnote)
-        }
+        }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           Section("Sensor timing") {
             Text(String(format: "%d fps · %.3f ms exposure", info.fps, info.exposure * 1000))
@@ -30,12 +30,14 @@ struct Heights: View {
               String(format: "Row readout   %+.2f ms", state.calibration.readout * 1000),
               value: $state.calibration.readout, in: -info.readoutLimit...info.readoutLimit,
               step: 0.00005)
-            Text("Only enter a measured full-frame scan time for this camera and format. Zero turns correction off. Exposure is a separate setting.")
-              .font(.footnote)
+            Text(
+              "Only enter a measured full-frame scan time for this camera and format. Zero turns correction off. Exposure is a separate setting."
+            )
+            .font(.footnote)
             Button("Clear timing correction") { state.calibration.readout = 0 }
-          }
+          }.listRowBackground(panel)
         }
-      }.onDisappear {
+      }.reviewSurface().onDisappear {
         if let info = state.format, !info.demo {
           UserDefaults.standard.set(state.calibration.readout, forKey: info.timingKey)
         }
@@ -55,7 +57,7 @@ struct Help: View {
           Text(
             "Use a stable stand behind the ball, outside the swing path. Start about 2.5 m away on the rear diagonal. Turn the phone with the top edge on your left. Keep the ball and initial flight in view."
           )
-        }
+        }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
             "Set the lens and tee heights relative to a level mat. Slide the square over the ball. Mint dots estimate level ground. Avoid orange stripes. Check that the green outline surrounds the ball. Drag the green arrow to a ground point on the target line. The ± number shows the largest heading change from a two-pixel endpoint shift along either image axis."
@@ -63,7 +65,7 @@ struct Help: View {
           Text(
             "Above 2°, move the arrow farther along the target line before starting a game. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
           )
-        }
+        }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
             "Choose Lock & start. Wait for Ready, then swing. Keep the phone fixed. A tracked swing plays automatically. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
@@ -71,15 +73,16 @@ struct Help: View {
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
           )
-        }
+        }.listRowBackground(panel)
         Section("4   Ball and spin") {
           Text(
             "Tap Regulation or Foam next to Align shot before locking. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
           )
+        }.listRowBackground(panel)
+      }.reviewSurface().navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          Button("Done") { dismiss() }
         }
-      }.navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline).toolbar {
-        Button("Done") { dismiss() }
-      }
     }
   }
 }
@@ -99,39 +102,46 @@ struct ShotEditor: View {
     NavigationStack {
       Form {
         Section {
-          HStack {
-            Button(shot.virtual ? "Watch flight" : "Replay swing") { replay = true }.disabled(
-              !shot.hasMovie
-            ).accessibilityIdentifier("watchVideo")
-            Spacer()
-            if let a = shot.analysis, a.times.count > 1 {
-              Button("Frames") { inspect = true }.accessibilityIdentifier("frames")
-              Spacer()
+          HStack(spacing: 10) {
+            Button {
+              replay = true
+            } label: {
+              Label(shot.virtual ? "Watch flight" : "Replay swing", systemImage: "play.fill")
+            }.disabled(!shot.hasMovie).accessibilityIdentifier("watchVideo")
+            if shot.game != nil {
+              Button {
+                courseReplay = true
+              } label: {
+                Label("Course replay", systemImage: "flag.checkered")
+              }.accessibilityIdentifier("detailCourseReplay")
             }
-            Button("Export shot") {
+            if let a = shot.analysis, a.times.count > 1 {
+              Button {
+                inspect = true
+              } label: {
+                Label("Frames", systemImage: "film")
+              }.accessibilityIdentifier("frames")
+            }
+            Spacer(minLength: 0)
+            Button {
               do {
                 try state.update(shot)
                 share = true
               } catch { self.error = error.localizedDescription }
-            }
-          }.buttonStyle(.bordered).tint(accent)
-          if shot.game != nil {
-            Button {
-              courseReplay = true
             } label: {
-              Label("Course replay", systemImage: "flag.checkered")
-            }.foregroundStyle(accent).accessibilityIdentifier("detailCourseReplay")
-          }
+              Label("Export shot", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+            }
+          }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.68)
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }
           if !shot.hasMovie { Text("Video unavailable").foregroundStyle(.orange) }
-        }
+        }.listRowBackground(panel)
         if let game = shot.game { GameMetrics(stroke: game) }
         if let projected = shot.rangeFlight, shot.game == nil {
           Section("Still-air estimate") {
             ProjectionCard(projection: projected) { flight = true }
-          }
+          }.listRowBackground(panel)
         }
         if let projected = shot.analysis?.regulationProjection {
           Section("Foam at Home · Simulated regulation ball") {
@@ -140,7 +150,7 @@ struct ShotEditor: View {
               "Estimated from a foam strike. Rebound varies by ball and can change carry by tens of yards."
             )
             .font(.caption).foregroundStyle(.secondary)
-          }
+          }.listRowBackground(panel)
         }
         if !shot.virtual {
           Section(
@@ -149,9 +159,12 @@ struct ShotEditor: View {
           ) {
             if let result = shot.analysis?.launch {
               HStack {
-                metric("Ball speed", String(format: "%.1f mph", result.mph))
-                metric("Launch", String(format: "%.1f°", result.elevation))
-                metric("Direction", String(format: "%+.1f°", result.direction))
+                Reading(
+                  label: "Ball speed", value: String(format: "%.1f", result.mph), unit: "mph",
+                  highlight: true)
+                Reading(label: "Launch", value: String(format: "%.1f", result.elevation), unit: "°")
+                Reading(
+                  label: "Direction", value: String(format: "%+.1f", result.direction), unit: "°")
               }
             }
             if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
@@ -166,7 +179,7 @@ struct ShotEditor: View {
               ).font(.footnote)
             }
 
-          }
+          }.listRowBackground(panel)
         }
         if let foam = shot.calibration.foam {
           Section("Foam practice") {
@@ -175,24 +188,26 @@ struct ShotEditor: View {
               Text("Projection unavailable. Check the model, launch and camera alignment.").font(
                 .footnote)
             }
-          }
+          }.listRowBackground(panel)
         }
         if !shot.capture.demo {
           Section("Capture conditions") {
-            Text(String(format: "%.3f ms exposure · %+.2f ms row readout",
-              shot.capture.exposure * 1000, shot.calibration.readout * 1000))
+            Text(
+              String(
+                format: "%.3f ms exposure · %+.2f ms row readout",
+                shot.capture.exposure * 1000, shot.calibration.readout * 1000))
             if shot.capture.slowShutter {
               Text("Long exposure. Review the ball streak before relying on this shot.")
                 .foregroundStyle(.orange)
             }
-          }
+          }.listRowBackground(panel)
           Section("Shot details") {
             TextField("Player code", text: $shot.reference.player)
             TextField("Verified club", text: $shot.reference.club)
             TextField("Ball type", text: $shot.reference.ballType)
             picker("Location", $shot.reference.environment, ["Indoor", "Outdoor"])
             picker("Outcome", $shot.reference.outcome, ["Strike", "Miss", "No read", "Practice"])
-          }
+          }.listRowBackground(panel)
           Section("TrackMan reference · optional") {
             TextField("Matching shot ID", text: $shot.reference.monitorID)
             picker("Normalized", $shot.reference.normalization, ["Unknown", "Yes", "No"])
@@ -202,9 +217,9 @@ struct ShotEditor: View {
             picker("Spin source", $shot.reference.spinSource, ["Unknown", "Measured", "Estimated"])
             TextField("Spin (rpm)", text: $shot.reference.rpm)
             TextField("Spin axis (°)", text: $shot.reference.axis)
-          }.autocorrectionDisabled()
+          }.listRowBackground(panel).autocorrectionDisabled()
         }
-      }.navigationTitle(
+      }.reviewSurface().navigationTitle(
         shot.virtual ? "Simulated shot" : shot.capture.demo ? "Replay results" : "Shot review"
       )
       .navigationBarTitleDisplayMode(.inline)
@@ -258,12 +273,6 @@ struct ShotEditor: View {
   }
   func picker(_ title: String, _ value: Binding<String>, _ choices: [String]) -> some View {
     Picker(title, selection: value) { ForEach(choices, id: \.self) { Text($0) } }
-  }
-  func metric(_ name: String, _ value: String) -> some View {
-    VStack(alignment: .leading) {
-      Text(name).font(.caption).foregroundStyle(.secondary)
-      Text(value).font(.title3.bold().monospacedDigit()).foregroundStyle(accent)
-    }.frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -347,8 +356,8 @@ struct Inspection: View {
         } label: {
           Image(systemName: "forward.frame.fill")
         }.accessibilityLabel("Next frame")
-      }.tint(accent)
-    }.padding().background(ink)
+      }.tint(accent).padding(.horizontal, 12).frame(height: 46).surface()
+    }.padding().background(backdrop)
       .onAppear {
         if let t = analysis.track.first?.time,
           let start = analysis.times.firstIndex(where: { $0 >= t - 0.001 })
@@ -422,7 +431,7 @@ struct BallSettings: View {
           } else {
             Text("Regulation · 45.93 g · 42.67 mm")
           }
-        }
+        }.listRowBackground(panel)
         Section(useFoam ? "Foam at Home" : "Automatic spin") {
           Text(
             useFoam
@@ -434,9 +443,10 @@ struct BallSettings: View {
               "This model learned from virtual swings. Foam rebound varies, so treat distances as approximate."
             ).font(.footnote)
           }
-        }
+        }.listRowBackground(panel)
       }
-      .navigationTitle(state.demo ? "Replay ball" : "Practice ball").navigationBarTitleDisplayMode(
+      .reviewSurface().navigationTitle(state.demo ? "Replay ball" : "Practice ball")
+      .navigationBarTitleDisplayMode(
         .inline
       )
       .toolbar {

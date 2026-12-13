@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 400 320">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#297e89"/><stop offset=".48" stop-color="#ffdb87"/><stop offset=".75" stop-color="#ff9c59"/></linearGradient>
+  <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffdf6e"/><stop offset=".6" stop-color="#91bd53"/><stop offset="1" stop-color="#31876b"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H400V320H0Z"/>
+<path fill="#fff3bf" opacity=".5" d="M0 91L116 83L144 87L239 91ZM269 114L368 104L400 107V114Z"/>
+<circle fill="#fff7c1" cx="97" cy="128" r="46"/>
+<path fill="#bb9958" d="M0 171Q64 123 152 145T291 136L400 92V224H0Z"/>
+<path fill="#708344" d="M0 129L78 151L128 146L232 179L375 120L400 129V230H0Z"/>
+<path fill="#416942" d="M0 152L50 168L81 159L152 175L222 166L264 173L313 146L365 148L400 132V242H0Z"/>
+<path fill="#214941" d="M332 182L343 132L307 101L349 125L377 78L361 134L400 104V128L356 147L348 188ZM308 109Q253 107 275 93L294 91Q300 74 340 79Q361 54 400 66V110L357 105L349 112ZM0 107Q53 95 49 120Q78 118 74 131L23 134L30 177L15 176L12 133H0Z"/>
+<path fill="#245743" d="M0 162Q115 194 203 178T400 150V320H0Z"/>
+<path fill="#80a440" d="M0 183Q79 162 181 188Q319 193 400 166V320H0Z"/>
+<path fill="#ffe5a4" d="M14 191Q76 171 113 189Q88 184 63 192T14 191ZM301 193Q342 172 400 183V197Q358 180 301 193Z"/>
+<ellipse fill="url(#green)" cx="205" cy="236" rx="242" ry="49"/>
+<ellipse fill="none" stroke="#fffad0" stroke-width="2.4" opacity=".75" cx="201" cy="220" rx="126" ry="24"/>
+<ellipse fill="none" stroke="#fffad0" stroke-width="2.4" opacity=".84" cx="201" cy="220" rx="68" ry="13"/>
+<path fill="#295443" opacity=".56" d="M201 219L396 237L390 244L198 222Z"/>
+<ellipse fill="#133e37" cx="201" cy="220" rx="13" ry="3.3"/>
+<path stroke="#173e41" stroke-width="5.5" d="M201 220V54"/>
+<path stroke="#fffbe0" stroke-width="5.5" d="M201 95V54M201 160V126M201 218V191"/>
+<path fill="#f4482d" d="M198 54C235 35 261 76 304 56L276 83L299 100C254 114 239 76 198 99Z"/>
+<path fill="#c52b32" d="M236 52Q237 65 228 92L248 97Q260 74 255 59Z"/>
+<ellipse fill="#386443" cx="158" cy="230" rx="16" ry="3"/>
+<circle fill="#e9efe7" cx="148" cy="222" r="8.5"/>
+<circle fill="#fff" cx="146" cy="219" r="5.8"/>
+</svg>

@@ -26,29 +26,30 @@ struct PlayHome: View {
   @State private var detail: RoundRecord?
   var body: some View {
     VStack(spacing: 14) {
-      HStack {
-        Image(systemName: "scope").font(.title).foregroundStyle(accent)
-        Text("SwingScope").font(.title2.bold())
+      HStack(spacing: 10) {
+        Image(systemName: "scope").font(.title.weight(.medium)).foregroundStyle(accent)
+        Text("SwingScope").font(.system(size: 25, weight: .bold)).tracking(-1)
         Spacer()
         if GolfRuntime.available() {
-          Button("Tour Range") { tour = true }
-            .buttonStyle(.bordered).accessibilityIdentifier("tourRange")
+          Button {
+            tour = true
+          } label: {
+            Label("Tour Range", systemImage: "mountain.2")
+          }.accessibilityIdentifier("tourRange")
         }
         Button {
           lab = true
         } label: {
           Label("Shot Lab", systemImage: "slider.horizontal.3")
-        }
-        .buttonStyle(.bordered).accessibilityIdentifier("shotLab")
+        }.accessibilityIdentifier("shotLab")
         Button {
           history = true
         } label: {
           Label("Sessions", systemImage: "clock.arrow.circlepath")
-        }
-        .buttonStyle(.bordered).accessibilityIdentifier("sessions")
-      }
+        }.accessibilityIdentifier("sessions")
+      }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.76)
       HStack(spacing: 12) {
-        card(mode: .range, title: "Range", note: "Practice & review", id: "range") {
+        card(mode: .range, title: "Range", note: "Open practice", id: "range") {
           state.begin(.range)
         }
         card(
@@ -61,7 +62,9 @@ struct PlayHome: View {
             courses = true
           }
         }
-        card(mode: .closest, title: GameMap.closest.name, note: "Beat your best", id: "closest") {
+        card(
+          mode: .closest, title: GameMap.closest.name, note: "Precision challenge", id: "closest"
+        ) {
           state.begin(.closest)
         }
       }.frame(maxHeight: 380)
@@ -70,8 +73,8 @@ struct PlayHome: View {
           if last.ended == nil && last.map != nil { state.open(last) } else { detail = last }
         } label: {
           HStack {
-            Image(systemName: last.ended == nil ? "play.circle.fill" : "list.bullet.rectangle")
-              .font(.title2).foregroundStyle(accent)
+            Image(systemName: last.ended == nil ? "play.fill" : "list.bullet.rectangle")
+              .font(.subheadline).foregroundStyle(accent).frame(width: 28)
             Text(last.ended == nil ? "Resume" : "Last session").bold()
             Text(last.title).foregroundStyle(quiet)
             Spacer()
@@ -81,16 +84,15 @@ struct PlayHome: View {
                 : "\(state.shots(in:last.id).shotCount)"
             ).foregroundStyle(quiet)
             Image(systemName: "chevron.right").foregroundStyle(accent)
-          }.font(.subheadline).lineLimit(1).padding(12).background(
-            panel, in: RoundedRectangle(cornerRadius: 14))
+          }.font(.subheadline.monospacedDigit()).lineLimit(1).padding(14).surface()
         }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
       } else {
-        Label("Shots and videos save on this device", systemImage: "checkmark.circle").font(
+        Label("Shots and videos save on this device", systemImage: "internaldrive").font(
           .footnote
         ).foregroundStyle(quiet)
       }
-    }.padding(.horizontal, 24).padding(.vertical, 16).frame(maxWidth: 1050, maxHeight: .infinity)
-      .frame(maxWidth: .infinity).statusBarHidden()
+    }.padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: 1050, maxHeight: .infinity)
+      .frame(maxWidth: .infinity).background(backdrop).statusBarHidden()
       .confirmationDialog("Choose a course", isPresented: $courses) {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
@@ -119,135 +121,37 @@ struct PlayHome: View {
     -> some View
   {
     Button(action: action) {
-      ZStack(alignment: .bottomLeading) {
-        Landscape(mode: mode)
-        LinearGradient(
-          colors: [.clear, ink.opacity(0.2), ink.opacity(0.98)], startPoint: .init(x: 0.5, y: 0.34),
-          endPoint: .bottom)
-        VStack(alignment: .leading, spacing: 5) {
-          Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
-            .minimumScaleFactor(0.59).lineLimit(1)
-          HStack {
-            Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.84)).lineLimit(1)
-              .minimumScaleFactor(0.8)
-            Spacer(minLength: 2)
-            Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(ink).frame(
-              width: 25, height: 25
-            ).background(accent, in: Circle())
-          }
-        }.padding(14)
-      }.clipShape(RoundedRectangle(cornerRadius: 21)).overlay(
-        RoundedRectangle(cornerRadius: 21).stroke(.white.opacity(0.12)))
-    }.buttonStyle(.plain).accessibilityIdentifier(id)
+      GeometryReader { geo in
+        let compact = geo.size.height < 200
+        let height = compact ? 57.0 : 72.0
+        VStack(spacing: 0) {
+          Image(mode == .range ? "Range" : mode == .course ? "Coast" : "Pin")
+            .resizable().scaledToFill()
+            .frame(width: geo.size.width, height: max(0, geo.size.height - height))
+            .clipped().accessibilityHidden(true)
+          HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(title).font(.system(size: 21, weight: .bold)).tracking(-0.6)
+                .minimumScaleFactor(0.66)
+              Text(note).foregroundStyle(quiet).font(.subheadline).minimumScaleFactor(0.8)
+            }.lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "arrow.up.right").font(.subheadline.bold())
+              .foregroundStyle(accent).frame(width: 30, height: 30)
+              .background(accent.opacity(0.12), in: Circle())
+          }.padding(.horizontal, compact ? 10 : 14).frame(height: height)
+        }.surface(radius: 19)
+      }
+    }.buttonStyle(ModePress()).accessibilityIdentifier(id)
   }
 }
 
-// Original illustrations keep the mode picker independent of the installed course engine.
-private struct Landscape: View {
-  let mode: GameMode
-  var body: some View {
-    Canvas { ctx, s in
-      let coast = mode == .course
-      let w = s.width
-      let h = s.height
-      func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: w * x, y: h * y) }
-      func polygon(_ points: [CGPoint], _ color: Color) {
-        var path = Path()
-        path.addLines(points)
-        path.closeSubpath()
-        ctx.fill(path, with: .color(color))
-      }
-      let sky =
-        mode == .closest
-        ? [Color(red: 0.50, green: 0.27, blue: 0.43), Color(red: 1, green: 0.70, blue: 0.42)]
-        : coast
-          ? [Color(red: 0.35, green: 0.40, blue: 0.57), Color(red: 1, green: 0.75, blue: 0.51)]
-          : [Color(red: 0.11, green: 0.38, blue: 0.42), Color(red: 0.68, green: 0.87, blue: 0.76)]
-      ctx.fill(
-        Path(CGRect(origin: .zero, size: s)),
-        with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: pt(0, 0.47)))
-      let sun = pt(mode == .closest ? 0.77 : coast ? 0.71 : 0.27, 0.24)
-      let r = min(w, h) * 0.09
-      ctx.fill(
-        Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: 2 * r, height: 2 * r)),
-        with: .color(.init(white: 1, opacity: 0.83)))
-      for k in 0...2 {
-        var ridge = [pt(0, 1)]
-        for i in 0...70 {
-          let x = Double(i) / 70
-          let y =
-            0.36 + 0.05 * Double(k) + 0.046 * sin(x * 10 + Double(k) * 2) + 0.01
-            * sin(50 * x + Double(k))
-          ridge.append(pt(x, y))
-        }
-        ridge.append(pt(1, 1))
-        polygon(ridge, (coast ? Color.indigo : Color.teal).opacity(0.25))
-      }
-      if mode == .closest {
-        polygon(
-          [pt(0, 0.41), pt(1, 0.33), pt(1, 1), pt(0, 1)], Color(red: 0.18, green: 0.40, blue: 0.26))
-        for (scale, color) in [
-          (1.0, Color(red: 0.5, green: 0.68, blue: 0.28)),
-          (0.76, Color(red: 0.63, green: 0.79, blue: 0.33)), (0.49, Color.white.opacity(0.82)),
-          (0.39, Color(red: 0.54, green: 0.73, blue: 0.22)), (0.15, Color.white),
-        ] {
-          let center = pt(0.50, 0.50)
-          ctx.fill(
-            Path(
-              ellipseIn: CGRect(
-                x: center.x - 0.42 * w * scale, y: center.y - 0.125 * h * scale,
-                width: 0.84 * w * scale, height: 0.25 * h * scale)), with: .color(color))
-        }
-        let ball = pt(0.62, 0.51)
-        ctx.fill(
-          Path(ellipseIn: CGRect(x: ball.x - 5, y: ball.y - 6, width: 10, height: 10)),
-          with: .color(.white))
-      } else if coast {
-        polygon(
-          [pt(0, 0.48), pt(1, 0.48), pt(1, 1), pt(0, 1)], Color(red: 0.16, green: 0.47, blue: 0.54))
-        for i in 0..<24 {
-          let y = 0.49 + Double(i) * 0.012
-          let x = 0.73 + 0.12 * sin(Double(i) * 12.3)
-          polygon([pt(x - 0.04, y), pt(x + 0.07, y), pt(x, y + 0.007)], .white.opacity(0.35))
-        }
-        polygon(
-          [
-            pt(0, 0.41), pt(0.56, 0.55), pt(0.61, 0.68), pt(0.49, 0.72), pt(1, 0.84), pt(1, 1),
-            pt(0, 1),
-          ], Color(red: 0.31, green: 0.36, blue: 0.25))
-        polygon(
-          [pt(0, 0.4), pt(0.58, 0.54), pt(0.37, 0.66), pt(1, 0.83), pt(1, 1), pt(0, 1)],
-          Color(red: 0.39, green: 0.6, blue: 0.26))
-      } else {
-        for i in -6...5 {
-          let x = Double(i)
-          polygon(
-            [
-              pt(0.5 + x * 0.09, 0.47), pt(0.5 + (x + 1) * 0.09, 0.47), pt(0.5 + (x + 1) * 0.3, 1),
-              pt(0.5 + x * 0.3, 1),
-            ], Color(red: 0.21, green: i % 2 == 0 ? 0.56 : 0.50, blue: 0.32))
-        }
-        for y in [0.50, 0.55, 0.63, 0.76] {
-          polygon([pt(0, y), pt(1, y), pt(1, y + 0.005), pt(0, y + 0.005)], .white.opacity(0.66))
-        }
-        polygon([pt(0.495, 0.47), pt(0.505, 0.47), pt(0.515, 1), pt(0.485, 1)], .yellow)
-        var arc = Path()
-        arc.move(to: pt(0.24, 0.68))
-        arc.addQuadCurve(to: pt(0.55, 0.49), control: pt(0.55, -0.19))
-        ctx.stroke(arc, with: .color(.white.opacity(0.88)), lineWidth: 2)
-      }
-      guard mode != .range else { return }
-      let flag = pt(coast ? 0.39 : 0.50, coast ? 0.57 : 0.50)
-      let l = min(w, h) * (coast ? 0.31 : 0.36)
-      var line = Path()
-      line.move(to: flag)
-      line.addLine(to: CGPoint(x: flag.x, y: flag.y - l))
-      ctx.stroke(line, with: .color(.white), lineWidth: 2)
-      polygon(
-        [
-          CGPoint(x: flag.x, y: flag.y - l), CGPoint(x: flag.x + 0.44 * l, y: flag.y - 0.89 * l),
-          CGPoint(x: flag.x, y: flag.y - 0.75 * l),
-        ], coast ? .orange : .red)
-    }
+private struct ModePress: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) var reduceMotion
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
+      .opacity(configuration.isPressed ? 0.8 : 1)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
   }
 }

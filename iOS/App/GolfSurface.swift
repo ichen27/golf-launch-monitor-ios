@@ -134,8 +134,9 @@ struct TourPractice: View {
   var body: some View {
     TourPlayer().ignoresSafeArea()
       .overlay(alignment: .top) {
-        Button("Done") { dismiss() }.buttonStyle(.borderedProminent)
-          .tint(ink).padding(8).accessibilityIdentifier("closeTour")
+        Button("Done") { dismiss() }.buttonStyle(ToolButton())
+          .background(ink.opacity(0.9), in: RoundedRectangle(cornerRadius: 13))
+          .padding(8).accessibilityIdentifier("closeTour")
       }.statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }

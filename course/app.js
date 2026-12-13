@@ -29,8 +29,6 @@ const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
   error => show("Camera paused", "<p>Return to setup to check the camera.</p>"));
 if (automatic) {
   document.body.classList.add("automatic");
-  $("controls").insertAdjacentHTML("afterbegin", '<b class="live"></b>');
-  document.querySelector(".live").textContent = window.swingScopeDemo ? "Example swing" : "Swing to play";
   $("modal").addEventListener("close", () => arm());
 }
 function checkpoint(pending = null) {
@@ -427,6 +425,7 @@ async function play(data, source="preset", captureID, capturedClub) {
   if (!result) return;
   high = false;
   playing = true;
+  document.body.classList.add("flying");
   startTime = performance.now();
   $("controls").hidden = true;
   $("result").hidden = true;
@@ -443,6 +442,7 @@ function score() {
 }
 function finish() {
   playing = false;
+  document.body.classList.remove("flying");
   update();
   const { remaining, putts, count, done, picked } = score();
   let note = result.penalty
@@ -754,7 +754,7 @@ addEventListener("keydown", (e) => {
 function label(text, x, y) {
   o.font = "600 13px -apple-system, sans-serif";
   let w = o.measureText(text).width + 24;
-  o.fillStyle = "#0d242ee8";
+  o.fillStyle = "#0a1720ed";
   o.beginPath();
   o.roundRect(x - w / 2, y - 14, w, 28, 8);
   o.fill();

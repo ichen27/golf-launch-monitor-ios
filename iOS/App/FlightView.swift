@@ -9,8 +9,8 @@ struct ProjectionCard: View {
         VStack(alignment: .leading, spacing: 3) {
           Text("ESTIMATED CARRY").font(.caption2.bold()).foregroundStyle(quiet)
           Text(String(format: "%.0f yd", projection.carryYards)).font(
-            .system(size: 30, weight: .semibold, design: .rounded)
-          ).foregroundStyle(accent)
+            .system(size: 30, weight: .bold)
+          ).monospacedDigit().foregroundStyle(accent)
           Text(offsetLabel(projection.sideYards)).font(.caption).foregroundStyle(.white)
         }
         TraceView(projection: projection, progress: 1, overhead: false, compact: true).frame(
@@ -74,6 +74,11 @@ struct TraceView: View {
             Gradient(colors: [accent.opacity(0.34), accent.opacity(0.01)]), startPoint: .zero,
             endPoint: CGPoint(x: 0, y: base)))
       }
+      if !compact {
+        ctx.fill(
+          Path(ellipseIn: CGRect(x: current.x - 10, y: current.y - 10, width: 20, height: 20)),
+          with: .color(accent.opacity(0.22)))
+      }
       ctx.stroke(arc, with: .color(accent), lineWidth: compact ? 2 : 3)
       let r = compact ? 3.5 : 5.5
       ctx.fill(
@@ -103,7 +108,7 @@ struct FlightView: View {
               Text("Top").tag(true)
             }.pickerStyle(.segmented)
             TraceView(projection: projection, progress: progress, overhead: overhead)
-              .frame(height: 148).background(panel, in: RoundedRectangle(cornerRadius: 12))
+              .frame(height: 148).surface()
             HStack {
               Button {
                 if progress >= 1 { progress = 0 }
@@ -136,7 +141,7 @@ struct FlightView: View {
             row("Axis", "%+.1f°", projection.launch.axis)
             row("Peak", "%.0f ft", projection.peakFeet)
             row("Landing", "%.1f°", projection.landingAngle)
-          }.font(.subheadline.monospacedDigit()).frame(width: 200)
+          }.font(.subheadline.monospacedDigit()).frame(width: 180).padding(14).surface()
         }
         if foam {
           Text(
@@ -152,7 +157,7 @@ struct FlightView: View {
             projection.usedOpticalSpin ? "Still air · optical spin" : "Still air · estimated spin"
           ).foregroundStyle(quiet)
         }
-      }.padding(.horizontal, 20).background(ink)
+      }.padding(.horizontal, 20).background(backdrop)
         .navigationTitle("Simulated regulation ball").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("closeFlight") }
     }

@@ -1,0 +1,29 @@
+/* Shared by the two offline players, Shot Lab and saved replays. */
+:root {
+  --night: #070f16;
+  --raised: #16232b;
+  --surface: rgba(10, 23, 32, .91);
+  --edge: rgba(255,255,255,.17);
+  --shadow: 0 4px 16px rgba(3,12,20,.18);
+  --secondary: #b9cbd5;
+  --mint: #64f5c5;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+button, select { -webkit-tap-highlight-color: transparent; }
+#controls, #hud, #stats, #result, .labGlass, #flightDistance {
+  font-variant-numeric: tabular-nums;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+#controls select, .labChoices select { color-scheme: dark; }
+#controls select option { background: white; color: var(--night); }
+#controls #hit, #labActions #labPlay, #next { font-weight: 720; letter-spacing: -.25px; }
+#controls #left, #controls #right { color: var(--mint); }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --surface: #101d26; }
+}

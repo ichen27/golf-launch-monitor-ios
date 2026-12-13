@@ -6,8 +6,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
-  --glass: #0c2425ee;
-  --lime: #c2fa76;
+  --glass: var(--surface);
+  --lime: var(--mint);
   --pin: var(--lime);
   font:
     15px -apple-system,
@@ -16,7 +16,7 @@
     Arial,
     sans-serif;
   color: white;
-  background: #091f20;
+  background: var(--night);
 }
 body {
   margin: 0;
@@ -52,7 +52,7 @@ header,
   background: var(--glass);
   display: flex;
   align-items: center;
-  box-shadow: 0 4px 20px #091c2020;
+  box-shadow: var(--shadow);
   border: 1px solid #ffffff26;
   border-radius: 18px;
 }
@@ -74,7 +74,7 @@ footer {
   display: block;
   font-size: 10px;
   font-weight: 700;
-  color: #c2d6d0;
+  color: var(--secondary);
   letter-spacing: 1.5px;
   white-space: nowrap;
 }
@@ -195,7 +195,7 @@ select option {
 }
 #hit {
   border-radius: 13px;
-  color: #123122;
+  color: var(--night);
   background: var(--lime);
   height: 100%;
   min-height: 42px;
@@ -206,9 +206,9 @@ button:active {
 aside {
   display: grid;
   place-items: center;
-  background: #112d2c;
+  background: var(--night);
   position: relative;
-  border-left: 2px solid #0c2221;
+  border-left: 1px solid var(--edge);
   width: min(55.55dvh, 35vw);
   overflow: hidden;
 }
@@ -257,7 +257,7 @@ aside {
 footer {
   position: absolute;
   bottom: 0;
-  background: #0d2826db;
+  background: var(--surface);
   text-align: center;
   width: 100%;
   padding: 9px;
@@ -290,7 +290,7 @@ i {
   }
   small,
   footer {
-    font-size: 8px;
+    font-size: 9px;
     letter-spacing: 0.8px;
   }
   strong,
@@ -314,8 +314,8 @@ i {
   }
   #aimBox button,
   #reset {
-    width: 29px;
-    height: 29px;
+    width: 34px;
+    height: 34px;
     font-size: 20px;
   }
   #aim {
@@ -367,7 +367,7 @@ i {
     font-size: 11px;
   }
   footer {
-    font-size: 8px;
+    font-size: 9px;
     padding: 4px;
   }
   #view {
@@ -397,7 +397,7 @@ i {
   padding: 1px 4px;
   background: #102926e8;
 }
-#chart.played button:nth-of-type(even) span {
+#chart.played button.label-right span {
   right: auto;
   left: 108%;
 }
@@ -469,14 +469,14 @@ i {
   border-radius: 10px;
   letter-spacing: 0.25px;
 }
-body:has(#rule) #result { top: 31%; }
+
 aside:has(#clubKey:not([hidden])) #legend { display:none; }
 aside #clubKey {
   position:absolute;
   bottom:0;
   width:100%;
   z-index:2;
-  background:#0d2826ed;
+  background:var(--surface);
   padding:4px 7px;
   font-size:clamp(10px, 2.65dvh, 15px);
 }
@@ -484,13 +484,121 @@ aside #clubKey {
 
 #flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:12px; padding:9px 15px; font-weight:700; font-variant-numeric:tabular-nums; }
 .automatic #hit, .automatic #controls label, .automatic #capture, .flying #controls, .flying #rule, .flying #capture { display:none; }
-.automatic #controls { width:auto; grid-template-columns:max-content 134px; gap:24px; }
-.live { color:var(--lime); font-size:16px; }
-#result { font-size:clamp(11px, 1.9vw, 16px); }
+
+
 
 body:not(.flying) #marks { z-index:2; }
+
+#stats span + span, #labTotals span + span {
+  border-left: 1px solid var(--edge);
+  padding-left: clamp(8px, 1.4vw, 20px);
+}
+#score { color: var(--lime); }
+#flightDistance {
+  font-size: clamp(20px, 5dvh, 32px);
+  letter-spacing: -.6px;
+  border: 1px solid var(--edge);
+}
+#result { font-size: clamp(12px, 1.55vw, 16px); }
+#result span + span { border-left: 1px solid var(--edge); padding-left: 10px; }
+.flying header, .flying #stats { display: none; }
+.automatic #controls { grid-template-columns: 136px; width: auto; }
+@media (orientation: landscape) {
+  /* Keep the native menu above the map and the next swing controls below it. */
+  .embedded {
+    --start: calc(env(safe-area-inset-left) + 12px);
+    --end: calc(env(safe-area-inset-right) + 12px);
+    --bottom: calc(env(safe-area-inset-bottom) + 10px);
+    --map-width: min(28vw, (100dvh - 76px - env(safe-area-inset-bottom)) * 5 / 9);
+  }
+  .embedded.automatic {
+    --map-width: min(28vw, (100dvh - 132px - env(safe-area-inset-bottom)) * 5 / 9);
+  }
+  .embedded main { padding: 0; }
+  .embedded header, .embedded #stats {
+    top: 8px;
+    height: 46px;
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+  .embedded header { left: var(--start); }
+  .embedded header small { display: none; }
+  .embedded header strong { margin: 0; }
+  .embedded #stats { right: calc(var(--end) + 52px); }
+  .embedded.automatic #stats { right: calc(var(--end) + 104px); }
+  .embedded aside {
+    container-type: inline-size;
+    position: absolute;
+    right: var(--end);
+    top: 64px;
+    width: var(--map-width);
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .embedded #chart button { min-width: 21px; width: 16%; font-size: clamp(10px, 2.6dvh, 16px); }
+  .embedded #chart.played button span {
+    background: var(--surface);
+    padding: 2px 3px;
+    font-size: clamp(9px, 6.7cqw, 14px);
+  }
+  .embedded #controls {
+    left: var(--start);
+    transform: none;
+    bottom: var(--bottom);
+    width: min(680px, 100% - var(--start) - var(--end) - var(--map-width) - 12px);
+    gap: clamp(6px, 1.3vw, 14px);
+    grid-template-columns: 1fr 1.05fr 1.22fr 1fr;
+  }
+  /* Leave the ball visible just above the controls on the practice tee. */
+  .embedded:not(.automatic) #controls {
+    bottom: calc(env(safe-area-inset-bottom) + 4px);
+    padding-block: 5px;
+  }
+  .embedded.automatic #controls {
+    width: auto;
+    grid-template-columns: 136px;
+    padding: 5px 9px;
+  }
+  .embedded.automatic #aimBox { display: flex; gap: 6px; align-items: center; }
+  .embedded #capture, .embedded #result, .embedded #flightDistance { left: var(--start); }
+  .embedded #capture { top: 64px; border: 1px solid var(--edge); min-height: 42px; font-size: 14px; }
+  .embedded #result {
+    top: 115px;
+    transform: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    white-space: normal;
+    max-width: 31vw;
+    padding: 11px 14px;
+    border-radius: 14px;
+  }
+  .embedded.automatic #result { top: 64px; }
+  .embedded #result span { border: 0; padding: 0; font-weight: 550; }
+  .embedded #result b { font-size: clamp(16px, 2.2vw, 23px); letter-spacing: -.45px; }
+  .embedded #rule {
+    left: 50%; right: auto; transform: translateX(-50%);
+    top: 12px; color: white; font-size: 11px; font-weight: 550;
+  }
+  .embedded:has(#result:not([hidden])) #rule { display: none; }
+  .embedded #flightDistance { bottom: var(--bottom); }
+  .embedded #aim { min-width: 28px; text-align: center; }
+  .embedded #aimBox button { flex-shrink: 0; }
+  @media (max-height: 350px) {
+    .embedded #result { gap: 3px; padding: 8px 10px; }
+    .embedded #rule { top: 60px; }
+  }
+  @media (max-width: 800px) {
+    .embedded #rule { top: 66px; font-size: 10px; }
+    .embedded #controls { gap: 6px; padding: 7px; }
+  }
+}
+@media (orientation: portrait) {
+  #result { flex-wrap: wrap; justify-content: center; width: 94%; white-space: normal; }
+}
 
 /* The native Metal surface fills these two openings behind the touch layer. */
 html.unity, .unity body, .unity aside { background: transparent; }
 .unity #chartImage, .unity #pin { visibility: hidden !important; }
-.unity aside { box-shadow: inset 0 0 0 1px #102926; }
+.unity aside { box-shadow: inset 0 0 0 1px var(--night); }

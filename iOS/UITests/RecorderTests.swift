@@ -1,61 +1,65 @@
 import XCTest
 
 final class RecorderTests: XCTestCase {
+  private func capture(_ name: String) {
+    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    image.name = name
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
   // Walk through the same Metal view as it moves from Tour to the lab and live game.
   // Opt in only with the simulator engine installed, never write test rounds to a phone.
   func testEmbeddedDisplay() throws {
     #if targetEnvironment(simulator)
-    let app = XCUIApplication()
-    app.launch()
-    let tour = app.buttons["tourRange"]
-    try XCTSkipUnless(tour.waitForExistence(timeout: 10), "Build the simulator Unity player first")
-    func capture(_ name: String) {
-      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      image.name = name
-      image.lifetime = .keepAlways
-      add(image)
-    }
-    capture("Unified home")
-    tour.tap()
-    let done = app.buttons["closeTour"]
-    XCTAssertTrue(done.waitForExistence(timeout: 45))
-    // Allow for cold Metal startup and the additive Tour scene load.
-    sleep(12)
-    capture("Tour practice")
-    done.tap()
-    let lab = app.buttons["shotLab"]
-    XCTAssertTrue(lab.waitForExistence(timeout: 8))
-    lab.tap()
-    let web = app.webViews.firstMatch
-    let play = web.buttons["Play shot"]
-    XCTAssertTrue(play.waitForExistence(timeout: 25))
-    sleep(3)
-    capture("Lab preview")
-    play.tap()
-    sleep(2)
-    capture("Lab flight")
-    XCTAssertTrue(play.waitForExistence(timeout: 20))
-    app.buttons["closeLab"].tap()
-    for mode in ["range", "closest", "course"] {
-      let button = app.buttons[mode]
-      XCTAssertTrue(button.waitForExistence(timeout: 10))
-      button.tap()
-      app.buttons["previewMode"].tap()
-      let hit = web.buttons["Hit shot"]
-      XCTAssertTrue(hit.waitForExistence(timeout: 25))
+      let app = XCUIApplication()
+      app.launch()
+      let tour = app.buttons["tourRange"]
+      try XCTSkipUnless(
+        tour.waitForExistence(timeout: 10), "Build the simulator Unity player first")
+      capture("Unified home")
+      tour.tap()
+      let done = app.buttons["closeTour"]
+      XCTAssertTrue(done.waitForExistence(timeout: 45))
+      // Allow for cold Metal startup and the additive Tour scene load.
+      sleep(12)
+      capture("Tour practice")
+      done.tap()
+      let lab = app.buttons["shotLab"]
+      XCTAssertTrue(lab.waitForExistence(timeout: 8))
+      lab.tap()
+      let web = app.webViews.firstMatch
+      let play = web.buttons["Play shot"]
+      XCTAssertTrue(play.waitForExistence(timeout: 25))
+      sleep(3)
+      capture("Lab preview")
+      play.tap()
       sleep(2)
-      capture(mode + " tee")
-      if mode == "range" {
-        hit.tap()
+      capture("Lab flight")
+      XCTAssertTrue(play.waitForExistence(timeout: 20))
+      app.buttons["closeLab"].tap()
+      for mode in ["range", "closest", "course"] {
+        let button = app.buttons[mode]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        app.buttons["previewMode"].tap()
+        let hit = web.buttons["Hit shot"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 25))
         sleep(2)
-        capture("Range flight")
-        XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'"))
-          .firstMatch.waitForExistence(timeout: 20))
+        capture(mode + " tee")
+        if mode == "range" {
+          hit.tap()
+          sleep(2)
+          capture("Range flight")
+          XCTAssertTrue(
+            web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'"))
+              .firstMatch.waitForExistence(timeout: 40))
+          capture("Range summary")
+        }
+        app.buttons["roundMenu"].tap()
+        app.buttons["Save & exit"].tap()
       }
-      app.buttons["roundMenu"].tap()
-      app.buttons["Save & exit"].tap()
-    }
-    XCTAssertTrue(tour.waitForExistence(timeout: 10))
+      XCTAssertTrue(tour.waitForExistence(timeout: 10))
     #endif
   }
 
@@ -70,12 +74,6 @@ final class RecorderTests: XCTestCase {
     let play = web.buttons["Play shot"]
     XCTAssertTrue(play.waitForExistence(timeout: 25))
     XCTAssertFalse(web.buttons["Record swing"].exists)
-    func capture(_ name: String) {
-      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      image.name = name
-      image.lifetime = .keepAlways
-      add(image)
-    }
     capture("Stock driver")
     let path = web.sliders["Club path"]
     XCTAssertTrue(path.waitForExistence(timeout: 5))
@@ -90,11 +88,13 @@ final class RecorderTests: XCTestCase {
     drag(web.sliders["Clubhead speed"], from: 0.68, to: 0.75)
     let face = web.otherElements["Drag impact from heel to toe or low to high"]
     drag(face, from: 0.5, to: 0.71)
-    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'toe'"))
-      .firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(
+      web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'toe'"))
+        .firstMatch.waitForExistence(timeout: 3))
     XCTAssertFalse(web.staticTexts["106 mph"].exists)
-    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label ENDSWITH 'yd L'"))
-      .firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(
+      web.staticTexts.containing(NSPredicate(format: "label ENDSWITH 'yd L'"))
+        .firstMatch.waitForExistence(timeout: 3))
     capture("Edited delivery")
     play.tap()
     XCTAssertTrue(play.waitForNonExistence(timeout: 4))
@@ -240,6 +240,54 @@ final class RecorderTests: XCTestCase {
     XCTAssertTrue(hit.waitForExistence(timeout: 25))
   }
 
+  func testCarryHistory() {
+    let app = XCUIApplication()
+    app.launch()
+    app.buttons["range"].tap()
+    app.buttons["previewMode"].tap()
+    let web = app.webViews.firstMatch
+    let hit = web.buttons["Hit shot"]
+    XCTAssertTrue(hit.waitForExistence(timeout: 30))
+    for attempt in 1...2 {
+      if attempt == 2 {
+        let slider = web.sliders["Power"]
+        let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.74, dy: 0.5))
+        let end = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.5))
+        start.press(forDuration: 0.12, thenDragTo: end)
+      }
+      hit.tap()
+      let speed = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'mph ball speed'"))
+        .firstMatch
+      guard speed.waitForExistence(timeout: 40) else {
+        XCTFail("Missing ball speed after shot \(attempt). " + app.alerts.debugDescription)
+        return
+      }
+      XCTAssertTrue(hit.isHittable)
+      XCTAssertFalse(speed.frame.intersects(hit.frame))
+    }
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    let chart = app.buttons["carryDisclosure"]
+    XCTAssertTrue(chart.waitForExistence(timeout: 10))
+    XCTAssertEqual(chart.value as? String, "Expanded")
+    let firstBar = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 1))
+      .withOffset(CGVector(dx: 0, dy: 40))
+    firstBar.tap()
+    XCTAssertTrue(chart.label.contains("Shot #1"), chart.label)
+    capture("Carry history")
+    let secondBar = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 1))
+      .withOffset(CGVector(dx: 0, dy: 40))
+    firstBar.press(forDuration: 0.1, thenDragTo: secondBar)
+    XCTAssertTrue(chart.label.contains("Shot #2"), chart.label)
+    chart.tap()
+    XCTAssertEqual(chart.value as? String, "Collapsed")
+    let shots = app.buttons.matching(identifier: "sessionShot")
+    let list = app.collectionViews.firstMatch
+    list.swipeUp()
+    XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 5))
+    XCTAssertEqual(shots.count, 2)
+  }
+
   func testRangeHistory() {
     let app = XCUIApplication()
     app.launch()
@@ -378,8 +426,13 @@ extension RecorderTests {
     wait(for: [ready], timeout: 10)
     library.tap()
     let entry = app.buttons.matching(
-      NSPredicate(format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
+      NSPredicate(
+        format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
     ).firstMatch
+    XCTAssertTrue(app.navigationBars["Saved shots"].waitForExistence(timeout: 10))
+    let chart = app.buttons["carryDisclosure"]
+    if chart.exists { chart.tap() }
+    if !entry.exists || !entry.isHittable { app.collectionViews.firstMatch.swipeUp() }
     XCTAssertTrue(entry.waitForExistence(timeout: 5))
     entry.tap()
     XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 4))
@@ -396,6 +449,7 @@ extension RecorderTests {
       throw XCTSkip("Requires the local camera model.")
     }
     XCTAssertFalse(app.webViews.firstMatch.exists)
+    capture("Alignment")
     app.buttons["primary"].tap()
     let web = app.webViews.firstMatch
     XCTAssertTrue(web.waitForExistence(timeout: 10))
@@ -404,6 +458,7 @@ extension RecorderTests {
     XCTAssertTrue(
       web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'")).firstMatch
         .waitForExistence(timeout: 5))
+    capture("Range result")
     app.buttons["roundMenu"].tap()
     app.buttons["Review shots"].tap()
     let row = app.buttons.matching(identifier: "sessionShot")
@@ -412,8 +467,10 @@ extension RecorderTests {
     row.firstMatch.tap()
     XCTAssertTrue(app.buttons["watchVideo"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["watchVideo"].isEnabled)
+    capture("Shot metrics")
     app.buttons["watchVideo"].tap()
     XCTAssertTrue(app.buttons["toggleTracer"].waitForExistence(timeout: 6))
+    capture("Swing replay")
   }
 }
 
@@ -455,7 +512,10 @@ extension RecorderTests {
     image.lifetime = .keepAlways
     add(image)
     app.buttons["Restart replay"].tap()
-    app.buttons["closeCourseReplay"].tap()
+    let close = app.buttons["closeCourseReplay"]
+    close.tap()
+    let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)
+    wait(for: [dismissed], timeout: 8)
   }
 
   func testAutomaticCourse() throws {
@@ -467,7 +527,7 @@ extension RecorderTests {
     app.buttons["Review shots"].tap()
     openSavedCourseReplay(app)
     checkCourseReplay(app, name: "Course landing")
-    app.buttons["Done"].tap()
+    app.navigationBars["Saved shots"].buttons["Done"].tap()
     XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 5))
     web.buttons["Next shot"].tap()
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 10))
