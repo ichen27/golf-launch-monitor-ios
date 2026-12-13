@@ -584,3 +584,233 @@ label select {
     font-size: 11px;
   }
 }
+
+/* Reserve the home indicator and sensor housing on both landscape rotations. */
+html {
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+#light[aria-pressed="true"] {
+  color: #ffd579;
+}
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+  }
+  input {
+    -webkit-user-select: text;
+  }
+  header {
+    left: calc(env(safe-area-inset-left, 0px) + 10px);
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+  .in-app header {
+    right: calc(env(safe-area-inset-right, 0px) + 58px);
+  }
+  #hud {
+    left: calc(env(safe-area-inset-left, 0px) + 10px);
+    top: calc(env(safe-area-inset-top, 0px) + 90px);
+  }
+  #mapbox {
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    top: calc(env(safe-area-inset-top, 0px) + 71px);
+  }
+  #map {
+    width: auto;
+    max-width: 21vw;
+  }
+  #controls,
+  #result {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+  .tools button {
+    min-height: 40px;
+    width: 39px;
+  }
+  #help {
+    font-size: 18px;
+  }
+  .tools {
+    gap: 0;
+  }
+  .group button {
+    min-width: 36px;
+  }
+  #controls {
+    gap: 10px;
+  }
+  .hot,
+  #back,
+  #launch {
+    min-height: 43px;
+  }
+  footer {
+    bottom: 4px;
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+  }
+  footer > span:first-child {
+    visibility: hidden;
+  }
+  #world,
+  #overlay,
+  #load {
+    height: 100dvh;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .heading {
+    padding: 6px 12px 6px 6px;
+    gap: 10px;
+  }
+  .heading b {
+    font-size: 16px;
+  }
+  .heading .sub {
+    font-size: 9px;
+    margin-top: 3px;
+  }
+  .number {
+    font-size: 20px;
+  }
+  #hud {
+    top: calc(env(safe-area-inset-top, 0px) + 69px);
+    padding: 10px 13px;
+    min-width: 115px;
+  }
+  #distance {
+    font-size: 25px;
+    margin: 4px 0;
+  }
+  .sub,
+  label {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .wind {
+    padding: 2px;
+  }
+  #controls {
+    padding: 6px 10px;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  #launch,
+  .hot {
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+  #club {
+    font-size: 16px;
+    min-width: 78px;
+    margin-top: 1px;
+  }
+  #power {
+    width: 114px;
+  }
+  #controls,
+  #result {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 5px);
+  }
+  #map {
+    height: min(39dvh, 178px);
+  }
+  #mapbox {
+    padding: 5px;
+  }
+  #maptext {
+    font-size: 7px;
+  }
+  #result {
+    padding: 10px 18px;
+  }
+  #metrics b {
+    font-size: 20px;
+  }
+  .actions button {
+    min-height: 38px;
+    padding: 8px 15px;
+  }
+  #line {
+    width: 56px;
+  }
+  .fields {
+    margin: 8px 0;
+  }
+  #panel h2 {
+    font-size: 19px;
+  }
+  dialog {
+    max-height: 89dvh;
+    padding: 14px 20px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 766px) {
+  #power {
+    width: 84px;
+  }
+  #controls {
+    gap: 5px;
+  }
+  #controls button {
+    font-size: 13px;
+  }
+  .hot span {
+    display: none;
+  }
+  .tools button {
+    width: 32px;
+  }
+  #line {
+    width: 45px;
+  }
+  .group button {
+    min-width: 28px;
+  }
+  #launch,
+  .hot {
+    padding: 9px;
+  }
+  .heading b {
+    font-size: 14px;
+  }
+  .heading .sub {
+    letter-spacing: 0;
+  }
+}
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  .heading {
+    gap: 5px;
+    padding: 6px;
+  }
+  .heading b {
+    font-size: 15px;
+  }
+  .tools button {
+    width: 34px;
+  }
+  .tools {
+    padding: 2px;
+  }
+  #hud {
+    top: calc(env(safe-area-inset-top, 0px) + 77px);
+  }
+  #controls {
+    gap: 5px;
+  }
+  .group button {
+    min-width: 24px;
+  }
+  #map {
+    height: 155px;
+    max-width: 24vw;
+  }
+  #controls,
+  #result {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 21px);
+  }
+  footer {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+  }
+}

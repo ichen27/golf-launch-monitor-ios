@@ -1,6 +1,41 @@
 import XCTest
 
 final class RecorderTests: XCTestCase {
+  func testOfflineCourse() {
+    let app = XCUIApplication()
+    app.launch()
+    let course = app.buttons["course"]
+    XCTAssertTrue(course.waitForExistence(timeout: 10))
+    course.tap()
+    let web = app.webViews.firstMatch
+    let hit = web.buttons["Hit shot"]
+    guard hit.waitForExistence(timeout: 30) else {
+      XCTFail("Course did not open. " + web.debugDescription)
+      return
+    }
+    let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: hit)
+    wait(for: [enabled], timeout: 20)
+    // WebKit can expose aria-pressed controls as switches or toggle buttons.
+    let lighting = web.descendants(matching: .any)["Sunset lighting"]
+    XCTAssertTrue(lighting.waitForExistence(timeout: 5))
+    lighting.tap()
+    lighting.tap()
+    let tee = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    tee.name = "Pebble tee"
+    tee.lifetime = .keepAlways
+    add(tee)
+    hit.tap()
+    XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 20))
+    let landing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    landing.name = "Pebble landing"
+    landing.lifetime = .keepAlways
+    add(landing)
+    web.buttons["Mulligan"].tap()
+    XCTAssertTrue(hit.waitForExistence(timeout: 5))
+    app.buttons["Close course"].tap()
+    XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+  }
+
   func testReplayAndSave() {
     let app = XCUIApplication()
     app.launch()

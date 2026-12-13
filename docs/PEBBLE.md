@@ -4,6 +4,14 @@
 
 ![View from the seventh tee](../examples/pebble/preview.jpg)
 
+## Play on iPhone
+
+![Seventh hole in the iPhone simulator](../examples/pebble/iphone.jpg)
+
+Tap the green flag on the SwingScope recorder to open the bundled course offline. The camera stops during play. Close the course with × to return to the recorder. The app presents the same WebGL simulator in a full-screen WebKit view. Shot data entry and CSV import remain manual.
+
+In Safari, open a hosted copy of the HTML, turn the phone sideways and use the touch controls. A file opened directly in the Files preview may not execute the simulator. Use the sun button for sunset or daylight and the crosshair for a higher camera. The lighting switch changes appearance only. The mobile renderer reduces texture size and visual mesh density. Physics still samples the full elevation grid. Scores are local to the browser or app and do not sync between them.
+
 ## Play
 
 The first visit starts at the downhill seventh. Use the hole number to start a round from 1 or jump to any of the 18 holes. The heading shows the blue scorecard yardage along the hole. The pin label shows straight-line horizontal distance from the current lie. The elevation difference is in feet.

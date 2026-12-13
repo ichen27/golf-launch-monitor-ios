@@ -2,6 +2,10 @@
 
 This prototype records one swing at a time and pairs it with a manually entered launch monitor reading. The iPhone app and Mac Catalyst replay use the same video analysis code. Estimates are experimental. Physical iPhone calibration and real shot accuracy remain unverified.
 
+## Play a course
+
+Tap the flag in the recorder toolbar to open [Pebble Beach](../docs/PEBBLE.md). The Xcode target bundles the standalone course HTML as a resource, so course play needs neither a server nor detector weights. The recorder pauses while the course is open. Tap × to return. To include simulator edits in the app, rebuild the HTML from the course directory and then rebuild the Xcode target.
+
 ## Try it
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.
