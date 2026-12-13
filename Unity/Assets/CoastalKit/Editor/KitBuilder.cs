@@ -27,7 +27,7 @@ namespace SwingScope.Coastal
             return current;
         }
 
-        static Texture2D Map(Texture2D texture, string name, bool mask = false)
+        static Texture2D Map(Texture2D texture, string name, bool mask = false, bool preserveCoverage = false)
         {
             string path = Output + "/Textures/" + name + ".png";
             File.WriteAllBytes(path, texture.EncodeToPNG());
@@ -37,6 +37,11 @@ namespace SwingScope.Coastal
             importer.wrapMode = mask ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             importer.sRGBTexture = !mask;
             importer.alphaIsTransparency = mask;
+            if (preserveCoverage)
+            {
+                importer.mipMapsPreserveCoverage = true;
+                importer.alphaTestReferenceValue = .36f;
+            }
             importer.anisoLevel = 8;
             importer.mipmapEnabled = true;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
@@ -107,11 +112,15 @@ namespace SwingScope.Coastal
             kit.crescent = Bunker("Crescent Bunker", true, sand, rough);
             var bark =
                 Paint("Pine bark", "Grove", 0, AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Bark.jpg"));
-            var foliage = Paint("Evergreen", "Grove", 1, kit.needles);
+            Material Leaves(string label, Species species)
+            {
+                var map = Map(Sprig(species), species + " sprig", true, true);
+                return Paint(label, "Grove", 5, map);
+            }
             var herb = Paint("Meadow", "Grove", 3);
-            kit.pine = Tree("Shore Pine", 0, bark, foliage);
-            kit.cypress = Tree("Wind Cypress", 1, bark, foliage);
-            kit.willow = Tree("Weeping Willow", 2, bark, foliage);
+            kit.pine = Tree("Shore Pine", Species.Pine, bark, Leaves("Evergreen", Species.Pine));
+            kit.cypress = Tree("Wind Cypress", Species.Cypress, bark, Leaves("Cypress fans", Species.Cypress));
+            kit.willow = Tree("Weeping Willow", Species.Willow, bark, Leaves("Willow leaves", Species.Willow));
             kit.fescue = Meadow("Golden Fescue", 0, herb);
             kit.lupine = Meadow("Blue Lupine", 1, herb);
             kit.broom = Meadow("Dune Broom", 2, herb);
@@ -143,6 +152,18 @@ namespace SwingScope.Coastal
                         ShaderUtil.ShaderHasError(m.shader))
                         throw new InvalidDataException("Invalid geometry or shader in " + prefab.name);
                 }
+            }
+            var sprigs = new System.Collections.Generic.HashSet<Texture>();
+            foreach (var tree in new[] { library.pine, library.cypress, library.willow })
+            {
+                var crown = tree.transform.Find("Crown");
+                var texture = crown.GetComponent<MeshRenderer>().sharedMaterial.mainTexture as Texture2D;
+                var mesh = crown.GetComponent<MeshFilter>().sharedMesh;
+                if (!texture || !sprigs.Add(texture) || texture.mipmapCount < 2 ||
+                    texture.wrapMode != TextureWrapMode.Clamp || mesh.normals.Length != mesh.vertexCount ||
+                    mesh.bounds.size.y < 2 || mesh.vertexCount > 48000)
+                    throw new InvalidDataException("Invalid foliage for " + tree.name);
+                Debug.Log($"Coastal Kit {tree.name} crown {mesh.vertexCount} vertices");
             }
             foreach (var t in new[] { library.green, library.fairway, library.rough, library.sand })
                 if (!t || t.wrapMode != TextureWrapMode.Repeat || t.mipmapCount < 2)

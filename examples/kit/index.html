@@ -31,19 +31,19 @@ dialog button{padding:7px 14px}dialog h2{margin:0}.bar span{display:flex;gap:6px
 @media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#grid{grid-template-columns:1fr}section{margin-top:18px}button{font-size:14px}dialog h2{font-size:28px}header small{display:none}}
 </style>
-<header><strong>SwingScope</strong><small>Tour Range &nbsp; / &nbsp; Headland &nbsp; 04</small><button id="export">Export notes ↓</button></header>
+<header><strong>SwingScope</strong><small>Tour Range &nbsp; / &nbsp; Headland &nbsp; 05</small><button id="export">Export notes ↓</button></header>
 <main>
 <section><div><div class="label">Asset library &nbsp; / &nbsp; 15 prefabs</div><h1>Coastal Kit</h1>
-<p>Choose a piece to inspect both views and mark it for revision.</p></div>
+<p>Open a tree to compare both versions. Choose All to browse the full kit.</p></div>
 <div><small id="count" aria-live="polite"></small><br><span id="storage">Notes stay in this browser. Export a copy to keep.</span></div></section>
 <nav aria-label="Asset categories"></nav><div id="grid"></div>
 <footer><span>Captured in Unity 6 &nbsp; · &nbsp; 1 unit = 1 yard &nbsp; · &nbsp; URP</span>
-<a href="https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/tour-range-v0.4.0">Download the Unity package ↗</a></footer>
+<a href="https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/tour-range-v0.5.0">Download the Unity package ↗</a></footer>
 </main>
 <dialog aria-labelledby="title">
 <div class="bar"><small id="index"></small><button id="close">Close ×</button></div>
 <img id="photo" alt="">
-<div class="bar"><h2 id="title"></h2><button id="angle"></button></div>
+<div class="bar"><h2 id="title"></h2><span><button id="compare" hidden></button><button id="angle"></button></span></div>
 <p id="description"></p>
 <label for="notes" class="label">Review notes</label>
 <textarea id="notes" rows="2" placeholder="What should change?"></textarea>
@@ -58,9 +58,9 @@ const pieces = [
  ['Raked Sand','Ground','Shell sand · Fine grains and curved rake marks.'],
  ['Pot Bunker','Bunkers','Deep bowl with a raised grass lip. Cut an opening in terrain before placing.'],
  ['Crescent Bunker','Bunkers','A sweeping sand face with a separate turf collar. Cut an opening in terrain before placing.'],
- ['Shore Pine','Trees','A tapering leader with layers of windblown needles.'],
- ['Wind Cypress','Trees','Forked limbs and a flat coastal crown.'],
- ['Weeping Willow','Trees','A wide crown with trailing sprays.'],
+ ['Shore Pine','Trees','Open whorls of needles on a tapered, curved trunk.'],
+ ['Wind Cypress','Trees','A leaning trunk with staggered forks and flattened fans of foliage.'],
+ ['Weeping Willow','Trees','Hanging branchlets with long leaves and a light, open crown.'],
  ['Golden Fescue','Plants','Arching blades and oat-colored seed heads.'],
  ['Blue Lupine','Plants','Blue and lavender flower spikes.'],
  ['Dune Broom','Plants','Low golden flowers for the edge of the rough.'],
@@ -71,12 +71,12 @@ const pieces = [
 const images = {}; // embedded by pack.py
 const $ = id => document.getElementById(id);
 const modal = document.querySelector('dialog');
-let reviews = {}, group = 'All', view = 0, active = 0;
-const key = 'swingscope-coastal-kit-04';
+let reviews = {}, group = 'Trees', view = 0, active = 0, previous = false;
+const key = 'swingscope-coastal-kit-05';
 function localWarning(){ $('storage').textContent='Temporary notes only. Export before closing.'; }
 try { reviews = JSON.parse(localStorage.getItem(key)) || {}; } catch { localWarning(); }
-function source(name,side){
- const file=name+'-'+side+'.jpg';
+function source(name,side,old=false){
+ const file=(old?'previous/':'')+name+'-'+side+'.jpg';
  return images[file] || 'views/'+file;
 }
 function visible(){ return pieces.map((p,i)=>i).filter(i=>group==='All'||pieces[i][1]===group); }
@@ -104,9 +104,14 @@ function render(){
  }
 }
 function toggle(){
- const name=pieces[active][0];
- $('photo').src=source(name,view);
- $('photo').alt=name+', view '+(view+1);
+ const [name,category]=pieces[active];
+ const tree=category==='Trees';
+ const version=tree?(previous?'Original':'Updated'):category;
+ $('index').textContent=version+'  /  '+String(active+1).padStart(2,'0')+' of '+pieces.length;
+ $('compare').hidden=!tree;
+ $('compare').textContent=previous?'Show updated':'Show original';
+ $('photo').src=source(name,view,previous);
+ $('photo').alt=name+', '+version+', view '+(view+1);
  $('angle').textContent=view?'First view':active<4?'Closer look':'Second view';
 }
 function mark(){
@@ -114,9 +119,8 @@ function mark(){
  for(const id of ['keep','revise']) $(id).setAttribute('aria-pressed',state=== $(id).textContent);
 }
 function inspect(i){
- active=i; view=0;
- const [name,category,description]=pieces[i];
- $('index').textContent=category+'  /  '+String(i+1).padStart(2,'0')+' of '+pieces.length;
+ active=i; view=0; previous=false;
+ const [name,,description]=pieces[i];
  $('title').textContent=name;
  $('description').textContent=description;
  $('notes').value=reviews[name]?.note || '';
@@ -140,6 +144,7 @@ for(const label of new Set(['All',...pieces.map(p=>p[1])])){
  button.onclick=()=>{ group=label; render(); };
  document.querySelector('nav').append(button);
 }
+$('compare').onclick=()=>{previous=!previous; toggle();};
 $('angle').onclick=()=>{view=1-view; toggle();};
 $('keep').onclick=()=>save('Keep');
 $('revise').onclick=()=>save('Revise');

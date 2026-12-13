@@ -28,6 +28,12 @@ Shader "SwingScope/TourGrove"
             float wind=sin(p.z*1.4+_Time.y*1.5)+.46*sin(p.x*2.47-_Time.y*2.65);
             if (_Kind==1 || _Kind==3) p.x+=wind*uv.y*(_Kind==1?.052:.013);
             o.world=TransformObjectToWorld(p.xyz);
+            if(_Kind==5)
+            {
+                float phase=dot(o.world.xz,float2(.68,.35))+_Time.y*1.36;
+                float breeze=sin(phase)+.38*sin(phase*2.47+p.y*1.3);
+                o.world.xz+=float2(.072,.025)*breeze*uv.y*uv.y;
+            }
             o.pos=TransformWorldToHClip(o.world);
             o.normal=TransformObjectToWorldNormal(normal);
             o.uv=uv;
@@ -39,6 +45,12 @@ Shader "SwingScope/TourGrove"
             half mask=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).a;
             clip(mask-.28);
             return mask;
+        }
+        half3 Sprig(float2 uv)
+        {
+            half4 sampleLeaf=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv);
+            clip(sampleLeaf.a-.36);
+            return sampleLeaf.rgb;
         }
         ENDHLSL
         Pass
@@ -66,6 +78,18 @@ Shader "SwingScope/TourGrove"
                     c*=.6+.63*Spray(i.uv);
                     diffuse=.44+.52*abs(dot(n,sun.direction));
                     shade=.28+.72*shade;
+                }
+                else if(_Kind==5)
+                {
+                    half3 leaf=Sprig(i.uv);
+                    half3 warm=lerp(half3(.84,.98,1.08),half3(1.19,1.05,.77),leaf.g);
+                    half3 sunlit=c*warm*(.61+.83*leaf.r);
+                    half back=pow(saturate(dot(normalize(p-_WorldSpaceCameraPos),sun.direction)),4);
+                    half wrapped=saturate(.43+.64*dot(n,sun.direction));
+                    half3 light=half3(.46,.57,.69)+half3(.81,.76,.52)*wrapped*(.26+.74*shade);
+                    c=sunlit*(light+back*shade*half3(.45,.39,.12));
+                    c=lerp(c,half3(.27,.22,.135)*light,leaf.b);
+                    return half4(lerp(c,half3(.59,.72,.85),1-exp(-d*.00155)),1);
                 }
                 else if(_Kind==2)
                 {
@@ -102,6 +126,7 @@ Shader "SwingScope/TourGrove"
             half4 Cast(Varyings i):SV_Target
             {
                 if(_Kind==1) Spray(i.uv);
+                if(_Kind==5) Sprig(i.uv);
                 return 0;
             }
             ENDHLSL
