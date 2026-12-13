@@ -4,6 +4,8 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The view stays at the tee through first landing, then follows the bounce and roll. Watch the [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
 
+**[Download the trained BallNet detector and training data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0)** · [Asset index and training instructions](docs/BALLNET.md)
+
 Explore the [shot library and tracking results](docs/SHOTS.md) for 33 clubs, partial swings, shaped shots and mishits. Try **50% 6 iron** or **PW chip** from the Range example menu.
 
 The [color and lighting study](docs/COLOR.md) compares the original and retrained detectors. Try **Orange foam** or **Yellow foam** from the example menu on Mac.

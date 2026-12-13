@@ -29,6 +29,8 @@ For **Foam at Home**, replay **Foam iron**, **Orange foam**, **Yellow foam** or 
 
 ## Enable inference
 
+For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and foam conversion require separate models.
+
 The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
 
 ```sh

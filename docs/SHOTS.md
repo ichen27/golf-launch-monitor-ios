@@ -39,6 +39,8 @@ The 48 training examples named 400-yard use 225.5–226.5 mph ball speed, about 
 
 ## Reproduce
 
+To train directly from the archived crops or score the supplied detector, follow the [BallNet download and training instructions](BALLNET.md). The steps below rebuild the synthetic imagery from scratch.
+
 Start with the [color checkpoint](COLOR.md#reproduce), vision environment and renderer. Use a fresh private directory. On a machine without MPS use the CPU option. The renderer, hardware and starting checkpoint can affect results. The published report is the archived run.
 
 ```sh
@@ -54,4 +56,4 @@ python -m vision.shot_replays "$root/demo" "$root/fixtures"
 python -m unittest discover -s tests -p test_shot_matrix.py -v
 ```
 
-The report command writes JSON and sibling HTML. Each training row includes a seed, club, scenario, club speed in mph, face coordinates in mm and a launch array of ball speed in mph, elevation and direction in degrees, spin in rpm and axis in degrees. Whiffs have a null launch. Test rows contain paired results with the prior detector under `before`. The [iOS instructions](../iOS/README.md#enable-inference) cover export. Private models and the roughly 11 GB render and crop cache stay outside Git.
+The report command writes JSON and sibling HTML. Each training row includes a seed, club, scenario, club speed in mph, face coordinates in mm and a launch array of ball speed in mph, elevation and direction in degrees, spin in rpm and axis in degrees. Whiffs have a null launch. Test rows contain paired results with the prior detector under `before`. The [iOS instructions](../iOS/README.md#enable-inference) cover export. Weights and large datasets are distributed through the private GitHub release. The local render cache stays outside Git.
