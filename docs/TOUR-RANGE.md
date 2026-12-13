@@ -10,9 +10,9 @@ Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **
 
 ## Coastal Kit
 
-[Download the Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/CoastalKit.unitypackage) · [Download the offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/Coastal-Kit.html)
+[Searchable library and editable sources](../examples/kit/README.md) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/CoastalKit.unitypackage) · [Offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/Coastal-Kit.html)
 
-Open the gallery in a browser. It starts on **Trees**. Select a tree and click **Show original** or **Show updated** to compare the 0.4 and 0.5 models at either camera angle. Choose **All** for all 15 pieces. Use **Keep** or **Revise**, then **Export notes** to save a text file. Local browser storage can be temporary, especially for downloaded files.
+Open the gallery and filter by **Trees**. Select a tree and click **Show original** or **Show updated** to compare the 0.4 and 0.5 models at either camera angle. Use **Keep** or **Revise**, then **Export notes** to save your review. **Export list** saves the filtered inventory with its source paths. The project components include additional terrain, vegetation, lighting and camera systems used in the game.
 
 ![Original pine, cypress and willow above the updated trees](../examples/kit/trees.jpg)
 
@@ -35,7 +35,7 @@ Import the complete package into a Unity 6000.3.12f1 URP 17.3.0 project. Drag a 
 
 Use **Tools → Coastal Kit → Validate assets** to check the library. **Rebuild assets** regenerates the contents of `Generated` from the [editor sources](../Unity/Assets/CoastalKit/Editor) and refreshes the package. Duplicate any hand-edited variants outside that folder first. **Export package** writes `CoastalKit.unitypackage` at the Unity project root. The kit includes its own source notices.
 
-For a fresh gallery, run the built player with `-tourSmoke -tourLibrary -logFile -` at 1280 × 720. It captures two isolated frames per item in the logged directory. Save each `kit-Name-N.png` as `examples/kit/views/Name-N.jpg` with the same spaces and capitalization. Keep the six baseline images in `views/previous` for the comparison. Open [the gallery source](../examples/kit/index.html) locally or run `python3 examples/kit/pack.py > Coastal-Kit.html` to embed all views in one file.
+For a fresh gallery, run the built player with `-tourSmoke -tourLibrary -logFile -` at 1280 × 720. It captures two isolated frames per item in the logged directory. Save each `kit-Name-N.png` as `examples/kit/views/Name-N.jpg` with the same spaces and capitalization. Keep the six baseline images in `views/previous` for the comparison. Follow the [library maintenance steps](../examples/kit/README.md#maintain-the-library) to refresh the inventory and embed all views in one file.
 
 ## Play
 

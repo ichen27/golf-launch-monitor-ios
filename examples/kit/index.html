@@ -1,170 +1,721 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Coastal Kit · SwingScope</title>
-<link rel="icon" href="data:,">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f5ed;color:#142f25;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-header,main{width:min(1320px,92%);margin:auto}
-header,nav,footer,section,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-header{padding:22px 0;border-bottom:1px solid #cdd4c8}
-small,.label{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
-header strong{font-size:20px;letter-spacing:-1px}header strong:before{content:'⚑';color:#cf542f;margin-right:8px}
-h1,h2{font:normal clamp(40px,6vw,76px)/1 Georgia,serif;letter-spacing:-.05em;margin:12px 0}
-h2{font-size:36px}p{margin:4px 0 14px;color:#496054}section{margin:32px 0 20px}
-button,textarea{font:inherit;color:inherit}button{border:1px solid #bdc9bd;border-radius:30px;padding:9px 16px;background:none;cursor:pointer}
-button:hover{background:#e2eadb}button[aria-pressed=true],.solid{background:#163f32;color:white;border-color:#163f32}
-.solid:hover{background:#265949}
-nav{justify-content:flex-start;gap:7px;margin-bottom:24px}nav button{font-size:14px;padding:7px 15px}
-#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 16px;padding-bottom:36px}
-.card{display:block;padding:0;border:none;border-radius:7px;overflow:hidden;background:#fff;text-align:left;box-shadow:0 1px 2px #10352417}
-.card:hover{box-shadow:0 2px 12px #10352424}.card img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
-.card .bar{padding:13px 16px}.card strong{font-size:17px;font-weight:550}.card small{color:#637465}
-.card small[data-state=Revise]{color:#ae4b25}.card small[data-state=Keep]{color:#08794f}
-footer{border-top:1px solid #cdd4c8;padding:20px 0 44px;color:#496054;font-size:13px}a{color:inherit}
-dialog{width:min(980px,96vw);background:#f5f5ed;color:inherit;border:0;border-radius:12px;padding:16px}
-dialog::backdrop{background:#011c16bf}
-#photo{width:100%;height:min(51vh,52vw);object-fit:contain;border-radius:5px;display:block;background:#c1cfd2;margin:12px 0}
-textarea{resize:vertical;width:100%;border:1px solid #bdc9bd;padding:10px;border-radius:7px;background:#fff;margin:8px 0}
-dialog button{padding:7px 14px}dialog h2{margin:0}.bar span{display:flex;gap:6px}
-@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){#grid{grid-template-columns:1fr}section{margin-top:18px}button{font-size:14px}dialog h2{font-size:28px}header small{display:none}}
-</style>
-<header><strong>SwingScope</strong><small>Tour Range &nbsp; / &nbsp; Headland &nbsp; 05</small><button id="export">Export notes ↓</button></header>
-<main>
-<section><div><div class="label">Asset library &nbsp; / &nbsp; 15 prefabs</div><h1>Coastal Kit</h1>
-<p>Open a tree to compare both versions. Choose All to browse the full kit.</p></div>
-<div><small id="count" aria-live="polite"></small><br><span id="storage">Notes stay in this browser. Export a copy to keep.</span></div></section>
-<nav aria-label="Asset categories"></nav><div id="grid"></div>
-<footer><span>Captured in Unity 6 &nbsp; · &nbsp; 1 unit = 1 yard &nbsp; · &nbsp; URP</span>
-<a href="https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/tour-range-v0.5.0">Download the Unity package ↗</a></footer>
-</main>
-<dialog aria-labelledby="title">
-<div class="bar"><small id="index"></small><button id="close">Close ×</button></div>
-<img id="photo" alt="">
-<div class="bar"><h2 id="title"></h2><span><button id="compare" hidden></button><button id="angle"></button></span></div>
-<p id="description"></p>
-<label for="notes" class="label">Review notes</label>
-<textarea id="notes" rows="2" placeholder="What should change?"></textarea>
-<div class="bar"><span><button id="keep">Keep</button><button id="revise">Revise</button></span>
-<span><button id="prev">← Previous</button><button id="next" class="solid">Next →</button></span></div>
-</dialog>
-<script>
-const pieces = [
- ['Putting Green','Ground','Bentgrass · Fine cut with a tight grain.'],
- ['Fairway','Ground','Ryegrass · Mid-length blades with a directional lay.'],
- ['Rough','Ground','Tall fescue · Mixed straw and green blades.'],
- ['Raked Sand','Ground','Shell sand · Fine grains and curved rake marks.'],
- ['Pot Bunker','Bunkers','Deep bowl with a raised grass lip. Cut an opening in terrain before placing.'],
- ['Crescent Bunker','Bunkers','A sweeping sand face with a separate turf collar. Cut an opening in terrain before placing.'],
- ['Shore Pine','Trees','Open whorls of needles on a tapered, curved trunk.'],
- ['Wind Cypress','Trees','A leaning trunk with staggered forks and flattened fans of foliage.'],
- ['Weeping Willow','Trees','Hanging branchlets with long leaves and a light, open crown.'],
- ['Golden Fescue','Plants','Arching blades and oat-colored seed heads.'],
- ['Blue Lupine','Plants','Blue and lavender flower spikes.'],
- ['Dune Broom','Plants','Low golden flowers for the edge of the rough.'],
- ['Pacific Sky','Weather','Panoramic dome · Set the camera far clip above 1,500 units.'],
- ['Open Water','Weather','Animated swell, ripples and highlights. The coastal range adds surf.'],
- ['Pearl Ball','Equipment','362 modeled dimples · 42.67 mm at native scale. The game enlarges it for visibility.']
-];
-const images = {}; // embedded by pack.py
-const $ = id => document.getElementById(id);
-const modal = document.querySelector('dialog');
-let reviews = {}, group = 'Trees', view = 0, active = 0, previous = false;
-const key = 'swingscope-coastal-kit-05';
-function localWarning(){ $('storage').textContent='Temporary notes only. Export before closing.'; }
-try { reviews = JSON.parse(localStorage.getItem(key)) || {}; } catch { localWarning(); }
-function source(name,side,old=false){
- const file=(old?'previous/':'')+name+'-'+side+'.jpg';
- return images[file] || 'views/'+file;
-}
-function visible(){ return pieces.map((p,i)=>i).filter(i=>group==='All'||pieces[i][1]===group); }
-function render(){
- $('grid').replaceChildren();
- let reviewed=0, revise=0;
- for(const [name] of pieces){
-   if(reviews[name]?.state) reviewed++;
-   if(reviews[name]?.state==='Revise') revise++;
- }
- $('count').textContent=reviewed+' / '+pieces.length+' reviewed  ·  '+revise+' to revise';
- for(const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed',button.textContent===group);
- for(const i of visible()){
-   const [name,category]=pieces[i], state=reviews[name]?.state;
-   const card=document.createElement('button');
-   card.className='card';
-   card.innerHTML='<img alt=""><div class="bar"><strong></strong><small></small></div>';
-   card.querySelector('img').src=source(name,0);
-   card.querySelector('strong').textContent=name;
-   const tag=card.querySelector('small');
-   tag.textContent=state || category;
-   tag.dataset.state=state || '';
-   card.onclick=()=>inspect(i);
-   $('grid').append(card);
- }
-}
-function toggle(){
- const [name,category]=pieces[active];
- const tree=category==='Trees';
- const version=tree?(previous?'Original':'Updated'):category;
- $('index').textContent=version+'  /  '+String(active+1).padStart(2,'0')+' of '+pieces.length;
- $('compare').hidden=!tree;
- $('compare').textContent=previous?'Show updated':'Show original';
- $('photo').src=source(name,view,previous);
- $('photo').alt=name+', '+version+', view '+(view+1);
- $('angle').textContent=view?'First view':active<4?'Closer look':'Second view';
-}
-function mark(){
- const state=reviews[pieces[active][0]]?.state;
- for(const id of ['keep','revise']) $(id).setAttribute('aria-pressed',state=== $(id).textContent);
-}
-function inspect(i){
- active=i; view=0; previous=false;
- const [name,,description]=pieces[i];
- $('title').textContent=name;
- $('description').textContent=description;
- $('notes').value=reviews[name]?.note || '';
- toggle(); mark();
- $('next').disabled=$('prev').disabled=visible().length===1;
- if(!modal.open) modal.showModal();
-}
-function save(state){
- const name=pieces[active][0], old=reviews[name]?.state;
- reviews[name]={state:state ? (old===state?'':state) : old, note:$('notes').value};
- try { localStorage.setItem(key,JSON.stringify(reviews)); } catch { localWarning(); }
- mark();
-}
-function step(direction){
- const ids=visible();
- inspect(ids[(ids.indexOf(active)+direction+ids.length)%ids.length]);
-}
-for(const label of new Set(['All',...pieces.map(p=>p[1])])){
- const button=document.createElement('button');
- button.textContent=label;
- button.onclick=()=>{ group=label; render(); };
- document.querySelector('nav').append(button);
-}
-$('compare').onclick=()=>{previous=!previous; toggle();};
-$('angle').onclick=()=>{view=1-view; toggle();};
-$('keep').onclick=()=>save('Keep');
-$('revise').onclick=()=>save('Revise');
-$('notes').oninput=()=>save();
-$('close').onclick=()=>modal.close();
-modal.onclose=render;
-$('prev').onclick=()=>step(-1);
-$('next').onclick=()=>step(1);
-modal.onkeydown=e=>{
- if(e.target=== $('notes')) return;
- if(e.key==='ArrowRight') step(1);
- if(e.key==='ArrowLeft') step(-1);
-};
-$('export').onclick=()=>{
- const lines=pieces.map(([name])=>name+' — '+(reviews[name]?.state||'Unreviewed')+'\n'+(reviews[name]?.note||''));
- const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([lines.join('\n\n')],{type:'text/plain'}));
- a.download='Coastal-Kit-review.txt'; a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-};
-render();
-</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Coastal Kit · SwingScope asset library</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #123c32;
+      --line: #d1d8cc;
+      --muted: #51675a;
+      --paper: #f6f6ef;
+      --white: #fff;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        15px/1.46 -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+    }
+    header,
+    main {
+      width: min(1360px, 92%);
+      margin: auto;
+    }
+    header,
+    nav,
+    footer,
+    section,
+    .bar,
+    .tools,
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    small,
+    .label {
+      font:
+        600 11px/1.45 ui-monospace,
+        monospace;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    header strong {
+      font-size: 21px;
+      letter-spacing: -0.8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h1,
+    h2 {
+      font:
+        normal clamp(42px, 5.8vw, 74px)/1 Georgia,
+        serif;
+      letter-spacing: -0.055em;
+      margin: 8px 0;
+    }
+    h2 {
+      font-size: 34px;
+    }
+    p {
+      margin: 5px 0 8px;
+      color: var(--muted);
+    }
+    section {
+      margin: 28px 0 22px;
+    }
+    button,
+    textarea,
+    input,
+    select,
+    .link {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select,
+    .link {
+      border: 1px solid #bbcabb;
+      border-radius: 30px;
+      padding: 9px 15px;
+      background: transparent;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover,
+    .link:hover {
+      background: #e6eddf;
+    }
+    button[aria-pressed="true"],
+    .solid {
+      background: var(--ink);
+      color: white;
+      border-color: var(--ink);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .solid:hover {
+      background: #265949;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+    .link {
+      text-decoration: none;
+      display: inline-block;
+    }
+    :focus-visible {
+      outline: 3px solid #d56534;
+      outline-offset: 2px;
+    }
+    .tools {
+      border-block: 1px solid var(--line);
+      padding: 15px 0;
+      justify-content: flex-start;
+    }
+    .tools input {
+      min-width: 185px;
+      flex: 1;
+      background: white;
+      border: 1px solid #bbcabb;
+      border-radius: 8px;
+      padding: 11px 16px;
+    }
+    .tools select {
+      border-radius: 8px;
+      padding: 11px;
+    }
+    nav {
+      justify-content: flex-start;
+      gap: 7px;
+      margin: 16px 0 22px;
+    }
+    nav button {
+      font-size: 14px;
+      padding: 6px 13px;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px 16px;
+      padding-bottom: 34px;
+    }
+    .card {
+      display: block;
+      padding: 0;
+      border: none;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--white);
+      text-align: left;
+      box-shadow: 0 1px 3px #10352419;
+    }
+    .card:hover {
+      background: white;
+      box-shadow: 0 3px 14px #1035242b;
+    }
+    .card img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16/9;
+      object-fit: cover;
+    }
+    .card .bar {
+      padding: 13px 16px;
+      gap: 4px;
+    }
+    .card strong {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.45px;
+    }
+    .card small {
+      color: var(--muted);
+    }
+    .card span {
+      font-size: 13px;
+      color: var(--muted);
+      width: 100%;
+    }
+    .card small[data-state="Revise"] {
+      color: #ae4b25;
+    }
+    .card small[data-state="Keep"] {
+      color: #08794f;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 20px 0 44px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    dialog {
+      width: min(1080px, 96vw);
+      max-height: 95vh;
+      background: var(--paper);
+      color: inherit;
+      border: 0;
+      border-radius: 14px;
+      padding: 20px;
+    }
+    dialog::backdrop {
+      background: #011c16c9;
+    }
+    .inspect {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      gap: 24px;
+      margin: 18px 0;
+    }
+    #photo {
+      width: 100%;
+      aspect-ratio: 16/10;
+      object-fit: contain;
+      border-radius: 6px;
+      display: block;
+      background: #e1e8dd;
+      margin-bottom: 12px;
+    }
+    textarea {
+      resize: vertical;
+      width: 100%;
+      border: 1px solid #bdc9bd;
+      padding: 10px;
+      border-radius: 7px;
+      background: white;
+      margin: 5px 0;
+    }
+    dialog button {
+      padding: 7px 14px;
+    }
+    dialog h2 {
+      margin: 0;
+    }
+    dialog .actions {
+      justify-content: flex-start;
+      gap: 6px;
+    }
+    aside {
+      overflow-wrap: anywhere;
+    }
+    aside p {
+      margin: 6px 0 12px;
+    }
+    #path {
+      display: block;
+      padding: 9px;
+      background: #e5ebdf;
+      border-radius: 5px;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    details {
+      margin: 13px 0;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    details a {
+      display: block;
+      margin-top: 6px;
+    }
+    #summary {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #empty {
+      text-align: center;
+      padding: 28px;
+    }
+    @media (max-width: 920px) {
+      #grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .inspect {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      #photo {
+        max-height: 43vh;
+      }
+    }
+    @media (max-width: 600px) {
+      #grid {
+        grid-template-columns: 1fr;
+      }
+      header {
+        padding: 12px 0;
+      }
+      section {
+        margin: 18px 0;
+      }
+      button,
+      .link,
+      select {
+        font-size: 13px;
+        padding: 8px 11px;
+      }
+      .tools input {
+        flex-basis: 100%;
+      }
+      .tools select {
+        flex: auto;
+      }
+      dialog {
+        padding: 14px;
+      }
+      dialog h2 {
+        font-size: 29px;
+      }
+      nav {
+        gap: 6px;
+      }
+      nav button {
+        font-size: 13px;
+        padding: 5px 10px;
+      }
+      .actions {
+        gap: 5px;
+      }
+    }
+  </style>
+  <header>
+    <strong
+      ><svg width="27" height="31" viewBox="0 0 27 31" aria-hidden="true">
+        <path d="M6 23V2" stroke="#123c32" stroke-width="2.3" />
+        <path d="M7 2L25 8 7 14Z" fill="#dc633c" />
+        <ellipse
+          cx="10"
+          cy="25"
+          rx="9"
+          ry="3"
+          fill="none"
+          stroke="#123c32"
+          stroke-width="2"
+        /></svg
+      >SwingScope</strong
+    >
+    <div class="actions">
+      <button id="export">Export notes ↓</button
+      ><button id="manifest">Export list ↓</button>
+    </div>
+  </header>
+  <main>
+    <section>
+      <div>
+        <div class="label">SwingScope Golf &nbsp; / &nbsp; Asset library</div>
+        <h1>Coastal Kit</h1>
+        <p id="inventory"></p>
+      </div>
+      <div class="actions">
+        <a class="link solid" id="package">Unity package ↗</a
+        ><a class="link" id="project">Full project ↗</a>
+      </div>
+    </section>
+    <div class="tools">
+      <input
+        type="search"
+        id="search"
+        aria-label="Search library"
+        placeholder="Search by name, use or source file"
+      />
+      <select id="kind" aria-label="Asset type">
+        <option value="">All types</option>
+        <option value="Prefab">Prefabs</option>
+        <option value="Component">Components</option>
+      </select>
+      <select id="review" aria-label="Review status">
+        <option value="">All reviews</option>
+        <option>Keep</option>
+        <option>Revise</option>
+        <option>Unreviewed</option>
+      </select>
+      <button id="clear">Reset filters</button>
+    </div>
+    <nav aria-label="Asset categories"></nav>
+    <div id="summary" class="bar">
+      <strong id="count" aria-live="polite"></strong
+      ><span id="storage"
+        >Reviews stay in this browser. Export notes to keep a copy.</span
+      >
+    </div>
+    <p id="empty" hidden>No matches. Try another term or reset the filters.</p>
+    <div id="grid"></div>
+    <footer>
+      <span
+        >Unity 6 · URP 17.3 · Prefabs use yards · Scale by 0.9144 for
+        metres</span
+      >
+      <a
+        href="https://github.com/ichen27/golf-launch-monitor-ios/blob/main/docs/TOUR-RANGE.md#third-party-assets"
+        >Sources and usage terms ↗</a
+      >
+    </footer>
+  </main>
+  <dialog aria-labelledby="title">
+    <div class="bar">
+      <small id="index"></small><button id="close">Close ×</button>
+    </div>
+    <div class="inspect">
+      <div>
+        <img id="photo" alt="" />
+        <div class="bar">
+          <div class="actions">
+            <button id="angle"></button><button id="compare" hidden></button>
+          </div>
+          <a id="large" download>Save image ↓</a>
+        </div>
+      </div>
+      <aside>
+        <h2 id="title"></h2>
+        <p id="description"></p>
+        <div class="label" id="method"></div>
+        <p id="use"></p>
+        <code id="path"></code>
+        <div class="actions">
+          <button id="copy">Copy path</button
+          ><a id="source" target="_blank" rel="noopener">Source ↗</a>
+        </div>
+        <details id="details">
+          <summary id="files"></summary>
+          <div id="related"></div>
+        </details>
+        <small id="revision"></small>
+      </aside>
+    </div>
+    <label for="notes" class="label">Review notes</label>
+    <textarea id="notes" rows="2" placeholder="What should change?"></textarea>
+    <div class="bar">
+      <div class="actions">
+        <button id="keep">Keep</button><button id="revise">Revise</button>
+      </div>
+      <div class="actions">
+        <button id="prev">← Previous</button
+        ><button id="next" class="solid">Next →</button>
+      </div>
+    </div>
+  </dialog>
+  <script src="catalog.js"></script>
+  <script>
+    const images = {};
+    const $ = (id) => document.getElementById(id);
+    const modal = document.querySelector("dialog");
+    const repo = "https://github.com/ichen27/golf-launch-monitor-ios";
+    const version = "coastal-kit-v0.6.0";
+    const download = repo + "/releases/download/" + version + "/";
+    $("package").href = download + "CoastalKit.unitypackage";
+    $("project").href = download + "SwingScope-Graphics-Project.zip";
+    const pathURL = (path) =>
+      repo +
+      "/blob/main/Unity/Assets/" +
+      path.split("/").map(encodeURIComponent).join("/");
+    const key = "swingscope-coastal-kit-05";
+    let reviews = {},
+      group = "All",
+      view = 0,
+      active,
+      previous = false;
+    function localWarning() {
+      $("storage").textContent = "Temporary notes only. Export before closing.";
+    }
+    try {
+      reviews = JSON.parse(localStorage.getItem(key)) || {};
+    } catch {
+      localWarning();
+    }
+    const prefabs = pieces.filter((p) => p.kind === "Prefab").length;
+    $("inventory").textContent =
+      prefabs +
+      " ready-to-place prefabs and " +
+      (pieces.length - prefabs) +
+      " project components. Open a card for both views and reuse instructions.";
+    function source(p, side, old = false) {
+      const file = (old ? p.previous : p.views)[side];
+      return images[file] || "../" + file;
+    }
+    function visible() {
+      const words = $("search").value.trim().toLowerCase().split(/\s+/);
+      return pieces.filter((p) => {
+        const state = reviews[p.name]?.state || "Unreviewed";
+        const haystack = [
+          p.name,
+          p.category,
+          p.kind,
+          p.description,
+          p.use,
+          p.source,
+          ...p.related,
+          ...(p.dependencies || []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return (
+          (group === "All" || p.category === group) &&
+          (!$("kind").value || p.kind === $("kind").value) &&
+          (!$("review").value || state === $("review").value) &&
+          words.every((w) => haystack.includes(w))
+        );
+      });
+    }
+    function render() {
+      const shown = visible();
+      if (
+        group === "All" &&
+        !$("search").value &&
+        !$("kind").value &&
+        !$("review").value
+      ) {
+        const featured = ["Wind Cypress", "Sculpted bunkers", "Open Water"];
+        const rank = (p) =>
+          featured.includes(p.name)
+            ? featured.indexOf(p.name)
+            : featured.length;
+        shown.sort((a, b) => rank(a) - rank(b));
+      }
+      $("grid").replaceChildren();
+      $("empty").hidden = !!shown.length;
+      $("manifest").disabled = !shown.length;
+      $("count").textContent =
+        shown.length +
+        " of " +
+        pieces.length +
+        " shown  ·  " +
+        pieces.filter((p) => reviews[p.name]?.state === "Keep").length +
+        " kept  ·  " +
+        pieces.filter((p) => reviews[p.name]?.state === "Revise").length +
+        " to revise";
+      for (const button of document.querySelectorAll("nav button"))
+        button.setAttribute("aria-pressed", button.textContent === group);
+      for (const p of shown) {
+        const state = reviews[p.name]?.state;
+        const card = document.createElement("button");
+        card.className = "card";
+        card.innerHTML =
+          '<img alt="" loading="lazy"><div class="bar"><strong></strong><small></small><span></span></div>';
+        card.querySelector("img").src = source(p, 0);
+        card.querySelector("strong").textContent = p.name;
+        const tag = card.querySelector("small");
+        tag.textContent = state || p.kind;
+        tag.dataset.state = state || "";
+        card.querySelector("span").textContent =
+          p.category +
+          "  /  " +
+          (p.kind === "Prefab" ? "Unity package" : "Full project");
+        card.onclick = () => inspect(p);
+        $("grid").append(card);
+      }
+    }
+    function toggle() {
+      const version = previous ? "Original" : active.category;
+      $("index").textContent =
+        active.kind + " / " + version + " / View " + (view + 1) + " of 2";
+      $("compare").hidden = !active.previous;
+      $("compare").textContent = previous ? "Show updated" : "Show original";
+      $("photo").src = source(active, view, previous);
+      $("photo").alt = active.name + ", " + version + ", view " + (view + 1);
+      $("large").href = $("photo").src;
+      $("large").download = (previous ? active.previous : active.views)[view]
+        .split("/")
+        .pop();
+      $("angle").textContent = view ? "First view" : "Second view";
+    }
+    function mark() {
+      const state = reviews[active.name]?.state;
+      for (const id of ["keep", "revise"])
+        $(id).setAttribute("aria-pressed", state === $(id).textContent);
+    }
+    function inspect(p) {
+      active = p;
+      view = 0;
+      previous = false;
+      $("title").textContent = p.name;
+      $("description").textContent = p.description;
+      $("method").textContent =
+        p.kind === "Prefab"
+          ? "Place in Unity · Coastal Kit"
+          : "Adapt in the full project";
+      $("use").textContent = p.use;
+      $("path").textContent = "Assets/" + p.source;
+      $("source").href = pathURL(p.source);
+      $("revision").textContent = "Revision " + p.revision;
+      $("copy").textContent = "Copy path";
+      $("details").open = false;
+      const files = [...p.related, ...(p.dependencies || [])];
+      $("files").textContent = "Related files (" + files.length + ")";
+      $("related").replaceChildren();
+      for (const path of files) {
+        const a = document.createElement("a");
+        a.href = pathURL(path);
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = path;
+        $("related").append(a);
+      }
+      $("notes").value = reviews[p.name]?.note || "";
+      toggle();
+      mark();
+      if (!modal.open) {
+        sequence = visible();
+        $("next").disabled = $("prev").disabled = sequence.length < 2;
+        modal.showModal();
+      }
+      modal.scrollTop = 0;
+    }
+    function save(state) {
+      const name = active.name,
+        old = reviews[name]?.state;
+      reviews[name] = {
+        state: state ? (old === state ? "" : state) : old,
+        note: $("notes").value,
+      };
+      try {
+        localStorage.setItem(key, JSON.stringify(reviews));
+      } catch {
+        localWarning();
+      }
+      mark();
+    }
+    let sequence = [];
+    function step(direction) {
+      inspect(
+        sequence[
+          (sequence.indexOf(active) + direction + sequence.length) %
+            sequence.length
+        ],
+      );
+    }
+
+    for (const label of new Set(["All", ...pieces.map((p) => p.category)])) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => {
+        group = label;
+        render();
+      };
+      document.querySelector("nav").append(button);
+    }
+    $("search").oninput = render;
+    $("kind").onchange = $("review").onchange = render;
+    $("clear").onclick = () => {
+      group = "All";
+      $("search").value = $("review").value = $("kind").value = "";
+      render();
+    };
+    $("compare").onclick = () => {
+      previous = !previous;
+      toggle();
+    };
+    $("angle").onclick = () => {
+      view = 1 - view;
+      toggle();
+    };
+    $("keep").onclick = () => save("Keep");
+    $("revise").onclick = () => save("Revise");
+    $("notes").oninput = () => save();
+    $("close").onclick = () => modal.close();
+    modal.onclose = render;
+    $("prev").onclick = () => step(-1);
+    $("next").onclick = () => step(1);
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("path").textContent);
+        $("copy").textContent = "Copied";
+      } catch {
+        window.getSelection().selectAllChildren($("path"));
+        $("copy").textContent = "Path selected";
+      }
+    };
+    modal.onkeydown = (e) => {
+      if (e.target === $("notes")) return;
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    };
+    function downloadFile(name, type, content) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    $("export").onclick = () => {
+      const lines = pieces.map(
+        (p) =>
+          p.name +
+          " — " +
+          (reviews[p.name]?.state || "Unreviewed") +
+          "\n" +
+          (reviews[p.name]?.note || ""),
+      );
+      downloadFile("Coastal-Kit-review.txt", "text/plain", lines.join("\n\n"));
+    };
+    $("manifest").onclick = () =>
+      downloadFile(
+        "SwingScope-assets.json",
+        "application/json",
+        JSON.stringify(visible(), null, 2),
+      );
+    render();
+  </script>
 </html>

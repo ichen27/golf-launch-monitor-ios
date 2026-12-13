@@ -48,6 +48,8 @@ Select one of ten greens from 50 to 300 yards by tapping a target or its yardage
 
 ## Shared scenery
 
+The [Coastal Kit library](../examples/kit/README.md) pairs two views of each piece with its Unity files and setup instructions. [Register new pieces](../examples/kit/README.md#maintain-the-library) alongside their source.
+
 Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes use the Tour ground shader for grass cuts, mowing grain, relief, bunker edges and near and distant shadows. They share the daylight sky, animated water, trees, rock and fescue geometry and ball. Each layout controls its own elevations, contours and planting. The sunset option uses a separate sky. Tree and rock positions are illustrative, with simpler crowns for distant trees.
 
 [Headland](../docs/TOUR-RANGE.md) computes its contours directly. For the other layouts, [the generator](../course/links.js) measures distance to the original polygon and SVG edges. Each compressed grid stores green, sand, fairway and tee or shoreline distances. Negative values are inside a shape. Grid spacing is one metre on Pebble and half a yard in practice. These fields drive the terrain mesh, material transitions, grass and surf. The course mesh becomes coarser beyond the current hole.
