@@ -27,6 +27,39 @@ final class GameTests: XCTestCase {
     XCTAssertThrowsError(try resumed.validate(for: .range))
   }
 
+  func testSeparatePinScoringAndResume() throws {
+    var record = RoundRecord(.closest)
+    let checkpoint = GameCheckpoint(
+      number: 1, strokes: 150, scores: [], pos: [0, 0],
+      aim: 1, wind: 0, bearing: 0, pending: nil, target: 150, offset: 2)
+    record.checkpoint = checkpoint
+    let stored = try JSONDecoder().decode(RoundRecord.self, from: JSONEncoder().encode(record))
+    XCTAssertEqual(stored.map?.mode, .closest)
+    XCTAssertEqual(stored.checkpoint?.target, 150)
+    XCTAssertNoThrow(try checkpoint.validate(for: .closest))
+    XCTAssertThrowsError(try checkpoint.validate(for: .range))
+    func attempt(_ pin: Double, _ remaining: Double, _ hit: Bool) -> GameStroke {
+      GameStroke(
+        id: UUID(), source: .preset, hole: 1, stroke: 151, club: "Iron",
+        launch: GameLaunch(speed: 90, loft: 18, direction: 0, spin: 5000, axis: 0), aim: 0, wind: 0,
+        bearing: 0, start: [0, 0], first: [125, 0], end: [128, 0], lie: "fairway", land: "fairway",
+        penalty: false, putts: nil, picked: false, remaining: remaining, carry: 125, total: 128,
+        peak: 20, hang: 3, time: 4, trace: [[0, 0, 0, 0], [4, 128, 0, 0]], target: pin, onGreen: hit
+      )
+    }
+    let winner = attempt(150, 0.7, true)
+    let best = GameStroke.closestByTarget([
+      attempt(150, 2, true), winner, attempt(150, 0.7, true),
+      attempt(150, 0.2, false), attempt(175, 0, true), attempt(250, 40, false),
+    ])
+    XCTAssertEqual(best.count, 2)
+    XCTAssertEqual(best[150]?.id, winner.id)
+    XCTAssertEqual(best[175]?.pinDistance, "0.0 ft")
+    XCTAssertNoThrow(try winner.validate(for: .closest))
+    XCTAssertThrowsError(try winner.validate(for: .range))
+    XCTAssertThrowsError(try attempt(0, 2, true).validate(for: .closest))
+  }
+
   func testLargeBucketOfBalls() throws {
     let bucket = GameCheckpoint(
       number: 1, strokes: 150, scores: [], pos: [0, 0],

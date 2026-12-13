@@ -32,7 +32,10 @@ struct RecorderView: View {
               leaveMenu = true
             }
           } label: {
-            Label(state.round?.mode == .range ? "Range" : "Course", systemImage: "chevron.left")
+            Label(
+              state.round?.mode == .course
+                ? "Course" : state.round?.mode == .closest ? "Pin" : "Range",
+              systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
           if state.demo {

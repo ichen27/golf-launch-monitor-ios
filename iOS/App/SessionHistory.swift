@@ -17,7 +17,7 @@ struct SessionHistory: View {
               })
           } label: {
             HStack(spacing: 14) {
-              Image(systemName: round.mode == .range ? "scope" : "flag.fill").foregroundStyle(
+              Image(systemName: round.mode.icon).foregroundStyle(
                 accent)
               VStack(alignment: .leading, spacing: 4) {
                 Text(round.title).bold()
@@ -28,7 +28,7 @@ struct SessionHistory: View {
               Spacer()
               let shots = state.shots(in: round.id)
               VStack(alignment: .trailing, spacing: 4) {
-                Text("\(shots.count) shots · \(shots.filter(\.hasMovie).count) videos").font(
+                Text("\(shots.shotCount) · \(shots.videoCount)").font(
                   .subheadline)
                 Text(round.ended == nil ? "In progress" : "Finished").foregroundStyle(
                   round.ended == nil ? accent : quiet
@@ -84,6 +84,36 @@ struct SessionDetail: View {
               Text("Finished").foregroundStyle(quiet)
             }
           }
+          if round.mode == .closest {
+            let strokes = items.reversed().compactMap(\.game)
+            let winners = GameStroke.closestByTarget(strokes)
+            HStack {
+              info("Shots", "\(items.count)")
+              info("Videos", "\(items.filter(\.hasMovie).count)")
+              info("On green", "\(strokes.filter { $0.onGreen == true }.count) / \(strokes.count)")
+              info("Pins hit", "\(winners.count)")
+            }
+            Text("Closest first landing on each green wins. Unreadable shots stay in history.")
+              .font(.caption).foregroundStyle(quiet)
+            ForEach(winners.keys.sorted(), id: \.self) { yardage in
+              if let best = winners[yardage], let winner = items.first(where: { $0.id == best.id })
+              {
+                Button {
+                  edit = winner
+                } label: {
+                  HStack {
+                    Image(systemName: "trophy.fill").foregroundStyle(.yellow)
+                    Text(best.pinName ?? "Pin").bold()
+                    Text("Shot #\(winner.sequence ?? best.stroke)")
+                      .foregroundStyle(quiet)
+                    Spacer()
+                    Text(best.pinDistance).foregroundStyle(accent).bold()
+                    Image(systemName: "chevron.right").foregroundStyle(quiet)
+                  }
+                }.foregroundStyle(.primary).accessibilityIdentifier("pinWinner")
+              }
+            }
+          }
           if round.mode == .range {
             let distances = items.compactMap(\.carry)
             HStack {
@@ -127,7 +157,7 @@ struct SessionDetail: View {
                 Text(s.summaryName).bold()
                 Text(
                   [
-                    s.sequence.map { "#\($0)" }, s.hole.map { "Hole \($0)" },
+                    s.sequence.map { "#\($0)" }, s.hole.map { "Hole \($0)" }, s.game?.pinName,
                     s.date.formatted(date: .omitted, time: .standard),
                     s.game?.mulligan == true ? "Mulligan" : nil,
                     s.hasMovie ? nil : "Video unavailable",
@@ -136,7 +166,10 @@ struct SessionDetail: View {
               }
               Spacer()
               Text(
-                s.carry.map { String(format: "%.0f yd", $0) } ?? s.analysis?.launch.map {
+                s.game.flatMap { game in
+                  game.pinName == nil
+                    ? nil : (game.onGreen == true ? "" : "Miss · ") + game.pinDistance
+                } ?? s.carry.map { String(format: "%.0f yd", $0) } ?? s.analysis?.launch.map {
                   String(format: "%.1f mph", $0.mph)
                 } ?? s.status
               ).foregroundStyle(accent).font(.subheadline)
@@ -165,7 +198,7 @@ struct GameMetrics: View {
         ? "Driving range · \(stroke.club)"
         : stroke.target == nil
           ? "Hole \(stroke.hole) · Shot \(stroke.stroke) · \(stroke.club)"
-          : "Range · \(stroke.club) · \(Int(stroke.target ?? 0)) yd target"
+          : "Closest to the Pin · \(stroke.club) · \(stroke.pinName ?? "")"
     ) {
       if let green = stroke.onGreen {
         Text(green ? "On green" : "Missed target").foregroundStyle(green ? accent : quiet)
@@ -193,7 +226,11 @@ struct GameMetrics: View {
         if stroke.target == 0, stroke.first.count == 2 {
           cell("Side", stroke.first[1] / 0.9144, "yd")
         } else {
-          cell("To pin", stroke.remaining / 0.9144, "yd")
+          if stroke.pinName != nil {
+            cell("To pin", stroke.remaining / 0.3048, "ft")
+          } else {
+            cell("To pin", stroke.remaining / 0.9144, "yd")
+          }
         }
       }
       Text(

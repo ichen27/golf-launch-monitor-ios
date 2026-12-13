@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionBridge, strokeRecord } from "./session.js";
-import { rangeStroke } from "./rangeSession.js";
+import { pinScore, rangeStroke } from "./rangeSession.js";
 import { bag } from "./physics.js";
 const pin={ yd:150, x:0, z:150, radius:13 };
 const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
@@ -58,4 +58,15 @@ test("striped range measures side relative to center and keeps carry",()=>{
   assert.ok(mark.x < 0);
   assert.equal(mark.carry, shot.carry/0.9144);
   assert.equal(shot.remaining, Math.abs(mark.x)*0.9144);
+});
+
+test("pin best uses only hits on the selected green and keeps the first tie", () => {
+  const hit = {target: 150, hit: true, miss: 4};
+  const marks = [hit, {...hit}, {target: 150, hit: false, miss: 1},
+    {target: 100, hit: true, miss: 0}, {target: 75, hit: false, miss: 12}];
+  assert.equal(pinScore(marks, 150).count, 3);
+  assert.equal(pinScore(marks, 150).best, hit);
+  assert.equal(pinScore(marks, 100).best.miss, 0);
+  assert.equal(pinScore(marks, 75).best, null);
+  assert.deepEqual(pinScore(marks, 300), {count: 0, best: null});
 });

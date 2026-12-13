@@ -62,7 +62,8 @@ private struct CoursePage: UIViewRepresentable {
     controller.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "swingScope")
     do {
       let data = try state.initialGameData(room)
-      let script = "window.swingScopeSession = " + data + ";"
+      let script =
+        "window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = " + data + ";"
       controller.addUserScript(
         WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     } catch {
@@ -131,7 +132,7 @@ struct CourseView: View {
     .confirmationDialog("Round", isPresented: $menu) {
       Button("Review shots") { library = true }
       Button("Save & exit") { state.closeGame(finish: false) }
-      Button(state.round?.mode == .range ? "Finish session" : "Finish round") {
+      Button(state.round?.mode == .course ? "Finish round" : "Finish session") {
         state.closeGame(finish: true)
       }
     }

@@ -18,18 +18,19 @@ extension Session {
     switch event.action {
     case .shot:
       guard let stroke = event.shot,
-        map.mode == .range ? event.state.pending == nil : stroke.id == event.state.pending,
-        stroke.hole == event.state.number, stroke.stroke == event.state.strokes + 1,
+        map.mode != .course ? event.state.pending == nil : stroke.id == event.state.pending,
+        stroke.target == event.state.target, stroke.hole == event.state.number,
+        stroke.stroke == event.state.strokes + 1,
         previous == nil || previous == stroke.id
       else { throw Issue("Unexpected shot order.") }
       try stroke.validate(for: map)
       var shot: Shot
       if let existing = saved.first(where: { $0.id == stroke.id }) {
-        guard existing.roundID == roundID, existing.hole == stroke.hole || map.mode == .range,
+        guard existing.roundID == roundID, existing.hole == stroke.hole || map.mode != .course,
           (existing.game == nil && stroke.source == .capture
             && existing.launchForPlay?.valid == true)
             || (existing.game?.id == stroke.id
-              && (previous == stroke.id || map.mode == .range))
+              && (previous == stroke.id || map.mode != .course))
         else { throw Issue("Shot does not belong to this session.") }
         if existing.game != nil { return }
         shot = existing
@@ -85,7 +86,7 @@ extension Session {
       let marks: [Mark]
     }
     let marks =
-      item.mode == .range
+      item.mode != .course
       ? currentShots.reversed().compactMap { shot -> Mark? in
         guard let game = shot.game, let target = game.target, game.first.count == 2 else {
           return nil

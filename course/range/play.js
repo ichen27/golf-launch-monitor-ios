@@ -1,5 +1,5 @@
 import { sessionBridge } from "../session.js";
-import { rangeStroke } from "../rangeSession.js";
+import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
@@ -217,6 +217,11 @@ function chart(current) {
       ? (history.reduce((t, p) => t + p.carry, 0) / history.length).toFixed(1) +
         " yd"
       : "—";
+  if (closest) {
+    const { count, best } = pinScore(history, pin.yd);
+    $("count").textContent = count;
+    $("score").textContent = best ? (best.miss * 3).toFixed(1) + " ft" : "—";
+  }
   $("reset").disabled = !history.length || flying;
 }
 function update() {
@@ -260,7 +265,18 @@ for (const p of pins) {
   label.textContent = p.yd;
   b.append(label);
   b.setAttribute("aria-label", p.yd + " yards");
-  b.onclick = () => select(p);
+  b.onclick = async () => {
+    if (flying || bridge.saving) return;
+    select(p);
+    if (!closest) return;
+    const state = rangeCheckpoint(pin, aim, stored.length);
+    try {
+      await bridge.send("checkpoint", state);
+    } catch (error) {
+      $("result").textContent = "Unable to save target. " + error.message;
+      $("result").hidden = false;
+    }
+  };
   $("chart").append(b);
 }
 for (const club of clubs) $("club").add(new Option(club, club));
@@ -293,12 +309,12 @@ async function swing(record) {
     try {
       const count = stored.length;
       const id = crypto.randomUUID();
-      event = rangeStroke(id, range ? null : pin, aim, shot, null, count);
-      if (record) {
-        const capture = await bridge.send("record", event.state);
-        if (!capture) { lock(false); update(); return; }
-        event = rangeStroke(id, range ? null : pin, aim, shot, capture, count);
-      }
+      const target = range ? null : pin;
+      const capture = record
+        ? await bridge.send("record", rangeCheckpoint(target, aim, count))
+        : null;
+      if (record && !capture) { lock(false); update(); return; }
+      event = rangeStroke(id, target, aim, shot, capture, count);
       await bridge.send("shot", event.state, event.shot);
     } catch (error) {
       lock(false);
@@ -338,13 +354,15 @@ async function swing(record) {
     draw();
     if (f < 1) return requestAnimationFrame(frame);
     const mark = event?.mark ?? (range ? rangeLanding(carry, aim) : landing(pin, carry, aim));
+    const previous = closest ? pinScore(history, pin.yd).best : null;
+    if (closest) mark.target = pin.yd;
     history.push(mark);
     if (event) stored.push({...mark,target:event.shot.target});
     chart();
     setTimeout(() => {
       lock(false);
       update();
-      if (!range)
+      if (!range && !closest)
         $("result").innerHTML =
           "<b>" +
           (mark.hit ? "On green" : "Missed") +
@@ -353,6 +371,12 @@ async function swing(record) {
           " yd carry &nbsp; " +
           mark.miss.toFixed(1) +
           " yd to pin";
+      if (closest) {
+        const label = !mark.hit ? "Off green" :
+          !previous || mark.miss < previous.miss ? "New best" : "On green";
+        $("result").innerHTML = "<b>" + label + "</b> " +
+          (mark.miss * 3).toFixed(1) + " ft to pin · " + carry.toFixed(1) + " yd carry";
+      }
       if (range)
         $("result").innerHTML =
           "<b>" +
@@ -387,7 +411,7 @@ function switchMode() {
   edge.visible = range;
   targets.visible = !range;
   history = stored.filter(p => (p.target === 0) === range);
-  $("metric").textContent = range ? "AVG CARRY" : "ON GREEN";
+  $("metric").textContent = range ? "AVG CARRY" : closest ? "BEST" : "ON GREEN";
   $("legend").innerHTML = range
     ? "25 yd lines <i></i> Center"
     : "Tap a target <i></i> Yards";
@@ -408,12 +432,26 @@ if (bridge.active) {
 }
 const session = window.swingScopeSession;
 const stored = session?.marks ?? [];
-if (session?.state.target) $("mode").value = "pins";
+const closest = bridge.active && window.swingScopeMode === "closest-to-pin";
+if (bridge.active) {
+  $("mode").value = closest ? "pins" : "range";
+  $("mode").hidden = true;
+  const title = document.createElement("strong");
+  title.textContent = closest ? "Closest to the Pin" : "Driving range";
+  $("mode").after(title);
+  if (closest) {
+    $("count").previousElementSibling.textContent = "AT PIN";
+    const rule = document.createElement("small");
+    rule.textContent = "First landing on green counts";
+    $("capture").after(rule);
+    rule.id = "rule";
+  }
+}
 $("mode").onchange = switchMode;
 switchMode();
 if (session) {
   if (!range) select(pins.find(p => p.yd === session.state.target) ?? pins[4]);
-  aim = session.state.offset ?? 0;
+  aim = range && session.state.target ? 0 : session.state.offset ?? 0;
   update();
 }
 resize();

@@ -458,3 +458,15 @@ i {
   border-radius: 12px;
 }
 #reset[hidden] { display:none; }
+#mode[hidden] { display: none; }
+#rule {
+  position: absolute;
+  right: 10px;
+  top: clamp(71px, 16vh, 104px);
+  color: var(--lime);
+  background: var(--glass);
+  padding: 8px 10px;
+  border-radius: 10px;
+  letter-spacing: 0.25px;
+}
+body:has(#rule) #result { top: 31%; }

@@ -1,7 +1,26 @@
 import Foundation
 import SwiftUI
 
-enum GameMode: String, Codable { case range, course }
+enum GameMode: String, Codable {
+  case range, course
+  case closest = "closest-to-pin"
+
+  var icon: String {
+    switch self {
+    case .range: return "scope"
+    case .course: return "flag.fill"
+    case .closest: return "target"
+    }
+  }
+
+  func acceptsTarget(_ yards: Double?) -> Bool {
+    switch self {
+    case .range: return yards == nil || yards == 0
+    case .course: return yards == nil
+    case .closest: return yards.map { $0.isFinite && $0 > 0 } ?? false
+    }
+  }
+}
 
 // Each map owns its rendering. The host owns sessions, shot identity, camera data and media.
 struct GameMap: Identifiable {
@@ -19,12 +38,31 @@ struct GameMap: Identifiable {
     id: "range", name: "Range", mode: .range, holes: 0,
     renderer: Bundle.main.url(forResource: "range", withExtension: "html") != nil
       ? .web(resource: "range") : .practice)
+  static let cove = GameMap(
+    id: "cove-pins", name: "Closest to the Pin", mode: .closest, holes: 0,
+    renderer: .web(resource: "range"))
+  static let closest =
+    Bundle.main.url(forResource: "closest-to-pin", withExtension: "html") == nil
+    ? cove
+    : GameMap(
+      id: "closest-to-pin", name: cove.name, mode: .closest, holes: 0,
+      renderer: .web(resource: "closest-to-pin"))
   static let courses = [
     GameMap(
       id: "pebble", name: "Pebble Beach", mode: .course, holes: 18,
       renderer: .web(resource: "index"))
   ]
-  static func find(_ id: String) -> GameMap? { ([range] + courses).first { $0.id == id } }
+  static func find(_ id: String) -> GameMap? {
+    ([range, cove, closest] + courses).first { $0.id == id }
+  }
+}
+
+extension Array where Element == Shot {
+  var shotCount: String { count == 1 ? "1 shot" : "\(count) shots" }
+  var videoCount: String {
+    let videos = filter(\.hasMovie).count
+    return videos == 1 ? "1 video" : "\(videos) videos"
+  }
 }
 
 struct RoundRecord: Codable, Identifiable {
@@ -87,9 +125,10 @@ struct GameCheckpoint: Codable {
     pending = nil
   }
   func validate(for map: GameMap) throws {
-    guard number >= 1, number <= max(map.holes, 1), scores.count == map.holes,
+    guard map.mode.acceptsTarget(target), number >= 1, number <= max(map.holes, 1),
+      scores.count == map.holes,
       scores.allSatisfy({ $0 == nil || (1...99).contains($0!) }),
-      strokes >= 0, strokes < Int.max, map.mode == .range || strokes < 100, pos.count == 2,
+      strokes >= 0, strokes < Int.max, map.mode != .course || strokes < 100, pos.count == 2,
       pos.allSatisfy({ $0.isFinite }),
       aim.isFinite, (0...50).contains(wind), bearing.isFinite
     else { throw Issue("Invalid game position.") }
@@ -122,8 +161,23 @@ struct GameStroke: Codable {
   var mulligan: Bool?
   var target, power: Double?
   var onGreen: Bool?
+  var pinDistance: String { String(format: "%.1f ft", remaining / 0.3048) }
+  var pinName: String? {
+    guard let target, target > 0 else { return nil }
+    return String(format: "%g yd", target)
+  }
+  static func closestByTarget(_ strokes: [GameStroke]) -> [Double: GameStroke] {
+    var best = [Double: GameStroke]()
+    for stroke in strokes where stroke.onGreen == true && stroke.mulligan != true {
+      guard let target = stroke.target, target > 0 else { continue }
+      if let prior = best[target], prior.remaining <= stroke.remaining { continue }
+      best[target] = stroke
+    }
+    return best
+  }
   func validate(for map: GameMap) throws {
-    guard hole >= 1, hole <= max(1, map.holes), stroke > 0, map.mode == .range || stroke <= 100,
+    guard map.mode.acceptsTarget(target), (map.mode == .closest) == (onGreen != nil),
+      hole >= 1, hole <= max(1, map.holes), stroke > 0, map.mode != .course || stroke <= 100,
       launch.valid,
       putts.map({ (0...99).contains($0) }) ?? true,
       club.count <= 80, lie.count <= 80, land.count <= 80, (0...50).contains(wind),

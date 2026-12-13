@@ -35,12 +35,12 @@ struct PlayHome: View {
         }
         .buttonStyle(.bordered).accessibilityIdentifier("sessions")
       }
-      HStack(spacing: 16) {
-        card(course: false, title: "Range", note: "Practice & review", id: "range") {
+      HStack(spacing: 12) {
+        card(mode: .range, title: "Range", note: "Practice & review", id: "range") {
           state.begin(.range)
         }
         card(
-          course: true, title: "Play a Course",
+          mode: .course, title: "Play a Course",
           note: GameMap.courses.first?.name ?? "Choose a course", id: "course"
         ) {
           if GameMap.courses.count == 1, let first = GameMap.courses.first {
@@ -48,6 +48,9 @@ struct PlayHome: View {
           } else {
             courses = true
           }
+        }
+        card(mode: .closest, title: GameMap.closest.name, note: "Beat your best", id: "closest") {
+          state.begin(.closest)
         }
       }.frame(maxHeight: 380)
       if let last = state.rounds.first {
@@ -62,8 +65,8 @@ struct PlayHome: View {
             Spacer()
             Text(
               last.mode == .course
-                ? "Hole \(last.checkpoint?.number ?? 1)  ·  \(state.shots(in:last.id).count) shots"
-                : "\(state.shots(in:last.id).count) shots"
+                ? "Hole \(last.checkpoint?.number ?? 1)  ·  \(state.shots(in:last.id).shotCount)"
+                : "\(state.shots(in:last.id).shotCount)"
             ).foregroundStyle(quiet)
             Image(systemName: "chevron.right").foregroundStyle(accent)
           }.font(.subheadline).lineLimit(1).padding(12).background(
@@ -98,27 +101,27 @@ struct PlayHome: View {
       self.resume = nil
     }
   }
-  func card(course: Bool, title: String, note: String, id: String, action: @escaping () -> Void)
+  func card(mode: GameMode, title: String, note: String, id: String, action: @escaping () -> Void)
     -> some View
   {
     Button(action: action) {
       ZStack(alignment: .bottomLeading) {
-        Landscape(coast: course)
+        Landscape(mode: mode)
         LinearGradient(
-          colors: [.clear, ink.opacity(0.2), ink.opacity(0.98)], startPoint: .init(x: 0.5, y: 0.25),
+          colors: [.clear, ink.opacity(0.2), ink.opacity(0.98)], startPoint: .init(x: 0.5, y: 0.34),
           endPoint: .bottom)
-        HStack(alignment: .center) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 30, weight: .bold, design: .rounded)).minimumScaleFactor(
-              0.62
-            ).lineLimit(1)
-            Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.82))
+        VStack(alignment: .leading, spacing: 5) {
+          Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
+            .minimumScaleFactor(0.59).lineLimit(1)
+          HStack {
+            Text(note).font(.subheadline).foregroundStyle(.white.opacity(0.84)).lineLimit(1)
+              .minimumScaleFactor(0.8)
+            Spacer(minLength: 2)
+            Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(ink).frame(
+              width: 25, height: 25
+            ).background(accent, in: Circle())
           }
-          Spacer()
-          Image(systemName: "arrow.up.right").font(.headline).foregroundStyle(ink).frame(
-            width: 36, height: 36
-          ).background(accent, in: Circle())
-        }.padding(18)
+        }.padding(14)
       }.clipShape(RoundedRectangle(cornerRadius: 21)).overlay(
         RoundedRectangle(cornerRadius: 21).stroke(.white.opacity(0.12)))
     }.buttonStyle(.plain).accessibilityIdentifier(id)
@@ -127,9 +130,10 @@ struct PlayHome: View {
 
 // Original illustrations keep the mode picker independent of the installed course engine.
 private struct Landscape: View {
-  let coast: Bool
+  let mode: GameMode
   var body: some View {
     Canvas { ctx, s in
+      let coast = mode == .course
       let w = s.width
       let h = s.height
       func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: w * x, y: h * y) }
@@ -140,13 +144,15 @@ private struct Landscape: View {
         ctx.fill(path, with: .color(color))
       }
       let sky =
-        coast
-        ? [Color(red: 0.35, green: 0.40, blue: 0.57), Color(red: 1, green: 0.75, blue: 0.51)]
-        : [Color(red: 0.11, green: 0.38, blue: 0.42), Color(red: 0.68, green: 0.87, blue: 0.76)]
+        mode == .closest
+        ? [Color(red: 0.50, green: 0.27, blue: 0.43), Color(red: 1, green: 0.70, blue: 0.42)]
+        : coast
+          ? [Color(red: 0.35, green: 0.40, blue: 0.57), Color(red: 1, green: 0.75, blue: 0.51)]
+          : [Color(red: 0.11, green: 0.38, blue: 0.42), Color(red: 0.68, green: 0.87, blue: 0.76)]
       ctx.fill(
         Path(CGRect(origin: .zero, size: s)),
         with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: pt(0, 0.47)))
-      let sun = pt(coast ? 0.71 : 0.27, 0.24)
+      let sun = pt(mode == .closest ? 0.77 : coast ? 0.71 : 0.27, 0.24)
       let r = min(w, h) * 0.09
       ctx.fill(
         Path(ellipseIn: CGRect(x: sun.x - r, y: sun.y - r, width: 2 * r, height: 2 * r)),
@@ -163,7 +169,26 @@ private struct Landscape: View {
         ridge.append(pt(1, 1))
         polygon(ridge, (coast ? Color.indigo : Color.teal).opacity(0.25))
       }
-      if coast {
+      if mode == .closest {
+        polygon(
+          [pt(0, 0.41), pt(1, 0.33), pt(1, 1), pt(0, 1)], Color(red: 0.18, green: 0.40, blue: 0.26))
+        for (scale, color) in [
+          (1.0, Color(red: 0.5, green: 0.68, blue: 0.28)),
+          (0.76, Color(red: 0.63, green: 0.79, blue: 0.33)), (0.49, Color.white.opacity(0.82)),
+          (0.39, Color(red: 0.54, green: 0.73, blue: 0.22)), (0.15, Color.white),
+        ] {
+          let center = pt(0.50, 0.50)
+          ctx.fill(
+            Path(
+              ellipseIn: CGRect(
+                x: center.x - 0.42 * w * scale, y: center.y - 0.125 * h * scale,
+                width: 0.84 * w * scale, height: 0.25 * h * scale)), with: .color(color))
+        }
+        let ball = pt(0.62, 0.51)
+        ctx.fill(
+          Path(ellipseIn: CGRect(x: ball.x - 5, y: ball.y - 6, width: 10, height: 10)),
+          with: .color(.white))
+      } else if coast {
         polygon(
           [pt(0, 0.48), pt(1, 0.48), pt(1, 1), pt(0, 1)], Color(red: 0.16, green: 0.47, blue: 0.54))
         for i in 0..<24 {
@@ -188,23 +213,18 @@ private struct Landscape: View {
               pt(0.5 + x * 0.3, 1),
             ], Color(red: 0.21, green: i % 2 == 0 ? 0.56 : 0.50, blue: 0.32))
         }
-        for (x, y) in [(0.17, 0.56), (0.51, 0.51), (0.81, 0.6)] {
-          let p = pt(x, y)
-          for i in [3, 2, 1] {
-            let a = Double(i) * w * 0.032
-            ctx.fill(
-              Path(
-                ellipseIn: CGRect(x: p.x - a, y: p.y - 0.22 * a, width: 2 * a, height: 0.44 * a)),
-              with: .color(i == 2 ? .white.opacity(0.7) : accent))
-          }
+        for y in [0.50, 0.55, 0.63, 0.76] {
+          polygon([pt(0, y), pt(1, y), pt(1, y + 0.005), pt(0, y + 0.005)], .white.opacity(0.66))
         }
+        polygon([pt(0.495, 0.47), pt(0.505, 0.47), pt(0.515, 1), pt(0.485, 1)], .yellow)
         var arc = Path()
-        arc.move(to: pt(0.32, 0.87))
-        arc.addQuadCurve(to: pt(0.81, 0.6), control: pt(0.65, -0.43))
+        arc.move(to: pt(0.24, 0.68))
+        arc.addQuadCurve(to: pt(0.55, 0.49), control: pt(0.55, -0.19))
         ctx.stroke(arc, with: .color(.white.opacity(0.88)), lineWidth: 2)
       }
-      let flag = pt(coast ? 0.39 : 0.81, coast ? 0.57 : 0.60)
-      let l = min(w, h) * (coast ? 0.31 : 0.15)
+      guard mode != .range else { return }
+      let flag = pt(coast ? 0.39 : 0.50, coast ? 0.57 : 0.50)
+      let l = min(w, h) * (coast ? 0.31 : 0.36)
       var line = Path()
       line.move(to: flag)
       line.addLine(to: CGPoint(x: flag.x, y: flag.y - l))
@@ -213,7 +233,7 @@ private struct Landscape: View {
         [
           CGPoint(x: flag.x, y: flag.y - l), CGPoint(x: flag.x + 0.44 * l, y: flag.y - 0.89 * l),
           CGPoint(x: flag.x, y: flag.y - 0.75 * l),
-        ], .orange)
+        ], coast ? .orange : .red)
     }
   }
 }

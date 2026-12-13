@@ -22,6 +22,56 @@ final class RecorderTests: XCTestCase {
       button.tap()
     }
   }
+  func testClosestToPin() {
+    let app = XCUIApplication()
+    app.launch()
+    let closest = app.buttons["closest"]
+    XCTAssertTrue(closest.waitForExistence(timeout: 10))
+    let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    home.name = "Three modes"
+    home.lifetime = .keepAlways
+    add(home)
+    closest.tap()
+    let web = app.webViews.firstMatch
+    let hit = web.buttons["Hit shot"]
+    XCTAssertTrue(hit.waitForExistence(timeout: 30))
+    XCTAssertTrue(web.buttons["Record swing"].exists)
+    let pin = web.descendants(matching: .any)["175 yards"]
+    XCTAssertTrue(pin.waitForExistence(timeout: 5))
+    pin.tap()
+    let tee = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    tee.name = "Closest tee"
+    tee.lifetime = .keepAlways
+    add(tee)
+    hit.tap()
+    let best = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New best'"))
+      .firstMatch
+    XCTAssertTrue(best.waitForExistence(timeout: 18))
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "Closest shot"
+    shot.lifetime = .keepAlways
+    add(shot)
+    app.buttons["roundMenu"].tap()
+    app.buttons["Save & exit"].tap()
+    XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
+    app.terminate()
+    app.launch()
+    app.buttons["resumeLast"].tap()
+    XCTAssertTrue(hit.waitForExistence(timeout: 25))
+    XCTAssertTrue(web.staticTexts["1.4 ft"].waitForExistence(timeout: 6))
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["pinWinner"].waitForExistence(timeout: 6))
+    let history = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    history.name = "Closest history"
+    history.lifetime = .keepAlways
+    add(history)
+    app.buttons["pinWinner"].tap()
+    let video = app.buttons["watchVideo"]
+    XCTAssertTrue(video.waitForExistence(timeout: 6))
+    XCTAssertTrue(video.isEnabled)
+  }
+
   func testOfflineCourse() {
     let app = XCUIApplication()
     app.launch()
