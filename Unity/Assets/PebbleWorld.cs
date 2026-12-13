@@ -82,7 +82,7 @@ namespace SwingScope
                             .Where(a => a.x >= left - 160 && a.x <= right + 160 && -a.z >= top - 160 &&
                                         -a.z <= bottom + 160)
                             .ToArray();
-            fairways.Build(terrain, sea, xs, ys, trees);
+            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay);
             if (pines)
             {
                 var old = coastline.transform.Find("Windward cypress").gameObject;

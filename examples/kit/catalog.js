@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7dd183162e0e",
+    "revision": "ff0e2ea41eaa",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "a562cecbb0a5",
+    "revision": "8f45369b642c",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "0f38c76e4271",
+    "revision": "7cb8bc875d1a",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "8832c13357d3",
+    "revision": "af718404c543",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "fe1dc70d240a",
+    "revision": "c8255e461fe5",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "165e6bcadd01",
+    "revision": "d3de7f126f02",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -321,7 +321,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Daylight.mat",
       "CoastalKit/SkyDome.jpg"
     ],
-    "revision": "f910971c0485",
+    "revision": "cc2b574c2335",
     "guid": "b0644c6999456492bb82e42142bdfe4b"
   },
   {
@@ -342,7 +342,7 @@ const pieces = [
       "CoastalKit/Finish.shader",
       "CoastalKit/Generated/Materials/Swell.mat"
     ],
-    "revision": "d1af1f63d73d",
+    "revision": "779635cf20a0",
     "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
   },
   {
@@ -364,27 +364,30 @@ const pieces = [
       "CoastalKit/Generated/Materials/Pearl.mat",
       "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
     ],
-    "revision": "6b092e1ac1dc",
+    "revision": "5efe925c5b14",
     "guid": "7f9998482f5004301ad5d5eeed19cde6"
   },
   {
     "name": "Tour lighting",
     "category": "Rendering",
     "source": "Tour/LinksStyle.asset",
-    "description": "Shared sun direction, material settings and references to the Coastal Library.",
-    "use": "Assign the style to the scene controller. Call LinksStyle.Sunlight for daylight or sunset.",
+    "description": "Warm daylight with deeper turf, amber fescue, copper bark and a warm horizon. Sunset has its own lighting.",
+    "use": "Set Daylight Warmth on LinksStyle before entering Play mode. Use 0 for the original palette or 1 for warm daylight. Call style.Sunlight with the scene light and sunset flag.",
     "views": [
-      "pebble/unity/pebble.png",
-      "pebble/unity/sunset.png"
+      "tour/address.png",
+      "pebble/unity/first.png"
     ],
     "related": [
       "Tour/LinksStyle.cs",
       "GolfScenes.cs",
       "Resources/PebbleSky.shader",
-      "Resources/CoastalLight.hlsl"
+      "Resources/CoastalLight.hlsl",
+      "Tour/Links.shader",
+      "CoastalKit/Grove.shader",
+      "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "2d6fdde66809",
+    "revision": "a0f704af5f50",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -406,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "edb78c04b6d8",
+    "revision": "9ffad9730f31",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -428,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "47f1eaec90c1",
+    "revision": "410df6ab10cf",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -447,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "764fc8e89c0d",
+    "revision": "cc1a61307fc6",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -486,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "b2fc64bd8310",
+    "revision": "80069ea5a0a4",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -505,7 +508,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "ad9343038902",
+    "revision": "392286ad1205",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -523,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "ac17a3944d3f",
+    "revision": "28e74c3e9a52",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -542,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "b38327e3b172",
+    "revision": "cc7b80ec0357",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -579,7 +582,7 @@ const pieces = [
       "PebblePlay.cs"
     ],
     "kind": "Component",
-    "revision": "b36e05971753",
+    "revision": "cac5b82d8d2b",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
   }
 ];

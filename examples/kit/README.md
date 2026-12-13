@@ -1,6 +1,6 @@
 # SwingScope asset library
 
-[Offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/Coastal-Kit.html) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/CoastalKit.unitypackage) · [Editable graphics project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/SwingScope-Graphics-Project.zip) · [JSON inventory](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/SwingScope-assets.json) · [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/coastal-kit-v0.6.0/SHA256SUMS.txt)
+[Offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/Coastal-Kit.html) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/CoastalKit.unitypackage) · [Editable graphics project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SwingScope-Golf-Project.zip) · [JSON inventory](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SwingScope-assets.json) · [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SHA256SUMS.txt)
 
 Open the downloaded HTML in a browser. Search for a feature such as sand or a file such as `Cypress sprig.png`. Open a card for both views, setup notes and Unity paths. **Export list** saves the visible entries as JSON. **Keep** and **Revise** are personal review marks stored in this browser. Use **Export notes** before replacing the file or changing browsers. Browsing works offline. Source links and downloads need a connection.
 
@@ -11,7 +11,11 @@ Open the downloaded HTML in a browser. Search for a feature such as sand or a fi
 * **Prefab** — Import the complete package into a Unity 6000.3.12f1 URP 17.3.0 project. Drag a model from `Assets/CoastalKit/Generated/Prefabs` into your scene. Its record lists the builder and the assets referenced by the prefab. One unit represents one yard. For metres, use a parent scaled uniformly to 0.9144. See the [placement guide](../../docs/TOUR-RANGE.md#coastal-kit) for sky, water, trees and terrain cutouts. Visual models alone do not supply gameplay or collision rules.
 * **Component** — Extract the editable project and open its [Unity folder](../../Unity/README.md). These entries describe systems such as turf shading, surf and camera motion. Start with the indicated source and inspect its related files in the project. Those files are curated starting points, not a standalone dependency bundle. The full project already contains the prefabs.
 
-Source links on cards follow the main branch. The [versioned release](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/coastal-kit-v0.6.0) preserves the matching snapshot. Check the [asset notices](../../Unity/Assets/CoastalKit/SOURCES.txt) and [third-party terms](../../docs/TOUR-RANGE.md#third-party-assets) before redistribution.
+Source links on cards follow the main branch. The [versioned release](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.5.0) preserves the matching snapshot. Check the [asset notices](../../Unity/Assets/CoastalKit/SOURCES.txt) and [third-party terms](../../docs/TOUR-RANGE.md#third-party-assets) before redistribution.
+
+## Daylight
+
+The gallery shows the kit under the [game lighting](../../Unity/README.md#shared-scenery). In the full project, set Daylight Warmth on LinksStyle before starting the scene. The package alone defaults to neutral. To enable the same warm tint for its sky and vegetation in another project, call `Shader.SetGlobalFloat("_LinksWarmth", 1f)` when setting up daylight. Reset it to 0 when leaving the scene. The terrain shader and sun controller live in the full project.
 
 ## Maintain the library
 

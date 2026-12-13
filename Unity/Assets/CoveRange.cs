@@ -80,7 +80,7 @@ namespace SwingScope
             eye.clearFlags = CameraClearFlags.Skybox;
             sun = new GameObject("Coastal sun").AddComponent<Light>();
             sun.transform.SetParent(world, false);
-            LinksStyle.Sunlight(sun, false);
+            style.Sunlight(sun, false);
             PrepareLinks();
             BuildField();
             ball = Instantiate(library.ball, world, false).transform;
@@ -109,7 +109,7 @@ namespace SwingScope
                 xs.Add(x * .5f);
             for (int y = -680; y <= 40; y++)
                 ys.Add(y * .5f);
-            map.Build(bed, waves, xs, ys, trees);
+            map.Build(bed, waves, xs, ys, trees, style.DaylightRay);
             var grove = Grove(trees, map);
             DressMap(map, bed, group, Vector3.zero, Vector3.forward);
             if (map.pins)

@@ -49,7 +49,7 @@ namespace SwingScope
             eye.farClipPlane = 2100;
             eye.fieldOfView = 37;
             var sun = new GameObject("Afternoon sun").AddComponent<Light>();
-            LinksStyle.Sunlight(sun, false);
+            style.Sunlight(sun, false);
             land = Keep(style.Land(LinksStyle.Layout.Headland));
             land.mainTexture = chart;
             Vector4[] circles = new Vector4[greens.Length];

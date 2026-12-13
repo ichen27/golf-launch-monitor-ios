@@ -14,7 +14,7 @@ Shader "SwingScope/TourFinish"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
-            float _Kind, _Coast, _Dusk;
+            float _Kind, _Coast, _Dusk, _LinksWarmth;
             float4 _Tint;
             struct Varyings{float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 norm:TEXCOORD1;float4 color:COLOR;float3 world:TEXCOORD2;};
             Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
@@ -59,7 +59,10 @@ Shader "SwingScope/TourFinish"
                     float3 sky=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
                     sky*=float3(.81,1.03,1.14);
                     sky=lerp(sky,1,smoothstep(.6,.92,sky.r)*.44);
-                    return float4(lerp(float3(.69,.8,.87),sky,smoothstep(-.01,.068,ray.y)),1);
+                    float gold=.74*_LinksWarmth*(1-smoothstep(0,.42,ray.y));
+                    sky=lerp(sky,sky*float3(1.06,.975,.88)+float3(.15,.023,.0),gold);
+                    float3 horizon=lerp(float3(.69,.8,.87),float3(.97,.838,.666),gold);
+                    return float4(lerp(horizon,sky,smoothstep(-.01,.068+.047*_LinksWarmth,ray.y)),1);
                 }
                 if(_Kind==6)
                 {

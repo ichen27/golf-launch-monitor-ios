@@ -27,6 +27,7 @@ namespace SwingScope
             yield return Inspect("seventh-green");
             daylight = false;
             ApplyLight();
+            courseOK &= Shader.GetGlobalFloat("_LinksWarmth") == 0 && !dome.activeSelf;
             yield return Capture(folder, "sunset");
             daylight = true;
             ApplyLight();
@@ -36,12 +37,12 @@ namespace SwingScope
             yield return EnterTour();
             yield return new WaitForSeconds(1.4f);
             yield return Capture(folder, "tour");
-            courseOK &= tour && !world.gameObject.activeSelf;
+            courseOK &= tour && !world.gameObject.activeSelf && HasDaylight(tour.style);
             yield return tour.CheckEmbeddedShot();
             yield return LeaveTour();
             courseOK &= round.pos == originalPosition && round.number == originalNumber &&
                         heading == originalHeading && world.gameObject.activeSelf && !tour &&
-                        RenderSettings.sun == sun;
+                        RenderSettings.sun == sun && HasDaylight(style);
             Debug.Log("Tour round trip " + courseOK);
             var wedge = Preset(10, 100);
             Debug.Log($"Seventh: {wedge.carry/PebbleCourse.Yard:F2} yd, {wedge.lie}");
@@ -130,7 +131,10 @@ namespace SwingScope
             Application.Quit(passed ? 0 : 1);
         }
 
-        bool UsesTour(Material m) => m.shader == style.surface && m.shader.isSupported
+        static bool HasDaylight(LinksStyle settings) =>
+            Mathf.Approximately(Shader.GetGlobalFloat("_LinksWarmth"), settings.daylightWarmth);
+
+        bool UsesTour(Material m) => HasDaylight(style) && m.shader == style.surface && m.shader.isSupported
                                      && m.GetTexture("_RoughNormal") == style.fescueNormal
                                      && m.GetTexture("_SandNormal") == style.sandNormal
                                      && m.GetTexture("_FairwayCut") == library.fairway
