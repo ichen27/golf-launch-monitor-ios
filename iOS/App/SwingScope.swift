@@ -15,6 +15,7 @@ struct RecorderView: View {
   @State var height = false
   @State var ballSheet = false
   @State var help = false
+  @State private var course = false
   @Environment(\.scenePhase) var scene
   var body: some View {
     GeometryReader { geo in
@@ -47,6 +48,13 @@ struct RecorderView: View {
             }.disabled(state.busy)
           #endif
           Button {
+            state.leave()
+            course = true
+          } label: {
+            Image(systemName: "flag.fill").foregroundStyle(accent)
+          }
+          .disabled(state.busy).accessibilityIdentifier("course").accessibilityLabel("Play Pebble Beach")
+          Button {
             library = true
           } label: {
             Label("Shots · \(state.saved.count)", systemImage: "tray.full")
@@ -65,9 +73,12 @@ struct RecorderView: View {
     }
     .background(ink.ignoresSafeArea())
     .statusBarHidden()
-    .onAppear { state.enter() }
+    .onAppear { if !course { state.enter() } }
+    .fullScreenCover(isPresented: $course, onDismiss: {
+      if scene == .active { state.enter() }
+    }) { CourseView() }
     .onChange(of: scene) { _, value in
-      if value == .active { state.enter() } else if value == .background { state.leave() }
+      if value == .active && !course { state.enter() } else if value == .background { state.leave() }
     }
     .sheet(item: $state.selected) { s in ShotEditor(state: state, shot: s) }
     .sheet(isPresented: $library) { History(state: state) }
