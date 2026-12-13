@@ -5,3 +5,7 @@ examples/range/range.html -diff linguist-generated=true
 Unity/Assets/Resources/Cove.json linguist-generated=true
 Unity/Assets/CoastalKit/Generated/** linguist-generated=true
 Unity/Assets/CoastalKit/Generated/Meshes/*.asset -diff
+
+# Per-shot simulation outputs, reproduced by vision.scale_score.
+examples/scaling/fresh*.json linguist-generated=true
+examples/scaling/regression*.json linguist-generated=true

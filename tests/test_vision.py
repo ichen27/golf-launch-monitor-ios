@@ -35,6 +35,24 @@ class GeometryTests(unittest.TestCase):
         self.assertIsNone(measure(CAM, [[]] * 30)[1])
         self.assertIsNone(corrected([], None, {}))
 
+    def test_late_track_and_impact_bound(self):
+        swing = Swing([52, 17, -2.5, 1800, 1])
+        det = [
+            [(*CAM.project(swing.pose((i - 6.5) / FPS)[0]), 0.99)]
+            if i < 6 or i >= 15
+            else []
+            for i in range(22)
+        ]
+        self.assertEqual(
+            measure(CAM, det, True), measure(CAM, det, True, impact_lookback=5)
+        )
+        track, est = measure(CAM, det, True, impact_lookback=10)
+        self.assertEqual(track[0][0], 15)
+        self.assertAlmostEqual(est[3], 6.5, delta=0.25)
+        self.assertAlmostEqual(est[0], 52, delta=3)
+        with self.assertRaises(ValueError):
+            measure(CAM, det, True, impact_lookback=0)
+
     def test_fitted_impact_time(self):
         swing = Swing(SHOT)
         det = [

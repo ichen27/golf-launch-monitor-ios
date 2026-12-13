@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 688" role="img">
+<title>Launch accuracy on fresh synthetic regulation strikes</title>
+<rect width="1120" height="688" fill="#fcfdfb"/>
+<g font-family="Arial, sans-serif" font-size="16">
+<text x="32" y="42" fill="#163332" font-size="28" text-anchor="start" font-weight="700">Launch accuracy on fresh synthetic shots</text>
+<text x="32" y="73" fill="#496362" font-size="16" text-anchor="start" font-weight="400">180 regulation strikes   /   Limits are ±3 mph in speed and ±1.5° in each launch angle.</text>
+<rect x="32.00" y="98" width="14.00" height="14" fill="#08786b"/>
+<text x="54" y="111" fill="#163332" font-size="16" text-anchor="start" font-weight="400">Within limits</text>
+<rect x="190.00" y="98" width="14.00" height="14" fill="#d79436"/>
+<text x="212" y="111" fill="#163332" font-size="16" text-anchor="start" font-weight="400">Outside limits</text>
+<rect x="360.00" y="98" width="14.00" height="14" fill="#cedcdb"/>
+<text x="382" y="111" fill="#163332" font-size="16" text-anchor="start" font-weight="400">No reading</text>
+<text x="32" y="156" fill="#496362" font-size="15" text-anchor="start" font-weight="700">Model</text>
+<text x="264" y="156" fill="#496362" font-size="15" text-anchor="end" font-weight="700">Added params</text>
+<text x="713" y="156" fill="#496362" font-size="15" text-anchor="end" font-weight="700">Pass</text>
+<text x="804" y="156" fill="#496362" font-size="15" text-anchor="end" font-weight="700">Missed</text>
+<text x="942" y="156" fill="#496362" font-size="15" text-anchor="end" font-weight="700">P90 mph</text>
+<text x="1080" y="156" fill="#496362" font-size="15" text-anchor="end" font-weight="700">Time, ms</text>
+<rect x="32.00" y="167" width="1050.00" height="1" fill="#cedcdb"/>
+<text x="32" y="196" fill="#163332" font-size="16" text-anchor="start" font-weight="600">BallNet</text>
+<text x="264" y="196" fill="#496362" font-size="16" text-anchor="end" font-weight="400">—</text>
+<rect x="292.00" y="181" width="164.76" height="17" fill="#08786b"/>
+<rect x="456.76" y="181" width="99.23" height="17" fill="#d79436"/>
+<rect x="555.98" y="181" width="73.02" height="17" fill="#cedcdb"/>
+<text x="713" y="196" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">48.9%</text>
+<text x="804" y="196" fill="#163332" font-size="16" text-anchor="end" font-weight="400">39</text>
+<text x="942" y="196" fill="#163332" font-size="16" text-anchor="end" font-weight="400">9.66</text>
+<text x="1080" y="196" fill="#163332" font-size="16" text-anchor="end" font-weight="400">—</text>
+<rect x="32.00" y="211" width="1050.00" height="1" fill="#cedcdb"/>
+<text x="32" y="238" fill="#163332" font-size="16" text-anchor="start" font-weight="600">A · Multiscale</text>
+<text x="264" y="238" fill="#496362" font-size="16" text-anchor="end" font-weight="400">1.1M</text>
+<rect x="292.00" y="223" width="177.86" height="17" fill="#08786b"/>
+<rect x="469.86" y="223" width="80.51" height="17" fill="#d79436"/>
+<rect x="550.37" y="223" width="78.63" height="17" fill="#cedcdb"/>
+<text x="713" y="238" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">52.8%</text>
+<text x="804" y="238" fill="#163332" font-size="16" text-anchor="end" font-weight="400">42</text>
+<text x="942" y="238" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.11</text>
+<text x="1080" y="238" fill="#163332" font-size="16" text-anchor="end" font-weight="400">3.59</text>
+<text x="32" y="280" fill="#163332" font-size="16" text-anchor="start" font-weight="600">B · Residual</text>
+<text x="264" y="280" fill="#496362" font-size="16" text-anchor="end" font-weight="400">8.2M</text>
+<rect x="292.00" y="265" width="181.61" height="17" fill="#08786b"/>
+<rect x="473.61" y="265" width="78.63" height="17" fill="#d79436"/>
+<rect x="552.24" y="265" width="76.76" height="17" fill="#cedcdb"/>
+<text x="713" y="280" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">53.9%</text>
+<text x="804" y="280" fill="#163332" font-size="16" text-anchor="end" font-weight="400">41</text>
+<text x="942" y="280" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.57</text>
+<text x="1080" y="280" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.22</text>
+<text x="32" y="322" fill="#163332" font-size="16" text-anchor="start" font-weight="600">C1 · Repeated</text>
+<text x="264" y="322" fill="#496362" font-size="16" text-anchor="end" font-weight="400">14.0M</text>
+<rect x="292.00" y="307" width="185.35" height="17" fill="#08786b"/>
+<rect x="477.35" y="307" width="74.89" height="17" fill="#d79436"/>
+<rect x="552.24" y="307" width="76.76" height="17" fill="#cedcdb"/>
+<text x="713" y="322" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">55.0%</text>
+<text x="804" y="322" fill="#163332" font-size="16" text-anchor="end" font-weight="400">41</text>
+<text x="942" y="322" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.50</text>
+<text x="1080" y="322" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.39</text>
+<text x="32" y="364" fill="#163332" font-size="16" text-anchor="start" font-weight="600">C · Five frames</text>
+<text x="264" y="364" fill="#496362" font-size="16" text-anchor="end" font-weight="400">14.0M</text>
+<rect x="292.00" y="349" width="187.22" height="17" fill="#08786b"/>
+<rect x="479.22" y="349" width="73.02" height="17" fill="#d79436"/>
+<rect x="552.24" y="349" width="76.76" height="17" fill="#cedcdb"/>
+<text x="713" y="364" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">55.6%</text>
+<text x="804" y="364" fill="#163332" font-size="16" text-anchor="end" font-weight="400">41</text>
+<text x="942" y="364" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.19</text>
+<text x="1080" y="364" fill="#163332" font-size="16" text-anchor="end" font-weight="400">8.40</text>
+<text x="32" y="406" fill="#163332" font-size="16" text-anchor="start" font-weight="600">D · Hybrid</text>
+<text x="264" y="406" fill="#496362" font-size="16" text-anchor="end" font-weight="400">37.0M</text>
+<rect x="292.00" y="391" width="190.97" height="17" fill="#08786b"/>
+<rect x="482.97" y="391" width="69.27" height="17" fill="#d79436"/>
+<rect x="552.24" y="391" width="76.76" height="17" fill="#cedcdb"/>
+<text x="713" y="406" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">56.7%</text>
+<text x="804" y="406" fill="#163332" font-size="16" text-anchor="end" font-weight="400">41</text>
+<text x="942" y="406" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.81</text>
+<text x="1080" y="406" fill="#163332" font-size="16" text-anchor="end" font-weight="400">10.39</text>
+<text x="32" y="448" fill="#163332" font-size="16" text-anchor="start" font-weight="600">E · Transformer</text>
+<text x="264" y="448" fill="#496362" font-size="16" text-anchor="end" font-weight="400">99.3M</text>
+<rect x="292.00" y="433" width="168.50" height="17" fill="#08786b"/>
+<rect x="460.50" y="433" width="91.74" height="17" fill="#d79436"/>
+<rect x="552.24" y="433" width="76.76" height="17" fill="#cedcdb"/>
+<text x="713" y="448" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">50.0%</text>
+<text x="804" y="448" fill="#163332" font-size="16" text-anchor="end" font-weight="400">41</text>
+<text x="942" y="448" fill="#163332" font-size="16" text-anchor="end" font-weight="400">9.11</text>
+<text x="1080" y="448" fill="#163332" font-size="16" text-anchor="end" font-weight="400">18.53</text>
+<text x="32" y="490" fill="#163332" font-size="16" text-anchor="start" font-weight="600">F · Transformer</text>
+<text x="264" y="490" fill="#496362" font-size="16" text-anchor="end" font-weight="400">288.2M</text>
+<rect x="292.00" y="475" width="177.86" height="17" fill="#08786b"/>
+<rect x="469.86" y="475" width="84.25" height="17" fill="#d79436"/>
+<rect x="554.11" y="475" width="74.89" height="17" fill="#cedcdb"/>
+<text x="713" y="490" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">52.8%</text>
+<text x="804" y="490" fill="#163332" font-size="16" text-anchor="end" font-weight="400">40</text>
+<text x="942" y="490" fill="#163332" font-size="16" text-anchor="end" font-weight="400">9.04</text>
+<text x="1080" y="490" fill="#163332" font-size="16" text-anchor="end" font-weight="400">35.67</text>
+<rect x="32.00" y="505" width="1050.00" height="1" fill="#cedcdb"/>
+<text x="32" y="532" fill="#163332" font-size="16" text-anchor="start" font-weight="600">Ensemble</text>
+<text x="264" y="532" fill="#496362" font-size="16" text-anchor="end" font-weight="400">22.2M</text>
+<rect x="292.00" y="517" width="189.09" height="17" fill="#08786b"/>
+<rect x="481.09" y="517" width="69.27" height="17" fill="#d79436"/>
+<rect x="550.37" y="517" width="78.63" height="17" fill="#cedcdb"/>
+<text x="713" y="532" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">56.1%</text>
+<text x="804" y="532" fill="#163332" font-size="16" text-anchor="end" font-weight="400">42</text>
+<text x="942" y="532" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.15</text>
+<text x="1080" y="532" fill="#163332" font-size="16" text-anchor="end" font-weight="400">—</text>
+<text x="32" y="574" fill="#163332" font-size="16" text-anchor="start" font-weight="600">Student</text>
+<text x="264" y="574" fill="#496362" font-size="16" text-anchor="end" font-weight="400">1.1M</text>
+<rect x="292.00" y="559" width="183.48" height="17" fill="#08786b"/>
+<rect x="475.48" y="559" width="74.89" height="17" fill="#d79436"/>
+<rect x="550.37" y="559" width="78.63" height="17" fill="#cedcdb"/>
+<text x="713" y="574" fill="#08786b" font-size="17" text-anchor="end" font-weight="700">54.4%</text>
+<text x="804" y="574" fill="#163332" font-size="16" text-anchor="end" font-weight="400">42</text>
+<text x="942" y="574" fill="#163332" font-size="16" text-anchor="end" font-weight="400">7.50</text>
+<text x="1080" y="574" fill="#163332" font-size="16" text-anchor="end" font-weight="400">2.62</text>
+<rect x="32.00" y="594" width="1050.00" height="1" fill="#cedcdb"/>
+<text x="32" y="625" fill="#496362" font-size="15" text-anchor="start" font-weight="400">Missed shots had no reading. P90 is the 90th percentile of absolute speed error among returned readings.</text>
+<text x="32" y="651" fill="#496362" font-size="15" text-anchor="start" font-weight="400">Time is median added inference for 20 crops on an M4. It excludes detection, tracking, video decoding and network time.</text>
+</g></svg>

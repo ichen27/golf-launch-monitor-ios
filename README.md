@@ -22,6 +22,8 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 **[Camera calibration, flight experiments and field validation](docs/FIELD-STUDY.md)**
 
+[Compare eight trained models and an ensemble](docs/SCALING.md) on synthetic shots. Download the checkpoints and replay the same comparisons, including no-reads and large speed errors.
+
 **[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
 
 Play all 18 Pebble Beach holes, Range and Closest to Pin with Tour Range terrain, lighting and water. Press **G** between shots to [inspect a green](Unity/README.md#inspect-a-green). Open **Tour Range** between shots and choose **Back to Golf** to resume your round.

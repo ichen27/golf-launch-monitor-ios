@@ -103,7 +103,10 @@ def link_flight(rest, origin, detections):
     return max(paths, key=len, default=[])
 
 
-def measure(cam, detections, wide=False):
+def measure(cam, detections, wide=False, *, impact_lookback=5):
+    """Fit launch allowing impact up to impact_lookback frames before the track."""
+    if not np.isfinite(impact_lookback) or impact_lookback < 1:
+        raise ValueError("Allow at least one frame before the first observation")
     rest, track = associate(cam, detections, wide)
     if len(track) < 5:
         return track, None
@@ -135,7 +138,10 @@ def measure(cam, detections, wide=False):
     fit = least_squares(
         residual,
         [95, 19, 0, first - 1, 0.034],
-        bounds=([15, 0.1, -30, first - 5, RADIUS], [205, 60, 30, first, 0.075]),
+        bounds=(
+            [15, 0.1, -30, first - impact_lookback, RADIUS],
+            [205, 60, 30, first, 0.075],
+        ),
         loss="soft_l1",
         max_nfev=100,
     )

@@ -11,7 +11,7 @@ from vision.scene import Camera
 from vision.track import associate, measure
 
 
-def score_clip(meta, detections):
+def score_clip(meta, detections, impact_lookback=5):
     camera = dict(meta["camera"])
     for key in ("eye", "aim"):
         camera[key] = np.asarray(camera[key])
@@ -25,7 +25,7 @@ def score_clip(meta, detections):
         return dict(
             **row, kind="control" if meta["miss"] else "foam", linked=len(track) >= 5
         )
-    track, est = measure(cam, frames, wide=True)
+    track, est = measure(cam, frames, wide=True, impact_lookback=impact_lookback)
     err = None if est is None else np.abs(np.subtract(est[:3], meta["shot"][:3]))
     return dict(
         **row,
@@ -90,7 +90,7 @@ def comparison(rows, baseline):
     )
 
 
-def evaluate(root, split, labels, teachers, device):
+def evaluate(root, split, labels, teachers, device, impact_lookback=5):
     import torch
 
     from vision.scale_train import predict, read_batches, restore
@@ -125,14 +125,18 @@ def evaluate(root, split, labels, teachers, device):
             adjusted[:, 1:4] += pred.numpy()
             del net
         rows = [
-            score_clip(m, adjusted[a:b]) for m, a, b in zip(clips, offsets, offsets[1:])
+            score_clip(m, adjusted[a:b], impact_lookback)
+            for m, a, b in zip(clips, offsets, offsets[1:])
         ]
         score = summarize(rows)
         if label != "baseline":
             score.update(comparison(rows, results["baseline"]["shots"]))
         results[label] = dict(summary=score, shots=rows)
         print(split, label, score, flush=True)
-    return dict(split=split, synthetic=True, teachers=teachers, results=results)
+    report = dict(split=split, synthetic=True, teachers=teachers, results=results)
+    if impact_lookback != 5:
+        report["experimental_impact_lookback"] = impact_lookback
+    return report
 
 
 def benchmark(root, label, device):
@@ -167,9 +171,17 @@ if __name__ == "__main__":
     p.add_argument("labels", nargs="+", choices=(*NAMES, "student"))
     p.add_argument("--teachers", nargs="+", choices=NAMES, default=[])
     p.add_argument("--device", default="mps")
+    p.add_argument(
+        "--impact-lookback",
+        type=int,
+        default=5,
+        help="Maximum frames before first linked point for impact fitting",
+    )
     a = p.parse_args()
     if a.split == "benchmark":
         report = {label: benchmark(a.root, label, a.device) for label in a.labels}
     else:
-        report = evaluate(a.root, a.split, a.labels, a.teachers, a.device)
+        report = evaluate(
+            a.root, a.split, a.labels, a.teachers, a.device, a.impact_lookback
+        )
     a.output.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")

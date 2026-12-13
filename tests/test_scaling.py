@@ -101,6 +101,52 @@ class ScalingScoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "shot count"):
             render(results, training, {})
 
+    def test_released_study_is_paired_and_chart_matches(self):
+        import json
+
+        from vision.scale_chart import render
+        from vision.scale_study import select_teachers
+
+        folder = Path(__file__).resolve().parents[1] / "examples" / "scaling"
+
+        def load(name):
+            return json.loads((folder / f"{name}.json").read_text())
+
+        training = load("training")
+        manifest = {
+            name: digest
+            for digest, name in (
+                line.split()
+                for line in (folder / "SHA256SUMS").read_text().splitlines()
+            )
+        }
+        self.assertEqual(training["student"]["teachers"], select_teachers(training))
+        for label, record in training.items():
+            self.assertEqual(manifest[label + ".pt"], record["sha256"])
+        for name, first in (("regression", 6400000), ("fresh", 6400240)):
+            data = load(name)
+            self.assertEqual(data["teachers"], select_teachers(training))
+            models = data["results"]
+            self.assertEqual(set(models), set(training) | {"baseline", "ensemble"})
+            for model in models.values():
+                shots = model["shots"]
+                self.assertEqual(
+                    [r["seed"] for r in shots], list(range(first, first + 240))
+                )
+                stats = summarize(shots)
+                for key in (
+                    "total",
+                    "passed",
+                    "no_read",
+                    "long",
+                    "short",
+                    "control",
+                    "foam",
+                ):
+                    self.assertEqual(stats[key], model["summary"][key])
+        chart = render(load("fresh")["results"], training, load("benchmark"))
+        self.assertEqual((folder / "comparison.svg").read_text(), chart)
+
     def test_pairing(self):
         items = [dict(seed=i, kind="regulation", passed=bool(i)) for i in range(2)]
         with self.assertRaises(ValueError):
