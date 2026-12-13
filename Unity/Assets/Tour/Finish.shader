@@ -1,10 +1,10 @@
 Shader "SwingScope/TourFinish"
 {
-    Properties { _MainTex("Landscape",2D)="white"{} _Kind("Part",Float)=0 _Tint("Tint",Color)=(1,1,1,1) }
+    Properties { _Depth("Depth",Float)=0  _MainTex("Landscape",2D)="white"{} _Kind("Part",Float)=0 _Tint("Tint",Color)=(1,1,1,1) }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" }
-        Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
+        Cull Off ZWrite [_Depth] Blend SrcAlpha OneMinusSrcAlpha
         Pass
         {
             HLSLPROGRAM
@@ -16,7 +16,7 @@ Shader "SwingScope/TourFinish"
             SAMPLER(sampler_MainTex);
             float _Kind;
             float4 _Tint;
-            struct Varyings{float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 norm:TEXCOORD1;float4 color:COLOR;};
+            struct Varyings{float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 norm:TEXCOORD1;float4 color:COLOR;float3 world:TEXCOORD2;};
             Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
             {
                 Varyings o;
@@ -26,23 +26,74 @@ Shader "SwingScope/TourFinish"
                     p.y+=uv.x*.14*sin(a);
                     p.z+=.08*cos(a)*uv.x;
                 }
+                if(_Kind==7)
+                    p.x+=uv.x*(sin(_Time.y*1.75+p.z*.72)+.45*sin(p.x*1.6-_Time.y*3.1));
+                o.world=TransformObjectToWorld(p.xyz);
                 o.position=TransformObjectToHClip(p.xyz);
                 o.norm=TransformObjectToWorldNormal(normal);
                 o.uv=uv;
                 o.color=color;
                 return o;
             }
+            float waveHash(float2 p)
+            {
+                float3 a=frac(p.xyx*float3(.1031,.103,.0973));
+                a+=dot(a,a.yzx+33.33);
+                return frac((a.x+a.y)*a.z);
+            }
+            float noise2(float2 p)
+            {
+                float2 a=floor(p),u=frac(p);
+                u=u*u*(3.-2.*u);
+                return lerp(lerp(waveHash(a),waveHash(a+float2(1,0)),u.x),
+                    lerp(waveHash(a+float2(0,1)),waveHash(a+1),u.x),u.y);
+            }
             half4 Frag(Varyings i,bool facing:SV_IsFrontFace):SV_Target
             {
+                float3 ray=i.world-_WorldSpaceCameraPos;
+                float distanceToEye=length(ray);
+                float3 mist=float3(.73,.79,.83);
                 if(_Kind==0)
                 {
-                    float3 c=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb;
-                    // Sparkles on the water, without moving the landscape.
-                    float2 p=i.uv*float2(1672,941);
-                    float glitter=sin(dot(p,float2(.36,2.01))+_Time.y*2.7)*sin(p.y*.38+_Time.y*1.8);
-                    float band=smoothstep(356,515,p.y)*(1-smoothstep(610,622,p.y));
-                    c+=smoothstep(.05,.13,c.b-c.r)*band*pow(max(0,glitter),8)*.29;
-                    return float4(c,1);
+                    // Only the distant mountains and sky, sampled by direction across the horizon.
+                    ray=normalize(ray);
+                    float yaw=atan2(ray.x,ray.z);
+                    float2 uv=float2(.651+asin(sin(yaw*1.44))*.204, .656+ray.y*1.59);
+                    uv.x+=.008*sin(.09*_Time.y)*smoothstep(.73,.9,uv.y);
+                    float3 sky=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
+                    sky=lerp(sky,float3(.53,.68,.80),smoothstep(.89,1.07,uv.y));
+                    sky=lerp(float3(.51,.61,.68),sky,smoothstep(.632,.658,uv.y));
+                    return float4(lerp(sky,mist,.21),1);
+                }
+                if(_Kind==6)
+                {
+                    float2 p=i.world.xz;
+                    float2 drift=float2(_Time.y*.47,_Time.y*.18);
+                    float swell=noise2(p*.12+drift*.3);
+                    float ripple=noise2(p*float2(.42,1.5)+swell*2+drift);
+                    float wave=ripple*.65+noise2(p*float2(1.5,5)+drift*2)*.35;
+                    float3 sea=lerp(float3(.21,.36,.44),float3(.34,.55,.61),swell);
+                    sea+=.22*(wave-.5)+smoothstep(.7,.94,wave)*.25;
+                    float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
+                    float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
+                    float foam=1-smoothstep(6,15,edge+sin(_Time.y*1.28+p.y*.48)*2);
+                    sea=lerp(sea,float3(.81,.88,.87),foam*smoothstep(.36,.75,wave)*.87);
+                    return float4(lerp(sea,float3(.59,.68,.75),smoothstep(65,750,distanceToEye)*.95),1);
+                }
+                if(_Kind==7)
+                {
+                    float3 col=i.color.rgb;
+                    float detail=noise2(i.world.xy*8+i.world.z)+.55*noise2(i.world.xy*29+i.world.z*1.15);
+                    if(i.uv.x>.025 && i.uv.x<.063) clip(detail-.36);
+                    col*=.79+.275*detail;
+                    return float4(lerp(col,mist,1-exp(-distanceToEye*.00245)),1);
+                }
+                if(_Kind==8)
+                {
+                    float3 n=normalize(i.norm);
+                    float3 l=normalize(float3(-.61,.74,-.36));
+                    float shine=pow(saturate(dot(n,normalize(l-normalize(ray)))),29);
+                    return float4(_Tint.rgb*(.62+.46*dot(n,l))+.36*shine+.07,1);
                 }
                 if(_Kind==1)
                 {

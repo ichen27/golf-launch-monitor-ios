@@ -8,6 +8,27 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
+        // Optional deterministic frame sequence for checking motion and camera cuts.
+        bool filming;
+        IEnumerator RecordFrames(string folder)
+        {
+            string directory = Path.Combine(folder, "Film-" + DateTime.UtcNow.Ticks);
+            Directory.CreateDirectory(directory);
+            Debug.Log("Tour film at " + directory);
+            Time.captureFramerate = 24;
+            filming = true;
+            int frame = 0;
+            var pixels = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            while (filming)
+            {
+                yield return new WaitForEndOfFrame();
+                pixels.ReadPixels(new Rect(0, 0, pixels.width, pixels.height), 0, 0);
+                File.WriteAllBytes(Path.Combine(directory, $"{frame++:D4}.jpg"), pixels.EncodeToJPG(92));
+            }
+            Destroy(pixels);
+            Time.captureFramerate = 0;
+        }
+
         IEnumerator Start()
         {
             if (!testing)
@@ -25,17 +46,33 @@ namespace SwingScope
                 File.WriteAllBytes(Path.Combine(folder, name + ".png"), frameTexture.EncodeToPNG());
                 Destroy(frameTexture);
             }
-            yield return new WaitForSeconds(.45f);
+            bool film = Array.IndexOf(Environment.GetCommandLineArgs(), "-tourFilm") >= 0;
+            if (film)
+                StartCoroutine(RecordFrames(folder));
+            yield return new WaitForSeconds(1.5f);
             yield return Capture("tee");
-            bool ok = bag.Length == 13;
+            Vector3 address = eye.transform.position;
+            bool visible = true;
+            foreach (var g in greens)
+            {
+                var q = Project(PinAt(g));
+                if (q.x < 0 || q.x > W || q.y < 0 || q.y > H)
+                    visible = false;
+            }
+            surveying = true;
+            yield return new WaitForSeconds(.95f);
+            yield return Capture("scout");
+            bool ok = visible && bag.Length == 13 && eye.transform.position.y > address.y + 20;
+            surveying = false;
+            yield return new WaitForSeconds(.95f);
             for (int i = 0; i < greens.Length; i++)
             {
                 Choose(i);
                 var shot = Strike();
                 Debug.Log(
                     $"Target {Pin.yards} yd: {bag[club].name}, {power}% carry {shot.carry:F2}, miss {shot.miss:F2}");
-                ok &= shot.hit &&
-                      Vector2.Distance(Project(new Vector3(Pin.pos.x, 0, Pin.pos.y)), Pin.pixel) < .02f;
+                ok &= shot.hit && Mathf.Abs(shot.flight.path[shot.flight.impact].y -
+                                            Elevation(shot.flight.first) - .021335f) < .002f;
             }
             Choose(2);
             float carry = Strike().carry;
@@ -51,10 +88,11 @@ namespace SwingScope
             wind = 1;
             ok &= Strike().side > Pin.pos.x;
             wind = 0;
-            ok &= Mathf.Abs(carry - 159.85f) < .1f;
+            ok &= Mathf.Abs(carry - 160f) < 3f && Ground(0, 75) < -10;
             Hit();
             yield return new WaitForSeconds(1.27f);
             yield return Capture("flight");
+            ok &= eye.transform.position.z > 1;
             while (live && !approach)
                 yield return null;
             yield return new WaitForSeconds(.74f);
@@ -68,6 +106,7 @@ namespace SwingScope
             menu = Menu.Club;
             yield return Capture("clubs");
             menu = Menu.None;
+            filming = false;
             follow = false;
             Hit(true);
             while (live)

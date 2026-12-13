@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SwingScope
 {
-    // Screen-space calibration is confined to the tee camera. The flight integrator uses metres.
+    // The course and camera use yards. The flight integrator uses metres.
     public sealed partial class TourRange : MonoBehaviour
     {
         public Texture2D tee, chart, grass;
@@ -15,21 +15,19 @@ namespace SwingScope
         sealed class Green
         {
             public int yards;
-            public Vector2 pos, pixel;
+            public Vector2 pos;
             public float radius;
-            public Green(int distance, float across, float r, float x, float y)
+            public Green(int distance, float across, float r)
             {
                 yards = distance;
                 pos = new Vector2(across, Mathf.Sqrt(distance * distance - across * across));
                 radius = r;
-                pixel = new Vector2(x, y);
             }
             public float Bearing => Mathf.Atan2(pos.x, pos.y) * Mathf.Rad2Deg;
         }
 
-        readonly Green[] greens = { new Green(75, -18, 7, 490, 531), new Green(110, 23, 10, 1143, 506),
-                                    new Green(160, -4.5f, 11, 794, 455), new Green(215, -46, 12, 493, 401),
-                                    new Green(275, 23, 14, 971, 392) };
+        readonly Green[] greens = { new Green(75, -18, 7), new Green(110, 23, 10), new Green(160, -4.5f, 11),
+                                    new Green(215, -46, 12), new Green(275, 23, 14) };
         // Centre, lateral and longitudinal radii in yards, shared with the tracking camera.
         readonly Vector4[] traps = { new Vector4(-23, 63, 7, 4),  new Vector4(36, 100, 9, 5),
                                      new Vector4(-15, 151, 6, 4), new Vector4(-30, 207, 7, 6),
@@ -86,7 +84,19 @@ namespace SwingScope
             var shot =
                 presets.OrderBy(s => Mathf.Abs(s.carry - Pin.yards) + Mathf.Abs(s.power - 100) * .10f).First();
             club = Array.FindIndex(bag, c => c.name == shot.club);
-            power = shot.power;
+            // Start with the stock club, then find the closest calm carry for the downhill lie.
+            int min = 40, max = club == 0 ? 130 : 110;
+            while (min < max)
+            {
+                int mid = (min + max) / 2;
+                if (Simulate(mid, 0, 0).carry < Pin.yards)
+                    min = mid + 1;
+                else
+                    max = mid;
+            }
+            power = min;
+            if (min > 40 && Simulate(min, 0, 0).miss > Simulate(min - 1, 0, 0).miss)
+                power--;
             menu = Menu.None;
             ShowAddress();
         }
@@ -109,19 +119,16 @@ namespace SwingScope
                 if (Vector2.Distance(p, g.pos) <= g.radius)
                     return "green";
             foreach (var b in traps)
-            {
-                float x = (p.x - b.x) / b.z, z = (p.y - b.y) / b.w;
-                float rim = 1 + .11f * Mathf.Sin(x * 5 + z * 3) + .07f * Mathf.Sin(z * 6 - 2 * x) +
-                            .05f * Mathf.Cos(7 * x - 4 * z);
-                if (x * x + z * z <= rim * rim)
+                if (TrapDistance(p.x, p.y, b) <= 1)
                     return "bunker";
-            }
-            if (p.x > 64 || p.y > 360)
+            if (Ground(p.x, p.y) <= SeaLevel)
                 return "water";
             return Mathf.Abs(p.x) > 52 || p.y > 320 ? "rough" : "fairway";
         }
 
-        Attempt Strike()
+        Attempt Strike() => Simulate(power, wind, shape);
+
+        Attempt Simulate(int power, int wind, int shape)
         {
             var spec = bag[club];
             float f = power * .01f;
@@ -131,7 +138,7 @@ namespace SwingScope
                                   shape == 1   ? -9
                                   : shape == 2 ? 9
                                                : 0,
-                                  surfaceAt: SurfaceAt);
+                                  surfaceAt: SurfaceAt, elevationAt: Elevation);
             var p = new Vector2(flight.first.x, -flight.first.y) / Yard;
             float miss = Vector2.Distance(Pin.pos, p);
             return new Attempt { target = target,
@@ -174,6 +181,22 @@ namespace SwingScope
         IEnumerator Animate(Attempt shot, bool replay)
         {
             live = true;
+            distance = altitude = 0;
+            current = Vector3.zero;
+            surveying = false;
+            float initialHeading = heading, initialHeight = scout;
+            float transition = Mathf.Max(.12f, .54f * scout);
+            var bearing = Mathf.Atan2(shot.flight.path[1].x, shot.flight.path[1].z) * Mathf.Rad2Deg;
+            for (float elapsed = 0; elapsed < transition; elapsed += Time.deltaTime)
+            {
+                float fraction = Blend(0, transition, elapsed);
+                heading = Mathf.Lerp(initialHeading, bearing, fraction);
+                scout = initialHeight * (1 - fraction);
+                TeeCamera();
+                yield return null;
+            }
+            heading = bearing;
+            scout = 0;
             ShowAddress();
             var f = shot.flight;
             float duration = Mathf.Clamp(f.impact * .020f, 1.75f, 4.25f);
@@ -190,15 +213,13 @@ namespace SwingScope
                 int i = Math.Min((int)sample, f.path.Count - 1);
                 current = Vector3.Lerp(f.path[i], f.path[Math.Min(i + 1, f.path.Count - 1)], sample - i) / Yard;
                 distance = new Vector2(current.x, current.z).magnitude;
-                altitude = current.y * 3;
+                altitude = Mathf.Max(0, current.y - Ground(current.x, current.z)) * 3;
                 if (u >= 1 && !bounced)
                 {
                     bounced = true;
                     if (!muted)
                         source.PlayOneShot(tap, .42f);
                 }
-                if (follow && !approach && u >= .66f)
-                    SetView(true);
                 DrawShot(f, i, u, roll);
                 if (roll == 1)
                     break;
@@ -218,8 +239,6 @@ namespace SwingScope
             if (Input.GetKeyDown(KeyCode.V))
             {
                 follow = !follow;
-                if (live && !follow)
-                    SetView(false);
             }
             if (live)
                 return;
@@ -230,6 +249,8 @@ namespace SwingScope
             }
             if (menu != Menu.None)
                 return;
+            if (Input.GetKeyDown(KeyCode.Tab))
+                surveying = !surveying;
             if (Input.GetKeyDown(KeyCode.LeftArrow))
                 Adjust(-.5f);
             if (Input.GetKeyDown(KeyCode.RightArrow))

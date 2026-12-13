@@ -23,6 +23,7 @@ namespace SwingScope
                 new Rect((Screen.width - W * scale) / 2, (Screen.height - H * scale) / 2, W * scale, H * scale);
             eye.pixelRect = frame;
             eye.aspect = W / H;
+            MoveView();
         }
 
         void Box(Rect r, Color c, float radius = 0) => GUI.DrawTexture(r, Texture2D.whiteTexture,
@@ -160,14 +161,17 @@ namespace SwingScope
                 wind = (wind + 1) % Winds.Length;
             if (!live)
             {
-                Strip(new Rect(24, 104, 248, 43), Navy);
+                Strip(new Rect(24, 104, 354, 43), Navy);
                 if (Click(new Rect(34, 105, 140, 40), follow ? "FOLLOW  ON" : "FOLLOW  OFF",
-                          "Toggle the landing camera  ·  V", 15, false, false))
+                          "Follow the shot from launch  ·  V", 15, false, false))
                     follow = !follow;
                 if (Click(new Rect(176, 105, 80, 40), "HELP", "Keyboard & controls", 15, true, false))
                     Toggle(Menu.Tips);
+                if (Click(new Rect(257, 105, 108, 40), surveying ? "TEE" : "SCOUT",
+                          "Raise or lower camera  ·  Tab", 15, true, false))
+                    surveying = !surveying;
                 if (muted && !testing)
-                    Text(new Rect(274, 105, 115, 40), "MUTED", 15, Navy, true);
+                    Text(new Rect(384, 105, 115, 40), "MUTED", 15, Navy, true);
             }
         }
 
@@ -176,14 +180,15 @@ namespace SwingScope
             for (int i = 0; i < greens.Length; i++)
             {
                 var g = greens[i];
-                var at = g.pixel;
-                var pick = new Rect(at.x - 49, at.y - 63, 98, 81);
+                var at = Project(PinAt(g));
+                var top = Project(PinAt(g) + Vector3.up * 3.55f);
+                var pick = new Rect(at.x - 36, top.y - 15, 72, at.y - top.y + 30);
                 if (live)
                     continue;
                 bool hover = pick.Contains(Event.current.mousePosition) && GUI.enabled;
                 if (hover || i == target)
                 {
-                    var tag = new Rect(at.x - 43, at.y - Mathf.Lerp(40, 22, g.yards / 300f) - 37, 86, 29);
+                    var tag = new Rect(at.x - 43, top.y - 36, 86, 29);
                     Box(tag, Navy, 7);
                     Text(tag, $"{g.yards} yd", 16, i == target ? Mint : Paper);
                 }
@@ -195,20 +200,29 @@ namespace SwingScope
             if (Mathf.Abs(offset) > .01f)
             {
                 float a = Aim * Mathf.Deg2Rad;
-                var p = Project(new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Pin.yards);
+                var point = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Pin.yards;
+                point.y = Ground(point.x, point.z);
+                var p = Project(point);
                 Box(new Rect(p.x - 16, p.y - 1, 32, 2), Paper);
                 Box(new Rect(p.x - 1, p.y - 16, 2, 32), Paper);
                 Dot(p, 4, Jade);
             }
             var evt = Event.current;
+            if (GUI.enabled && evt.type == EventType.MouseDrag && evt.button == 1)
+            {
+                Adjust(evt.delta.x * .036f);
+                evt.Use();
+            }
             if (GUI.enabled && evt.type == EventType.MouseDown && evt.button == 0 &&
-                new Rect(155, 325, 1280, 315).Contains(evt.mousePosition))
+                new Rect(100, 219, 1350, 505).Contains(evt.mousePosition))
             {
                 float lo = -20, hi = 20;
                 for (int i = 0; i < 14; i++)
                 {
                     float a = (lo + hi) * .5f * Mathf.Deg2Rad;
-                    var screen = Project(new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Pin.yards);
+                    var aimPoint = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * Pin.yards;
+                    aimPoint.y = Ground(aimPoint.x, aimPoint.z);
+                    var screen = Project(aimPoint);
                     if (screen.x < evt.mousePosition.x)
                         lo = (lo + hi) * .5f;
                     else
@@ -396,8 +410,8 @@ namespace SwingScope
                 string[] help = { "1–5     Choose a green and load a suggested club",
                                   "C     Cycle clubs       ↑ ↓     Power       ← →     Fine aim",
                                   "S     Straight, draw or fade       M     Sound",
-                                  "Space     Hit       R     Replay       V     Landing camera",
-                                  "Click a flag to target it or click the grass to change aim.",
+                                  "Space     Hit       R     Replay       V     Follow      Tab     Scout",
+                                  "Click a flag to target it. Right-drag or click turf to aim.",
                                   "Select the wind indicator to change the crosswind.",
                                   "Carry and pin distance use first contact. Total includes roll." };
                 for (int i = 0; i < help.Length; i++)
