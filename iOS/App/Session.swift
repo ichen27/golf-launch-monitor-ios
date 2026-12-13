@@ -9,7 +9,14 @@ final class Session: ObservableObject {
   @Published var preview: CGImage?
   @Published var format: CaptureInfo?
   @Published var demo = true
-  @Published var reference = Reference()
+  @Published var reference = Reference(club: ClubBag.current())
+  func selectClub(_ club: String, defaults: UserDefaults = .standard) {
+    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
+      ClubBag.valid(club)
+    else { return }
+    reference.club = club
+    defaults.set(club, forKey: ClubBag.key)
+  }
   @Published var rounds = RoundRecord.list()
   @Published var round: RoundRecord?
   @Published var saved = Store.list()
@@ -459,9 +466,8 @@ final class Session: ObservableObject {
     try shot.save()
     replace(shot)
     if !shot.capture.demo {
-      reference = Reference()
+      reference = Reference(club: reference.club)
       reference.player = shot.reference.player
-      reference.club = shot.reference.club
       reference.environment = shot.reference.environment
       reference.ballType = shot.reference.ballType
     }

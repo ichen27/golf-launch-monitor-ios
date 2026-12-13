@@ -229,6 +229,66 @@ final class Detector {
     }
   }
 
+  // A saturated ball can become a pale streak during a long indoor exposure.
+  // Restrict these candidates to flight analysis after a strict tee match.
+  func motionCandidates(_ normal: [Detection], rest: Pixel, time: Double, readout: Double)
+    -> [Detection]
+  {
+    guard let reference = restingDisk else { return [] }
+    if normal.contains(where: { $0.pixel.distance(rest) < 6 }) { return normal }
+    let hue = reference.hue
+    for i in bright.indices {
+      let j = i * 4
+      let r = Int(image[j + 2])
+      let g = Int(image[j + 1])
+      let b = Int(image[j])
+      let low = min(r, g, b)
+      let peak = max(r, g, b)
+      let range = peak - low
+      guard range >= 46, peak >= 85 else {
+        bright[i] = 0
+        continue
+      }
+      let v = SIMD3(Double(r - low), Double(g - low), Double(b - low))
+      bright[i] = simd_abs(v - hue * Double(range)).max() < 0.28 * Double(range) ? 1 : 0
+    }
+    var result = [Detection]()
+    components { center, w, h, count in
+      let width = Double(min(w, h))
+      let length = Double(max(w, h))
+      let distance = center.distance(rest)
+      guard center.y < rest.y - 2, distance > 7, width >= max(4, reference.diameter * 0.30),
+        width <= reference.diameter + 3, length <= min(54, width * 3.5),
+        Double(count) >= Double(w * h) * 0.44
+      else { return }
+      // Motion blur stretches the silhouette along the outgoing ray.
+      // Use its short dimension for scale, not the length of the streak.
+      if length > width * 1.45 {
+        let along = h > w ? abs(center.y - rest.y) : abs(center.x - rest.x)
+        guard along > distance * 0.7 else { return }
+      }
+      result.append(
+        Detection(
+          pixel: center, diameter: width, time: time + readout * ((center.y + 0.5) / 540 - 0.5),
+          probability: 0.55))
+    }
+    // At equal color confidence, begin with the candidate nearest the tee.
+    return result.sorted { $0.pixel.distance(rest) < $1.pixel.distance(rest) }
+  }
+
+  func scaledMotion(_ track: [Detection], calibration: Calibration) -> [Detection] {
+    guard let reference = restingDisk, let pose = try? calibration.solve() else { return [] }
+    // Compare relative size change. Chroma thresholds can expand the visible
+    // edge of the ball. Anchor the color widths to its known diameter at rest.
+    let scale = 2 * calibration.ballRadius * calibration.focal / pose.center.z / reference.diameter
+    guard (0.75...1.25).contains(scale) else { return [] }
+    return track.map { point in
+      var d = point
+      d.diameter *= scale
+      return d
+    }
+  }
+
   func detections(_ pixel: CVPixelBuffer, at time: Double, readout: Double, rest: Pixel? = nil)
     throws -> [Detection]
   {
@@ -303,6 +363,7 @@ enum Analyzer {
     let useNetwork = Assets.hasDetector
     let detector = try Detector()
     var tracker = Tracker(rest: calibration.ball)
+    var motion = Tracker(rest: calibration.ball)
     var times = [Double]()
     var patches = [Double: BallPatch]()
     let models = SpinModels.current
@@ -318,6 +379,9 @@ enum Analyzer {
             buffer, at: time, readout: calibration.readout, rest: calibration.ball)
         }
         tracker.observe(detections, at: time)
+        let moving = detector.motionCandidates(
+          detections, rest: calibration.ball, time: time, readout: calibration.readout)
+        motion.observe(moving, at: time)
         if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
           patches[latest.time] == nil,
           detections.contains(where: { $0.time == latest.time && $0.pixel == latest.pixel }),
@@ -334,7 +398,15 @@ enum Analyzer {
     guard reader.status == .completed, times.count >= 5 else {
       throw reader.error ?? Issue("Recording too short.")
     }
-    let result = Estimator.fit(tracker.best, calibration)
+    var result = Estimator.fit(tracker.best, calibration)
+    let scaled = detector.scaledMotion(motion.best, calibration: calibration)
+    if result == nil, scaled.count >= 8, let launch = Estimator.fit(scaled, calibration) {
+      motion.best = scaled
+      tracker = motion
+      result = launch
+      // Streaks cannot support a surface-rotation measurement.
+      patches.removeAll()
+    }
     let reason =
       !useNetwork
       ? "Collection only · no model"

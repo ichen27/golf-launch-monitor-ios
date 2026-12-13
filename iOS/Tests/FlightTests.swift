@@ -21,7 +21,8 @@ final class FlightTests: XCTestCase {
   }
 
   private func floorFrame(
-    center: Pixel?, rgb: [UInt8] = [245, 86, 5], radius: Int = 10, square: Bool = false
+    center: Pixel?, rgb: [UInt8] = [245, 86, 5], radius: Int = 10, square: Bool = false,
+    stretch: Int = 1
   ) throws -> CVPixelBuffer {
     var output: CVPixelBuffer?
     XCTAssertEqual(
@@ -35,8 +36,9 @@ final class FlightTests: XCTestCase {
     base.update(repeating: 0xffe6_d6bf, count: stride * 540)
     if let center {
       let color = 0xff00_0000 | UInt32(rgb[0]) << 16 | UInt32(rgb[1]) << 8 | UInt32(rgb[2])
-      for dy in -radius...radius {
-        for dx in -radius...radius where square || dx * dx + dy * dy <= radius * radius {
+      for dy in (-radius * stretch)...(radius * stretch) {
+        for dx in -radius...radius
+        where square || dx * dx + dy * dy / (stretch * stretch) <= radius * radius {
           base[(Int(center.y) + dy) * stride + Int(center.x) + dx] = color
         }
       }
@@ -666,5 +668,48 @@ extension FlightTests {
     XCTAssertEqual(project(3, -7)?.modelVersion, 2)
     XCTAssertEqual(project(34, -17)?.modelVersion, 2)
     XCTAssertNil(project(34, 29))
+  }
+}
+
+extension FlightTests {
+  func testBlurredWedgeLaunch() async throws {
+    guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
+    var setup = Calibration.initial
+    setup.up = simd_normalize(V3(0, 0.966, -0.259))
+    setup.focal = 680
+    setup.ball = Pixel(480, 435)
+    setup.target = Pixel(480, 246)
+    setup.foam = PracticeBall()
+    let pose = try setup.solve()
+    let v = pose.forward * 17 + pose.up * 14
+    let speed = simd_length(v)
+    let format = CaptureInfo(
+      fps: 240, width: 960, height: 540, exposure: 0.004, iso: 0, camera: "test", demo: true)
+    for matched in [true, false] {
+      let clip = try ImpactBuffer(format: format)
+      for i in -9...13 {
+        let dt = Double(max(0, i)) / 240
+        let pos =
+          pose.center + v * setup.foam!.travelTime(speed: speed, dt: dt) - pose.up
+          * (4.903325 * dt * dt)
+        let r = Int((setup.ballRadius * setup.focal / pos.z).rounded())
+        let image = try floorFrame(
+          center: setup.project(pos),
+          rgb: i <= 0 ? [245, 86, 5] : matched ? [222, 148, 119] : [94, 152, 230], radius: r,
+          stretch: i <= 0 ? 1 : 2)
+        try clip.append(image, time: CMTime(value: Int64(i + 9), timescale: 240))
+      }
+      let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+      defer { try? FileManager.default.removeItem(at: url) }
+      try await ImpactBuffer.write(try clip.drain(), to: url)
+      let result = try await Analyzer.analyze(url, calibration: setup, impactWindow: true)
+      if matched {
+        let shot = try XCTUnwrap(result.launch)
+        XCTAssertEqual(shot.mph, speed / 0.44704, accuracy: 4)
+        XCTAssertEqual(shot.elevation, atan2(14.0, 17.0) * 180 / Double.pi, accuracy: 4)
+      } else {
+        XCTAssertNil(result.launch)
+      }
+    }
   }
 }

@@ -41,6 +41,7 @@ struct RecorderView: View {
               systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
+          if !state.demo && state.phase == .setup { ClubMenu(state: state) }
           if let startGame {
             Button("Preview controls") {
               state.leave()
@@ -382,5 +383,45 @@ struct AlignmentView: View {
       ).allowsHitTesting(state.phase == .setup).accessibilityElement().accessibilityLabel(
         ball ? "Ball center" : "Target direction"
       ).position(point)
+  }
+}
+
+struct ClubMenu: View {
+  @ObservedObject var state: Session
+
+  private func choice(_ club: String) -> some View {
+    Button {
+      state.selectClub(club)
+    } label: {
+      let label = club.isEmpty ? "Clear club" : club
+      if state.reference.club == club {
+        Label(label, systemImage: "checkmark")
+      } else {
+        Text(label)
+      }
+    }
+  }
+
+  var body: some View {
+    Menu {
+      ForEach(ClubBag.groups, id: \.title) { group in
+        Menu(group.title) {
+          ForEach(group.clubs, id: \.self) { club in choice(club) }
+        }
+      }
+      if !state.reference.club.isEmpty { choice("") }
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "figure.golf")
+        Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
+        Image(systemName: "chevron.down").font(.caption2.bold())
+      }
+      .lineLimit(1).font(.subheadline.bold()).foregroundStyle(accent)
+      .padding(.horizontal, 12).frame(minHeight: 36)
+      .background(ink.opacity(0.94), in: Capsule())
+      .overlay(Capsule().stroke(accent.opacity(0.45), lineWidth: 1))
+    }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
+      .accessibilityLabel("Select club").accessibilityValue(
+        state.reference.club.isEmpty ? "No club" : state.reference.club)
   }
 }
