@@ -825,3 +825,5 @@ html {
   font-weight: 700;
 }
 .in-app header { right: calc(env(safe-area-inset-right, 0px) + 60px); }
+.automatic #controls label, .automatic #hit, .automatic #launch, .automatic #capture { display:none; }
+.automatic .live { color:#c2fa76; font-size:15px; padding:0 14px; }

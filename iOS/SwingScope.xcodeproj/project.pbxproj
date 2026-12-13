@@ -10,6 +10,7 @@
 		021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */; };
 		105F839385FF34803EEDF916 /* Games.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0030176E6283539ED4BEF6E7 /* Games.swift */; };
 		34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41EEEEE8E0B1017AB6145134 /* GameTests.swift */; };
+		4681BA5D40C8FBA7D64F263D /* ImpactBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2AFD84DCC9ED1D8226DCBDB /* ImpactBuffer.swift */; };
 		4C9AE109472015B65179A021 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48084B9FD1E9FCF639D34A8D /* Launch.swift */; };
 		535F0064149B8AEDD10ABAC8 /* FlightMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798AB3A23F0644F007040037 /* FlightMovie.swift */; };
 		54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 499C9214ADFC7CA4F732147E /* FlightTests.swift */; };
@@ -74,6 +75,7 @@
 		9AF6F3E54B5E20E3952401F8 /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
 		A41173A7EB3A0E2603474232 /* SessionHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHistory.swift; sourceTree = "<group>"; };
 		A6F697169AF2AB343635F961 /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calibration.swift; sourceTree = "<group>"; };
+		B2AFD84DCC9ED1D8226DCBDB /* ImpactBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactBuffer.swift; sourceTree = "<group>"; };
 		C36612B483C0DE512AB81F76 /* SwingScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingScope.swift; sourceTree = "<group>"; };
 		C8937947029DE4BC041AA55E /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
 		D739B51758B1FB214AFC5AC3 /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 				C8937947029DE4BC041AA55E /* FlightView.swift */,
 				16E5DDA0FE046722E796BD5C /* GameBridge.swift */,
 				0030176E6283539ED4BEF6E7 /* Games.swift */,
+				B2AFD84DCC9ED1D8226DCBDB /* ImpactBuffer.swift */,
 				29B1014A5F19F6E023EEE543 /* PlayHome.swift */,
 				9AF6F3E54B5E20E3952401F8 /* Records.swift */,
 				D739B51758B1FB214AFC5AC3 /* Review.swift */,
@@ -321,6 +324,7 @@
 				5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */,
 				A17EEEFC097925F7FA97FF89 /* GameBridge.swift in Sources */,
 				105F839385FF34803EEDF916 /* Games.swift in Sources */,
+				4681BA5D40C8FBA7D64F263D /* ImpactBuffer.swift in Sources */,
 				4C9AE109472015B65179A021 /* Launch.swift in Sources */,
 				8E454DEEA4A18EE7E08F589B /* PlayHome.swift in Sources */,
 				8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */,

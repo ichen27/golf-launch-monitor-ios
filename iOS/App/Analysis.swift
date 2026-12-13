@@ -153,11 +153,16 @@ struct Analysis: Codable {
 }
 
 enum Analyzer {
-  static func analyze(_ url: URL, calibration: Calibration) async throws -> Analysis {
+  static func analyze(_ url: URL, calibration: Calibration, impactWindow: Bool = false) async throws
+    -> Analysis
+  {
     let asset = AVURLAsset(url: url)
     guard let track = try await asset.loadTracks(withMediaType: .video).first else {
       throw Issue("Video has no frames.")
     }
+    // Decode the complete clip so saved frame indices remain valid. Run the
+    // detector only near the departure, which has 220 ms of post-roll.
+    let scanStart = impactWindow ? try await asset.load(.duration).seconds - 0.42 : 0
     let reader = try AVAssetReader(asset: asset)
     let output = AVAssetReaderTrackOutput(
       track: track,
@@ -178,7 +183,7 @@ enum Analyzer {
         throw Issue("Invalid frame timestamp.")
       }
       times.append(time)
-      if useNetwork {
+      if useNetwork && time >= scanStart {
         let detections = try autoreleasepool {
           try detector.detections(buffer, at: time, readout: calibration.readout)
         }

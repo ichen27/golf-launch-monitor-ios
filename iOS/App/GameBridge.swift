@@ -33,6 +33,9 @@ extension Session {
               && (previous == stroke.id || map.mode != .course))
         else { throw Issue("Shot does not belong to this session.") }
         if existing.game != nil { return }
+        guard existing.launchForPlay == stroke.launch else {
+          throw Issue("The map changed the measured launch.")
+        }
         shot = existing
       } else {
         guard stroke.source != .capture else { throw Issue("Capture is missing.") }

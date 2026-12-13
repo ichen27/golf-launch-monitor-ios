@@ -72,6 +72,64 @@ final class Session: ObservableObject {
   private var lockUp: V3?
   private var request = 0
   private let camera = Camera()
+  @Published var swingStatus = ""
+  @Published var alignmentLost = false
+  private var watchID = 0
+  private var automaticResult: ((Shot) -> Void)?
+  var automatic: Bool { automaticResult != nil }
+  func disarm() {
+    watchID += 1
+    automaticResult = nil
+    camera.pauseMonitoring()
+    swingStatus = ""
+  }
+  func watchSwing(_ callback: @escaping (Shot) -> Void) {
+    guard !busy, phase == .ready, let info = format, round != nil else { return }
+    disarm()
+    automaticResult = callback
+    let token = watchID
+    if demo {
+      swingStatus = "Analyzing example"
+      capture()
+      return
+    }
+    swingStatus = "Place ball on the mark"
+    camera.monitor(
+      calibration,
+      status: { [weak self] event in
+        guard let self, self.watchID == token else { return }
+        switch event {
+        case .waiting: self.swingStatus = "Place ball on the mark"
+        case .armed: self.swingStatus = "Ready · swing now"
+        case .impact, .complete: self.swingStatus = "Tracking impact"
+        }
+      },
+      done: { [weak self] outcome in
+        guard let self, self.watchID == token else { return }
+        do {
+          let frames = try outcome.get()
+          var shot = Shot(
+            calibration: self.calibration, capture: self.format ?? info, reference: self.reference)
+          try self.link(&shot)
+          shot.error = "Recording incomplete"
+          try shot.save()
+          shot.error = nil
+          self.phase = .processing
+          self.swingStatus = "Reading flight"
+          let item = shot
+          Task { @MainActor in
+            do {
+              try await ImpactBuffer.write(frames, to: item.movie)
+              self.finish(item, error: nil, impactWindow: true)
+            } catch { self.finish(item, error: error.localizedDescription, impactWindow: true) }
+          }
+        } catch {
+          self.disarm()
+          self.alignmentLost = true
+          self.notice = error.localizedDescription
+        }
+      })
+  }
   var busy: Bool { phase == .recording || phase == .processing }
 
   func loadReplay() {
@@ -99,6 +157,7 @@ final class Session: ObservableObject {
     if demo { if preview == nil { loadReplay() } } else { startLive() }
   }
   func leave() {
+    disarm()
     active = false
     request += 1
     if phase == .recording {
@@ -133,7 +192,7 @@ final class Session: ObservableObject {
         self.camera.start(
           preview: { [weak self] frame, up, f, mark, info in
             guard let self, self.request == current, !self.demo else { return }
-            self.preview = frame
+            if self.phase == .setup || self.automaticResult == nil { self.preview = frame }
             self.format = info
             if self.phase == .setup {
               self.calibration.up = up
@@ -147,6 +206,8 @@ final class Session: ObservableObject {
             {
               self.movement = true
               if self.phase == .ready {
+                self.disarm()
+                self.alignmentLost = true
                 self.phase = .setup
                 self.hasBall = false
                 self.notice = "Phone tilt changed. Check both markers and lock alignment again."
@@ -155,6 +216,8 @@ final class Session: ObservableObject {
           },
           failed: { [weak self] message in
             guard let self, self.request == current else { return }
+            self.disarm()
+            self.alignmentLost = true
             self.loadReplay()
             self.notice = message
           })
@@ -168,6 +231,7 @@ final class Session: ObservableObject {
       }
       _ = try calibration.solve()
       movement = false
+      alignmentLost = false
       lockUp = calibration.up
       phase = .ready
     } catch { notice = error.localizedDescription }
@@ -206,6 +270,10 @@ final class Session: ObservableObject {
     } catch {
       notice = error.localizedDescription
       saved = Store.list()
+      if automatic {
+        disarm()
+        alignmentLost = true
+      }
       phase = .setup
     }
   }
@@ -215,15 +283,18 @@ final class Session: ObservableObject {
     phase = .processing
     camera.end()
   }
-  private func finish(_ item: Shot, error: String?) {
+  private func finish(_ item: Shot, error: String?, impactWindow: Bool = false) {
     timer?.invalidate()
     phase = .processing
     let moved = movement
+    let token = watchID
+    let auto = automatic
     Task { @MainActor in
       var shot = item
       do {
         if let error { throw Issue(error) }
-        var analysis = try await Analyzer.analyze(item.movie, calibration: item.calibration)
+        var analysis = try await Analyzer.analyze(
+          item.movie, calibration: item.calibration, impactWindow: impactWindow)
         if moved {
           analysis.launch = nil
           analysis.regulationProjection = nil
@@ -241,8 +312,26 @@ final class Session: ObservableObject {
       do {
         try shot.save()
         replace(shot)
+        if auto {
+          guard token == watchID, item.roundID == round?.id else {
+            phase = .setup
+            return
+          }
+          phase = .ready
+          let reply = automaticResult
+          automaticResult = nil
+          swingStatus = ""
+          reply?(shot)
+          return
+        }
         selected = shot
-      } catch { notice = error.localizedDescription }
+      } catch {
+        notice = error.localizedDescription
+        if auto {
+          disarm()
+          alignmentLost = true
+        }
+      }
       phase = .setup
       if !demo { hasBall = false }
     }

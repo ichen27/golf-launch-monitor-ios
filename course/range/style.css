@@ -470,3 +470,9 @@ i {
   letter-spacing: 0.25px;
 }
 body:has(#rule) #result { top: 31%; }
+#trail { position:absolute; inset:0; pointer-events:none; }
+#flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:12px; padding:9px 15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.automatic #hit, .automatic #controls label, .automatic #capture, .flying #controls, .flying #rule, .flying #capture { display:none; }
+.automatic #controls { width:auto; grid-template-columns:max-content 134px; gap:24px; }
+.live { color:var(--lime); font-size:16px; }
+#result { font-size:clamp(11px, 1.9vw, 16px); }

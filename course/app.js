@@ -1,3 +1,4 @@
+import { playback, swingInput } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
 import {
@@ -17,6 +18,17 @@ import {
 import { createScene } from "./scene.js";
 const $ = (id) => document.getElementById(id);
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
+const automatic = bridge.active && window.swingScopeAuto;
+const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
+  () => !playing && !result && !bridge.saving && !$("load") && !$("modal").open && !document.body.inert,
+  ({id, club, ...data}) => play({...data, wind, bearing}, "capture", id, club),
+  error => show("Camera paused", "<p>Return to setup to check the camera.</p>"));
+if (automatic) {
+  document.body.classList.add("automatic");
+  $("controls").insertAdjacentHTML("afterbegin", '<b class="live"></b>');
+  document.querySelector(".live").textContent = window.swingScopeDemo ? "Example swing" : "Swing to play";
+  $("modal").addEventListener("close", () => arm());
+}
 function checkpoint(pending = null) {
   return {scores, number, pos, strokes, aim, wind, bearing, pending};
 }
@@ -139,7 +151,7 @@ function suggest() {
 }
 function saveRound() {
   if (bridge.active) {
-    send("checkpoint", checkpoint());
+    send("checkpoint", checkpoint()).then(ok => { if (ok) arm(); });
     return;
   }
   try {
@@ -248,9 +260,9 @@ function update() {
   $("arrow").style.transform =
     "rotate(" + (bearing - aim + Math.PI / 2) + "rad)";
   $("arrow").hidden = !wind;
-  $("capture").hidden = !bridge.active || playing || !!result;
+  $("capture").hidden = automatic || !bridge.active || playing || !!result;
   $("replay").disabled = !result || playing;
-  $("view").disabled = playing || !!result;
+  $("view").disabled = playing || !!result || automatic;
   for (let id of ["holes", "breeze", "help"]) $(id).disabled = playing;
   $("breeze").disabled = playing || !!result;
   if (bridge.active) $("holes").disabled = playing || !!result;
@@ -364,7 +376,7 @@ map.onclick = (e) => {
 $("world").onclick = (e) => {
   if (playing || result) return;
   let r = $("world").getBoundingClientRect();
-  let fov = innerWidth / innerHeight < 1 ? 66 : 46;
+  let fov = innerWidth / innerHeight < 1 ? 66 : 58;
   setAim(
     aim +
       Math.atan(
@@ -373,7 +385,7 @@ $("world").onclick = (e) => {
   );
 };
 async function play(data, source="preset", captureID, capturedClub) {
-  if (playing || bridge.saving) return;
+  if (playing || bridge.saving || (automatic && data && source !== "capture")) return;
   if (data) {
     shotData = data;
     result = simulate(c, pos, aim, data);
@@ -633,7 +645,7 @@ function edit(weather = false) {
 $("help").onclick = () =>
   show(
     "How to play",
-    '<p>Tap the hole number for the scorecard or to switch holes. Tap the map or course to set direction. Select a club and adjust power separately. Aim distance is a reference, not an automatic carry.</p><p>Use ← → for half-degree adjustments, Space to hit or continue, V for aerial view and R to replay. Pick <b>Shot data</b> to enter a launch reading manually.</p><p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p><p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. In the app, use Record swing for camera or replay input. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p><p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>',
+    '<p>Tap the hole number for the scorecard or to switch holes. Tap the map or course to set direction. Select a club and adjust power separately. Aim distance is a reference, not an automatic carry.</p><p>Use ← → for half-degree adjustments, Space to hit or continue, V for aerial view and R to replay. Pick <b>Shot data</b> to enter a launch reading manually.</p><p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p><p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. In the app, align the ball and ground arrow before play. Wait for Ready, then swing. Preview controls allow manual input. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p><p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>',
   );
 $("holes").onclick = scorecard;
 $("breeze").onclick = () => edit(true);
@@ -657,6 +669,7 @@ $("back").onclick = async () => {
   $("result").hidden = true;
   $("controls").hidden = false;
   update();
+  arm();
 };
 $("next").onclick = advance;
 $("replay").onclick = () => play();
@@ -688,7 +701,7 @@ addEventListener("keydown", (e) => {
     e.target.tagName === "SELECT"
   )
     return;
-  if (e.code === "Space") {
+  if (e.code === "Space" && !automatic) {
     e.preventDefault();
     if (!e.repeat) result ? advance() : play(inputs());
   }
@@ -727,22 +740,13 @@ function draw(clock) {
     o.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
   o.clearRect(0, 0, w, h);
-  let idx = 0;
+  let idx = 0, follow = 0;
   if (result) {
-    let t = Math.min(
-      result.time,
-      (Math.max(0, clock - startTime) / 1000) * 1.35,
-    );
-    let trace = result.trace;
-    while (idx < trace.length - 1 && trace[idx + 1][0] <= t) idx++;
-    frame = trace[idx];
-    if (idx + 1 < trace.length) {
-      const b = trace[idx + 1];
-      frame = frame.map(
-        (x, i) => x + ((b[i] - x) * (t - frame[0])) / (b[0] - frame[0]),
-      );
-    }
-    if (t >= result.time && playing) finish();
+    const sample = playback(result, (clock - startTime) / 1000);
+    frame = sample.frame;
+    idx = sample.index;
+    follow = sample.follow;
+    if (sample.done && playing) finish();
   }
   scene.draw({
     pos,
@@ -750,16 +754,16 @@ function draw(clock) {
     target,
     teeLine: strokes === 0 ? defaultAim : null,
     high,
-    frame,
+    frame, follow,
     clock: clock / 1000,
   });
   if (result && playing) {
     o.lineJoin = "round";
     o.beginPath();
     let visible = false;
-    for (let i = 0; i <= idx; i++) {
-      const [, x, z, y] = result.trace[i],
-        p = scene.project([x, z], y + 0.08);
+    for (let i = 0; i <= idx + 1; i++) {
+      const [, x, z, y] = i > idx ? frame : result.trace[i],
+        p = scene.project([x, z], y);
       if (!p[2]) {
         visible = false;
         continue;
@@ -775,14 +779,14 @@ function draw(clock) {
     o.lineWidth = 3;
     o.stroke();
     const [, x, z, y] = frame;
-    const point = scene.project([x, z], y + 0.08);
+    const point = scene.project([x, z], y);
     if (point[2]) {
       o.beginPath();
       o.arc(point[0], point[1], 4.5, 0, Math.PI * 2);
       o.fillStyle = "white";
       o.fill();
     }
-    label(yd(dist(pos, frame.slice(1, 3))) + " yd", w / 2, h * 0.24);
+    label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), h - 55);
   } else if (!result) {
     const [x, y, ok] = scene.project(target, c.height(target) + 2.65);
     if (ok && x > 42 && x < w - 42 && y > 76 && y < h) {
@@ -829,6 +833,7 @@ async function start() {
     requestAnimationFrame(() => {
       $("load").remove();
       $("hit").disabled = false;
+      arm();
     });
   });
 }

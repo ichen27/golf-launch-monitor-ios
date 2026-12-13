@@ -92,3 +92,58 @@ test("pin scoring uses first contact even if roll crosses the green edge", () =>
   assert.equal(practice.onGreen, null);
   assert.equal(hold.carry, practice.carry);
 });
+
+import { playback, swingInput } from "./playback.js";
+
+test("the ball, tracer and camera use first contact and actual trajectory times", () => {
+  const capture = {id:"real",club:"Iron",speed:102,loft:22,direction:6,spin:5800,axis:8};
+  for (const target of [pin,null]) {
+    const {shot} = rangeStroke("ignored",target,0,preset,capture,0);
+    assert.equal(shot.source, "capture");
+    assert.equal(shot.launch.speed, 102);
+    const {frame, follow} = playback(shot,shot.hang);
+    assert.equal(follow,0);
+    assert.deepEqual(frame.slice(1,3),shot.first);
+    assert.equal(Math.hypot(frame[1],frame[2]),shot.carry);
+    for(const p of shot.trace) {
+      const sample = playback(shot,p[0]);
+      assert.deepEqual(sample.frame,p);
+      if (p[0] <= shot.hang) assert.equal(sample.follow,0);
+    }
+    assert.ok(playback(shot,shot.hang+0.03).follow > 0);
+    assert.deepEqual(playback(shot,shot.time+10).frame.slice(1,3),shot.end);
+    const [a,b] = shot.trace;
+    assert.equal(playback(shot,b[0]/2).frame[1],(a[1]+b[1])/2);
+  }
+});
+
+test("one camera request per ready ball and no fallback after a no-read", async () => {
+  let calls = 0, resolve;
+  const shots = [];
+  const arm = swingInput(true, { postMessage: () => {
+    calls++;
+    return new Promise(r=> {resolve=r});
+  }}, () => true, shot => shots.push(shot), assert.fail);
+  const first = arm();
+  await arm();
+  assert.equal(calls,1);
+  resolve(null);
+  await first;
+  assert.deepEqual(shots,[]);
+  const next = arm();
+  resolve({id:"real"});
+  await next;
+  assert.deepEqual(shots,[{id:"real"}]);
+});
+
+test("capture waits for an in-progress checkpoint", async () => {
+  let ready = true;
+  const shots = [];
+  const arm = swingInput(true, {postMessage: async () => {
+    ready = false;
+    setTimeout(() => { ready = true; }, 10);
+    return {id:"after-save"};
+  }}, () => ready, shot => shots.push(shot.id), assert.fail);
+  await arm();
+  assert.deepEqual(shots, ["after-save"]);
+});

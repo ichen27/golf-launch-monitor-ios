@@ -12,6 +12,7 @@ let ink = Color(red: 0.03, green: 0.075, blue: 0.08)
 struct RecorderView: View {
   @ObservedObject var state: Session
   var courseReturn: ((Shot?) -> Void)? = nil
+  var startGame: ((Bool) -> Void)? = nil
   @State private var captured: Shot?
   @State private var leaveMenu = false
   @State var library = false
@@ -25,7 +26,9 @@ struct RecorderView: View {
       VStack(spacing: 10) {
         HStack(spacing: 9) {
           Button {
-            if let courseReturn {
+            if startGame != nil {
+              state.closeGame(finish: false)
+            } else if let courseReturn {
               state.leave()
               courseReturn(nil)
             } else {
@@ -38,6 +41,13 @@ struct RecorderView: View {
               systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
+          if let startGame {
+            Button("Preview controls") {
+              state.leave()
+              state.loadReplay()
+              startGame(false)
+            }.accessibilityIdentifier("previewMode")
+          }
           if state.demo {
             Menu {
               ForEach(Session.Example.allCases, id: \.self) { item in
@@ -52,7 +62,7 @@ struct RecorderView: View {
             }
             .disabled(state.busy).accessibilityIdentifier("examples")
           }
-          #if !targetEnvironment(macCatalyst)
+          #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
             Button {
               if state.demo { state.startLive() } else { state.loadReplay() }
             } label: {
@@ -80,8 +90,13 @@ struct RecorderView: View {
     }
     .background(ink.ignoresSafeArea())
     .statusBarHidden()
-    .onAppear { state.enter() }
-    .onDisappear { state.leave() }
+    .onAppear {
+      state.enter()
+      #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
+        if startGame != nil && state.demo { state.startLive() }
+      #endif
+    }
+    .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
       if value == .active { state.enter() } else if value == .background { state.leave() }
     }
@@ -155,7 +170,9 @@ struct RecorderView: View {
               ? (state.demo
                 ? "Run the sample through the shot analyzer."
                 : "Record one swing. Capture stops after 8 seconds.")
-              : "Drag the ring to the ball. Aim the arrow along the ground."
+              : startGame != nil && !state.demo
+                ? "Set the ring on the ball. Aim the arrow down your target line. Wait for Ready, then swing. Impact clips save automatically."
+                : "Drag the ring to the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
           if let foam = state.calibration.foam {
             Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
@@ -212,13 +229,31 @@ struct RecorderView: View {
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
+      if startGame != nil && state.demo {
+        Text("Example video · no live camera").font(.caption).foregroundStyle(quiet)
+      }
       if state.phase == .ready {
         Button("Adjust alignment") { state.phase = .setup }.font(.caption.weight(.semibold))
           .foregroundStyle(quiet)
       }
       Button {
         switch state.phase {
-        case .setup: state.lock()
+        case .setup:
+          if let startGame {
+            guard Assets.hasDetector else {
+              state.notice = "Ball tracking is unavailable in this build. Choose Preview controls."
+              return
+            }
+            guard let pose = try? state.calibration.solve(), pose.sensitivity <= 2 else {
+              state.notice =
+                "Check camera tilt and height. Move the arrow farther down the ground line."
+              return
+            }
+            state.lock()
+            if state.phase == .ready { startGame(true) }
+          } else {
+            state.lock()
+          }
         case .ready: state.capture()
         case .recording: state.stop()
         case .processing: break
@@ -226,7 +261,11 @@ struct RecorderView: View {
       } label: {
         HStack {
           switch state.phase {
-          case .setup: Label("Lock alignment", systemImage: "lock")
+          case .setup:
+            Label(
+              startGame == nil
+                ? "Lock alignment" : state.demo ? "Play example swing" : "Lock & start",
+              systemImage: startGame == nil ? "lock" : "play.fill")
           case .ready:
             Label(
               state.demo ? "Run replay" : "Record swing",

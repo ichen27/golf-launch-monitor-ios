@@ -220,3 +220,77 @@ extension FlightTests {
     }
   }
 }
+
+extension FlightTests {
+  func testVerifiedDeparture() {
+    var gate = SwingTrigger()
+    for i in 0...100 {
+      XCTAssertEqual(gate.observe(190, at: Double(i) / 240, verified: false), .waiting)
+    }
+    for i in 101...170 { _ = gate.observe(190, at: Double(i) / 240, verified: true) }
+    XCTAssertTrue(gate.armed)
+    for i in 171...172 {
+      XCTAssertEqual(gate.observe(65, at: Double(i) / 240, verified: true), .armed)
+    }
+    XCTAssertEqual(gate.observe(190, at: 173.0 / 240, verified: true), .armed)
+    for i in 174...176 { _ = gate.observe(65, at: Double(i) / 240, verified: true) }
+    XCTAssertNotNil(gate.departure)
+    XCTAssertEqual(gate.observe(65, at: 0.96, verified: false), .complete)
+  }
+  func testImpactBufferAndPractice() async throws {
+    for prefix in ["Practice/", ""] {
+      let c = try Assets.replay(prefix)
+      let asset = AVURLAsset(url: Assets.file(prefix + "Replay.mov"))
+      let tracks = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let output = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(tracks.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(output)
+      XCTAssertTrue(reader.startReading())
+      var gate = SwingTrigger()
+      let format = CaptureInfo(
+        fps: 240, width: 960, height: 540, exposure: 0, iso: 0, camera: "test", demo: true)
+      let clip = try ImpactBuffer(format: format)
+      var count = 0
+      while let sample = output.copyNextSampleBuffer() {
+        let image = try XCTUnwrap(sample.imageBuffer)
+        let level = SwingTrigger.brightness(image, at: c.ball)
+        if count == 0 {
+          for i in -70..<0 { _ = gate.observe(level, at: Double(i) / 240, verified: true) }
+          if prefix.isEmpty {
+            // Hold a ball in view for longer than the rolling history. The
+            // trimmed video must still begin on a decodable frame.
+            for i in -520..<0 {
+              try clip.append(image, time: CMTime(value: Int64(14 * 240 + i), timescale: 240))
+              try await Task.sleep(for: .milliseconds(4))
+            }
+          }
+        }
+        _ = gate.observe(level, at: sample.presentationTimeStamp.seconds, verified: true)
+        try clip.append(
+          image, time: sample.presentationTimeStamp + CMTime(seconds: 14, preferredTimescale: 240))
+        count += 1
+      }
+      if !prefix.isEmpty {
+        XCTAssertNil(gate.departure)
+        continue
+      }
+      XCTAssertNotNil(gate.departure)
+      let frames = try clip.drain()
+      XCTAssertLessThanOrEqual(frames.count, 480)
+      XCTAssertGreaterThan(frames.count, 240)
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+        UUID().uuidString + ".mov")
+      defer { try? FileManager.default.removeItem(at: url) }
+      try await ImpactBuffer.write(frames, to: url)
+      let analysis = try await Analyzer.analyze(url, calibration: c, impactWindow: true)
+      XCTAssertEqual(analysis.times.first ?? -1, 0, accuracy: 0.001)
+      if Assets.hasDetector {
+        let launch = try XCTUnwrap(analysis.launch)
+        XCTAssertEqual(launch.mph, 81.19, accuracy: 3)
+        XCTAssertEqual(launch.direction, 5.46, accuracy: 1.5)
+      }
+    }
+  }
+}

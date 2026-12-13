@@ -447,7 +447,7 @@ export function createScene(canvas, c) {
     );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < 1 ? 66 : 46;
+    camera.fov = w / h < 1 ? 66 : 58;
     camera.updateProjectionMatrix();
   }
   resize();
@@ -462,7 +462,7 @@ export function createScene(canvas, c) {
     ];
   }
   const tiles = scene.children.filter((x) => x.userData.center);
-  function draw({ pos, aim, target, teeLine, high, frame, clock }) {
+  function draw({ pos, aim, target, teeLine, high, frame, follow, clock }) {
     const h = c.height(pos);
     pin.position.copy(world(target));
     pin.rotation.y = -aim - Math.PI / 2;
@@ -491,7 +491,7 @@ export function createScene(canvas, c) {
       focus = world(move(pos, aim, Math.min(125, dist(pos, target) * 0.58)));
     } else {
       // Keep the ball above the control bar on both uphill and downhill lies.
-      let fraction = innerHeight < 560 ? 0.14 : 0.207;
+      let fraction = innerHeight < 560 ? 0.19 : 0.225;
       let pitch =
         Math.atan2(from.y - h - 0.055, 7.4) -
         Math.atan(fraction * 2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -506,12 +506,12 @@ export function createScene(canvas, c) {
     });
     let current = world(pos, h + 0.055);
     if (frame) {
-      let [t, x, z, y] = frame;
-      current = V(x, y + 0.036, z);
-      let weight = T.MathUtils.smoothstep(t, 0.8, 2.55);
+      let [, x, z, y] = frame;
+      current = V(x, y, z);
+      let weight = follow;
       let look = move(move([x, z], aim, -13), aim + Math.PI / 2, 4.8);
       from.lerp(world(look, Math.max(y + 6, c.height(look) + 6)), weight);
-      focus.lerp(V(x, y + 0.25, z), T.MathUtils.smoothstep(t, 0.08, 0.94));
+      focus.lerp(V(x, y + 0.25, z), weight);
     }
 
     skyMesh.position.copy(from);

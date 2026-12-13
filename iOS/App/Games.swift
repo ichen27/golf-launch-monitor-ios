@@ -135,7 +135,7 @@ struct GameCheckpoint: Codable {
   }
 }
 
-struct GameLaunch: Codable {
+struct GameLaunch: Codable, Equatable {
   let speed, loft, direction, spin, axis: Double
   var valid: Bool {
     (1...230).contains(speed) && loft > 0 && loft < 90 && abs(direction) < 90
