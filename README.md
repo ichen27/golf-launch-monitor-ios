@@ -1,6 +1,12 @@
 # SwingScope
 
-SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iOS recorder and real-world validation are still pending.
+SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
+
+[Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
+
+![SwingScope alignment on a synthetic outdoor iron shot](examples/ios/setup.png)
+
+The source checkout runs in collection mode until you export a local detector. All illustrated readings come from synthetic footage.
 
 [Model design and benchmark](docs/MODELS.md) · [Compare 36 placements](docs/PLACEMENT.md) · [Open the interactive report](examples/placement.html) · [Watch four views](examples/placement.mp4)
 

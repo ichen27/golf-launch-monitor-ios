@@ -1,0 +1,93 @@
+import Foundation
+import simd
+
+typealias V3 = SIMD3<Double>
+let radius = 0.021335
+
+struct Pixel: Codable, Equatable {
+  var x: Double
+  var y: Double
+  init(_ x: Double, _ y: Double) {
+    self.x = x
+    self.y = y
+  }
+  func distance(_ other: Pixel) -> Double { hypot(other.x - x, other.y - y) }
+}
+
+struct Calibration: Codable {
+  // Camera coordinates are image right, image up and optical forward.
+  // All pixel coordinates use the 960 × 540 analysis image.
+  var up: V3
+  var focal: Double
+  var height: Double
+  var tee: Double
+  var k1: Double
+  var readout: Double
+  var ball: Pixel
+  var target: Pixel
+  static let initial = Calibration(
+    up: V3(0, 0, 0), focal: 0, height: 0.9, tee: 0, k1: 0, readout: 0, ball: Pixel(450, 400),
+    target: Pixel(660, 300))
+
+  func ray(_ p: Pixel) -> V3 {
+    let uv = SIMD2((p.x - 479.5) / focal, (269.5 - p.y) / focal)
+    var v = uv
+    for _ in 0..<5 { v = uv / (1 + k1 * simd_length_squared(v)) }
+    return V3(v.x, v.y, 1)
+  }
+  func project(_ p: V3) -> Pixel {
+    let x = p.x / p.z
+    let y = p.y / p.z
+    let s = focal * (1 + k1 * (x * x + y * y))
+    return Pixel(479.5 + s * x, 269.5 - s * y)
+  }
+  func solve() throws -> Pose {
+    guard abs(simd_length(up) - 1) < 0.01, up.y > 0.7, focal > 100, focal < 4000 else {
+      throw Issue("Hold the phone level in landscape with the top edge on the left.")
+    }
+    guard height > tee + radius + 0.01, height <= 2, tee >= 0, tee < 0.09 else {
+      throw Issue("Check lens and tee height.")
+    }
+    let normal = simd_normalize(up)
+    func intersect(_ p: Pixel, _ h: Double) throws -> V3 {
+      let r = ray(p)
+      let slope = simd_dot(r, normal)
+      guard slope < -0.005 else {
+        throw Issue("Place both markers below the horizon on the hitting surface.")
+      }
+      return r * (-h / slope)
+    }
+    let center = try intersect(ball, height - tee - radius)
+    let origin = center - normal * (tee + radius)
+    let range = simd_length(origin + height * normal)
+    guard (0.8...5.0).contains(range) else {
+      throw Issue("Check the ball marker and lens height. Use a clear view from 1–5 m away.")
+    }
+    let arrow = try intersect(target, height) - origin
+    guard simd_length(arrow) > 0.4, simd_length(arrow) < 12 else {
+      throw Issue("Drag the arrow to a point on the ground 0.4–12 m beyond the ball.")
+    }
+    let forward = simd_normalize(arrow)
+    guard simd_dot(forward, origin) > 0 else {
+      throw Issue("Point the arrow away from the phone toward your target.")
+    }
+    let right = simd_normalize(simd_cross(normal, forward))
+    var spread = 0.0
+    for delta in [Pixel(2, 0), Pixel(-2, 0), Pixel(0, 2), Pixel(0, -2)] {
+      let v = try intersect(Pixel(target.x + delta.x, target.y + delta.y), height) - origin
+      spread = max(spread, abs(atan2(simd_dot(v, right), simd_dot(v, forward)) * 180 / .pi))
+    }
+    return Pose(
+      center: center, forward: forward, right: right, up: normal, range: range, sensitivity: spread)
+  }
+}
+
+struct Pose {
+  let center, forward, right, up: V3
+  let range, sensitivity: Double
+}
+struct Issue: LocalizedError {
+  let message: String
+  init(_ message: String) { self.message = message }
+  var errorDescription: String? { message }
+}

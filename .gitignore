@@ -10,3 +10,10 @@ private/
 # Private training outputs
 *.pt
 *.pth
+
+# Generated Xcode user state, recordings and locally exported model weights
+xcuserdata/
+*.xcuserstate
+iOS/Fixtures/BallNet.bin
+iOS/Fixtures/LaunchWeights.json
+iOS/DerivedData/
