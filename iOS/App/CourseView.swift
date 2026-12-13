@@ -201,8 +201,9 @@ struct CourseView: View {
       }
       if automatic && pendingWatch != nil {
         HStack(spacing: 8) {
-          Circle().fill(state.phase == .processing ? Color.orange : accent).frame(
-            width: 8, height: 8)
+          Circle().fill(state.readyToSwing || state.demo && !state.busy ? accent : Color.orange)
+            .frame(
+              width: 8, height: 8)
           if state.demo && samplePlayed && !state.busy {
             Button(hint.isEmpty ? "Next example" : "No read · try again") { listen() }
               .accessibilityIdentifier("nextExample")

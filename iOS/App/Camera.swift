@@ -14,6 +14,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var rate = 0
   private var previewing = false
   private var lastPreview = -1.0
+  private var lastScan = -Double.infinity
   private var recording: Recording?
   private var watch: Watch?
   private final class Watch {
@@ -80,7 +81,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
   }
-  private var previewCallback: ((CGImage, V3, Double, Pixel?, CaptureInfo) -> Void)?
+  private var previewCallback: ((CGImage, V3, Double, [Pixel]?, CaptureInfo) -> Void)?
   private var failure: ((String) -> Void)?
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
@@ -117,7 +118,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func start(
-    preview: @escaping (CGImage, V3, Double, Pixel?, CaptureInfo) -> Void,
+    preview: @escaping (CGImage, V3, Double, [Pixel]?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
@@ -131,6 +132,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         self.motion.deviceMotionUpdateInterval = 0.05
         self.motion.startDeviceMotionUpdates()
         self.lastPreview = -1
+        self.lastScan = -Double.infinity
         self.session.startRunning()
         if !self.session.isRunning {
           throw Issue("Camera did not start. Check device availability.")
@@ -252,35 +254,33 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     else { return }
     let activeWatch = watch
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
-    let scan = recording == nil && (activeWatch != nil || Int(pts.seconds * 10) % 4 == 0)
+    let scan = recording == nil && (activeWatch != nil || pts.seconds - lastScan >= 0.15)
+    if scan { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
       guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
-      var suggestion: Pixel?
+      var suggestions: [Pixel]?
       if scan {
         do {
           if self.finder == nil { self.finder = try Detector() }
-          let candidates = try self.finder?.detections(pixel, at: 0, readout: 0) ?? []
+          let candidates = try self.finder?.teeCandidates(pixel) ?? []
           if let activeWatch,
-            candidates.contains(where: { $0.pixel.distance(activeWatch.ball) < 6 })
+            BallAlignment.verified(candidates, at: activeWatch.ball)
           {
             self.queue.async {
               if self.watch === activeWatch { activeWatch.verifiedAt = pts.seconds }
             }
           }
-          suggestion =
-            candidates.filter { $0.pixel.y > 215 }.min {
-              $0.pixel.distance(Pixel(480, 390)) < $1.pixel.distance(Pixel(480, 390))
-            }?.pixel
+          suggestions = candidates
         } catch {
           DispatchQueue.main.async { self.failure?(error.localizedDescription) }
         }
       }
-      let mark = suggestion
-      DispatchQueue.main.async { self.previewCallback?(frame, up, f, mark, info) }
+      let marks = suggestions
+      DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, info) }
     }
   }
 }
