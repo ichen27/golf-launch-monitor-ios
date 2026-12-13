@@ -87,6 +87,8 @@ struct TraceView: View {
 struct FlightView: View {
   let projection: RegulationProjection
   var foam = true
+  var autoplay = false
+  @State private var playing = false
   @Environment(\.dismiss) var dismiss
   @State private var overhead = false
   @State private var progress = 1.0
@@ -103,7 +105,15 @@ struct FlightView: View {
             TraceView(projection: projection, progress: progress, overhead: overhead)
               .frame(height: 148).background(panel, in: RoundedRectangle(cornerRadius: 12))
             HStack {
-              Slider(value: $progress, in: 0...1).accessibilityLabel("Flight time")
+              Button {
+                if progress >= 1 { progress = 0 }
+                playing.toggle()
+              } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill").frame(width: 36, height: 38)
+              }.accessibilityIdentifier("animateFlight").accessibilityLabel(
+                playing ? "Pause flight" : "Play flight")
+              Slider(value: $progress, in: 0...1, onEditingChanged: { if $0 { playing = false } })
+                .accessibilityLabel("Flight time")
               Text(String(format: "%.2f s", projection.seconds * progress)).font(
                 .caption.monospacedDigit())
             }
@@ -144,7 +154,26 @@ struct FlightView: View {
         }
       }.padding(.horizontal, 20).background(ink)
         .navigationTitle("Simulated regulation ball").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Done") { dismiss() } }
+        .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("closeFlight") }
+    }
+    .onAppear {
+      if autoplay {
+        progress = 0
+        playing = true
+      }
+    }
+    .task(id: playing) {
+      guard playing else { return }
+      let duration = max(1.5, min(5, projection.seconds))
+      let start = ProcessInfo.processInfo.systemUptime - progress * duration
+      while !Task.isCancelled {
+        progress = min(1, max(0, (ProcessInfo.processInfo.systemUptime - start) / duration))
+        if progress >= 1 {
+          playing = false
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(25))
+      }
     }
   }
 
