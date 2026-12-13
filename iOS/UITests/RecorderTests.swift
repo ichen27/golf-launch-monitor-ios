@@ -69,7 +69,12 @@ final class RecorderTests: XCTestCase {
     app.buttons["pinWinner"].tap()
     let video = app.buttons["watchVideo"]
     XCTAssertTrue(video.waitForExistence(timeout: 6))
-    XCTAssertTrue(video.isEnabled)
+    let playable = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: video)
+    wait(for: [playable], timeout: 12)
+    XCTAssertTrue(app.staticTexts["First landing on target green"].exists)
+    XCTAssertFalse(app.staticTexts["Landed on fairway · Finished on fairway"].exists)
+    video.tap()
+    XCTAssertTrue(app.buttons["closeVideo"].waitForExistence(timeout: 8))
   }
 
   func testOfflineCourse() {

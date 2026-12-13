@@ -34,6 +34,7 @@ To plug in a dedicated pin map, bundle a self-contained **closest-to-pin.html** 
 
 - Send a checkpoint on target selection. Use number 1, an empty scores array, no pending stroke and a positive target in yards. Each yardage identifies one flag. Use the same target in each stroke and its checkpoint. Range uses target zero.
 - Fill in `first` for the first impact in metres, `remaining` for horizontal distance from first impact to the pin in metres and `onGreen` for a hit on that target green. Roll is preserved separately. Distances are shown in feet. See [rangeStroke](../course/rangeSession.js) for the reference implementation.
+- Keep landing and final position distinct. The ten-flag game uses the selected circle as a green and models the surrounding area as flat fairway. A ball that bounces off the selected green still qualifies. Rolling onto it after landing short does not qualify. For older saves, use onGreen to score because earlier versions wrote fairway for every landing.
 - Restore the selected pin from state.target and prior attempts from marks. Count shots at the current target. The smallest on-green distance wins per target, with the earlier shot winning an exact tie. Misses, different pins and incomplete captures never replace that best. Sessions keep every shot and video regardless of eligibility.
 
 ![A 175-yard pin attempt in the iPhone simulator](../examples/ios/closest-to-pin.png)

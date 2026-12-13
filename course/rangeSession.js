@@ -18,15 +18,17 @@ export function rangeStroke(id, pin, aim, preset, capture, strokes) {
   const launch = capture ?? {
     speed: preset.speed, loft, spin, direction: 0, axis: 0,
   };
-  const flight = simulate(
-    { height: () => 0, surface: () => "fairway" }, state.pos, state.aim, launch,
-  );
+  // The selected green affects bounce and roll. Score only the first contact.
+  const surface = ([forward, right]) =>
+    pin && Math.hypot(pin.x - right / yard, pin.z - forward / yard) <= pin.radius
+      ? "green" : "fairway";
+  const flight = simulate({ height: () => 0, surface }, state.pos, state.aim, launch);
   const [forward, right] = flight.first.map(v => v / yard);
   const {x, z} = !pin && !capture
     ? rangeLanding(flight.carry / yard, aim)
     : {x: right, z: forward};
   const miss = pin ? Math.hypot(pin.x - x, pin.z - z) : Math.abs(x);
-  const mark = { x, z, miss, carry: flight.carry / yard, hit: pin ? miss <= pin.radius : null };
+  const mark = { x, z, miss, carry: flight.carry / yard, hit: pin ? flight.land === "green" : null };
   const shot = strokeRecord(
     capture?.id ?? id, capture ? "capture" : "preset",
     capture ? capture.club || "Recorded swing" : preset.club, state, launch, flight,

@@ -70,3 +70,25 @@ test("pin best uses only hits on the selected green and keeps the first tie", ()
   assert.equal(pinScore(marks, 75).best, null);
   assert.deepEqual(pinScore(marks, 300), {count: 0, best: null});
 });
+
+test("pin scoring uses first contact even if roll crosses the green edge", () => {
+  const iron = {club: "6 iron", speed: 115, power: 100};
+  const play = z => rangeStroke("pin", {yd: z, x: 0, z, radius: 13}, 0, iron, null, 0).shot;
+  // This preset carries 174.5 yards and rolls several yards farther.
+  const hold = play(175);
+  assert.equal(hold.onGreen, true);
+  assert.equal(hold.land, "green");
+  assert.equal(hold.lie, "green");
+  const through = play(163);
+  assert.equal(through.onGreen, true);
+  assert.equal(through.land, "green");
+  assert.equal(through.lie, "fairway");
+  const short = play(189);
+  assert.equal(short.onGreen, false);
+  assert.equal(short.land, "fairway");
+  assert.equal(short.lie, "green");
+  const practice = rangeStroke("range", null, 0, iron, null, 0).shot;
+  assert.equal(practice.land, "fairway");
+  assert.equal(practice.onGreen, null);
+  assert.equal(hold.carry, practice.carry);
+});

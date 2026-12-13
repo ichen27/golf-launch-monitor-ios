@@ -201,7 +201,8 @@ struct GameMetrics: View {
           : "Closest to the Pin · \(stroke.club) · \(stroke.pinName ?? "")"
     ) {
       if let green = stroke.onGreen {
-        Text(green ? "On green" : "Missed target").foregroundStyle(green ? accent : quiet)
+        Text(green ? "First landing on target green" : "First landing off target green")
+          .foregroundStyle(green ? accent : quiet)
       }
       if let power = stroke.power { Text(String(format: "Power · %.0f%%", power)) }
       if stroke.mulligan == true { Text("Mulligan · excluded from score").foregroundStyle(.orange) }
@@ -233,11 +234,14 @@ struct GameMetrics: View {
           }
         }
       }
-      Text(
-        "Landed on \(stroke.land) · Finished on \(stroke.lie)"
-          + (stroke.penalty ? " · Penalty +1" : "") + (stroke.picked ? " · Picked up" : "")
-          + (stroke.putts.map { " · \($0) auto-putts" } ?? "")
-      ).font(.subheadline)
+      // Earlier pin games saved a placeholder fairway for every surface.
+      if stroke.onGreen == nil {
+        Text(
+          "Landed on \(stroke.land) · Finished on \(stroke.lie)"
+            + (stroke.penalty ? " · Penalty +1" : "") + (stroke.picked ? " · Picked up" : "")
+            + (stroke.putts.map { " · \($0) auto-putts" } ?? "")
+        ).font(.subheadline)
+      }
     }
   }
   private func cell(_ label: String, _ value: Double, _ unit: String) -> some View {

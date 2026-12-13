@@ -32,6 +32,10 @@ enum FlightMovie {
     guard writer.startWriting() else {
       throw writer.error ?? Issue("Could not start flight replay.")
     }
+    defer {
+      // Stop a failed export before removing its temporary movie.
+      if writer.status == .writing { writer.cancelWriting() }
+    }
     writer.startSession(atSourceTime: .zero)
     let points = shot.trace
     let origin = points[0]
@@ -46,10 +50,13 @@ enum FlightMovie {
     let white = CGColor(gray: 0.95, alpha: 1)
     var index = 0
     for frame in 0..<96 {
-      for _ in 0..<500 where !input.isReadyForMoreMediaData && writer.status == .writing {
+      try Task.checkCancellation()
+      let deadline = ContinuousClock.now + .seconds(10)
+      while writer.status == .writing && !input.isReadyForMoreMediaData {
+        guard ContinuousClock.now < deadline else { throw Issue("Flight encoder stalled.") }
         try await Task.sleep(for: .milliseconds(5))
       }
-      guard input.isReadyForMoreMediaData, let pool = adapter.pixelBufferPool else {
+      guard writer.status == .writing, let pool = adapter.pixelBufferPool else {
         throw writer.error ?? Issue("Flight encoder stalled.")
       }
       var buffer: CVPixelBuffer?
