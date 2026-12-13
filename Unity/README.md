@@ -6,14 +6,14 @@ Play Pebble Beach, Closest to Pin, Range and Tour Range in a single offline Unit
 
 ## Downloads
 
-[Version 0.4.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.4.0) includes the following files.
+[Version 0.5.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.5.0) includes the following files.
 
 | Archive | How to use it |
 | --- | --- |
-| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
-| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
-| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
-| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside the three archives. |
+| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
+| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
+| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
+| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.5.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside all downloads on the release page. |
 
 ## Inspect a green
 
@@ -47,6 +47,10 @@ Select one of ten greens from 50 to 300 yards by tapping a target or its yardage
 [Range](../examples/range/unity/tee.png) shows carry and lateral distance at first impact, the running average and up to 100 landings. Changing practice modes starts a fresh run.
 
 ## Shared scenery
+
+[Compare daylight in all four modes](../examples/range/unity/daylight.jpg) with the previous version on the left and warm daylight on the right. The lower sun brings out copper in the dry grass and bark. Fairways and tree canopies retain deeper greens. The ball, ocean surface and interface keep their own colors.
+
+Set **Daylight Warmth** in [LinksStyle](Assets/Tour/LinksStyle.asset) before starting the scene. The default of 1 gives warm daylight. Move toward 0 for the earlier neutral daylight. Both scenes use the same value. Pebble Beach Sunset turns off this adjustment and restores the shared setting on return to daylight.
 
 The [Coastal Kit library](../examples/kit/README.md) pairs two views of each piece with its Unity files and setup instructions. [Register new pieces](../examples/kit/README.md#maintain-the-library) alongside their source.
 
