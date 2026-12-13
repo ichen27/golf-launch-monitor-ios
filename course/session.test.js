@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sessionBridge, strokeRecord } from "./session.js";
+import { rangeStroke } from "./rangeSession.js";
+import { bag } from "./physics.js";
+const pin={ yd:150, x:0, z:150, radius:13 };
+const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
+
+test("range stores launch, dispersion and flight in consistent units", () => {
+  const {shot, mark, state} = rangeStroke("one",pin,0,preset,null,4);
+  assert.equal(shot.stroke,5);
+  assert.equal(shot.source,"preset");
+  assert.equal(shot.target,150);
+  assert.equal(state.scores.length,0);
+  assert.ok(Math.abs(mark.z*0.9144-shot.carry)<1e-6);
+  assert.equal(shot.onGreen,mark.hit);
+  assert.equal(shot.trace.at(-1)[0],shot.time);
+  assert.ok(shot.trace.some(([t])=>t===shot.hang));
+  assert.ok(shot.total>shot.carry);
+  assert.equal(shot.launch.spin,bag[0][3]);
+});
+test("captured launch uses the original shot ID and direction",()=>{
+  const captured={id:"swing",club:"7 iron",speed:110,loft:18,direction:6,spin:3800,axis:0};
+  const {shot,mark}=rangeStroke("ignored",pin,0,preset,captured,0);
+  assert.equal(shot.source,"capture");
+  assert.equal(shot.id,captured.id);
+  assert.equal(shot.club,captured.club);
+  assert.equal(shot.launch.speed,captured.speed);
+  assert.ok(mark.x>0);
+  assert.equal(shot.power,undefined);
+});
+test("course includes wind, penalty and hole context without importing CSV metadata",()=>{
+  const value=strokeRecord("id","csv","Launch data",{number:4,strokes:2,pos:[5,3],aim:1,wind:15,bearing:2},
+    {speed:98,loft:16,direction:0,spin:3000,axis:5,player:"private"},{penalty:true,lie:"water"},
+    {putts:null,picked:false,remaining:100});
+  assert.equal(value.wind,15);assert.equal(value.hole,4);assert.equal(value.stroke,3);
+  assert.equal(value.penalty,true);assert.ok(!JSON.stringify(value).includes("private"));
+});
+test("bridge locks in-flight requests, returns camera response and releases on error",async()=>{
+  const seen=[];
+  const bridge=sessionBridge({postMessage:async body=>{
+    seen.push(JSON.parse(body));
+    if (seen.length===2) throw Error("No space");
+    return {id:"id"};
+  }});
+  const first=bridge.send("record",{number:9});
+  await assert.rejects(bridge.send("record",{}));
+  assert.deepEqual(await first,{id:"id"});
+  assert.equal(seen[0].state.number,9);
+  await assert.rejects(bridge.send("shot",{},{}),/No space/);
+  assert.equal(bridge.saving,false);
+  assert.equal(sessionBridge(null).active,false);
+});

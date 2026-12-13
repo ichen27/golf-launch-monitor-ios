@@ -814,3 +814,14 @@ html {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
   }
 }
+
+#capture {
+  background: #b5f470;
+  color: #081314;
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.in-app header { right: calc(env(safe-area-inset-right, 0px) + 60px); }

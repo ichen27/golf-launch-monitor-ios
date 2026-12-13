@@ -1,3 +1,4 @@
+import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
 import {
   makeCourse,
@@ -15,6 +16,23 @@ import {
 } from "./physics.js";
 import { createScene } from "./scene.js";
 const $ = (id) => document.getElementById(id);
+const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
+function checkpoint(pending = null) {
+  return {scores, number, pos, strokes, aim, wind, bearing, pending};
+}
+async function send(action, state, shot) {
+  document.body.inert = true;
+  try {
+    return await bridge.send(action, state, shot);
+  } catch (error) {
+    show("Session save failed", "<p>Return to Sessions and reopen this round before playing another shot.</p>");
+    $("panel").querySelector("p").textContent += " " + error.message;
+    document.body.classList.add("save-failed");
+    return false;
+  } finally {
+    document.body.inert = document.body.classList.contains("save-failed");
+  }
+}
 let records;
 const yd = (d) => Math.round(d / yard);
 const signed = (n) => (n > 0 ? "+" + n : n < 0 ? String(n) : "E");
@@ -120,6 +138,10 @@ function suggest() {
   }
 }
 function saveRound() {
+  if (bridge.active) {
+    send("checkpoint", checkpoint());
+    return;
+  }
   try {
     localStorage.setItem(
       "swingscope.pebble.1",
@@ -130,6 +152,24 @@ function saveRound() {
   }
 }
 function resume() {
+  if (bridge.active) {
+    const snapshot = window.swingScopeSession;
+    if (!snapshot) return hole(1);
+    const state = snapshot.state;
+    ({scores, number, pos, strokes, wind, bearing} = state);
+    path = c.paths[number - 1];
+    target = path.at(-1);
+    ready(false);
+    aim = state.aim;
+    if (snapshot.shot) {
+      result = snapshot.shot;
+      shotData = {...result.launch,wind,bearing};
+      $("controls").hidden = true;
+      startTime = -1e6;
+      finish();
+    } else update();
+    return;
+  }
   try {
     const r = JSON.parse(localStorage.getItem("swingscope.pebble.1"));
     if (
@@ -164,8 +204,7 @@ function resume() {
   }
   hole(7);
 }
-function ready() {
-  saveRound();
+function ready(save = true) {
   $("view").setAttribute("aria-pressed", "false");
   frame = null;
   high = false;
@@ -183,6 +222,7 @@ function ready() {
     signed(roundScore());
   suggest();
   update();
+  if (save) saveRound();
 }
 function update() {
   let current = result && !playing ? result.end : pos;
@@ -208,10 +248,12 @@ function update() {
   $("arrow").style.transform =
     "rotate(" + (bearing - aim + Math.PI / 2) + "rad)";
   $("arrow").hidden = !wind;
+  $("capture").hidden = !bridge.active || playing || !!result;
   $("replay").disabled = !result || playing;
   $("view").disabled = playing || !!result;
   for (let id of ["holes", "breeze", "help"]) $(id).disabled = playing;
   $("breeze").disabled = playing || !!result;
+  if (bridge.active) $("holes").disabled = playing || !!result;
   paintMap();
 }
 function mapTransform() {
@@ -330,11 +372,18 @@ $("world").onclick = (e) => {
       ),
   );
 };
-function play(data) {
-  if (playing) return;
+async function play(data, source="preset", captureID, capturedClub) {
+  if (playing || bridge.saving) return;
   if (data) {
     shotData = data;
     result = simulate(c, pos, aim, data);
+    if (bridge.active) {
+      const id = captureID || crypto.randomUUID();
+      const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
+      const state = checkpoint(id);
+      const shot = strokeRecord(id, source, club, state, data, result, score());
+      if (!await send("shot", state, shot)) return;
+    }
   }
   if (!result) return;
   high = false;
@@ -461,6 +510,10 @@ function scorecard() {
           hole(+b.dataset.hole);
         }),
     );
+  if (bridge.active) {
+    $("new").replaceWith("Finish the round in the round menu to start a new session.");
+    return;
+  }
   $("new").onclick = () => {
     scores.fill(null);
     $("modal").close();
@@ -573,13 +626,13 @@ function edit(weather = false) {
       wind = data.wind;
       bearing = aim + data.heading * rad;
       update();
-    } else play(data);
+    } else play(data, $("record")?.value ? "csv" : "manual");
   };
 }
 $("help").onclick = () =>
   show(
     "How to play",
-    '<p>Start on the coastal 7th or tap the hole number to play all 18. Tap the map or course to set direction. Select a club and adjust power separately. Aim distance is a reference, not an automatic carry.</p><p>Use ← → for half-degree adjustments, Space to hit or continue, V for aerial view and R to replay. Pick <b>Shot data</b> to enter a launch reading manually.</p><p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p><p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. No sensor is connected. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p><p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>',
+    '<p>Tap the hole number for the scorecard or to switch holes. Tap the map or course to set direction. Select a club and adjust power separately. Aim distance is a reference, not an automatic carry.</p><p>Use ← → for half-degree adjustments, Space to hit or continue, V for aerial view and R to replay. Pick <b>Shot data</b> to enter a launch reading manually.</p><p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p><p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. In the app, use Record swing for camera or replay input. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p><p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>',
   );
 $("holes").onclick = scorecard;
 $("breeze").onclick = () => edit(true);
@@ -589,7 +642,15 @@ $("right").onclick = () => setAim(aim + 0.5 * rad);
 $("line").onclick = () => setAim(defaultAim);
 $("power").oninput = update;
 $("hit").onclick = () => play(inputs());
-$("back").onclick = () => {
+$("capture").onclick = async () => {
+  if (playing || result || bridge.saving) return;
+  const captured = await send("record", checkpoint());
+  if (!captured) return;
+  const {id, club, ...data} = captured;
+  play({...data, wind, bearing}, "capture", id, club);
+};
+$("back").onclick = async () => {
+  if (bridge.active && !await send("mulligan", checkpoint())) return;
   result = null;
   frame = null;
   $("result").hidden = true;
@@ -618,6 +679,7 @@ $("full").onclick = () =>
     : document.documentElement.requestFullscreen();
 addEventListener("keydown", (e) => {
   if (
+    bridge.saving || document.body.inert ||
     !scene ||
     $("load") ||
     $("modal").open ||
