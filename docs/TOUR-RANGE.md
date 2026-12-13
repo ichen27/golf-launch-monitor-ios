@@ -2,11 +2,13 @@
 
 This standalone macOS sample tests a realistic coastal look for driving practice. It runs offline with simulated shots. The [three-mode Unity player](../Unity/README.md) is separate.
 
-![Tee with five practice greens](../examples/tour/tee.png)
+The sunny version warms the turf, softens passing cloud shadows and brightens the sky and water. Compare the [previous tee view](https://github.com/ichen27/golf-launch-monitor-ios/blob/tour-range-v0.2.0/examples/tour/tee.png) from the same camera.
+
+![Sunny tee with five practice greens](../examples/tour/tee.png)
 
 ## Play
 
-Unzip the [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.0/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
+Unzip the [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.1/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
 
 Press **Tab** to scout the landing area, then press **Space** or click **HIT**. The starting 7-iron at 95% carries about 160 yards in calm air. Press **R** to watch the same shot again. Try a fade with the same settings and compare the landing marks. Replays leave your shot count unchanged.
 
@@ -33,7 +35,7 @@ The original scene, artwork, shaders, controls and test driver are in [Assets/To
 
 ## Edit, build and verify
 
-The [editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.0/SwingScope-Tour-Range-Project.zip) includes Unity sources, course inputs and sample captures. Download both archives and the [checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.0/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
+The [editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.1/SwingScope-Tour-Range-Project.zip) includes Unity sources, course inputs and sample captures. Download both archives and the [checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.2.1/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
 
 Open the extracted Unity folder in an activated Unity 6000.3.12f1 Editor with Mac build support. Let the package manager resolve URP 17.3.0. Open Assets/Tour/TourRange.unity and enter Play Mode. For a standalone build, close the Editor and run these commands from the directory containing Unity. Set UNITY_EDITOR to your Unity.app path for a custom installation.
 

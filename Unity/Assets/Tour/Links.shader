@@ -89,7 +89,7 @@ Shader "SwingScope/TourLinks"
                 float contrast=1+(detail.g-.5)*.16+(textureGrass.g-.52)*.19*(1-smoothstep(3,13,dist))+.146*wash+.068*tufts+cut;
                 float3 grassColor=base*contrast +.088*grain*(1-smoothstep(4,15,dist));
                 float skyShade=field(.037*p+float2(.8,_Time.y*.006));
-                grassColor*=1.01-.23*smoothstep(.48,.80,skyShade);
+                grassColor*=1-.09*smoothstep(.55,.86,skyShade);
                 float canopy=length((p-float2(-3,3.7))*float2(.16,.34));
                 float dapple=field(p*.96-_Time.y*.024)+tufts*.3;
                 grassColor*=1-.30*(1-smoothstep(.48,1.22,canopy+dapple*.46));
@@ -124,10 +124,12 @@ Shader "SwingScope/TourLinks"
                 col*=1-.54*exp(-dot(s,s)*122)*_Shadow.z;
                 if(_Overview<.5)
                 {
-                    col*=.78+.34*light;
+                    // Warm direct light on the slopes, with less gain on pale sand.
+                    float3 daylight=float3(.76,.78,.81)+saturate(light)*float3(.57,.50,.32);
+                    col*=lerp(daylight,1,smoothstep(.62,.98,col.r)*.85);
                     float rock=1-smoothstep(-21,-17,i.world.y);
                     col=lerp(col,float3(.44,.419,.39)*(.78+.39*light+.14*tufts),rock);
-                    col=lerp(col,float3(.76,.81,.84),1-exp(-dist*.00168));
+                    col=lerp(col,float3(.79,.86,.91),1-exp(-dist*.00140));
                 }
                 else
                 {
