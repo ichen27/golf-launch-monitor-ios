@@ -3,6 +3,7 @@ import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
+import { teeCamera } from "./terrain.js";
 import { sky, treeImage } from "../scene.js";
 import { rangeLanding, landing } from "./model.js";
 
@@ -74,7 +75,7 @@ banks.computeVertexNormals();
 const shade = [];
 for (let i = 0; i < heights.length; i++) {
   const normal = banks.attributes.normal;
-  const light = 1 + 0.85 * normal.getX(i) + 1.3 * normal.getY(i);
+  const light = 1 + 0.85 * normal.getX(i) + 1.1 * normal.getY(i);
   const tone = T.MathUtils.clamp(light, 0.42, 1.34);
   shade.push(tone, tone, tone);
 }
@@ -184,8 +185,10 @@ function draw() {
   renderer.render(scene, camera);
 }
 function tee() {
-  camera.position.copy(range ? point(0, 12, -29) : world(-20, 5.4));
-  camera.lookAt(range ? point(0, 0, 27) : world(24, 0));
+  camera.position.copy(
+    range ? point(0, teeCamera.height, -teeCamera.back) : world(-20, 5.4),
+  );
+  camera.lookAt(range ? point(0, 0, teeCamera.look) : world(24, 0));
   camera.updateMatrixWorld();
   ball.position.copy(point(0, 0.135, 0));
   ball.scale.setScalar(1);
@@ -379,8 +382,11 @@ async function swing(record) {
     ball.position.copy(pos);
     ball.scale.setScalar(1 + 1.8 * Math.sin(Math.PI * f));
     const cam = world(
-      (range ? -29 : -20) + Math.max(0, f - 0.14) * carry * 0.94,
-      (range ? 12 : 5.4) + Math.sin(Math.PI * f) * peak * 0.66 + f * 14,
+      (range ? -teeCamera.back : -20) +
+        Math.max(0, f - 0.14) * carry * 0.94,
+      (range ? teeCamera.height : 5.4) +
+        Math.sin(Math.PI * f) * peak * 0.66 +
+        f * 14,
     );
     camera.position.copy(cam);
     camera.lookAt(pos.clone().lerp(points.at(-1), 0.24));
@@ -442,6 +448,7 @@ function switchMode() {
   tex.needsUpdate = true;
   $("chartImage").src = range ? $("striped").src : targetImage;
   surround.material.color.set(range ? "#3c7045" : "#488c91");
+  surround.position.y = range ? -2.1 : -0.11;
   field.geometry = range ? banks : level;
   turf.vertexColors = range;
   turf.needsUpdate = true;
