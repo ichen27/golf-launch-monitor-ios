@@ -8,6 +8,8 @@ An iPhone app that tracks golf shots with the camera, reports launch-monitor
 numbers, and drives a simulator. TrackMan is the benchmark and the source of
 training data.
 
+See [model design and validation](MODELS.md) for the current three-metric prototype, its synthetic benchmark and the remaining work on setup, club speed and spin.
+
 ## How the pieces fit
 
 1. **Recorder.** The phone captures 240 fps video around impact.
