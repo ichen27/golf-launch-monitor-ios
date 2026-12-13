@@ -40,6 +40,7 @@ struct Shot: Identifiable, Codable {
   var analysis: Analysis?
   var error: String?
   var roundID: UUID?
+  var mapID: String?
   var sequence: Int?
   var hole: Int?
   var game: GameStroke?

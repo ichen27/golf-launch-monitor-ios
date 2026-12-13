@@ -248,7 +248,7 @@ struct CourseView: View {
           .padding(.bottom, state.showDetection ? 0 : 78)
       }
       if automatic, pendingWatch != nil, !loading, !failed, !saving, !state.busy,
-        let last = state.currentShots.first, last.hasMovie
+        let last = state.currentShots.first, last.hasMovie || last.game != nil
       {
         Button {
           replay = last
@@ -281,7 +281,7 @@ struct CourseView: View {
     }
     .confirmationDialog("Round", isPresented: $menu) {
       Button("Camera setup") { resetCamera() }
-      if let last = state.currentShots.first, last.hasMovie {
+      if let last = state.currentShots.first, last.hasMovie || last.game != nil {
         Button("Replay last shot") { replay = last }
       }
       Button("Review shots") { library = true }

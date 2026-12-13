@@ -29,6 +29,7 @@
 		B16BC1F82814A60620F185E0 /* Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504334F3830A9072983EF582 /* Analysis.swift */; };
 		B3FF3273A441014DFE9268AA /* Placement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E24DA66B6D78711C5ED4DE /* Placement.swift */; };
 		C7B0981DCB383FF7A252677B /* SessionHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A41173A7EB3A0E2603474232 /* SessionHistory.swift */; };
+		D57214219B736CCE496B3E82 /* CourseReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B79FFE7F5AFA782E83E1F6 /* CourseReplay.swift */; };
 		D92B3F0A96EF9CA513B1AC0B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E97542F43CFDAFE0127652CE /* Assets.xcassets */; };
 		D9E70FDB6CD336F59A67E108 /* range.html in Resources */ = {isa = PBXBuildFile; fileRef = 70A7C70426D61F02480291E8 /* range.html */; };
 		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
@@ -86,6 +87,7 @@
 		BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotReplay.swift; sourceTree = "<group>"; };
 		C36612B483C0DE512AB81F76 /* SwingScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingScope.swift; sourceTree = "<group>"; };
 		C8937947029DE4BC041AA55E /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
+		D0B79FFE7F5AFA782E83E1F6 /* CourseReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseReplay.swift; sourceTree = "<group>"; };
 		D739B51758B1FB214AFC5AC3 /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
 		DB470F70DA07DA0C913AB4C7 /* SwingScopeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SwingScopeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DFBF31D4B285B1744B6BF167 /* CourseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseView.swift; sourceTree = "<group>"; };
@@ -117,6 +119,7 @@
 				504334F3830A9072983EF582 /* Analysis.swift */,
 				E97542F43CFDAFE0127652CE /* Assets.xcassets */,
 				74A190A2C86F36D59F991D08 /* Camera.swift */,
+				D0B79FFE7F5AFA782E83E1F6 /* CourseReplay.swift */,
 				DFBF31D4B285B1744B6BF167 /* CourseView.swift */,
 				798AB3A23F0644F007040037 /* FlightMovie.swift */,
 				C8937947029DE4BC041AA55E /* FlightView.swift */,
@@ -330,6 +333,7 @@
 				E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */,
 				8296A409BE96C0383B8F6BB2 /* Calibration.swift in Sources */,
 				E225543B0536595E0C7DE310 /* Camera.swift in Sources */,
+				D57214219B736CCE496B3E82 /* CourseReplay.swift in Sources */,
 				540C52C1B53E794458BF7F74 /* CourseView.swift in Sources */,
 				535F0064149B8AEDD10ABAC8 /* FlightMovie.swift in Sources */,
 				65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */,

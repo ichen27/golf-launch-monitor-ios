@@ -60,6 +60,33 @@ final class GameTests: XCTestCase {
     XCTAssertThrowsError(try attempt(0, 2, true).validate(for: .closest))
   }
 
+  func testSavedReplayRestoresLegacyMapsWithoutMovie() throws {
+    var shot = Shot(calibration: .initial, capture: FlightMovie.format, reference: Reference())
+    XCTAssertNil(SavedPlay(shot))
+    let path = [[0.0, 0, 0, 0], [1, 25, 4, 7], [2, 33, 8, 0], [3, 40, 9, 0]]
+    shot.game = GameStroke(
+      id: shot.id, source: .capture, hole: 1, stroke: 1, club: "Wedge",
+      launch: GameLaunch(speed: 60, loft: 32, direction: 1, spin: 4800, axis: 4), aim: 0.2, wind: 0,
+      bearing: 0, start: [0, 0],
+      first: [33, 8], end: [40, 9], lie: "fairway", land: "fairway", penalty: false, putts: nil,
+      picked: false,
+      remaining: 8, carry: 34, total: 41, peak: 7, hang: 2, time: 3, trace: path)
+    XCTAssertFalse(shot.hasMovie)
+    XCTAssertEqual(SavedPlay(shot)?.map.id, "pebble")
+    shot.game?.target = 0
+    XCTAssertEqual(SavedPlay(shot)?.map.id, "range")
+    shot.game?.target = 150
+    shot.game?.onGreen = false
+    XCTAssertEqual(SavedPlay(shot)?.map.id, "cove-pins")
+    shot.mapID = "unknown-course"
+    XCTAssertNil(SavedPlay(shot))
+    shot.mapID = "pebble"
+    XCTAssertNil(SavedPlay(shot))
+    shot.mapID = nil
+    shot.id = UUID()
+    XCTAssertNil(SavedPlay(shot))
+  }
+
   func testLargeBucketOfBalls() throws {
     let bucket = GameCheckpoint(
       number: 1, strokes: 150, scores: [], pos: [0, 0],
@@ -141,6 +168,14 @@ final class GameTests: XCTestCase {
     XCTAssertEqual(saved[0].analysis?.spin?.rpm, 3500)
     XCTAssertEqual(try Data(contentsOf: saved[0].movie), movie)
     XCTAssertEqual(saved[0].game?.total, 85)
+    XCTAssertEqual(saved[0].mapID, room.mapID)
+    let replay = try XCTUnwrap(SavedPlay(saved[0]))
+    XCTAssertEqual(replay.map.id, room.mapID)
+    XCTAssertEqual(replay.stroke.trace, stroke.trace)
+    XCTAssertEqual(replay.stroke.start, stroke.start)
+    XCTAssertEqual(replay.stroke.hang, stroke.hang)
+    XCTAssertEqual(replay.stroke.aim, stroke.aim)
+    XCTAssertFalse(replay.script.contains("swingScopeSession"))
     state.closeGame(finish: true)
     XCTAssertNil(state.round)
     do {

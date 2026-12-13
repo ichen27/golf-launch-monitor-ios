@@ -70,6 +70,7 @@ struct ShotEditor: View {
   var onSave: ((Shot) -> Void)? = nil
   @State var error: String?
   @State var replay = false
+  @State private var courseReplay = false
   @State var share = false
   @State var inspect = false
   @State var flight = false
@@ -94,6 +95,13 @@ struct ShotEditor: View {
               } catch { self.error = error.localizedDescription }
             }
           }.buttonStyle(.bordered).tint(accent)
+          if shot.game != nil {
+            Button {
+              courseReplay = true
+            } label: {
+              Label("Course replay", systemImage: "flag.checkered")
+            }.foregroundStyle(accent).accessibilityIdentifier("detailCourseReplay")
+          }
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }
@@ -216,6 +224,7 @@ struct ShotEditor: View {
       .sheet(isPresented: $inspect) {
         if let a = shot.analysis { Inspection(shot: shot, analysis: a) }
       }
+      .fullScreenCover(isPresented: $courseReplay) { CourseReplay(shot: shot) }
       .fullScreenCover(isPresented: $replay) { ShotReplay(shot: shot) }
     }
   }

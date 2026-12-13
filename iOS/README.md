@@ -23,6 +23,8 @@ The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitchi
 
 ## Replay a shot
 
+Use **Sessions → select a session → Course replay** to watch a saved shot on the original 3D map. The orange tracer follows the simulated ball through flight, bounce and roll. Jump to **Landing**, drag the timeline, pause or restart. The same button is in the camera player for shots that reached the game. The app stores the game path with each shot and plays it offline without affecting the round.
+
 Tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
 
 ## Try it

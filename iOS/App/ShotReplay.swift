@@ -148,6 +148,7 @@ struct ShotReplay: View {
   @State private var checking = false
   @State private var showTracer = true
   @State private var showFlight = false
+  @State private var showCourse = false
   @State private var scrub: Double?
 
   init(shot: Shot) {
@@ -165,7 +166,9 @@ struct ShotReplay: View {
   }
 
   var body: some View {
-    if shot.virtual {
+    if !shot.hasMovie && shot.game != nil {
+      CourseReplay(shot: shot)
+    } else if shot.virtual {
       PlayerView(url: shot.movie, rate: 1)
     } else {
       TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
@@ -211,6 +214,17 @@ struct ShotReplay: View {
             VStack {
               Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
               Spacer()
+              if shot.game != nil {
+                Button {
+                  transport.pause()
+                  showCourse = true
+                } label: {
+                  VStack(spacing: 4) {
+                    Image(systemName: "flag.checkered")
+                    Text("Course\nreplay").multilineTextAlignment(.center)
+                  }
+                }.foregroundStyle(accent).accessibilityIdentifier("videoCourseReplay")
+              }
               if projection != nil {
                 Button {
                   transport.pause()
@@ -253,6 +267,7 @@ struct ShotReplay: View {
           }
         }
         .onDisappear { transport.pause() }
+        .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
         .sheet(isPresented: $showFlight) {
           if let projection {
             FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true)

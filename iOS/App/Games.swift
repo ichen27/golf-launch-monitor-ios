@@ -159,6 +159,7 @@ struct GameStroke: Codable {
   let remaining, carry, total, peak, hang, time: Double
   let trace: [[Double]]
   var mulligan: Bool?
+  var evening: Bool?
   var target, power: Double?
   var onGreen: Bool?
   var pinDistance: String { String(format: "%.1f ft", remaining / 0.3048) }
@@ -268,6 +269,7 @@ extension Session {
       throw Issue("Start a session before taking a shot.")
     }
     shot.roundID = round.id
+    shot.mapID = round.mapID
     shot.sequence = (currentShots.first?.sequence ?? 0) + 1
     shot.hole = round.mode == .course ? round.checkpoint?.number ?? 1 : nil
   }

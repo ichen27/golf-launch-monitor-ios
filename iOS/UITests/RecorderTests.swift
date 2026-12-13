@@ -170,6 +170,9 @@ final class RecorderTests: XCTestCase {
     XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 6))
     XCTAssertEqual(shots.count, 1)
     XCTAssertFalse(app.buttons["resumeSession"].exists)
+    openSavedCourseReplay(app)
+    checkCourseReplay(app, name: "Finished range")
+    XCTAssertEqual(shots.count, 1)
   }
 
   func testReplayAndSave() {
@@ -321,11 +324,39 @@ extension RecorderTests {
     XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12))
     return app
   }
+  private func openSavedCourseReplay(_ app: XCUIApplication) {
+    let button = app.buttons.matching(identifier: "savedCourseReplay").firstMatch
+    XCTAssertTrue(button.waitForExistence(timeout: 6))
+    if button.frame.maxY > app.frame.maxY - 20 { app.swipeUp() }
+    button.tap()
+    XCTAssertTrue(app.buttons["closeCourseReplay"].waitForExistence(timeout: 6))
+  }
+
+  private func checkCourseReplay(_ app: XCUIApplication, name: String) {
+    let landing = app.buttons["Landing"]
+    XCTAssertTrue(landing.waitForExistence(timeout: 18))
+    XCTAssertFalse(app.buttons["Hit shot"].exists)
+    landing.tap()
+    XCTAssertTrue(app.sliders["Shot time"].waitForExistence(timeout: 4))
+    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    image.name = name
+    image.lifetime = .keepAlways
+    add(image)
+    app.buttons["Restart replay"].tap()
+    app.buttons["closeCourseReplay"].tap()
+  }
+
   func testAutomaticCourse() throws {
     let app = try playExample("course")
     let web = app.webViews.firstMatch
     XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 40))
     XCTAssertFalse(web.buttons["Hit shot"].exists)
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    openSavedCourseReplay(app)
+    checkCourseReplay(app, name: "Course landing")
+    app.buttons["Done"].tap()
+    XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 5))
     web.buttons["Next shot"].tap()
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 10))
   }
@@ -337,6 +368,10 @@ extension RecorderTests {
     XCTAssertTrue(
       web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'ft to pin'")).firstMatch
         .waitForExistence(timeout: 5))
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    openSavedCourseReplay(app)
+    checkCourseReplay(app, name: "Pin landing")
   }
   func testAutomaticHalfIron() throws { try verifyExampleShot("50% 6 iron") }
   func testAutomaticChip() throws { try verifyExampleShot("PW chip") }
@@ -366,6 +401,7 @@ extension RecorderTests {
       app.staticTexts["No reliable ball path · video only"].waitForExistence(timeout: 6))
     XCTAssertFalse(app.buttons["toggleTracer"].exists)
     XCTAssertFalse(app.buttons["replayFlight"].exists)
+    XCTAssertFalse(app.buttons["videoCourseReplay"].exists)
   }
 
   func testTracerReplay() throws {
@@ -389,6 +425,8 @@ extension RecorderTests {
     XCTAssertTrue(app.buttons["animateFlight"].waitForExistence(timeout: 6))
     app.buttons["animateFlight"].tap()
     app.buttons["closeFlight"].tap()
+    app.buttons["videoCourseReplay"].tap()
+    checkCourseReplay(app, name: "Foam landing")
     app.buttons["closeVideo"].tap()
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 6))
     app.buttons["roundMenu"].tap()
