@@ -142,8 +142,24 @@ class Renderer:
         )
         self.vao = self.ctx.vertex_array(self.program, [])
 
-    def frame(self, cam, swing, t, inside, seed, exposure=0.00045, samples=3):
-        if (cam.width, cam.height) != self.size or not 1 <= samples <= 255:
+    def frame(
+        self,
+        cam,
+        swing,
+        t,
+        inside,
+        seed,
+        exposure=0.00045,
+        samples=3,
+        *,
+        crop=None,
+        marking=0,
+    ):
+        if crop is not None and not self.detailed:
+            raise ValueError("Crops require the detailed renderer")
+        if (
+            crop is None and (cam.width, cam.height) != self.size
+        ) or not 1 <= samples <= 255:
             raise ValueError("Check camera resolution and exposure samples")
         self.target.use()
 
@@ -171,7 +187,14 @@ class Renderer:
             span = (abs(cam.readout) + exposure) / 2
             lo, hi = t - span, t + span
             mid = 0.0 if lo < 0 < hi else t
+            left, top = crop if crop is not None else (0, 0)
             for name, val in dict(
+                offset=(float(left), float(cam.height - top - self.size[1])),
+                res=(float(cam.width), float(cam.height)),
+                marking=marking,
+                spinStep=float(swing.omega),
+                spinStart=float(t),
+                spinAxis=swing.axis,
                 k1=cam.k1,
                 scan=cam.readout,
                 shutter=exposure,
@@ -180,6 +203,9 @@ class Renderer:
             ).items():
                 setvar(name, val)
             poses = list(zip(*(swing.pose(now) for now in (lo, mid, hi))))
+            if marking:
+                # Reference orientation at frame time, even when the shutter crosses impact.
+                poses[1] = (swing.pose(t)[1],) * 3
             for key, values in zip(
                 ("centers", "spins", "heads", "faces", "axes"), poses
             ):
@@ -188,7 +214,7 @@ class Renderer:
                 )
             self.vao.render(vertices=3)
             raw = self.target.read(components=4, alignment=1)
-            a = np.frombuffer(raw, np.uint8).reshape(cam.height, cam.width, 4)
+            a = np.frombuffer(raw, np.uint8).reshape(self.size[1], self.size[0], 4)
             image = cv2.flip(a, 0)
             return cv2.cvtColor(image, cv2.COLOR_RGBA2RGB), cv2.extractChannel(image, 3)
         layers = []

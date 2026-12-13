@@ -1,5 +1,7 @@
 # SwingScope model design
 
+The subsequent [ClubNet and SpinNet experiment](MOTION.md) tests an independent impact simulation and spinning ball textures. The original launch workflow below remains the reference for the iPhone prototype.
+
 The first product question is whether one phone can consistently measure initial ball speed, vertical launch angle and horizontal direction. Those three numbers are the first release target. Keep a direct rear view in the experiment and weight indoor and outdoor use equally. The current implementation is a Python research prototype with simulated images and supplied camera calibration.
 
 ## One shot through the system

@@ -1,6 +1,9 @@
 #version 330
 // World axes: X downrange, Y right, Z up. Distances in metres.
-uniform vec2 res;
+uniform vec2 res,offset;
+uniform int marking;
+uniform vec3 spinAxis;
+uniform float spinStep,spinStart;
 uniform vec3 eye,centers[3],heads[3],axes[3];
 uniform mat3 view,faces[3],spins[3];
 uniform float scan,shutter,middle,k1;
@@ -272,19 +275,31 @@ vec4 trace(vec3 d){
         vec3 normal=normalize(n-2.9*bump*(1.-smoothstep(.071,.084,length(q))));
         float shade=.71+.285*dot(normal,light)+.14*pow(max(0.,dot(reflect(d,normal),light)),38.);
         c=vec3(1.,1.,.975)*shade;
-        if(abs(rot.z)<.037&&rot.y>.50)c*=vec3(.09,.21,.31);
-        if(abs(abs(rot.z)-.067)<.009&&rot.y>.68)c*=vec3(.23,.42,.6);
+        // Separate textures for optical spin trials. Zero retains the original replay.
+        if(marking==1 && rot.y>.93 && abs(rot.z)<.06 && sin(50.*rot.x)>.0)c*=.16;
+        if(marking==3){
+            // Aperiodic spiral of large ink dots with two different diameters.
+            for(int k=0;k<34;k++){
+                float z=1.-(float(k)+.5)/17.;
+                float phi=2.39996323*float(k);
+                vec3 dotPos=vec3(sqrt(1.-z*z)*vec2(cos(phi),sin(phi)),z);
+                if(dot(rot,dotPos)>(k%3==1?.977:.988))c*=.06;
+            }
+        }
+        if((marking==0 || marking==2) && abs(rot.z)<.037&&rot.y>.50)c*=vec3(.09,.21,.31);
+        if((marking==0 || marking==2) && abs(abs(rot.z)-.067)<.009&&rot.y>.68)c*=vec3(.23,.42,.6);
         mask=1.;
     }
     c*=.91+.15*hash(vec2(seed,5.));
     return vec4(c,mask);
 }
 void main(){
-    vec2 uv=(gl_FragCoord.xy-.5*res)/f;
+    vec2 sensor=gl_FragCoord.xy+offset;
+    vec2 uv=(sensor-.5*res)/f;
     vec2 raw=uv;
     for(int i=0;i<3;i++)uv=raw/(1.+k1*dot(uv,uv));
     vec3 d=normalize(view*vec3(uv,1.));
-    float rowTime=scan*(.5-gl_FragCoord.y/res.y);
+    float rowTime=scan*(.5-sensor.y/res.y);
     float halfSpan=(abs(scan)+shutter)*.5;
     rgba=vec4(0.);
     for(int j=0;j<count;j++){
@@ -297,6 +312,12 @@ void main(){
         shaft=normalize(mix(axes[i],axes[i+1],w));
         face=faces[i]*(1.-w)+faces[i+1]*w;
         turn=spins[i]*(1.-w)+spins[i+1]*w;
+        if(marking>0){
+            // Interpolating spinning matrices can shrink the printed pattern.
+            float a=spinStep*(max(0.,dt+spinStart)-max(0.,spinStart));
+            mat3 K=mat3(0.,spinAxis.z,-spinAxis.y,-spinAxis.z,0.,spinAxis.x,spinAxis.y,-spinAxis.x,0.);
+            turn=(mat3(1.)+sin(a)*K+(1.-cos(a))*K*K)*spins[1];
+        }
         vec4 color=trace(d);
         rgba+=vec4(color.rgb*color.rgb,color.a);
     }
