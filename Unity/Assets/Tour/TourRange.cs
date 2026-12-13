@@ -9,7 +9,7 @@ namespace SwingScope
     // The course and camera use yards. The flight integrator uses metres.
     public sealed partial class TourRange : MonoBehaviour
     {
-        public Texture2D tee, chart, grass;
+        public Texture2D chart, grass;
         public Shader surface, finish;
         const float Yard = PebbleCourse.Yard, W = 1672, H = 941;
         sealed class Green
@@ -22,6 +22,14 @@ namespace SwingScope
                 yards = distance;
                 pos = new Vector2(across, Mathf.Sqrt(distance * distance - across * across));
                 radius = r;
+            }
+            // The same contour drives turf, ground contact and scoring in Links.shader.
+            public float Contour(float x, float z)
+            {
+                float u = (x - pos.x) / radius, v = (z - pos.y) / radius;
+                float bend = .14f * Mathf.Sin(3 * v + pos.x) * v;
+                return Mathf.Sqrt((u + bend) * (u + bend) * .88f + v * v * 1.14f) +
+                       .105f * Mathf.Sin(4 * u + 2 * v + pos.x) * Mathf.Sin(3 * v - 1.7f * u);
             }
             public float Bearing => Mathf.Atan2(pos.x, pos.y) * Mathf.Rad2Deg;
         }
@@ -37,7 +45,7 @@ namespace SwingScope
         CoveModel.Shot[] presets;
         int target = 2, club = 6, power = 100, shape, wind;
         float offset;
-        bool live, approach, follow = true, muted, testing;
+        bool live, approach, follow = true, muted, testing, hideHud, inspecting;
         enum Menu
         {
             None,
@@ -79,6 +87,7 @@ namespace SwingScope
 
         void Choose(int index)
         {
+            inspecting = false;
             target = index;
             offset = 0;
             var shot =
@@ -115,12 +124,12 @@ namespace SwingScope
         string SurfaceAt(Vector2 metres)
         {
             var p = new Vector2(metres.x, -metres.y) / Yard;
-            foreach (var g in greens)
-                if (Vector2.Distance(p, g.pos) <= g.radius)
-                    return "green";
             foreach (var b in traps)
                 if (TrapDistance(p.x, p.y, b) <= 1)
                     return "bunker";
+            foreach (var g in greens)
+                if (g.Contour(p.x, p.y) <= 1)
+                    return "green";
             if (Ground(p.x, p.y) <= SeaLevel)
                 return "water";
             return Mathf.Abs(p.x) > 52 || p.y > 320 ? "rough" : "fairway";
@@ -147,7 +156,7 @@ namespace SwingScope
                                  carry = flight.carry / Yard,
                                  total = flight.total / Yard,
                                  miss = miss,
-                                 hit = miss <= Pin.radius,
+                                 hit = Pin.Contour(p.x, p.y) <= 1 && SurfaceAt(flight.first) == "green",
                                  side = p.x };
         }
 
@@ -180,6 +189,7 @@ namespace SwingScope
 
         IEnumerator Animate(Attempt shot, bool replay)
         {
+            inspecting = false;
             live = true;
             distance = altitude = 0;
             current = Vector3.zero;
@@ -234,6 +244,11 @@ namespace SwingScope
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.H))
+            {
+                menu = Menu.None;
+                hideHud = !hideHud;
+            }
             if (Input.GetKeyDown(KeyCode.M))
                 muted = !muted;
             if (Input.GetKeyDown(KeyCode.V))
@@ -242,6 +257,16 @@ namespace SwingScope
             }
             if (live)
                 return;
+            if (menu == Menu.None && Input.GetKeyDown(KeyCode.G))
+                inspecting = !inspecting;
+            if (inspecting)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Tab))
+                    inspecting = false;
+                if (Input.GetKeyDown(KeyCode.Space))
+                    Hit();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 menu = Menu.None;

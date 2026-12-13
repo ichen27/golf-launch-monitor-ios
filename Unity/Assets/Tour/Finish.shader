@@ -26,8 +26,6 @@ Shader "SwingScope/TourFinish"
                     p.y+=uv.x*.14*sin(a);
                     p.z+=.08*cos(a)*uv.x;
                 }
-                if(_Kind==7)
-                    p.x+=uv.x*(sin(_Time.y*1.75+p.z*.72)+.45*sin(p.x*1.6-_Time.y*3.1));
                 o.world=TransformObjectToWorld(p.xyz);
                 o.position=TransformObjectToHClip(p.xyz);
                 o.norm=TransformObjectToWorldNormal(normal);
@@ -52,53 +50,40 @@ Shader "SwingScope/TourFinish"
             {
                 float3 ray=i.world-_WorldSpaceCameraPos;
                 float distanceToEye=length(ray);
-                float3 mist=float3(.56,.73,.86);
                 if(_Kind==0)
                 {
-                    // Only the distant mountains and sky, sampled by direction across the horizon.
                     ray=normalize(ray);
-                    float yaw=atan2(ray.x,ray.z);
-                    float2 uv=float2(.651+asin(sin(yaw*1.44))*.204, .656+ray.y*1.59);
-                    uv.x+=.008*sin(.09*_Time.y)*smoothstep(.73,.9,uv.y);
+                    float yaw=atan2(ray.x,ray.z)*.159155;
+                    float2 uv=float2(.802+yaw,.506+asin(ray.y)*.36);
+                    uv.x+=.002*sin(_Time.y*.019)*smoothstep(.51,.62,uv.y);
                     float3 sky=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
-                    sky=lerp(sky,float3(.33,.645,.915),smoothstep(.89,1.07,uv.y));
-                    sky=lerp(float3(.28,.52,.70),sky,smoothstep(.632,.658,uv.y));
-                    // Deepen clear sky while keeping cloud highlights neutral.
-                    float clear=smoothstep(.04,.35,sky.b-sky.r)*smoothstep(.69,.79,uv.y);
-                    sky=lerp(sky,sky*float3(.72,.98,1.04),clear);
-                    sky=lerp(sky,float3(.115,.36,.72),smoothstep(.22,.72,ray.y));
-                    return float4(lerp(sky,mist,.14*(1-smoothstep(.64,.74,uv.y))),1);
+                    sky*=float3(.81,1.03,1.14);
+                    sky=lerp(sky,1,smoothstep(.6,.92,sky.r)*.44);
+                    return float4(lerp(float3(.69,.8,.87),sky,smoothstep(-.01,.068,ray.y)),1);
                 }
                 if(_Kind==6)
                 {
                     float2 p=i.world.xz;
-                    float2 drift=float2(_Time.y*.47,_Time.y*.18);
-                    float swell=noise2(p*.12+drift*.3);
-                    float ripple=noise2(p*float2(.42,1.5)+swell*2+drift);
-                    float wave=ripple*.65+noise2(p*float2(1.5,5)+drift*2)*.35;
-                    float3 sea=lerp(float3(.025,.24,.45),float3(.085,.52,.69),swell);
+                    float2 drift=float2(_Time.y*.4,_Time.y*.17);
+                    float swell=noise2(p*.095+drift*.38);
+                    float ripple=noise2(p*float2(.29,1.06)+swell*2+drift);
+                    float wave=ripple*.65+noise2(p*float2(1.1,4.5)+drift*2)*.35;
                     float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
                     float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
-                    // Turquoise shallows give way to deeper blue offshore.
-                    float shallow=1-smoothstep(6,75,edge+12*swell);
-                    sea+=float3(.015,.22,.095)*shallow;
-                    sea+=.18*(wave-.5)+smoothstep(.68,.94,wave)*.43;
-                    float foam=1-smoothstep(6,15,edge+sin(_Time.y*1.28+p.y*.48)*2);
-                    sea=lerp(sea,float3(.81,.88,.87),foam*smoothstep(.36,.75,wave)*.87);
-                    return float4(lerp(sea,float3(.30,.54,.73),smoothstep(110,950,distanceToEye)*.86),1);
-                }
-                if(_Kind==7)
-                {
-                    float3 col=i.color.rgb;
-                    float detail=noise2(i.world.xy*8+i.world.z)+.55*noise2(i.world.xy*29+i.world.z*1.15);
-                    if(i.uv.x>.025 && i.uv.x<.063) clip(detail-.36);
-                    col*=(.79+.275*detail)*float3(1.15,1.11,1.03);
-                    return float4(lerp(col,mist,1-exp(-distanceToEye*.0012)),1);
+                    float shallow=1-smoothstep(4,54,edge+18*swell);
+                    float3 sea=lerp(float3(.027,.235,.384),float3(.043,.526,.554),shallow);
+                    float fresnel=pow(1-saturate(-normalize(ray).y),4);
+                    sea=lerp(sea,float3(.35,.58,.77),fresnel*.73);
+                    sea+=(.25*(wave-.5)+.11*(swell-.5)+smoothstep(.7,.94,wave)*.52)*(1-smoothstep(180,500,distanceToEye));
+                    float breaker=sin(edge*1.03+_Time.y*1.66+4*swell+p.y*.21);
+                    float foam=(1-smoothstep(7,24,edge+4*breaker))*smoothstep(.38,.81,wave+.22*breaker);
+                    sea=lerp(sea,float3(.88,.94,.96),foam);
+                    return float4(lerp(sea,float3(.69,.8,.87),smoothstep(290,1880,distanceToEye)),1);
                 }
                 if(_Kind==8)
                 {
                     float3 n=normalize(i.norm);
-                    float3 l=normalize(float3(-.61,.74,-.36));
+                    float3 l=_MainLightPosition.xyz;
                     float shine=pow(saturate(dot(n,normalize(l-normalize(ray)))),29);
                     return float4(_Tint.rgb*(.62+.46*dot(n,l))+.36*shine+.07,1);
                 }
@@ -110,7 +95,7 @@ Shader "SwingScope/TourFinish"
                     p.x+=.5*fmod(floor(p.y),2.);
                     float2 hole=frac(p)-.5;
                     float dim=(1-smoothstep(.23,.43,length(hole)))*hole.y;
-                    float l=saturate(dot(n,normalize(float3(-.74,.72,-.38)))*.88+.32+dim*.5);
+                    float l=saturate(dot(n,_MainLightPosition.xyz)*.88+.32+dim*.5);
                     float3 c=lerp(float3(.45,.52,.62),float3(1,.993,.941),l);
                     return float4(c,1);
                 }
