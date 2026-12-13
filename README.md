@@ -4,7 +4,7 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 **[Play Pebble Beach](examples/pebble/index.html)** · [Controls, course data and validation](docs/PEBBLE.md)
 
-Download the HTML and open it in Chrome for an offline 18-hole simulator. Start on the seventh or select a full round. Use preset shots, manual readings or a local SwingScope CSV. Live sensor input and measured putting contours are unavailable.
+Tap the flag in the iOS recorder or download the HTML and open it in Chrome for an offline 18-hole simulator. Start on the seventh or select a full round. Use preset shots, manual readings or a local SwingScope CSV. Live sensor input and measured putting contours are unavailable.
 
 **[Browse all experiments, graphs, data and tests](docs/RESULTS.md)**
 

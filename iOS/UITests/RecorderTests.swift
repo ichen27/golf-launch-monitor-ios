@@ -15,7 +15,11 @@ final class RecorderTests: XCTestCase {
     }
     let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: hit)
     wait(for: [enabled], timeout: 20)
-    XCTAssertTrue(web.buttons["Sunset lighting"].exists)
+    // WebKit can expose aria-pressed controls as switches or toggle buttons.
+    let lighting = web.descendants(matching: .any)["Sunset lighting"]
+    XCTAssertTrue(lighting.waitForExistence(timeout: 5))
+    lighting.tap()
+    lighting.tap()
     let tee = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     tee.name = "Pebble tee"
     tee.lifetime = .keepAlways
