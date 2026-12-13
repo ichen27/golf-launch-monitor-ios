@@ -1,0 +1,116 @@
+import Foundation
+import simd
+
+struct RegulationProjection: Codable {
+  struct LaunchState: Codable {
+    let mph, elevation, direction, rpm, axis: Double
+  }
+  let launch: LaunchState
+  let usedOpticalSpin: Bool
+  let carryYards, sideYards, peakFeet, seconds, landingAngle: Double
+  // Sampled in forward, right and up meters. The last point is first landing.
+  let points: [V3]
+  let stepSeconds: Double
+  let modelVersion: Int
+}
+
+struct FoamModel: Decodable {
+  let version: Int
+  let materials: [String]
+  let layers: [SpinModels.Layer]
+  let coefficients, mean, scale, outputMean, outputScale, lower, upper: [Double]
+  static let current: FoamModel? = {
+    guard let data = try? Data(contentsOf: Assets.file("FoamModel.json")),
+      let model = try? JSONDecoder().decode(FoamModel.self, from: data),
+      model.version == 1, model.materials.count == 4, model.mean.count == 12,
+      model.scale.count == 12,
+      model.outputScale.count == 5, model.outputMean.count == 5, model.lower.count == 3,
+      model.upper.count == 3,
+      model.coefficients.count == 5, model.layers.count == 3
+    else { return nil }
+    return model
+  }()
+
+  func project(_ ball: PracticeBall, launch: Launch, spin: SpinReading?) -> RegulationProjection? {
+    let actual = [launch.mph, launch.elevation, launch.direction]
+    guard ball.isValid, materials.contains(ball.material.rawValue),
+      actual.indices.allSatisfy({ actual[$0] >= lower[$0] && actual[$0] <= upper[$0] })
+    else { return nil }
+    var input = actual + [ball.grams, ball.diameterMM]
+    input += materials.map { $0 == ball.material.rawValue ? 1.0 : 0 }
+    let rate = spin?.rpm ?? 0
+    let tilt = spin?.axisDegrees ?? 0
+    let optical = spin?.source == .optical && (600...10000).contains(rate) && abs(tilt) <= 45
+    input += optical ? [1, rate, tilt] : [0, 0, 0]
+    var z = input.indices.map { (input[$0] - mean[$0]) / scale[$0] }
+    for (i, layer) in layers.enumerated() {
+      z = layer.run(z, activate: i < 2)
+      if z.isEmpty { return nil }
+    }
+    guard z.count == 5 else { return nil }
+    var y = z.indices.map { z[$0] * outputScale[$0] + outputMean[$0] }
+    for i in 0...2 { y[i] += actual[i] }
+    guard (10...210).contains(y[0]), (0.1...65).contains(y[1]), abs(y[2]) <= 45,
+      (100...16000).contains(y[3]), abs(y[4]) <= 65
+    else { return nil }
+    let estimate = RegulationProjection.LaunchState(
+      mph: y[0], elevation: y[1], direction: y[2], rpm: y[3], axis: y[4])
+    return flight(estimate, optical: optical)
+  }
+
+  // Same still-air integrator and fitted drag/lift terms as flight.py.
+  private func flight(_ shot: RegulationProjection.LaunchState, optical: Bool)
+    -> RegulationProjection?
+  {
+    let rad = Double.pi / 180
+    let a = shot.elevation * rad
+    let b = shot.direction * rad
+    let c = shot.axis * rad
+    let forward = V3(cos(a) * cos(b), cos(a) * sin(b), sin(a))
+    let right = V3(-sin(b), cos(b), 0)
+    let axis = simd_cross(forward, right) * sin(c) - right * cos(c)
+    let surface = shot.rpm * Double.pi / 30 * radius
+    let force = 0.5 * 1.184 * Double.pi * radius * radius / 0.04593
+    let co = coefficients
+    func acceleration(_ v: V3, _ t: Double) -> V3 {
+      let speed = max(1e-7, simd_length(v))
+      let ratio = min(0.6, surface * exp(-0.04 * t) / speed)
+      let drag = co[0] + co[1] * ratio + co[2] / (1 + pow(speed / 28, 6))
+      let lift = co[3] * ratio / (1 + co[4] * ratio)
+      let air = simd_cross(axis, v) * lift - v * drag
+      return air * (force * speed) - V3(0, 0, 9.80665)
+    }
+    let dt = 0.01
+    var v = forward * (shot.mph * 0.44704)
+    var p = V3.zero
+    var peak = 0.0
+    var points = [p]
+    for i in 0..<2000 {
+      let t = Double(i) * dt
+      let mid = v + acceleration(v, t) * (dt * 0.5)
+      let dv = acceleration(mid, t + dt * 0.5) * dt
+      let next = p + mid * dt
+      if next.z <= 0 {
+        let az = (mid.z - v.z) * 2 / dt
+        let root = sqrt(max(0, v.z * v.z - 2 * az * p.z))
+        let cross = v.z > 0 ? (v.z + root) / max(1e-10, -az) : 2 * p.z / max(1e-10, root - v.z)
+        let h = min(dt, max(0, cross))
+        var landing = p + (v + (mid - v) * (h / dt)) * h
+        landing.z = 0
+        let end = v + dv * (h / dt)
+        points.append(landing)
+        return RegulationProjection(
+          launch: shot, usedOpticalSpin: optical,
+          carryYards: hypot(landing.x, landing.y) / 0.9144, sideYards: landing.y / 0.9144,
+          peakFeet: peak / 0.3048, seconds: t + h,
+          landingAngle: atan2(-end.z, hypot(end.x, end.y)) / rad,
+          points: points, stepSeconds: dt * 5, modelVersion: version)
+      }
+      peak = max(peak, next.z)
+      p = next
+      v += dv
+      if (i + 1) % 5 == 0 { points.append(p) }
+    }
+    return nil
+  }
+}

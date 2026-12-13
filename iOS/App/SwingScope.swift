@@ -1,0 +1,285 @@
+import SwiftUI
+
+let accent = Color(red: 0.71, green: 0.96, blue: 0.44)
+let panel = Color(red: 0.075, green: 0.13, blue: 0.13)
+let quiet = Color(red: 0.63, green: 0.72, blue: 0.7)
+let ink = Color(red: 0.03, green: 0.075, blue: 0.08)
+
+@main struct SwingScope: App {
+  var body: some Scene { WindowGroup { RecorderView().preferredColorScheme(.dark) } }
+}
+
+struct RecorderView: View {
+  @StateObject var state = Session()
+  @State var library = false
+  @State var height = false
+  @State var ballSheet = false
+  @State var help = false
+  @Environment(\.scenePhase) var scene
+  var body: some View {
+    GeometryReader { geo in
+      VStack(spacing: 10) {
+        HStack(spacing: 9) {
+          Image(systemName: "scope").font(.title2).foregroundStyle(accent)
+          Text("SwingScope").font(.headline)
+          Spacer()
+          if state.demo {
+            Menu {
+              ForEach(Session.Example.allCases, id: \.self) { item in
+                Button(item.rawValue) {
+                  state.example = item
+                  state.loadReplay()
+                }
+              }
+              Button("Reset alignment") { state.loadReplay() }
+            } label: {
+              Label(state.example.rawValue, systemImage: "chevron.down.circle")
+            }
+            .disabled(state.busy).accessibilityIdentifier("examples")
+          }
+          #if !targetEnvironment(macCatalyst)
+            Button {
+              if state.demo { state.startLive() } else { state.loadReplay() }
+            } label: {
+              Label(
+                state.demo ? "Use camera" : "Try replay",
+                systemImage: state.demo ? "camera" : "play.rectangle")
+            }.disabled(state.busy)
+          #endif
+          Button {
+            library = true
+          } label: {
+            Label("Shots · \(state.saved.count)", systemImage: "tray.full")
+          }.disabled(state.busy).accessibilityIdentifier("library")
+          Button {
+            help = true
+          } label: {
+            Image(systemName: "questionmark.circle").font(.title3)
+          }.disabled(state.busy).accessibilityLabel("Setup help")
+        }.font(.subheadline.weight(.medium)).buttonStyle(.bordered).tint(quiet)
+        HStack(alignment: .center, spacing: 16) {
+          AlignmentView(state: state)
+          controls.frame(width: min(310, geo.size.width * 0.30))
+        }
+      }.padding(.horizontal, 12).padding(.vertical, 8)
+    }
+    .background(ink.ignoresSafeArea())
+    .statusBarHidden()
+    .onAppear { state.enter() }
+    .onChange(of: scene) { _, value in
+      if value == .active { state.enter() } else if value == .background { state.leave() }
+    }
+    .sheet(item: $state.selected) { s in ShotEditor(state: state, shot: s) }
+    .sheet(isPresented: $library) { History(state: state) }
+    .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
+    .sheet(isPresented: $height) { Heights(state: state) }
+    .sheet(isPresented: $help) { Help() }
+    .alert(
+      "SwingScope",
+      isPresented: Binding(get: { state.notice != nil }, set: { if !$0 { state.notice = nil } })
+    ) {
+      Button("OK") {}
+    } message: {
+      Text(state.notice ?? "")
+    }
+  }
+
+  private func nudge(_ label: String, _ x: Double, _ y: Double) -> some View {
+    Button {
+      let t = state.calibration.target
+      state.calibration.target = Pixel(max(0, min(959, t.x + x)), max(0, min(539, t.y + y)))
+    } label: {
+      Image(systemName: "arrow." + label).frame(width: 30, height: 34).background(
+        panel, in: RoundedRectangle(cornerRadius: 9))
+    }
+    .accessibilityLabel("Adjust target " + label)
+  }
+  @ViewBuilder private var controls: some View {
+    let pose = try? state.calibration.solve()
+    let locked = state.phase != .setup
+    let title =
+      state.phase == .recording
+      ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
+    VStack(alignment: .leading, spacing: 7) {
+      HStack {
+        Text(title).font(.system(size: 23, weight: .semibold, design: .rounded))
+        Spacer(minLength: 4)
+        Button {
+          ballSheet = true
+        } label: {
+          HStack(spacing: 4) {
+            Image(systemName: "circle.dotted")
+            Text(state.calibration.ballName)
+            if !locked { Image(systemName: "chevron.down").font(.caption2) }
+          }.padding(.horizontal, 9).padding(.vertical, 8).background(panel, in: Capsule())
+        }.disabled(locked).foregroundStyle(accent).font(.caption.bold()).accessibilityIdentifier(
+          "ballProfile")
+      }.lineLimit(1).minimumScaleFactor(0.7)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 9) {
+          Text(
+            locked
+              ? (state.demo
+                ? "Run the sample through the shot analyzer."
+                : "Record one swing. Capture stops after 8 seconds.")
+              : "Drag the ring to the ball. Aim the arrow along the ground."
+          ).foregroundStyle(quiet).font(.subheadline)
+          if let foam = state.calibration.foam {
+            Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
+              accent)
+          }
+          Button {
+            height = true
+          } label: {
+            HStack {
+              Text("Lens / tee")
+              Spacer()
+              Text(
+                String(
+                  format: "%.0f cm / %.0f mm", state.calibration.height * 100,
+                  state.calibration.tee * 1000)
+              ).monospacedDigit()
+              if !locked && !state.demo { Image(systemName: "chevron.right") }
+            }
+          }.allowsHitTesting(!locked && !state.demo).font(.caption).padding(10).background(
+            panel, in: RoundedRectangle(cornerRadius: 10))
+          if let pose, state.hasBall {
+            HStack {
+              Label(String(format: "%.2f m", pose.range), systemImage: "ruler")
+              Spacer()
+              Text(String(format: "±%.1f°", pose.sensitivity)).foregroundStyle(
+                pose.sensitivity > 2 ? .orange : accent)
+            }
+            .font(.subheadline.monospacedDigit())
+            Text(
+              pose.sensitivity > 2
+                ? "Sensitive aim · capture only" : "Range  /  2 px aim sensitivity"
+            ).foregroundStyle(quiet).font(.caption)
+          } else {
+            Text(
+              state.hasBall ? "Check height, tilt and target." : "Locate the ball or drag the ring."
+            ).font(.caption).foregroundStyle(.orange)
+          }
+          if !locked {
+            HStack {
+              Text("Aim").font(.caption).foregroundStyle(quiet)
+              Spacer()
+              nudge("left", -1, 0)
+              nudge("right", 1, 0)
+              nudge("up", 0, -1)
+              nudge("down", 0, 1)
+            }.buttonStyle(.plain)
+          }
+          if !Assets.hasDetector {
+            Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(.orange)
+          }
+          if !state.demo && !locked {
+            Button("Find ball again") { state.hasBall = false }.font(.caption).foregroundStyle(
+              accent)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if state.phase == .ready {
+        Button("Adjust alignment") { state.phase = .setup }.font(.caption.weight(.semibold))
+          .foregroundStyle(quiet)
+      }
+      Button {
+        switch state.phase {
+        case .setup: state.lock()
+        case .ready: state.capture()
+        case .recording: state.stop()
+        case .processing: break
+        }
+      } label: {
+        HStack {
+          switch state.phase {
+          case .setup: Label("Lock alignment", systemImage: "lock")
+          case .ready:
+            Label(
+              state.demo ? "Run replay" : "Record swing",
+              systemImage: state.demo ? "play.fill" : "record.circle")
+          case .recording: Label("Stop  0:0\(state.seconds)", systemImage: "stop.fill")
+          case .processing:
+            ProgressView().tint(ink)
+            Text("Processing")
+          }
+        }.font(.subheadline.bold()).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 45)
+          .background(state.phase == .recording ? Color.orange : accent, in: Capsule())
+      }.disabled(state.phase == .processing).accessibilityIdentifier("primary")
+    }
+  }
+}
+
+struct AlignmentView: View {
+  @ObservedObject var state: Session
+  var body: some View {
+    GeometryReader { geo in
+      let scale = min(geo.size.width / 960, geo.size.height / 540)
+      let w = 960 * scale
+      let h = 540 * scale
+      let a = CGPoint(
+        x: (state.calibration.ball.x + 0.5) * scale, y: (state.calibration.ball.y + 0.5) * scale)
+      let b = CGPoint(
+        x: (state.calibration.target.x + 0.5) * scale, y: (state.calibration.target.y + 0.5) * scale
+      )
+      ZStack {
+        if let frame = state.preview {
+          Image(decorative: frame, scale: 1).resizable()
+        } else {
+          ProgressView()
+        }
+        if !state.busy {
+          Path { p in
+            p.move(to: a)
+            p.addLine(to: b)
+          }.stroke(.black.opacity(0.55), lineWidth: 5)
+          Path { p in
+            p.move(to: a)
+            p.addLine(to: b)
+          }.stroke(accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
+          marker(a, ball: true, scale: scale)
+          marker(b, ball: false, scale: scale)
+        }
+        VStack {
+          HStack {
+            Text(state.demo ? "SYNTHETIC REPLAY" : state.phase == .recording ? "● REC" : "LIVE")
+              .foregroundStyle(state.phase == .recording ? .orange : accent)
+            Spacer()
+            if let info = state.format { Text("\(info.fps) FPS") }
+          }.font(.caption2.bold().monospaced()).padding(10).background(.black.opacity(0.52))
+          Spacer()
+        }.allowsHitTesting(false)
+      }.frame(width: w, height: h).coordinateSpace(name: "viewfinder").clipShape(
+        RoundedRectangle(cornerRadius: 16)
+      ).position(x: geo.size.width / 2, y: geo.size.height / 2)
+    }
+  }
+  func marker(_ point: CGPoint, ball: Bool, scale: CGFloat) -> some View {
+    ZStack {
+      Circle().stroke(.black.opacity(0.6), lineWidth: 5).frame(width: 28, height: 28)
+      Circle().stroke(ball ? .white : accent, lineWidth: 2.5).frame(width: 28, height: 28)
+      if !ball {
+        let a = state.calibration.ball
+        let b = state.calibration.target
+        Image(systemName: "arrow.right").font(.system(size: 17, weight: .heavy)).foregroundStyle(
+          accent
+        ).rotationEffect(.radians(atan2(b.y - a.y, b.x - a.x)))
+      }
+    }.frame(width: 48, height: 48).contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("viewfinder")).onChanged { v in
+          let p = Pixel(
+            max(0, min(959, v.location.x / scale - 0.5)),
+            max(0, min(539, v.location.y / scale - 0.5)))
+          if ball {
+            state.calibration.ball = p
+            state.hasBall = true
+          } else {
+            state.calibration.target = p
+          }
+        }
+      ).allowsHitTesting(state.phase == .setup).accessibilityElement().accessibilityLabel(
+        ball ? "Ball center" : "Target direction"
+      ).position(point)
+  }
+}

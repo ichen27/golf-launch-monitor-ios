@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+*.csv
+private/
+*.npz
+*.joblib
+.DS_Store
+
+# Private training outputs
+*.pt
+*.pth
+
+# Generated Xcode user state, recordings and locally exported model weights
+xcuserdata/
+*.xcuserstate
+iOS/Fixtures/BallNet.bin
+iOS/Fixtures/LaunchWeights.json
+iOS/DerivedData/
+
+# On-device experimental model exports
+iOS/Fixtures/SpinModels.json
+iOS/Fixtures/FoamModel.json
+
+# Reproducible flight example using illustrative coefficients
+!examples/trajectory.csv

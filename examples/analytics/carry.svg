@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="556" viewBox="0 0 1040 556" role="img"><title>How far off is the carry estimate?</title><desc>Mean absolute error in yards. Shorter bars are better. The two studies use different reference targets.</desc>
+<rect width="1040" height="556" rx="18" fill="#0b191d"/>
+<text x="38" y="48" font-family="Helvetica, Arial, sans-serif" font-size="29" font-weight="700" fill="#f1f8f5" text-anchor="start">How far off is the carry estimate?</text>
+<text x="38" y="81" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#a3b9bc" text-anchor="start">Mean absolute error in yards. Shorter bars are better. The two studies use different reference targets.</text>
+<text x="38" y="133" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#72d8d4" text-anchor="start">REGULATION    /    274 normalized launches held out by date</text>
+<text x="38" y="168" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Original flight · recorded spin</text>
+<rect x="354" y="154" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="154" width="162.34" height="14" rx="5" fill="#72d8d4"/>
+<text x="999" y="168" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">6.88 yd</text>
+<text x="38" y="203" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Fitted flight · recorded spin</text>
+<rect x="354" y="189" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="189" width="39.03" height="14" rx="5" fill="#72d8d4"/>
+<text x="999" y="203" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">1.65 yd</text>
+<text x="38" y="238" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Fitted flight · estimated spin</text>
+<rect x="354" y="224" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="224" width="157.57" height="14" rx="5" fill="#72d8d4"/>
+<text x="999" y="238" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">6.68 yd</text>
+<text x="38" y="273" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Fitted flight · median spin</text>
+<rect x="354" y="259" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="259" width="176.96" height="14" rx="5" fill="#72d8d4"/>
+<text x="999" y="273" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">7.50 yd</text>
+<text x="38" y="337" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#72d8d4" text-anchor="start">FOAM TO REGULATION    /    4,000 synthetic deliveries per condition</text>
+<text x="38" y="372" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Plain</text>
+<rect x="354" y="358" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="358" width="234.02" height="14" rx="5" fill="#abeb67"/>
+<text x="999" y="372" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">9.92 yd</text>
+<text x="38" y="407" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">With spin</text>
+<rect x="354" y="393" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="393" width="206.42" height="14" rx="5" fill="#abeb67"/>
+<text x="999" y="407" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">8.75 yd</text>
+<text x="38" y="442" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">Plain · higher rebound</text>
+<rect x="354" y="428" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="428" width="480.08" height="14" rx="5" fill="#ffb868"/>
+<text x="999" y="442" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">20.35 yd</text>
+<text x="38" y="477" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#f1f8f5" text-anchor="start">With spin · higher rebound</text>
+<rect x="354" y="463" width="519.00" height="14" rx="5" fill="#21353a"/>
+<rect x="354" y="463" width="412.84" height="14" rx="5" fill="#ffb868"/>
+<text x="999" y="477" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f1f8f5" text-anchor="end">17.50 yd</text>
+<text x="38" y="522" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#a3b9bc" text-anchor="start">Foam errors cover returned estimates only. Higher rebound adds 0.15 to the assumed restitution coefficient.</text>
+</svg>

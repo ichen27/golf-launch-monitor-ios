@@ -1,0 +1,222 @@
+import AVFoundation
+import XCTest
+import simd
+
+@testable import SwingScope
+
+final class FlightTests: XCTestCase {
+  func testRecoverPose() throws {
+    var setup = try Assets.replay()
+    let p = try setup.solve()
+    XCTAssertEqual(simd_dot(p.up, p.forward), 0, accuracy: 1e-6)
+    XCTAssertEqual(simd_dot(p.center, p.up), -(0.65 - 0.023335), accuracy: 1e-6)
+    XCTAssertEqual(
+      atan2(-simd_dot(p.center, p.right), simd_dot(p.center, p.forward)) * 180 / .pi, 37,
+      accuracy: 0.01)
+    XCTAssertLessThan(p.sensitivity, 2)
+    setup.target = Pixel(500, 10)
+    XCTAssertThrowsError(try setup.solve())
+    setup.up = .zero
+    XCTAssertThrowsError(try setup.solve())
+  }
+  func testMotionAndMiss() throws {
+    let c = try Assets.replay()
+    let p = try c.solve()
+    let still = Detection(pixel: c.ball, diameter: 14, time: 0, probability: 1)
+    var t = Tracker(rest: c.ball)
+    for i in 0..<20 { t.observe([still], at: Double(i) / 240) }
+    XCTAssertNil(Estimator.fit(t.best, c))
+    for i in [1, 2, 4, 5, 6, 7, 8, 9] {
+      let dt = Double(i) / 240
+      let v = p.forward * 42 + p.right * 2 + p.up * 11
+      let pos =
+        p.center + v * (dt / (1 + 0.0025 * simd_length(v) * dt)) - p.up * (4.903325 * dt * dt)
+      let time = 0.1 + dt
+      t.observe(
+        [
+          Detection(
+            pixel: c.project(pos), diameter: 2 * radius * c.focal / pos.z, time: time,
+            probability: 0.99)
+        ], at: time)
+    }
+    let result = try XCTUnwrap(Estimator.fit(t.best, c))
+    XCTAssertEqual(result.mph, sqrt(42 * 42 + 2 * 2 + 11 * 11) / 0.44704, accuracy: 0.2)
+    XCTAssertEqual(result.impactSeconds, 0.1, accuracy: 0.0001)
+    XCTAssertEqual(result.direction, atan2(2.0, 42.0) * 180 / Double.pi, accuracy: 0.1)
+  }
+  func testReplay() async throws {
+    let c = try Assets.replay()
+    let analysis = try await Analyzer.analyze(Assets.file("Replay.mov"), calibration: c)
+    XCTAssertGreaterThan(analysis.times.count, 20)
+    if Assets.hasDetector {
+      let launch = try XCTUnwrap(
+        analysis.launch, "\(analysis.status) tracked \(analysis.track.count)")
+      XCTAssertEqual(launch.mph, 81.19, accuracy: 3)
+      XCTAssertEqual(launch.elevation, 20.15, accuracy: 1.5)
+      XCTAssertEqual(launch.direction, 5.46, accuracy: 1.5)
+    } else {
+      XCTAssertNil(analysis.launch)
+    }
+  }
+  func testIndoorAndMiss() async throws {
+    let drive = try await Analyzer.analyze(
+      Assets.file("Drive/Replay.mov"), calibration: Assets.replay("Drive/"))
+    let practice = try await Analyzer.analyze(
+      Assets.file("Practice/Replay.mov"), calibration: Assets.replay("Practice/"))
+    XCTAssertNil(practice.launch)
+    XCTAssertEqual(practice.spin?.source, .unavailable)
+    if Assets.hasDetector {
+      let result = try XCTUnwrap(drive.launch, "Tracked \(drive.track.count)")
+      XCTAssertEqual(result.mph, 116.14, accuracy: 3.0)
+      XCTAssertEqual(result.elevation, 8.26, accuracy: 1.5)
+      XCTAssertEqual(result.direction, -9.11, accuracy: 1.5)
+    }
+  }
+  func testRecorderRoundTrip() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".mov")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let source = AVURLAsset(url: Assets.file("Replay.mov"))
+    let tracks = try await source.loadTracks(withMediaType: .video)
+    let track = try XCTUnwrap(tracks.first)
+    let reader = try AVAssetReader(asset: source)
+    let output = AVAssetReaderTrackOutput(
+      track: track,
+      outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    reader.add(output)
+    XCTAssertTrue(reader.startReading())
+    let format = CaptureInfo(
+      fps: 240, width: 960, height: 540, exposure: 0, iso: 0, camera: "Fixture", demo: true)
+    let recording = try Camera.Recording(url: url, format: format, done: { _ in })
+    recording.writer.startSession(atSourceTime: .zero)
+    var count = 0
+    while let sample = output.copyNextSampleBuffer() {
+      for _ in 0..<100 where !recording.input.isReadyForMoreMediaData {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      guard recording.input.append(sample) else {
+        throw recording.writer.error ?? Issue("Frame dropped")
+      }
+      count += 1
+    }
+    recording.input.markAsFinished()
+    await recording.writer.finishWriting()
+    XCTAssertEqual(recording.writer.status, .completed)
+    let result = try await Analyzer.analyze(url, calibration: Assets.replay())
+    XCTAssertEqual(result.times.count, count)
+    XCTAssertEqual(result.times[1] - result.times[0], 1.0 / 240, accuracy: 0.00002)
+  }
+
+  func testReference() {
+    var r = Reference()
+    r.direction = "-2.5"
+    XCTAssertTrue(r.valid)
+    r.speed = "invalid"
+    XCTAssertFalse(r.valid)
+  }
+}
+
+extension FlightTests {
+  func testSpinReplays() async throws {
+    for (prefix, source, rpm, axis, speed) in [
+      ("Marked/", SpinReading.Source.optical, 3708.6, -24.22, 153.65),
+      ("Foam/", .unavailable, 0, 0, 70.88),
+      ("FoamDots/", .optical, 3770.7, 2.79, 70.88),
+      ("", .estimated, 0, 0, 81.19),
+    ] {
+      let c = try Assets.replay(prefix)
+      let a = try await Analyzer.analyze(Assets.file(prefix + "Replay.mov"), calibration: c)
+      let reading = try XCTUnwrap(a.spin)
+      XCTAssertEqual(
+        a.regulationProjection != nil,
+        c.foam != nil && Assets.hasDetector && FoamModel.current != nil)
+      print("Spin replay", prefix, a.track.count, String(describing: a.launch), reading)
+      if Assets.hasDetector {
+        let launch = try XCTUnwrap(a.launch)
+        XCTAssertEqual(launch.mph, speed, accuracy: 3)
+      }
+      if Assets.hasDetector && SpinModels.current != nil {
+        XCTAssertEqual(reading.source, source, prefix)
+        if source == .optical {
+          XCTAssertEqual(reading.rpm ?? -1, rpm, accuracy: 300)
+          XCTAssertEqual(reading.axisDegrees ?? -100, axis, accuracy: 5)
+        }
+      } else {
+        XCTAssertEqual(reading.source, .unavailable)
+      }
+    }
+  }
+
+  func testSpinRouting() throws {
+    let launch = Launch(
+      mph: 100, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)
+    let same = SpinVote(rpm: 3000, axis: 4, score: 0.92)
+    let conflict = SpinVote(rpm: 8200, axis: 4, score: 0.65)
+    let models = SpinModels.current
+    XCTAssertNil(AutomaticSpin.optical([nil, same, same]))
+    XCTAssertNil(AutomaticSpin.optical([same, same, conflict]))
+    XCTAssertNil(AutomaticSpin.optical([same]))
+    XCTAssertEqual(
+      AutomaticSpin.resolve(launch: nil, foam: nil, windows: [same, same], models: models).source,
+      .unavailable)
+    XCTAssertEqual(
+      AutomaticSpin.resolve(
+        launch: launch, foam: PracticeBall(), windows: [same, same], models: models
+      ).source, .optical)
+    XCTAssertEqual(
+      AutomaticSpin.resolve(launch: launch, foam: PracticeBall(), windows: [], models: models)
+        .source, .unavailable)
+    if let models {
+      let value = try XCTUnwrap(models.estimate(launch))
+      XCTAssertEqual(value.rpm ?? 0, 3845.55, accuracy: 0.1)
+      XCTAssertEqual(value.axisDegrees ?? 0, 8.70, accuracy: 0.01)
+      XCTAssertNil(
+        models.estimate(
+          Launch(mph: 190, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)))
+    }
+  }
+}
+
+extension FlightTests {
+  func testFoamFlightParityAndStorage() throws {
+    let sample = try Assets.replay("Foam/")
+    let ball = try XCTUnwrap(sample.foam)
+    XCTAssertEqual(ball.grams, 9)
+    XCTAssertEqual(sample.ballRadius, 0.0213, accuracy: 1e-8)
+    var heavier = ball
+    heavier.grams = 13
+    XCTAssertGreaterThan(
+      heavier.travelTime(speed: 30, dt: 0.03), ball.travelTime(speed: 30, dt: 0.03))
+    var bad = sample
+    bad.foam?.grams = 0
+    XCTAssertThrowsError(try bad.solve())
+    if let model = FoamModel.current {
+      let shot = Launch(
+        mph: 70.94, elevation: 15.32, direction: -6.24, impactSeconds: 0, medianPixelError: 0)
+      let p = try XCTUnwrap(model.project(ball, launch: shot, spin: nil))
+      XCTAssertEqual(p.launch.mph, 78.777, accuracy: 0.01)
+      XCTAssertEqual(p.carryYards, 86.863, accuracy: 0.01)
+      XCTAssertEqual(p.sideYards, -10.448, accuracy: 0.01)
+      XCTAssertEqual(p.peakFeet, 23.019, accuracy: 0.01)
+      XCTAssertEqual(p.points.last?.z, 0)
+      XCTAssertFalse(p.usedOpticalSpin)
+      let data = try JSONEncoder().encode(p)
+      let decoded = try JSONDecoder().decode(RegulationProjection.self, from: data)
+      XCTAssertEqual(decoded.points, p.points)
+      let optical = SpinReading(source: .optical, rpm: 3800, axisDegrees: 6, reason: "Test")
+      let dotted = try XCTUnwrap(
+        model.project(
+          ball,
+          launch: Launch(
+            mph: 71.406, elevation: 15.168, direction: -6.497, impactSeconds: 0, medianPixelError: 0
+          ), spin: optical))
+      XCTAssertTrue(dotted.usedOpticalSpin)
+      XCTAssertEqual(dotted.carryYards, 93.652, accuracy: 0.02)
+      XCTAssertNil(
+        model.project(
+          ball,
+          launch: Launch(
+            mph: 1, elevation: 12, direction: 0, impactSeconds: 0, medianPixelError: 0), spin: nil))
+    }
+  }
+}

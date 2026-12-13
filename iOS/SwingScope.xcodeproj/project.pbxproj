@@ -1,0 +1,581 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */; };
+		4C9AE109472015B65179A021 /* Launch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48084B9FD1E9FCF639D34A8D /* Launch.swift */; };
+		54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 499C9214ADFC7CA4F732147E /* FlightTests.swift */; };
+		5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 138D6CE934199406D298FA1E /* FoamFlight.swift */; };
+		5C6269CEA42650050B62A23E /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 325CC8F50E93B401C21082F3 /* Fixtures */; };
+		65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8937947029DE4BC041AA55E /* FlightView.swift */; };
+		6F63244194D0D21BCA42E476 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207DDA2D2C3F85370952A5D1 /* Session.swift */; };
+		72076BF7B0A5B1B3756720BC /* Rotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66C80973D3642A6BF669EC2 /* Rotation.swift */; };
+		8296A409BE96C0383B8F6BB2 /* Calibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F697169AF2AB343635F961 /* Calibration.swift */; };
+		8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF6F3E54B5E20E3952401F8 /* Records.swift */; };
+		94CB611E5B372B64B412996C /* SwingScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36612B483C0DE512AB81F76 /* SwingScope.swift */; };
+		9F5DC6B1351F8895A65F63AA /* Spin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241D686A66A85F7D32B54519 /* Spin.swift */; };
+		B16BC1F82814A60620F185E0 /* Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504334F3830A9072983EF582 /* Analysis.swift */; };
+		D92B3F0A96EF9CA513B1AC0B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E97542F43CFDAFE0127652CE /* Assets.xcassets */; };
+		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
+		E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764D5B53EC1C8989480BEF91 /* Ball.swift */; };
+		ECC4801CA32B5B89961A811B /* Review.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739B51758B1FB214AFC5AC3 /* Review.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		28CDA5C83B931A7579395D10 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AD472C3FDFA67A0E2E6024C2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3722A7822AD5C5645F3CEB94;
+			remoteInfo = SwingScope;
+		};
+		7D200C05607CEBD41EE9D40C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AD472C3FDFA67A0E2E6024C2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3722A7822AD5C5645F3CEB94;
+			remoteInfo = SwingScope;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderTests.swift; sourceTree = "<group>"; };
+		138D6CE934199406D298FA1E /* FoamFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoamFlight.swift; sourceTree = "<group>"; };
+		207DDA2D2C3F85370952A5D1 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		241D686A66A85F7D32B54519 /* Spin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spin.swift; sourceTree = "<group>"; };
+		325CC8F50E93B401C21082F3 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = SOURCE_ROOT; };
+		48084B9FD1E9FCF639D34A8D /* Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Launch.swift; sourceTree = "<group>"; };
+		499C9214ADFC7CA4F732147E /* FlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightTests.swift; sourceTree = "<group>"; };
+		504334F3830A9072983EF582 /* Analysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analysis.swift; sourceTree = "<group>"; };
+		5F6BF98398197EFCBDA84A4B /* SwingScopeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SwingScopeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		74A190A2C86F36D59F991D08 /* Camera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Camera.swift; sourceTree = "<group>"; };
+		764D5B53EC1C8989480BEF91 /* Ball.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ball.swift; sourceTree = "<group>"; };
+		9AF6F3E54B5E20E3952401F8 /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
+		A6F697169AF2AB343635F961 /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calibration.swift; sourceTree = "<group>"; };
+		C36612B483C0DE512AB81F76 /* SwingScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingScope.swift; sourceTree = "<group>"; };
+		C8937947029DE4BC041AA55E /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
+		D739B51758B1FB214AFC5AC3 /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
+		DB470F70DA07DA0C913AB4C7 /* SwingScopeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SwingScopeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E66C80973D3642A6BF669EC2 /* Rotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rotation.swift; sourceTree = "<group>"; };
+		E97542F43CFDAFE0127652CE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F7C88BC5168EEFA09390627F /* SwingScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwingScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0B18E00FFD8B4FA1F4123443 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		3F1D5B869A4F25F8616CA6E2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				504334F3830A9072983EF582 /* Analysis.swift */,
+				E97542F43CFDAFE0127652CE /* Assets.xcassets */,
+				74A190A2C86F36D59F991D08 /* Camera.swift */,
+				C8937947029DE4BC041AA55E /* FlightView.swift */,
+				9AF6F3E54B5E20E3952401F8 /* Records.swift */,
+				D739B51758B1FB214AFC5AC3 /* Review.swift */,
+				207DDA2D2C3F85370952A5D1 /* Session.swift */,
+				C36612B483C0DE512AB81F76 /* SwingScope.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		7DCD5CCA20760ECF2A8CA3DC = {
+			isa = PBXGroup;
+			children = (
+				325CC8F50E93B401C21082F3 /* Fixtures */,
+				3F1D5B869A4F25F8616CA6E2 /* App */,
+				944D31781321B3DFC6BBED28 /* Core */,
+				D0F7F28EB6D65096D9E02C0C /* Tests */,
+				0B18E00FFD8B4FA1F4123443 /* UITests */,
+				F5684ACE6D0D84188BF87967 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		944D31781321B3DFC6BBED28 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				764D5B53EC1C8989480BEF91 /* Ball.swift */,
+				A6F697169AF2AB343635F961 /* Calibration.swift */,
+				138D6CE934199406D298FA1E /* FoamFlight.swift */,
+				48084B9FD1E9FCF639D34A8D /* Launch.swift */,
+				E66C80973D3642A6BF669EC2 /* Rotation.swift */,
+				241D686A66A85F7D32B54519 /* Spin.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		D0F7F28EB6D65096D9E02C0C /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				499C9214ADFC7CA4F732147E /* FlightTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		F5684ACE6D0D84188BF87967 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F7C88BC5168EEFA09390627F /* SwingScope.app */,
+				5F6BF98398197EFCBDA84A4B /* SwingScopeTests.xctest */,
+				DB470F70DA07DA0C913AB4C7 /* SwingScopeUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3722A7822AD5C5645F3CEB94 /* SwingScope */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9D0EE503BF876F9A6F81504A /* Build configuration list for PBXNativeTarget "SwingScope" */;
+			buildPhases = (
+				35D1BD8C4BFF32909DAE117A /* Sources */,
+				9440E1BF3EC4656551E9462B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SwingScope;
+			packageProductDependencies = (
+			);
+			productName = SwingScope;
+			productReference = F7C88BC5168EEFA09390627F /* SwingScope.app */;
+			productType = "com.apple.product-type.application";
+		};
+		3726FD77F6DDEAD6AE73C122 /* SwingScopeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61D5159358EF6225FEE96361 /* Build configuration list for PBXNativeTarget "SwingScopeUITests" */;
+			buildPhases = (
+				936A50089C06D31D317BC6F0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DAC0316D5798CEF3C0CF2137 /* PBXTargetDependency */,
+			);
+			name = SwingScopeUITests;
+			packageProductDependencies = (
+			);
+			productName = SwingScopeUITests;
+			productReference = DB470F70DA07DA0C913AB4C7 /* SwingScopeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		BD35F1D9A1ACAF63972A25AE /* SwingScopeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 77E255B1D940BE9D45CA345A /* Build configuration list for PBXNativeTarget "SwingScopeTests" */;
+			buildPhases = (
+				AD4B90081925025C240A9B2C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5575ECB9CA811DBDF2FB0CD7 /* PBXTargetDependency */,
+			);
+			name = SwingScopeTests;
+			packageProductDependencies = (
+			);
+			productName = SwingScopeTests;
+			productReference = 5F6BF98398197EFCBDA84A4B /* SwingScopeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AD472C3FDFA67A0E2E6024C2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3722A7822AD5C5645F3CEB94 = {
+						ProvisioningStyle = Automatic;
+					};
+					3726FD77F6DDEAD6AE73C122 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 3722A7822AD5C5645F3CEB94;
+					};
+					BD35F1D9A1ACAF63972A25AE = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 87B90B6D0DD794492727AE3C /* Build configuration list for PBXProject "SwingScope" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7DCD5CCA20760ECF2A8CA3DC;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3722A7822AD5C5645F3CEB94 /* SwingScope */,
+				BD35F1D9A1ACAF63972A25AE /* SwingScopeTests */,
+				3726FD77F6DDEAD6AE73C122 /* SwingScopeUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9440E1BF3EC4656551E9462B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D92B3F0A96EF9CA513B1AC0B /* Assets.xcassets in Resources */,
+				5C6269CEA42650050B62A23E /* Fixtures in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		35D1BD8C4BFF32909DAE117A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B16BC1F82814A60620F185E0 /* Analysis.swift in Sources */,
+				E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */,
+				8296A409BE96C0383B8F6BB2 /* Calibration.swift in Sources */,
+				E225543B0536595E0C7DE310 /* Camera.swift in Sources */,
+				65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */,
+				5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */,
+				4C9AE109472015B65179A021 /* Launch.swift in Sources */,
+				8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */,
+				ECC4801CA32B5B89961A811B /* Review.swift in Sources */,
+				72076BF7B0A5B1B3756720BC /* Rotation.swift in Sources */,
+				6F63244194D0D21BCA42E476 /* Session.swift in Sources */,
+				9F5DC6B1351F8895A65F63AA /* Spin.swift in Sources */,
+				94CB611E5B372B64B412996C /* SwingScope.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		936A50089C06D31D317BC6F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD4B90081925025C240A9B2C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5575ECB9CA811DBDF2FB0CD7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3722A7822AD5C5645F3CEB94 /* SwingScope */;
+			targetProxy = 7D200C05607CEBD41EE9D40C /* PBXContainerItemProxy */;
+		};
+		DAC0316D5798CEF3C0CF2137 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3722A7822AD5C5645F3CEB94 /* SwingScope */;
+			targetProxy = 28CDA5C83B931A7579395D10 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		72E05EA83F275E44FF3AE65B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Record high-speed golf swings and locate the ball for launch analysis.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Measure phone tilt to align the ground and target line.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeRight;
+				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		83CB26A37432350B94BCA122 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwingScope.app/SwingScope";
+			};
+			name = Release;
+		};
+		DD5BF2D90BDF7A8FD7845DEA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		DE99B3F0D55AE1905C846930 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E2F168725BD3C9DD1591D55C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwingScope.app/SwingScope";
+			};
+			name = Debug;
+		};
+		EE83D887658678FB571B21D0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope.ui;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SwingScope;
+			};
+			name = Release;
+		};
+		FB4974EFC4160D701292220C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Record high-speed golf swings and locate the ball for launch analysis.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Measure phone tilt to align the ground and target line.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeRight;
+				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		FB68203D22F71E8B05900761 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ichen27.swingscope.ui;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SwingScope;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		61D5159358EF6225FEE96361 /* Build configuration list for PBXNativeTarget "SwingScopeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FB68203D22F71E8B05900761 /* Debug */,
+				EE83D887658678FB571B21D0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		77E255B1D940BE9D45CA345A /* Build configuration list for PBXNativeTarget "SwingScopeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2F168725BD3C9DD1591D55C /* Debug */,
+				83CB26A37432350B94BCA122 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		87B90B6D0DD794492727AE3C /* Build configuration list for PBXProject "SwingScope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DE99B3F0D55AE1905C846930 /* Debug */,
+				DD5BF2D90BDF7A8FD7845DEA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9D0EE503BF876F9A6F81504A /* Build configuration list for PBXNativeTarget "SwingScope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				72E05EA83F275E44FF3AE65B /* Debug */,
+				FB4974EFC4160D701292220C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AD472C3FDFA67A0E2E6024C2 /* Project object */;
+}

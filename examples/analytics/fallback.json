@@ -1,0 +1,26 @@
+{
+  "strikes": 90,
+  "no_launch": 0,
+  "controls": 10,
+  "false_triggers": 0,
+  "optical": {
+    "reads": 70,
+    "mae_rpm_deg": [
+      26.85,
+      1.74
+    ],
+    "within_rate": 70,
+    "within_axis": 68,
+    "within_both": 68
+  },
+  "estimated": {
+    "reads": 20,
+    "mae_rpm_deg": [
+      845.09,
+      7.44
+    ],
+    "within_rate": 3,
+    "within_axis": 8,
+    "within_both": 0
+  }
+}
