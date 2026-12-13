@@ -20,7 +20,28 @@ namespace SwingScope
             Debug.Log($"Range checks at {folder}");
             yield return new WaitForSeconds(.5f);
             yield return Capture(folder, "pebble");
-            bool courseOK = CheckCourse();
+            bool courseOK = CheckCourse() && library && landMaterial.shader.isSupported &&
+                            landMaterial.GetTexture("_Fairway") == library.fairway &&
+                            ball.GetComponentInChildren<MeshFilter>().sharedMesh ==
+                                library.ball.GetComponentInChildren<MeshFilter>().sharedMesh;
+            daylight = false;
+            ApplyLight();
+            yield return Capture(folder, "sunset");
+            daylight = true;
+            ApplyLight();
+            var originalPosition = round.pos;
+            var originalHeading = heading;
+            var originalNumber = round.number;
+            yield return EnterTour();
+            yield return new WaitForSeconds(1.4f);
+            yield return Capture(folder, "tour");
+            courseOK &= tour && !world.gameObject.activeSelf;
+            yield return tour.CheckEmbeddedShot();
+            yield return LeaveTour();
+            courseOK &= round.pos == originalPosition && round.number == originalNumber &&
+                        heading == originalHeading && world.gameObject.activeSelf && !tour &&
+                        RenderSettings.sun == sun;
+            Debug.Log("Tour round trip " + courseOK);
             var wedge = Preset(10, 100);
             Debug.Log($"Seventh: {wedge.carry/PebbleCourse.Yard:F2} yd, {wedge.lie}");
             courseOK &= wedge.lie == "green" && (wedge.end - Hole.Pin).magnitude < 3;
@@ -46,6 +67,12 @@ namespace SwingScope
             int strokes = 0;
             while (round.scores.Any(score => score == 0) && strokes++ < 200)
             {
+                if (round.strokes == 0)
+                {
+                    courseOK &= builtHole == round.number && courseGrass.sharedMesh &&
+                                landMaterial.GetTexture("_Rough") == library.rough;
+                    yield return Capture(folder, $"hole-{round.number+1:00}");
+                }
                 pending = Preset(club, power);
                 Accept();
                 if (panel == Panel.Scores)
@@ -57,6 +84,12 @@ namespace SwingScope
             Debug.Log($"Round simulation: {string.Join(",",round.scores)}. Shots {strokes}. Checks {courseOK}");
             Switch(Mode.Range);
             yield return Capture(folder, "tee");
+            courseOK &=
+                lanes.GetTexture("_Green") == library.green && targets.GetTexture("_Sand") == library.sand;
+            yield return EnterTour();
+            yield return null;
+            yield return LeaveTour();
+            courseOK &= mode == Mode.Range && range.activeInHierarchy && !challenge.activeInHierarchy && !tour;
             aim = -1;
             StartCoroutine(Play());
             yield return new WaitForSeconds(1.3f);
@@ -80,6 +113,10 @@ namespace SwingScope
             foreach (var flag in model.pins)
             {
                 Select(flag);
+                var projected = eye.WorldToViewportPoint(flag.Center + Vector3.up * 3);
+                passed &= projected.z > 0 && projected.x > .1f && projected.x < .9f && projected.y > .15f &&
+                          projected.y < .9f;
+                yield return Capture(folder, $"target-{flag.yd:000}");
                 passed &= model.shots.Any(s => Mathf.Abs(s.carry - flag.yd) <= flag.radius);
             }
             Switch(Mode.Range);

@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/CypressCove.unity
     guid: 6e8180c77d6a84f9ca7c05796cd8f49d
+  - enabled: 1
+    path: Assets/Tour/TourRange.unity
+    guid: 4897c4af92e74042ad4ee40ea1a6b264
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

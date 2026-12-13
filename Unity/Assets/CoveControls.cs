@@ -55,7 +55,7 @@ namespace SwingScope
 
         void OnGUI()
         {
-            if (!eye)
+            if (!eye || changingScene)
                 return;
             var safe = Screen.safeArea;
             float scale = Mathf.Min(safe.height / 440f, safe.width / 840f);
@@ -85,13 +85,21 @@ namespace SwingScope
                 Event.current.Use();
             }
             GUI.enabled = !flying && !modal && pending == null;
-            Fill(new Rect(10, 10, 338, 42), Ink, 12);
-            if (Button(new Rect(14, 14, 90, 34), "Range", mode == Mode.Range) && mode != Mode.Range)
+            float navWidth = Mathf.Min(431, view - 232);
+            float unit = navWidth / 431f;
+            Fill(new Rect(10, 10, navWidth, 42), Ink, 12);
+            text.fontSize = Mathf.Clamp(Mathf.FloorToInt(13 * unit), 10, 13);
+            if (Button(new Rect(14, 14, 73 * unit, 34), "Range", mode == Mode.Range) && mode != Mode.Range)
                 Switch(Mode.Range);
-            if (Button(new Rect(105, 14, 114, 34), "Closest to Pin", mode == Mode.Pins) && mode != Mode.Pins)
+            if (Button(new Rect(14 + 74 * unit, 14, 124 * unit, 34), "Closest to Pin", mode == Mode.Pins) &&
+                mode != Mode.Pins)
                 Switch(Mode.Pins);
-            if (Button(new Rect(220, 14, 124, 34), "Pebble Beach", mode == Mode.Pebble) && mode != Mode.Pebble)
+            if (Button(new Rect(14 + 199 * unit, 14, 118 * unit, 34), "Pebble Beach", mode == Mode.Pebble) &&
+                mode != Mode.Pebble)
                 Switch(Mode.Pebble);
+            if (Button(new Rect(14 + 318 * unit, 14, 104 * unit, 34), "Tour Range"))
+                StartCoroutine(EnterTour());
+            text.fontSize = 13;
             text.normal.textColor = Color.white;
             if (mode == Mode.Pebble)
                 CourseHUD(view, height, mapWidth);

@@ -126,7 +126,7 @@ namespace SwingScope
             if (Button(new Rect(88, 130, 80, 29), daylight ? "Sunset" : "Daylight"))
             {
                 daylight = !daylight;
-                Shader.SetGlobalFloat("_Golden", daylight ? 0 : 1);
+                ApplyLight();
             }
             if (flying)
                 return;

@@ -72,15 +72,13 @@ namespace SwingScope
             mode = next;
             panel = Panel.None;
             bool course = next == Mode.Pebble;
-            if (next != Mode.Range)
-                LoadCoast();
+            LoadCoast();
             if (coastline)
                 coastline.SetActive(course);
             range.SetActive(next == Mode.Range);
             challenge.SetActive(next == Mode.Pins);
             mat.SetActive(!course);
-            RenderSettings.skybox = next == Mode.Range ? sky : coastSky;
-            Shader.SetGlobalFloat("_Golden", course && daylight ? 0 : 1);
+            ApplyLight();
             eye.farClipPlane = course ? 6500 : 1000;
             eye.fieldOfView = 41;
             if (!course)
@@ -247,7 +245,7 @@ namespace SwingScope
                 float sample = f * shot.impact + roll * (path.Count - 1 - shot.impact);
                 int i = Mathf.Min((int)sample, path.Count - 1);
                 ball.position = Vector3.Lerp(At(i), At(Math.Min(i + 1, path.Count - 1)), sample - i);
-                ball.localScale = Vector3.one * Mathf.Lerp(.21f, .6f, Mathf.Sin(f * Mathf.PI));
+                ball.localScale = Vector3.one * Mathf.Lerp(.094f, .55f, Mathf.Sin(f * Mathf.PI));
                 trace.positionCount = i + 1;
                 while (last <= i)
                 {

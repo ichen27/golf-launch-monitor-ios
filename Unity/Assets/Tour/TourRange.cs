@@ -74,8 +74,21 @@ namespace SwingScope
         Vector3 current;
         readonly float[] best = new float[5];
 
+        internal Action ReturnToGame;
         void Awake()
         {
+            // When opened from Golf, wait until our scene owns new runtime objects.
+            if (gameObject.scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene())
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+            Initialize();
+        }
+
+        internal void Initialize()
+        {
+            gameObject.SetActive(true);
             Application.targetFrameRate = 60;
             testing = Environment.GetCommandLineArgs().Contains("-tourSmoke");
             bag = JsonUtility.FromJson<PebbleCourse>(Resources.Load<TextAsset>("Pebble").text).clubs;

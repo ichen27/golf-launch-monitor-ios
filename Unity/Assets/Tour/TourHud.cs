@@ -125,6 +125,12 @@ namespace SwingScope
             bool open = menu != Menu.None;
             GUI.enabled = !live && !open;
             Header();
+            if (ReturnToGame != null && !live)
+            {
+                Strip(new Rect(548, 25, 246, 67), Navy);
+                if (Click(new Rect(558, 29, 226, 58), "BACK TO GOLF", "Return to your previous game", 21))
+                    ReturnToGame();
+            }
             MiniMap();
             if (!approach)
                 Targets();

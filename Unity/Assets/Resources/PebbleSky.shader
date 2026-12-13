@@ -48,6 +48,14 @@ Shader "SwingScope/PebbleSky"
                 float3 cloudcolor=lerp(float3(1.,1.,1.),lerp(float3(1.,.852,.667),float3(.41,.405,.53),smoothstep(.58,.98,cloud)),_Golden);
                 col=lerp(col,cloudcolor,density*.83);
                 col+=float3(1.,.89,.62)*(smoothstep(.99981,.99989,sun)+.5*pow(sun,1460.));
+                if(_Golden<.5)
+                {
+                    float2 skyUV=float2(frac(.802+atan2(ray.x,ray.z)*.159155),.506+asin(clamp(ray.y,-1.,1.))*.36);
+                    skyUV.x+=.002*sin(_Time.y*.019)*smoothstep(.51,.62,skyUV.y);
+                    float3 sky=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,skyUV).rgb*float3(.81,1.03,1.14);
+                    sky=lerp(sky,1,smoothstep(.6,.92,sky.r)*.44);
+                    col=lerp(float3(.69,.8,.87),sky,smoothstep(-.01,.068,ray.y));
+                }
                 float a=atan2(ray.z,ray.x);
                 float land=smoothstep(-.39,.54,ray.x+.57*ray.z);
                 for(int j=0;j<3;j++){
