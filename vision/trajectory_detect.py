@@ -69,7 +69,9 @@ def infer(root, split, weights, out, device):
     net.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
     net.to(device).eval()
     out.mkdir(exist_ok=True, parents=True)
-    files = [p for p in paths(root, split) if not (out / (p.stem + ".json")).exists()]
+    if any(out.glob("*.json")):
+        raise ValueError("Use an empty directory for detections from this checkpoint")
+    files = paths(root, split)
 
     def decode(p):
         return downsample(read_frames(p))

@@ -2,6 +2,7 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -109,17 +110,31 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("split", choices=[*RANGES, "patches"])
+    parser.add_argument(
+        "--extended",
+        action="store_true",
+        help="Render up to 26 post-impact frames into a separate evaluation root",
+    )
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
+    if args.extended and args.split not in ("development", "holdout"):
+        parser.error("Extended windows are for evaluation only")
     if args.split == "patches":
         prepare(args.root, args.workers)
     else:
         (args.root / args.split).mkdir(exist_ok=True, parents=True)
+        if args.split in ("development", "holdout") and any(
+            (args.root / args.split).glob("*.npz")
+        ):
+            parser.error(
+                "Use an empty evaluation directory to avoid mixing window lengths"
+            )
         jobs = [
             (p, int(p.stem), args.split != "crop", None)
             for p in paths(args.root, args.split)
         ]
+        render = partial(render_job, post_frames=26 if args.extended else 14)
         with ProcessPoolExecutor(args.workers) as pool:
-            for i, _ in enumerate(pool.map(render_job, jobs, chunksize=5)):
+            for i, _ in enumerate(pool.map(render, jobs, chunksize=5)):
                 if (i + 1) % 100 == 0:
                     print(args.split, i + 1, flush=True)

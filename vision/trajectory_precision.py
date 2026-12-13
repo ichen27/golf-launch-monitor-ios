@@ -81,6 +81,8 @@ def train(root, device, epochs):
 
 @torch.no_grad()
 def refine(net, frames, items, device):
+    if len(frames) != len(items):
+        raise ValueError("Proposal count does not match the video length")
     crops, positions = [], []
     for i, frame in enumerate(items):
         for x, y, d, p in frame:
@@ -109,6 +111,8 @@ def apply_model(root, split, source, out, device):
     )
     net.to(device).eval()
     out.mkdir(parents=True, exist_ok=True)
+    if any(out.glob("*.json")):
+        raise ValueError("Use an empty directory for refined detections")
     files = paths(root, split)
     start = time.monotonic()
     with ThreadPoolExecutor(3) as pool:

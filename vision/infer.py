@@ -13,9 +13,7 @@ from vision.scene import Camera
 from vision.track import corrected, measure
 
 
-def infer(folder, weights, calibration=None, *, launch_model=None):
-    if calibration is not None and launch_model is not None:
-        raise ValueError("Cannot combine rear-only and multi-view corrections")
+def read_burst(folder):
     camera = json.loads((folder / "camera.json").read_text())
     keys = {"eye", "aim", "width", "height", "focal"}
     if not keys <= set(camera) <= keys | {"readout", "k1"}:
@@ -45,6 +43,13 @@ def infer(folder, weights, calibration=None, *, launch_model=None):
         if image is None or image.shape != (540, 960, 3):
             raise ValueError(f"Cannot read 960 by 540 RGB frame {path.name}")
         frames.append(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    return cam, frames
+
+
+def infer(folder, weights, calibration=None, *, launch_model=None):
+    if calibration is not None and launch_model is not None:
+        raise ValueError("Cannot combine rear-only and multi-view corrections")
+    cam, frames = read_burst(folder)
     track, est = measure(cam, detect(load(weights), frames), wide=calibration is None)
     if calibration is not None:
         with np.load(calibration, allow_pickle=False) as model:

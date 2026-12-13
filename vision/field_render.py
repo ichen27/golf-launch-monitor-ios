@@ -31,9 +31,11 @@ def profile(seed):
     return inside, float(exposure / 1000)
 
 
-def render_job(job, *, exposure_seconds=None):
+def render_job(job, *, exposure_seconds=None, post_frames=14):
     global _renderer
     path, seed, full, plate = job
+    if not 1 <= post_frames <= 26:
+        raise ValueError("Stay inside the 27 simulated frame intervals")
     if path.exists():
         return
     if shutil.disk_usage(path.parent).free < 25 * 2**30:
@@ -85,7 +87,7 @@ def render_job(job, *, exposure_seconds=None):
     frames, labels = [], []
     start = -7 if full else -4
     marking = 3 if rng.random() < 0.15 else 5 if foam else 0
-    for k in range(start, 14 if full else 8):
+    for k in range(start, post_frames if full else 8):
         t = (k + phase) / 240
         if (
             inside
