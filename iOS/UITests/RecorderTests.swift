@@ -1,6 +1,54 @@
 import XCTest
 
 final class RecorderTests: XCTestCase {
+  func testShotLab() {
+    let app = XCUIApplication()
+    app.launch()
+    let lab = app.buttons["shotLab"]
+    XCTAssertTrue(lab.waitForExistence(timeout: 10))
+    let hasSession = app.buttons["resumeLast"].exists
+    lab.tap()
+    let web = app.webViews.firstMatch
+    let play = web.buttons["Play shot"]
+    XCTAssertTrue(play.waitForExistence(timeout: 25))
+    XCTAssertFalse(web.buttons["Record swing"].exists)
+    func capture(_ name: String) {
+      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      image.name = name
+      image.lifetime = .keepAlways
+      add(image)
+    }
+    capture("Stock driver")
+    let path = web.sliders["Club path"]
+    XCTAssertTrue(path.waitForExistence(timeout: 5))
+    // WebKit sliders expose their frame but not UIKit's scrubber attributes.
+    func drag(_ element: XCUIElement, from: CGFloat, to: CGFloat) {
+      let start = element.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+      let end = element.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5))
+      start.press(forDuration: 0.12, thenDragTo: end)
+    }
+    drag(path, from: 0.5, to: 0.65)
+    drag(web.sliders["Face angle"], from: 0.5, to: 0.45)
+    drag(web.sliders["Clubhead speed"], from: 0.68, to: 0.75)
+    let face = web.otherElements["Drag impact from heel to toe or low to high"]
+    drag(face, from: 0.5, to: 0.71)
+    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'toe'"))
+      .firstMatch.waitForExistence(timeout: 3))
+    XCTAssertFalse(web.staticTexts["106 mph"].exists)
+    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label ENDSWITH 'yd L'"))
+      .firstMatch.waitForExistence(timeout: 3))
+    capture("Edited delivery")
+    play.tap()
+    XCTAssertTrue(play.waitForNonExistence(timeout: 4))
+    capture("Test flight")
+    XCTAssertTrue(play.waitForExistence(timeout: 20))
+    web.buttons["Reset"].tap()
+    XCTAssertTrue(web.staticTexts["106 mph"].waitForExistence(timeout: 3))
+    app.buttons["closeLab"].tap()
+    XCTAssertTrue(lab.waitForExistence(timeout: 5))
+    XCTAssertEqual(hasSession, app.buttons["resumeLast"].exists)
+  }
+
   func openRangeRecorder(_ app: XCUIApplication) {
     app.buttons["range"].tap()
     app.buttons["previewMode"].tap()

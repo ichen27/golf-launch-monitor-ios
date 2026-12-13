@@ -1,3 +1,4 @@
+import { mountLab } from "./lab.js";
 import { createTracer } from "../tracer.js";
 import { legend, plotFlight, plotMarks, practicePoint } from "../shotMap.js";
 import { height } from "./terrain.js";
@@ -201,7 +202,7 @@ function draw() {
   $("pin").style.top = "calc(" + (50 - a.y * 50) + "% - 18px)";
   renderer.render(scene, camera);
 }
-function tee() {
+function tee(preview) {
   camera.position.copy(
     range ? point(0, teeCamera.height, -teeCamera.back) : world(-20, 5.4),
   );
@@ -220,6 +221,10 @@ function tee() {
     world(range ? (automatic ? 300 : shot.carry) : pin.yd, 0.018),
   ]);
   line.visible = !range || aim !== 0;
+  if (preview) {
+    tracer(preview, playback(preview, preview.time));
+    ball.scale.setScalar(1);
+  }
   draw();
 }
 function chart(current) {
@@ -546,4 +551,19 @@ if (automatic) {
   $("controls").insertAdjacentHTML("afterbegin", '<strong class="live"></strong>');
   document.querySelector(".live").textContent = window.swingScopeDemo ? "Example swing" : "Swing to play";
   arm();
+}
+
+if (!bridge.active && !archived && (window.swingScopeLab || location.hash === "#lab")) {
+  mountLab(tee, (flight, done) => {
+    lock(true);
+    resize();
+    tee();
+    showFlight(flight, () => {
+      setTimeout(() => {
+        lock(false);
+        resize();
+        done();
+      }, 650);
+    });
+  });
 }
