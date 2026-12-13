@@ -2,13 +2,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test physics.test.js",
-    "build": "node build.js"
+    "test": "node --test physics.test.js range/range.test.js",
+    "build": "node build.js",
+    "range": "node range/build.js"
   },
   "dependencies": {
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "esbuild": "0.27.3"
   }
 }

@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
+node --test course/range/range.test.js
 python -m ruff format --check .
 python -m unittest discover -s tests -v
 

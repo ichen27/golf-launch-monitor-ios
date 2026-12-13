@@ -1,0 +1,373 @@
+import * as T from "three";
+import { sky, treeImage } from "../scene.js";
+import { rangeLanding, landing } from "./model.js";
+
+const $ = (id) => document.getElementById(id);
+const { pins, trees, shots } = JSON.parse($("model").textContent);
+const clubs = [...new Set(shots.map((s) => s.club))];
+const point = (x, y, z) => new T.Vector3(x, y, -z);
+let range = true,
+  pin,
+  shot,
+  aim = 0,
+  history = [],
+  flying = false;
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(41, 1, 0.06, 5500);
+const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+scene.fog = new T.FogExp2(0xffd7ad, 0.00225);
+const dome = sky(scene);
+// Look down the negative Z axis towards the sea and late sun.
+dome.material.fragmentShader = dome.material.fragmentShader.replace(
+  "normalize(wp-cameraPosition)",
+  "normalize((wp-cameraPosition)*vec3(-1.,1.,-1.))",
+);
+function object(geometry, material, x, y, z) {
+  const mesh = new T.Mesh(geometry, material);
+  mesh.position.copy(point(x, y, z));
+  scene.add(mesh);
+  return mesh;
+}
+const flat = (color) => new T.MeshBasicMaterial({ color });
+const plane = (w, h, m, y, z) => {
+  const o = object(new T.PlaneGeometry(w, h), m, 0, y, z);
+  o.rotation.x = -Math.PI / 2;
+  return o;
+};
+await Promise.all([
+  $("lanes").decode(),
+  $("striped").decode(),
+  $("field").decode(),
+]);
+const targetImage = $("chartImage").src;
+const tex = new T.Texture($("field"));
+tex.colorSpace = T.SRGBColorSpace;
+tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+tex.needsUpdate = true;
+const turf = new T.MeshBasicMaterial({ map: tex });
+turf.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `
+    #include <map_fragment>
+    vec2 grid=floor(vMapUv*vec2(12400.,22320.));
+    vec3 p=fract(vec3(grid.xyx)*.1031);
+    p+=dot(p,p.yzx+33.33);
+    float n=fract((p.x+p.y)*p.z)-.5;
+    diffuseColor.rgb*=1.+n*.25*smoothstep(.0,.055,gl_FragCoord.w);
+  `,
+  );
+};
+plane(200, 360, turf, 0, 160);
+const surround = plane(3000, 3000, flat("#488c91"), -0.11, 120);
+const targets = new T.Group(),
+  edge = new T.Group();
+scene.add(targets, edge);
+const foliage = [0, 1, 2, 3].map(
+  (i) =>
+    new T.SpriteMaterial({
+      map: treeImage(i + 16),
+      alphaTest: 0.45,
+      transparent: false,
+    }),
+);
+trees.forEach(({ x, z, h, w }, i) => {
+  const tree = new T.Sprite(foliage[i % 4]);
+  tree.position.copy(point(x, h * 0.47, z));
+  tree.scale.set(w * 3, h, 1);
+  targets.add(tree);
+  if (i < 78) {
+    const side = tree.clone();
+    side.position.copy(
+      point((i % 2 ? 1 : -1) * (97 + 5 * Math.cos(i)), h * 0.47, i * 4.65 - 15),
+    );
+    edge.add(side);
+  }
+});
+for (const p of pins) {
+  const pole = object(
+    new T.CylinderGeometry(0.084, 0.095, 4, 8),
+    flat("#fffce9"),
+    p.x,
+    2,
+    p.z,
+  );
+  const flag = object(
+    new T.BoxGeometry(2.25, 1.28, 0.09),
+    flat(p.color),
+    p.x + 1.1,
+    3.4,
+    p.z,
+  );
+  flag.rotation.y = 0.17;
+  targets.add(pole, flag);
+}
+for (const x of [-3.4, 3.4]) {
+  object(new T.BoxGeometry(0.51, 0.24, 0.34), flat("#153432"), x, 0.12, 0);
+  object(new T.BoxGeometry(0.52, 0.045, 0.35), flat("#c2fa76"), x, 0.2, 0);
+}
+scene.add(new T.HemisphereLight(0xfff9e8, 0x798253, 1.65));
+const sun = new T.DirectionalLight(0xffeed8, 2.1);
+sun.position.set(90, 75, -105);
+scene.add(sun);
+const ball = object(
+  new T.SphereGeometry(0.133, 28, 20),
+  new T.MeshStandardMaterial(),
+  0,
+  0.135,
+  0,
+);
+const shadow = object(
+  new T.CircleGeometry(0.16, 24),
+  flat("#345423"),
+  -0.06,
+  0.009,
+  -0.05,
+);
+shadow.rotation.x = -Math.PI / 2;
+const line = new T.Line(
+  new T.BufferGeometry(),
+  new T.LineBasicMaterial({ color: "#fffeca" }),
+);
+scene.add(line);
+const path = new T.Mesh(new T.BufferGeometry(), flat("#fffcbd"));
+scene.add(path);
+function angle() {
+  return (range ? 0 : Math.atan2(pin.x, pin.z)) + (aim * Math.PI) / 180;
+}
+function world(z, y) {
+  return point(Math.sin(angle()) * z, y, Math.cos(angle()) * z);
+}
+function draw() {
+  const a = point(pin.x, 4, pin.z).project(camera);
+  $("pin").style.left = 50 + a.x * 50 + "%";
+  $("pin").style.top = "calc(" + (50 - a.y * 50) + "% - 18px)";
+  renderer.render(scene, camera);
+}
+function tee() {
+  camera.position.copy(range ? point(0, 9.8, -29) : world(-20, 5.4));
+  camera.lookAt(range ? point(0, 0, 33) : world(24, 0));
+  camera.updateMatrixWorld();
+  ball.position.copy(point(0, 0.135, 0));
+  ball.scale.setScalar(1);
+  shadow.visible = true;
+  path.visible = false;
+  line.geometry.dispose();
+  line.geometry = new T.BufferGeometry().setFromPoints([
+    world(0.2, 0.018),
+    world(range ? shot.carry : pin.yd, 0.018),
+  ]);
+  line.visible = !range || aim !== 0;
+  draw();
+}
+function chart(current) {
+  const x = 100 + pin.x,
+    y = 340 - pin.z;
+  $("chart").classList.toggle("played", history.length > 0);
+  $("overlay").innerHTML =
+    '<path d="M100 340L' +
+    x +
+    " " +
+    y +
+    '" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="3 2"/><circle cx="100" cy="340" r="3.6" fill="white" stroke="#17332e" stroke-width="1.6"/>';
+  if (range)
+    $("overlay").innerHTML =
+      '<circle cx="100" cy="340" r="3.2" fill="white" stroke="#15332b" stroke-width="1"/>';
+  $("marks").innerHTML =
+    history
+      .slice(-100)
+      .map(
+        (p, i, a) =>
+          '<circle cx="' +
+          (100 + p.x) +
+          '" cy="' +
+          (340 - p.z) +
+          '" r="' +
+          (i === a.length - 1 ? 3.4 : 2.2) +
+          '" fill="' +
+          (range
+            ? i === a.length - 1
+              ? "#ff9c5d"
+              : "#fff"
+            : p.hit
+              ? "#d7ff8d"
+              : "#ff9572") +
+          '" stroke="#122" stroke-width="1"/>',
+      )
+      .join("") +
+    (current
+      ? '<circle cx="' +
+        (100 + current.x) +
+        '" cy="' +
+        (340 + current.z) +
+        '" r="3" fill="white"/>'
+      : "");
+  $("count").textContent = history.length;
+  $("score").textContent = history.length
+    ? Math.round((100 * history.filter((p) => p.hit).length) / history.length) +
+      "%"
+    : "—";
+  if (range)
+    $("score").textContent = history.length
+      ? (history.reduce((t, p) => t + p.carry, 0) / history.length).toFixed(1) +
+        " yd"
+      : "—";
+  $("reset").disabled = !history.length || flying;
+}
+function update() {
+  $("result").hidden = true;
+  $("pin").style.visibility = "visible";
+  $("power").max = $("club").value === "Driver" ? 130 : 110;
+  shot = shots.find(
+    (s) => s.club === $("club").value && s.power === +$("power").value,
+  );
+  $("level").textContent = shot.power + "%";
+  $("aim").textContent = (aim > 0 ? "+" : "") + aim + "°";
+  $("left").disabled = aim <= -8;
+  $("right").disabled = aim >= 8;
+  tee();
+  chart();
+}
+function select(p) {
+  pin = p;
+  aim = 0;
+  $("yd").textContent = p.yd;
+  document.body.style.setProperty("--pin", p.color);
+  [...$("chart").querySelectorAll("button")].forEach((b, i) =>
+    b.setAttribute("aria-pressed", pins[i] === pin),
+  );
+  // Recommend a stock club while leaving power and aim under player control.
+  const nearest = shots
+    .filter((s) => s.power === 100)
+    .reduce((a, b) =>
+      Math.abs(a.carry - p.yd) < Math.abs(b.carry - p.yd) ? a : b,
+    );
+  $("club").value = nearest.club;
+  $("power").value = 100;
+  update();
+}
+for (const p of pins) {
+  const b = document.createElement("button");
+  b.style.left = 50 + p.x / 2 + "%";
+  b.style.top = (340 - p.z) / 3.6 + "%";
+  b.style.setProperty("--c", p.color);
+  const label = document.createElement("span");
+  label.textContent = p.yd;
+  b.append(label);
+  b.setAttribute("aria-label", p.yd + " yards");
+  b.onclick = () => select(p);
+  $("chart").append(b);
+}
+for (const club of clubs) $("club").add(new Option(club, club));
+$("club").onchange = $("power").oninput = update;
+$("left").onclick = () => {
+  aim--;
+  update();
+};
+$("right").onclick = () => {
+  aim++;
+  update();
+};
+$("reset").onclick = () => {
+  history = [];
+  update();
+};
+function lock(state) {
+  flying = state;
+  for (const control of document.querySelectorAll("button,input,select"))
+    control.disabled = state;
+  $("hit").textContent = state ? "In flight…" : "Hit shot";
+  $("pin").style.visibility = state ? "hidden" : "visible";
+}
+$("hit").onclick = () => {
+  update();
+  lock(true);
+  const points = shot.points.map((p) => world(p.z, p.y));
+  const curve = new T.CatmullRomCurve3(points, false, "catmullrom");
+  path.geometry.dispose();
+  path.geometry = new T.TubeGeometry(curve, 120, 0.113, 5, false);
+  path.visible = true;
+  line.visible = false;
+  shadow.visible = false;
+  const start = performance.now();
+  function frame(now) {
+    const f = Math.min(1, (now - start) / 2800);
+    path.geometry.setDrawRange(0, 30 * Math.floor(120 * f));
+    const pos = curve.getPoint(f);
+    ball.position.copy(pos);
+    ball.scale.setScalar(1 + 1.8 * Math.sin(Math.PI * f));
+    const cam = world(
+      (range ? -29 : -20) + Math.max(0, f - 0.14) * shot.carry * 0.94,
+      (range ? 9.8 : 5.4) + Math.sin(Math.PI * f) * shot.peak * 0.66 + f * 14,
+    );
+    camera.position.copy(cam);
+    camera.lookAt(pos.clone().lerp(world(shot.carry, 0), 0.24));
+    chart(pos);
+    draw();
+    if (f < 1) return requestAnimationFrame(frame);
+    const mark = range
+      ? rangeLanding(shot.carry, aim)
+      : landing(pin, shot.carry, aim);
+    history.push(mark);
+    chart();
+    setTimeout(() => {
+      lock(false);
+      update();
+      if (!range)
+        $("result").innerHTML =
+          "<b>" +
+          (mark.hit ? "On green" : "Missed") +
+          "</b> " +
+          shot.carry.toFixed(1) +
+          " yd carry &nbsp; " +
+          mark.miss.toFixed(1) +
+          " yd to pin";
+      if (range)
+        $("result").innerHTML =
+          "<b>" +
+          shot.carry.toFixed(1) +
+          " yd carry</b> " +
+          (Math.abs(mark.x) < 0.05
+            ? "Center"
+            : Math.abs(mark.x).toFixed(1) +
+              " yd " +
+              (mark.x < 0 ? "left" : "right"));
+      $("result").hidden = false;
+      $("pin").style.visibility = "hidden";
+    }, 750);
+  }
+  requestAnimationFrame(frame);
+};
+function resize() {
+  const w = $("view").clientWidth,
+    h = $("view").clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  draw();
+}
+function switchMode() {
+  range = $("mode").value === "range";
+  document.body.classList.toggle("range", range);
+  tex.image = range ? $("lanes") : $("field");
+  tex.needsUpdate = true;
+  $("chartImage").src = range ? $("striped").src : targetImage;
+  surround.material.color.set(range ? "#3c7045" : "#488c91");
+  edge.visible = range;
+  targets.visible = !range;
+  history = [];
+  $("metric").textContent = range ? "AVG CARRY" : "ON GREEN";
+  $("legend").innerHTML = range
+    ? "25 yd lines <i></i> Center"
+    : "Tap a target <i></i> Yards";
+  select(pins[4]);
+  if (range) {
+    $("club").value = "7 iron";
+    update();
+  }
+}
+$("mode").onchange = switchMode;
+switchMode();
+resize();
+new ResizeObserver(resize).observe($("view"));
