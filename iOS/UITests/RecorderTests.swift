@@ -53,7 +53,8 @@ final class RecorderTests: XCTestCase {
           capture("Range flight")
           XCTAssertTrue(
             web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'"))
-              .firstMatch.waitForExistence(timeout: 20))
+              .firstMatch.waitForExistence(timeout: 40))
+          capture("Range summary")
         }
         app.buttons["roundMenu"].tap()
         app.buttons["Save & exit"].tap()

@@ -583,6 +583,11 @@ body:not(.flying) #marks { z-index:2; }
     gap: clamp(6px, 1.3vw, 14px);
     grid-template-columns: 1fr 1.05fr 1.22fr 1fr;
   }
+  /* Leave the ball visible just above the controls on the practice tee. */
+  .embedded:not(.automatic) #controls {
+    bottom: calc(env(safe-area-inset-bottom) + 4px);
+    padding-block: 5px;
+  }
   .embedded.automatic #controls {
     width: auto;
     grid-template-columns: 136px;
