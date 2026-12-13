@@ -17,9 +17,10 @@ namespace SwingScope
         Camera eye;
         Transform ball;
         LineRenderer trace;
-        Material lit;
+        Material lit, accent;
         Texture2D chart;
-        Mesh banks;
+        Mesh banks, rangeTrees, drillTrees;
+        Material sky;
         GameObject range, challenge;
         bool practice = true;
         float totalCarry;
@@ -39,35 +40,59 @@ namespace SwingScope
             obj.transform.SetParent(group ? group : transform, false);
             obj.transform.localPosition = center;
             obj.transform.localScale = size;
+            obj.GetComponent<Renderer>().sharedMaterial = Surface(hex);
+            return obj;
+        }
+
+        Material Surface(string hex)
+        {
             if (!colors.TryGetValue(hex, out var material))
             {
-                material = new Material(lit) { color = Tint(hex) };
-                material.SetFloat("_Smoothness", .12f);
+                bool bright = hex == "#ffffff" || hex == "#ff512e" || hex == "#fffeed" ||
+                    hex == "#f7f5da" || model.pins.Any(pin => pin.color == hex);
+                material = new Material(bright ? accent : lit) { color = Tint(hex) };
+                if (!bright) material.SetFloat("_Smoothness", .12f);
                 colors.Add(hex, material);
             }
-            obj.GetComponent<Renderer>().sharedMaterial = material;
-            return obj;
+            return material;
+        }
+
+        Mesh Grove(CoveModel.Tree[] trees)
+        {
+            var grove = new GameObject("Windward cypress");
+            grove.transform.SetParent(group, false);
+            var mesh = new CoveGrove().Build(trees);
+            grove.AddComponent<MeshFilter>().sharedMesh = mesh;
+            grove.AddComponent<MeshRenderer>().sharedMaterials = new[] {
+                Surface("#624832"), Surface("#315c42"), Surface("#467548"), Surface("#799751")
+            };
+            return mesh;
         }
 
         void Awake()
         {
             model = CoveModel.Load();
             lit = Resources.Load<Material>("CoveLit");
-            if (!lit) throw new InvalidOperationException("Use SwingScope > Prepare driving range.");
+            accent = Resources.Load<Material>("CoveAccent");
+            if (!lit || !accent) throw new InvalidOperationException("Use SwingScope > Prepare driving range.");
             Application.targetFrameRate = 60;
             eye = new GameObject("Tee camera").AddComponent<Camera>();
             eye.fieldOfView = 41;
             eye.nearClipPlane = .07f;
             eye.backgroundColor = Tint("#96c8e1");
             eye.clearFlags = CameraClearFlags.Skybox;
+            sky = new Material(Resources.Load<Shader>("CoveSky"));
+            RenderSettings.skybox = sky;
             var sun = new GameObject("Coastal sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = Tint("#fff2d6");
-            sun.intensity = 1.15f;
-            sun.transform.rotation = Quaternion.Euler(38, -32, 0);
-            sun.shadows = LightShadows.Soft;
+            sun.intensity = .95f;
+            sun.transform.rotation = Quaternion.Euler(32, 190, 0);
+            sun.shadows = LightShadows.Hard;
+            sun.shadowStrength = .55f;
             RenderSettings.sun = sun;
-            RenderSettings.ambientLight = Tint("#bdd6e6");
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = Tint("#86949e");
             RenderSettings.fog = true;
             RenderSettings.fogColor = Tint("#ffdfc7");
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -75,7 +100,7 @@ namespace SwingScope
             BuildField();
             ball = Shape(PrimitiveType.Sphere, Vector3.zero, Vector3.one * .32f, "#ffffff").transform;
             trace = gameObject.AddComponent<LineRenderer>();
-            trace.sharedMaterial = colors["#ffffff"];
+            trace.sharedMaterial = Surface("#fffeed");
             trace.widthMultiplier = .19f;
             trace.positionCount = 0;
             SetMode(true);
@@ -130,14 +155,7 @@ namespace SwingScope
         void BuildField()
         {
             range = Ground("Lanes", "#fffefd", "#3c7045");
-            foreach (var tree in model.woods)
-            {
-                var root = new Vector3(tree.x, tree.y, tree.z);
-                Shape(PrimitiveType.Cylinder, root + Vector3.up * (tree.h * .31f),
-                    new Vector3(.8f, tree.h * .31f, .8f), "#564332");
-                Shape(PrimitiveType.Sphere, root + Vector3.up * (tree.h * .72f),
-                    new Vector3(tree.w * 2, tree.h * .64f, tree.w * 2), "#356244");
-            }
+            rangeTrees = Grove(model.woods);
             foreach (var spot in model.spots)
             {
                 var root = new Vector3(spot.x, spot.y, spot.z);
@@ -147,16 +165,7 @@ namespace SwingScope
                     new Vector3(1.66f, 1, .08f), "#ff512e");
             }
             challenge = Ground("Field", "#fffefe", "#428c97");
-            foreach (var t in model.trees)
-            {
-                Shape(PrimitiveType.Cylinder, new Vector3(t.x, t.h * .31f, t.z),
-                    new Vector3(.8f, t.h * .31f, .8f), "#564332");
-                for (int i = -1; i <= 1; i++)
-                    Shape(PrimitiveType.Sphere, new Vector3(t.x + i * t.w * .64f,
-                        t.h * (i == 0 ? .81f : .65f), t.z + i * i * .6f),
-                        new Vector3(t.w * 1.47f, t.h * .44f, t.w * 1.52f),
-                        i == 0 ? "#437340" : "#26573f");
-            }
+            drillTrees = Grove(model.trees);
             foreach (var p in model.pins)
             {
                 Shape(PrimitiveType.Cylinder, p.Center + Vector3.up * 2, new Vector3(.18f, 2, .18f), "#f7f5da");
@@ -211,6 +220,7 @@ namespace SwingScope
             flying = true;
             result = "";
             Vector3 dir = Direction, end = dir * Shot.carry;
+            var startView = eye.transform.position;
             float start = Time.time;
             while (true)
             {
@@ -219,8 +229,8 @@ namespace SwingScope
                 ball.localScale = Vector3.one * Mathf.Lerp(.32f, .7f, Mathf.Sin(Mathf.PI * f));
                 trace.positionCount++;
                 trace.SetPosition(trace.positionCount - 1, ball.position);
-                eye.transform.position = dir * (-15 + Mathf.Max(0, f - .14f) * Shot.carry * .9f)
-                    + Vector3.up * (6 + Mathf.Sin(Mathf.PI * f) * Shot.peak * .66f + f * 14);
+                eye.transform.position = startView + dir * (Mathf.Max(0, f - .14f) * Shot.carry * .94f)
+                    + Vector3.up * (Mathf.Sin(Mathf.PI * f) * Shot.peak * .66f + f * 14);
                 eye.transform.LookAt(Vector3.Lerp(ball.position, end, .24f));
                 if (f >= 1) break;
                 yield return null;
@@ -242,6 +252,9 @@ namespace SwingScope
         void OnDestroy()
         {
             if (banks) Destroy(banks);
+            if (rangeTrees) Destroy(rangeTrees);
+            if (drillTrees) Destroy(drillTrees);
+            if (sky) Destroy(sky);
             foreach (var material in colors.Values) Destroy(material);
         }
     }
