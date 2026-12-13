@@ -91,7 +91,8 @@ namespace SwingScope
 
         // Both layouts use the same indexed ground, shadow and surf channels.
         // The axis spacing is denser at the active hole and around the tee.
-        public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees)
+        public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees,
+                          Vector3 daylightRay)
         {
             int w = xs.Count, h = ys.Count;
             var grid = new Vector3[w * h];
@@ -154,10 +155,12 @@ namespace SwingScope
                             cover[i].y = Mathf.Max(cover[i].y, shade);
                     }
             }
+            // Match the far canopy shadows to the daylight angle used by the near meshes.
+            Vector3 crownOffset = daylightRay * (.83f / -daylightRay.y);
             foreach (var tree in trees)
             {
                 Shade(tree.x, tree.z, tree.w * 1.23f, false);
-                Shade(tree.x + .82f * tree.h, tree.z - .36f * tree.h, tree.w * 1.54f, true);
+                Shade(tree.x + crownOffset.x * tree.h, tree.z + crownOffset.z * tree.h, tree.w * 1.54f, true);
             }
             ground.Clear();
             ground.indexFormat = IndexFormat.UInt32;

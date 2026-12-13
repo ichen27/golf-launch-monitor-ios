@@ -114,17 +114,20 @@
       "name": "Tour lighting",
       "category": "Rendering",
       "source": "Tour/LinksStyle.asset",
-      "description": "Shared sun direction, material settings and references to the Coastal Library.",
-      "use": "Assign the style to the scene controller. Call LinksStyle.Sunlight for daylight or sunset.",
+      "description": "Warm daylight with deeper turf, amber fescue, copper bark and a warm horizon. Sunset has its own lighting.",
+      "use": "Set Daylight Warmth on LinksStyle before entering Play mode. Use 0 for the original palette or 1 for warm daylight. Call style.Sunlight with the scene light and sunset flag.",
       "views": [
-        "pebble/unity/pebble.png",
-        "pebble/unity/sunset.png"
+        "tour/address.png",
+        "pebble/unity/first.png"
       ],
       "related": [
         "Tour/LinksStyle.cs",
         "GolfScenes.cs",
         "Resources/PebbleSky.shader",
-        "Resources/CoastalLight.hlsl"
+        "Resources/CoastalLight.hlsl",
+        "Tour/Links.shader",
+        "CoastalKit/Grove.shader",
+        "CoastalKit/Finish.shader"
       ]
     },
     {

@@ -41,7 +41,7 @@ Shader "SwingScope/TourLinks"
             TEXTURE2D(_Grass);
             SAMPLER(sampler_Grass);
             float4 _Green[5], _Sand[7];
-            float _Overview, _Layout, _Dusk;
+            float _Overview, _Layout, _Dusk, _LinksWarmth;
             float4 _GolfBall, _Tee, _Pin;
             float4 _Shadow;
             struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;float4 cuts:TEXCOORD4;};
@@ -130,6 +130,9 @@ Shader "SwingScope/TourLinks"
                     rough=lerp(float3(.18,.32,.124),float3(.379,.412,.173),longGrass);
                     rough+=float3(.11,.065,.023)*wash;
                 }
+                // Copper seed heads break up dry banks without tinting the shorter playing surfaces.
+                float straw=smoothstep(.78,1.08,rough.r/max(.01,rough.g));
+                rough+=_LinksWarmth*straw*float3(.061,-.028,-.032)*(.59+.78*wash);
                 rough*=.52+1.45*dry.g;
                 float3 fair=float3(.274,.453,.213)+float3(.054,.037,.008)*wash;
                 float mowing=tanh(2.6*sin((p.x-.19*p.y+3*sin(p.y*.05))*.68));
@@ -217,6 +220,9 @@ Shader "SwingScope/TourLinks"
                     normal=normalize(normal+float3(relief.x,0,relief.y));
                     float light=saturate(dot(normal,sun.direction))*shadow;
                     float3 daylight=float3(.46,.54,.64)+light*float3(.98,.85,.60);
+                    // A lower amber key and cool, deep fill keep the mown stripes legible.
+                    float3 afternoon=float3(.405,.475,.505)+light*float3(1.30,.915,.585);
+                    daylight=lerp(daylight,afternoon,_LinksWarmth);
                     float rock=1-smoothstep(-21,-17,i.world.y);
                     if(mapped)
                     {
@@ -229,13 +235,17 @@ Shader "SwingScope/TourLinks"
                     float3 cliff=SAMPLE_TEXTURE2D(_Cliff,sampler_Rough,float2(i.world.x*.28+p.y*.19,i.world.y*.24)).rgb;
                     col=lerp(col,cliff*1.6,rock);
                     if(course) col*=1-.054*smoothstep(2,4,i.cuts.z)*fringe;
+                    float3 turf=lerp(float3(.883,.948,.935),float3(.838,.94,.966),rim);
+                    float3 mineral=lerp(float3(1.07,.97,.86),float3(.978,.967,.965),bed);
+                    col*=lerp(1,lerp(turf,mineral,max(bed,rock)),_LinksWarmth);
                     col*=daylight*(1-.42*i.cover.y);
                     // Roll the brightest sand grains into white.
                     float3 peak=max(col-.84,0);
                     col=min(col,.84)+peak/(1+peak*6.25);
                     // Keep the far targets distinct through the sea air.
                     float3 haze=lerp(float3(.61,.78,.90),float3(.96,.68,.49),_Dusk);
-                    col=lerp(col,haze,1-exp(-dist*.00089));
+                    haze+=_LinksWarmth*float3(.12,-.035,-.184);
+                    col=lerp(col,haze,1-exp(-dist*(.00089-.00019*_LinksWarmth)));
                 }
                 else
                 {

@@ -7,6 +7,8 @@ namespace SwingScope
     public sealed class LinksStyle : ScriptableObject
     {
         public CoastalLibrary library;
+        [Range(0, 1)]
+        public float daylightWarmth = 1;
         public Shader surface, grove, finish;
         public Texture2D grass, cliff, cliffNormal, bark, sandBed, sandNormal, fescue, fescueNormal;
 
@@ -42,14 +44,20 @@ namespace SwingScope
             return ocean;
         }
 
-        public static void Sunlight(Light sun, bool sunset)
+        public Vector3 DaylightRay => new Vector3(.86f, -.87f + .14f * Mathf.Clamp01(daylightWarmth), -.38f);
+
+        public void Sunlight(Light sun, bool sunset)
         {
+            // One active sun for both scenes. Sunset already supplies its own amber light.
+            float warmth = sunset ? 0 : Mathf.Clamp01(daylightWarmth);
+            Shader.SetGlobalFloat("_LinksWarmth", warmth);
             RenderSettings.sun = sun;
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Hard;
-            sun.transform.rotation = Quaternion.LookRotation(sunset ? new Vector3(.42f, -.52f, .91f)
-                                                                    : new Vector3(.86f, -.87f, -.38f));
-            sun.color = sunset ? new Color(1, .81f, .61f) : Color.white;
+            sun.transform.rotation =
+                Quaternion.LookRotation(sunset ? new Vector3(.42f, -.52f, .91f) : DaylightRay);
+            sun.color =
+                sunset ? new Color(1, .81f, .61f) : Color.Lerp(Color.white, new Color(1, .94f, .80f), warmth);
         }
 
         static float Blend(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
