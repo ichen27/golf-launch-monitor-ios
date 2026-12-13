@@ -1,0 +1,5136 @@
+{
+  "split": "regression",
+  "synthetic": true,
+  "teachers": [],
+  "results": {
+    "baseline": {
+      "summary": {
+        "total": 174,
+        "passed": 103,
+        "no_read": 34,
+        "speed_boundary": 9,
+        "speed_percentiles": [
+          0.6736226017315428,
+          5.255340936149488,
+          7.289143835682259,
+          52.5215842362303
+        ],
+        "mae": [
+          2.062259444456309,
+          1.6137401499456303,
+          1.527176729376316
+        ],
+        "long": {
+          "total": 69,
+          "passed": 23,
+          "no_read": 21
+        },
+        "short": {
+          "total": 105,
+          "passed": 80,
+          "no_read": 13
+        },
+        "control": {
+          "total": 11,
+          "linked": 0
+        },
+        "foam": {
+          "total": 55,
+          "linked": 47
+        }
+      },
+      "shots": [
+        {
+          "seed": 6400000,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400001,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.6088140374593394,
+            0.21632698878482914,
+            0.1712853428258594
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400002,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5285246754789696,
+            1.9264189465272281,
+            5.792464521714578
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400003,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            5.054823525077062,
+            9.63047094570208,
+            11.940383603711535
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400004,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6604979903139849,
+            0.45030842914356484,
+            0.15061171968686216
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400005,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400006,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.9774863436442445,
+            0.39291045439168926,
+            0.41933000342988414
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400007,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.14092076367302298,
+            0.10383940846550033,
+            0.0033751329681361852
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400008,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400009,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400010,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.07460120371491996,
+            0.08999669076498673,
+            0.0940614039163572
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400011,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2532809025346836,
+            0.3833117568716702,
+            0.9410657688331501
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400012,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400013,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            5.492357781147831,
+            0.6859870762413429,
+            0.2342427702100558
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400014,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400015,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400016,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            3.7013593611648616,
+            0.05605696231853585,
+            0.1499490362273761
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400017,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400018,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.425164908477285,
+            0.17713538547079466,
+            0.07064557246567982
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400019,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400020,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.21717557402338628,
+            0.21566674513163075,
+            0.12042957089970585
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400021,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            8.904497817721818,
+            2.144150057194665,
+            1.3252085241199345
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400022,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.8182232564357292,
+            0.6854013623622759,
+            1.0311511874238706
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400023,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400024,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5425264250118573,
+            0.5298602995512507,
+            0.02093884760007292
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400025,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            1.275117778272767,
+            7.980079201832957,
+            9.708500165787402
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400026,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400027,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400028,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400029,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8317570126896356,
+            0.2836834737198224,
+            0.29095553358174364
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400030,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.20589638984830572,
+            0.09364928674946427,
+            0.05597918894635079
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400031,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400032,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400033,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.4693206917954456,
+            0.3132257442093618,
+            0.496377401338961
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400034,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0676554385633779,
+            0.16766943907467358,
+            0.28057509358134425
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400035,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6218073245753502,
+            0.6631039066619877,
+            0.7823993497773278
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400036,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.10991180619848961,
+            0.19114981374202955,
+            0.08922329350831948
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400037,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            52.5215842362303,
+            6.253637474003894,
+            1.2811525680745168
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400038,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4538861359285704,
+            0.08971359340777596,
+            0.3637111209712245
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400039,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400040,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.957085722494952,
+            0.5039226636525278,
+            0.2908515146583941
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400041,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8544598460019017,
+            0.012997543300217629,
+            0.05565930800107188
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400042,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400043,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7164829737944238,
+            2.0360461853572787,
+            0.5639607920642291
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400044,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8247840859603883,
+            0.2945110337437775,
+            0.11905019612369472
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400045,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            0.5461996037596908,
+            1.7480137090608432,
+            2.4627439618994242
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400046,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400047,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            9.3566459985636,
+            5.943249709314678,
+            2.4348821985481974
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400048,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400049,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400050,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8100026965325355,
+            0.27303799533783213,
+            0.12588025501514366
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400051,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400052,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.21898498767908592,
+            0.17697800512164008,
+            0.13328677748995155
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400053,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            6.252828432489778,
+            1.2850285982146161,
+            2.7023916917563886
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400054,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400055,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.8638896302471544,
+            5.485095885014035,
+            26.109586387670614
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400056,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.02561315884675963,
+            0.14678239839298968,
+            0.02238959587031175
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400057,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400058,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.15005184774798863,
+            0.3090455106001855,
+            0.1130457527464328
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400059,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.0507465799507543,
+            0.40338842139461306,
+            0.22186616668600134
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400060,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400061,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.04887685450782442,
+            0.05141773532969296,
+            0.23515908902596294
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400062,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3573134646766505,
+            0.23207451396027068,
+            0.03496802048844683
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400063,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400064,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400065,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400066,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7685546137157147,
+            0.008908419690202507,
+            0.7091742908647563
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400067,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3271984313332865,
+            0.3426009789713298,
+            0.12579894889542542
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400068,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.23124056912444502,
+            0.15627064273727598,
+            0.10954048131603589
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400069,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400070,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.5240947844526502,
+            0.5939550095275372,
+            1.8003395666994129
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400071,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400072,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.12691204446407411,
+            0.462422212609674,
+            0.07883081803925673
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400073,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            7.273758573586903,
+            0.8011236383135376,
+            0.26735490082488644
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400074,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400075,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400076,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400077,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.4998587950694855,
+            0.33542902032468636,
+            0.3440432366265487
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400078,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400079,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.15780781629522522,
+            0.21098871285369114,
+            0.05468631187410278
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400080,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400081,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400082,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.08458222348707878,
+            0.3563159920339487,
+            0.43083266796712394
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400083,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            10.398056497398716,
+            46.86721354826643,
+            21.33625362854983
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400084,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.26362131765344543,
+            0.15402927474253048,
+            0.08862920275480368
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400085,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.33075234071090875,
+            0.10040673467241845,
+            0.02161359971642618
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400086,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400087,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400088,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.04524411855991417,
+            0.10310443996089802,
+            0.009145217818366191
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400089,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.9490095165845389,
+            0.3657784018570567,
+            0.24064711890976653
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400090,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400091,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.19847875457895725,
+            0.11851246479519162,
+            0.10571525039747343
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400092,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400093,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400094,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400095,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            6.1916924369310635,
+            0.9461759797524749,
+            0.5803168100763609
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400096,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400097,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400098,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6895584402963237,
+            0.5783069413960931,
+            0.25161135738722495
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400099,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2473055686684802,
+            0.5842979331326426,
+            1.326235555948799
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400100,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0268635470073377,
+            0.048314818611947974,
+            0.021001039376002062
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400101,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.9477492815389752,
+            0.8105045260158192,
+            0.27181456118980174
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400102,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400103,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400104,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.062347638609132616,
+            0.04791562123286042,
+            0.015917039544627087
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400105,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400106,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400107,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400108,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6743640997052012,
+            0.3192883511899538,
+            0.11880005096317392
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400109,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.009303030478776009,
+            0.16070661598165792,
+            0.04825476533934925
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400110,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.06042424503880284,
+            0.13882749865432054,
+            0.039327517545892476
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400111,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400112,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            0.8657908551108591,
+            5.9272601134458185,
+            6.3898443059149335
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400113,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400114,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6728811037578843,
+            0.47598679650752374,
+            0.07900258397802418
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400115,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7841265600424165,
+            0.3977225455552027,
+            0.446828934806665
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400116,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.9940479848383887,
+            0.23111063590079794,
+            0.4029101909510242
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400117,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400118,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400119,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400120,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.19286852252686515,
+            0.3281927436775618,
+            0.31015942680563746
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400121,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400122,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400123,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            17.263564228171006,
+            4.26555507316111,
+            8.390032755530987
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400124,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.10831970527550538,
+            0.10086867854969217,
+            0.13413366497461165
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400125,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.097958293035248,
+            1.0444472876471025,
+            0.3025335428964062
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400126,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3494762244787246,
+            1.439870817114219,
+            0.9053441093363942
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400127,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400128,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4180767087194397,
+            0.3406912746912454,
+            0.28826364992471687
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400129,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400130,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4333125335533907,
+            0.2493904313350903,
+            0.008999632083794395
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400131,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7671368670709668,
+            0.3033070413905854,
+            0.653419753661999
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400132,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.1794641192886104,
+            0.06030557451781249,
+            0.05989673247702809
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400133,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.20424354469879802,
+            0.15156023592721368,
+            0.11005368500120102
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400134,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400135,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0150127059728504,
+            0.46736884423942726,
+            0.9048048411261937
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400136,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400137,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400138,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2433383820304229,
+            0.36517339947938865,
+            0.38034521172672253
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400139,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.06803338814067672,
+            0.01639455086173669,
+            0.09344041652194335
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400140,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5228592185133252,
+            0.5121843913394031,
+            0.4212176241469914
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400141,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400142,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.2134116094969016,
+            0.28439116618757154,
+            0.13563114224823103
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400143,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.9788957763610284,
+            0.9267418291930696,
+            0.5072209773049388
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400144,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400145,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5570267433956317,
+            0.003776424954773372,
+            0.4863388118912537
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400146,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400147,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.294099312079936,
+            0.5740853629183991,
+            0.21001641062564147
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400148,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            7.58146381549412,
+            29.789777437934394,
+            7.059921084273173
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400149,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6694905812415044,
+            0.01513818552590207,
+            0.02253597402616625
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400150,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3306112903850078,
+            0.3000117736345693,
+            0.13845772341267615
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400151,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400152,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.27003307119539954,
+            0.5997809195251094,
+            0.38860776910199535
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400153,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            4.964689274455553,
+            2.6188691023385604,
+            6.310126913803017
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400154,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400155,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400156,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400157,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400158,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400159,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400160,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.050107402030392,
+            0.6998747611615315,
+            0.5860692122417603
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400161,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.13265946314881916,
+            0.30220705454502905,
+            0.025670118397883357
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400162,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2435542442887737,
+            0.08792724415122422,
+            0.121505666889135
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400163,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.706962931502435,
+            1.6697323505668678,
+            0.6261005746974404
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400164,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.0539197075156892,
+            0.052488881220043915,
+            0.08545074193815161
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400165,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400166,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.011403832331545516,
+            0.1949352967616278,
+            0.0039770240277565705
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400167,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3603271837299751,
+            0.483093206932697,
+            1.0254822911688732
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400168,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400169,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.013168217166231955,
+            0.10746989667651974,
+            0.18110631954614398
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400170,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400171,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400172,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400173,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.03918740556157729,
+            0.17687633528457525,
+            0.17810119317841933
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400174,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            4.6215721610624865,
+            21.009341923894006,
+            8.888245174147084
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400175,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400176,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.3649169857229353,
+            3.1595412042752287,
+            15.88015807039164
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400177,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400178,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400179,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400180,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.10445110148249626,
+            0.18170638571040776,
+            0.08030244408689402
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400181,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400182,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400183,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            6.174771470215973,
+            1.3853581351769328,
+            0.4804508052915306
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400184,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.054954423164915056,
+            0.09927413104076521,
+            0.03811670138871115
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400185,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.094948000087868,
+            0.665166777336708,
+            0.07934615266905087
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400186,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.850593234870729,
+            0.13151324067391457,
+            0.12747616674622142
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400187,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5694584136747665,
+            1.0339047638088772,
+            0.466819627119305
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400188,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8376242139828918,
+            0.2837726832370855,
+            0.1205173066041001
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400189,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            5.663701347801641,
+            1.7197937736487994,
+            2.8681737879942837
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400190,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.11845489088398153,
+            0.7763283731487363,
+            0.30548176574987196
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400191,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.03366679220290081,
+            0.7108512807961631,
+            0.09158829563995763
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400192,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6839173100772484,
+            0.5032209220007431,
+            0.9577266617100682
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400193,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400194,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400195,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.1793799192865535,
+            2.5336429718516555,
+            2.476355864576983
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400196,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6832471729708125,
+            2.312762361605813,
+            2.728140884734264
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400197,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400198,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2655149850477443,
+            0.11977812175900482,
+            0.049666524060342
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400199,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.02227754735613985,
+            0.1169412805307779,
+            0.016735430179466437
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400200,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.05879941714873027,
+            0.07974375926670518,
+            0.26618454885207754
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400201,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            3.5664602555322347,
+            0.828577659565755,
+            0.9408832309835748
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400202,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400203,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400204,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            2.996649869954508,
+            6.867317204769435,
+            6.439034087163524
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400205,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.626475071467709,
+            0.6684521813520288,
+            1.2162445941172777
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400206,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0250535365060998,
+            4.068446186560372,
+            1.00658364945172
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400207,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400208,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400209,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400210,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.21572594050972782,
+            0.28622587828309065,
+            0.2187672063744932
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400211,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400212,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.01785249614940909,
+            0.12869272504733686,
+            0.007435371758117704
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400213,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            5.22900573114967,
+            1.0109372313832452,
+            0.41896875138095346
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400214,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8815575484844089,
+            0.26699769518010896,
+            0.36027370058726377
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400215,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400216,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.19824369307367817,
+            0.24019005928678183,
+            0.10375261000255342
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400217,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400218,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6676209203473142,
+            1.2794497543327097,
+            0.8936999701068435
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400219,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7044501630332896,
+            0.41820769383194545,
+            0.12687294772623758
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400220,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400221,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.9525207750625597,
+            2.025628802422119,
+            1.2199305111291583
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400222,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.018016090753974368,
+            0.11377205442761351,
+            0.034248428136341325
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400223,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400224,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.06657478376360615,
+            0.16206106551728539,
+            0.04515731178388016
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400225,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400226,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3384860208223799,
+            0.3983993273042912,
+            0.3271662848095005
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400227,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400228,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.11786859887860146,
+            0.1534142547842805,
+            0.1164519681261269
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400229,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.7382492522757786,
+            1.267144398960209,
+            0.3897116449070479
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400230,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400231,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            11.483769406514522,
+            2.677865786218595,
+            23.202822600051853
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400232,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.06475018469059535,
+            0.11680667652697707,
+            0.10425587532988922
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400233,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.1372254944921707,
+            0.6163330816955188,
+            0.5368325568321084
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400234,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400235,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2576670465068034,
+            0.5703092209262657,
+            1.1939135033819452
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400236,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.039692850464419394,
+            0.21842167727931638,
+            0.04525605135600763
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400237,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            7.25869835127903,
+            1.9160194946738258,
+            0.7258196663382339
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400238,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400239,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        }
+      ]
+    },
+    "D": {
+      "summary": {
+        "total": 174,
+        "passed": 116,
+        "no_read": 34,
+        "speed_boundary": 9,
+        "speed_percentiles": [
+          0.5663586716886186,
+          2.9275398741422096,
+          4.992286663077949,
+          16.82929552572307
+        ],
+        "mae": [
+          1.3032188152606856,
+          1.3478930033209662,
+          1.239171770063942
+        ],
+        "long": {
+          "total": 69,
+          "passed": 34,
+          "no_read": 21
+        },
+        "short": {
+          "total": 105,
+          "passed": 82,
+          "no_read": 13
+        },
+        "control": {
+          "total": 11,
+          "linked": 0
+        },
+        "foam": {
+          "total": 55,
+          "linked": 47
+        },
+        "gained": 15,
+        "lost": 2,
+        "paired_delta_95pct": [
+          0.028735632183908046,
+          0.1206896551724138
+        ]
+      },
+      "shots": [
+        {
+          "seed": 6400000,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400001,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5716702047117224,
+            0.14036477395398173,
+            0.052141633732578185
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400002,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5293295134564318,
+            1.9181264388768824,
+            5.7924645217145745
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400003,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4182070450264206,
+            0.6432015693596611,
+            0.4893488095331975
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400004,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6882406700457295,
+            0.45793912581749296,
+            0.12273381177817022
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400005,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400006,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.38781277010483,
+            0.295908282411645,
+            0.2927030724396227
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400007,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.07143403365205359,
+            0.14059759564794483,
+            0.08886913370713145
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400008,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400009,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400010,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.13479295787614376,
+            0.08526929523571347,
+            0.12047179173357314
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400011,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.11012709890102101,
+            0.1741944461112901,
+            0.2795435766951826
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400012,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400013,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            3.6733147089508407,
+            0.585307551801904,
+            0.15343091137100373
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400014,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400015,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400016,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7177499425372105,
+            0.09148813526496191,
+            0.02171170645148557
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400017,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400018,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5917930992818583,
+            0.1911022584844293,
+            0.08572803015396135
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400019,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400020,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.13514548246054403,
+            0.20574233296217148,
+            0.10497624177038567
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400021,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            5.516637046902474,
+            1.419434846026185,
+            0.8354189330191688
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400022,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.9999806368830377,
+            0.48613130484094746,
+            0.7206759324481595
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400023,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400024,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.437559157476322,
+            1.2415498114109695,
+            0.01155565872478359
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400025,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            1.2751177782723495,
+            7.714084164993089,
+            9.546220511398797
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400026,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400027,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400028,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400029,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0553380906445682,
+            0.31515467003184483,
+            0.28643452260738056
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400030,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.023499165845507264,
+            0.06363138949218516,
+            0.034939346494241796
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400031,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400032,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400033,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5048653995176124,
+            0.23155631073960947,
+            0.30198104849168317
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400034,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8634684398862618,
+            0.15471079499534746,
+            0.2260582027356559
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400035,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8131840722805066,
+            0.9491847930967907,
+            1.2809913530724941
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400036,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.0651346729281741,
+            0.17425049032002704,
+            0.04089904217080065
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400037,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            16.82929552572307,
+            1.6421281304708675,
+            0.2821564851230054
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400038,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.18146616978208385,
+            0.07427952236496438,
+            0.196140693003386
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400039,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400040,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.311576636273088,
+            0.4089078194056164,
+            0.19569083354917183
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400041,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5695770880205089,
+            0.026978949678097663,
+            0.15398950894662888
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400042,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400043,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5602835589198776,
+            1.4855178791109793,
+            0.3739590048034618
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400044,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.22629546150693614,
+            0.186432911334105,
+            0.026487462116518756
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400045,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            0.5461996037596997,
+            1.2682306490427906,
+            2.3894573182442675
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400046,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400047,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.8835392553722414,
+            1.984397650612479,
+            0.6981224141750975
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400048,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400049,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400050,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.71830088348473,
+            0.23413259218777505,
+            0.10639987257078509
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400051,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400052,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.08954604362105556,
+            0.0007560969468158873,
+            0.0475859712335982
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400053,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0942470710684802,
+            0.12003111456013471,
+            0.47972731643578026
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400054,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400055,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.876058530789795,
+            5.478509062315572,
+            26.109586387670614
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400056,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.08249254953244645,
+            0.143988672115281,
+            0.047449858051439975
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400057,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400058,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2977426464191595,
+            0.4920217979198611,
+            0.14512225420392255
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400059,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5264520368508414,
+            0.3816218312888111,
+            0.16295639214931423
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400060,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400061,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.08098680592838292,
+            0.06675214626103809,
+            0.20718460940397332
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400062,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6731451655392249,
+            0.30137901474883577,
+            0.025702365611622313
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400063,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400064,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400065,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400066,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.8942992467973596,
+            0.03274819064460743,
+            0.8432389987596034
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400067,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5753274200779899,
+            0.4948813447256768,
+            0.1591146580362066
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400068,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.24091021982121674,
+            0.1988338838777164,
+            0.11653905585955471
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400069,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400070,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.1977983230448146,
+            0.4874099342899205,
+            1.5512002747658267
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400071,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400072,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.0977882209939871,
+            0.3342761324611274,
+            0.07659828453205009
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400073,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            8.434161576236477,
+            0.9054095823761106,
+            0.3193603729631228
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400074,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400075,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400076,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400077,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6676831805010153,
+            0.26083788304270517,
+            0.1977121478682946
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400078,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400079,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.035219549178378884,
+            0.10938431331772591,
+            0.07372270785486901
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400080,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400081,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400082,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.015689438251378363,
+            0.021391608442463905,
+            0.0845662504664233
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400083,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            10.398056497398716,
+            46.802606250580176,
+            21.33625362854983
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400084,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.13800419083557358,
+            0.13333232316100485,
+            0.051027219767762144
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400085,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3921169113413612,
+            0.11078737920557913,
+            0.029991730220506163
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400086,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400087,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400088,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.29995302344664054,
+            0.4776756869890306,
+            0.01438751277295136
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400089,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.995264706952824,
+            0.3797123754260383,
+            0.25373093764325105
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400090,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400091,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.29494260384446847,
+            0.16090794796483898,
+            0.14971379955053266
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400092,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400093,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400094,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400095,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.9959735848950686,
+            0.4055161562299645,
+            0.10309302275917531
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400096,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400097,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400098,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4713037325568479,
+            0.49027654343297655,
+            0.20001349783530786
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400099,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.27315897262999655,
+            0.6080986240445689,
+            1.388722714539282
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400100,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.11711651313692073,
+            0.13703750037907136,
+            0.04542155703871753
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400101,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.2971650344457686,
+            0.6208006765644072,
+            0.18205324859216732
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400102,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400103,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400104,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.0965505823137889,
+            0.5834011909650236,
+            0.39532887332573985
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400105,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400106,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400107,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400108,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6724481188865354,
+            0.3427846506128702,
+            0.10110777661375603
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400109,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.13351264165562782,
+            0.18677748832635643,
+            0.11044891774096932
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400110,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.1199126925674392,
+            0.10779413611360056,
+            0.05331798144357203
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400111,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400112,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            0.865790855110733,
+            5.832778385867783,
+            6.409245004217391
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400113,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400114,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.3296129247107231,
+            0.7219920799202999,
+            0.006061102468242652
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400115,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.07153085792848657,
+            0.01718472717122843,
+            0.0719755634900621
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400116,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.9594580084763322,
+            0.21178888397362883,
+            0.38891529815801995
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400117,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400118,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400119,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400120,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.14625267728553126,
+            0.29736998053442676,
+            0.273591730710733
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400121,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400122,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400123,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            13.237327313900408,
+            3.1709283770144197,
+            5.81381378748233
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400124,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.03789763034448157,
+            0.0612099561127355,
+            0.038856426772570174
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400125,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.5914022131905767,
+            0.8585160550710569,
+            0.2253541842112179
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400126,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.20030948959740869,
+            0.7274279653047699,
+            0.6325487485349567
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400127,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400128,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.48169530642948644,
+            0.3569922772649221,
+            0.3047561021550196
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400129,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400130,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5610471386655149,
+            0.3008257435752206,
+            0.022610524435298984
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400131,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.690970578698753,
+            0.24074444900083058,
+            0.6023897985118358
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400132,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.11536043566569987,
+            0.17231188947449283,
+            0.020365466143258626
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400133,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.33676071956828935,
+            0.1712486289420596,
+            0.1752069083290615
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400134,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400135,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.9262065153466637,
+            0.25661230308822525,
+            1.0678982100780963
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400136,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400137,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400138,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6309636658864264,
+            0.9459258977051235,
+            1.5018269150506791
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400139,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.23861058017047299,
+            0.12386520009897417,
+            0.12078284609976286
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400140,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.4570962380611192,
+            0.45850602745835545,
+            0.389586089009585
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400141,
+          "long": true,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400142,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.044233251913738,
+            0.15920802161514125,
+            0.07766115891813019
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400143,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.3076898473891134,
+            0.7833774726710772,
+            0.34758527168757736
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400144,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400145,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.61975186922853,
+            0.04321398217880068,
+            0.6022700976719557
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400146,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400147,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6601726107810748,
+            0.16869000509365706,
+            0.08760399996579338
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400148,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            7.581463815494148,
+            29.73092385037854,
+            7.124075308805932
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400149,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.8831969663033732,
+            0.3339046343446528,
+            0.20418956281761158
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400150,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7760026904401798,
+            0.33316665455815375,
+            0.19871056414009425
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400151,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400152,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.08351994511144412,
+            0.23501665461163412,
+            0.05925364206410588
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400153,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            4.9646892744556155,
+            2.6188691023385635,
+            6.802469815987303
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400154,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400155,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400156,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400157,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400158,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400159,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400160,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.1531969799889765,
+            0.31530918991064283,
+            0.2811361740397924
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400161,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3104309143720556,
+            0.5587018849100502,
+            0.06455121271435083
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400162,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3916891838656511,
+            0.01532462487009667,
+            0.27228176306525853
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400163,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.09263701682828795,
+            0.21408427422276333,
+            0.11499485793249953
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400164,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2554640906146801,
+            0.14439753454955984,
+            0.37274928584317735
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400165,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400166,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.032411154619701676,
+            0.17672561573294132,
+            0.00047924002253108
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400167,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7349979524358652,
+            1.0954948916341398,
+            2.2636787801469316
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400168,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400169,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.18018258265595932,
+            0.38755394737975024,
+            0.23623929333041627
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400170,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400171,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400172,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400173,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.04488241261155679,
+            0.20414986322064976,
+            0.15747957764185694
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400174,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            4.6215721610624865,
+            20.697946430125405,
+            8.854731036655341
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400175,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400176,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6476127673527934,
+            1.6455712079874232,
+            6.415924179681261
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400177,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400178,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400179,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400180,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.28091242934117133,
+            0.20159458351276882,
+            0.11230935447581203
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400181,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400182,
+          "long": false,
+          "kind": "control",
+          "linked": false
+        },
+        {
+          "seed": 6400183,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.380997997315319,
+            1.0353154161445026,
+            0.3455593539480847
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400184,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.039576696705566405,
+            0.08759170961728024,
+            0.04076794235368908
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400185,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6591608291744535,
+            0.49070267286843716,
+            0.04864505044479994
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400186,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.3922632338776566,
+            0.15466238758175876,
+            0.07430095354960176
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400187,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5770905770615116,
+            0.572595699711762,
+            0.19762052443968336
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400188,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7765587181179541,
+            0.24962135056767387,
+            0.10863205008021182
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400189,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            4.662550553649282,
+            0.762809301743669,
+            1.5071879297797852
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400190,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.12737638883425006,
+            0.9506200431434451,
+            0.4034330445623892
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400191,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.06939514202899133,
+            0.7108512807961631,
+            0.027401810288422368
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400192,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.16974852038944022,
+            0.008575972660054276,
+            0.24825232805859
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400193,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400194,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400195,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.7660545511943866,
+            0.5431779103245944,
+            0.4320279831963427
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400196,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2330620847182594,
+            0.6984676691794363,
+            0.7289671980876435
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400197,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400198,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2533153925736684,
+            0.09736949682982488,
+            0.04534750473830229
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400199,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.01012799460719549,
+            0.14896956527537597,
+            0.07713511937962225
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400200,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.04097716919114802,
+            0.024252363143860478,
+            0.12702633237613092
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400201,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.6580180673265232,
+            0.2366958281925564,
+            0.2175557461252815
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400202,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400203,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400204,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            2.996649869954428,
+            6.601070018119497,
+            6.8184579282509965
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400205,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.9395401033021216,
+            0.49577771856918496,
+            0.7257955192268177
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400206,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.240175933150665,
+            4.921477129125094,
+            1.0070858044547508
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400207,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400208,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400209,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400210,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.12530150985267596,
+            0.26775033237848334,
+            0.14852530218636772
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400211,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400212,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.008514123406463625,
+            0.09096288024558419,
+            0.056036493791841835
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400213,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.7234407347728222,
+            0.5622871462474883,
+            0.16131810941899083
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400214,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.9330148180318076,
+            0.2504210692668636,
+            0.3885019456536067
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400215,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400216,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.5248204962918592,
+            0.9767447271156016,
+            0.9249264185124018
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400217,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400218,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.07530084314479879,
+            0.2367622425203244,
+            0.08747775420255063
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400219,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.2631424098319215,
+            0.22351194413604425,
+            0.08577492639399953
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400220,
+          "long": false,
+          "kind": "foam",
+          "linked": false
+        },
+        {
+          "seed": 6400221,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.2612784651818316,
+            0.6688564466411435,
+            0.5988691716383343
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400222,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.15163939561747952,
+            0.13420137394689569,
+            0.06350283617612895
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400223,
+          "long": false,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400224,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.015122623980403205,
+            0.057724503549174244,
+            0.06751229944258341
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400225,
+          "long": true,
+          "kind": "regulation",
+          "linked": false,
+          "speed_boundary": false,
+          "error": null,
+          "passed": false
+        },
+        {
+          "seed": 6400226,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.37642866469051484,
+            0.3039006144291616,
+            0.6796067191207698
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400227,
+          "long": true,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400228,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.09021022595007366,
+            0.06032007955973029,
+            0.01588108186853976
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400229,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            2.2467644827489295,
+            1.0743002715054928,
+            0.333261534748579
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400230,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400231,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": true,
+          "error": [
+            11.48376940651985,
+            2.677865786198786,
+            22.825466705445276
+          ],
+          "passed": false
+        },
+        {
+          "seed": 6400232,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.019773722840646712,
+            0.1821941544273109,
+            0.022704635540450102
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400233,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.16128094091524758,
+            0.06139726964422465,
+            0.06115671140962631
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400234,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400235,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.09948250536899295,
+            0.19510713680573843,
+            0.5141458656826936
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400236,
+          "long": false,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            0.15777276650177896,
+            0.40231731409938476,
+            0.0836235299813155
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400237,
+          "long": true,
+          "kind": "regulation",
+          "linked": true,
+          "speed_boundary": false,
+          "error": [
+            1.2099691097282346,
+            0.13066035978614998,
+            0.09471505189473728
+          ],
+          "passed": true
+        },
+        {
+          "seed": 6400238,
+          "long": false,
+          "kind": "foam",
+          "linked": true
+        },
+        {
+          "seed": 6400239,
+          "long": true,
+          "kind": "foam",
+          "linked": false
+        }
+      ]
+    }
+  },
+  "experimental_impact_lookback": 10
+}
