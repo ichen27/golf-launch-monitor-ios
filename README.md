@@ -14,6 +14,8 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 ![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
 
+**[Browse the golf asset library](examples/kit/README.md)** · Search reusable scenery, materials and camera systems. Download the offline gallery, Unity package or editable project.
+
 **[Try Tour Range for Mac](docs/TOUR-RANGE.md)** · Five coastal targets, simulated shots and a continuous 3D follow camera. Press Tab to scout the range.
 
 **[Camera calibration, flight experiments and field validation](docs/FIELD-STUDY.md)**

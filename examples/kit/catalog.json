@@ -1,0 +1,296 @@
+{
+  "prefabs": [
+    {
+      "name": "Putting Green",
+      "category": "Ground",
+      "description": "Bentgrass · Fine cut with a tight grain.",
+      "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Fairway",
+      "category": "Ground",
+      "description": "Ryegrass · Mid-length blades with a directional lay.",
+      "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Rough",
+      "category": "Ground",
+      "description": "Tall fescue · Mixed straw and green blades.",
+      "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Raked Sand",
+      "category": "Ground",
+      "description": "Shell sand · Fine grains and curved rake marks.",
+      "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Pot Bunker",
+      "category": "Bunkers",
+      "description": "Deep bowl with a raised grass lip. Cut an opening in terrain before placing.",
+      "use": "Fit the turf collar to the surrounding grade. Add collision and lie rules separately.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Crescent Bunker",
+      "category": "Bunkers",
+      "description": "A sweeping sand face with a separate turf collar. Cut an opening in terrain before placing.",
+      "use": "Fit the turf collar to the surrounding grade. Add collision and lie rules separately.",
+      "builder": "Surfaces"
+    },
+    {
+      "name": "Shore Pine",
+      "category": "Trees",
+      "description": "Open whorls of needles on a tapered, curved trunk.",
+      "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+      "builder": "Trees",
+      "baseline": true
+    },
+    {
+      "name": "Wind Cypress",
+      "category": "Trees",
+      "description": "A leaning trunk with staggered forks and flattened fans of foliage.",
+      "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+      "builder": "Trees",
+      "baseline": true
+    },
+    {
+      "name": "Weeping Willow",
+      "category": "Trees",
+      "description": "Hanging branchlets with long leaves and a light, open crown.",
+      "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+      "builder": "Trees",
+      "baseline": true
+    },
+    {
+      "name": "Golden Fescue",
+      "category": "Plants",
+      "description": "Arching blades and oat-colored seed heads.",
+      "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+      "builder": "Plants"
+    },
+    {
+      "name": "Blue Lupine",
+      "category": "Plants",
+      "description": "Blue and lavender flower spikes.",
+      "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+      "builder": "Plants"
+    },
+    {
+      "name": "Dune Broom",
+      "category": "Plants",
+      "description": "Low golden flowers for the edge of the rough.",
+      "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+      "builder": "Plants"
+    },
+    {
+      "name": "Pacific Sky",
+      "category": "Environment",
+      "description": "Panoramic dome · Set the camera far clip above 1,500 units.",
+      "use": "Parent to the camera at local zero. Set the far clip above 1,500 units.",
+      "builder": "KitBuilder"
+    },
+    {
+      "name": "Open Water",
+      "category": "Environment",
+      "description": "Animated swell, ripples and highlights. The coastal range adds surf.",
+      "use": "Place at sea level. Use LinksStyle.Sea for the course-specific surf settings.",
+      "builder": "KitBuilder"
+    },
+    {
+      "name": "Pearl Ball",
+      "category": "Equipment",
+      "description": "362 modeled dimples · 42.67 mm at native scale. The game enlarges it for visibility.",
+      "use": "Set the centre 0.02333 yards above level turf. Scale the parent by 0.9144 in metre scenes.",
+      "builder": "Ball"
+    }
+  ],
+  "components": [
+    {
+      "name": "Tour lighting",
+      "category": "Rendering",
+      "source": "Tour/LinksStyle.asset",
+      "description": "Shared sun direction, material settings and references to the Coastal Library.",
+      "use": "Assign the style to the scene controller. Call LinksStyle.Sunlight for daylight or sunset.",
+      "views": [
+        "pebble/unity/pebble.png",
+        "pebble/unity/sunset.png"
+      ],
+      "related": [
+        "Tour/LinksStyle.cs",
+        "GolfScenes.cs",
+        "Resources/PebbleSky.shader",
+        "Resources/CoastalLight.hlsl"
+      ]
+    },
+    {
+      "name": "Turf and sand shading",
+      "category": "Rendering",
+      "source": "Tour/Links.shader",
+      "description": "Mowing grain, green collars, raked sand, ground relief and cast shadows.",
+      "use": "Create a material through LinksStyle.Land. For a mapped layout, supply edge distances in UV channel 3.",
+      "views": [
+        "range/unity/range-green.png",
+        "pebble/unity/seventh-green.png"
+      ],
+      "related": [
+        "Tour/LinksStyle.cs",
+        "Tour/Grass.png",
+        "Tour/Fescue.jpg",
+        "Tour/FescueNormal.jpg",
+        "Tour/SandBed.jpg",
+        "Tour/SandNormal.jpg"
+      ]
+    },
+    {
+      "name": "Terrain contours",
+      "category": "Landscapes",
+      "source": "Tour/LinksTerrain.cs",
+      "description": "Distance fields shape practice terrain and preserve the Pebble elevation grid.",
+      "use": "Run npm run unity from course to bake the outlines. Use the corresponding layout and terrain data when building the mesh.",
+      "views": [
+        "range/unity/flight.png",
+        "pebble/unity/first.png"
+      ],
+      "related": [
+        "Resources/LinksRange.bytes",
+        "Resources/LinksPins.bytes",
+        "Resources/LinksCourse.bytes",
+        "CoveModel.cs",
+        "PebbleCourse.cs",
+        "PebbleWorld.cs"
+      ]
+    },
+    {
+      "name": "Sculpted bunkers",
+      "category": "Landscapes",
+      "source": "Tour/LinksStyle.cs",
+      "description": "Continuous sand faces shaped into the ground. Mapped relief is visual and leaves scoring intact.",
+      "use": "Use LinksStyle.Bunker to shape the floor and raised lip. Keep the shader boundary aligned with the same contour.",
+      "views": [
+        "pebble/unity/seventh-green.png",
+        "tour/green.png"
+      ],
+      "related": [
+        "Tour/TourGround.cs",
+        "Tour/LinksTerrain.cs",
+        "Tour/Links.shader"
+      ]
+    },
+    {
+      "name": "Rock shelves",
+      "category": "Landscapes",
+      "source": "Tour/LinksPlanting.cs",
+      "description": "Fractured stone along the waterline and steep banks.",
+      "use": "Call Outcrop with a centre and radii. Batch the stones with the rock material and cliff normal map.",
+      "views": [
+        "pebble/unity/coast-flight.png",
+        "range/unity/tour.png"
+      ],
+      "related": [
+        "Tour/Cliff.jpg",
+        "Tour/CliffNormal.jpg",
+        "CoastalKit/Batch.cs",
+        "GolfTurf.cs"
+      ]
+    },
+    {
+      "name": "Tee grass and scrub",
+      "category": "Landscapes",
+      "source": "GolfTurf.cs",
+      "description": "Seeded fine blades, wild fescue, flowers and low brush around tees and bunker rims.",
+      "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. Leave a clear strip through the centre.",
+      "views": [
+        "range/unity/tee.png",
+        "pebble/unity/eighth.png"
+      ],
+      "related": [
+        "Tour/LinksPlanting.cs",
+        "CoastalKit/Batch.cs",
+        "CoastalKit/Grove.shader"
+      ]
+    },
+    {
+      "name": "Woodland groups",
+      "category": "Landscapes",
+      "source": "CoveGrove.cs",
+      "description": "Individual trees near play and lighter distant crowns with wind and shadow detail.",
+      "use": "Supply tree anchors and a LinksTerrain. Prioritize detail near the line of play and use grouped meshes at distance.",
+      "views": [
+        "range/unity/pin.png",
+        "pebble/unity/first.png"
+      ],
+      "related": [
+        "CoastalKit/Batch.cs",
+        "CoastalKit/Grove.shader",
+        "Tour/TourPlanting.cs"
+      ]
+    },
+    {
+      "name": "Shoreline surf",
+      "category": "Rendering",
+      "source": "CoastalKit/Finish.shader",
+      "description": "Wind ripples, glints and foam along irregular coasts.",
+      "use": "Use LinksStyle.Sea with the mapped water mesh. The first UV coordinate supplies distance to shore.",
+      "views": [
+        "pebble/unity/seventh-green.png",
+        "pebble/unity/sunset.png"
+      ],
+      "related": [
+        "Tour/LinksStyle.cs",
+        "Tour/LinksTerrain.cs"
+      ]
+    },
+    {
+      "name": "Flag cloth",
+      "category": "Equipment",
+      "source": "GolfTurf.cs",
+      "description": "Curved mesh with animated folds for pins and range targets.",
+      "use": "Create the mesh with FlagCloth.Create. Apply the finish shader in flag mode and attach the cloth to a pole.",
+      "views": [
+        "range/unity/pin-green.png",
+        "pebble/unity/green.png"
+      ],
+      "related": [
+        "CoastalKit/Finish.shader",
+        "CoveRange.cs",
+        "Tour/TourWorld.cs"
+      ]
+    },
+    {
+      "name": "Green camera",
+      "category": "Cameras",
+      "source": "GreenView.cs",
+      "description": "Full-width inspection with a return to the previous lie and aim.",
+      "use": "Use ToggleGreen from CoveRange between shots. FrameGreen follows the approach line. Restore the saved camera when finished.",
+      "views": [
+        "range/unity/pin-green.png",
+        "range/unity/range-green.png"
+      ],
+      "related": [
+        "CoveControls.cs",
+        "GolfTurf.cs"
+      ]
+    },
+    {
+      "name": "Follow camera",
+      "category": "Cameras",
+      "source": "Tour/TourWorld.cs",
+      "description": "Continuous tee, flight and landing views for Tour Range.",
+      "use": "Use TourRange.DrawShot with the shot path and impact sample. The mapped player adapts its own WatchShot to the lie.",
+      "views": [
+        "tour/follow.png",
+        "tour/landing.png"
+      ],
+      "related": [
+        "Tour/TourRange.cs",
+        "GolfFlight.cs",
+        "PebblePlay.cs"
+      ]
+    }
+  ]
+}

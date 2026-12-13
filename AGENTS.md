@@ -5,3 +5,7 @@ Use Python 3.13 and the virtual environment commands in README.md. Flight integr
 Run bash ci/run.sh before opening or updating a PR. Use topic branches, review the diff and wait for current checks and required reviews before any authorized merge. Never commit private data, calibrated models or credentials.
 
 Do not infer player identity from sessions, selected club or handedness. Report synthetic tests separately from device validation. Include no-reads in coverage and keep source measurements separate from normalized outputs.
+
+## Reusable golf graphics
+
+Search the [Coastal Kit inventory](examples/kit/README.md) before building scenery or rendering components. Keep reusable assets in the shared Unity project with their sources, metadata and notices. Register new prefabs and reusable systems in `examples/kit/catalog.json` in the same change. Include two representative views and explain setup and limits. Refresh affected previews and run `python3 examples/kit/pack.py --update` followed by `python3 examples/kit/pack.py --check`. Commit the refreshed index with the source. Validate changes to the portable kit in an empty Unity project before distributing the package.

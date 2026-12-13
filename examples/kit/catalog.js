@@ -1,0 +1,585 @@
+// Refresh with python3 examples/kit/pack.py --update
+const pieces = [
+  {
+    "name": "Putting Green",
+    "category": "Ground",
+    "description": "Bentgrass · Fine cut with a tight grain.",
+    "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Putting Green.prefab",
+    "views": [
+      "kit/views/Putting Green-0.jpg",
+      "kit/views/Putting Green-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Putting green.mat",
+      "CoastalKit/Generated/Textures/Bentgrass.png"
+    ],
+    "revision": "2c73fe2026bb",
+    "guid": "bc8b57dd3d00c448b9371328521ab298"
+  },
+  {
+    "name": "Fairway",
+    "category": "Ground",
+    "description": "Ryegrass · Mid-length blades with a directional lay.",
+    "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Fairway.prefab",
+    "views": [
+      "kit/views/Fairway-0.jpg",
+      "kit/views/Fairway-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Fairway.mat",
+      "CoastalKit/Generated/Textures/Ryegrass.png"
+    ],
+    "revision": "e6fba61d4dd8",
+    "guid": "39038366f8a5c4558be9daacea529c64"
+  },
+  {
+    "name": "Rough",
+    "category": "Ground",
+    "description": "Tall fescue · Mixed straw and green blades.",
+    "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Rough.prefab",
+    "views": [
+      "kit/views/Rough-0.jpg",
+      "kit/views/Rough-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Rough.mat",
+      "CoastalKit/Generated/Textures/Tall fescue.png"
+    ],
+    "revision": "43496564d5a2",
+    "guid": "d9d06cc613a244af69eb67e0c1166511"
+  },
+  {
+    "name": "Raked Sand",
+    "category": "Ground",
+    "description": "Shell sand · Fine grains and curved rake marks.",
+    "use": "Tile one square yard at a time, or use its repeating map with the Tour terrain shader.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Raked Sand.prefab",
+    "views": [
+      "kit/views/Raked Sand-0.jpg",
+      "kit/views/Raked Sand-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Bunker floor.mat",
+      "CoastalKit/Generated/Textures/Shell sand.png"
+    ],
+    "revision": "3c8fb17bdc06",
+    "guid": "a55003a5e8c3248afba2d8b69169e8dc"
+  },
+  {
+    "name": "Pot Bunker",
+    "category": "Bunkers",
+    "description": "Deep bowl with a raised grass lip. Cut an opening in terrain before placing.",
+    "use": "Fit the turf collar to the surrounding grade. Add collision and lie rules separately.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Pot Bunker.prefab",
+    "views": [
+      "kit/views/Pot Bunker-0.jpg",
+      "kit/views/Pot Bunker-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Bunker floor.mat",
+      "CoastalKit/Generated/Materials/Rough.mat",
+      "CoastalKit/Generated/Meshes/Pot Bunker Lip.asset",
+      "CoastalKit/Generated/Meshes/Pot Bunker Sand.asset",
+      "CoastalKit/Generated/Textures/Shell sand.png",
+      "CoastalKit/Generated/Textures/Tall fescue.png"
+    ],
+    "revision": "5ec715fe2a5b",
+    "guid": "02fd17c0ab0d84ed1abacc26476765bc"
+  },
+  {
+    "name": "Crescent Bunker",
+    "category": "Bunkers",
+    "description": "A sweeping sand face with a separate turf collar. Cut an opening in terrain before placing.",
+    "use": "Fit the turf collar to the surrounding grade. Add collision and lie rules separately.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Crescent Bunker.prefab",
+    "views": [
+      "kit/views/Crescent Bunker-0.jpg",
+      "kit/views/Crescent Bunker-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Surfaces.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Cut.shader",
+      "CoastalKit/Generated/Materials/Bunker floor.mat",
+      "CoastalKit/Generated/Materials/Rough.mat",
+      "CoastalKit/Generated/Meshes/Crescent Bunker Lip.asset",
+      "CoastalKit/Generated/Meshes/Crescent Bunker Sand.asset",
+      "CoastalKit/Generated/Textures/Shell sand.png",
+      "CoastalKit/Generated/Textures/Tall fescue.png"
+    ],
+    "revision": "f3f059d3c62e",
+    "guid": "317d40ce19a6a452b8d6cd05f4a7ee3d"
+  },
+  {
+    "name": "Shore Pine",
+    "category": "Trees",
+    "description": "Open whorls of needles on a tapered, curved trunk.",
+    "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+    "baseline": true,
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Shore Pine.prefab",
+    "views": [
+      "kit/views/Shore Pine-0.jpg",
+      "kit/views/Shore Pine-1.jpg"
+    ],
+    "previous": [
+      "kit/views/previous/Shore Pine-0.jpg",
+      "kit/views/previous/Shore Pine-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Trees.cs",
+      "CoastalKit/Editor/Foliage.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Bark.jpg",
+      "CoastalKit/Generated/Materials/Evergreen.mat",
+      "CoastalKit/Generated/Materials/Pine bark.mat",
+      "CoastalKit/Generated/Meshes/Shore Pine Crown.asset",
+      "CoastalKit/Generated/Meshes/Shore Pine Trunk.asset",
+      "CoastalKit/Generated/Textures/Pine sprig.png",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "7dd183162e0e",
+    "guid": "c4e0221be3d94462782274425af42b21"
+  },
+  {
+    "name": "Wind Cypress",
+    "category": "Trees",
+    "description": "A leaning trunk with staggered forks and flattened fans of foliage.",
+    "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+    "baseline": true,
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Wind Cypress.prefab",
+    "views": [
+      "kit/views/Wind Cypress-0.jpg",
+      "kit/views/Wind Cypress-1.jpg"
+    ],
+    "previous": [
+      "kit/views/previous/Wind Cypress-0.jpg",
+      "kit/views/previous/Wind Cypress-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Trees.cs",
+      "CoastalKit/Editor/Foliage.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Bark.jpg",
+      "CoastalKit/Generated/Materials/Cypress fans.mat",
+      "CoastalKit/Generated/Materials/Pine bark.mat",
+      "CoastalKit/Generated/Meshes/Wind Cypress Crown.asset",
+      "CoastalKit/Generated/Meshes/Wind Cypress Trunk.asset",
+      "CoastalKit/Generated/Textures/Cypress sprig.png",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "a562cecbb0a5",
+    "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
+  },
+  {
+    "name": "Weeping Willow",
+    "category": "Trees",
+    "description": "Hanging branchlets with long leaves and a light, open crown.",
+    "use": "Place the root at ground height. Rotate and vary the scale. Keep the crown clear of shots.",
+    "baseline": true,
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Weeping Willow.prefab",
+    "views": [
+      "kit/views/Weeping Willow-0.jpg",
+      "kit/views/Weeping Willow-1.jpg"
+    ],
+    "previous": [
+      "kit/views/previous/Weeping Willow-0.jpg",
+      "kit/views/previous/Weeping Willow-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Trees.cs",
+      "CoastalKit/Editor/Foliage.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Bark.jpg",
+      "CoastalKit/Generated/Materials/Pine bark.mat",
+      "CoastalKit/Generated/Materials/Willow leaves.mat",
+      "CoastalKit/Generated/Meshes/Weeping Willow Crown.asset",
+      "CoastalKit/Generated/Meshes/Weeping Willow Trunk.asset",
+      "CoastalKit/Generated/Textures/Willow sprig.png",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "0f38c76e4271",
+    "guid": "63f04669fe3b74113bc4f438a9459fbc"
+  },
+  {
+    "name": "Golden Fescue",
+    "category": "Plants",
+    "description": "Arching blades and oat-colored seed heads.",
+    "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Golden Fescue.prefab",
+    "views": [
+      "kit/views/Golden Fescue-0.jpg",
+      "kit/views/Golden Fescue-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Plants.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Generated/Materials/Meadow.mat",
+      "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "8832c13357d3",
+    "guid": "e28bd1b9b167c42af900dcfa52ba1875"
+  },
+  {
+    "name": "Blue Lupine",
+    "category": "Plants",
+    "description": "Blue and lavender flower spikes.",
+    "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Blue Lupine.prefab",
+    "views": [
+      "kit/views/Blue Lupine-0.jpg",
+      "kit/views/Blue Lupine-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Plants.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Generated/Materials/Meadow.mat",
+      "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "fe1dc70d240a",
+    "guid": "9303fe61174974f139a2d4b3548b7d9e"
+  },
+  {
+    "name": "Dune Broom",
+    "category": "Plants",
+    "description": "Low golden flowers for the edge of the rough.",
+    "use": "Plant several at different angles on rough edges. Keep the short grass open.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Dune Broom.prefab",
+    "views": [
+      "kit/views/Dune Broom-0.jpg",
+      "kit/views/Dune Broom-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Plants.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Generated/Materials/Meadow.mat",
+      "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
+      "CoastalKit/Grove.shader"
+    ],
+    "revision": "165e6bcadd01",
+    "guid": "136935502eeed4935aa495e2cd256e4e"
+  },
+  {
+    "name": "Pacific Sky",
+    "category": "Environment",
+    "description": "Panoramic dome · Set the camera far clip above 1,500 units.",
+    "use": "Parent to the camera at local zero. Set the far clip above 1,500 units.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Pacific Sky.prefab",
+    "views": [
+      "kit/views/Pacific Sky-0.jpg",
+      "kit/views/Pacific Sky-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/KitBuilder.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Finish.shader",
+      "CoastalKit/Generated/Materials/Daylight.mat",
+      "CoastalKit/SkyDome.jpg"
+    ],
+    "revision": "f910971c0485",
+    "guid": "b0644c6999456492bb82e42142bdfe4b"
+  },
+  {
+    "name": "Open Water",
+    "category": "Environment",
+    "description": "Animated swell, ripples and highlights. The coastal range adds surf.",
+    "use": "Place at sea level. Use LinksStyle.Sea for the course-specific surf settings.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Open Water.prefab",
+    "views": [
+      "kit/views/Open Water-0.jpg",
+      "kit/views/Open Water-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/KitBuilder.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Finish.shader",
+      "CoastalKit/Generated/Materials/Swell.mat"
+    ],
+    "revision": "d1af1f63d73d",
+    "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
+  },
+  {
+    "name": "Pearl Ball",
+    "category": "Equipment",
+    "description": "362 modeled dimples · 42.67 mm at native scale. The game enlarges it for visibility.",
+    "use": "Set the centre 0.02333 yards above level turf. Scale the parent by 0.9144 in metre scenes.",
+    "kind": "Prefab",
+    "source": "CoastalKit/Generated/Prefabs/Pearl Ball.prefab",
+    "views": [
+      "kit/views/Pearl Ball-0.jpg",
+      "kit/views/Pearl Ball-1.jpg"
+    ],
+    "related": [
+      "CoastalKit/Editor/Ball.cs"
+    ],
+    "dependencies": [
+      "CoastalKit/Finish.shader",
+      "CoastalKit/Generated/Materials/Pearl.mat",
+      "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
+    ],
+    "revision": "6b092e1ac1dc",
+    "guid": "7f9998482f5004301ad5d5eeed19cde6"
+  },
+  {
+    "name": "Tour lighting",
+    "category": "Rendering",
+    "source": "Tour/LinksStyle.asset",
+    "description": "Shared sun direction, material settings and references to the Coastal Library.",
+    "use": "Assign the style to the scene controller. Call LinksStyle.Sunlight for daylight or sunset.",
+    "views": [
+      "pebble/unity/pebble.png",
+      "pebble/unity/sunset.png"
+    ],
+    "related": [
+      "Tour/LinksStyle.cs",
+      "GolfScenes.cs",
+      "Resources/PebbleSky.shader",
+      "Resources/CoastalLight.hlsl"
+    ],
+    "kind": "Component",
+    "revision": "2d6fdde66809",
+    "guid": "30b0fa8dd9504c2a82356a8e0809f634"
+  },
+  {
+    "name": "Turf and sand shading",
+    "category": "Rendering",
+    "source": "Tour/Links.shader",
+    "description": "Mowing grain, green collars, raked sand, ground relief and cast shadows.",
+    "use": "Create a material through LinksStyle.Land. For a mapped layout, supply edge distances in UV channel 3.",
+    "views": [
+      "range/unity/range-green.png",
+      "pebble/unity/seventh-green.png"
+    ],
+    "related": [
+      "Tour/LinksStyle.cs",
+      "Tour/Grass.png",
+      "Tour/Fescue.jpg",
+      "Tour/FescueNormal.jpg",
+      "Tour/SandBed.jpg",
+      "Tour/SandNormal.jpg"
+    ],
+    "kind": "Component",
+    "revision": "edb78c04b6d8",
+    "guid": "d24f2f1a5cd84519a47a4f7be4629904"
+  },
+  {
+    "name": "Terrain contours",
+    "category": "Landscapes",
+    "source": "Tour/LinksTerrain.cs",
+    "description": "Distance fields shape practice terrain and preserve the Pebble elevation grid.",
+    "use": "Run npm run unity from course to bake the outlines. Use the corresponding layout and terrain data when building the mesh.",
+    "views": [
+      "range/unity/flight.png",
+      "pebble/unity/first.png"
+    ],
+    "related": [
+      "Resources/LinksRange.bytes",
+      "Resources/LinksPins.bytes",
+      "Resources/LinksCourse.bytes",
+      "CoveModel.cs",
+      "PebbleCourse.cs",
+      "PebbleWorld.cs"
+    ],
+    "kind": "Component",
+    "revision": "47f1eaec90c1",
+    "guid": "a6c47d86e06e4c42a0792febfabbdd56"
+  },
+  {
+    "name": "Sculpted bunkers",
+    "category": "Landscapes",
+    "source": "Tour/LinksStyle.cs",
+    "description": "Continuous sand faces shaped into the ground. Mapped relief is visual and leaves scoring intact.",
+    "use": "Use LinksStyle.Bunker to shape the floor and raised lip. Keep the shader boundary aligned with the same contour.",
+    "views": [
+      "pebble/unity/seventh-green.png",
+      "tour/green.png"
+    ],
+    "related": [
+      "Tour/TourGround.cs",
+      "Tour/LinksTerrain.cs",
+      "Tour/Links.shader"
+    ],
+    "kind": "Component",
+    "revision": "764fc8e89c0d",
+    "guid": "e29a1a6e12c64989acdb6097f50a44d9"
+  },
+  {
+    "name": "Rock shelves",
+    "category": "Landscapes",
+    "source": "Tour/LinksPlanting.cs",
+    "description": "Fractured stone along the waterline and steep banks.",
+    "use": "Call Outcrop with a centre and radii. Batch the stones with the rock material and cliff normal map.",
+    "views": [
+      "pebble/unity/coast-flight.png",
+      "range/unity/tour.png"
+    ],
+    "related": [
+      "Tour/Cliff.jpg",
+      "Tour/CliffNormal.jpg",
+      "CoastalKit/Batch.cs",
+      "GolfTurf.cs"
+    ],
+    "kind": "Component",
+    "revision": "59feba918fdc",
+    "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
+  },
+  {
+    "name": "Tee grass and scrub",
+    "category": "Landscapes",
+    "source": "GolfTurf.cs",
+    "description": "Seeded fine blades, wild fescue, flowers and low brush around tees and bunker rims.",
+    "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. Leave a clear strip through the centre.",
+    "views": [
+      "range/unity/tee.png",
+      "pebble/unity/eighth.png"
+    ],
+    "related": [
+      "Tour/LinksPlanting.cs",
+      "CoastalKit/Batch.cs",
+      "CoastalKit/Grove.shader"
+    ],
+    "kind": "Component",
+    "revision": "b2fc64bd8310",
+    "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
+  },
+  {
+    "name": "Woodland groups",
+    "category": "Landscapes",
+    "source": "CoveGrove.cs",
+    "description": "Individual trees near play and lighter distant crowns with wind and shadow detail.",
+    "use": "Supply tree anchors and a LinksTerrain. Prioritize detail near the line of play and use grouped meshes at distance.",
+    "views": [
+      "range/unity/pin.png",
+      "pebble/unity/first.png"
+    ],
+    "related": [
+      "CoastalKit/Batch.cs",
+      "CoastalKit/Grove.shader",
+      "Tour/TourPlanting.cs"
+    ],
+    "kind": "Component",
+    "revision": "ad9343038902",
+    "guid": "f213847f850d41ad87d25fbf932ed081"
+  },
+  {
+    "name": "Shoreline surf",
+    "category": "Rendering",
+    "source": "CoastalKit/Finish.shader",
+    "description": "Wind ripples, glints and foam along irregular coasts.",
+    "use": "Use LinksStyle.Sea with the mapped water mesh. The first UV coordinate supplies distance to shore.",
+    "views": [
+      "pebble/unity/seventh-green.png",
+      "pebble/unity/sunset.png"
+    ],
+    "related": [
+      "Tour/LinksStyle.cs",
+      "Tour/LinksTerrain.cs"
+    ],
+    "kind": "Component",
+    "revision": "ac17a3944d3f",
+    "guid": "096b1c6d98f44768ac3f79b677f08fc6"
+  },
+  {
+    "name": "Flag cloth",
+    "category": "Equipment",
+    "source": "GolfTurf.cs",
+    "description": "Curved mesh with animated folds for pins and range targets.",
+    "use": "Create the mesh with FlagCloth.Create. Apply the finish shader in flag mode and attach the cloth to a pole.",
+    "views": [
+      "range/unity/pin-green.png",
+      "pebble/unity/green.png"
+    ],
+    "related": [
+      "CoastalKit/Finish.shader",
+      "CoveRange.cs",
+      "Tour/TourWorld.cs"
+    ],
+    "kind": "Component",
+    "revision": "b38327e3b172",
+    "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
+  },
+  {
+    "name": "Green camera",
+    "category": "Cameras",
+    "source": "GreenView.cs",
+    "description": "Full-width inspection with a return to the previous lie and aim.",
+    "use": "Use ToggleGreen from CoveRange between shots. FrameGreen follows the approach line. Restore the saved camera when finished.",
+    "views": [
+      "range/unity/pin-green.png",
+      "range/unity/range-green.png"
+    ],
+    "related": [
+      "CoveControls.cs",
+      "GolfTurf.cs"
+    ],
+    "kind": "Component",
+    "revision": "33ce1c0b1755",
+    "guid": "0f60975c644b438e802ec8c54e1d46c2"
+  },
+  {
+    "name": "Follow camera",
+    "category": "Cameras",
+    "source": "Tour/TourWorld.cs",
+    "description": "Continuous tee, flight and landing views for Tour Range.",
+    "use": "Use TourRange.DrawShot with the shot path and impact sample. The mapped player adapts its own WatchShot to the lie.",
+    "views": [
+      "tour/follow.png",
+      "tour/landing.png"
+    ],
+    "related": [
+      "Tour/TourRange.cs",
+      "GolfFlight.cs",
+      "PebblePlay.cs"
+    ],
+    "kind": "Component",
+    "revision": "b36e05971753",
+    "guid": "966b1a55a31a48f9940301f66d6190c3"
+  }
+];
