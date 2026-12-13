@@ -298,6 +298,8 @@ for (const p of pins) {
   b.style.left = 50 + p.x / 2 + "%";
   b.style.top = (340 - p.z) / 3.6 + "%";
   b.style.setProperty("--c", p.color);
+  // Label outward across the center pair. Keep the far-right pin inside the map.
+  b.classList.toggle("label-right", p.x >= 0 && p.x < 40);
   const label = document.createElement("span");
   label.textContent = p.yd;
   b.append(label);

@@ -397,7 +397,7 @@ i {
   padding: 1px 4px;
   background: #102926e8;
 }
-#chart.played button:nth-of-type(even) span {
+#chart.played button.label-right span {
   right: auto;
   left: 108%;
 }
@@ -527,6 +527,7 @@ body:not(.flying) #marks { z-index:2; }
   .embedded #stats { right: calc(var(--end) + 52px); }
   .embedded.automatic #stats { right: calc(var(--end) + 104px); }
   .embedded aside {
+    container-type: inline-size;
     position: absolute;
     right: var(--end);
     top: 64px;
@@ -536,7 +537,11 @@ body:not(.flying) #marks { z-index:2; }
     box-shadow: var(--shadow);
   }
   .embedded #chart button { min-width: 21px; width: 16%; font-size: clamp(10px, 2.6dvh, 16px); }
-  .embedded #chart.played button span { background: var(--surface); }
+  .embedded #chart.played button span {
+    background: var(--surface);
+    padding: 2px 3px;
+    font-size: clamp(9px, 6.7cqw, 14px);
+  }
   .embedded #controls {
     left: var(--start);
     transform: none;
