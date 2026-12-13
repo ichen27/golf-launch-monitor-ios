@@ -36,9 +36,7 @@ namespace SwingScope
                     continue;
                 float depth = TrapDistance(x, z, b);
                 // A shallow floor, steep sand face and raised grass collar.
-                float lip = Blend(.85f, 1.03f, depth) * (1 - Blend(1.03f, 1.45f, depth));
-                height += lip * (.28f + .14f * Mathf.Sin(x * .84f + z * .45f)) -
-                          .91f * (1 - Blend(.58f, 1.02f, depth));
+                height += LinksStyle.Bunker(depth, x, z);
             }
             return Mathf.Lerp(height, SeaLevel - 2, Blend(-2, 6, edge));
         }
@@ -122,8 +120,7 @@ namespace SwingScope
             var ocean = Instantiate(library.ocean);
             ocean.transform.position = new Vector3(0, SeaLevel, 200);
             var sea = ocean.GetComponent<MeshRenderer>();
-            sea.sharedMaterial = Keep(new Material(sea.sharedMaterial));
-            sea.sharedMaterial.SetFloat("_Coast", 1);
+            sea.sharedMaterial = Keep(style.Sea(true));
             PlantLibrary();
             DressShore(mesh, grid, columns);
         }

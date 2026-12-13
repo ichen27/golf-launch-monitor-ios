@@ -53,6 +53,23 @@ namespace SwingScope
             }
         }
 
+        float MapWidth(float width, float height) => mode == Mode.Pebble
+                                                         ? Mathf.Min(width * .24f, (height - 90) / 2)
+                                                         : Mathf.Min(width * .32f, height * 5 / 9);
+
+        // Set the viewport before rendering. OnGUI runs too late for a camera
+        // switched in the same frame, leaving a blank strip under the map.
+        void FitView()
+        {
+            var safe = Screen.safeArea;
+            float scale = Mathf.Min(safe.height / 440f, safe.width / 840f);
+            if (scale <= 0)
+                return;
+            if (!inspecting)
+                safe.width -= MapWidth(safe.width / scale, safe.height / scale) * scale;
+            eye.pixelRect = safe;
+        }
+
         void OnGUI()
         {
             if (!eye || changingScene)
@@ -62,11 +79,9 @@ namespace SwingScope
             if (scale <= 0)
                 return;
             float width = safe.width / scale, height = safe.height / scale;
-            float mapWidth = mode == Mode.Pebble ? Mathf.Min(width * .24f, (height - 90) / 2)
-                                                 : Mathf.Min(width * .32f, height * 5 / 9);
+            float mapWidth = MapWidth(width, height);
             float mapHeight = mapWidth * 9 / 5;
             float view = width - mapWidth;
-            eye.pixelRect = new Rect(safe.x, safe.y, view * scale, safe.height);
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity,
                                        new Vector3(scale, scale, 1));
             if (text == null)
@@ -76,6 +91,11 @@ namespace SwingScope
                                                       padding = new RectOffset() };
                 small = new GUIStyle(text) { fontSize = 8 };
                 small.normal.textColor = Lime;
+            }
+            if (GreenView(width))
+            {
+                GUI.matrix = Matrix4x4.identity;
+                return;
             }
             bool modal = panel != Panel.None;
             if (!modal && !flying && mode != Mode.Pebble && Event.current.type == EventType.KeyDown &&
@@ -116,6 +136,15 @@ namespace SwingScope
             Map(new Rect(view, (height - mapHeight) / 2, mapWidth, mapHeight));
             if (!practice)
             {
+                if (!flying)
+                {
+                    var pin = pinGround.At(target.x, target.z);
+                    var pt = eye.WorldToViewportPoint(pin + Vector3.up * 4.5f);
+                    float xTag = Mathf.Clamp(pt.x * view - 30, 5, view - 65);
+                    var tag = new Rect(xTag, Mathf.Max(98, (1 - pt.y) * height - 22), 60, 21);
+                    Fill(tag, Ink, 5);
+                    Label(tag, $"{target.yd} yd", true);
+                }
                 float best = Best(target.yd);
                 string mark = best < 0 ? "—" : $"{best:F1} ft";
                 if (Button(new Rect(12, 61, 185, 34), $"{target.yd} yd    Best  {mark}   ▾"))

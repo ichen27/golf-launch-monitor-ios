@@ -79,7 +79,7 @@ namespace SwingScope
             challenge.SetActive(next == Mode.Pins);
             mat.SetActive(!course);
             ApplyLight();
-            eye.farClipPlane = course ? 6500 : 1000;
+            eye.farClipPlane = course ? 6500 : 2100;
             eye.fieldOfView = 41;
             if (!course)
             {
@@ -232,9 +232,23 @@ namespace SwingScope
             Vector3 At(int i)
             {
                 var p = path[i] * scale;
-                if (!pin)
-                    p.y = Mathf.Max(p.y, 1);
-                return p + Vector3.up * .095f;
+                // Reconcile rendered contours with the flight reference plane.
+                // The recorded carry, lie, roll and scoring remain in map units.
+                if (pin)
+                {
+                    var touch = path[shot.impact] * scale;
+                    float ground = pinGround.At(p.x, p.z).y;
+                    float lift = pinGround.At(touch.x, touch.z).y;
+                    p.y += i >= shot.impact ? ground : lift * i / shot.impact;
+                    p.y = Mathf.Max(p.y, Mathf.Max(ground, pinGround.water));
+                }
+                else
+                {
+                    float elevation = coast.Elevation(new Vector2(p.x, -p.z));
+                    p.y = Mathf.Max(1, p.y + (fairways.At(p.x, p.z).y - elevation) *
+                                                 Mathf.Clamp01(1 - (p.y - elevation) / 2));
+                }
+                return p + Vector3.up * .047f;
             }
             trace.positionCount = 0;
             int last = 0;

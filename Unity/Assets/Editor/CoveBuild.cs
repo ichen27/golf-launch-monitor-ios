@@ -67,7 +67,7 @@ namespace SwingScope
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 var range = new GameObject("Cypress Cove").AddComponent<CoveRange>();
-                range.library=AssetDatabase.LoadAssetAtPath<Coastal.CoastalLibrary>("Assets/CoastalKit/Generated/Coastal Library.asset");
+                range.style = AssetDatabase.LoadAssetAtPath<LinksStyle>("Assets/Tour/LinksStyle.asset");
                 EditorSceneManager.SaveScene(scene, ScenePath);
             }
             else EditorSceneManager.OpenScene(ScenePath);

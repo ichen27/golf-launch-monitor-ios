@@ -28,7 +28,7 @@ namespace SwingScope
             return best;
         }
 
-        Mesh Grove(CoveModel.Tree[] trees)
+        Mesh Grove(CoveModel.Tree[] trees, LinksTerrain map)
         {
             var root = new GameObject("Windward cypress");
             root.transform.SetParent(group, false);
@@ -47,7 +47,9 @@ namespace SwingScope
             int budget = Application.isMobilePlatform ? 14 : 32;
             foreach (var tree in trees.OrderBy(t => DistanceToPlay(t, course)))
             {
-                var foot = new Vector3(tree.x, tree.y - .24f, tree.z);
+                var foot = map.At(tree.x, tree.z) - Vector3.up * .24f;
+                if (foot.y <= map.water)
+                    continue;
                 float h = tree.h, w = tree.w;
                 float phase = Mathf.Repeat(tree.x * 7.81f + tree.z * 3.71f, 6.28f);
                 if (budget-- > 0)

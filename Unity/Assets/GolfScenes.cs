@@ -41,10 +41,11 @@ namespace SwingScope
         {
             bool sunset = mode == Mode.Pebble && !daylight;
             RenderSettings.skybox = coastSky;
-            RenderSettings.sun = sun;
-            sun.transform.rotation = Quaternion.LookRotation(sunset ? new Vector3(.42f, -.52f, .91f)
-                                                                    : new Vector3(.86f, -.87f, -.38f));
-            sun.color = Tint(sunset ? "#ffcf9c" : "#fff5df");
+            eye.clearFlags = sunset ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+            dome.SetActive(!sunset);
+            LinksStyle.Sunlight(sun, sunset);
+            landMaterial.SetFloat("_Dusk", sunset ? 1 : 0);
+            seaMaterial.SetFloat("_Dusk", sunset ? 1 : 0);
             Shader.SetGlobalFloat("_Golden", sunset ? 1 : 0);
         }
     }

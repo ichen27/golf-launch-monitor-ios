@@ -1,0 +1,104 @@
+using SwingScope.Coastal;
+using UnityEngine;
+
+namespace SwingScope
+{
+    internal sealed class LinksPlanting
+    {
+        readonly Batch stone, herbs;
+        readonly System.Random random;
+        readonly float SeaLevel;
+        readonly System.Action<Vector3, float, bool> Occlude;
+        readonly Vector3 up = Vector3.up;
+        public LinksPlanting(Batch stone, Batch herbs, System.Random random, float water,
+                             System.Action<Vector3, float, bool> occlude = null)
+        {
+            this.stone = stone;
+            this.herbs = herbs;
+            this.random = random;
+            SeaLevel = water;
+            Occlude = occlude;
+        }
+        float R(float a, float b) => Mathf.Lerp(a, b, (float)random.NextDouble());
+        static Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+        static float Blend(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
+        static Color Hex(string value) => ColorUtility.TryParseHtmlString("#" + value, out var c) ? c
+                                                                                                  : Color.white;
+        // Tilted, fractured rings form asymmetric shelves rather than spheres.
+        internal void Outcrop(Vector3 centre, Vector3 radii)
+        {
+            const int sides = 9;
+            int first = stone.Count;
+            float pitch = R(-.4f, .4f), phase = R(0, 6.28f);
+            var tint = Color.white * R(.58f, 1);
+            if (Occlude != null && centre.y > SeaLevel + 1)
+            {
+                Occlude(centre, 1.45f * radii.x, false);
+                Occlude(centre + up * radii.y, 1.32f * radii.x, true);
+            }
+            for (int r = 0; r < 4; r++)
+                for (int j = 0; j < sides; j++)
+                {
+                    float angle = phase + j * 6.283f / sides;
+                    var rim = Radial(angle) * R(.74f, 1.23f) * (r == 3 ? .28f : 1);
+                    rim.y = (r == 0   ? -1
+                             : r == 1 ? .08f
+                             : r == 2 ? .71f
+                                      : .88f) +
+                            R(-.14f, .14f) + pitch * rim.x;
+                    int at = stone.Count;
+                    stone.Add(centre + Vector3.Scale(radii, rim), tint, 0, 0);
+                    if (r > 0)
+                    {
+                        int next = j == sides - 1 ? at - sides + 1 : at + 1;
+                        stone.Quad(at - sides, at, next, next - sides);
+                    }
+                    if (r == 3 && j > 1)
+                        stone.Tri(first + 3 * sides, at, at - 1);
+                }
+        }
+        // Clumps of tapered blades. Short collars leave a clean edge around the tee.
+        internal void Tuft(Vector3 p, float h, Color tint)
+        {
+            for (int j = 0; j < 6; j++)
+            {
+                var side = Radial(R(0, 6.28f));
+                var a = p + side * R(.01f, .086f) - up * .017f;
+                var b = a + (up * R(.54f, 1.17f) + Radial(R(0, 6.28f)) * .44f) * h;
+                int k = herbs.Count;
+                herbs.Add(a - side * .013f, tint * .39f, 0, 0);
+                herbs.Add(a + side * .013f, tint * .49f, 1, 0);
+                herbs.Add(b, tint * R(.72f, 1.23f), .5f, 1);
+                herbs.Tri(k, k + 1, k + 2);
+            }
+        }
+
+        internal Batch Headlands()
+        {
+            // Place two rocky headlands across the bay. Keep an opening to the ocean.
+            var hills = new Batch();
+            for (int k = 0; k < 2; k++)
+            {
+                const int steps = 416;
+                for (int j = 0; j <= 36; j++)
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        float u = i / (float)steps, v = j / 36f;
+                        float height = Mathf.PerlinNoise(u * 8 + k * 21, v * 2) * .73f +
+                                       Mathf.PerlinNoise(u * 34, v * 7) * .25f +
+                                       Mathf.PerlinNoise(u * 115, v * 29) * .105f + R(-.023f, .023f);
+                        float t = Blend(0, .075f, u) * Blend(1, .73f, u);
+                        float x = Mathf.Lerp(-1050, k == 0 ? 187 : -43, u);
+                        float z = 530 + 380 * v - 190 * k + 91 * Mathf.Sin(u * 13) + R(-3, 3);
+                        float y = SeaLevel - 3 + (k == 0 ? 88 : 60) * height * t * Blend(0, .57f, v);
+                        int a = hills.Count;
+                        hills.Add(new Vector3(x, y, z),
+                                  Color.Lerp(Hex("314947"), Hex("687766"), height) * R(.83f, 1.08f), u, v);
+                        if (i > 0 && j > 0)
+                            hills.Quad(a - steps - 2, a - 1, a, a - steps - 1);
+                    }
+            }
+            return hills;
+        }
+    }
+}

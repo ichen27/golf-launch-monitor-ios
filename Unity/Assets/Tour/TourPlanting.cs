@@ -111,66 +111,19 @@ namespace SwingScope
             for (int i = 0; i < 10; i++)
                 Cypress(R(-64, 0), R(289, 323), R(.65f, 1.43f));
 
-            // Tilted, fractured rings form asymmetric shelves rather than spheres.
-            void Outcrop(Vector3 centre, Vector3 radii)
-            {
-                const int sides = 9;
-                int first = stone.Count;
-                float pitch = R(-.4f, .4f), phase = R(0, 6.28f);
-                var tint = Color.white * R(.58f, 1);
-                if (centre.y > SeaLevel + 1)
-                {
-                    Occlude(centre, 1.45f * radii.x, false);
-                    Occlude(centre + up * radii.y, 1.32f * radii.x, true);
-                }
-                for (int r = 0; r < 4; r++)
-                    for (int j = 0; j < sides; j++)
-                    {
-                        float angle = phase + j * 6.283f / sides;
-                        var rim = Radial(angle) * R(.74f, 1.23f) * (r == 3 ? .28f : 1);
-                        rim.y = (r == 0   ? -1
-                                 : r == 1 ? .08f
-                                 : r == 2 ? .71f
-                                          : .88f) +
-                                R(-.14f, .14f) + pitch * rim.x;
-                        int at = stone.Count;
-                        stone.Add(centre + Vector3.Scale(radii, rim), tint, 0, 0);
-                        if (r > 0)
-                        {
-                            int next = j == sides - 1 ? at - sides + 1 : at + 1;
-                            stone.Quad(at - sides, at, next, next - sides);
-                        }
-                        if (r == 3 && j > 1)
-                            stone.Tri(first + 3 * sides, at, at - 1);
-                    }
-            }
+            var planting = new LinksPlanting(stone, herbs, random, SeaLevel, Occlude);
             for (int i = 0; i < 610; i++)
             {
                 float z = R(1, 319), x = Shore(z) + R(.2f, 18), size = R(.42f, 3.2f);
-                Outcrop(new Vector3(x, Mathf.Max(SeaLevel - .48f, Ground(x, z)), z),
-                        new Vector3(size, size * R(.55f, 1.65f), size * 1.14f));
+                planting.Outcrop(new Vector3(x, Mathf.Max(SeaLevel - .48f, Ground(x, z)), z),
+                                 new Vector3(size, size * R(.55f, 1.65f), size * 1.14f));
             }
             for (int i = 0; i < 48; i++)
             {
                 float z = R(16, 310), x = Shore(z) - R(.5f, 2.7f);
-                Outcrop(OnGround(x, z), new Vector3(2.1f, R(.44f, 1.44f), R(1.6f, 3.7f)));
+                planting.Outcrop(OnGround(x, z), new Vector3(2.1f, R(.44f, 1.44f), R(1.6f, 3.7f)));
             }
 
-            // Clumps of tapered blades. Short collars leave a clean edge around the tee.
-            void Tuft(Vector3 p, float h, Color tint)
-            {
-                for (int j = 0; j < 6; j++)
-                {
-                    var side = Radial(R(0, 6.28f));
-                    var a = p + side * R(.01f, .086f) - up * .017f;
-                    var b = a + (up * R(.54f, 1.17f) + Radial(R(0, 6.28f)) * .44f) * h;
-                    int k = herbs.Count;
-                    herbs.Add(a - side * .013f, tint * .39f, 0, 0);
-                    herbs.Add(a + side * .013f, tint * .49f, 1, 0);
-                    herbs.Add(b, tint * R(.72f, 1.23f), .5f, 1);
-                    herbs.Tri(k, k + 1, k + 2);
-                }
-            }
             var oat = Hex("EAC177");
             var olive = Hex("657626");
             for (int i = 0; i < 11500; i++)
@@ -179,8 +132,8 @@ namespace SwingScope
                 if (x > Shore(z) - 1)
                     continue;
                 float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
-                Tuft(OnGround(x, z), R(.08f, .64f) * patch * Blend(2.3f, 3.12f, Mathf.Abs(x)),
-                     Color.Lerp(olive, oat, patch * R(.55f, 1.45f)));
+                planting.Tuft(OnGround(x, z), R(.08f, .64f) * patch * Blend(2.3f, 3.12f, Mathf.Abs(x)),
+                              Color.Lerp(olive, oat, patch * R(.55f, 1.45f)));
             }
             // Fine tufts at the transition between the teeing ground and rough.
             for (int j = 0; j < 8400; j++)
@@ -188,7 +141,7 @@ namespace SwingScope
                 float x = R(-3.48f, 3.48f), z = R(-2, 2.49f);
                 float edge = Blend(1.9f, 2.9f, Mathf.Abs(x));
                 float height = R(.012f, .026f) + edge * R(.04f, .127f);
-                Tuft(OnGround(x, z), height, Color.Lerp(Hex("5E893A"), Hex("88A656"), R(0, 1)));
+                planting.Tuft(OnGround(x, z), height, Color.Lerp(Hex("5E893A"), Hex("88A656"), R(0, 1)));
             }
             var trap = traps[2];
             for (int i = 0; i < 3900; i++)
@@ -196,7 +149,7 @@ namespace SwingScope
                 float x = trap.x + R(-9, 9), z = trap.y + R(-6, 6);
                 float d = TrapDistance(x, z, trap);
                 if (d > 1.045f && d < 1.34f && greens[2].Contour(x, z) > 1)
-                    Tuft(OnGround(x, z), R(.065f, .2f), Color.Lerp(olive, oat, R(0, .68f)));
+                    planting.Tuft(OnGround(x, z), R(.065f, .2f), Color.Lerp(olive, oat, R(0, .68f)));
             }
 
             // Scrub on the cliff edge in irregular groups, with gaps for views of the sea.
@@ -218,41 +171,19 @@ namespace SwingScope
 
             void Install(Batch batch, string label, int kind, Texture texture, bool casts)
             {
-                var mat = Keep(new Material(grove));
+                var mat = Keep(new Material(style.grove));
                 mat.mainTexture = texture;
                 mat.SetInt("_Kind", kind);
-                mat.SetTexture("_RockNormal", cliffNormal);
+                mat.SetTexture("_RockNormal", style.cliffNormal);
                 var renderer = Geometry(label, Keep(batch.Build(label)), mat);
                 renderer.shadowCastingMode = casts ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
             }
-            // Place two rocky headlands across the bay. Keep an opening to the ocean.
-            var hills = new Batch();
-            for (int k = 0; k < 2; k++)
-            {
-                const int steps = 416;
-                for (int j = 0; j <= 36; j++)
-                    for (int i = 0; i <= steps; i++)
-                    {
-                        float u = i / (float)steps, v = j / 36f;
-                        float height = Mathf.PerlinNoise(u * 8 + k * 21, v * 2) * .73f +
-                                       Mathf.PerlinNoise(u * 34, v * 7) * .25f +
-                                       Mathf.PerlinNoise(u * 115, v * 29) * .105f + R(-.023f, .023f);
-                        float t = Blend(0, .075f, u) * Blend(1, .73f, u);
-                        float x = Mathf.Lerp(-1050, k == 0 ? 187 : -43, u);
-                        float z = 530 + 380 * v - 190 * k + 91 * Mathf.Sin(u * 13) + R(-3, 3);
-                        float y = SeaLevel - 3 + (k == 0 ? 88 : 60) * height * t * Blend(0, .57f, v);
-                        int a = hills.Count;
-                        hills.Add(new Vector3(x, y, z),
-                                  Color.Lerp(Hex("314947"), Hex("687766"), height) * R(.83f, 1.08f), u, v);
-                        if (i > 0 && j > 0)
-                            hills.Quad(a - steps - 2, a - 1, a, a - steps - 1);
-                    }
-            }
+            var hills = planting.Headlands();
             ground.uv2 = skyAccess;
-            Install(hills, "Distant bluffs", 4, cliff, false);
-            Install(wood, "Cypress trunks", 0, bark, true);
+            Install(hills, "Distant bluffs", 4, style.cliff, false);
+            Install(wood, "Cypress trunks", 0, style.bark, true);
             Install(leaves, "Cypress sprays", 1, library.needles, true);
-            Install(stone, "Sea stacks", 2, cliff, true);
+            Install(stone, "Sea stacks", 2, style.cliff, true);
             Install(herbs, "Fescue", 3, null, false);
         }
     }

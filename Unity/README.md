@@ -6,14 +6,20 @@ Play Pebble Beach, Closest to Pin, Range and Tour Range in a single offline Unit
 
 ## Downloads
 
-[Version 0.3.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.3.0) includes the following files.
+[Version 0.4.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.4.0) includes the following files.
 
 | Archive | How to use it |
 | --- | --- |
-| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.3.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
-| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.3.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
-| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.3.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
-| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.3.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside the three archives. |
+| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
+| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
+| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
+| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.4.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside the three archives. |
+
+## Inspect a green
+
+Between shots, click **Green** or press **G** for a full-width look at the terrain, bunker faces and flag. On Range, choose **Next green** to cycle through the five practice greens. Closest to Pin shows the selected target. Pebble Beach shows the current hole. Choose **Back to shot**, **G** or **Esc** to restore the previous camera and aim.
+
+[Tee and green comparison](../examples/range/unity/links.jpg) · [Range bunker](../examples/range/unity/range-green.png) · [175-yard target](../examples/range/unity/pin-green.png) · [Seventh green](../examples/pebble/unity/seventh-green.png) · [All 18 approaches](../examples/pebble/unity/approaches.jpg)
 
 ## Tour Range
 
@@ -42,7 +48,11 @@ Select one of ten greens from 50 to 300 yards by tapping a target or its yardage
 
 ## Shared scenery
 
-Range, Closest to Pin and Pebble Beach use the Tour library for the ball, sky, sand and three turf cuts. Tee grass follows the ground. Existing tree locations keep open views clear. Each grove uses detailed trees near the line of play, up to 32 on desktop or 14 on mobile. Distant crowns use simpler leaf cutouts. The scenery does not change the shot model or the course elevation samples.
+Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes use the Tour ground shader for grass cuts, mowing grain, relief, bunker edges and near and distant shadows. They share the daylight sky, animated water, trees, rock and fescue geometry and ball. Each layout controls its own elevations, contours and planting. The sunset option uses a separate sky. Tree and rock positions are illustrative, with simpler crowns for distant trees.
+
+[Headland](../docs/TOUR-RANGE.md) computes its contours directly. For the other layouts, [the generator](../course/links.js) measures distance to the original polygon and SVG edges. Each compressed grid stores green, sand, fairway and tee or shoreline distances. Negative values are inside a shape. Grid spacing is one metre on Pebble and half a yard in practice. These fields drive the terrain mesh, material transitions, grass and surf. The course mesh becomes coarser beyond the current hole.
+
+The mapped games preserve the original carry, lie, roll, penalties and score calculations. The drawn ball follows the visible contours near impact. New bunker lips, rough undulations and practice slopes are visual approximations. They do not add slope or collision effects to those calculations. Tour Range retains its own terrain contact model.
 
 ## Edit and build
 
@@ -59,7 +69,7 @@ Logs are under Unity/Logs. The Mac player is under Unity/Builds/Mac. The iOS exp
 
 ## Rebuild the layers and verify
 
-The player includes the generated assets. To change them, use Node 22.14 or newer and run `npm ci`, `npm run unity`, `npm run range` and `npm test` in course. Commit regenerated resources with their source changes. The generator reads layout.json and height.gz. Rendering uses a finer mesh near each hole and coarser terrain in the distance. Physics samples the original grid throughout.
+The player includes the generated assets. To change them, use Node 22.14 or newer and run `npm ci`, `npm run unity`, `npm run range` and `npm test` in course. Commit regenerated resources with their source changes. The generator reads layout.json and height.gz. Run `npm run unity` after changing practice outlines as well. It regenerates all three Links contour resources.
 
 Run the native checks from a graphical Mac session.
 
@@ -67,7 +77,7 @@ Run the native checks from a graphical Mac session.
 "Unity/Builds/Mac/SwingScope Golf.app/Contents/MacOS/SwingScope Golf" -rangeSmoke -logFile -
 ```
 
-The test ignores saved progress and never writes test scores. It checks 234 tee carries against the browser model, plays through the scorecard with suggested clubs, checks a water penalty, automatic putting, CSV filtering, both drills and target eligibility. It also checks material assignments, framing at ten pin targets, a Tour shot and returns to Pebble Beach and Range. Look for captures of every tee and target in the temporary directory printed at startup. Expect `Range checks passed` and exit code 0.
+The test ignores saved progress and never writes test scores. It checks 234 tee carries against the browser model, plays through the scorecard with suggested clubs, checks a water penalty, automatic putting, CSV filtering, both drills and target eligibility. It also checks material assignments, framing at ten pin targets, a Tour shot and returns to Pebble Beach and Range. It checks full-width green views and camera restoration. Look for captures of every tee, green and pin target in the temporary directory printed at startup. Expect `Range checks passed` and exit code 0.
 
 ## Data and limits
 

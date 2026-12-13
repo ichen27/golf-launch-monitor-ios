@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test physics.test.js range/range.test.js session.test.js unity.test.js",
-    "unity": "node unity.js",
+    "unity": "node unity.js && node links.js",
     "build": "node build.js",
     "range": "node range/build.js"
   },

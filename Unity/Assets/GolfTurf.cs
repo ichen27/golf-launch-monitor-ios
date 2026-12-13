@@ -35,91 +35,209 @@ namespace SwingScope
 
     public sealed partial class CoveRange
     {
-        Mesh teeGrass;
-        Material grassMaterial;
-        MeshFilter courseGrass;
+        LinksTerrain fairways, practiceGround, pinGround;
+        GameObject dome, holeDetails;
+        Material grassMaterial, rockMaterial, bluffMaterial, practiceSea;
+        Mesh drillGround, rangeWater, pinWater;
+        readonly System.Collections.Generic.List<Mesh> fieldDetails = new(), holeMeshes = new();
 
         void LateUpdate()
         {
             if (!changingScene)
             {
+                FitView();
                 var p = ball.position;
                 Shader.SetGlobalVector("_GolfBall", new Vector4(p.x, p.y, p.z, ball.localScale.x * .56f));
             }
         }
 
-        Material Turf(string map)
+        Material Dressing(int kind, Texture main)
         {
-            var m = new Material(Resources.Load<Shader>("PebbleLand"));
-            m.mainTexture = Resources.Load<Texture2D>(map);
-            m.SetFloat("_Practice", map == "PebbleTurf" ? 0 : 1);
-            m.SetTexture("_Green", library.green);
-            m.SetTexture("_Fairway", library.fairway);
-            m.SetTexture("_Rough", library.rough);
-            m.SetTexture("_Sand", library.sand);
+            var m = new Material(style.grove) { mainTexture = main };
+            m.SetFloat("_Kind", kind);
+            m.SetTexture("_RockNormal", style.cliffNormal);
             return m;
         }
 
-        MeshFilter GrassPatch(Transform parent)
+        void PrepareLinks()
         {
-            var patch = new GameObject("Tee blades");
-            patch.transform.SetParent(parent, false);
-            var r = patch.AddComponent<MeshRenderer>();
-            r.sharedMaterial = grassMaterial;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return patch.AddComponent<MeshFilter>();
+            dome = Instantiate(library.sky, eye.transform, false);
+            grassMaterial = Dressing(3, null);
+            rockMaterial = Dressing(2, style.cliff);
+            bluffMaterial = Dressing(4, style.cliff);
+            practiceSea = style.Sea(false);
+            practiceGround = new LinksTerrain(LinksStyle.Layout.Range, null, model);
+            pinGround = new LinksTerrain(LinksStyle.Layout.Pins);
         }
 
-        void CreateTeeGrass()
+        void ClearHoleDetails()
         {
-            grassMaterial = new Material(groveBark.shader);
-            grassMaterial.SetFloat("_Kind", 3);
-            teeGrass = Blades(false);
-            GrassPatch(mat.transform).sharedMesh = teeGrass;
-            foreach (int side in new[] { -1, 1 })
-                for (int i = 0; i < 18; i++)
-                {
-                    var pos = new Vector3(side * (4.45f + .55f * Mathf.Sin(11 * i)), 0, i * .38f - 2.5f);
-                    var model = i % 11 == 0 ? library.lupine : library.fescue;
-                    var item = Instantiate(model, pos, Quaternion.Euler(0, i * 123, 0), mat.transform);
-                    item.transform.localScale *= .68f + .17f * Mathf.Cos(5 * i);
-                }
-        }
-
-        void PlaceTeeGrass()
-        {
-            if (!courseGrass)
-                courseGrass = GrassPatch(coastline.transform);
-            if (courseGrass.sharedMesh)
-                Destroy(courseGrass.sharedMesh);
-            courseGrass.sharedMesh = Blades(true);
-        }
-
-        Mesh Blades(bool course)
-        {
-            var blades = new Batch();
-            var rng = new System.Random(course ? round.number + 320 : 520);
-            float R() => (float)rng.NextDouble();
-            var dark = Tint("#346126");
-            var light = Tint("#97bd53");
-            for (int i = 0; i < 16500; i++)
+            if (holeDetails)
             {
-                float a = R() * 6.283f, r = Mathf.Sqrt(R()) * 3.8f;
-                if (r < .056f)
-                    continue;
-                var delta = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                var p = course ? coast.Ground(Hole.Tee + delta) : Horizontal(delta);
-                var root = p - Vector3.up * .009f;
-                var side = new Vector3(Mathf.Cos(i), 0, Mathf.Sin(i)) * .007f;
-                var tip = p + new Vector3(.009f, .009f + .021f * R(), .008f * R());
-                var color = Color.Lerp(dark, light, .18f + .82f * R());
-                int k = blades.Count;
-                blades.Add(root - side, color * .79f, 0, 0);
-                blades.Add(root + side, color * .79f, 1, 0);
-                blades.Add(tip, color, .5f, .12f);
-                blades.Tri(k, k + 1, k + 2);
+                holeDetails.SetActive(false);
+                Destroy(holeDetails);
             }
-            return blades.Build("Tee grass");
+            foreach (var mesh in holeMeshes)
+                Destroy(mesh);
+            holeMeshes.Clear();
+        }
+
+        // Place the same Tour clumps and shelves along each map's own contours.
+        void DressMap(LinksTerrain map, Mesh terrainMesh, Transform parent, Vector3 tee, Vector3 forward)
+        {
+            var meshes = map.Course ? holeMeshes : fieldDetails;
+            if (map.Course)
+            {
+                ClearHoleDetails();
+                holeDetails = new GameObject("Hole undergrowth");
+                holeDetails.transform.SetParent(parent, false);
+                parent = holeDetails.transform;
+            }
+            var random = new System.Random(map.Course ? 701 + round.number : map.pins ? 199 : 337);
+            float R(float a, float b) => Mathf.Lerp(a, b, (float)random.NextDouble());
+            var herbs = new Batch();
+            var stone = new Batch();
+            var brush = new Batch();
+            var planting = new LinksPlanting(stone, herbs, random, map.water);
+            var olive = Tint("#657626");
+            var oat = Tint("#EAC177");
+            var shortGrass = Tint("#629338");
+            var right = Vector3.Cross(Vector3.up, forward);
+            void Plant(Vector3 p, int i, float size)
+            {
+                var prefab = i % 5 == 0 ? library.lupine : i % 4 == 0 ? library.broom : library.fescue;
+                var item = Instantiate(prefab, p, Quaternion.Euler(0, R(0, 360), 0), parent);
+                item.transform.localScale *= size;
+            }
+            // Group trees off the shoulders of the tee. Preserve unwooded
+            // coastal holes and keep crowns clear of the line to each target.
+            void Specimen(float offset, float along, float scale, float yaw)
+            {
+                var pos = tee + forward * along + right * offset;
+                var p = map.At(pos.x, pos.z);
+                var groundCut = map.Cuts(p.x, p.z);
+                if (p.y < map.water + 1 || groundCut.x < 1 || groundCut.y < 1)
+                    return;
+                if (map.Course && (groundCut.w < .8f || groundCut.z < .5f))
+                    return;
+                var item =
+                    Instantiate(library.cypress, p - Vector3.up * .12f, Quaternion.Euler(0, yaw, 0), parent);
+                item.transform.localScale *= scale;
+            }
+            if (!map.Course)
+            {
+                Specimen(map.pins ? -12 : -14.3f, 17, 1.12f, 103);
+                Specimen(-22.8f, 27, .88f, -47);
+                if (!map.pins)
+                    Specimen(15, 25, .87f, 36);
+            }
+            else if (round.number < 3 || (round.number >= 10 && round.number <= 15))
+            {
+                float side = round.number % 2 == 0 ? -1 : 1;
+                Specimen(side * 10.3f, 18, 1.11f, 71 + round.number * 31);
+                Specimen(side * 19, 29, .94f, 89 - round.number * 13);
+            }
+            // A low, clean strip through the middle keeps the ball and markers visible.
+            for (int i = 0; i < 12600; i++)
+            {
+                bool edge = i >= 5100;
+                float z = R(-2.7f, edge ? 14 : 3.1f);
+                float x =
+                    edge ? (i % 2 == 0 ? 1 : -1) * (R(1.97f, 5.9f) + .32f * Mathf.Max(0, z)) : R(-3.3f, 3.3f);
+                var pos = tee + right * x + forward * z;
+                var p = map.At(pos.x, pos.z);
+                if (p.y <= map.water + .15f || (p - tee).sqrMagnitude < .012f)
+                    continue;
+                float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
+                if (edge && i % 239 == 0 && Mathf.Abs(x) > 3.75f)
+                    Plant(p, i, R(.55f, 1.07f));
+                float length = edge ? R(.13f, .82f) * patch * Mathf.InverseLerp(1.99f, 2.77f, Mathf.Abs(x))
+                                    : R(.021f, .036f);
+                planting.Tuft(p, length,
+                              edge ? Color.Lerp(olive, oat, patch * R(.48f, 1.5f))
+                                   : Color.Lerp(shortGrass, olive, R(0, .46f)));
+            }
+            var vertices = terrainMesh.vertices;
+            var normals = terrainMesh.normals;
+            var cuts = new System.Collections.Generic.List<Vector4>();
+            terrainMesh.GetUVs(2, cuts);
+            int shelves = 0, clumps = 0, bushes = 0;
+            var green = map.Course ? map.At(Hole.Pin) : Vector3.zero;
+            for (int j = 0; j < vertices.Length; j++)
+            {
+                var p = vertices[j];
+                var cut = cuts[j];
+                bool coast = map.Course ? p.y > .8f && p.y < 3.3f : Mathf.Abs(cut.w) < 1.9f;
+                if (map.Course && normals[j].y < .84f && cut.x > 1 && cut.y > 1 && cut.z > 1 && p.y > 2 &&
+                    p.y < 22 && shelves < 900 && R(0, 1) < .20f)
+                {
+                    float width = R(.6f, 1.8f);
+                    planting.Outcrop(p - Vector3.up * .52f, new Vector3(width, R(.71f, 1.8f), width * 1.11f));
+                    shelves++;
+                    continue;
+                }
+                if (coast && shelves < 900 && R(0, 1) < (map.Course ? .15f : .13f))
+                {
+                    float size = R(.36f, map.Course || map.pins ? 1.54f : .86f);
+                    p.y = Mathf.Max(map.water - .26f, p.y - .19f);
+                    planting.Outcrop(p, new Vector3(size, size * R(.44f, 1.08f), size * 1.27f));
+                    shelves++;
+                    continue;
+                }
+                if (p.y < map.water + .12f || cut.x < .66f || cut.y < .09f)
+                    continue;
+                if (map.Course && (p - tee).sqrMagnitude > 140 * 140 && (p - green).sqrMagnitude > 110 * 110)
+                    continue;
+                bool collar = cut.y < 1.15f;
+                bool wild = cut.z > .75f && (!map.Course || cut.w > 1);
+                if (!wild && !collar)
+                    continue;
+                float noise = Mathf.PerlinNoise(.17f * p.x + 61, .17f * p.z + 17);
+                if (noise < .33f || R(0, 1) > (collar ? .68f : .095f))
+                    continue;
+                if (clumps < 6400)
+                {
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var root = map.At(p.x + R(-.28f, .28f), p.z + R(-.28f, .28f));
+                        planting.Tuft(root, R(.08f, collar ? .22f : .53f) * noise,
+                                      Color.Lerp(olive, oat, R(.13f, .93f)));
+                    }
+                    clumps++;
+                }
+                if (!wild || collar || bushes >= 80 || noise < .56f || R(0, 1) > .11f)
+                    continue;
+                if (!map.Course && Mathf.Abs(p.x) < 16)
+                    continue;
+                if (bushes % 3 == 0)
+                    Plant(p, bushes, R(.63f, 1.25f));
+                for (int k = 0; k < 14; k++)
+                {
+                    var start = map.At(p.x + R(-.88f, .88f), p.z + R(-.95f, .95f));
+                    var end = start + new Vector3(R(-.48f, .48f), R(.29f, 1.04f), R(-.48f, .48f));
+                    brush.Bough(start - Vector3.up * .11f, end, .48f, Color.Lerp(olive, oat, R(0, .39f)));
+                }
+                bushes++;
+            }
+            void Attach(Batch batch, string label, Material material, bool shadow)
+            {
+                if (batch.Count == 0)
+                    return;
+                var mesh = batch.Build(label);
+                meshes.Add(mesh);
+                var obj = new GameObject(label);
+                obj.transform.SetParent(parent, false);
+                obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = obj.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = shadow ? UnityEngine.Rendering.ShadowCastingMode.TwoSided
+                                                    : UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Attach(herbs, "Fescue and collars", grassMaterial, false);
+            Attach(stone, "Wave-cut shelves", rockMaterial, true);
+            Attach(brush, "Scrub", groveLeaves, true);
+            if (!map.Course)
+                Attach(planting.Headlands(), "Distant bluffs", bluffMaterial, false);
         }
     }
 }

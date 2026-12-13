@@ -148,7 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b62bc8223424fb4826ca560621abdda, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::SwingScope.CoveRange
-  library: {fileID: 11400000, guid: 3188d46f3d4884a7f854970ce510f465, type: 2}
+  style: {fileID: 11400000, guid: 30b0fa8dd9504c2a82356a8e0809f634, type: 2}
 --- !u!4 &19260235
 Transform:
   m_ObjectHideFlags: 0
