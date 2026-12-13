@@ -2,6 +2,12 @@
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
+[Browse the simulator screenshots](../examples/ios/README.md)
+
+## Read your range session
+
+After a swing, the left panel shows carry, total distance, lateral offset and ball speed. The upper-right average belongs to the current session. Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.
+
 ## Play a swing
 
 1. Start a mode. Mount the phone in landscape, with the top edge to the left and the rear camera aimed at the ball. Use a stationary support outside the swing and ball path. Allow camera access. The app selects a compatible 240 or 120 fps rear camera format.

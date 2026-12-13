@@ -16,6 +16,8 @@ Explore the [shot library and tracking results](docs/SHOTS.md) for 33 clubs, par
 
 The [color and lighting study](docs/COLOR.md) compares the original and retrained detectors. Try **Orange foam** or **Yellow foam** from the example menu on Mac.
 
+[Explore the iPhone interface and shot history](examples/ios/README.md)
+
 ![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
 
 **[Browse the golf asset library](examples/kit/README.md)** · Search reusable scenery, materials and camera systems. Download the offline gallery, Unity package or editable project.
