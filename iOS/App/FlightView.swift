@@ -86,6 +86,7 @@ struct TraceView: View {
 
 struct FlightView: View {
   let projection: RegulationProjection
+  var foam = true
   @Environment(\.dismiss) var dismiss
   @State private var overhead = false
   @State private var progress = 1.0
@@ -127,14 +128,20 @@ struct FlightView: View {
             row("Landing", "%.1f°", projection.landingAngle)
           }.font(.subheadline.monospacedDigit()).frame(width: 200)
         }
-        Text(
-          projection.usedOpticalSpin
-            ? "Foam launch and optical spin informed this simulation."
-            : "This simulation estimates spin from your foam launch and ball profile."
-        ).font(.footnote).foregroundStyle(quiet)
-        Text(
-          "Experimental · trained on simulated swings. Foam rebound can change carry by tens of yards."
-        ).font(.footnote).foregroundStyle(.orange)
+        if foam {
+          Text(
+            projection.usedOpticalSpin
+              ? "Foam launch and optical spin informed this simulation."
+              : "This simulation estimates spin from your foam launch and ball profile."
+          ).font(.footnote).foregroundStyle(quiet)
+          Text(
+            "Experimental · trained on simulated swings. Foam rebound can change carry by tens of yards."
+          ).font(.footnote).foregroundStyle(.orange)
+        } else {
+          Text(
+            projection.usedOpticalSpin ? "Still air · optical spin" : "Still air · estimated spin"
+          ).foregroundStyle(quiet)
+        }
       }.padding(.horizontal, 20).background(ink)
         .navigationTitle("Simulated regulation ball").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Done") { dismiss() } }

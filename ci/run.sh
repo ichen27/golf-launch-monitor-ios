@@ -8,4 +8,4 @@ python -m ruff format --check .
 python -m unittest discover -s tests -v
 
 # Browser flight and course checks use only built-in Node modules.
-node --test course/physics.test.js course/unity.test.js
+node --test course/physics.test.js course/session.test.js course/unity.test.js

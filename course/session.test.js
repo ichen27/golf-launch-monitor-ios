@@ -1,0 +1,149 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sessionBridge, strokeRecord } from "./session.js";
+import { pinScore, rangeStroke } from "./rangeSession.js";
+import { bag } from "./physics.js";
+const pin={ yd:150, x:0, z:150, radius:13 };
+const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
+
+test("range stores launch, dispersion and flight in consistent units", () => {
+  const {shot, mark, state} = rangeStroke("one",pin,0,preset,null,4);
+  assert.equal(shot.stroke,5);
+  assert.equal(shot.source,"preset");
+  assert.equal(shot.target,150);
+  assert.equal(state.scores.length,0);
+  assert.ok(Math.abs(mark.z*0.9144-shot.carry)<1e-6);
+  assert.equal(shot.onGreen,mark.hit);
+  assert.equal(shot.trace.at(-1)[0],shot.time);
+  assert.ok(shot.trace.some(([t])=>t===shot.hang));
+  assert.ok(shot.total>shot.carry);
+  assert.equal(shot.launch.spin,bag[0][3]);
+});
+test("captured launch uses the original shot ID and direction",()=>{
+  const captured={id:"swing",club:"7 iron",speed:110,loft:18,direction:6,spin:3800,axis:0};
+  const {shot,mark}=rangeStroke("ignored",pin,0,preset,captured,0);
+  assert.equal(shot.source,"capture");
+  assert.equal(shot.id,captured.id);
+  assert.equal(shot.club,captured.club);
+  assert.equal(shot.launch.speed,captured.speed);
+  assert.ok(mark.x>0);
+  assert.equal(shot.power,undefined);
+});
+test("course includes wind, penalty and hole context without importing CSV metadata",()=>{
+  const value=strokeRecord("id","csv","Launch data",{number:4,strokes:2,pos:[5,3],aim:1,wind:15,bearing:2},
+    {speed:98,loft:16,direction:0,spin:3000,axis:5,player:"private"},{penalty:true,lie:"water"},
+    {putts:null,picked:false,remaining:100});
+  assert.equal(value.wind,15);assert.equal(value.hole,4);assert.equal(value.stroke,3);
+  assert.equal(value.penalty,true);assert.ok(!JSON.stringify(value).includes("private"));
+});
+test("bridge locks in-flight requests, returns camera response and releases on error",async()=>{
+  const seen=[];
+  const bridge=sessionBridge({postMessage:async body=>{
+    seen.push(JSON.parse(body));
+    if (seen.length===2) throw Error("No space");
+    return {id:"id"};
+  }});
+  const first=bridge.send("record",{number:9});
+  await assert.rejects(bridge.send("record",{}));
+  assert.deepEqual(await first,{id:"id"});
+  assert.equal(seen[0].state.number,9);
+  await assert.rejects(bridge.send("shot",{},{}),/No space/);
+  assert.equal(bridge.saving,false);
+  assert.equal(sessionBridge(null).active,false);
+});
+test("striped range measures side relative to center and keeps carry",()=>{
+  const {shot,mark}=rangeStroke("one",null,-2,preset,null,0);
+  assert.equal(shot.target,0);
+  assert.equal(mark.hit,null);
+  assert.ok(mark.x < 0);
+  assert.equal(mark.carry, shot.carry/0.9144);
+  assert.equal(shot.remaining, Math.abs(mark.x)*0.9144);
+});
+
+test("pin best uses only hits on the selected green and keeps the first tie", () => {
+  const hit = {target: 150, hit: true, miss: 4};
+  const marks = [hit, {...hit}, {target: 150, hit: false, miss: 1},
+    {target: 100, hit: true, miss: 0}, {target: 75, hit: false, miss: 12}];
+  assert.equal(pinScore(marks, 150).count, 3);
+  assert.equal(pinScore(marks, 150).best, hit);
+  assert.equal(pinScore(marks, 100).best.miss, 0);
+  assert.equal(pinScore(marks, 75).best, null);
+  assert.deepEqual(pinScore(marks, 300), {count: 0, best: null});
+});
+
+test("pin scoring uses first contact even if roll crosses the green edge", () => {
+  const iron = {club: "6 iron", speed: 115, power: 100};
+  const play = z => rangeStroke("pin", {yd: z, x: 0, z, radius: 13}, 0, iron, null, 0).shot;
+  // This preset carries 174.5 yards and rolls several yards farther.
+  const hold = play(175);
+  assert.equal(hold.onGreen, true);
+  assert.equal(hold.land, "green");
+  assert.equal(hold.lie, "green");
+  const through = play(163);
+  assert.equal(through.onGreen, true);
+  assert.equal(through.land, "green");
+  assert.equal(through.lie, "fairway");
+  const short = play(189);
+  assert.equal(short.onGreen, false);
+  assert.equal(short.land, "fairway");
+  assert.equal(short.lie, "green");
+  const practice = rangeStroke("range", null, 0, iron, null, 0).shot;
+  assert.equal(practice.land, "fairway");
+  assert.equal(practice.onGreen, null);
+  assert.equal(hold.carry, practice.carry);
+});
+
+import { playback, swingInput } from "./playback.js";
+
+test("the ball, tracer and camera use first contact and actual trajectory times", () => {
+  const capture = {id:"real",club:"Iron",speed:102,loft:22,direction:6,spin:5800,axis:8};
+  for (const target of [pin,null]) {
+    const {shot} = rangeStroke("ignored",target,0,preset,capture,0);
+    assert.equal(shot.source, "capture");
+    assert.equal(shot.launch.speed, 102);
+    const {frame, follow} = playback(shot,shot.hang);
+    assert.equal(follow,0);
+    assert.deepEqual(frame.slice(1,3),shot.first);
+    assert.equal(Math.hypot(frame[1],frame[2]),shot.carry);
+    for(const p of shot.trace) {
+      const sample = playback(shot,p[0]);
+      assert.deepEqual(sample.frame,p);
+      if (p[0] <= shot.hang) assert.equal(sample.follow,0);
+    }
+    assert.ok(playback(shot,shot.hang+0.03).follow > 0);
+    assert.deepEqual(playback(shot,shot.time+10).frame.slice(1,3),shot.end);
+    const [a,b] = shot.trace;
+    assert.equal(playback(shot,b[0]/2).frame[1],(a[1]+b[1])/2);
+  }
+});
+
+test("one camera request per ready ball and no fallback after a no-read", async () => {
+  let calls = 0, resolve;
+  const shots = [];
+  const arm = swingInput(true, { postMessage: () => {
+    calls++;
+    return new Promise(r=> {resolve=r});
+  }}, () => true, shot => shots.push(shot), assert.fail);
+  const first = arm();
+  await arm();
+  assert.equal(calls,1);
+  resolve(null);
+  await first;
+  assert.deepEqual(shots,[]);
+  const next = arm();
+  resolve({id:"real"});
+  await next;
+  assert.deepEqual(shots,[{id:"real"}]);
+});
+
+test("capture waits for an in-progress checkpoint", async () => {
+  let ready = true;
+  const shots = [];
+  const arm = swingInput(true, {postMessage: async () => {
+    ready = false;
+    setTimeout(() => { ready = true; }, 10);
+    return {id:"after-save"};
+  }}, () => ready, shot => shots.push(shot.id), assert.fail);
+  await arm();
+  assert.deepEqual(shots, ["after-save"]);
+});

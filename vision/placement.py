@@ -51,7 +51,19 @@ def observation(cam, swing, t):
     return x, y, d, now
 
 
-def render(renderer, cam, swing, inside, seed, offset, exposure, start=-7, stop=13):
+def render(
+    renderer,
+    cam,
+    swing,
+    inside,
+    seed,
+    offset,
+    exposure,
+    start=-7,
+    stop=13,
+    *,
+    marking=0,
+):
     rng = np.random.default_rng(seed)
     softness = rng.uniform(0.41, 0.83)
     quality = int(rng.integers(77, 97))
@@ -65,7 +77,9 @@ def render(renderer, cam, swing, inside, seed, offset, exposure, start=-7, stop=
             and swing.pose(t + (cam.readout + exposure) / 2)[0][0] + RADIUS >= 2.5
         ):
             break
-        rgb, mask = renderer.frame(cam, swing, t, inside, seed, exposure, 5)
+        rgb, mask = renderer.frame(
+            cam, swing, t, inside, seed, exposure, 5, marking=marking
+        )
         x, y, d, now = observation(cam, swing, t)
         visibility = min(1.0, cv2.sumElems(mask)[0] / (255 * np.pi * (d / 2) ** 2))
         bgr = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), softness), cv2.COLOR_RGB2BGR)

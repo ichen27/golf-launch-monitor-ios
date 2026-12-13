@@ -2,6 +2,16 @@
 
 SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
 
+Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The view stays at the tee through first landing, then follows the bounce and roll. Watch the [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
+
+**[Download the trained BallNet detector and training data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0)** · [Asset index and training instructions](docs/BALLNET.md)
+
+Explore the [shot library and tracking results](docs/SHOTS.md) for 33 clubs, partial swings, shaped shots and mishits. Try **50% 6 iron** or **PW chip** from the Range example menu.
+
+The [color and lighting study](docs/COLOR.md) compares the original and retrained detectors. Try **Orange foam** or **Yellow foam** from the example menu on Mac.
+
+![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
+
 **[Try Tour Range for Mac](docs/TOUR-RANGE.md)** · A separate coastal practice sample with five targets, simulated shots and a landing camera.
 
 **[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
@@ -14,7 +24,7 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 **[Play Pebble Beach](examples/pebble/index.html)** · [Controls, course data and validation](docs/PEBBLE.md)
 
-Tap the flag in the iOS recorder or download the HTML and open it in Chrome for an offline 18-hole simulator. Start on the seventh or select a full round. Use preset shots, manual readings or a local SwingScope CSV. Live sensor input and measured putting contours are unavailable.
+The app starts on hole 1 and accepts recorded shots with complete launch data. The standalone HTML opens on the seventh in Chrome and accepts presets, manual readings and local CSV files. Putting is automatic on both platforms.
 
 **[Browse all experiments, graphs, data and tests](docs/RESULTS.md)**
 
@@ -73,4 +83,6 @@ The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits,
 
 Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js 22 or newer is required for the course tests and enables the browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
 
-No redistribution license has been granted. Third-party data and packages retain their own terms.
+## Rights and third-party materials
+
+The original SwingScope code and artifacts are available for inspection. No redistribution license has been granted. Third-party data and packages retain their own terms. See the [course data and software notices](docs/PEBBLE.md) for OpenStreetMap, USGS and Three.js, and the [Unity project notes](Unity/README.md) for the player builds.

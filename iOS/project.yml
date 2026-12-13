@@ -18,6 +18,8 @@ targets:
       - App
       - path: ../examples/pebble/index.html
         buildPhase: resources
+      - path: ../examples/range/range.html
+        buildPhase: resources
       - Core
       - path: Fixtures
         type: folder

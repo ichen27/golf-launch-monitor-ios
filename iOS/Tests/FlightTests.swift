@@ -220,3 +220,145 @@ extension FlightTests {
     }
   }
 }
+
+extension FlightTests {
+  func testVerifiedDeparture() {
+    var gate = SwingTrigger()
+    for i in 0...100 {
+      XCTAssertEqual(
+        gate.observe(.init(repeating: 190), at: Double(i) / 240, verified: false), .waiting)
+    }
+    for i in 101...170 {
+      _ = gate.observe(.init(repeating: 190), at: Double(i) / 240, verified: true)
+    }
+    XCTAssertTrue(gate.armed)
+    for i in 171...172 {
+      XCTAssertEqual(
+        gate.observe(.init(repeating: 65), at: Double(i) / 240, verified: true), .armed)
+    }
+    XCTAssertEqual(gate.observe(.init(repeating: 190), at: 173.0 / 240, verified: true), .armed)
+    for i in 174...176 {
+      _ = gate.observe(.init(repeating: 65), at: Double(i) / 240, verified: true)
+    }
+    XCTAssertNotNil(gate.departure)
+    XCTAssertEqual(gate.observe(.init(repeating: 65), at: 0.96, verified: false), .complete)
+  }
+  func testEqualBrightnessColorDeparture() {
+    var gate = SwingTrigger()
+    let ball = SIMD3<Double>(165, 72, 18)
+    let mat = SIMD3<Double>(42, 141, 72)
+    for i in 0...64 { _ = gate.observe(ball, at: Double(i) / 240, verified: true) }
+    XCTAssertTrue(gate.armed)
+    for i in 65...67 { _ = gate.observe(mat, at: Double(i) / 240, verified: true) }
+    XCTAssertNotNil(gate.departure)
+  }
+
+  func testPartialShotReplays() async throws {
+    guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
+    for (prefix, speed, elevation, direction) in [
+      ("HalfIron/", 62.24, 19.82, -1.92), ("Chip/", 19.97, 23.27, -3.84),
+    ] {
+      let result = try await Analyzer.analyze(
+        Assets.file(prefix + "Replay.mov"), calibration: Assets.replay(prefix))
+      let launch = try XCTUnwrap(result.launch, prefix + result.status)
+      XCTAssertEqual(launch.mph, speed, accuracy: 3, prefix)
+      XCTAssertEqual(launch.elevation, elevation, accuracy: 1.5, prefix)
+      XCTAssertEqual(launch.direction, direction, accuracy: 1.5, prefix)
+    }
+  }
+
+  func testColoredFoamReplays() async throws {
+    guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
+    for prefix in ["OrangeFoam/", "YellowFoam/"] {
+      let c = try Assets.replay(prefix)
+      let movie = Assets.file(prefix + "Replay.mov")
+      let a = try await Analyzer.analyze(movie, calibration: c)
+      let launch = try XCTUnwrap(a.launch, prefix)
+      XCTAssertEqual(launch.mph, 70.88, accuracy: 3, prefix)
+      if FoamModel.current != nil { XCTAssertNotNil(a.regulationProjection, prefix) }
+
+      let asset = AVURLAsset(url: movie)
+      let track = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let out = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(track.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(out)
+      XCTAssertTrue(reader.startReading())
+      let detector = try Detector()
+      var gate = SwingTrigger()
+      var index = 0
+      while let sample = out.copyNextSampleBuffer() {
+        let image = try XCTUnwrap(sample.imageBuffer)
+        let color = try XCTUnwrap(SwingTrigger.teeColor(image, at: c.ball))
+        if index == 0 {
+          let found = try detector.detections(image, at: 0, readout: 0)
+            .contains { $0.pixel.distance(c.ball) < 6 }
+          XCTAssertTrue(found, prefix)
+          for i in -70..<0 { _ = gate.observe(color, at: Double(i) / 240, verified: found) }
+          XCTAssertTrue(gate.armed, prefix)
+        }
+        _ = gate.observe(color, at: Double(index) / 240, verified: true)
+        index += 1
+      }
+      XCTAssertNotNil(gate.departure, prefix)
+    }
+  }
+
+  func testImpactBufferAndPractice() async throws {
+    for prefix in ["Practice/", ""] {
+      let c = try Assets.replay(prefix)
+      let asset = AVURLAsset(url: Assets.file(prefix + "Replay.mov"))
+      let tracks = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let output = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(tracks.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(output)
+      XCTAssertTrue(reader.startReading())
+      var gate = SwingTrigger()
+      let format = CaptureInfo(
+        fps: 240, width: 960, height: 540, exposure: 0, iso: 0, camera: "test", demo: true)
+      let clip = try ImpactBuffer(format: format)
+      var count = 0
+      while let sample = output.copyNextSampleBuffer() {
+        let image = try XCTUnwrap(sample.imageBuffer)
+        let level = try XCTUnwrap(SwingTrigger.teeColor(image, at: c.ball))
+        if count == 0 {
+          for i in -70..<0 { _ = gate.observe(level, at: Double(i) / 240, verified: true) }
+          if prefix.isEmpty {
+            // Hold a ball in view for longer than the rolling history. The
+            // trimmed video must still begin on a decodable frame.
+            for i in -520..<0 {
+              try clip.append(image, time: CMTime(value: Int64(14 * 240 + i), timescale: 240))
+              try await Task.sleep(for: .milliseconds(4))
+            }
+          }
+        }
+        _ = gate.observe(level, at: sample.presentationTimeStamp.seconds, verified: true)
+        try clip.append(
+          image, time: sample.presentationTimeStamp + CMTime(seconds: 14, preferredTimescale: 240))
+        count += 1
+      }
+      if !prefix.isEmpty {
+        XCTAssertNil(gate.departure)
+        continue
+      }
+      XCTAssertNotNil(gate.departure)
+      let frames = try clip.drain()
+      XCTAssertLessThanOrEqual(frames.count, 480)
+      XCTAssertGreaterThan(frames.count, 240)
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+        UUID().uuidString + ".mov")
+      defer { try? FileManager.default.removeItem(at: url) }
+      try await ImpactBuffer.write(frames, to: url)
+      let analysis = try await Analyzer.analyze(url, calibration: c, impactWindow: true)
+      XCTAssertEqual(analysis.times.first ?? -1, 0, accuracy: 0.001)
+      if Assets.hasDetector {
+        let launch = try XCTUnwrap(analysis.launch)
+        XCTAssertEqual(launch.mph, 81.19, accuracy: 3)
+        XCTAssertEqual(launch.direction, 5.46, accuracy: 1.5)
+      }
+    }
+  }
+}

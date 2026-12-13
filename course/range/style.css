@@ -446,3 +446,33 @@ i {
     font-size: 13px;
   }
 }
+
+#capture {
+  position: absolute;
+  top: clamp(68px, 16vh, 104px);
+  left: 12px;
+  padding: 10px 14px;
+  background: var(--glass);
+  color: var(--lime);
+  font-weight: 700;
+  border-radius: 12px;
+}
+#reset[hidden] { display:none; }
+#mode[hidden] { display: none; }
+#rule {
+  position: absolute;
+  right: 10px;
+  top: clamp(71px, 16vh, 104px);
+  color: var(--lime);
+  background: var(--glass);
+  padding: 8px 10px;
+  border-radius: 10px;
+  letter-spacing: 0.25px;
+}
+body:has(#rule) #result { top: 31%; }
+#trail { position:absolute; inset:0; pointer-events:none; }
+#flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:12px; padding:9px 15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.automatic #hit, .automatic #controls label, .automatic #capture, .flying #controls, .flying #rule, .flying #capture { display:none; }
+.automatic #controls { width:auto; grid-template-columns:max-content 134px; gap:24px; }
+.live { color:var(--lime); font-size:16px; }
+#result { font-size:clamp(11px, 1.9vw, 16px); }

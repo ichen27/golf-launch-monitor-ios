@@ -1,12 +1,13 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SwingScope"><title>Pebble Beach · SwingScope</title>
 <style>/*STYLE*/</style>
 <body>
+<script>if (window.swingScopeAuto) document.body.classList.add("automatic");</script>
 <canvas id="world" aria-label="3D golf course"></canvas><canvas id="overlay"></canvas>
 <div id="load">Preparing the course…</div>
 <header><button class="card heading" id="holes" aria-label="Select hole and view scorecard"><span class="number" id="num">07</span><span><b>Pebble Beach <small>⌄</small></b><span class="sub" id="par"></span></span></button>
 <div class="card wind"><button id="breeze" title="Change wind"><span id="arrow">↑</span><span id="wind"></span></button></div>
 <div class="card tools"><button id="view" title="Toggle aerial view (V)" aria-label="Aerial view">⌖</button><button id="replay" title="Replay last shot" aria-label="Replay last shot">↻</button><button id="light" title="Switch to daylight" aria-label="Sunset lighting" aria-pressed="true">☀</button><button id="full" title="Full screen" aria-label="Full screen">⛶</button><button id="help" title="How to play">?</button></div></header>
-<div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div></div>
+<div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div><button id="capture" hidden>Record swing</button></div>
 <div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="maptext">CLICK TO AIM</div></div>
 <div id="result" class="card" hidden><div class="sub" id="land"></div><div id="metrics"></div><div id="spin"></div><div class="actions"><button id="back">Mulligan</button><button class="hot" id="next">Next shot</button></div></div>
 <div id="controls" class="card">

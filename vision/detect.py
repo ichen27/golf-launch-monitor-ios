@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from vision.color_candidates import candidates as color_candidates
 from vision.dataset import read
 
 SIZE = 32
@@ -97,10 +98,17 @@ def prepare(folder):
 def train(folder, path, epochs=18, device="cpu"):
     torch.manual_seed(19)
     samples, labels = prepare(folder)
+    net = BallNet()
+    optimize(net, samples, labels, epochs, device)
+    # Preserve legacy checkpoint format.
+    torch.save(net.cpu().state_dict(), path)
+
+
+def optimize(net, samples, labels, epochs, device, lr=0.002):
     print("Crops", len(samples), "positive", int(labels[:, 0].sum()), flush=True)
     samples, labels = samples.to(device), labels.to(device)
-    net = BallNet().to(device)
-    opt = torch.optim.AdamW(net.parameters(), lr=0.002)
+    net = net.to(device)
+    opt = torch.optim.AdamW(net.parameters(), lr=lr)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=0.00018)
     for epoch in range(epochs):
         for batch in torch.randperm(len(samples), device=device).split(192):
@@ -118,19 +126,22 @@ def train(folder, path, epochs=18, device="cpu"):
             opt.step()
         schedule.step()
         print(epoch + 1, round(loss.item(), 4), flush=True)
-    torch.save(net.cpu().state_dict(), path)
 
 
 def load(path):
     net = BallNet()
-    net.load_state_dict(torch.load(path, weights_only=True, map_location="cpu"))
+    data = torch.load(path, weights_only=True, map_location="cpu")
+    net.color = data.get("proposals") == "rgb-v1"
+    net.load_state_dict(data["weights"] if net.color else data)
     return net.eval()
 
 
 @torch.inference_mode()
-def detect(net, frames):
+def detect(net, frames, *, propose=None):
     # The only inputs are the learned weights and image bytes.
-    boxes = [proposals(rgb) for rgb in frames]
+    if propose is None:
+        propose = color_candidates if getattr(net, "color", False) else proposals
+    boxes = [propose(rgb) for rgb in frames]
     crops = [patch(frame, xy) for frame, items in zip(frames, boxes) for xy in items]
     if not crops:
         return [[] for _ in frames]

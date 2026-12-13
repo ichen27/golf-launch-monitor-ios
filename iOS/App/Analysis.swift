@@ -17,6 +17,7 @@ enum Assets {
 final class Detector {
   private let model: MLModel?
   private var image = [UInt8](repeating: 0, count: 960 * 540 * 4)
+  private var localMean = [UInt8](repeating: 0, count: 960 * 540 * 4)
   private var bright = [UInt8](repeating: 0, count: 960 * 540)
   private var stack = [Int]()
   init() throws {
@@ -53,12 +54,30 @@ final class Detector {
     if code != kvImageNoError { throw Issue("Frame resizing failed.") }
   }
 
-  // Flood fill small neutral highlights. Ignore connected background regions.
-  private func candidates() -> [Pixel] {
+  // Keep white highlights and look for local contrast in any color channel.
+  // Only the proposal mask is filtered. BallNet and spin see the original RGB.
+  private func candidates() throws -> [Pixel] {
+    let code = image.withUnsafeMutableBytes { pixels in
+      localMean.withUnsafeMutableBytes { means in
+        var src = vImage_Buffer(data: pixels.baseAddress, height: 540, width: 960, rowBytes: 3840)
+        var dst = vImage_Buffer(data: means.baseAddress, height: 540, width: 960, rowBytes: 3840)
+        return vImageBoxConvolve_ARGB8888(
+          &src, &dst, nil, 0, 0, 29, 29, nil, vImage_Flags(kvImageEdgeExtend))
+      }
+    }
+    guard code == kvImageNoError else { throw Issue("Color contrast filter failed.") }
     var boxes = [(Int, Pixel)]()
     for i in bright.indices {
       let j = i * 4
-      bright[i] = min(image[j], image[j + 1], image[j + 2]) > 145 ? 1 : 0
+      let b = Int(image[j])
+      let g = Int(image[j + 1])
+      let r = Int(image[j + 2])
+      let white = min(b, g, r) > 145
+      let contrast =
+        (b >= 82 && b - Int(localMean[j]) >= 34)
+        || (g >= 82 && g - Int(localMean[j + 1]) >= 34)
+        || (r >= 82 && r - Int(localMean[j + 2]) >= 34)
+      bright[i] = white || contrast ? 1 : 0
     }
     for i in bright.indices where bright[i] != 0 {
       stack.removeAll(keepingCapacity: true)
@@ -106,7 +125,7 @@ final class Detector {
   func detections(_ pixel: CVPixelBuffer, at time: Double, readout: Double) throws -> [Detection] {
     try resize(pixel)
     var result = [Detection]()
-    for center in candidates() {
+    for center in try candidates() {
       let cx = Int(center.x.rounded())
       let cy = Int(center.y.rounded())
       var p = Pixel(Double(cx) - 0.5, Double(cy) - 0.5)
@@ -153,11 +172,16 @@ struct Analysis: Codable {
 }
 
 enum Analyzer {
-  static func analyze(_ url: URL, calibration: Calibration) async throws -> Analysis {
+  static func analyze(_ url: URL, calibration: Calibration, impactWindow: Bool = false) async throws
+    -> Analysis
+  {
     let asset = AVURLAsset(url: url)
     guard let track = try await asset.loadTracks(withMediaType: .video).first else {
       throw Issue("Video has no frames.")
     }
+    // Decode the complete clip so saved frame indices remain valid. Run the
+    // detector only near the departure, which has 220 ms of post-roll.
+    let scanStart = impactWindow ? try await asset.load(.duration).seconds - 0.42 : 0
     let reader = try AVAssetReader(asset: asset)
     let output = AVAssetReaderTrackOutput(
       track: track,
@@ -178,7 +202,7 @@ enum Analyzer {
         throw Issue("Invalid frame timestamp.")
       }
       times.append(time)
-      if useNetwork {
+      if useNetwork && time >= scanStart {
         let detections = try autoreleasepool {
           try detector.detections(buffer, at: time, readout: calibration.readout)
         }

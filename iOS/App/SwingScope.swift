@@ -6,24 +6,48 @@ let quiet = Color(red: 0.63, green: 0.72, blue: 0.7)
 let ink = Color(red: 0.03, green: 0.075, blue: 0.08)
 
 @main struct SwingScope: App {
-  var body: some Scene { WindowGroup { RecorderView().preferredColorScheme(.dark) } }
+  var body: some Scene { WindowGroup { GameHost().preferredColorScheme(.dark) } }
 }
 
 struct RecorderView: View {
-  @StateObject var state = Session()
+  @ObservedObject var state: Session
+  var courseReturn: ((Shot?) -> Void)? = nil
+  var startGame: ((Bool) -> Void)? = nil
+  @State private var captured: Shot?
+  @State private var leaveMenu = false
   @State var library = false
   @State var height = false
   @State var ballSheet = false
   @State var help = false
-  @State private var course = false
+
   @Environment(\.scenePhase) var scene
   var body: some View {
     GeometryReader { geo in
       VStack(spacing: 10) {
         HStack(spacing: 9) {
-          Image(systemName: "scope").font(.title2).foregroundStyle(accent)
-          Text("SwingScope").font(.headline)
+          Button {
+            if startGame != nil {
+              state.closeGame(finish: false)
+            } else if let courseReturn {
+              state.leave()
+              courseReturn(nil)
+            } else {
+              leaveMenu = true
+            }
+          } label: {
+            Label(
+              state.round?.mode == .course
+                ? "Course" : state.round?.mode == .closest ? "Pin" : "Range",
+              systemImage: "chevron.left")
+          }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
+          if let startGame {
+            Button("Preview controls") {
+              state.leave()
+              state.loadReplay()
+              startGame(false)
+            }.accessibilityIdentifier("previewMode")
+          }
           if state.demo {
             Menu {
               ForEach(Session.Example.allCases, id: \.self) { item in
@@ -38,7 +62,7 @@ struct RecorderView: View {
             }
             .disabled(state.busy).accessibilityIdentifier("examples")
           }
-          #if !targetEnvironment(macCatalyst)
+          #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
             Button {
               if state.demo { state.startLive() } else { state.loadReplay() }
             } label: {
@@ -48,16 +72,9 @@ struct RecorderView: View {
             }.disabled(state.busy)
           #endif
           Button {
-            state.leave()
-            course = true
-          } label: {
-            Image(systemName: "flag.fill").foregroundStyle(accent)
-          }
-          .disabled(state.busy).accessibilityIdentifier("course").accessibilityLabel("Play Pebble Beach")
-          Button {
             library = true
           } label: {
-            Label("Shots · \(state.saved.count)", systemImage: "tray.full")
+            Label("Shots · \(state.currentShots.count)", systemImage: "tray.full")
           }.disabled(state.busy).accessibilityIdentifier("library")
           Button {
             help = true
@@ -73,15 +90,35 @@ struct RecorderView: View {
     }
     .background(ink.ignoresSafeArea())
     .statusBarHidden()
-    .onAppear { if !course { state.enter() } }
-    .fullScreenCover(isPresented: $course, onDismiss: {
-      if scene == .active { state.enter() }
-    }) { CourseView() }
-    .onChange(of: scene) { _, value in
-      if value == .active && !course { state.enter() } else if value == .background { state.leave() }
+    .onAppear {
+      state.enter()
+      #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
+        if startGame != nil && state.demo { state.startLive() }
+      #endif
     }
-    .sheet(item: $state.selected) { s in ShotEditor(state: state, shot: s) }
-    .sheet(isPresented: $library) { History(state: state) }
+    .onDisappear { if startGame == nil { state.leave() } }
+    .onChange(of: scene) { _, value in
+      if value == .active { state.enter() } else if value == .background { state.leave() }
+    }
+    .confirmationDialog("Range session", isPresented: $leaveMenu) {
+      Button("Save & exit") { state.closeGame(finish: false) }
+      Button("Finish session") { state.closeGame(finish: true) }
+    }
+    .sheet(
+      item: $state.selected,
+      onDismiss: {
+        if let courseReturn, let shot = captured {
+          state.leave()
+          captured = nil
+          courseReturn(shot)
+        }
+      }
+    ) { s in
+      ShotEditor(state: state, shot: s, onSave: courseReturn == nil ? nil : { captured = $0 })
+    }
+    .sheet(isPresented: $library) {
+      NavigationStack { SessionDetail(state: state, round: state.round) }
+    }
     .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
     .sheet(isPresented: $height) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }
@@ -133,7 +170,9 @@ struct RecorderView: View {
               ? (state.demo
                 ? "Run the sample through the shot analyzer."
                 : "Record one swing. Capture stops after 8 seconds.")
-              : "Drag the ring to the ball. Aim the arrow along the ground."
+              : startGame != nil && !state.demo
+                ? "Set the ring on the ball. Aim the arrow down your target line. Wait for Ready, then swing. Impact clips save automatically."
+                : "Drag the ring to the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
           if let foam = state.calibration.foam {
             Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
@@ -190,13 +229,31 @@ struct RecorderView: View {
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
+      if startGame != nil && state.demo {
+        Text("Example video · no live camera").font(.caption).foregroundStyle(quiet)
+      }
       if state.phase == .ready {
         Button("Adjust alignment") { state.phase = .setup }.font(.caption.weight(.semibold))
           .foregroundStyle(quiet)
       }
       Button {
         switch state.phase {
-        case .setup: state.lock()
+        case .setup:
+          if let startGame {
+            guard Assets.hasDetector else {
+              state.notice = "Ball tracking is unavailable in this build. Choose Preview controls."
+              return
+            }
+            guard let pose = try? state.calibration.solve(), pose.sensitivity <= 2 else {
+              state.notice =
+                "Check camera tilt and height. Move the arrow farther down the ground line."
+              return
+            }
+            state.lock()
+            if state.phase == .ready { startGame(true) }
+          } else {
+            state.lock()
+          }
         case .ready: state.capture()
         case .recording: state.stop()
         case .processing: break
@@ -204,7 +261,11 @@ struct RecorderView: View {
       } label: {
         HStack {
           switch state.phase {
-          case .setup: Label("Lock alignment", systemImage: "lock")
+          case .setup:
+            Label(
+              startGame == nil
+                ? "Lock alignment" : state.demo ? "Play example swing" : "Lock & start",
+              systemImage: startGame == nil ? "lock" : "play.fill")
           case .ready:
             Label(
               state.demo ? "Run replay" : "Record swing",

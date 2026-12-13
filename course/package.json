@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test physics.test.js range/range.test.js unity.test.js",
+    "test": "node --test physics.test.js range/range.test.js session.test.js unity.test.js",
     "unity": "node unity.js",
     "build": "node build.js",
     "range": "node range/build.js"

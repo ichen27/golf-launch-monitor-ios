@@ -6,7 +6,7 @@ What would a regulation ball have done under the same club delivery? SwingScope 
 
 ## What the camera sees
 
-The plain and dotted foam replays share a synthetic iron delivery, seed 860003. The renderer positions the club, ground and 42.6 mm ball in 3D, changes the club and ball velocities at impact, then samples the ball under gravity and quadratic drag. A 1080p virtual camera records 240 fps with a short exposure, rolling readout, lens distortion, blur and noise. The replay supplies camera setup and ball profile. The detector and rotation solver work from decoded frames. These two clips exercise the video pipeline on one swing. They cannot establish camera accuracy.
+The [orange and yellow](COLOR.md), plain and dotted foam replays share a synthetic iron delivery, seed 860003. The renderer positions the club, ground and 42.6 mm ball in 3D, changes the club and ball velocities at impact, then samples the ball under gravity and quadratic drag. A 1080p virtual camera records 240 fps with a short exposure, rolling readout, lens distortion, blur and noise. The replay supplies camera setup and ball profile. The detector and rotation solver work from decoded frames. These two clips exercise the video pipeline on one swing. They cannot establish camera accuracy.
 
 In live mode, enter the actual mass (3–14 g) and diameter (40–45 mm). The defaults are 9 g EVA and 42.6 mm. Soft sponge, EVA, polyurethane and compressed foam have starting masses of 4, 9, 9 and 13 g. The short-flight fit uses the radius for scale and a constant drag coefficient of 0.35 with the selected area and mass. The camera still needs alignment, lens height and a level hitting surface.
 

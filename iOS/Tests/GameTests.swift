@@ -1,0 +1,172 @@
+import AVFoundation
+import XCTest
+
+@testable import SwingScope
+
+final class GameTests: XCTestCase {
+  func testResumeAndFinishAreDurable() throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    var a = RoundRecord(.range)
+    try a.save(in: tmp)
+    var b = RoundRecord(GameMap.courses[0])
+    b.checkpoint = GameCheckpoint(
+      number: 7, strokes: 2, scores: [5] + Array(repeating: nil, count: 17), pos: [1, 2], aim: 0.3,
+      wind: 5, bearing: 0, pending: nil)
+    try b.save(in: tmp)
+    a.ended = Date()
+    try a.save(in: tmp)
+    let items = RoundRecord.list(in: tmp)
+    XCTAssertEqual(items.count, 2)
+    XCTAssertNotNil(items.first(where: { $0.id == a.id })?.ended)
+    let resumed = try XCTUnwrap(items.first(where: { $0.id == b.id })?.checkpoint)
+    XCTAssertEqual(resumed.scores.first, 5)
+    XCTAssertEqual(resumed.number, 7)
+    XCTAssertEqual(resumed.pos, [1, 2])
+    XCTAssertNoThrow(try resumed.validate(for: GameMap.courses[0]))
+    XCTAssertThrowsError(try resumed.validate(for: .range))
+  }
+
+  func testSeparatePinScoringAndResume() throws {
+    var record = RoundRecord(.closest)
+    let checkpoint = GameCheckpoint(
+      number: 1, strokes: 150, scores: [], pos: [0, 0],
+      aim: 1, wind: 0, bearing: 0, pending: nil, target: 150, offset: 2)
+    record.checkpoint = checkpoint
+    let stored = try JSONDecoder().decode(RoundRecord.self, from: JSONEncoder().encode(record))
+    XCTAssertEqual(stored.map?.mode, .closest)
+    XCTAssertEqual(stored.checkpoint?.target, 150)
+    XCTAssertNoThrow(try checkpoint.validate(for: .closest))
+    XCTAssertThrowsError(try checkpoint.validate(for: .range))
+    func attempt(_ pin: Double, _ remaining: Double, _ hit: Bool) -> GameStroke {
+      GameStroke(
+        id: UUID(), source: .preset, hole: 1, stroke: 151, club: "Iron",
+        launch: GameLaunch(speed: 90, loft: 18, direction: 0, spin: 5000, axis: 0), aim: 0, wind: 0,
+        bearing: 0, start: [0, 0], first: [125, 0], end: [128, 0], lie: "fairway", land: "fairway",
+        penalty: false, putts: nil, picked: false, remaining: remaining, carry: 125, total: 128,
+        peak: 20, hang: 3, time: 4, trace: [[0, 0, 0, 0], [4, 128, 0, 0]], target: pin, onGreen: hit
+      )
+    }
+    let winner = attempt(150, 0.7, true)
+    let best = GameStroke.closestByTarget([
+      attempt(150, 2, true), winner, attempt(150, 0.7, true),
+      attempt(150, 0.2, false), attempt(175, 0, true), attempt(250, 40, false),
+    ])
+    XCTAssertEqual(best.count, 2)
+    XCTAssertEqual(best[150]?.id, winner.id)
+    XCTAssertEqual(best[175]?.pinDistance, "0.0 ft")
+    XCTAssertNoThrow(try winner.validate(for: .closest))
+    XCTAssertThrowsError(try winner.validate(for: .range))
+    XCTAssertThrowsError(try attempt(0, 2, true).validate(for: .closest))
+  }
+
+  func testLargeBucketOfBalls() throws {
+    let bucket = GameCheckpoint(
+      number: 1, strokes: 150, scores: [], pos: [0, 0],
+      aim: 0, wind: 0, bearing: 0, pending: nil)
+    XCTAssertNoThrow(try bucket.validate(for: .range))
+  }
+
+  func testFinishingPendingHoleKeepsAutomaticPutts() {
+    let stroke = GameStroke(
+      id: UUID(), source: .preset, hole: 18, stroke: 3, club: "Wedge",
+      launch: GameLaunch(speed: 50, loft: 32, direction: 0, spin: 5700, axis: 0), aim: 0, wind: 0,
+      bearing: 0, start: [0, 0], first: [50, 0], end: [53, 0], lie: "green", land: "green",
+      penalty: false, putts: 2, picked: false, remaining: 7, carry: 50, total: 53, peak: 12,
+      hang: 3, time: 4, trace: [[0, 0, 0, 0], [4, 53, 0, 0]])
+    var checkpoint = GameCheckpoint(
+      number: 18, strokes: 2,
+      scores: Array(repeating: nil, count: 18), pos: [0, 0], aim: 0, wind: 0, bearing: 0,
+      pending: stroke.id)
+    checkpoint.finish(with: stroke)
+    XCTAssertEqual(checkpoint.scores[17], 5)
+    XCTAssertNil(checkpoint.pending)
+  }
+
+  func testShotWithoutSessionStillOpens() throws {
+    let s = Shot(calibration: .initial, capture: FlightMovie.format, reference: Reference())
+    let old = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(s))
+    XCTAssertNil(old.game)
+    XCTAssertNil(old.roundID)
+    XCTAssertNil(old.launchForPlay)
+    XCTAssertEqual(s.movie.deletingLastPathComponent(), s.metadata.deletingLastPathComponent())
+  }
+
+  @MainActor func testOriginalVideoSurvivesRoundAndMulligan() async throws {
+    let state = Session()
+    state.begin(GameMap.courses[0])
+    let room = try XCTUnwrap(state.round)
+    var shot = Shot(
+      calibration: try Assets.replay(), capture: FlightMovie.format, reference: Reference())
+    defer {
+      try? FileManager.default.removeItem(at: shot.folder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(room.id.uuidString + ".json"))
+    }
+    try state.link(&shot)
+    let launch = Launch(
+      mph: 80, elevation: 20, direction: 2, impactSeconds: 0.1, medianPixelError: 0.6)
+    shot.analysis = Analysis(
+      times: [0.1], track: [], launch: launch, status: "Test",
+      spin: SpinReading(source: .optical, rpm: 3500, axisDegrees: 1, reason: "Test"))
+    try shot.save()
+    let movie = try Data(contentsOf: Assets.file("Replay.mov"))
+    try movie.write(to: shot.movie)
+    state.replace(shot)
+    let stroke = GameStroke(
+      id: shot.id, source: .capture, hole: 1, stroke: 1, club: "Iron",
+      launch: try XCTUnwrap(shot.launchForPlay), aim: 0, wind: 0, bearing: 0, start: [0, 0],
+      first: [80, 0], end: [85, 0], lie: "rough", land: "rough", penalty: false, putts: nil,
+      picked: false, remaining: 150, carry: 80, total: 85, peak: 20, hang: 3, time: 4,
+      trace: [[0, 0, 0, 0], [2, 40, 0, 20], [4, 85, 0, 0]])
+    func checkpoint(_ pending: UUID?) -> GameCheckpoint {
+      GameCheckpoint(
+        number: 1, strokes: 0, scores: Array(repeating: nil, count: 18), pos: [0, 0], aim: 0,
+        wind: 0, bearing: 0, pending: pending)
+    }
+    try await state.accept(
+      GameEvent(action: .shot, state: checkpoint(shot.id), shot: stroke), in: room.id)
+    XCTAssertTrue(try state.initialGameData(XCTUnwrap(state.round)).contains(shot.id.uuidString))
+    try await state.accept(
+      GameEvent(action: .mulligan, state: checkpoint(nil), shot: nil), in: room.id)
+    do {
+      try await state.accept(
+        GameEvent(action: .shot, state: checkpoint(shot.id), shot: stroke), in: room.id)
+      XCTFail("Stale shot rolled back the mulligan")
+    } catch {}
+    XCTAssertNil(state.round?.checkpoint?.pending)
+    let saved = Store.list().filter { $0.roundID == room.id }
+    XCTAssertEqual(saved.count, 1)
+    XCTAssertTrue(saved[0].game?.mulligan == true)
+    XCTAssertEqual(saved[0].analysis?.spin?.rpm, 3500)
+    XCTAssertEqual(try Data(contentsOf: saved[0].movie), movie)
+    XCTAssertEqual(saved[0].game?.total, 85)
+    state.closeGame(finish: true)
+    XCTAssertNil(state.round)
+    do {
+      try await state.accept(
+        GameEvent(action: .checkpoint, state: checkpoint(nil), shot: nil), in: room.id)
+      XCTFail("Closed session accepted an event")
+    } catch {}
+  }
+
+  func testFlightVideoPlayable() async throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".mov")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let stroke = GameStroke(
+      id: UUID(), source: .preset, hole: 1, stroke: 151, club: "Iron",
+      launch: GameLaunch(speed: 100, loft: 18, direction: 0, spin: 4000, axis: 4), aim: 0, wind: 0,
+      bearing: 0, start: [0, 0], first: [120, 0], end: [125, 0], lie: "fairway", land: "fairway",
+      penalty: false, putts: nil, picked: false, remaining: 100, carry: 120, total: 125, peak: 20,
+      hang: 3, time: 4,
+      trace: [[0, 0, 0, 0], [1, 40, 0, 16], [2, 80, 0, 20], [3, 120, 0, 0], [4, 125, 0, 0]])
+    try stroke.validate(for: .range)
+    try await FlightMovie.write(stroke, to: file)
+    let asset = AVURLAsset(url: file)
+    let duration = try await asset.load(.duration)
+    XCTAssertEqual(duration.seconds, 4, accuracy: 0.06)
+    let tracks = try await asset.loadTracks(withMediaType: .video)
+    XCTAssertEqual(tracks.count, 1)
+  }
+}

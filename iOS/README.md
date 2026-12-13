@@ -1,28 +1,41 @@
 # SwingScope recorder
 
-This prototype records one swing at a time and pairs it with a manually entered launch monitor reading. The iPhone app and Mac Catalyst replay use the same video analysis code. Estimates are experimental. Physical iPhone calibration and real shot accuracy remain unverified.
+Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
-## Play a course
+## Play a swing
 
-Tap the flag in the recorder toolbar to open [Pebble Beach](../docs/PEBBLE.md). The Xcode target bundles the standalone course HTML as a resource, so course play needs neither a server nor detector weights. The recorder pauses while the course is open. Tap × to return. To include simulator edits in the app, rebuild the HTML from the course directory and then rebuild the Xcode target.
+1. Start a mode. Mount the phone in landscape, with the top edge to the left and the rear camera aimed at the ball. Use a stationary support outside the swing and ball path. Allow camera access. The app selects a compatible 240 or 120 fps rear camera format.
+2. Set **Lens / tee** to the measured heights. Put the ring over the stationary ball and drag the arrow along the intended ground line. The arrow sets straight ahead. Aiming on the map rotates that line in the simulation. Select the correct ball profile.
+3. Choose **Lock & start** once. Keep the phone fixed. Wait for **Ready · swing now**, then swing. The app saves the impact clip and plays a usable reading automatically. No tap starts the shot. A ball that leaves without a reliable launch and spin reading cannot advance play.
+4. On the range or pin challenge, replace the ball at the mark and wait for Ready again. On the course, accept the result to move to the next lie or take a mulligan. Use **… → Camera setup** if the phone or hitting spot moves. Recheck alignment after any change in camera orientation, even if the app does not warn you.
+
+The Mac and iPhone simulator use synthetic video. Select **Play example swing** to exercise the analyzer and game together. **Next example** repeats the clip. With no local model, choose **Preview controls** for presets, course data entry and the manual recorder. A clean checkout excludes private weights.
+
+The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
+
+The detector checks local color contrast automatically. For a synthetic trial on Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Check the alignment ring if a spare ball is nearby. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
+
+The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitching-wedge chip. On Mac choose **Range → Outdoor iron → 50% 6 iron** or **PW chip**, then **Play example swing**. These are fixed synthetic videos. The app measures the moving ball. Club, strike location and swing path are simulation inputs only.
 
 ## Try it
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.
 
-Open the **Outdoor iron** menu. Choose a regular shot, **Practice swing**, **Dotted drive**, **Foam iron** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **Shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
+For the manual analysis workflow choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
-For **Foam at Home**, replay **Foam iron** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
+For **Foam at Home**, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
 
 **Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The separate regulation projection estimates its own spin, with or without that input.
 
 ## Enable inference
 
-The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, train a checkpoint following the repository's docs/VISION.md. In that Python environment on macOS, run from the repository root before rebuilding the app.
+For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and foam conversion require separate models.
+
+The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
 
 ```sh
 python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
-python -m vision.ios_export private/rig/ball.pt iOS/Fixtures
+python -m vision.ios_export private/matrix/shots.pt iOS/Fixtures
 ```
 
 The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. For foam projection, train the paired model with either the default flight coefficients below or your own calibrated coefficients by appending `--flight private/model.json`.
@@ -32,7 +45,7 @@ python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/
 python -m vision.foam iOS/Fixtures/FoamModel.json private/foam-report.json
 ```
 
-Rebuild after export. Keep local weights and real recordings out of Git. The six included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
+Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
 
 ## Record a paired shot
 
@@ -54,4 +67,4 @@ xcodebuild -project SwingScope.xcodeproj -scheme SwingScope \
   -parallel-testing-enabled NO test
 ```
 
-Tests cover pose, a moving and stationary ball, dropped observations, video writing and timing, reference validation, replay and the save flow. With the detector installed, both simulated strikes must fall within 3 mph and 1.5 degrees of their rendered values. The practice swing must produce no reading. Additional tests exercise dotted and plain shots, fallback selection, ball dimensions, projection and saved history. Numerical parity tests with weights installed target the evaluation checkpoints. Retraining or changing the flight calibration can change these values. For real validation, compare manual centers and detector tracks on identical paired clips, hold out players and venues, and report coverage alongside errors separately indoors and outdoors.
+Tests cover pose, a moving and stationary ball, dropped observations, video writing and timing, reference validation, replay and the save flow. With the detector installed, the full and partial reference strikes must fall within 3 mph and 1.5 degrees of their rendered values. The practice swing must produce no reading. Additional tests exercise dotted and plain shots, fallback selection, ball dimensions, projection and saved history. Numerical parity tests with weights installed target the evaluation checkpoints. Retraining or changing the flight calibration can change these values. For real validation, compare manual centers and detector tracks on identical paired clips, hold out players and venues, and report coverage alongside errors separately indoors and outdoors.
