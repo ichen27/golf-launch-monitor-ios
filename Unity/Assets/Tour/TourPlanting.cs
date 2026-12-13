@@ -169,6 +169,30 @@ namespace SwingScope
                 }
             }
 
+            foreach (var anchor in new[] { new Vector2(-5.65f, 6), new Vector2(5.85f, 8.4f),
+                                           new Vector2(-15, 21), new Vector2(-26, 165), new Vector2(36, 185) })
+                for (int i = 0; i < 17; i++)
+                {
+                    var root = OnGround(anchor.x + R(-1.8f, 1.8f), anchor.y + R(-1.6f, 3.4f));
+                    if (root.y > SeaLevel + 3 && root.x < Shore(root.z) - 1)
+                        planting.Heath(leaves, root, R(.54f, 1.18f));
+                }
+
+            // Follow the contour of every bunker with irregular islands of fine fescue.
+            foreach (var bunker in traps)
+                for (int i = 0; i < 1600; i++)
+                {
+                    float a = R(0, 6.28f), d = R(.94f, 1.41f);
+                    float x = bunker.x + Mathf.Cos(a) * bunker.z * d;
+                    float z = bunker.y + Mathf.Sin(a) * bunker.w * d;
+                    float edge = TrapDistance(x, z, bunker);
+                    if (edge < 1.04f || edge > 1.29f || Mathf.PerlinNoise(x * .46f, z * .46f) < .36f)
+                        continue;
+                    if (System.Array.Exists(greens, g => g.Contour(x, z) < 1.14f))
+                        continue;
+                    planting.Tuft(OnGround(x, z), R(.08f, .235f), Color.Lerp(olive, oat, R(.19f, .89f)));
+                }
+
             void Install(Batch batch, string label, int kind, Texture texture, bool casts)
             {
                 var mat = Keep(new Material(style.grove));

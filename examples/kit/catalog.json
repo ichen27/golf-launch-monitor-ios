@@ -294,6 +294,41 @@
         "GolfFlight.cs",
         "PebblePlay.cs"
       ]
+    },
+    {
+      "name": "Overhead course map",
+      "category": "Cameras",
+      "source": "Tour/LinksMap.cs",
+      "description": "A cached view of the playable terrain, water and trees, with separate aiming and shot overlays.",
+      "use": "Call Update from LateUpdate with a new key when the layout or light changes. Match the display rectangle to the render aspect. Use Plot and Point for markers and aiming. Release the texture on teardown.",
+      "views": [
+        "pebble/unity/pebble.png",
+        "range/unity/pin.png"
+      ],
+      "related": [
+        "GolfTurf.cs",
+        "CoveControls.cs",
+        "PebbleControls.cs",
+        "Tour/TourHud.cs",
+        "Tour/Links.shader"
+      ]
+    },
+    {
+      "name": "Coastal shrubs and reeds",
+      "category": "Plants",
+      "source": "Tour/LinksPlanting.cs",
+      "description": "Clustered foliage with shaded lower branches and olive or russet tips. Tufts line the practice shore and bunker lips.",
+      "use": "Use LinksPlanting.Heath with a foliage batch anchored on terrain. Use Tuft for fine reeds. Match the material to the leaf or grass mesh and leave the landing area clear.",
+      "views": [
+        "range/unity/tee.png",
+        "pebble/unity/eighth.png"
+      ],
+      "related": [
+        "GolfTurf.cs",
+        "Tour/TourPlanting.cs",
+        "CoastalKit/Batch.cs",
+        "CoastalKit/Grove.shader"
+      ]
     }
   ]
 }

@@ -10,7 +10,7 @@ namespace SwingScope
         Transform ball, shadow;
         LineRenderer trail;
         Material land;
-        RenderTexture overview;
+        readonly LinksMap overview = new();
         readonly List<Object> resources = new();
         T Keep<T>(T item)
             where T : Object
@@ -51,16 +51,11 @@ namespace SwingScope
             var sun = new GameObject("Afternoon sun").AddComponent<Light>();
             style.Sunlight(sun, false);
             land = Keep(style.Land(LinksStyle.Layout.Headland));
-            land.mainTexture = chart;
             Vector4[] circles = new Vector4[greens.Length];
             for (int i = 0; i < greens.Length; i++)
                 circles[i] = new Vector4(greens[i].pos.x, greens[i].pos.y, greens[i].radius, 0);
             land.SetVectorArray("_Green", circles);
             land.SetVectorArray("_Sand", traps);
-            overview = Keep(new RenderTexture(640, 1280, 0, RenderTextureFormat.ARGB32));
-            land.SetFloat("_Overview", 1);
-            Graphics.Blit(chart, overview, land);
-            land.SetFloat("_Overview", 0);
             Landscape();
             var blue = Paint(8, Hex("346598"), 2250);
             var softShadow = Paint(2, Color.white, 2980);
@@ -205,8 +200,7 @@ namespace SwingScope
                 Destroy(strike);
             if (tap)
                 Destroy(tap);
-            if (overview)
-                overview.Release();
+            overview.Release();
             foreach (var obj in resources)
                 if (obj)
                     Destroy(obj);
