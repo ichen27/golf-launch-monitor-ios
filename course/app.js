@@ -602,12 +602,28 @@ $("view").onclick = () => {
   high = !high;
   $("view").setAttribute("aria-pressed", String(high));
 };
+const embedded = navigator.userAgent.includes("SwingScopeCourse");
+document.documentElement.classList.toggle("in-app", embedded);
+$("full").hidden = embedded || !document.fullscreenEnabled;
+let evening = true;
+$("light").onclick = () => {
+  evening = !evening;
+  scene.light(evening);
+  $("light").setAttribute("aria-pressed", String(evening));
+  $("light").title = evening ? "Switch to daylight" : "Switch to sunset";
+};
 $("full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 addEventListener("keydown", (e) => {
-  if (!scene || $("modal").open || playing || e.target.tagName === "SELECT")
+  if (
+    !scene ||
+    $("load") ||
+    $("modal").open ||
+    playing ||
+    e.target.tagName === "SELECT"
+  )
     return;
   if (e.code === "Space") {
     e.preventDefault();
@@ -738,12 +754,20 @@ async function start() {
     new Uint16Array(dem),
   );
   scene = createScene($("world"), c);
+  scene.light(evening);
   $("club").innerHTML = bag
     .map(([name], i) => '<option value="' + i + '">' + name + "</option>")
     .join("");
   resume();
-  $("load").remove();
-  requestAnimationFrame(draw);
+  // Only make shot controls interactive after the first course frame.
+  requestAnimationFrame((time) => {
+    lastRender = -Infinity;
+    draw(time);
+    requestAnimationFrame(() => {
+      $("load").remove();
+      $("hit").disabled = false;
+    });
+  });
 }
 start().catch((e) => {
   $("load").textContent =
