@@ -177,7 +177,7 @@ namespace SwingScope
                         if (k % 3 == 0)
                             Twig(elbow, leaf, .04f * size);
                         Clump(leaf, new Vector3(R(.5f, 1.3f), R(.21f, .53f), .8f) * size,
-                              Color.Lerp(Hex("233D35"), Hex("69774B"), R(.05f, .83f)), .045f);
+                              Color.Lerp(Hex("0C322F"), Hex("588438"), R(.05f, .83f)), .045f);
                     }
                 }
             }
@@ -197,7 +197,7 @@ namespace SwingScope
                 if (x > Shore(z) - 1)
                     continue;
                 float y = Ground(x, z), height = R(.12f, .44f);
-                Color tint = Color.Lerp(Hex("818454"), Hex("CDB783"), R(0, 1));
+                Color tint = Color.Lerp(Hex("577629"), Hex("D2B46D"), R(0, 1));
                 for (int k = 0; k < 7; k++)
                 {
                     int j = points.Count;
