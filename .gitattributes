@@ -1,0 +1,3 @@
+# Generated bundle contains minified Three.js shader sources and base64 rasters.
+examples/pebble/index.html -diff linguist-generated=true
+course/layout.json linguist-generated=true
