@@ -21,7 +21,9 @@ def select_teachers(records):
     return sorted(("B", "C", "D", "E", "F"), key=dev_error)[:2]
 
 
-def run(root, output, device):
+def run(root, output, device, replay=None):
+    published = json.loads(replay.read_text()) if replay else None
+
     def execute(module, *args):
         subprocess.run(
             [
@@ -41,7 +43,7 @@ def run(root, output, device):
         name = "A" if teachers else label
         path = root / f"{label}.json"
         weights = root / f"{label}.pt"
-        if not path.exists():
+        if published is None and not path.exists():
             if weights.exists():
                 raise ValueError(
                     f"Interrupted run. Move partial {weights} aside before retrying"
@@ -49,17 +51,20 @@ def run(root, output, device):
             execute(
                 "scale_train", name, *(["--teachers", *teachers] if teachers else [])
             )
-        record = json.loads(path.read_text())
+        record = json.loads(path.read_text()) if published is None else published[label]
         if (
             record["name"] != name
             or list(record["teachers"] or []) != list(teachers)
-            or record["device"] != device
+            or (published is None and record["device"] != device)
             or len(record["history"]) != 4
             or record["batch"] != 256
         ):
             raise ValueError(f"Incompatible training record for {label}")
         with weights.open("rb") as f:
-            record["sha256"] = hashlib.file_digest(f, "sha256").hexdigest()
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        if published is not None and record["sha256"] != digest:
+            raise ValueError(f"Unexpected checkpoint for {label}")
+        record["sha256"] = digest
         return record
 
     output.mkdir(exist_ok=True, parents=True)
@@ -86,5 +91,10 @@ if __name__ == "__main__":
     p.add_argument("root", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--device", default="mps")
+    p.add_argument(
+        "--replay",
+        type=Path,
+        help="Verify and score the checkpoints listed in training.json without training",
+    )
     a = p.parse_args()
-    run(a.root, a.output, a.device)
+    run(a.root, a.output, a.device, a.replay)

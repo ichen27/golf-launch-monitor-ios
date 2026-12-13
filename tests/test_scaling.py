@@ -55,6 +55,52 @@ class ScalingScoreTests(unittest.TestCase):
         }
         self.assertEqual(select_teachers(records), ["B", "C"])
 
+    def test_replay_requires_published_weights_and_does_not_train(self):
+        import json
+
+        from vision.scale_study import run
+
+        with tempfile.TemporaryDirectory() as folder, patch("subprocess.run") as call:
+            root = Path(folder)
+            (root / "A.pt").write_bytes(b"incorrect")
+            manifest = root / "training.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "A": dict(
+                            name="A",
+                            teachers=[],
+                            history=[{}] * 4,
+                            batch=256,
+                            sha256="bad",
+                        )
+                    }
+                )
+            )
+            with self.assertRaisesRegex(ValueError, "Unexpected checkpoint"):
+                run(root, root / "replay", "cpu", manifest)
+            call.assert_not_called()
+
+    def test_chart_includes_every_model_and_checkable_totals(self):
+        from xml.etree import ElementTree
+
+        from vision.scale_chart import LABELS, render
+
+        results = {
+            k: dict(
+                summary=dict(
+                    total=4, passed=2, no_read=1, speed_percentiles=[0, 2, 3, 4]
+                )
+            )
+            for k in LABELS
+        }
+        training = {k: dict(parameters=1000, teachers=["B", "D"]) for k in LABELS}
+        chart = ElementTree.fromstring(render(results, training, {}))
+        self.assertEqual(list(chart.itertext()).count("50.0%"), len(LABELS))
+        results["C"]["summary"]["no_read"] = 3
+        with self.assertRaisesRegex(ValueError, "shot count"):
+            render(results, training, {})
+
     def test_pairing(self):
         items = [dict(seed=i, kind="regulation", passed=bool(i)) for i in range(2)]
         with self.assertRaises(ValueError):
