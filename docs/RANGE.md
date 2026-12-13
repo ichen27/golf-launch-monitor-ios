@@ -14,7 +14,7 @@ Select **Closest to pin** from the practice menu to play [the ten target greens]
 
 ## Unity 6
 
-[Download the Mac player, Unity project or Xcode export](../Unity/README.md#version-010). The [build and test instructions](../Unity/README.md#edit-and-build) cover the Editor menu and command line. The Unity player runs both drills independently of the browser and the Swift capture app.
+[Download the Mac player, Unity project or Xcode export](../Unity/README.md#downloads). The [build and test instructions](../Unity/README.md#edit-and-build) cover the Editor menu and command line. The Unity player has separate Range, Closest to Pin and Pebble Beach tabs. Closest to Pin scores first landings in feet and saves a best for each target. The browser and Swift recorder remain separate.
 
 ![Unity driving range from the tee](../examples/range/unity/tee.png)
 

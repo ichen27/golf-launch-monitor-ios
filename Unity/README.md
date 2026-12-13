@@ -1,38 +1,64 @@
-# SwingScope Range for Unity
+# SwingScope Golf for Unity
 
-The standalone player includes the driving range and Closest to Pin. Click the upper-left control to change drills. Click the club to cycle, set power and aim with the plus and minus buttons, then select **Hit shot**. On the pin map, select a yardage to aim at that flag and load its stock club. Reset clears the current run. Changing drills also clears it.
+Play Pebble Beach, Closest to Pin and the driving range in a single offline Unity 6 player. Select a tab at the top left. The scene builds its terrain at runtime. No browser, web server or sensor is required.
 
-The field appears at runtime. The range and the browser edition share the ground elevations, turf maps, trees' locations and 121 preset trajectories. Unity draws the terrain, cypress groves, sky, ball and controls. The camera tracks each shot until first impact. The pond and bunkers are landmarks. This version uses accelerated playback and does not simulate bounces, capture live swings or save shot history. The Swift app and its course mode remain separate.
+![Seventh tee in the Unity player](../examples/pebble/unity/pebble.png)
 
-## Version 0.1.0
+## Downloads
 
-| Download | Use |
+[Version 0.2.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.2.0) includes the following files.
+
+| Archive | How to use it |
 | --- | --- |
-| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-range-v0.1.0/SwingScope-Unity-Mac.zip) | Unzip and open SwingScope Range.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
-| [Unity project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-range-v0.1.0/SwingScope-Unity-Project.zip) | Extract and open the Unity folder to edit the C# sources, scene and rendering assets. |
-| [iOS project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-range-v0.1.0/SwingScope-Unity-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode on macOS. Requires signing for installation. |
+| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.2.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
+| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.2.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
+| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.2.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
+| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.2.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside the three archives. |
 
-[Player captures](https://github.com/ichen27/golf-launch-monitor-ios/tree/unity-range-v0.1.0/examples/range/unity) show the tee, ball flight, landing and pin drill. No redistribution license has been granted. Unity and other third-party components retain their own terms.
+## Pebble Beach
+
+The first launch opens the downhill seventh. Try the suggested gap wedge at full power in calm weather. It should carry about 105 yards onto the green. **Scorecard** opens [all 18 holes](../examples/pebble/unity/scorecard.png). Select a number to restart at that tee, or choose **New round from 1** to clear the card after confirmation.
+
+- Tap the terrain or right-hand map to aim. The map distance is a reference. Choose the club and power independently. Use the arrows for half-degree adjustments, **Aerial** or V for the high camera, and **Calm** to set wind speed and direction. Wind stays fixed on the course until changed or relaunched.
+- Select **Hit shot** or press Space. Alternatively, open **Shot data** to enter five measurements or paste [CSV text including its header](../docs/PEBBLE.md#replay-a-launch) and select a valid reading. The player reads clipboard text only when you select **Paste CSV**. Rows with missing, invalid or flagged data are skipped. Only the five launch values are retained in memory.
+- Review the [flight](../examples/pebble/unity/coast-flight.png) and [result](../examples/pebble/unity/green.png). Replay with R, discard with **Mulligan**, or accept with Space. The player saves accepted lies and hole scores locally. Water or leaving the map costs a penalty stroke and a rehit. A missed green at five over ends the hole.
+- The ball must finish on the target green to trigger automatic putting. Inside 54 mm is holed. Under 10 ft adds one putt, through 65 ft adds two and beyond adds three.
+
+Other tee views include [the first](../examples/pebble/unity/first.png) and [the eighth](../examples/pebble/unity/eighth.png).
+
+## Closest to Pin and Range
+
+![Closest to Pin in Unity](../examples/range/unity/pin-result.png)
+
+Select one of ten greens from 50 to 300 yards by tapping a target or its yardage. The game sets a stock club. Click the club to cycle, adjust power and aim, then hit. Only **first contact inside the selected green** qualifies. The ball can roll farther. The best distance in feet is stored locally for each target. Ties keep the first result. Tap **Best** to open the record board. Reset clears run statistics and landing marks while preserving records.
+
+[Range](../examples/range/unity/tee.png) shows carry and lateral distance at first impact, the running average and up to 100 landings. Changing practice modes starts a fresh run.
 
 ## Edit and build
 
-Install and activate Unity 6000.3.12f1 with the required target support. Allow package resolution on first open, including Universal Render Pipeline 17.3.0. Open Assets/CypressCove.unity and select **SwingScope → Prepare driving range** before Play Mode. The same menu has Mac and Xcode build commands for the active Build Profile.
+Activate Unity 6000.3.12f1 with the target modules. Allow the package manager to resolve Universal Render Pipeline 17.3.0. Open Assets/CypressCove.unity, choose **SwingScope → Prepare golf scene** and enter Play Mode. The SwingScope menu also has build commands for the active Build Profile.
 
-For a command-line build, close the project in the Editor and run either command from the directory containing Unity. Set UNITY_EDITOR to the Unity.app path or its executable if using a custom install.
+For batch builds close the project in the Editor. Run either command from the folder containing Unity. Set UNITY_EDITOR to the Unity.app path or its executable if using a custom install.
 
 ```sh
 bash Unity/build.sh mac
 bash Unity/build.sh ios
 ```
 
-The build script uses Unity Editor batch mode. Logs appear under Unity/Logs. The Mac player is under Unity/Builds/Mac. The iOS export requires iOS Build Support and writes to Unity/Builds/iOS. Open Unity-iPhone.xcodeproj, choose your development team under Signing & Capabilities, use an available bundle identifier and select a connected iPhone running iOS 17 or later. Run the Unity-iPhone scheme in landscape.
+Logs are under Unity/Logs. The Mac player is under Unity/Builds/Mac. The iOS export requires iOS Build Support. Open Unity/Builds/iOS/Unity-iPhone.xcodeproj, select your team in Signing & Capabilities, use an available bundle identifier and run the Unity-iPhone scheme on a connected iPhone with iOS 17 or later. Physical iPhone input, graphics and performance remain unverified.
 
-## Verify
+## Rebuild the layers and verify
 
-Run the Mac player with its opt-in test flag from a graphical macOS session.
+The player includes the generated assets. To change them, use Node 22.14 or newer and run `npm ci`, `npm run unity`, `npm run range` and `npm test` in course. Commit regenerated resources with their source changes. The generator reads layout.json and height.gz. Rendering uses a finer mesh near each hole and coarser terrain in the distance. Physics samples the original grid throughout.
+
+Run the native checks from a graphical Mac session.
 
 ```sh
-"Unity/Builds/Mac/SwingScope Range.app/Contents/MacOS/SwingScope Range" -rangeSmoke -logFile -
+"Unity/Builds/Mac/SwingScope Golf.app/Contents/MacOS/SwingScope Golf" -rangeSmoke -logFile -
 ```
 
-The player saves four frames in the temporary folder printed at startup, tests both drills and resets to a 7 iron. Look for `Range checks passed` and exit code 0. Version 0.1.0 produced 159.9 yards of carry and 2.8 yards left with a 7 iron at −1°, then finished 0.5 yards from the 175-yard pin. The exported Xcode project compiled for a generic iOS device with signing disabled. Physical iPhone touch controls, rendering and performance remain unverified.
+The test ignores saved progress and never writes test scores. It checks 234 tee carries against the browser model, plays through the scorecard with suggested clubs, checks a water penalty, automatic putting, CSV filtering, both drills and target eligibility, and records player frames in the temporary directory printed at startup. Expect `Range checks passed` and exit code 0.
+
+## Data and limits
+
+Independent approximation using USGS 3DEP elevations and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [modified geographic database](../course/layout.json) is available under ODbL 1.0. See [course provenance and limitations](../docs/PEBBLE.md#scope-and-evidence) and [range geometry](../docs/RANGE.md). Tree locations are illustrative. Flight, roll, green contours and hazards are estimates. The standalone player has its own local scores. The Swift recorder, videos and browser history are separate. No redistribution license is granted for the original code or art. Unity and other third-party materials retain their own terms.
