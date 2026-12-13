@@ -122,3 +122,57 @@ test("the hollow ends before the shortest preset lands and no bank clips a shot"
     }
   }
 });
+
+import { contact, controls, presets, profiles, stock, strike } from "./impact.js";
+import { simulate } from "../physics.js";
+const trial = input => simulate({ height: () => 0, surface: () => "fairway" },
+  [0, 0], 0, strike(input));
+
+test("Shot Lab presets and stock clubs produce repeatable finite tracks", () => {
+  for (const setup of [...Object.values(presets), ...Object.keys(profiles).map(stock)]) {
+    const flight = trial(setup);
+    assert.deepEqual(flight, trial(setup));
+    assert.ok(flight.trace.flat().every(Number.isFinite));
+    assert.ok(flight.hang > 0 && flight.hang <= flight.time);
+    for (const [key, [, min, max]] of Object.entries(controls))
+      assert.ok(setup[key] >= min && setup[key] <= max);
+  }
+  assert.ok(trial(presets.Stinger).peak < trial(presets["High ball"]).peak);
+  assert.ok(strike(presets.Flop).loft > 50);
+  assert.ok(trial(presets["Flighted wedge"]).peak < trial(stock("SW")).peak);
+});
+
+test("face and path independently change the start line and spin", () => {
+  const base = stock("Driver");
+  const open = strike({ ...base, face: 5 });
+  const outward = strike({ ...base, path: 5 });
+  assert.ok(open.direction > outward.direction && outward.direction > 0);
+  assert.ok(open.axis > 0 && outward.axis < 0);
+  near(strike({ ...base, face: -5, path: -5 }).axis, 0);
+  near(trial(presets.Hook).first[1], -trial(presets.Slice).first[1]);
+  assert.ok(trial(presets.Hook).first[1] < -15);
+  assert.ok(trial(presets["Far right"]).first[1] > 70);
+  assert.ok(trial(presets["Far left"]).first[1] < -70);
+});
+
+test("dragging across the face changes efficiency, curvature and spin", () => {
+  const base = stock("Driver");
+  const toe = strike({ ...base, ...contact(1,0) });
+  const heel = strike({ ...base, ...contact(-1,0) });
+  assert.ok(toe.speed < strike(base).speed);
+  assert.ok(toe.axis < 0 && heel.axis > 0);
+  near(toe.axis, -heel.axis);
+  assert.ok(strike({ ...base, height: 10 }).spin < strike({ ...base, height: -10 }).spin);
+  for (let x = -2; x <= 2; x += .1)
+    for (let y = -2; y <= 2; y += .1)
+      assert.ok(Number.isFinite(strike({ ...base, ...contact(x,y) }).speed));
+});
+
+test("speed, attack and invalid deliveries are handled explicitly", () => {
+  const base = stock("Driver");
+  assert.ok(trial({ ...base, speed: 80 }).carry < trial(base).carry);
+  assert.ok(strike({ ...base, attack: -5 }).spin > strike(base).spin);
+  assert.throws(() => strike({ ...base, speed: NaN }));
+  assert.throws(() => strike({ ...base, loft: 75, attack: -15, face: -30, path: 20 }));
+  assert.throws(() => strike({ ...base, side: 40 }));
+});

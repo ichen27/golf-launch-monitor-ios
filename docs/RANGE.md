@@ -2,6 +2,32 @@
 
 Choose **Range** in SwingScope for offline practice. Align the ball and target, lock the camera, wait for Ready and swing. **Preview controls** offers a manual recorder and presets. Both feed the [session archive](GAME-SESSIONS.md) in the app. The separate browser preview and Unity project run independently.
 
+## Shot Lab
+
+Choose **Shot Lab** on the SwingScope home screen. It works offline with no camera, account or model downloads. In a browser, open the downloaded range file and append `#lab` to its address, then reload. The Unity player has separate controls.
+
+![A toe strike with an in-to-out path and a closed driver face](../examples/ios/shot-lab.png)
+
+1. Start with a club or choose a preset such as **Hook**, **Slice**, **Stinger**, **Flighted wedge** or **Flop**. Selecting a new club or preset replaces the current setup.
+2. Drag the dot on the clubface. The readout gives millimeters from center. Try high toe and low heel without changing speed. **Center** keeps the rest of the delivery.
+3. Adjust the sliders and watch the projected tracer and numbers update. **Play shot** follows the ball through landing and roll, then restores your settings. **Reset** restores the selected club's stock delivery. Closing the lab discards the tests. They never affect scores or saved sessions.
+
+| Control | Range | Meaning |
+|---|---|---|
+| Clubhead speed | 5–150 mph | Head speed at impact. Ball speed is calculated separately. |
+| Face angle | −30° to +30° | Direction the face points relative to the target. Positive is open for a right-handed player. |
+| Club path | −20° to +20° | Direction of travel at impact. Positive is in to out for a right-handed player. |
+| Dynamic loft | 4° to 75° | Loft delivered at impact. The initial launch angle is a separate output. |
+| Attack angle | −15° to +12° | Positive travels up through the ball. Negative travels down. |
+
+Try a centered driver with face and path at +5°. The ball starts right with little curve. Keep the face at +5° and move the path to zero. Face to path is now +5° and the ball curves farther right. Lateral distance is measured at first contact. Total includes roll.
+
+[See the same driver shot in flight on the iPhone simulator](../examples/ios/shot-lab-flight.png).
+
+The [impact calculation](../course/range/impact.js) adapts [the collision model](../vision/foam.py) and [shot library](../vision/shot_matrix.py) for a regulation ball. It holds rebound, friction and grip fixed at 0.8, 0.23 and 0.78 and approximates off-center energy loss and gear effect. The [game physics](../course/physics.js) use still air and a level fairway. If a combination cannot produce a supported launch, the lab explains what to adjust. These are illustrative predictions. The controls do not model a particular manufacturer's head geometry, hosel or turf contact, or measure a real swing.
+
+## Browser preview
+
 Download [range.html](../examples/range/range.html) and open it in a current WebGL 2 browser. It runs offline with a mouse or touch. On phones, landscape leaves the most room for the shot controls.
 
 ![Range preview](../examples/range/driving-range.png)
