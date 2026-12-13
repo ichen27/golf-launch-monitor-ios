@@ -4,6 +4,8 @@ This index covers the December 2026 prototype. Start with the [four-camera repla
 
 **What the evidence supports.** A diagonal rear view makes launch easier to measure in the simulator. Optical spin can work when surface detail survives the exposure. The foam conversion depends heavily on rebound. No study here establishes accuracy on a physical phone or measured outdoor landings.
 
+[Pebble Beach simulator](../examples/pebble/index.html) · [Course data, sample shot and limits](PEBBLE.md) · [Seventh tee preview](../examples/pebble/preview.jpg)
+
 ## 1 · Camera placement
 
 ![Launch passes for each camera height and angle, with a separate confirmation set](../examples/analytics/placement.svg)

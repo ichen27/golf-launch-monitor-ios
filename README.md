@@ -2,6 +2,10 @@
 
 SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
 
+**[Play Pebble Beach](examples/pebble/index.html)** · [Controls, course data and validation](docs/PEBBLE.md)
+
+Download the HTML and open it in Chrome for an offline 18-hole simulator. Start on the seventh or select a full round. Use preset shots, manual readings or a local SwingScope CSV. Live sensor input and measured putting contours are unavailable.
+
 **[Browse all experiments, graphs, data and tests](docs/RESULTS.md)**
 
 ![Camera heights and angles in matched simulated swings](examples/analytics/placement.svg)
@@ -57,6 +61,6 @@ The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits,
 
 ## Validation and changes
 
-Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js enables the optional browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
+Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js 22 or newer is required for the course tests and enables the browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
 
 No redistribution license has been granted. Third-party data and packages retain their own terms.

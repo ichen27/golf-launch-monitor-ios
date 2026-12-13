@@ -1,0 +1,51 @@
+# Pebble Beach in SwingScope
+
+[Download the standalone simulator](../examples/pebble/index.html) using the raw file download button. Open the saved HTML in a recent Chrome with hardware acceleration and WebGL 2. All terrain, code and artwork are embedded. No account, server or game installation is required.
+
+![View from the seventh tee](../examples/pebble/preview.jpg)
+
+## Play
+
+The first visit starts at the downhill seventh. Use the hole number to start a round from 1 or jump to any of the 18 holes. The heading shows the blue scorecard yardage along the hole. The pin label shows straight-line horizontal distance from the current lie. The elevation difference is in feet.
+
+1. Tap the course or map to aim, then adjust by half a degree with the arrow keys. A map click changes direction and displays the distance to that point. It leaves club and power under your control. V toggles the elevated view. Click the wind indicator to change weather.
+2. Select a club and power and press Space. For an actual launch reading use **Shot data** instead. A positive launch direction starts right of aim. A positive spin axis curves right. Club presets reduce speed in rough and sand. Entered launch speed already reflects the strike.
+3. Check carry, total displacement, apex and launch data. Press R for replay, select Mulligan to discard the shot or press Space to accept. Water and off-map landings cost an extra stroke and a rehit. A missed green at five over ends the hole. Scores and accepted lies resume when browser storage is available. Refreshing before accepting discards the last shot. Wind resets on reload.
+4. Auto-putting awards one stroke under 10 ft, two through 65 ft and three beyond on the target green. A resting ball inside 54 mm counts as holed. This uses the distances in [Trackman’s fixed putting description](https://support.trackmangolf.com/hc/en-us/articles/36934481228059-Virtual-Golf-Auto-Putting-In-TPS). There is no physical putting input.
+
+## Replay a launch
+
+Select **Shot data → Load local CSV** and choose a row. The local reader supports these SwingScope headings or the same five with a normalized_ prefix. If both sets exist it uses the unprefixed set. Rows with blanks, invalid readings or a nonempty reduced_accuracy flag other than [] are skipped. Limit 5 MB. The page keeps parsed readings in memory only. The CSV is not transmitted. No live launch monitor or camera is connected.
+
+```csv
+ball_speed_mph,launch_angle_deg,launch_direction_deg,spin_rate_rpm,spin_axis_deg
+78,31,0,9100,0
+```
+
+That synthetic shot from the seventh tee in calm weather should carry about 105 yd and finish on the green. A driver at full preset power should go into the water. Use the two outcomes to check scoring and replays.
+
+## Scope and evidence
+
+This is an independent approximation built from geographic data. No PGA 2K or Trackman game assets are included. The air model ports the illustrative default coefficients and midpoint integration from [flight.py](../flight.py), with wind-relative airspeed and interpolated terrain contact. Roll, bounce and lie factors are engineering estimates. Presets are ideal strikes with no random dispersion. Trees and rocks are decorative. There are no tree collisions, exact property boundaries, surveyed pin positions, competition rules or validated green contours. The view exaggerates ball size for readability. The ocean is inferred from a height cutoff. Terrain and vector vintages can differ. Do not use this as a course survey or as a benchmark of actual scoring or launch-monitor accuracy.
+
+- [Course routes and surface geometry](../course/layout.json) © OpenStreetMap contributors, available under the [Open Database License 1.0](https://www.openstreetmap.org/copyright). The modified vector database is supplied separately in the repository under ODbL. Each surface polygon contains an outer ring followed by any inner rings. Coordinates are metres east and south from the northwest corner below.
+- [USGS 3DEP elevation source](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_AZ_FEMA_R9_Lidar_2017_D18/TIFF/USGS_1M_10_x59y405_CA_AZ_FEMA_R9_Lidar_2017_D18.tif), public domain. The [cropped grid](../course/height.gz) contains 2,300 × 2,200 little-endian unsigned 16-bit values in 0.05 m increments, row-major from easting 593800, northing 4048200, NAD83 / UTM 10N. Samples are at 1 m cell centers. Quantization does not imply 5 cm accuracy.
+- [Published blue tees and par](https://www.pebblebeach.com/content/uploads/PebbleBeach-Scorecard.pdf) provide 6,802 yd and par 72. The preparation step fits the mapped tee to this route length. That fit checks consistency, not independent position accuracy.
+- Three.js is bundled under the MIT license with its notice embedded in the HTML. Original SwingScope code retains the repository terms.
+
+## Rebuild and validate
+
+Use Node.js 22 or newer with npm. Run from the repository root.
+
+```sh
+cd course
+npm ci
+npm test
+npm run build
+cd ..
+bash ci/run.sh
+```
+
+The final command also requires the Python environment from the README. The Node tests use the committed data, check all 234 tee and club pairs, exercise parsing, fixed putting, hazards, slope and wind, and compare one airborne shot with the Python reference. In Chrome, play the sample and the intentional miss, test score persistence after reload, then use New round from 1 and accept the preset shots through the final scorecard.
+
+The checked-in layers suffice for an offline rebuild after installing packages. To refresh the geography, create a private directory at the repository root. Save the linked USGS tile as private/dem.tif. Save [west](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.967,36.559,-121.935,36.578) and [east](https://api.openstreetmap.org/api/0.6/map.json?bbox=-121.9355,36.553,-121.914,36.579) OSM extracts as private/map.json and private/east.json. Install rasterio, pyproj and shapely in the Python environment, then run `python course/prepare.py` and rebuild. Future OSM changes may require reviewing route tags and split polygons. Keep raw downloads out of Git.
