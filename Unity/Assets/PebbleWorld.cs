@@ -11,7 +11,6 @@ namespace SwingScope
         GameObject coastline;
         Mesh terrain, sea, pines;
         Material coastSky, landMaterial, seaMaterial;
-        Texture2D charts;
         Transform flag, teeMarkers;
         bool daylight = true, aerial;
         int builtHole = -1;
@@ -21,7 +20,6 @@ namespace SwingScope
             if (coast != null)
                 return;
             coast = PebbleCourse.Load();
-            charts = Resources.Load<Texture2D>("PebbleMaps");
             coastline = new GameObject("Pebble Beach");
             coastline.transform.SetParent(world, false);
             group = coastline.transform;
@@ -82,7 +80,7 @@ namespace SwingScope
                             .Where(a => a.x >= left - 160 && a.x <= right + 160 && -a.z >= top - 160 &&
                                         -a.z <= bottom + 160)
                             .ToArray();
-            fairways.Build(terrain, sea, xs, ys, trees);
+            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay);
             if (pines)
             {
                 var old = coastline.transform.Find("Windward cypress").gameObject;

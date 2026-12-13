@@ -14,7 +14,7 @@ Shader "SwingScope/TourGrove"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         TEXTURE2D(_RockNormal);
-        float _Kind;
+        float _Kind, _LinksWarmth;
         struct Varyings {
             float4 pos:SV_POSITION;
             float3 world:TEXCOORD0;
@@ -71,6 +71,8 @@ Shader "SwingScope/TourGrove"
                 Light sun=GetMainLight(TransformWorldToShadowCoord(p));
                 half diffuse=saturate(dot(n,sun.direction));
                 half shade=lerp(sun.shadowAttenuation,1,GetMainLightShadowFade(p));
+                half3 haze=lerp(half3(.59,.72,.85),half3(.68,.66,.55),_LinksWarmth);
+                float mist=1-exp(-d*(.00155-.00048*_LinksWarmth));
                 if(_Kind==0)
                     c*=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*1.42;
                 else if(_Kind==1)
@@ -89,7 +91,10 @@ Shader "SwingScope/TourGrove"
                     half3 light=half3(.46,.57,.69)+half3(.81,.76,.52)*wrapped*(.26+.74*shade);
                     c=sunlit*(light+back*shade*half3(.45,.39,.12));
                     c=lerp(c,half3(.27,.22,.135)*light,leaf.b);
-                    return half4(lerp(c,half3(.59,.72,.85),1-exp(-d*.00155)),1);
+                    // Only sun-facing sprigs pick up the gold, leaving cool greens in the canopy.
+                    half3 tint=lerp(half3(.91,.86,.77),half3(1.32,.98,.67),wrapped*shade);
+                    c*=lerp(1,tint,_LinksWarmth);
+                    return half4(lerp(c,haze,mist),1);
                 }
                 else if(_Kind==2)
                 {
@@ -110,7 +115,19 @@ Shader "SwingScope/TourGrove"
                 }
                 else diffuse=.79;
                 c*=float3(.46,.52,.60)+float3(.76,.69,.53)*diffuse*shade;
-                return half4(lerp(c,float3(.59,.72,.85),1-exp(-d*.00155)),1);
+                half3 tint=half3(1.13,.88,.69);
+                if(_Kind==0) tint=half3(1.46,1.03,.73); // Bark
+                if(_Kind==2) tint=half3(1.15,.96,.83); // Stone
+                if(_Kind==3)
+                {
+                    half dry=smoothstep(.84,1.12,i.color.r/max(.01,i.color.g));
+                    // Clusters of russet tips among pale, sun-bleached stems.
+                    half cluster=smoothstep(-.55,.65,sin(.86*p.x+.37*p.z)+.57*sin(2.43*p.z-1.75*p.x));
+                    half3 straw=lerp(half3(1.06,.94,.80),half3(1.18,.71,.56),cluster);
+                    tint=lerp(half3(1.015,.915,.81),straw,dry);
+                }
+                c*=lerp(1,tint,_LinksWarmth);
+                return half4(lerp(c,haze,mist),1);
             }
             ENDHLSL
         }

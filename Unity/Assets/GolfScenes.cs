@@ -43,7 +43,7 @@ namespace SwingScope
             RenderSettings.skybox = coastSky;
             eye.clearFlags = sunset ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             dome.SetActive(!sunset);
-            LinksStyle.Sunlight(sun, sunset);
+            style.Sunlight(sun, sunset);
             landMaterial.SetFloat("_Dusk", sunset ? 1 : 0);
             seaMaterial.SetFloat("_Dusk", sunset ? 1 : 0);
             Shader.SetGlobalFloat("_Golden", sunset ? 1 : 0);

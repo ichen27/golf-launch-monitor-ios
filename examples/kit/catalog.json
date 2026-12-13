@@ -114,17 +114,20 @@
       "name": "Tour lighting",
       "category": "Rendering",
       "source": "Tour/LinksStyle.asset",
-      "description": "Shared sun direction, material settings and references to the Coastal Library.",
-      "use": "Assign the style to the scene controller. Call LinksStyle.Sunlight for daylight or sunset.",
+      "description": "Warm daylight with deeper turf, amber fescue, copper bark and a warm horizon. Sunset has its own lighting.",
+      "use": "Set Daylight Warmth on LinksStyle before entering Play mode. Use 0 for the original palette or 1 for warm daylight. Call style.Sunlight with the scene light and sunset flag.",
       "views": [
-        "pebble/unity/pebble.png",
-        "pebble/unity/sunset.png"
+        "tour/address.png",
+        "pebble/unity/first.png"
       ],
       "related": [
         "Tour/LinksStyle.cs",
         "GolfScenes.cs",
         "Resources/PebbleSky.shader",
-        "Resources/CoastalLight.hlsl"
+        "Resources/CoastalLight.hlsl",
+        "Tour/Links.shader",
+        "CoastalKit/Grove.shader",
+        "CoastalKit/Finish.shader"
       ]
     },
     {
@@ -290,6 +293,41 @@
         "Tour/TourRange.cs",
         "GolfFlight.cs",
         "PebblePlay.cs"
+      ]
+    },
+    {
+      "name": "Overhead course map",
+      "category": "Cameras",
+      "source": "Tour/LinksMap.cs",
+      "description": "A cached view of the playable terrain, water and trees, with separate aiming and shot overlays.",
+      "use": "Call Update from LateUpdate with a new key when the layout or light changes. Match the display rectangle to the render aspect. Use Plot and Point for markers and aiming. Release the texture on teardown.",
+      "views": [
+        "pebble/unity/pebble.png",
+        "range/unity/pin.png"
+      ],
+      "related": [
+        "GolfTurf.cs",
+        "CoveControls.cs",
+        "PebbleControls.cs",
+        "Tour/TourHud.cs",
+        "Tour/Links.shader"
+      ]
+    },
+    {
+      "name": "Coastal shrubs and reeds",
+      "category": "Plants",
+      "source": "Tour/LinksPlanting.cs",
+      "description": "Clustered foliage with shaded lower branches and olive or russet tips. Tufts line the practice shore and bunker lips.",
+      "use": "Use LinksPlanting.Heath with a foliage batch anchored on terrain. Use Tuft for fine reeds. Match the material to the leaf or grass mesh and leave the landing area clear.",
+      "views": [
+        "range/unity/tee.png",
+        "pebble/unity/eighth.png"
+      ],
+      "related": [
+        "GolfTurf.cs",
+        "Tour/TourPlanting.cs",
+        "CoastalKit/Batch.cs",
+        "CoastalKit/Grove.shader"
       ]
     }
   ]

@@ -148,7 +148,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 33ed65cce6d9408fae09e5459848b2cf, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::SwingScope.TourRange
-  chart: {fileID: 2800000, guid: 3b11a525c3a743ee9703a12d567365b4, type: 3}
   style: {fileID: 11400000, guid: 30b0fa8dd9504c2a82356a8e0809f634, type: 2}
 --- !u!4 &19260235
 Transform:

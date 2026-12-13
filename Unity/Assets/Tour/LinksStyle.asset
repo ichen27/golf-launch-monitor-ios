@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e29a1a6e12c64989acdb6097f50a44d9, type: 3}
   m_Name: LinksStyle
   m_EditorClassIdentifier:
+  daylightWarmth: 1
   grass: {fileID: 2800000, guid: e8c07f2176674315b9326436cd1bd087, type: 3}
   surface: {fileID: 4800000, guid: d24f2f1a5cd84519a47a4f7be4629904, type: 3}
   library: {fileID: 11400000, guid: 3188d46f3d4884a7f854970ce510f465, type: 2}
