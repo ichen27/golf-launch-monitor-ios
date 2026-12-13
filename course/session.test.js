@@ -93,24 +93,21 @@ test("pin scoring uses first contact even if roll crosses the green edge", () =>
   assert.equal(hold.carry, practice.carry);
 });
 
-import { playback, swingInput } from "./playback.js";
+import { courseCamera, playback, rangeCamera, swingInput } from "./playback.js";
 
-test("the ball, tracer and camera use first contact and actual trajectory times", () => {
+test("the ball and tracer use first contact and actual trajectory times", () => {
   const capture = {id:"real",club:"Iron",speed:102,loft:22,direction:6,spin:5800,axis:8};
   for (const target of [pin,null]) {
     const {shot} = rangeStroke("ignored",target,0,preset,capture,0);
     assert.equal(shot.source, "capture");
     assert.equal(shot.launch.speed, 102);
-    const {frame, follow} = playback(shot,shot.hang);
-    assert.equal(follow,0);
+    const {frame} = playback(shot,shot.hang);
     assert.deepEqual(frame.slice(1,3),shot.first);
     assert.equal(Math.hypot(frame[1],frame[2]),shot.carry);
     for(const p of shot.trace) {
       const sample = playback(shot,p[0]);
       assert.deepEqual(sample.frame,p);
-      if (p[0] <= shot.hang) assert.equal(sample.follow,0);
     }
-    assert.ok(playback(shot,shot.hang+0.03).follow > 0);
     assert.deepEqual(playback(shot,shot.time+10).frame.slice(1,3),shot.end);
     const [a,b] = shot.trace;
     assert.equal(playback(shot,b[0]/2).frame[1],(a[1]+b[1])/2);
@@ -160,14 +157,44 @@ test("saved playback follows archived samples through landing, pause, rewind and
   assert.equal(clock.time(2000), 0.1);
   clock.seek(saved.hang);
   assert.deepEqual(playback(saved, clock.time(3000)).frame.slice(1, 3), saved.first);
-  assert.equal(playback(saved, clock.time(3000)).follow, 0);
+  const landing = rangeCamera(clock.time(3000), saved);
   clock.play(3000);
-  assert.ok(playback(saved, clock.time(3100)).follow > 0);
+  assert.deepEqual(rangeCamera(clock.time(3100), saved), landing);
   clock.seek(0.2);
-  assert.equal(playback(saved, clock.time(3200)).follow, 0);
+  assert.ok(rangeCamera(clock.time(3200), saved).advance < landing.advance);
   clock.seek(100);
   assert.deepEqual(playback(saved, clock.time(3300)).frame.slice(1, 3), saved.end);
   clock.play(3400);
   assert.equal(clock.time(3400), 0);
   assert.equal(JSON.stringify(saved), json);
+});
+
+test("course camera pans before the airborne chase and follows short chips too", () => {
+  assert.deepEqual(courseCamera(0, 5), {focus: 0, chase: 0});
+  const pan = courseCamera(0.5, 5);
+  assert.ok(pan.focus > 0 && pan.focus < 1);
+  assert.equal(pan.chase, 0);
+  for (const hang of [0.7, 2.1, 6.5]) {
+    const mid = courseCamera(hang / 2, hang);
+    assert.equal(mid.focus, 1);
+    assert.ok(mid.chase > 0);
+    assert.deepEqual(courseCamera(hang, hang), {focus: 1, chase: 1});
+    assert.deepEqual(courseCamera(hang + 1, hang), {focus: 1, chase: 1});
+  }
+});
+
+test("range camera rises and travels during flight with stable landing offsets", () => {
+  for (const shot of [{carry: 8, peak: 1, hang: 0.8}, {carry: 280, peak: 36, hang: 7}]) {
+    const at = fraction => rangeCamera(shot.hang * fraction, shot);
+    assert.equal(at(0).focus, 0);
+    assert.equal(at(0).lift, 0);
+    assert.equal(at(0.1).advance, 0);
+    assert.ok(at(0.1).lift > 0);
+    assert.equal(at(0.5).focus, 1);
+    assert.ok(at(0.5).advance > 0 && at(0.5).advance < at(1).advance);
+    assert.equal(at(0.5).lead, 0.24);
+    assert.equal(at(1).lead, 0);
+    assert.deepEqual(at(1.5), at(1));
+    assert.ok(at(1).lift <= shot.carry / 3 + 1e-6);
+  }
 });

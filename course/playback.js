@@ -1,7 +1,7 @@
 // A single clock for the simulated ball, its tracer, yardage and camera.
 // Use sample times, never curve length. The physics step changes during roll.
 export function playback(shot, seconds) {
-  const {trace, hang, time} = shot;
+  const {trace, time} = shot;
   const t = Math.min(time, Math.max(0, seconds));
   let lo = 0, hi = trace.length;
   while (lo + 1 < hi) {
@@ -11,8 +11,51 @@ export function playback(shot, seconds) {
   }
   const a = trace[lo], b = trace[hi];
   const frame = b ? a.map((v, i) => v + (b[i] - v) * ((t - a[0]) / (b[0] - a[0]))) : a;
-  const u = Math.min(1, Math.max(0, (t - hang) / 0.65));
-  return {frame, index: lo, follow: u*u*(3-2*u), done: t >= time};
+  return {frame, index: lo, done: t >= time};
+}
+
+function smoothstep(t, start, end) {
+  const u = Math.min(1, Math.max(0, (t - start) / (end - start)));
+  return u * u * (3 - 2 * u);
+}
+
+// Track the launch with the lens before travelling behind the ball.
+// Compress the original camera move for short chips, never the ball's clock.
+export function courseCamera(t, hang) {
+  const clock = t * Math.max(1, 2.55 / Math.max(hang, 0.5));
+  return {
+    focus: smoothstep(clock, 0.08, 0.94),
+    chase: smoothstep(clock, 0.8, 2.55),
+  };
+}
+
+// The range has a raised tee. Lift over the shot and look a little ahead
+// toward first contact. For low chips, limit the extra lift to fit the shot.
+// Distances are in metres, as in the saved trace.
+export function rangeCamera(t, {hang, carry, peak}) {
+  const f = Math.min(1, Math.max(0, t / Math.max(hang, 0.001)));
+  return {
+    advance: Math.max(0, f - 0.14) * carry * 0.94,
+    lift: Math.sin(Math.PI * f) * peak * 0.66 + f * Math.min(14 * 0.9144, carry / 3),
+    focus: smoothstep(f, 0, 0.14),
+    lead: f < 1 ? 0.24 : 0,
+  };
+}
+
+// Preserve the intended framing unless a steep or off-line launch would
+// leave the screen. Pan just enough to keep a margin around the ball.
+export function frameBall(camera, focus, ball) {
+  const view = focus.clone().sub(camera.position);
+  const toward = ball.clone().sub(camera.position);
+  const angle = view.angleTo(toward);
+  const limit = Math.atan(0.72 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+  if (angle > limit) {
+    const axis = view.clone().cross(toward).normalize();
+    view.applyAxisAngle(axis, angle - limit);
+    camera.lookAt(view.add(camera.position));
+  } else {
+    camera.lookAt(focus);
+  }
 }
 
 // In the native app only, wait for a real reading. The manual controls belong

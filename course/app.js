@@ -1,5 +1,5 @@
 import { mountReplay } from "./replay.js";
-import { playback, swingInput } from "./playback.js";
+import { courseCamera, playback, swingInput } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
 import {
@@ -659,7 +659,7 @@ $("help").onclick = () => {
     "How to play",
     `<p>${instructions}</p>
     <p>Tap the map or course to aim. The arrows adjust aim by half a degree. Tap the hole number for the scorecard or to switch holes.</p>
-    <p>The tracer follows the simulated ball. The view moves after first contact. Accept the shot to continue or take a mulligan.</p>
+    <p>The tracer follows the simulated ball. The camera turns toward the ball, then follows it through flight and roll. Accept the shot to continue or take a mulligan.</p>
     <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p>
     <p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
     <p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>`,
@@ -758,12 +758,12 @@ function draw(clock, savedTime) {
     o.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
   o.clearRect(0, 0, w, h);
-  let idx = 0, follow = 0;
+  let idx = 0, follow;
   if (result) {
     const sample = playback(result, savedTime ?? (clock - startTime) / 1000);
     frame = sample.frame;
     idx = sample.index;
-    follow = sample.follow;
+    follow = courseCamera(frame[0], result.hang);
     if (!archived && sample.done && playing) finish();
   }
   scene.draw({
