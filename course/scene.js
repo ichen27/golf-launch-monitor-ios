@@ -1,4 +1,5 @@
 import * as T from "three";
+import { frameBall } from "./playback.js";
 import { move, dist } from "./physics.js";
 const handheld = matchMedia("(pointer: coarse)").matches;
 const golden = { value: 1 };
@@ -508,15 +509,15 @@ export function createScene(canvas, c) {
     if (frame) {
       let [, x, z, y] = frame;
       current = V(x, y, z);
-      let weight = follow;
       let look = move(move([x, z], aim, -13), aim + Math.PI / 2, 4.8);
-      from.lerp(world(look, Math.max(y + 6, c.height(look) + 6)), weight);
-      focus.lerp(V(x, y + 0.25, z), weight);
+      from.lerp(world(look, Math.max(y + 6, c.height(look) + 6)), follow.chase);
+      focus.lerp(V(x, y + 0.25, z), follow.focus);
     }
 
     skyMesh.position.copy(from);
     camera.position.copy(from);
-    camera.lookAt(focus);
+    if (frame) frameBall(camera, focus, current);
+    else camera.lookAt(focus);
     ball.position.copy(current);
     ball.scale.setScalar(
       Math.max(1, camera.position.distanceTo(current) * 0.006),

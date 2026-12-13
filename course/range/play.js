@@ -6,7 +6,7 @@ const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
 import { teeCamera } from "./terrain.js";
 import { sky, treeImage } from "../scene.js";
-import { playback, swingInput } from "../playback.js";
+import { frameBall, playback, rangeCamera, swingInput } from "../playback.js";
 const archived = window.swingScopeReplay;
 const automatic = bridge.active && window.swingScopeAuto;
 
@@ -380,11 +380,11 @@ async function swing(record, sensed = null) {
 }
 function showFlight(flight, finish) {
   const origin = camera.position.clone();
-  const orientation = camera.quaternion.clone();
   const direction = camera.getWorldDirection(new T.Vector3());
   const look = origin.clone().addScaledVector(direction, 32);
   const toWorld = ([, forward, right, height]) => point(right / yard, height / yard, forward / yard);
   const points = flight.trace.map(toWorld);
+  const landing = point(flight.first[1] / yard, 0.021335 / yard, flight.first[0] / yard);
   line.visible = false;
   shadow.visible = false;
   distance.hidden = false;
@@ -392,14 +392,16 @@ function showFlight(flight, finish) {
     const sample = playback(flight, seconds);
     const pos = toWorld(sample.frame);
     ball.position.copy(pos);
-    if (sample.follow === 0) {
-      camera.position.copy(origin);
-      camera.quaternion.copy(orientation);
-    } else {
-      const chase = pos.clone().add(world(-12, 5));
-      camera.position.copy(origin).lerp(chase, sample.follow);
-      camera.lookAt(look.clone().lerp(pos, sample.follow));
+    const t = sample.frame[0];
+    const view = rangeCamera(t, flight);
+    camera.position.copy(origin).add(world(view.advance / yard, view.lift / yard));
+    // Carry the landing camera along the roll without jumping back to the tee.
+    if (t > flight.hang) {
+      camera.position.x += pos.x - landing.x;
+      camera.position.z += pos.z - landing.z;
     }
+    const target = pos.clone().lerp(landing, view.lead);
+    frameBall(camera, look.clone().lerp(target, view.focus), pos);
     ball.scale.setScalar(Math.max(1, pos.distanceTo(camera.position) * 0.035));
     chart(pos);
     draw();
