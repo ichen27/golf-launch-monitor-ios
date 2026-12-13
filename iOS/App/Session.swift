@@ -71,11 +71,46 @@ final class Session: ObservableObject {
     }
     if calibration.foam != foam {
       calibration.foam = foam
-      hasBall = false
+      findBall()
       reference.ballType = ""
     }
   }
   @Published var hasBall = false
+  @Published private(set) var ballConfirmed = false
+  private var alignment = BallAlignment()
+  private var manualMark = false
+  private var confirmedAt = -Double.infinity
+
+  func findBall() {
+    alignment = BallAlignment()
+    hasBall = false
+    manualMark = false
+    ballConfirmed = false
+    confirmedAt = -Double.infinity
+  }
+
+  func markBall(_ p: Pixel) {
+    findBall()
+    calibration.ball = p
+    manualMark = true
+    hasBall = true
+  }
+
+  func updateBall(_ candidates: [Pixel]) {
+    let match = alignment.update(candidates, near: hasBall ? calibration.ball : nil)
+    ballConfirmed = match != nil
+    if let match {
+      calibration.ball = match
+      hasBall = true
+      confirmedAt = ProcessInfo.processInfo.systemUptime
+    } else if !manualMark {
+      hasBall = false
+    }
+  }
+
+  var canStartTracking: Bool {
+    demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < 0.85)
+  }
   @Published var movement = false
   private var timer: Timer?
   private var active = false
@@ -83,6 +118,7 @@ final class Session: ObservableObject {
   private var request = 0
   private let camera = Camera()
   @Published var swingStatus = ""
+  @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
   private var watchID = 0
   private var automaticResult: ((Shot) -> Void)?
@@ -92,6 +128,7 @@ final class Session: ObservableObject {
     automaticResult = nil
     camera.pauseMonitoring()
     swingStatus = ""
+    readyToSwing = false
   }
   func watchSwing(_ callback: @escaping (Shot) -> Void) {
     guard !busy, phase == .ready, let info = format, round != nil else { return }
@@ -103,13 +140,14 @@ final class Session: ObservableObject {
       capture()
       return
     }
-    swingStatus = "Place ball on the mark"
+    swingStatus = "Return ball to mark · … for setup"
     camera.monitor(
       calibration,
       status: { [weak self] event in
         guard let self, self.watchID == token else { return }
+        self.readyToSwing = event == .armed
         switch event {
-        case .waiting: self.swingStatus = "Place ball on the mark"
+        case .waiting: self.swingStatus = "Return ball to mark · … for setup"
         case .armed: self.swingStatus = "Ready · swing now"
         case .impact, .complete: self.swingStatus = "Tracking impact"
         }
@@ -196,21 +234,18 @@ final class Session: ObservableObject {
         self.calibration = .initial
         self.calibration.foam = self.liveProfile
         self.preview = nil
-        self.hasBall = false
+        self.findBall()
         self.format = nil
         self.movement = false
         self.camera.start(
-          preview: { [weak self] frame, up, f, mark, info in
+          preview: { [weak self] frame, up, f, marks, info in
             guard let self, self.request == current, !self.demo else { return }
             if self.phase == .setup || self.automaticResult == nil { self.preview = frame }
             self.format = info
             if self.phase == .setup {
               self.calibration.up = up
               self.calibration.focal = f
-              if !self.hasBall, let mark {
-                self.calibration.ball = mark
-                self.hasBall = true
-              }
+              if let marks { self.updateBall(marks) }
             } else if let locked = self.lockUp,
               simd_distance(up, locked) > 0.016 && self.phase != .processing
             {
@@ -219,7 +254,7 @@ final class Session: ObservableObject {
                 self.disarm()
                 self.alignmentLost = true
                 self.phase = .setup
-                self.hasBall = false
+                self.findBall()
                 self.notice = "Phone tilt changed. Check both markers and lock alignment again."
               }
             }
@@ -347,7 +382,7 @@ final class Session: ObservableObject {
         }
       }
       phase = .setup
-      if !demo { hasBall = false }
+      if !demo { findBall() }
     }
   }
   func replace(_ shot: Shot) {

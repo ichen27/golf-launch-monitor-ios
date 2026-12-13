@@ -5,6 +5,86 @@ import simd
 @testable import SwingScope
 
 final class FlightTests: XCTestCase {
+  private func floorFrame(
+    center: Pixel?, rgb: [UInt8] = [245, 86, 5], radius: Int = 10, square: Bool = false
+  ) throws -> CVPixelBuffer {
+    var output: CVPixelBuffer?
+    XCTAssertEqual(
+      CVPixelBufferCreate(nil, 960, 540, kCVPixelFormatType_32BGRA, nil, &output), kCVReturnSuccess)
+    let frame = try XCTUnwrap(output)
+    CVPixelBufferLockBaseAddress(frame, [])
+    defer { CVPixelBufferUnlockBaseAddress(frame, []) }
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(frame)).assumingMemoryBound(
+      to: UInt32.self)
+    let stride = CVPixelBufferGetBytesPerRow(frame) / 4
+    base.update(repeating: 0xffe6_d6bf, count: stride * 540)
+    if let center {
+      let color = 0xff00_0000 | UInt32(rgb[0]) << 16 | UInt32(rgb[1]) << 8 | UInt32(rgb[2])
+      for dy in -radius...radius {
+        for dx in -radius...radius where square || dx * dx + dy * dy <= radius * radius {
+          base[(Int(center.y) + dy) * stride + Int(center.x) + dx] = color
+        }
+      }
+    }
+    return frame
+  }
+
+  func testOrangeOnBrightFloor() async throws {
+    let detector = try Detector()
+    let center = Pixel(490, 406)
+    let frame = try floorFrame(center: center)
+    let state = Session()
+    state.demo = false
+    state.markBall(Pixel(505, 395))
+    let points = try detector.teeCandidates(frame)
+    state.updateBall(points)
+    XCTAssertFalse(state.canStartTracking)
+    state.updateBall(points)
+    XCTAssertTrue(state.canStartTracking)
+    let mark = state.calibration.ball
+    XCTAssertLessThan(mark.distance(center), 2)
+    let verified = BallAlignment.verified(points, at: mark)
+    let rgb = try XCTUnwrap(SwingTrigger.teeColor(frame, at: mark))
+    var trigger = SwingTrigger()
+    for i in 0...80 { _ = trigger.observe(rgb, at: Double(i) / 240, verified: verified) }
+    XCTAssertTrue(trigger.armed)
+    let empty = try floorFrame(center: nil)
+    let floor = try XCTUnwrap(SwingTrigger.teeColor(empty, at: mark))
+    for i in 81...84 { _ = trigger.observe(floor, at: Double(i) / 240, verified: false) }
+    XCTAssertNotNil(trigger.departure)
+    var tracker = Tracker(rest: mark)
+    tracker.observe(try detector.detections(frame, at: 0, readout: 0, rest: mark), at: 0)
+    XCTAssertTrue(tracker.seenRest)
+    XCTAssertTrue(tracker.best.isEmpty)
+    for i in 1...7 {
+      let t = Double(i) / 240
+      let flying = try floorFrame(center: Pixel(490 + Double(i) * 3, 406 - Double(i) * 12))
+      tracker.observe(try detector.detections(flying, at: t, readout: 0, rest: mark), at: t)
+    }
+    XCTAssertEqual(tracker.best.count, 7)
+    state.updateBall([])
+    XCTAssertFalse(state.canStartTracking)
+  }
+
+  func testTeeRejectsClutterAndWrongColor() async throws {
+    let detector = try Detector()
+    let mark = Pixel(490, 406)
+    var alignment = BallAlignment()
+    XCTAssertNil(alignment.update([mark], near: nil))
+    XCTAssertEqual(alignment.update([mark], near: nil), mark)
+    XCTAssertNil(alignment.update([Pixel(540, 406)], near: mark))
+    for frame in [try floorFrame(center: nil), try floorFrame(center: mark, square: true)] {
+      XCTAssertFalse(BallAlignment.verified(try detector.teeCandidates(frame), at: mark))
+    }
+    let tee = try floorFrame(center: mark)
+    let rest = try detector.detections(tee, at: 0, readout: 0, rest: mark)
+    XCTAssertTrue(rest.contains { $0.pixel.distance(mark) < 2 })
+    let yellow = try floorFrame(center: Pixel(490, 380), rgb: [243, 230, 20])
+    XCTAssertTrue(try detector.teeCandidates(yellow).contains { $0.distance(Pixel(490, 380)) < 2 })
+    let different = try detector.detections(yellow, at: 0.01, readout: 0, rest: mark)
+    XCTAssertFalse(different.contains { $0.probability == 0.6 })
+  }
+
   func testRecoverPose() throws {
     var setup = try Assets.replay()
     let p = try setup.solve()

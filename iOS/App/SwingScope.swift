@@ -171,7 +171,9 @@ struct RecorderView: View {
                 ? "Run the sample through the shot analyzer."
                 : "Record one swing. Capture stops after 8 seconds.")
               : startGame != nil && !state.demo
-                ? "Set the ring on the ball. Aim the arrow down your target line. Wait for Ready, then swing. Impact clips save automatically."
+                ? (state.ballConfirmed
+                  ? "Ball found. Aim the arrow down your target line, then lock."
+                  : "Drag the ring over the ball. Hold still until the ring turns green.")
                 : "Drag the ring to the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
           if let foam = state.calibration.foam {
@@ -224,7 +226,7 @@ struct RecorderView: View {
             Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(.orange)
           }
           if !state.demo && !locked {
-            Button("Find ball again") { state.hasBall = false }.font(.caption).foregroundStyle(
+            Button("Find ball again") { state.findBall() }.font(.caption).foregroundStyle(
               accent)
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -242,6 +244,11 @@ struct RecorderView: View {
           if let startGame {
             guard Assets.hasDetector else {
               state.notice = "Ball tracking is unavailable in this build. Choose Preview controls."
+              return
+            }
+            guard state.canStartTracking else {
+              state.notice =
+                "Ball not confirmed. Center the ring on a stationary ball and wait for green."
               return
             }
             guard let pose = try? state.calibration.solve(), pose.sensitivity <= 2 else {
@@ -264,7 +271,9 @@ struct RecorderView: View {
           case .setup:
             Label(
               startGame == nil
-                ? "Lock alignment" : state.demo ? "Play example swing" : "Lock & start",
+                ? "Lock alignment"
+                : state.demo
+                  ? "Play example swing" : state.ballConfirmed ? "Lock & start" : "Finding ball…",
               systemImage: startGame == nil ? "lock" : "play.fill")
           case .ready:
             Label(
@@ -277,7 +286,10 @@ struct RecorderView: View {
           }
         }.font(.subheadline.bold()).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 45)
           .background(state.phase == .recording ? Color.orange : accent, in: Capsule())
-      }.disabled(state.phase == .processing).accessibilityIdentifier("primary")
+      }.disabled(
+        state.phase == .processing
+          || (startGame != nil && !state.demo && !locked && !state.ballConfirmed)
+      ).accessibilityIdentifier("primary")
     }
   }
 }
@@ -329,7 +341,9 @@ struct AlignmentView: View {
   func marker(_ point: CGPoint, ball: Bool, scale: CGFloat) -> some View {
     ZStack {
       Circle().stroke(.black.opacity(0.6), lineWidth: 5).frame(width: 28, height: 28)
-      Circle().stroke(ball ? .white : accent, lineWidth: 2.5).frame(width: 28, height: 28)
+      Circle().stroke(
+        ball && (state.demo || !state.ballConfirmed) ? .white : accent, lineWidth: 2.5
+      ).frame(width: 28, height: 28)
       if !ball {
         let a = state.calibration.ball
         let b = state.calibration.target
@@ -344,8 +358,7 @@ struct AlignmentView: View {
             max(0, min(959, v.location.x / scale - 0.5)),
             max(0, min(539, v.location.y / scale - 0.5)))
           if ball {
-            state.calibration.ball = p
-            state.hasBall = true
+            state.markBall(p)
           } else {
             state.calibration.target = p
           }

@@ -66,7 +66,6 @@ final class Detector {
       }
     }
     guard code == kvImageNoError else { throw Issue("Color contrast filter failed.") }
-    var boxes = [(Int, Pixel)]()
     for i in bright.indices {
       let j = i * 4
       let b = Int(image[j])
@@ -79,6 +78,16 @@ final class Detector {
         || (r >= 82 && r - Int(localMean[j + 2]) >= 34)
       bright[i] = white || contrast ? 1 : 0
     }
+    var boxes = [(Int, Pixel)]()
+    components { center, w, h, n in
+      if n >= 10 && (3...28).contains(w) && (3...28).contains(h) && w <= 3 * h && h <= 3 * w {
+        boxes.append((n, center))
+      }
+    }
+    return boxes.sorted { $0.0 > $1.0 }.prefix(24).map { $0.1 }
+  }
+
+  private func components(_ visit: (Pixel, Int, Int, Int) -> Void) {
     for i in bright.indices where bright[i] != 0 {
       stack.removeAll(keepingCapacity: true)
       stack.append(i)
@@ -115,14 +124,99 @@ final class Detector {
       }
       let w = x1 - x0 + 1
       let h = y1 - y0 + 1
-      if n >= 10 && (3...28).contains(w) && (3...28).contains(h) && w <= 3 * h && h <= 3 * w {
-        boxes.append((n, Pixel(Double(x1 + x0) / 2, Double(y1 + y0) / 2)))
-      }
+      visit(Pixel(Double(x1 + x0) / 2, Double(y1 + y0) / 2), w, h, n)
     }
-    return boxes.sorted { $0.0 > $1.0 }.prefix(24).map { $0.1 }
   }
 
-  func detections(_ pixel: CVPixelBuffer, at time: Double, readout: Double) throws -> [Detection] {
+  // Bright surfaces can swallow a colored ball in the white mask. Look for
+  // compact saturated disks separately, before applying the network's region limit.
+  private struct Disk {
+    let pixel: Pixel
+    let diameter: Double
+    let hue: SIMD3<Double>
+  }
+  private var restingDisk: Disk?
+
+  private func coloredDisks() -> [Disk] {
+    for i in bright.indices {
+      let j = i * 4
+      let b = Int(image[j])
+      let g = Int(image[j + 1])
+      let r = Int(image[j + 2])
+      let peak = max(r, g, b)
+      let spread = peak - min(r, g, b)
+      bright[i] = peak >= 90 && spread >= 58 && spread * 5 >= peak * 2 ? 1 : 0
+    }
+    var disks = [Disk]()
+    components { center, w, h, count in
+      let size = max(w, h)
+      guard (7...36).contains(size), min(w, h) * 4 >= size * 3,
+        center.x > Double(size), center.x < 959 - Double(size),
+        center.y > Double(size), center.y < 539 - Double(size)
+      else { return }
+      let fill = Double(count) / Double(w * h)
+      guard (0.51...0.9).contains(fill) else { return }
+      // Estimate hue from the interior, ignoring glints. Reject filled corners
+      // and disconnected clutter by checking how well the silhouette fits a disk.
+      let x0 = Int(center.x - Double(w - 1) / 2)
+      let y0 = Int(center.y - Double(h - 1) / 2)
+      var sum = SIMD3<Double>.zero
+      var interior = 0
+      var outside = 0
+      for row in y0..<(y0 + h) {
+        for col in x0..<(x0 + w) {
+          let dx = (Double(col) - center.x) / Double(w)
+          let dy = (Double(row) - center.y) / Double(h)
+          let r2 = dx * dx + dy * dy
+          let j = (row * 960 + col) * 4
+          let rgb = SIMD3(Double(image[j + 2]), Double(image[j + 1]), Double(image[j]))
+          let spread = rgb.max() - rgb.min()
+          guard rgb.max() >= 90, spread >= 58, spread >= rgb.max() * 0.4 else { continue }
+          if r2 <= 0.13 {
+            sum += (rgb - rgb.min()) / spread
+            interior += 1
+          }
+          if r2 > 0.30 { outside += 1 }
+        }
+      }
+      guard interior * 4 >= w * h, outside * 20 <= count else { return }
+      disks.append(Disk(pixel: center, diameter: Double(w + h) / 2, hue: sum / Double(interior)))
+    }
+    return disks
+  }
+
+  func teeCandidates(_ pixel: CVPixelBuffer) throws -> [Pixel] {
+    let neural = try detections(pixel, at: 0, readout: 0)
+    return coloredDisks().map(\.pixel) + neural.map(\.pixel)
+  }
+
+  // Only extend a flight with disks matching a ball actually seen at rest.
+  private func addColorTrack(
+    to result: inout [Detection], rest: Pixel, time: Double, readout: Double
+  ) {
+    let disks = coloredDisks()
+    if restingDisk == nil {
+      restingDisk = disks.filter { $0.pixel.distance(rest) < 6 }.min {
+        $0.pixel.distance(rest) < $1.pixel.distance(rest)
+      }
+    }
+    guard let reference = restingDisk else { return }
+    for d in disks {
+      // Rank geometry-only matches below every accepted BallNet prediction.
+      guard simd_distance(d.hue, reference.hue) < 0.32, d.diameter <= reference.diameter + 3,
+        d.diameter >= reference.diameter * 0.38,
+        !result.contains(where: { $0.pixel.distance(d.pixel) < 5 })
+      else { continue }
+      result.append(
+        Detection(
+          pixel: d.pixel, diameter: d.diameter,
+          time: time + readout * ((d.pixel.y + 0.5) / 540 - 0.5), probability: 0.6))
+    }
+  }
+
+  func detections(_ pixel: CVPixelBuffer, at time: Double, readout: Double, rest: Pixel? = nil)
+    throws -> [Detection]
+  {
     try resize(pixel)
     var result = [Detection]()
     for center in try candidates() {
@@ -158,7 +252,25 @@ final class Detector {
           pixel: p, diameter: d, time: time + readout * ((p.y + 0.5) / 540 - 0.5),
           probability: score))
     }
+    if let rest { addColorTrack(to: &result, rest: rest, time: time, readout: readout) }
     return result
+  }
+}
+
+// Two separate camera scans must agree before snapping the alignment ring.
+struct BallAlignment {
+  private var previous: Pixel?
+  mutating func update(_ points: [Pixel], near mark: Pixel?) -> Pixel? {
+    let aim = mark ?? Pixel(480, 390)
+    let match = points.filter { mark == nil ? $0.y > 215 : $0.distance(aim) <= 28 }
+      .min { $0.distance(aim) < $1.distance(aim) }
+    defer { previous = match }
+    guard let match, let previous, match.distance(previous) <= 3 else { return nil }
+    return match
+  }
+
+  static func verified(_ points: [Pixel], at mark: Pixel) -> Bool {
+    points.contains { $0.distance(mark) < 6 }
   }
 }
 
@@ -204,7 +316,8 @@ enum Analyzer {
       times.append(time)
       if useNetwork && time >= scanStart {
         let detections = try autoreleasepool {
-          try detector.detections(buffer, at: time, readout: calibration.readout)
+          try detector.detections(
+            buffer, at: time, readout: calibration.readout, rest: calibration.ball)
         }
         tracker.observe(detections, at: time)
         if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
