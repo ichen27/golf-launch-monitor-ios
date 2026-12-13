@@ -5,12 +5,21 @@ import json
 from pathlib import Path
 
 root = Path(__file__).parent
-images = {
-    p.name: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
-    for p in sorted((root / "views").glob("*.jpg"))
+views = root / "views"
+originals = {
+    f"previous/{name}-{angle}.jpg"
+    for name in ("Shore Pine", "Wind Cypress", "Weeping Willow")
+    for angle in range(2)
 }
-if len(images) != 30:
-    raise ValueError("Expected two views each of 15 assets")
+images = {
+    p.relative_to(views).as_posix(): "data:image/jpeg;base64,"
+    + base64.b64encode(p.read_bytes()).decode()
+    for p in sorted(views.rglob("*.jpg"))
+}
+if len(images) != 30 + len(originals) or not originals.issubset(images):
+    raise ValueError(
+        "Expected two views each of 15 assets and both original views of each tree"
+    )
 print(
     (root / "index.html")
     .read_text()

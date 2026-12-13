@@ -8,9 +8,11 @@ Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **
 
 ## Coastal Kit
 
-[Download the Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.4.0/CoastalKit.unitypackage) · [Download the offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.4.0/Coastal-Kit.html)
+[Download the Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/CoastalKit.unitypackage) · [Download the offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/Coastal-Kit.html)
 
-Open the gallery in a browser. Select a piece and switch views to compare its silhouette or inspect a closer crop. Use **Keep** or **Revise**, then **Export notes** to save a text file. Local browser storage can be temporary, especially for downloaded files.
+Open the gallery in a browser. It starts on **Trees**. Select a tree and click **Show original** or **Show updated** to compare the 0.4 and 0.5 models at either camera angle. Choose **All** for all 15 pieces. Use **Keep** or **Revise**, then **Export notes** to save a text file. Local browser storage can be temporary, especially for downloaded files.
+
+![Original pine, cypress and willow above the updated trees](../examples/kit/trees.jpg)
 
 | Set | Individual prefabs |
 | --- | --- |
@@ -27,15 +29,15 @@ Import the complete package into a Unity 6000.3.12f1 URP 17.3.0 project. Drag a 
 * Each ground tile covers one square yard. The four repeating 1024 × 1024 color maps are in `Generated/Textures`. The range combines them with terrain shading and its existing relief maps.
 * Bunkers are visual inserts. Cut a corresponding terrain opening and fit the lip to the grade. The playable range keeps its terrain-shaped bunkers and uses the shared sand texture so the ball still lands on the simulated height. Add colliders and gameplay rules separately in new scenes.
 * Put the sky at the camera's local origin with far clip above 1,500 units. Set the water plane at sea level. The range enables a separate shore foam option that follows its coastline.
-* The foliage uses crossed cutouts with modeled limbs. Silhouettes hold up best at playing distance. Inspect close crops before using plants in macro shots.
+* The three trees have curved, tapered limbs and folded foliage cutouts. The pine uses needle clusters, the cypress uses fans and the willow uses hanging branchlets. The sprig textures store brightness, warmth, stem tint and silhouette in the four channels. Use them with the supplied Grove shader. Individual leaves can still look flat at extreme close range.
 
 Use **Tools → Coastal Kit → Validate assets** to check the library. **Rebuild assets** regenerates the contents of `Generated` from the [editor sources](../Unity/Assets/CoastalKit/Editor) and refreshes the package. Duplicate any hand-edited variants outside that folder first. **Export package** writes `CoastalKit.unitypackage` at the Unity project root. The kit includes its own source notices.
 
-For a fresh gallery, run the built player with `-tourSmoke -tourLibrary -logFile -` at 1280 × 720. It captures two isolated frames per item in the logged directory. Save each `kit-Name-N.png` as `examples/kit/views/Name-N.jpg` with the same spaces and capitalization. Open [the gallery source](../examples/kit/index.html) locally or run `python3 examples/kit/pack.py > Coastal-Kit.html` to embed all views in one file.
+For a fresh gallery, run the built player with `-tourSmoke -tourLibrary -logFile -` at 1280 × 720. It captures two isolated frames per item in the logged directory. Save each `kit-Name-N.png` as `examples/kit/views/Name-N.jpg` with the same spaces and capitalization. Keep the six baseline images in `views/previous` for the comparison. Open [the gallery source](../examples/kit/index.html) locally or run `python3 examples/kit/pack.py > Coastal-Kit.html` to embed all views in one file.
 
 ## Play
 
-Unzip the [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.4.0/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
+Unzip the [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
 
 Press **Tab** to scout the landing area, then press **Space** or click **HIT**. The starting 7-iron at 95% carries about 160 yards in calm air. Press **R** to watch the same shot again. Try a fade with the same settings and compare the landing marks. Replays leave your shot count unchanged.
 
@@ -66,7 +68,7 @@ The scene, controls and test driver are in [Assets/Tour](../Unity/Assets/Tour). 
 
 [View from the tee](../examples/tour/address.png) · [Greenside inspection](../examples/tour/green.png) · [Side-by-side replay with Clear Coast](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.3.0/Tour-Range-Comparison.mp4)
 
-The sun casts shadows through procedurally branched cypresses. The same needle mask cuts holes in both the foliage and its shadows. Distant trees transition to approximate shadows projected onto the terrain grid. The bunkers have modeled sand faces and raised collars. Changing their shape affects ground contact near the lips. The flight integrator is unchanged. The high-detail planting is concentrated around the tee and 160-yard target.
+The seven cypresses closest to the tee and practice greens use rotated and scaled instances of the kit model. The distant grove still shares two meshes for bark and foliage. Each near tree uses the same wind motion and cutout silhouette in its lighting and shadow passes. Distant shadows are projected onto the terrain grid. The bunkers have modeled sand faces and raised collars. Changing their shape affects ground contact near the lips. The flight integrator is unchanged. The high-detail planting is concentrated around the tee and 160-yard target.
 
 ### Third-party assets
 
@@ -82,7 +84,7 @@ The following files under `Unity/Assets/CoastalKit` (sky and bark) and `Unity/As
 
 ## Edit, build and verify
 
-The [editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.4.0/SwingScope-Tour-Range-Project.zip) includes Unity sources, course inputs and sample captures. Download both archives, the Unity package, the offline gallery and the [checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.4.0/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
+The [editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/SwingScope-Tour-Range-Project.zip) includes Unity sources, course inputs and sample captures. Download both archives, the Unity package, the offline gallery and the [checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.5.0/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
 
 Open the extracted Unity folder in an activated Unity 6000.3.12f1 Editor with Mac build support. Let the package manager resolve URP 17.3.0. Open Assets/Tour/TourRange.unity and enter Play Mode. For a standalone build, close the Editor and run these commands from the directory containing Unity. Set UNITY_EDITOR to your Unity.app path for a custom installation.
 
