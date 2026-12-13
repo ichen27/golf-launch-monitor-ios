@@ -59,3 +59,50 @@ test("Unity player fixtures match current browser trajectories for all 234 tee s
     }
   }
 });
+
+function contours(name, width, height, scale) {
+  const bytes = gunzipSync(resource("Links" + name + ".bytes"));
+  assert.equal(bytes.length, width * height * scale * scale * 4);
+  return (x, y, channel) => {
+    const col = Math.floor(x * scale);
+    const row = Math.floor(y * scale);
+    return (bytes[4 * (col + row * width * scale) + channel] - 128) / 32;
+  };
+}
+
+test("Tour contours use the same course coordinates as the lie model", () => {
+  const cut = contours("Course", player.width, player.height, 1);
+  for (const hole of player.holes) {
+    const tee = hole.route[0],
+      pin = hole.route.at(-1);
+    assert.ok(cut(tee.x, tee.y, 3) < 0);
+    assert.ok(cut(pin.x, pin.y, 0) < 0);
+  }
+  let samples = 0;
+  for (let y = 0.5; y < player.height; y += 5) {
+    for (let x = 0.5; x < player.width; x += 5) {
+      const bed = cut(x, y, 1);
+      if (Math.abs(bed) > 0.75 && bed < 3 && course.height([x, y]) > 2) {
+        assert.equal(bed < 0, course.surface([x, y]) === "bunker");
+        samples++;
+      }
+    }
+  }
+  assert.ok(samples > 250);
+});
+
+test("Tour practice cuts keep every target, pond and ocean on the correct side", () => {
+  const { pins, spots } = JSON.parse(resource("Cove.json"));
+  const range = contours("Range", 200, 360, 2);
+  const drill = contours("Pins", 200, 360, 2);
+  for (const p of pins) {
+    assert.ok(drill(100 + p.x, 340 - p.z, 0) < -3);
+    assert.ok(drill(100 + p.x, 340 - p.z, 3) > 0);
+    assert.ok(drill(100 + p.x + p.radius + 1, 340 - p.z, 0) > 0);
+  }
+  for (const p of spots) assert.ok(range(100 + p.x, 340 - p.z, 0) < -3);
+  assert.ok(range(113, 307, 1) < -1);
+  assert.ok(range(139, 280, 3) < 0);
+  assert.ok(drill(195, 255, 3) < 0);
+  for (const field of [range, drill]) assert.ok(field(100, 340, 3) > 3);
+});

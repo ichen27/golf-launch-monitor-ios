@@ -3,6 +3,27 @@
 import { Resvg } from "@resvg/resvg-js";
 import { pins } from "./model.js";
 
+export const cliff =
+  "M0 0H165Q190 28 170 44T183 86Q194 101 175 136T175 183Q188 202 170 219T157 257Q170 269 144 309T153 360H0Z";
+export const grass =
+  "M81 319 C65 265 29 286 38 228 S13 166 43 135 S31 92 56 63 S61 12 101 15 S121 58 157 78 S134 139 157 187 S124 214 140 255 S118 288 118 320 Q105 337 81 319Z";
+export const sand =
+  "M-9 1 C-10 -4 -2 -5 1 -2 S8 -4 9 0 Q10 5 4 4 T-4 3 Q-9 5 -9 1Z";
+export const traps = [
+  [70, 304, 36],
+  [136, 280, -39],
+  [55, 227, 68],
+  [125, 202, -10],
+  [74, 181, 58],
+  [149, 162, -55],
+  [76, 136, 26],
+  [129, 110, 40],
+  [43, 108, 83],
+  [114, 58, -26],
+  [77, 28, -60],
+  [120, 27, 35],
+];
+
 export function paint() {
   let seed = 17;
   const r = () =>
@@ -33,10 +54,6 @@ export function paint() {
     '" stroke-width="' +
     w +
     '"/>';
-  const cliff =
-    "M0 0H165Q190 28 170 44T183 86Q194 101 175 136T175 183Q188 202 170 219T157 257Q170 269 144 309T153 360H0Z";
-  const grass =
-    "M81 319 C65 265 29 286 38 228 S13 166 43 135 S31 92 56 63 S61 12 101 15 S121 58 157 78 S134 139 157 187 S124 214 140 255 S118 288 118 320 Q105 337 81 319Z";
   svg +=
     '<defs><pattern id="cut" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><rect width="18" height="18" fill="#79ab57"/><rect width="9" height="18" fill="#85b85c"/></pattern><clipPath id="l">' +
     path(cliff, "white") +
@@ -76,21 +93,7 @@ export function paint() {
       i % 2 ? "#edf7a4" : "#1d491e",
       r() * 0.078,
     );
-  const sand = "M-9 1 C-10 -4 -2 -5 1 -2 S8 -4 9 0 Q10 5 4 4 T-4 3 Q-9 5 -9 1Z";
-  for (const [x, y, a] of [
-    [70, 304, 36],
-    [136, 280, -39],
-    [55, 227, 68],
-    [125, 202, -10],
-    [74, 181, 58],
-    [149, 162, -55],
-    [76, 136, 26],
-    [129, 110, 40],
-    [43, 108, 83],
-    [114, 58, -26],
-    [77, 28, -60],
-    [120, 27, 35],
-  ])
+  for (const [x, y, a] of traps)
     svg +=
       '<g transform="translate(' +
       x +

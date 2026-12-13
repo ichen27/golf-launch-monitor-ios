@@ -18,11 +18,14 @@ function number(yards, x, row, sx, sy) {
   return `<g transform="translate(${left} ${row - 5 * sy}) scale(${sx} ${sy})" stroke="#fffde9" fill="none" stroke-linejoin="round" stroke-width="1.45">${[...label].map((digit, i) => `<path transform="translate(${i * 8.5} 0)" d="${digits[digit]}"/>`).join("")}</g>`;
 }
 
+export const sandShape =
+  "M-10 0 C-11 -5 -6 -6 -2 -4 S3 -4 6 -4 C12 -4 11 4 6 5 C2 6 0 2 -3 3 Q-10 6 -10 0Z";
+export const fairway =
+  "M91 351 Q74 346 84 321 C91 300 50 306 62 273 S99 240 62 224 C20 206 37 175 58 156 S78 127 44 107 C22 93 7 61 31 38 Q47 25 46 10 C90 -6 145 14 152 34 S118 76 154 92 C194 112 153 149 135 164 S129 187 151 218 C172 246 132 256 120 272 S104 301 118 317 Q135 349 106 351Z";
+export const pond =
+  "M116 291 C113 279 126 280 125 267 S137 257 141 265 C148 276 162 265 159 285 S146 306 137 299 C127 292 119 300 116 291Z";
+
 export function stripes(overhead, { woods, spots }) {
-  const fairway =
-    "M91 351 Q74 346 84 321 C91 300 50 306 62 273 S99 240 62 224 C20 206 37 175 58 156 S78 127 44 107 C22 93 7 61 31 38 Q47 25 46 10 C90 -6 145 14 152 34 S118 76 154 92 C194 112 153 149 135 164 S129 187 151 218 C172 246 132 256 120 272 S104 301 118 317 Q135 349 106 351Z";
-  const pond =
-    "M116 291 C113 279 126 280 125 267 S137 257 141 265 C148 276 162 265 159 285 S146 306 137 299 C127 292 119 300 116 291Z";
   const path =
     "M7 361 C71 312 14 301 28 272 S6 238 19 190 S39 143 18 110 S-1 31 31 -7";
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2160" viewBox="0 0 200 360">
@@ -75,7 +78,7 @@ export function stripes(overhead, { woods, spots }) {
   for (const [x, z, w, d, a] of bunkers)
     details +=
       group(x, z, a) +
-      `<g transform="scale(${w / 10} ${d / 5})"><path d="M-10 0 C-11 -5 -6 -6 -2 -4 S3 -4 6 -4 C12 -4 11 4 6 5 C2 6 0 2 -3 3 Q-10 6 -10 0Z" fill="url(#sand)" stroke="#637944" stroke-width=".73"/></g></g>`;
+      `<g transform="scale(${w / 10} ${d / 5})"><path d="${sandShape}" fill="url(#sand)" stroke="#637944" stroke-width=".73"/></g></g>`;
   let cover = "";
   for (const { x, z, w, h } of woods) {
     details +=
