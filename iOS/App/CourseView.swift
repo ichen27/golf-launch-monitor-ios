@@ -125,6 +125,7 @@ struct CourseView: View {
   @State private var saving = false
   @State private var menu = false
   @State private var library = false
+  @State private var replay: Shot?
   @State private var recording = false
   @State private var reply: GameReply?
   @State private var captured: Shot?
@@ -160,6 +161,7 @@ struct CourseView: View {
       if started && automatic && phase == .background { resetCamera() }
     }
     .onDisappear {
+      guard replay == nil, !library else { return }
       UIApplication.shared.isIdleTimerDisabled = false
       cancelWatch()
       state.leave()
@@ -245,6 +247,19 @@ struct CourseView: View {
           .padding(.top, state.showDetection ? 12 : 0)
           .padding(.bottom, state.showDetection ? 0 : 78)
       }
+      if automatic, pendingWatch != nil, !loading, !failed, !saving, !state.busy,
+        let last = state.currentShots.first, last.hasMovie
+      {
+        Button {
+          replay = last
+        } label: {
+          Label("Replay last", systemImage: "play.circle.fill")
+            .font(.subheadline.bold()).foregroundStyle(accent)
+            .padding(.horizontal, 14).frame(height: 44).background(ink.opacity(0.94), in: Capsule())
+        }.accessibilityIdentifier("replayLast")
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+          .padding(.trailing, 12).padding(.bottom, state.showDetection ? 12 : 78)
+      }
       Button {
         menu = true
       } label: {
@@ -257,7 +272,7 @@ struct CourseView: View {
     }
     .animation(.easeInOut(duration: 0.28), value: state.showDetection)
     .statusBarHidden().persistentSystemOverlays(.hidden)
-    .onChange(of: menu || library) { _, paused in
+    .onChange(of: menu || library || replay != nil) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }
       if paused { state.disarm() } else if !state.demo { listen() }
     }
@@ -266,12 +281,16 @@ struct CourseView: View {
     }
     .confirmationDialog("Round", isPresented: $menu) {
       Button("Camera setup") { resetCamera() }
+      if let last = state.currentShots.first, last.hasMovie {
+        Button("Replay last shot") { replay = last }
+      }
       Button("Review shots") { library = true }
       Button("Save & exit") { state.closeGame(finish: false) }
       Button(state.round?.mode == .course ? "Finish round" : "Finish session") {
         state.closeGame(finish: true)
       }
     }
+    .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
     .sheet(isPresented: $library) {
       NavigationStack { SessionDetail(state: state, round: state.round) }
     }
@@ -307,7 +326,8 @@ struct CourseView: View {
     hint = ""
   }
   private func listen() {
-    guard started, automatic, pendingWatch != nil, !menu, !library, !state.busy else { return }
+    guard started, automatic, pendingWatch != nil, !menu, !library, replay == nil, !state.busy
+    else { return }
     hint = ""
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }

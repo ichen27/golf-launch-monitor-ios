@@ -368,6 +368,7 @@ enum Analyzer {
     var patches = [Double: BallPatch]()
     let models = SpinModels.current
     while let sample = output.copyNextSampleBuffer() {
+      try Task.checkCancellation()
       let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
       guard time.isFinite, let buffer = CMSampleBufferGetImageBuffer(sample) else {
         throw Issue("Invalid frame timestamp.")

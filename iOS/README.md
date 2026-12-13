@@ -21,6 +21,10 @@ The detector checks local color contrast automatically. If the screen stays on *
 
 The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitching-wedge chip. On Mac choose **Range → Outdoor iron → 50% 6 iron** or **PW chip**, then **Play example swing**. These are fixed synthetic videos. The app measures the moving ball. Club, strike location and swing path are simulation inputs only.
 
+## Replay a shot
+
+Tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
+
 ## Try it
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.

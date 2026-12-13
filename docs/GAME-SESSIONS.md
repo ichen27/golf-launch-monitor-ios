@@ -10,6 +10,14 @@ The iPhone and Mac Catalyst apps share the same session history format. Each ins
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
 
+## Video and shot tracer
+
+**Replay last** pauses live shot detection between swings. **… → Replay last shot** also works while reviewing a course result. In **Review shots** or **Sessions**, tap the play icon for a recording or the rest of its row for details. Return with **Done** and wait for **Ready** before swinging again.
+
+The green line follows timestamped ball centers on the video, starting at the calibrated ball position at estimated impact. The white ring marks the latest tracked point. The tracer stops at the last observation and leaves breaks across longer gaps. Play at ⅛, ¼, ½ or normal speed. **Simulated flight** separately animates the estimated regulation trajectory in still air from the side or above. The camera cannot observe the rest of the flight indoors.
+
+When an older camera recording has no reliable flight, replay can retry analysis locally with the saved setup and current detector. A recovered trace is for viewing only. The saved result, shot count, score and original video stay unchanged. Clips without a reliable path still play as video. Virtual shots retain their rendered flight video.
+
 ## Automatic capture and playback
 
 Drag the 200 × 200 placement square in the 960 × 540 live analysis view. **Reset ball zone** restores its default position. Two scans must agree within three pixels before a ball is confirmed. Keep only one ball in the square. Orange stripes mark areas outside the working range or locked aim tolerance. Drag the target arrow to a ground point on the intended shot line.

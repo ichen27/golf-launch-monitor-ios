@@ -79,7 +79,7 @@ struct ShotEditor: View {
       Form {
         Section {
           HStack {
-            Button(shot.virtual ? "Watch flight" : "Watch clip") { replay = true }.disabled(
+            Button(shot.virtual ? "Watch flight" : "Replay swing") { replay = true }.disabled(
               !shot.hasMovie
             ).accessibilityIdentifier("watchVideo")
             Spacer()
@@ -216,7 +216,7 @@ struct ShotEditor: View {
       .sheet(isPresented: $inspect) {
         if let a = shot.analysis { Inspection(shot: shot, analysis: a) }
       }
-      .sheet(isPresented: $replay) { PlayerView(url: shot.movie, rate: shot.virtual ? 1 : 0.125) }
+      .fullScreenCover(isPresented: $replay) { ShotReplay(shot: shot) }
     }
   }
   func picker(_ title: String, _ value: Binding<String>, _ choices: [String]) -> some View {

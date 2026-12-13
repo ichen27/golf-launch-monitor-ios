@@ -713,3 +713,39 @@ extension FlightTests {
     }
   }
 }
+
+extension FlightTests {
+  func testCameraTraceRespectsTimeAndGaps() throws {
+    let setup = Calibration.initial
+    let times = [0.11, 0.12, 0.13, 0.18, 0.19]
+    let track = times.enumerated().map { i, t in
+      Detection(pixel: Pixel(Double(i) * 10 + 0.5, 99.5), diameter: 10, time: t, probability: 1)
+    }
+    let launch = Launch(
+      mph: 45, elevation: 30, direction: 2, impactSeconds: 0.10, medianPixelError: 0.7)
+    var analysis = Analysis(
+      times: times, track: track, launch: launch, status: "Experimental estimate")
+    let trace = try XCTUnwrap(CameraTrace(analysis, setup: setup, fps: 100))
+    XCTAssertTrue(trace.visible(at: 0.06).isEmpty)
+    XCTAssertEqual(trace.visible(at: 0.10).last?.point, setup.ball)
+    XCTAssertEqual(trace.visible(at: 0.20).last?.point, track.last?.pixel)
+    XCTAssertEqual(trace.visible(at: 0.119).count, 2)
+    XCTAssertEqual(trace.visible(at: 0.12).count, 3)
+    var rolling = setup
+    rolling.readout = 0.004
+    let corrected = try XCTUnwrap(CameraTrace(analysis, setup: rolling, fps: 100))
+    XCTAssertEqual(corrected.visible(at: 0.12).count, 2)
+    XCTAssertEqual(corrected.visible(at: 0.122).count, 3)
+    let path = trace.path(at: 0.19, size: CGSize(width: 480, height: 270))
+    XCTAssertEqual(path.currentPoint, CGPoint(x: 20.5, y: 50))
+    var moves = 0
+    path.forEach { if case .move = $0 { moves += 1 } }
+    XCTAssertEqual(moves, 2)
+    XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 0))
+    analysis.track.swapAt(0, 1)
+    XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 100))
+    analysis.track = track
+    analysis.launch = nil
+    XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 100))
+  }
+}

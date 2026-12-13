@@ -59,6 +59,7 @@ struct SessionDetail: View {
   var open: (() -> Void)? = nil
   @Environment(\.dismiss) var dismiss
   @State var edit: Shot?
+  @State private var replay: Shot?
   var shots: [Shot] {
     if let round { return state.shots(in: round.id) }
     let ids = Set(state.rounds.map(\.id))
@@ -147,39 +148,52 @@ struct SessionDetail: View {
       Section("Shots · newest first") {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
         ForEach(items) { s in
-          Button {
-            edit = s
-          } label: {
-            HStack {
-              Image(systemName: s.hasMovie ? "play.circle.fill" : "video.slash").font(.title2)
-                .foregroundStyle(s.hasMovie ? accent : quiet)
-              VStack(alignment: .leading, spacing: 4) {
-                Text(s.summaryName).bold()
-                Text(
-                  [
-                    s.sequence.map { "#\($0)" }, s.hole.map { "Hole \($0)" }, s.game?.pinName,
-                    s.date.formatted(date: .omitted, time: .standard),
-                    s.game?.mulligan == true ? "Mulligan" : nil,
-                    s.hasMovie ? nil : "Video unavailable",
-                  ].compactMap { $0 }.joined(separator: " · ")
-                ).font(.caption).foregroundStyle(quiet)
-              }
-              Spacer()
-              Text(
-                s.game.flatMap { game in
-                  game.pinName == nil
-                    ? nil : (game.onGreen == true ? "" : "Miss · ") + game.pinDistance
-                } ?? s.carry.map { String(format: "%.0f yd", $0) } ?? s.analysis?.launch.map {
-                  String(format: "%.1f mph", $0.mph)
-                } ?? s.status
-              ).foregroundStyle(accent).font(.subheadline)
-              Image(systemName: "chevron.right").foregroundStyle(quiet)
+          HStack {
+            if s.hasMovie {
+              Button {
+                replay = s
+              } label: {
+                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(accent)
+                  .frame(width: 44, height: 44).contentShape(Rectangle())
+              }.accessibilityIdentifier("sessionReplay").accessibilityLabel(
+                "Replay " + s.summaryName)
+            } else {
+              Image(systemName: "video.slash").foregroundStyle(quiet).frame(width: 44, height: 44)
             }
-          }.foregroundStyle(.primary).accessibilityIdentifier("sessionShot")
+            Button {
+              edit = s
+            } label: {
+              HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(s.summaryName).bold()
+                  Text(
+                    [
+                      s.sequence.map { "#\($0)" }, s.hole.map { "Hole \($0)" }, s.game?.pinName,
+                      s.date.formatted(date: .omitted, time: .standard),
+                      s.game?.mulligan == true ? "Mulligan" : nil,
+                      s.hasMovie ? nil : "Video unavailable",
+                    ].compactMap { $0 }.joined(separator: " · ")
+                  ).font(.caption).foregroundStyle(quiet)
+                }
+                Spacer()
+                Text(
+                  s.game.flatMap { game in
+                    game.pinName == nil
+                      ? nil : (game.onGreen == true ? "" : "Miss · ") + game.pinDistance
+                  } ?? s.carry.map { String(format: "%.0f yd", $0) } ?? s.analysis?.launch.map {
+                    String(format: "%.1f mph", $0.mph)
+                  } ?? s.status
+                ).foregroundStyle(accent).font(.subheadline)
+                Image(systemName: "chevron.right").foregroundStyle(quiet)
+              }.contentShape(Rectangle())
+            }.foregroundStyle(.primary).accessibilityIdentifier(
+              "sessionShot")
+          }.buttonStyle(.plain)
         }
       }
     }.navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline)
       .toolbar { if open == nil { Button("Done") { dismiss() } } }
+      .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
       .sheet(item: $edit) { s in ShotEditor(state: state, shot: s) }
   }
   private func info(_ title: String, _ value: String) -> some View {

@@ -297,6 +297,8 @@ extension RecorderTests {
     row.firstMatch.tap()
     XCTAssertTrue(app.buttons["watchVideo"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["watchVideo"].isEnabled)
+    app.buttons["watchVideo"].tap()
+    XCTAssertTrue(app.buttons["toggleTracer"].waitForExistence(timeout: 6))
   }
 }
 
@@ -359,5 +361,42 @@ extension RecorderTests {
         NSPredicate(format: "label CONTAINS 'yd carry'")
       ).firstMatch.exists)
     XCTAssertTrue(app.buttons["nextExample"].label.contains("No read"))
+    app.buttons["replayLast"].tap()
+    XCTAssertTrue(
+      app.staticTexts["No reliable ball path · video only"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["toggleTracer"].exists)
+    XCTAssertFalse(app.buttons["replayFlight"].exists)
+  }
+
+  func testTracerReplay() throws {
+    let app = try playExample("range", example: "Orange foam")
+    let replay = app.buttons["replayLast"]
+    XCTAssertTrue(replay.waitForExistence(timeout: 45))
+    replay.tap()
+    let tracer = app.buttons["toggleTracer"]
+    XCTAssertTrue(tracer.waitForExistence(timeout: 6))
+    XCTAssertEqual(tracer.value as? String, "On")
+    tracer.tap()
+    XCTAssertEqual(tracer.value as? String, "Off")
+    tracer.tap()
+    app.buttons["impactReplay"].tap()
+    app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.99)
+    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    image.name = "Tracer replay"
+    image.lifetime = .keepAlways
+    add(image)
+    app.buttons["replayFlight"].tap()
+    XCTAssertTrue(app.buttons["animateFlight"].waitForExistence(timeout: 6))
+    app.buttons["animateFlight"].tap()
+    app.buttons["closeFlight"].tap()
+    app.buttons["closeVideo"].tap()
+    XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 6))
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    let saved = app.buttons.matching(identifier: "sessionReplay")
+    XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 6))
+    XCTAssertEqual(saved.count, 1)
+    saved.firstMatch.tap()
+    XCTAssertTrue(tracer.waitForExistence(timeout: 6))
   }
 }
