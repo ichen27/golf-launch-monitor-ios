@@ -120,3 +120,12 @@ test("local launch import distinguishes normalized inputs and rejects missing, f
   assert.deepEqual(data.shots, [{ ...launch, index: 1 }]);
   assert.throws(() => readShots("name,speed\nfoo,123"));
 });
+test("captured launch accepts the same bounded flight profile as the native solver", () => {
+  const aero = [0.2, 0.25, 0.05, 2, 4];
+  const shot = simulate(flat, [0, 0], 0, { ...launch, aero });
+  check(shot.carry / yard, 192.8615);
+  check(shot.first[1] / yard, 9.01611);
+  for (const invalid of [[], null, [0.2, 0.25, 0.05, 2, NaN], [1, 0, 0, 1, 1]]) {
+    assert.throws(() => simulate(flat, [0, 0], 0, { ...launch, aero: invalid }), /profile/);
+  }
+});

@@ -302,6 +302,9 @@ final class Session: ObservableObject {
         self.camera.start(
           preview: { [weak self] frame, up, f, marks, samples, info in
             guard let self, self.request == current, !self.demo else { return }
+            if self.format?.timingKey != info.timingKey && self.phase == .setup {
+              self.calibration.readout = info.savedReadout()
+            }
             let show = self.phase == .setup || self.showDetection
             if show || self.automaticResult == nil {
               self.preview = frame

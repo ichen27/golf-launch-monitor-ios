@@ -348,6 +348,7 @@ struct CourseView: View {
   private func payload(_ shot: Shot, _ l: GameLaunch) -> [String: Any] {
     [
       "id": shot.id.uuidString, "club": shot.reference.club, "speed": l.speed,
+      "aero": FoamModel.flightProfile,
       "loft": l.loft, "direction": l.direction, "spin": l.spin, "axis": l.axis,
     ]
   }

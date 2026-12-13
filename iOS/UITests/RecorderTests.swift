@@ -206,7 +206,10 @@ final class RecorderTests: XCTestCase {
     app.buttons["Done"].tap()
     app.buttons["save"].tap()
     anotherShot(app)
-    app.buttons["library"].tap()
+    let library = app.buttons["library"]
+    let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: library)
+    wait(for: [ready], timeout: 10)
+    library.tap()
     XCTAssertTrue(app.navigationBars["Saved shots"].waitForExistence(timeout: 5))
     XCTAssertGreaterThan(
       app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Synthetic replay'")).count, 0)
@@ -264,9 +267,12 @@ extension RecorderTests {
     add(optical)
     app.buttons["save"].tap()
     anotherShot(app)
-    app.buttons["library"].tap()
+    let library = app.buttons["library"]
+    let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: library)
+    wait(for: [ready], timeout: 10)
+    library.tap()
     let entry = app.buttons.matching(
-      NSPredicate(format: "label CONTAINS 'Synthetic replay · Dotted foam'")
+      NSPredicate(format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
     ).firstMatch
     XCTAssertTrue(entry.waitForExistence(timeout: 5))
     entry.tap()

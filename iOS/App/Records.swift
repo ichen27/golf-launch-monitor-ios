@@ -29,6 +29,13 @@ struct CaptureInfo: Codable {
   let exposure, iso: Double
   let camera: String
   let demo: Bool
+  var timingKey: String { "sensor.readout.v1.\(camera).\(width)x\(height).\(fps)" }
+  var slowShutter: Bool { !demo && exposure > 0.00135 }
+  var readoutLimit: Double { 1 / Double(max(1, fps)) }
+  func savedReadout(_ defaults: UserDefaults = .standard) -> Double {
+    let t = defaults.double(forKey: timingKey)
+    return !demo && abs(t) <= readoutLimit ? t : 0
+  }
 }
 
 struct Shot: Identifiable, Codable {

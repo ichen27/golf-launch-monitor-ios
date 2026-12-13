@@ -749,3 +749,41 @@ extension FlightTests {
     XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 100))
   }
 }
+
+extension FlightTests {
+  func testFlightProfileParity() throws {
+    let launch = RegulationProjection.LaunchState(
+      mph: 125, elevation: 15, direction: 0, rpm: 3200, axis: 8)
+    let shot = try XCTUnwrap(FoamModel.flight(
+      launch, optical: true, coefficients: [0.2, 0.25, 0.05, 2, 4]))
+    XCTAssertEqual(shot.carryYards, 192.8615, accuracy: 0.002)
+    XCTAssertEqual(shot.sideYards, 9.01611, accuracy: 0.002)
+    XCTAssertNil(FoamModel.flight(launch, optical: true, coefficients: []))
+    XCTAssertFalse(FoamModel.validProfile([0.2, 0.25, 0.05, 2, .nan]))
+    if let model = FoamModel.current, let extended = model.project(
+      PracticeBall(), launch: Launch(mph: 45, elevation: 3, direction: -7,
+      impactSeconds: 0.2, medianPixelError: 1), spin: nil) {
+      let check = try XCTUnwrap(FoamModel.flight(
+        extended.launch, optical: false, coefficients: model.coefficients))
+      XCTAssertEqual(extended.carryYards, check.carryYards, accuracy: 0.001)
+    }
+  }
+
+  func testSensorTimingIsFormatSpecific() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    func info(_ fps: Int) -> CaptureInfo {
+      CaptureInfo(fps: fps, width: 1920, height: 1080, exposure: 0.004038,
+                  iso: 300, camera: "wide", demo: false)
+    }
+    let format = info(240)
+    XCTAssertTrue(format.slowShutter)
+    XCTAssertEqual(format.savedReadout(defaults), 0)
+    defaults.set(-0.002, forKey: format.timingKey)
+    XCTAssertEqual(format.savedReadout(defaults), -0.002)
+    XCTAssertEqual(info(120).savedReadout(defaults), 0)
+    defaults.set(0.005, forKey: format.timingKey)
+    XCTAssertEqual(format.savedReadout(defaults), 0)
+  }
+}
