@@ -4,7 +4,7 @@ The iPhone and Mac Catalyst apps share the same session history format. Each ins
 
 ## Play and review
 
-1. Choose **Range** or **Play a Course**. A session is saved immediately, including when you exit without hitting a ball. Range includes a closest-to-pin drill. Pebble Beach opens at hole 1.
+1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
 2. Choose **Hit shot** for a preset or **Record swing** to open the camera and replay controls. On the course you can also enter launch data or select a local CSV row. **Save** returns a recorded shot to the map. A missing or unusable launch reading leaves the lie unchanged and keeps the available data in history.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
@@ -22,9 +22,19 @@ Under the app's Documents/SwingScope directory, Sessions/&lt;session UUID&gt;.js
 ## Add a map
 
 1. Give the map a permanent ID and a unique HTML resource name. Bundle a self-contained offline file in [project.yml](../iOS/project.yml) beside the existing examples. Run `cd iOS && xcodegen generate` and commit the project changes. Keep older IDs resolvable so their sessions can resume.
-2. Register a course in [GameMap.courses](../iOS/App/Games.swift) with its hole count and `.web(resource: "nameWithoutExtension")`. The launcher shows a chooser when multiple courses are present. To replace the practice view, keep the `range` ID and update its resource. Keep the existing two home buttons.
+2. Register a course in [GameMap.courses](../iOS/App/Games.swift) with its hole count and `.web(resource: "nameWithoutExtension")`. The launcher shows a chooser when multiple courses are present. To replace the practice view, keep the `range` ID and update its resource. The three home buttons each start their own session type.
 3. Use [sessionBridge](../course/session.js) and [the bundled page host](../iOS/App/CourseView.swift). The host restricts navigation and accepts messages from the bundled top-level page. The renderer owns geometry, physics and scoring. Swift owns session selection, shot IDs for captures, file paths and media. A native renderer can use [Session.accept](../iOS/App/GameBridge.swift) with the same typed events. The standalone Unity scene and browser previews have no native archive.
 4. At startup, read `window.swingScopeSession`. A new session has no snapshot. On resume, restore `state`, an optional pending course `shot`, and range `marks` in yards. Render these without sending a new stroke. See [course play](../course/app.js) and [range play](../course/range/play.js).
+
+### Closest to the Pin
+
+The app injects `window.swingScopeMode` at document start. Its values are `range`, `course` and `closest-to-pin`. Range and Closest to the Pin share the packaged range renderer until a dedicated pin map is available. The native host opens the selected game directly, without a second mode picker. A plain browser can continue to offer both practice options.
+
+To plug in a dedicated pin map, bundle a self-contained **closest-to-pin.html** as a resource through iOS/project.yml and regenerate the Xcode project. The launcher automatically prefers it for new pin games. Earlier ten-flag sessions retain the cove-pins map ID and reopen on the packaged range renderer. The dedicated map gets the closest-to-pin ID. If its layout changes later, register a new map ID and preserve the old renderer for existing sessions.
+
+- Send a checkpoint on target selection. Use number 1, an empty scores array, no pending stroke and a positive target in yards. Each yardage identifies one flag. Use the same target in each stroke and its checkpoint. Range uses target zero.
+- Fill in `first` for the first impact in metres, `remaining` for horizontal distance from first impact to the pin in metres and `onGreen` for a hit on that target green. Roll is preserved separately. Distances are shown in feet. See [rangeStroke](../course/rangeSession.js) for the reference implementation.
+- Restore the selected pin from state.target and prior attempts from marks. Count shots at the current target. The smallest on-green distance wins per target, with the earlier shot winning an exact tie. Misses, different pins and incomplete captures never replace that best. Sessions keep every shot and video regardless of eligibility.
 
 ### Event contract
 

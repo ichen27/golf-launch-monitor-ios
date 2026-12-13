@@ -10,7 +10,9 @@ Choose a club, change power or aim, then tap **Hit shot**. Each white line is 25
 
 Try a stock 7 iron at 100% and aim one degree left. Expect 159.9 yards of carry and 2.8 yards left. Carry is the straight-line distance from the tee to the first bounce. Yardage lines measure downrange position, so the two distances diverge on angled shots. The map shows the most recent 100 first landings. The counter and average include the whole current practice run.
 
-Select **Closest to pin** from the practice menu to play [the ten target greens](../examples/range/closest-to-pin.png). Each flag selects a stock club. The miss distance is measured to the flag, and a landing within the green radius counts as a hit. Switching drills, reloading or pressing reset clears the current run.
+In SwingScope, start **Closest to the Pin** from the home screen. Each session saves its shots, videos and best first landing on each green. Choose a yardage on the overhead map. Only on-green shots qualify for the best distance, shown in feet. The dedicated map can replace this layout through the [native game bridge](GAME-SESSIONS.md#closest-to-the-pin).
+
+In the standalone browser preview, select **Closest to pin** from the practice menu to play [the ten target greens](../examples/range/closest-to-pin.png). Each flag selects a stock club. The miss distance is measured to the flag, and a landing within the green radius counts as a hit. Switching drills, reloading or pressing reset clears the current run.
 
 ## Unity 6
 

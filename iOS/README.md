@@ -2,9 +2,9 @@
 
 This prototype records one swing at a time and pairs it with a manually entered launch monitor reading. The iPhone app and Mac Catalyst replay use the same video analysis code. Estimates are experimental. Physical iPhone calibration and real shot accuracy remain unverified.
 
-## Range and Play a Course
+## Game modes
 
-Choose **Range** for the [driving range and closest-to-pin drill](../docs/RANGE.md) or **Play a Course** for [Pebble Beach](../docs/PEBBLE.md). Both maps run offline. **Hit shot** uses a club preset without requiring any models. Choose **Record swing** for camera input or an example clip. Save a complete reading to see the shot on the map. The app keeps incomplete readings and their clips in history.
+Choose **Range** for the [driving range](../docs/RANGE.md), **Play a Course** for [Pebble Beach](../docs/PEBBLE.md) or **Closest to the Pin** for a target challenge. Tap a yardage on the map and try to beat your best on-green landing at that pin. All three modes run offline. **Hit shot** uses a club preset without requiring any models. Choose **Record swing** for camera input or an example clip. Save a complete reading to see the shot on the map. The app keeps incomplete readings and their clips in history.
 
 The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
