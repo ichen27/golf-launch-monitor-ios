@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { pins, landing, shots, rangeLanding } from "./model.js";
+import { landscape, yardageRows } from "./terrain.js";
 const data = JSON.parse(
   fs.readFileSync(
     new URL("../../Unity/Assets/Resources/Cove.json", import.meta.url),
@@ -68,4 +69,36 @@ test("range measures lateral miss from a fixed centerline, independently of carr
     assert.ok(right.x < 82 && right.z < 325);
   }
   near(rangeLanding(200, 30).x, 100);
+});
+
+test("all 25-yard labels fall on the corresponding downrange map row", () => {
+  const rows = yardageRows();
+  assert.equal(rows.length, 13);
+  rows.forEach(({ yards, row, major }, i) => {
+    assert.equal(yards, (i + 1) * 25);
+    assert.equal(row, 340 - rangeLanding(yards, 0).z);
+    assert.equal(major, yards % 50 === 0);
+  });
+});
+
+test("the shared banks leave the entire preset shot corridor level", () => {
+  const { heights, woods, spots } = landscape();
+  assert.equal(heights.length, 101 * 181);
+  assert.deepEqual(data.heights, heights);
+  assert.ok(Math.max(...heights) > 5);
+  for (const { x, y, z } of [...woods, ...spots]) {
+    const i = ((340 - z) / 2) * 101 + (100 + x) / 2;
+    assert.equal(+y.toFixed(3), heights[i]);
+  }
+  // Each point between grid vertices lies on a triangle. Check all four
+  // corners of every cell intersected by an allowed heading up to 325 yd.
+  for (let row = 7; row <= 170; row++) {
+    const maxZ = 340 - 2 * row;
+    const halfWidth = Math.ceil((maxZ * Math.tan((8 * Math.PI) / 180)) / 2);
+    for (let column = 50 - halfWidth; column <= 50 + halfWidth; column++) {
+      const i = row * 101 + column;
+      assert.equal(heights[i], 0);
+      assert.equal(heights[i + 101], 0);
+    }
+  }
 });

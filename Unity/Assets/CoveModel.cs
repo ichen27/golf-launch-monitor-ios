@@ -14,7 +14,8 @@ namespace SwingScope
             public string color;
             public Vector3 Center => new Vector3(x, 0, z);
         }
-        [Serializable] public class Tree { public float x, z, h, w; }
+        [Serializable] public class Tree { public float x, y, z, h, w; }
+        [Serializable] public class Spot { public float x, y, z; }
         [Serializable] public class Sample { public float t, z, y; }
         [Serializable] public class Shot
         {
@@ -35,7 +36,9 @@ namespace SwingScope
             }
         }
         public Flag[] pins;
-        public Tree[] trees;
+        public Tree[] trees, woods;
+        public Spot[] spots;
+        public float[] heights;
         public Shot[] shots;
 
         public int Stock(Flag pin)
@@ -57,6 +60,8 @@ namespace SwingScope
             if (!data) throw new InvalidOperationException("Missing Cove.json.");
             var model = JsonUtility.FromJson<CoveModel>(data.text);
             if (model?.pins == null || model.pins.Length == 0 || model.trees == null ||
+                model.woods == null || model.spots == null ||
+                model.heights == null || model.heights.Length != 101 * 181 ||
                 model.shots == null || model.shots.Any(s => s.points == null || s.points.Length < 2))
                 throw new InvalidOperationException("Invalid range layout or flight samples.");
             return model;
