@@ -161,6 +161,7 @@ final class Detector {
       let x0 = Int(center.x - Double(w - 1) / 2)
       let y0 = Int(center.y - Double(h - 1) / 2)
       var sum = SIMD3<Double>.zero
+      var color = SIMD3<Double>.zero
       var interior = 0
       var outside = 0
       for row in y0..<(y0 + h) {
@@ -173,6 +174,7 @@ final class Detector {
           let spread = rgb.max() - rgb.min()
           guard rgb.max() >= 90, spread >= 58, spread >= rgb.max() * 0.4 else { continue }
           if r2 <= 0.13 {
+            color += rgb
             sum += (rgb - rgb.min()) / spread
             interior += 1
           }
@@ -180,6 +182,19 @@ final class Detector {
         }
       }
       guard interior * 4 >= w * h, outside * 20 <= count else { return }
+      // Saturation alone can fragment turf into apparent disks. Require
+      // a color boundary around the candidate, including on a textured mat.
+      color /= Double(interior)
+      var contrast = 0
+      for i in 0..<16 {
+        let angle = Double(i) * .pi / 8
+        let x = Int((center.x + cos(angle) * Double(size) * 0.78).rounded())
+        let y = Int((center.y + sin(angle) * Double(size) * 0.78).rounded())
+        let j = (y * 960 + x) * 4
+        let surround = SIMD3(Double(image[j + 2]), Double(image[j + 1]), Double(image[j]))
+        if simd_abs(surround - color).max() >= 38 { contrast += 1 }
+      }
+      guard contrast >= 10 else { return }
       disks.append(Disk(pixel: center, diameter: Double(w + h) / 2, hue: sum / Double(interior)))
     }
     return disks
@@ -254,23 +269,6 @@ final class Detector {
     }
     if let rest { addColorTrack(to: &result, rest: rest, time: time, readout: readout) }
     return result
-  }
-}
-
-// Two separate camera scans must agree before snapping the alignment ring.
-struct BallAlignment {
-  private var previous: Pixel?
-  mutating func update(_ points: [Pixel], near mark: Pixel?) -> Pixel? {
-    let aim = mark ?? Pixel(480, 390)
-    let match = points.filter { mark == nil ? $0.y > 215 : $0.distance(aim) <= 28 }
-      .min { $0.distance(aim) < $1.distance(aim) }
-    defer { previous = match }
-    guard let match, let previous, match.distance(previous) <= 3 else { return nil }
-    return match
-  }
-
-  static func verified(_ points: [Pixel], at mark: Pixel) -> Bool {
-    points.contains { $0.distance(mark) < 6 }
   }
 }
 

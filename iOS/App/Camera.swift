@@ -18,20 +18,19 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var recording: Recording?
   private var watch: Watch?
   private final class Watch {
-    let ball: Pixel
+    var tracker: PlacementTracker
     let up: V3
     let buffer: ImpactBuffer
     let status: (SwingTrigger.Event) -> Void
-    let done: (Result<[CMSampleBuffer], Error>) -> Void
-    var verifiedAt = -Double.infinity
+    let done: (Result<([CMSampleBuffer], Calibration), Error>) -> Void
     var event = SwingTrigger.Event.waiting
-    var gate = SwingTrigger()
     init(
-      ball: Pixel, up: V3, buffer: ImpactBuffer, status: @escaping (SwingTrigger.Event) -> Void,
-      done: @escaping (Result<[CMSampleBuffer], Error>) -> Void
+      setup: Calibration, zone: PlacementZone, buffer: ImpactBuffer,
+      status: @escaping (SwingTrigger.Event) -> Void,
+      done: @escaping (Result<([CMSampleBuffer], Calibration), Error>) -> Void
     ) {
-      self.ball = ball
-      self.up = up
+      self.tracker = PlacementTracker(zone: zone, setup: setup)
+      self.up = setup.up
       self.buffer = buffer
       self.status = status
       self.done = done
@@ -39,8 +38,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func monitor(
-    _ setup: Calibration, status: @escaping (SwingTrigger.Event) -> Void,
-    done: @escaping (Result<[CMSampleBuffer], Error>) -> Void
+    _ setup: Calibration, zone: PlacementZone, status: @escaping (SwingTrigger.Event) -> Void,
+    done: @escaping (Result<([CMSampleBuffer], Calibration), Error>) -> Void
   ) {
     queue.async {
       do {
@@ -48,7 +47,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           throw Issue("Camera interrupted. Check setup.")
         }
         self.watch = Watch(
-          ball: setup.ball, up: setup.up, buffer: try ImpactBuffer(format: format),
+          setup: setup, zone: zone, buffer: try ImpactBuffer(format: format),
           status: status, done: done)
       } catch { DispatchQueue.main.async { done(.failure(error)) } }
     }
@@ -62,16 +61,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         throw Issue("Phone moved. Realign the ball and target.")
       }
       try watch.buffer.append(pixel, time: pts)
-      guard let color = SwingTrigger.teeColor(pixel, at: watch.ball) else {
-        throw Issue("Cannot sample the ball. Check the alignment ring.")
-      }
-      let event = watch.gate.observe(
-        color,
-        at: pts.seconds, verified: pts.seconds - watch.verifiedAt < 0.85)
-      if event == .complete {
+      let event = watch.tracker.observe(pixel, at: pts.seconds)
+      if event == .complete, let placement = watch.tracker.placement {
         let frames = try watch.buffer.drain()
         self.watch = nil
-        DispatchQueue.main.async { watch.done(.success(frames)) }
+        DispatchQueue.main.async { watch.done(.success((frames, placement))) }
       } else if event != watch.event {
         watch.event = event
         DispatchQueue.main.async { watch.status(event) }
@@ -81,7 +75,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
   }
-  private var previewCallback: ((CGImage, V3, Double, [Pixel]?, CaptureInfo) -> Void)?
+  private var previewCallback:
+    ((CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
   private var failure: ((String) -> Void)?
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
@@ -118,7 +113,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func start(
-    preview: @escaping (CGImage, V3, Double, [Pixel]?, CaptureInfo) -> Void,
+    preview: @escaping (CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
@@ -249,12 +244,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
     monitorFrame(pixel, pts, up)
-    guard !previewing, pts.seconds - lastPreview > (watch == nil ? 0.078 : 0.22),
+    guard !previewing, pts.seconds - lastPreview > 0.078,
       let d = device, let info = config
     else { return }
     let activeWatch = watch
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
-    let scan = recording == nil && (activeWatch != nil || pts.seconds - lastScan >= 0.15)
+    let scan = recording == nil && pts.seconds - lastScan >= 0.15
     if scan { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
@@ -267,11 +262,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         do {
           if self.finder == nil { self.finder = try Detector() }
           let candidates = try self.finder?.teeCandidates(pixel) ?? []
-          if let activeWatch,
-            BallAlignment.verified(candidates, at: activeWatch.ball)
-          {
+          if let activeWatch {
             self.queue.async {
-              if self.watch === activeWatch { activeWatch.verifiedAt = pts.seconds }
+              if self.watch === activeWatch {
+                activeWatch.tracker.scan(candidates, at: pts.seconds)
+              }
             }
           }
           suggestions = candidates
@@ -280,7 +275,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
       }
       let marks = suggestions
-      DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, info) }
+      let samples = scan ? SurfaceMap.Samples(pixel) : nil
+      DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, samples, info) }
     }
   }
 }
