@@ -90,6 +90,22 @@ python -m vision.foam --extended iOS/Fixtures/FoamExtended.json private/foam-ext
 
 Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
 
+## Automatic trajectory detection
+
+For automatic 240 fps shots, install BallNet as described above and add the two [Core ML models](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ios-trajectory-v0.1.0) before building. Run from the repository root on macOS.
+
+```sh
+URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ios-trajectory-v0.1.0
+for model in DenseBall.bin PrecisionNet.bin; do
+  curl -fLsS "$URL/$model" -o "iOS/Fixtures/$model"
+done
+(cd iOS/Fixtures && shasum -a 256 -c ../../examples/trajectory/ios-SHA256SUMS)
+```
+
+DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. The existing foam conversion still needs its own weights. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
+
+BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
+
 ## Record a paired shot
 
 1. Place the phone on a stable support behind the ball, with the top edge to the left, on a level hitting surface. Keep the entire setup clear of the swing. Use bright light. Select **Use camera** and grant access. The app requests the rear wide camera at 240 fps or falls back to 120 fps on compatible devices.

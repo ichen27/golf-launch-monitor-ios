@@ -38,3 +38,7 @@ iOS/Fixtures/FoamExtended.json
 
 # Header-only roster for field validation
 !examples/validation/attempts.csv
+
+# On-device trajectory release weights
+iOS/Fixtures/DenseBall.bin
+iOS/Fixtures/PrecisionNet.bin
