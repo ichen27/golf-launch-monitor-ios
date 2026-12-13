@@ -112,4 +112,4 @@ at commit `f5c30c9` if anything from them is ever wanted.
 
 ## Status
 
-The first flight simulator, spin baseline and synthetic rear-camera experiments are implemented. The phase order above is the original proposal. Real capture and paired reference measurements are the next feasibility test.
+The first flight simulator, spin baseline and [rendered rear-camera tracking experiment](VISION.md) are implemented. The phase order above is the original proposal. Real capture and paired reference measurements are the next feasibility test.
