@@ -562,3 +562,109 @@ extension FlightTests {
     }
   }
 }
+
+extension FlightTests {
+  func testClubCrossesBallBeforeSwing() throws {
+    let c = try Assets.replay("OrangeFoam/")
+    var tracker = PlacementTracker(zone: PlacementZone(), setup: c)
+    let ball = try floorFrame(center: c.ball)
+    let club = try floorFrame(center: c.ball)
+    CVPixelBufferLockBaseAddress(club, [])
+    let bytes = try XCTUnwrap(CVPixelBufferGetBaseAddress(club)).assumingMemoryBound(
+      to: UInt32.self)
+    for row in Int(c.ball.y) - 14...Int(c.ball.y) + 14 {
+      (bytes + row * CVPixelBufferGetBytesPerRow(club) / 4 + Int(c.ball.x) - 4).update(
+        repeating: 0xff35_3535, count: 9)
+    }
+    CVPixelBufferUnlockBaseAddress(club, [])
+    let empty = try floorFrame(center: nil)
+    tracker.scan([c.ball], at: -0.16)
+    tracker.scan([c.ball], at: 0)
+    var events = [SwingTrigger.Event]()
+    for i in 0...190 {
+      let t = Double(i) / 240
+      if i % 36 == 0 { tracker.scan(i >= 75 && i < 145 ? [] : [c.ball], at: t) }
+      let image = (75..<145).contains(i) ? club : (148..<164).contains(i) ? empty : ball
+      events.append(tracker.observe(image, at: t))
+    }
+    XCTAssertFalse(events.contains(.complete))
+    XCTAssertEqual(events.last, .armed)
+    for i in 191...249 { events.append(tracker.observe(empty, at: Double(i) / 240)) }
+    XCTAssertEqual(events.last, .complete)
+  }
+
+  func testTeeBackgroundCannotStartFlight() {
+    let mark = Pixel(480, 430)
+    var tracker = Tracker(rest: mark)
+    for i in 0..<18 {
+      let time = Double(i) / 240
+      let staticSpot = Detection(
+        pixel: Pixel(620 + Double(i % 2), 210), diameter: 10, time: time, probability: 0.99)
+      let moving = Detection(
+        pixel: Pixel(480, 430 - Double(max(0, i - 9)) * 15), diameter: 16, time: time,
+        probability: 0.6)
+      tracker.observe([staticSpot, moving], at: time)
+    }
+    XCTAssertEqual(tracker.best.count, 8)
+    XCTAssertTrue(tracker.best.allSatisfy { $0.pixel.x == 480 })
+  }
+
+  func testLaunchBeforeDeflection() throws {
+    let c = try Assets.replay()
+    let p = try c.solve()
+    var track = [Detection]()
+    for i in 1...44 {
+      let dt = Double(i) / 240
+      let velocity = p.forward * 20 + p.up * 8
+      var pos =
+        p.center + velocity * (dt / (1 + 0.0025 * simd_length(velocity) * dt)) - p.up
+        * (4.903325 * dt * dt)
+      if i > 20 { pos += p.right * Double(i - 20) * 0.05 }
+      track.append(
+        Detection(
+          pixel: c.project(pos), diameter: 2 * radius * c.focal / pos.z, time: 0.1 + dt,
+          probability: 0.9))
+    }
+    let launch = try XCTUnwrap(Estimator.fit(track, c))
+    XCTAssertEqual(launch.mph, hypot(20, 8) / 0.44704, accuracy: 0.3)
+    XCTAssertEqual(launch.direction, 0, accuracy: 0.1)
+  }
+}
+
+extension FlightTests {
+  func testFoamProfilePreferenceOverridesPreset() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    let file = URL.temporaryDirectory.appendingPathComponent(name)
+    defer {
+      defaults.removePersistentDomain(forName: name)
+      try? FileManager.default.removeItem(at: file)
+    }
+    XCTAssertNil(Session.liveProfile(defaults: defaults, preset: file))
+    try JSONEncoder().encode(PracticeBall()).write(to: file)
+    XCTAssertEqual(Session.liveProfile(defaults: defaults, preset: file), PracticeBall())
+    defaults.set("Regulation", forKey: "SwingScope.practiceBall")
+    XCTAssertNil(Session.liveProfile(defaults: defaults, preset: file))
+    var custom = PracticeBall()
+    custom.grams = 4
+    defaults.set(try JSONEncoder().encode(custom), forKey: "SwingScope.practiceBall")
+    XCTAssertEqual(Session.liveProfile(defaults: defaults, preset: file), custom)
+  }
+
+  func testExtendedFoamProjectionLimits() throws {
+    guard let model = FoamModel.current,
+      FileManager.default.fileExists(atPath: Assets.file("FoamExtended.json").path)
+    else { throw XCTSkip("Needs both foam models") }
+    func project(_ loft: Double, _ direction: Double) -> RegulationProjection? {
+      model.project(
+        PracticeBall(),
+        launch: Launch(
+          mph: 45, elevation: loft, direction: direction, impactSeconds: 0.2, medianPixelError: 1),
+        spin: nil)
+    }
+    XCTAssertEqual(project(18, 0)?.modelVersion, 1)
+    XCTAssertEqual(project(3, -7)?.modelVersion, 2)
+    XCTAssertEqual(project(34, -17)?.modelVersion, 2)
+    XCTAssertNil(project(34, 29))
+  }
+}

@@ -16,6 +16,12 @@ In live mode, enter the actual mass (3–14 g) and diameter (40–45 mm). The de
 2. Train a small neural network on 36,000 such pairs. Inputs are foam launch speed, elevation and direction, ball profile and optional optical spin. Half the examples mask spin at random. Simulated observation noise has standard deviations of 1.5 mph, 0.75° elevation, 0.65° direction, 150 rpm and 3° tilt. Training uses launch quantities. It does not render 36,000 videos or use club labels as inputs.
 3. Predict the change in speed and angles plus regulation spin and tilt. Integrate the resulting regulation trajectory through still air with gravity, drag, lift and spin decay. Carry ends at first landing. A no-read or launch outside the training limits can suppress the projection. Projected spin remains an estimate even if the foam rotation is visible.
 
+## Extended coverage for low and wide launches
+
+When the observed speed or angles fall outside the original training ranges, the app can use a second network trained on 72,000 synthetic pairs. This set includes partial swings, delofted irons and club paths up to 19° in either direction. The app retains the original model for observations within its range. It withholds a projection outside both models. Saved projections identify the original model as version 1 and the extended model as version 2.
+
+The [extended evaluation](../examples/motion/foam-extended.json) tests the second model alone on 4,000 unseen simulated deliveries per condition. For plain balls with the baseline rebound assumptions, all 4,000 returned a projection and mean absolute carry error was 9.79 yards. This measures the full extended distribution. Errors for the subset routed to the second model in play may differ. Real material behavior and camera calibration still require independent validation.
+
 ## Synthetic validation
 
 Four evaluations reuse the same 4,000 unseen deliveries. The optical condition supplies noisy simulated rotation. It does not measure the likelihood of obtaining optical spin on a phone. Errors include returned projections only.
@@ -38,6 +44,7 @@ Follow the [vision setup](MOTION.md) and use the repository root. Install FFmpeg
 ```sh
 mkdir -p private/practice
 python -m vision.foam private/practice/FoamModel.json private/practice/report.json
+python -m vision.foam --extended private/practice/FoamExtended.json private/practice/extended-report.json
 python -m vision.ios_practice private/practice
 python -m unittest discover -s tests -p test_foam.py -v
 ```

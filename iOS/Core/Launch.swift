@@ -16,6 +16,20 @@ enum Estimator {
   // Search impact time in frame units and velocity in SI. Fitting position
   // and apparent diameter together helps constrain depth from one view.
   static func fit(_ points: [Detection], _ setup: Calibration) -> Launch? {
+    if let fit = solve(points, setup) { return fit }
+    // A rebound or obstruction can invalidate the later track. Retry once
+    // with a fixed launch window, requiring a well-sampled initial segment.
+    guard let start = points.first?.time, let end = points.last?.time, end - start > 0.08 else {
+      return nil
+    }
+    let initial = Array(points.prefix { $0.time - start <= 0.075 })
+    guard initial.count >= 10, let last = initial.last, last.time - start >= 0.04 else {
+      return nil
+    }
+    return solve(initial, setup)
+  }
+
+  private static func solve(_ points: [Detection], _ setup: Calibration) -> Launch? {
     guard points.count >= 5, let pose = try? setup.solve(), pose.sensitivity <= 2,
       zip(points, points.dropFirst()).allSatisfy({ $0.time < $1.time && $1.time - $0.time < 0.03 })
     else { return nil }
@@ -80,9 +94,19 @@ struct Tracker {
   var seenRest = false
   var path = [Detection]()
   var best = [Detection]()
+  private var background = [Pixel]()
+  init(rest: Pixel) { self.rest = rest }
   mutating func observe(_ detections: [Detection], at time: Double) {
     if let last = path.last, time - last.time > 0.025 { path = [] }
-    if detections.contains(where: { $0.pixel.distance(rest) < 6 }) { seenRest = true }
+    if detections.contains(where: { $0.pixel.distance(rest) < 6 }) {
+      seenRest = true
+      // Remember off-tee objects while the ball is stationary. A bright
+      // speck must not claim the first point of a new flight.
+      if path.isEmpty {
+        background = detections.map(\.pixel).filter { $0.distance(rest) > 7 }
+        return
+      }
+    }
     guard seenRest else { return }
     for d in detections.sorted(by: { $0.probability > $1.probability }) {
       let p = d.pixel
@@ -105,7 +129,7 @@ struct Tracker {
             p.distance(predicted) < max(10, 0.3 * l.distance(before.pixel) * ratio) * max(1, gap)
           else { continue }
         }
-      } else if length > 300 {
+      } else if length > 300 || background.contains(where: { $0.distance(p) < 6 }) {
         continue
       }
       path.append(d)

@@ -389,7 +389,7 @@ struct BallSettings: View {
         Section(useFoam ? "Foam at Home" : "Automatic spin") {
           Text(
             useFoam
-              ? "Hit a white foam ball to simulate a regulation shot. Try dark dots for optical spin. A separate model estimates regulation flight even when foam spin is unavailable."
+              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. A separate model estimates regulation flight even when foam spin is unavailable."
               : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
           )
           if useFoam {

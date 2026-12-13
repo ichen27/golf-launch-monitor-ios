@@ -25,6 +25,14 @@ class FoamTests(unittest.TestCase):
         np.testing.assert_allclose(velocity[0], expected[0])
         np.testing.assert_allclose(omega[0], expected[1])
 
+    def test_extended_deliveries_cover_low_and_wide_shots(self):
+        foam, regulation, *_ = pairs(4000, 905, extended=True)
+        self.assertTrue(np.isfinite(regulation).all())
+        self.assertGreater(np.count_nonzero((foam[:, 1] < 5) & (foam[:, 1] > 0)), 30)
+        self.assertGreater(np.count_nonzero(foam[:, 2] < -16), 50)
+        self.assertGreater(np.count_nonzero(foam[:, 2] > 16), 50)
+        self.assertTrue(np.all(regulation[:, 1] > 0))
+
     def test_rebound_changes_only_foam(self):
         a, goal, g, mm, m = pairs(100, 159)
         b, other, *_ = pairs(100, 159, 0.15)

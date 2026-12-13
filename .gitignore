@@ -21,6 +21,7 @@ iOS/DerivedData/
 # On-device experimental model exports
 iOS/Fixtures/SpinModels.json
 iOS/Fixtures/FoamModel.json
+iOS/Fixtures/FoamExtended.json
 
 # Reproducible flight example using illustrative coefficients
 !examples/trajectory.csv
