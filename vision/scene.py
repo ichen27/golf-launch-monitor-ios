@@ -129,6 +129,10 @@ class Renderer:
             require=330,
             **({"backend": "egl"} if sys.platform.startswith("linux") else {}),
         )
+        if detailed:
+            # OpenGL still requires a complete texture when the plate branch is off.
+            self.empty_plate = self.ctx.texture((1, 1), 3, bytes(3))
+            self.empty_plate.use(0)
         self.size = (width, height)
         self.target = self.ctx.simple_framebuffer(self.size, components=4)
         self.program = self.ctx.program(

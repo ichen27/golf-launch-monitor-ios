@@ -239,11 +239,16 @@ if __name__ == "__main__":
         action="store_true",
         help="Train additional low and wide launch coverage",
     )
+    p.add_argument(
+        "--pairs", type=int, help="Override training size for learning curves"
+    )
     args = p.parse_args()
+    if args.pairs is not None and args.pairs < 100:
+        p.error("Use at least 100 training pairs")
     coef = (
         json.loads(args.flight.read_text())["coefficients"] if args.flight else INITIAL
     )
-    count = 72000 if args.extended else 36000
+    count = args.pairs or (72000 if args.extended else 36000)
     payload = train(count, coef, extended=args.extended)
     result = dict(
         training_pairs=count,

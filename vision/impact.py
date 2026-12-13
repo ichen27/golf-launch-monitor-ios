@@ -107,3 +107,47 @@ class Delivery:
         pos = self.samples[i] + (j - i) * (self.samples[i + 1] - self.samples[i])
         spin = rotation(self.axis, max(0, t) * self.omega) @ self.texture
         return pos, spin, center - basis @ self.local_center, basis, r @ self.shaft
+
+
+def offset_strike(velocity, normal, head_mass, inertia, arm, restitution, friction):
+    """Rigid free head at rest in rotation, body axes aligned with world, SI.
+
+    arm points from the head COM to contact. inertia is the principal moment
+    vector in the same frame. Resolve normal and sticking tangential impulse
+    jointly. If sliding, enforce restitution with a Coulomb friction cap.
+    """
+    v, n, moments, r = (np.asarray(x, float) for x in (velocity, normal, inertia, arm))
+    if (
+        any(x.shape != (3,) or not np.isfinite(x).all() for x in (v, n, moments, r))
+        or not np.isclose(n @ n, 1)
+        or v @ n <= 0
+        or np.any(moments <= 0)
+        or not np.isfinite([head_mass, restitution, friction]).all()
+        or head_mass <= 0
+        or friction < 0
+        or not 0 <= restitution <= 1
+    ):
+        raise ValueError("Invalid strike geometry or mass")
+    x, y, z = r
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    tangent = np.eye(3) - np.outer(n, n)
+    # Inverse effective mass at the contact, including head rotation.
+    k = (
+        (1 / MASS + 1 / head_mass) * np.eye(3)
+        + 2.5 / MASS * tangent
+        - skew @ np.diag(1 / moments) @ skew
+    )
+    target = v + restitution * (v @ n) * n
+    j = np.linalg.solve(k, target)
+    if n @ j <= 0:
+        raise ValueError("Separating contact")
+    if np.linalg.norm(tangent @ j) > friction * (n @ j):
+        direction = n + friction * unit(tangent @ j)
+        if n @ k @ direction <= 0:
+            raise ValueError("Invalid sliding impulse")
+        j = direction * ((n @ target) / (n @ k @ direction))
+    ball = j / MASS
+    spin = np.cross(-n, j) * (2.5 / (RADIUS * MASS))
+    head = v - j / head_mass
+    rotation = -np.cross(r, j) / moments
+    return ball, spin, head, rotation

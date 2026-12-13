@@ -35,3 +35,6 @@ iOS/Fixtures/FoamExtended.json
 /Unity/*.csproj
 /Unity/*.sln*
 /Unity/.vs/
+
+# Header-only roster for field validation
+!examples/validation/attempts.csv

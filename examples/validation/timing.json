@@ -1,0 +1,14 @@
+{
+  "long": {
+    "strikes": 69,
+    "calibrated": 22,
+    "uncorrected": 12,
+    "both": 12
+  },
+  "short": {
+    "strikes": 105,
+    "calibrated": 79,
+    "uncorrected": 56,
+    "both": 56
+  }
+}
