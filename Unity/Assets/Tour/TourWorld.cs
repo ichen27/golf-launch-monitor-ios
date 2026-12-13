@@ -6,7 +6,7 @@ namespace SwingScope
     public sealed partial class TourRange
     {
         Camera eye;
-        Transform ball, shadow, scenery, links;
+        Transform ball, shadow;
         LineRenderer trail;
         Material land;
         RenderTexture overview;
@@ -24,6 +24,7 @@ namespace SwingScope
             m.SetFloat("_Kind", kind);
             m.SetColor("_Tint", color);
             m.renderQueue = order;
+            m.SetInt("_Depth", kind == 0 || kind == 2 || kind == 4 ? 0 : 1);
             return m;
         }
         Transform Part(Transform parent, PrimitiveType type, Vector3 pos, Vector3 scale, Material material)
@@ -44,11 +45,8 @@ namespace SwingScope
             eye.clearFlags = CameraClearFlags.SolidColor;
             eye.backgroundColor = new Color(.025f, .042f, .06f);
             eye.nearClipPlane = .05f;
-            eye.farClipPlane = 900;
-            var photo = Paint(0, Color.white, 2950);
-            photo.mainTexture = tee;
-            scenery =
-                Part(null, PrimitiveType.Quad, new Vector3(W / 2, -H / 2, 10), new Vector3(W, H, 1), photo);
+            eye.farClipPlane = 2100;
+            eye.fieldOfView = 37;
             land = Keep(new Material(surface));
             land.mainTexture = chart;
             land.SetTexture("_Grass", grass);
@@ -61,17 +59,20 @@ namespace SwingScope
             land.SetFloat("_Overview", 1);
             Graphics.Blit(chart, overview, land);
             land.SetFloat("_Overview", 0);
-            links = new GameObject("Landing camera").transform;
-            var turf = Part(links, PrimitiveType.Quad, new Vector3(0, 0, 172), new Vector3(200, 400, 1), land);
-            turf.localRotation = Quaternion.Euler(90, 0, 0);
-            var border = Paint(5, new Color(.09f, .21f, .27f), 2450);
-            var apron =
-                Part(links, PrimitiveType.Quad, new Vector3(0, -.1f, 172), new Vector3(900, 900, 1), border);
-            apron.localRotation = turf.localRotation;
+            Landscape();
+            var blue = Paint(8, Hex("346598"), 2250);
+            var softShadow = Paint(2, Color.white, 2980);
+            foreach (float x in new[] { -1.94f, 1.94f })
+            {
+                Part(null, PrimitiveType.Sphere, new Vector3(x, .074f, .12f), Vector3.one * .17f, blue);
+                Part(null, PrimitiveType.Quad, new Vector3(x + .069f, .004f, .09f), new Vector3(.38f, .23f, 1),
+                     softShadow)
+                    .rotation = Quaternion.Euler(90, 0, 0);
+            }
             ball = Part(null, PrimitiveType.Sphere, Vector3.zero, Vector3.one, Paint(1, Color.white, 3060));
-            shadow = Part(null, PrimitiveType.Quad, Vector3.zero, new Vector3(53, 17, 1),
-                          Paint(2, Color.white, 2980));
-            shadow.rotation = Quaternion.Euler(0, 0, -14);
+            shadow = Part(null, PrimitiveType.Quad, new Vector3(.038f, .003f, -.01f),
+                          new Vector3(.19f, .115f, 1), softShadow);
+            shadow.rotation = Quaternion.Euler(90, 0, 0);
             trail = new GameObject("Flight tracer").AddComponent<LineRenderer>();
             trail.sharedMaterial = Paint(4, Color.white, 3040);
             trail.numCornerVertices = 3;
@@ -85,8 +86,8 @@ namespace SwingScope
 
         void BuildFlags()
         {
-            var red = Paint(3, new Color(1, .22f, .055f), 3010);
-            var pole = Paint(5, new Color(1, .985f, .89f), 3000);
+            var red = Paint(3, Hex("E95A3D"), 2210);
+            var pole = Paint(5, new Color(1, .985f, .89f), 2200);
             var cloth = Keep(new Mesh { name = "Flag" });
             var v = new Vector3[26];
             var uv = new Vector2[26];
@@ -112,106 +113,99 @@ namespace SwingScope
             void Place(Transform parent, Vector3 pos, float height)
             {
                 Part(parent, PrimitiveType.Cylinder, pos + Vector3.up * (height * .5f),
-                     new Vector3(height * .043f, height * .5f, height * .043f), pole);
+                     new Vector3(height * .025f, height * .5f, height * .025f), pole);
                 var flag = Part(parent, PrimitiveType.Quad, pos + Vector3.up * (height * .69f),
                                 new Vector3(height * .47f, height * .31f, 1), red);
                 flag.GetComponent<MeshFilter>().sharedMesh = cloth;
             }
-            var display = new GameObject("Flagsticks").transform;
-            display.SetParent(scenery, false);
-            display.localPosition = new Vector3(0, 0, -3);
-            display.localScale = new Vector3(1 / W, 1 / H, 1);
             foreach (var g in greens)
-            {
-                Place(display, new Vector3(g.pixel.x - W / 2, H / 2 - g.pixel.y, 0),
-                      Mathf.Lerp(40, 22, g.yards / 300f));
-                Place(links, new Vector3(g.pos.x, 0, g.pos.y), 3.2f);
-            }
+                Place(null, PinAt(g), 3.55f);
         }
 
-        // Piecewise pin calibration lets a tee-view trace and a survey view share one physical trajectory.
-        Vector2 Project(Vector3 at)
+        Vector2 Project(Vector3 world)
         {
-            float z = at.z, prev = 0, y = 773, scale = 60;
-            foreach (var g in greens)
-            {
-                float t = Mathf.InverseLerp(prev, g.pos.y, z);
-                y = Mathf.Lerp(y, g.pixel.y, t);
-                scale = Mathf.Lerp(scale, (g.pixel.x - W / 2) / g.pos.x, t);
-                if (z <= g.pos.y)
-                    break;
-                prev = g.pos.y;
-            }
-            if (z > greens[4].pos.y)
-            {
-                y = Mathf.Max(371, y - (z - greens[4].pos.y) * .23f);
-                scale *= greens[4].pos.y / z;
-            }
-            float rise = at.y * scale;
-            return new Vector2(W / 2 + at.x * scale, y - rise / (1 + Mathf.Max(0, rise) * .00118f));
+            var q = eye.WorldToViewportPoint(world);
+            return new Vector2(q.x * W, (1 - q.y) * H);
         }
 
-        Vector3 TeePoint(Vector3 pos)
+        float heading = -10, scout = .42f, chase;
+        bool surveying;
+        Quaternion Facing => Quaternion.Euler(0, heading, 0);
+
+        static readonly Vector3 TeeSeat = new Vector3(0, 1.92f, -5.5f);
+        void TeeCamera()
         {
-            var q = Project(pos);
-            return new Vector3(q.x, -q.y, -2);
+            var at = Vector3.Lerp(TeeSeat, new Vector3(0, 26, -19), scout);
+            eye.transform.SetPositionAndRotation(Facing * at,
+                                                 Facing * Quaternion.Euler(Mathf.Lerp(7.5f, 19, scout), 0, 0));
+            eye.fieldOfView = Mathf.Lerp(37, 42, scout);
         }
 
-        void SetView(bool aerial)
+        void MoveView()
         {
-            approach = aerial;
-            links.gameObject.SetActive(aerial);
-            scenery.gameObject.SetActive(!aerial);
-            eye.orthographic = !aerial;
-            eye.orthographicSize = H / 2;
-            eye.fieldOfView = 43;
-            eye.transform.SetPositionAndRotation(new Vector3(W / 2, -H / 2, -100), Quaternion.identity);
-            trail.startWidth = aerial ? .06f : 2.6f;
-            trail.endWidth = aerial ? .08f : 4;
+            if (live)
+                return;
+            float f = 1 - Mathf.Exp(-Mathf.Min(.05f, Time.deltaTime) * 5);
+            heading = Mathf.Lerp(heading, Aim, f);
+            scout = Mathf.Lerp(scout, surveying ? 1 : 0, f);
+            TeeCamera();
         }
 
         void ShowAddress()
         {
-            SetView(false);
+            approach = false;
+            chase = 0;
+            TeeCamera();
             shadow.gameObject.SetActive(true);
-            shadow.position = new Vector3(855, -786, 0);
-            ball.position = new Vector3(W / 2, -773, -35);
-            ball.localScale = Vector3.one * 26;
+            ball.localScale = Vector3.one * .088f;
+            ball.position = Vector3.up * .044f;
             ball.localRotation = Quaternion.identity;
             trail.positionCount = 0;
+            land.SetVector("_Shadow", Vector4.zero);
         }
 
         void DrawShot(GolfFlight f, int sample, float u, float roll)
         {
             shadow.gameObject.SetActive(false);
-            int first = approach ? Mathf.Max(0, sample - 56) : 0;
-            trail.endColor = new Color(1, 1, 1, Mathf.Lerp(1, .15f, roll));
-            trail.startColor = new Color(1, .85f, .28f, Mathf.Lerp(.5f, .08f, roll));
-            trail.positionCount = sample - first + 1;
+            chase = Mathf.MoveTowards(chase, follow ? 1 : 0, Time.deltaTime * 1.5f);
+            approach = follow && u >= .66f;
+            // A continuous pursuit from the tee through the first bounce, with a steady horizon.
+            float progress = Blend(.02f, .54f, u) * Blend(0, 1, chase);
+            float descent = Blend(.55f, 1, u);
+            var start = Facing * TeeSeat;
+            var behind =
+                Facing * new Vector3(6 * descent, Mathf.Lerp(9, 7.8f, descent), -Mathf.Lerp(25, 11, descent));
+            var seat = current + behind;
+            // Let the ball bounce independently of the camera.
+            seat.y -= (current.y - f.path[f.impact].y) * Blend(.84f, 1, u);
+            var cameraPos = Vector3.Lerp(start, seat, progress);
+            cameraPos.y = Mathf.Max(cameraPos.y, Ground(cameraPos.x, cameraPos.z) + 1.1f);
+            float gap = Vector3.Distance(cameraPos, current);
+            Vector3 look = current - cameraPos;
+            // Stabilize the roll view and keep both the cup and the ball visible.
+            var focus = f.path[f.impact] / Yard;
+            look += (focus - current) * (.48f * progress * Blend(.87f, 1, u));
+            if (u < .13f)
+                look = Vector3.Slerp(Facing * new Vector3(0, -.13f, 1), look.normalized, Blend(0, .13f, u));
+            var rotation =
+                Quaternion.LookRotation(look) * Quaternion.Euler(-Mathf.Lerp(2, 3, descent) * progress, 0, 0);
+            eye.transform.SetPositionAndRotation(cameraPos, rotation);
+            eye.fieldOfView = 37 + progress * (5 - 6 * descent);
+            float diameter = Mathf.Clamp(gap * .0088f, .088f, .58f);
+            ball.position = current + Vector3.up * (diameter * .5f - .0233f);
+            ball.localScale = Vector3.one * diameter;
+            ball.Rotate(Vector3.right, 720 * Time.deltaTime);
+            float clearance = Mathf.Max(0, current.y - Ground(current.x, current.z));
+            land.SetVector("_Shadow", new Vector4(current.x + .04f, current.z, 1 / (1 + clearance * .45f), 0));
+            int first = Mathf.Max(0, sample - 48);
+            trail.positionCount = sample - first + 2;
+            trail.startWidth = .008f;
+            trail.endWidth = diameter * .32f;
+            trail.startColor = new Color(.77f, .89f, .95f, 0);
+            trail.endColor = new Color(1, 1, .96f, .78f * (1 - roll));
             for (int i = first; i <= sample; i++)
-            {
-                var p = f.path[i] / Yard;
-                trail.SetPosition(i - first, approach ? p + Vector3.up * .1f : TeePoint(p));
-            }
-            if (approach)
-            {
-                var anchor = new Vector3(current.x, 0, current.z);
-                float t = Mathf.InverseLerp(.66f, 1, u);
-                var cam = anchor + new Vector3(0, current.y + Mathf.Lerp(39, 13, t), -Mathf.Lerp(25, 15, t));
-                eye.transform.position = cam;
-                eye.transform.LookAt(anchor + Vector3.up * current.y * .62f +
-                                     Vector3.forward * (1 - roll) * 1.5f);
-                ball.position = current + Vector3.up * .10f;
-                ball.localScale = Vector3.one * Mathf.Lerp(.6f, .235f, t);
-                land.SetVector("_Shadow",
-                               new Vector4(current.x + .1f, current.z, 1 / (1 + current.y * .33f), 0));
-            }
-            else
-            {
-                ball.position = TeePoint(current) + Vector3.back * 27;
-                ball.localScale = Vector3.one * Mathf.Lerp(26, 8, Mathf.SmoothStep(0, 1, u * 9));
-            }
-            ball.Rotate(Vector3.right, 12 * Time.deltaTime * 60);
+                trail.SetPosition(i - first, f.path[i] / Yard);
+            trail.SetPosition(sample - first + 1, ball.position);
         }
 
         void OnDestroy()
