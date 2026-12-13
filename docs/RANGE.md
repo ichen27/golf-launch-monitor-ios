@@ -14,13 +14,11 @@ Select **Closest to pin** from the practice menu to play [the ten target greens]
 
 ## Unity 6
 
-The [Unity project](../Unity) and the browser preview share the terrain grid, turf textures, tree positions, flag locations and 121 sampled trajectories. The two renderers have their own lighting, trees and controls. The screenshots show the browser build.
+[Download the Mac player, Unity project or Xcode export](../Unity/README.md#version-010). The [build and test instructions](../Unity/README.md#edit-and-build) cover the Editor menu and command line. The Unity player runs both drills independently of the browser and the Swift capture app.
 
-1. Open the Unity directory in a licensed Unity 6000.3.12f1 editor with Universal Render Pipeline 17.3.0. Allow the package manager to resolve dependencies.
-2. Choose **SwingScope → Prepare driving range**. This generates the URP asset, renderer, material, scene and build list inside this project. Enter Play Mode. The scene builds its field at runtime. Tap the upper-left mode control to switch drills. Tap the club to cycle clubs.
-3. For a standalone iPhone build, install matching iOS Build Support, activate the iOS Build Profile and choose **SwingScope → Export range to Xcode**. Open the project under Unity/Builds/iOS, configure your team and sign for an iPhone. This export is separate from the Swift capture app.
+![Unity driving range from the tee](../examples/range/unity/tee.png)
 
-The C# runtime and editor sources compiled against the editor and URP assemblies. Play Mode, the Unity Xcode export and physical iPhone performance still need validation. The packaged web preview works independently of Unity. Both use deterministic preset shots, an illustrative flight model and accelerated playback. They do not record live swings or persist sessions.
+See the [shot in flight](../examples/range/unity/flight.png), [first landing](../examples/range/unity/landing.png) and [175-yard target](../examples/range/unity/pin.png). The Mac player passed both drills. The unsigned Xcode project compiled for iOS. Physical iPhone testing is pending.
 
 ## Rebuild and check
 

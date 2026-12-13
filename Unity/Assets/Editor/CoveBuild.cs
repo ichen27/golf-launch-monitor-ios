@@ -28,10 +28,20 @@ namespace SwingScope
                 urp.msaaSampleCount = 4;
                 AssetDatabase.CreateAsset(urp, pipeline);
             }
+            urp.shadowDistance = 115f;
+            EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
             QualitySettings.renderPipeline = urp;
+            PlayerSettings.iOS.targetOSVersionString = "17.0";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.productName = "SwingScope Range";
+            PlayerSettings.companyName = "SwingScope";
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 780;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,
+                "com.ichen27.swingscope.range.mac");
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,
                 "com.ichen27.swingscope.range");
             foreach (string key in new[] { "Chart", "Field", "Lanes", "Range" })
@@ -41,12 +51,16 @@ namespace SwingScope
                 asset.maxTextureSize = 4096;
                 asset.wrapMode = TextureWrapMode.Clamp;
                 asset.anisoLevel = 8;
-                asset.SaveAndReimport();
+                if (AssetDatabase.WriteImportSettingsIfDirty(asset.assetPath))
+                    AssetDatabase.ImportAsset(asset.assetPath, ImportAssetOptions.ForceUpdate);
             }
             // Keep a referenced material in Resources so IL2CPP retains the shader.
             const string materialPath = "Assets/Resources/CoveLit.mat";
             if (!AssetDatabase.LoadAssetAtPath<Material>(materialPath))
                 AssetDatabase.CreateAsset(new Material(Shader.Find("Universal Render Pipeline/Lit")), materialPath);
+            const string accentPath = "Assets/Resources/CoveAccent.mat";
+            if (!AssetDatabase.LoadAssetAtPath<Material>(accentPath))
+                AssetDatabase.CreateAsset(new Material(Shader.Find("Universal Render Pipeline/Unlit")), accentPath);
             if (!File.Exists(ScenePath))
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -58,18 +72,24 @@ namespace SwingScope
             AssetDatabase.SaveAssets();
         }
 
+        [MenuItem("SwingScope/Build range for Mac")]
+        public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/SwingScope Range.app");
+
         [MenuItem("SwingScope/Export range to Xcode")]
-        public static void Export()
+        public static void Export() => Build(BuildTarget.iOS, "Builds/iOS");
+
+        static void Build(BuildTarget target, string path)
         {
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
-                throw new InvalidOperationException("Switch the active Build Profile to iOS first.");
+            if (EditorUserBuildSettings.activeBuildTarget != target)
+                throw new InvalidOperationException($"Switch the active Build Profile to {target} first.");
             Prepare();
             if (EditorSceneManager.GetActiveScene().path != ScenePath)
                 throw new InvalidOperationException("Range preparation cancelled.");
-            var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, "Builds/iOS",
-                BuildTarget.iOS, BuildOptions.None);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, path, target, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded)
-                throw new InvalidOperationException("iOS export failed. Check the Unity build log.");
+                throw new InvalidOperationException($"{target} build failed with {report.summary.totalErrors} errors.");
+            Debug.Log($"Range built for {target} at {path}");
         }
     }
 }
