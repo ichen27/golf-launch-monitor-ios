@@ -1,0 +1,75 @@
+{
+  "training_clips": 10000,
+  "synthetic": true,
+  "exposure_cut_ms": 1.35,
+  "baseline": {
+    "all": {
+      "strikes": 229,
+      "tracked": 186,
+      "visible_five": 227,
+      "regulation": 174,
+      "read": 138,
+      "passed": 101,
+      "outside": 19,
+      "controls": 11,
+      "false_links": 0
+    },
+    "long": {
+      "strikes": 89,
+      "tracked": 63,
+      "visible_five": 88,
+      "regulation": 69,
+      "read": 46,
+      "passed": 22,
+      "outside": 9,
+      "controls": 5,
+      "false_links": 0
+    },
+    "short": {
+      "strikes": 140,
+      "tracked": 123,
+      "visible_five": 139,
+      "regulation": 105,
+      "read": 92,
+      "passed": 79,
+      "outside": 10,
+      "controls": 6,
+      "false_links": 0
+    }
+  },
+  "candidate": {
+    "all": {
+      "strikes": 229,
+      "tracked": 188,
+      "visible_five": 227,
+      "regulation": 174,
+      "read": 144,
+      "passed": 103,
+      "outside": 19,
+      "controls": 11,
+      "false_links": 0
+    },
+    "long": {
+      "strikes": 89,
+      "tracked": 66,
+      "visible_five": 88,
+      "regulation": 69,
+      "read": 53,
+      "passed": 26,
+      "outside": 9,
+      "controls": 5,
+      "false_links": 0
+    },
+    "short": {
+      "strikes": 140,
+      "tracked": 122,
+      "visible_five": 139,
+      "regulation": 105,
+      "read": 91,
+      "passed": 77,
+      "outside": 10,
+      "controls": 6,
+      "false_links": 0
+    }
+  }
+}

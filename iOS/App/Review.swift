@@ -19,6 +19,26 @@ struct Heights: View {
             "Use zero on the mat. Measure to the bottom of a teed ball. Height errors change the speed estimate."
           ).font(.footnote)
         }
+        if let info = state.format, !info.demo {
+          Section("Sensor timing") {
+            Text(String(format: "%d fps · %.3f ms exposure", info.fps, info.exposure * 1000))
+            if info.slowShutter {
+              Text("Long exposure can hide fast shots. Add light and check the exposure again.")
+                .foregroundStyle(.orange)
+            }
+            Stepper(
+              String(format: "Row readout   %+.2f ms", state.calibration.readout * 1000),
+              value: $state.calibration.readout, in: -info.readoutLimit...info.readoutLimit,
+              step: 0.00005)
+            Text("Only enter a measured full-frame scan time for this camera and format. Zero turns correction off. Exposure is a separate setting.")
+              .font(.footnote)
+            Button("Clear timing correction") { state.calibration.readout = 0 }
+          }
+        }
+      }.onDisappear {
+        if let info = state.format, !info.demo {
+          UserDefaults.standard.set(state.calibration.readout, forKey: info.timingKey)
+        }
       }.navigationTitle("Lens and tee").navigationBarTitleDisplayMode(.inline).toolbar {
         Button("Done") { dismiss() }
       }
@@ -158,6 +178,14 @@ struct ShotEditor: View {
           }
         }
         if !shot.capture.demo {
+          Section("Capture conditions") {
+            Text(String(format: "%.3f ms exposure · %+.2f ms row readout",
+              shot.capture.exposure * 1000, shot.calibration.readout * 1000))
+            if shot.capture.slowShutter {
+              Text("Long exposure. Review the ball streak before relying on this shot.")
+                .foregroundStyle(.orange)
+            }
+          }
           Section("Shot details") {
             TextField("Player code", text: $shot.reference.player)
             TextField("Verified club", text: $shot.reference.club)

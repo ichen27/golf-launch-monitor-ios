@@ -1,0 +1,66 @@
+{
+  "launch_mph_deg_dir_rpm_axis": [
+    [
+      159.94094488188978,
+      6,
+      0,
+      3000,
+      0
+    ],
+    [
+      160,
+      12,
+      0,
+      2500,
+      0
+    ],
+    [
+      175,
+      11,
+      0,
+      2400,
+      0
+    ]
+  ],
+  "paper_first_case_m": 268,
+  "source": "https://doi.org/10.3390/proceedings2060238",
+  "carry_m": {
+    "default": [
+      189.76,
+      216.21,
+      235.6
+    ],
+    "kk_reconstruction": [
+      266.7,
+      271.41,
+      289.98
+    ]
+  },
+  "strike_sweep": [
+    {
+      "offset_mm": -20,
+      "mph": 143.22,
+      "vertical_spin_rpm": 1503.7
+    },
+    {
+      "offset_mm": -10,
+      "mph": 146.6,
+      "vertical_spin_rpm": 769.69
+    },
+    {
+      "offset_mm": 0,
+      "mph": 147.76,
+      "vertical_spin_rpm": 0.0
+    },
+    {
+      "offset_mm": 10,
+      "mph": 146.6,
+      "vertical_spin_rpm": -769.69
+    },
+    {
+      "offset_mm": 20,
+      "mph": 143.22,
+      "vertical_spin_rpm": -1503.7
+    }
+  ]
+}

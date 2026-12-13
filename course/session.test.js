@@ -264,3 +264,11 @@ test("side view opens in flight and holds through contact without moving the tee
     assert.equal(side(2),side(3));
   }
 });
+test("range applies the capture profile without exporting private coefficients", () => {
+  const captured = { id:"swing", speed:125, loft:15, direction:0, spin:3200, axis:8,
+    aero:[0.2, 0.25, 0.05, 2, 4] };
+  const {shot} = rangeStroke("ignored",null,0,preset,captured,0);
+  assert.ok(Math.abs(shot.carry / 0.9144 - 192.8615) < 0.002);
+  assert.equal(shot.launch.aero,undefined);
+  assert.equal(shot.aero,undefined);
+});

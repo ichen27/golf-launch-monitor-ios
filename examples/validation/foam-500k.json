@@ -1,0 +1,110 @@
+{
+  "training_pairs": 500000,
+  "error_order": [
+    "mph",
+    "elevation_deg",
+    "direction_deg",
+    "rpm",
+    "axis_deg",
+    "carry_yd",
+    "side_yd"
+  ],
+  "tests": {
+    "plain_rebound_shift_0": {
+      "attempts": 4000,
+      "returned": 4000,
+      "mae": [
+        3.91,
+        1.15,
+        0.54,
+        614.65,
+        11.07,
+        9.67,
+        3.34
+      ],
+      "p90": [
+        8.57,
+        2.53,
+        1.1,
+        1327.0,
+        26.91,
+        24.03,
+        9.22
+      ],
+      "carry_within_10yd": 2710,
+      "same_speed_baseline_mae": 6.56
+    },
+    "optical_rebound_shift_0": {
+      "attempts": 4000,
+      "returned": 3693,
+      "mae": [
+        3.82,
+        0.99,
+        0.53,
+        410.58,
+        2.15,
+        7.43,
+        1.85
+      ],
+      "p90": [
+        8.25,
+        2.18,
+        1.08,
+        942.28,
+        4.44,
+        17.61,
+        4.69
+      ],
+      "carry_within_10yd": 2752,
+      "same_speed_baseline_mae": 6.63
+    },
+    "plain_rebound_shift_0.15": {
+      "attempts": 4000,
+      "returned": 3999,
+      "mae": [
+        7.9,
+        1.12,
+        0.54,
+        662.73,
+        11.05,
+        17.47,
+        4.39
+      ],
+      "p90": [
+        15.48,
+        2.47,
+        1.11,
+        1390.22,
+        26.94,
+        39.9,
+        11.73
+      ],
+      "carry_within_10yd": 1683,
+      "same_speed_baseline_mae": 5.94
+    },
+    "optical_rebound_shift_0.15": {
+      "attempts": 4000,
+      "returned": 3693,
+      "mae": [
+        7.55,
+        0.99,
+        0.53,
+        442.09,
+        2.15,
+        13.99,
+        2.94
+      ],
+      "p90": [
+        14.78,
+        2.18,
+        1.09,
+        987.15,
+        4.47,
+        30.2,
+        7.25
+      ],
+      "carry_within_10yd": 1715,
+      "same_speed_baseline_mae": 5.82
+    }
+  }
+}

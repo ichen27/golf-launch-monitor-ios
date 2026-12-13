@@ -46,11 +46,14 @@ def launch(shots):
 
 
 def acceleration(v, t, axis, surface_speed, params):
-    base, spin_drag, slow_drag, slope, saturation = params
     u = np.sqrt((v * v).sum(axis=0)).clip(min=1e-7)
     ratio = (surface_speed * np.exp(-0.04 * t) / u).clip(max=0.6)
-    drag = base + spin_drag * ratio + slow_drag / (1 + (u / 28) ** 6)
-    lift = slope * ratio / (1 + saturation * ratio)
+    if callable(params):
+        drag, lift = params(u, ratio)
+    else:
+        base, spin_drag, slow_drag, slope, saturation = params
+        drag = base + spin_drag * ratio + slow_drag / (1 + (u / 28) ** 6)
+        lift = slope * ratio / (1 + saturation * ratio)
     a, b, c = axis
     x, y, z = v
     cross = np.array([b * z - c * y, c * x - a * z, a * y - b * x])
@@ -67,9 +70,10 @@ def step(p, v, t, dt, axis, surface, params):
 def simulate(shots, params=INITIAL, dt=0.01, trajectory=None):
     """Midpoint integration with interpolated first landing. Optional one-shot trace."""
     v, axis, surface = launch(shots)
-    params = np.asarray(params, float)
-    if params.shape != (5,) or not np.all((params >= LOW) & (params <= HIGH)):
-        raise ValueError("Invalid aerodynamic coefficients")
+    if not callable(params):
+        params = np.asarray(params, float)
+        if params.shape != (5,) or not np.all((params >= LOW) & (params <= HIGH)):
+            raise ValueError("Invalid aerodynamic coefficients")
     if not 0.0001 <= dt <= 0.1 or (trajectory is not None and v.shape[1] != 1):
         raise ValueError("Check integration step or single-shot trace request")
     p = np.zeros_like(v)

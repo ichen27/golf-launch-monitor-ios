@@ -98,8 +98,14 @@ export function simulate(
   course,
   start,
   aim,
-  { speed, loft, direction, spin, axis, wind = 0, bearing = 0 },
+  { speed, loft, direction, spin, axis, wind = 0, bearing = 0, aero = [0.21, 0.18, 0.1, 1.6, 3] },
 ) {
+  // Captures carry the local profile from Swift. Do not persist the private
+  // fit in shared course assets or in shot records.
+  const bounds = [[0.12, 0.38], [0, 0.55], [0, 0.35], [0.4, 3], [0.25, 10]];
+  if (!Array.isArray(aero) || aero.length !== 5 ||
+      bounds.some(([lo, hi], i) => !Number.isFinite(aero[i]) || aero[i] < lo || aero[i] > hi))
+    throw Error("Invalid flight profile");
   if (
     ![speed, loft, direction, spin, axis, wind, bearing, aim, ...start].every(
       Number.isFinite,
@@ -133,7 +139,7 @@ export function simulate(
   let highest = base;
   const record = () => trace.push([t, ...world(), p[2]]);
   record();
-  // SwingScope flight.py, default coefficients. Wind changes air-relative velocity.
+  // SwingScope flight.py. Wind changes air-relative velocity.
   const k = (0.5 * 1.184 * Math.PI * 0.021335 ** 2) / 0.04593;
   let a = -ss * sa,
     b = -cs,
@@ -146,8 +152,8 @@ export function simulate(
         0.6,
         (((spin * Math.PI) / 30) * 0.021335 * Math.exp(-0.04 * time)) / u,
       );
-    let drag = 0.21 + 0.18 * r + 0.1 / (1 + (u / 28) ** 6),
-      lift = (1.6 * r) / (1 + 3 * r);
+    let drag = aero[0] + aero[1] * r + aero[2] / (1 + (u / 28) ** 6),
+      lift = (aero[3] * r) / (1 + aero[4] * r);
     return [
       k * u * (lift * (b * z - c * y) - drag * x),
       k * u * (lift * (c * x - a * z) - drag * y),

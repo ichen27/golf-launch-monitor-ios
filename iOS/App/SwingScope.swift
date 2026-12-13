@@ -179,6 +179,10 @@ struct RecorderView: View {
                   ? "Drag the ring to the ball. Aim the arrow along the ground."
                   : "Move the square over the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
+          if !state.demo && !locked, let format = state.format, format.slowShutter {
+            Label(String(format: "%.2f ms exposure · Add light to reduce blur", format.exposure * 1000),
+              systemImage: "sun.max").font(.caption).foregroundStyle(.orange)
+          }
           if !state.demo && !locked && state.calibration.foam == nil {
             Button("Using foam? Choose Foam") { ballSheet = true }
               .foregroundStyle(accent).font(.caption.bold())

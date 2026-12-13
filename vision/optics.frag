@@ -15,6 +15,8 @@ mat3 face,turn;
 uniform float seed,f,tee;
 uniform int club;
 uniform bool indoor;
+uniform bool usePlate;
+uniform sampler2D plate;
 // Unset uniforms preserve the original white-ball scenes.
 uniform vec3 paint, matGain, illuminant;
 uniform float shadeEdge;
@@ -178,6 +180,12 @@ vec4 trace(vec3 d){
                 if(q.x>0.&&q.x<.82&&q.y>1.81+.27*q.x)c=vec3(.89,.24,.11);
             }
         }
+    }
+    if(usePlate){
+        // Private empty scene in sensor coordinates. Retain the modeled
+        // ground depth for occlusion, then draw the player, club and ball.
+        vec2 pixel=(gl_FragCoord.xy+offset)/res;
+        c=texture(plate,vec2(pixel.x,1.-pixel.y)).rgb;
     }
     // Stance proxy at the golfer side of the mat. The camera arcs on
     // the opposite side. Clothes and shoes can occlude flight and club.
