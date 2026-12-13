@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { pins, landing, shots, rangeLanding } from "./model.js";
-import { landscape, yardageRows } from "./terrain.js";
+import {
+  landscape,
+  teeCamera,
+  teeLabelOffset,
+  yardageRows,
+} from "./terrain.js";
 const data = JSON.parse(
   fs.readFileSync(
     new URL("../../Unity/Assets/Resources/Cove.json", import.meta.url),
@@ -81,11 +86,23 @@ test("all 25-yard labels fall on the corresponding downrange map row", () => {
   });
 });
 
-test("the shared banks leave the entire preset shot corridor level", () => {
+test("near markers form one vertical column in the tee camera", () => {
+  const { height, back, look } = teeCamera;
+  const tilt = Math.atan2(height, look + back);
+  const screenX = (z) =>
+    teeLabelOffset(z) / ((z + back) * Math.cos(tilt) + height * Math.sin(tilt));
+  for (const z of [100, 150, 200]) near(screenX(z), screenX(50));
+});
+
+test("the hollow ends before the shortest preset lands and no bank clips a shot", () => {
   const { heights, woods, spots } = landscape();
   assert.equal(heights.length, 101 * 181);
   assert.deepEqual(data.heights, heights);
   assert.ok(Math.max(...heights) > 5);
+  assert.ok(heights[160 * 101 + 50] < -1.5);
+  assert.ok(
+    Math.min(...data.shots.map((s) => rangeLanding(s.carry, 8).z)) > 32,
+  );
   for (const { x, y, z } of [...woods, ...spots]) {
     const i = ((340 - z) / 2) * 101 + (100 + x) / 2;
     assert.equal(+y.toFixed(3), heights[i]);
@@ -97,8 +114,11 @@ test("the shared banks leave the entire preset shot corridor level", () => {
     const halfWidth = Math.ceil((maxZ * Math.tan((8 * Math.PI) / 180)) / 2);
     for (let column = 50 - halfWidth; column <= 50 + halfWidth; column++) {
       const i = row * 101 + column;
-      assert.equal(heights[i], 0);
-      assert.equal(heights[i + 101], 0);
+      for (const vertex of [i, i + 101]) {
+        const z = 340 - 2 * Math.floor(vertex / 101);
+        if (z >= 32 || z <= 6) assert.equal(heights[vertex], 0);
+        else assert.ok(heights[vertex] <= 0);
+      }
     }
   }
 });

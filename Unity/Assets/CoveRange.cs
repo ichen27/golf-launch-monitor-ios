@@ -123,7 +123,7 @@ namespace SwingScope
             }
             else field.transform.localRotation = Quaternion.Euler(90, 0, 0);
             field.GetComponent<Renderer>().sharedMaterial.mainTexture = Resources.Load<Texture2D>(key);
-            Shape(PrimitiveType.Plane, Vector3.down * .15f, Vector3.one * 160, border);
+            Shape(PrimitiveType.Plane, Vector3.down * (key == "Lanes" ? 2.1f : .15f), Vector3.one * 160, border);
             return group.gameObject;
         }
 
