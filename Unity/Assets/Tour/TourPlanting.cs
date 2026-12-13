@@ -45,15 +45,38 @@ namespace SwingScope
             var up = Vector3.up;
             Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
             Vector3 OnGround(float x, float z) => new Vector3(x, Ground(x, z), z);
-            // Wind-trained cypresses have bent, dividing leaders and flattened crowns.
-            void Cypress(float x, float z, float scale, bool near)
+            // Use the library near the player and project a broad canopy shadow
+            // for the part of a flyover beyond the realtime shadow distance.
+            void MatureCypress(float x, float z, float size, float yaw)
+            {
+                var foot = OnGround(x, z) - up * .15f;
+                var tree = Instantiate(library.cypress, foot, Quaternion.Euler(0, yaw, 0));
+                tree.transform.localScale *= size;
+                var crown = tree.transform.Find("Crown").GetComponent<MeshRenderer>().bounds;
+                Occlude(foot, 4.6f * size, false);
+                Occlude(crown.center, 5.8f * size, true);
+            }
+            MatureCypress(-15.4f, 14, 1.19f, 103);
+            MatureCypress(-18, 25, 1.12f, -47);
+            MatureCypress(-30, 42, .88f, 77);
+            MatureCypress(-23, 169, 1.06f, 8);
+            MatureCypress(-49, 175, 1.03f, 114);
+            MatureCypress(31, 189, 1.07f, 46);
+            MatureCypress(41, 193, .81f, -116);
+
+            // Preserve the original seeded layout of the distant grove, stone
+            // shelves and rough. The seven replaced trees consumed 4,462 draws each.
+            for (int i = 0; i < 7 * 4462; i++)
+                random.NextDouble();
+            // Keep the distant grove in just two shared meshes.
+            void Cypress(float x, float z, float scale)
             {
                 var foot = OnGround(x, z) - up * .38f;
                 Occlude(foot, 5.4f * scale, false);
                 var bend = Radial(R(0, 6.28f)) * .58f - Vector3.right * .45f;
                 var fork = foot + (up * R(2.0f, 3.25f) + bend) * scale;
                 wood.Limb(foot, fork, .56f * scale, .31f * scale);
-                int leaders = near ? 13 : 9;
+                const int leaders = 9;
                 float phase = R(0, 6.28f);
                 for (int i = 0; i < leaders; i++)
                 {
@@ -64,37 +87,29 @@ namespace SwingScope
                     Occlude(fan + up * scale, 3.4f * scale, true);
                     wood.Limb(fork, elbow, .22f * scale, .13f * scale);
                     wood.Limb(elbow, fan, .145f * scale, .047f * scale);
-                    int tips = near ? 13 : 6;
+                    const int tips = 6;
                     var shade = Color.Lerp(Hex("37632C"), Hex("859348"), R(0, .88f));
                     for (int j = 0; j < tips; j++)
                     {
                         var spread = Radial(j * 2.4f + phase);
                         var tip = fan + (spread * R(.6f, 2.45f) + up * R(.15f, 1.17f)) * scale;
                         wood.Limb(fan, tip, .06f * scale, .018f * scale);
-                        for (int k = 0; k < (near ? 6 : 3); k++)
+                        for (int k = 0; k < 3; k++)
                         {
                             var radial = Radial(R(0, 6.28f));
                             var end =
                                 tip + (up * R(.35f, 1.52f) + radial * R(.54f, 1.9f) + spread * .45f) * scale;
                             float lit = Mathf.Clamp01(.46f + .27f * (end.y - tip.y) / scale - .24f * radial.x);
                             var tint = Color.Lerp(Hex("10392E"), shade, lit) * R(.73f, 1.24f);
-                            leaves.Bough(Vector3.Lerp(fan, tip, .78f), end, scale * (near ? .83f : 1.22f),
-                                         tint);
+                            leaves.Bough(Vector3.Lerp(fan, tip, .78f), end, scale * 1.22f, tint);
                         }
                     }
                 }
             }
-            Cypress(-14.2f, 14, 1.24f, true);
-            Cypress(-18, 25, 1.12f, true);
-            Cypress(-30, 42, .88f, true);
-            Cypress(-23, 169, 1.06f, true);
-            Cypress(-49, 175, 1.03f, true);
-            Cypress(31, 189, 1.07f, true);
-            Cypress(41, 193, .81f, true);
             for (int i = 0; i < 34; i++)
-                Cypress(R(-97, -54), R(34, 307), R(.78f, 1.68f), false);
+                Cypress(R(-97, -54), R(34, 307), R(.78f, 1.68f));
             for (int i = 0; i < 10; i++)
-                Cypress(R(-64, 0), R(289, 323), R(.65f, 1.43f), false);
+                Cypress(R(-64, 0), R(289, 323), R(.65f, 1.43f));
 
             // Tilted, fractured rings form asymmetric shelves rather than spheres.
             void Outcrop(Vector3 centre, Vector3 radii)
