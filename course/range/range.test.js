@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { pins, landing, shots, rangeLanding } from "./model.js";
+const data = JSON.parse(
+  fs.readFileSync(
+    new URL("../../Unity/Assets/Resources/Cove.json", import.meta.url),
+  ),
+);
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, a + " != " + b);
+
+test("pin numbers are radial yards and target circles fit without overlap", () => {
+  assert.deepEqual(
+    pins.map((p) => p.yd),
+    [50, 75, 100, 125, 150, 175, 200, 225, 250, 300],
+  );
+  for (const p of pins) {
+    near(Math.hypot(p.x, p.z), p.yd);
+    assert.ok(Math.abs(p.x) + p.radius < 100 && p.z + p.radius < 340);
+    for (const q of pins)
+      if (q !== p)
+        assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > p.radius + q.radius);
+    for (const t of data.trees)
+      assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > p.radius + t.w);
+  }
+});
+
+test("Unity data matches the SwingScope flight model through first impact", () => {
+  const packed = (object) =>
+    JSON.parse(
+      JSON.stringify(object, (_, n) =>
+        typeof n === "number" ? +n.toFixed(5) : n,
+      ),
+    );
+  assert.deepEqual(data.pins, packed(pins));
+  assert.deepEqual(data.shots, packed(shots()));
+  for (const shot of data.shots) {
+    assert.ok(shot.points.length > 2);
+    near(shot.points.at(-1).z, shot.carry);
+    for (let i = 1; i < shot.points.length; i++) {
+      assert.ok(shot.points[i].t > shot.points[i - 1].t);
+      assert.ok(shot.points[i].z > shot.points[i - 1].z);
+    }
+  }
+});
+
+test("every green is reachable and a right miss counts against the selected pin", () => {
+  for (const pin of pins) {
+    assert.ok(data.shots.some((s) => landing(pin, s.carry, 0).hit));
+    const p = landing(pin, pin.yd, 0);
+    near(p.miss, 0);
+    assert.ok(landing(pin, pin.yd, 5).x > p.x);
+  }
+  assert.equal(landing(pins[4], 150, 8).hit, false);
+  assert.equal(landing(pins[4], 150, -8).hit, false);
+  assert.equal(landing(pins[5], 174.54189, -1).miss.toFixed(1), "3.1");
+});
+
+test("range measures lateral miss from a fixed centerline, independently of carry", () => {
+  for (const { carry } of data.shots) {
+    near(rangeLanding(carry, 0).x, 0);
+    near(rangeLanding(carry, 0).z, carry);
+    const left = rangeLanding(carry, -8),
+      right = rangeLanding(carry, 8);
+    assert.ok(left.x < 0 && right.x > 0);
+    near(left.x, -right.x);
+    near(Math.hypot(right.x, right.z), carry);
+    assert.ok(right.x < 82 && right.z < 325);
+  }
+  near(rangeLanding(200, 30).x, 100);
+});

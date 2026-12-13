@@ -2,6 +2,10 @@
 
 SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
 
+**[Open the driving range](examples/range/range.html)** · [Practice controls, Unity and iOS export](docs/RANGE.md)
+
+![Driving range with transverse yardage lines and a yellow centerline](examples/range/driving-range.png)
+
 **[Play Pebble Beach](examples/pebble/index.html)** · [Controls, course data and validation](docs/PEBBLE.md)
 
 Tap the flag in the iOS recorder or download the HTML and open it in Chrome for an offline 18-hole simulator. Start on the seventh or select a full round. Use preset shots, manual readings or a local SwingScope CSV. Live sensor input and measured putting contours are unavailable.
