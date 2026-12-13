@@ -289,11 +289,27 @@ private struct CarryHistory: View {
                 .symbol(.cross).foregroundStyle(quiet).accessibilityValue("No estimate")
             }
           }
-        }.chartXSelection(value: $selection)
-          .chartXAxis(.hidden).chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+        }.chartOverlay { proxy in
+          GeometryReader { geometry in
+            if let frame = proxy.plotFrame {
+              let plot = geometry[frame]
+              Rectangle().fill(.clear).contentShape(Rectangle())
+                .frame(width: plot.width, height: plot.height)
+                .onTapGesture { point in selection = proxy.value(atX: point.x, as: String.self) }
+                .simultaneousGesture(
+                  DragGesture().onChanged { drag in
+                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    selection = proxy.value(atX: drag.location.x, as: String.self)
+                  }
+                )
+                .position(x: plot.midX, y: plot.midY)
+            }
           }
-          .frame(height: 80).accessibilityIdentifier("carryHistory")
+        }
+        .chartXAxis(.hidden).chartYAxis {
+          AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+        }
+        .frame(height: 80).accessibilityIdentifier("carryHistory")
       }
     }
   }
