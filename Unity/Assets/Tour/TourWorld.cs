@@ -5,9 +5,7 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
-        public Texture2D cliff, cliffNormal, bark, sandBed, sandNormal, fescue, fescueNormal;
-        public Shader grove;
-        public Coastal.CoastalLibrary library;
+        Coastal.CoastalLibrary library => style.library;
         Camera eye;
         Transform ball, shadow;
         LineRenderer trail;
@@ -23,7 +21,7 @@ namespace SwingScope
 
         Material Paint(int kind, Color color, int order)
         {
-            var m = Keep(new Material(finish));
+            var m = Keep(new Material(style.finish));
             m.SetFloat("_Kind", kind);
             m.SetColor("_Tint", color);
             m.renderQueue = order;
@@ -51,22 +49,9 @@ namespace SwingScope
             eye.farClipPlane = 2100;
             eye.fieldOfView = 37;
             var sun = new GameObject("Afternoon sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.shadows = LightShadows.Hard;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(.86f, -.87f, -.38f));
-            RenderSettings.sun = sun;
-            land = Keep(new Material(surface));
+            LinksStyle.Sunlight(sun, false);
+            land = Keep(style.Land(LinksStyle.Layout.Headland));
             land.mainTexture = chart;
-            land.SetTexture("_Grass", grass);
-            land.SetTexture("_GreenCut", library.green);
-            land.SetTexture("_FairwayCut", library.fairway);
-            land.SetTexture("_RoughCut", library.rough);
-            land.SetTexture("_SandCut", library.sand);
-            land.SetTexture("_Rough", fescue);
-            land.SetTexture("_RoughNormal", fescueNormal);
-            land.SetTexture("_SandBed", sandBed);
-            land.SetTexture("_SandNormal", sandNormal);
-            land.SetTexture("_Cliff", cliff);
             Vector4[] circles = new Vector4[greens.Length];
             for (int i = 0; i < greens.Length; i++)
                 circles[i] = new Vector4(greens[i].pos.x, greens[i].pos.y, greens[i].radius, 0);

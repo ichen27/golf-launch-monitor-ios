@@ -21,9 +21,10 @@ namespace SwingScope
             yield return new WaitForSeconds(.5f);
             yield return Capture(folder, "pebble");
             bool courseOK = CheckCourse() && library && landMaterial.shader.isSupported &&
-                            landMaterial.GetTexture("_Fairway") == library.fairway &&
+                            UsesTour(landMaterial) && seaMaterial.shader == style.finish && dome.activeSelf &&
                             ball.GetComponentInChildren<MeshFilter>().sharedMesh ==
                                 library.ball.GetComponentInChildren<MeshFilter>().sharedMesh;
+            yield return Inspect("seventh-green");
             daylight = false;
             ApplyLight();
             yield return Capture(folder, "sunset");
@@ -69,9 +70,11 @@ namespace SwingScope
             {
                 if (round.strokes == 0)
                 {
-                    courseOK &= builtHole == round.number && courseGrass.sharedMesh &&
-                                landMaterial.GetTexture("_Rough") == library.rough;
+                    courseOK &= builtHole == round.number && holeMeshes.Count > 0 &&
+                                terrain.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2) &&
+                                UsesTour(landMaterial);
                     yield return Capture(folder, $"hole-{round.number+1:00}");
+                    yield return Inspect($"approach-{round.number+1:00}");
                 }
                 pending = Preset(club, power);
                 Accept();
@@ -84,8 +87,9 @@ namespace SwingScope
             Debug.Log($"Round simulation: {string.Join(",",round.scores)}. Shots {strokes}. Checks {courseOK}");
             Switch(Mode.Range);
             yield return Capture(folder, "tee");
-            courseOK &=
-                lanes.GetTexture("_Green") == library.green && targets.GetTexture("_Sand") == library.sand;
+            yield return Inspect("range-green");
+            courseOK &= UsesTour(lanes) && UsesTour(targets) && drillGround.vertexCount > 100000 &&
+                        banks.vertexCount > 100000 && practiceSea.shader == style.finish;
             yield return EnterTour();
             yield return null;
             yield return LeaveTour();
@@ -103,6 +107,7 @@ namespace SwingScope
             Switch(Mode.Pins);
             Select(model.pins.First(p => p.yd == 175));
             yield return Capture(folder, "pin");
+            yield return Inspect("pin-green");
             yield return Play();
             passed &= hits == 1 && attempts == 1 && marks.Count == 1;
             Debug.Log($"Pin check: {result}");
@@ -113,7 +118,7 @@ namespace SwingScope
             foreach (var flag in model.pins)
             {
                 Select(flag);
-                var projected = eye.WorldToViewportPoint(flag.Center + Vector3.up * 3);
+                var projected = eye.WorldToViewportPoint(pinGround.At(flag.x, flag.z) + Vector3.up * 3);
                 passed &= projected.z > 0 && projected.x > .1f && projected.x < .9f && projected.y > .15f &&
                           projected.y < .9f;
                 yield return Capture(folder, $"target-{flag.yd:000}");
@@ -123,6 +128,40 @@ namespace SwingScope
             passed &= attempts == 0 && marks.Count == 0 && Shot.club == "7 iron";
             Debug.Log(passed ? "Range checks passed" : "Range checks failed");
             Application.Quit(passed ? 0 : 1);
+        }
+
+        bool UsesTour(Material m) => m.shader == style.surface && m.shader.isSupported
+                                     && m.GetTexture("_RoughNormal") == style.fescueNormal
+                                     && m.GetTexture("_SandNormal") == style.sandNormal
+                                     && m.GetTexture("_FairwayCut") == library.fairway
+                                     && m.GetTexture("_RoughCut") == library.rough
+                                     && m.GetTexture("_GreenCut") == library.green
+                                     && m.GetTexture("_SandCut") == library.sand;
+
+        IEnumerator Inspect(string name)
+        {
+            var seat = eye.transform.position;
+            var rotation = eye.transform.rotation;
+            ToggleGreen();
+            yield return null;
+            if (Mathf.Abs(eye.pixelRect.width - Screen.safeArea.width) > 1)
+                throw new InvalidOperationException(
+                    $"Green camera width {eye.pixelRect.width}, expected {Screen.safeArea.width}");
+            yield return Capture(Path.Combine(Application.temporaryCachePath, "RangeChecks"), name);
+            if (mode == Mode.Range)
+            {
+                for (int i = 1; i < model.spots.Length; i++)
+                {
+                    greenIndex = i;
+                    FrameGreen();
+                    yield return Capture(Path.Combine(Application.temporaryCachePath, "RangeChecks"),
+                                         $"range-green-{i+1}");
+                }
+            }
+            ToggleGreen();
+            if (eye.transform.position != seat || eye.transform.rotation != rotation || inspecting)
+                throw new InvalidOperationException("Green camera did not restore the shot");
+            yield return null;
         }
 
         bool CheckCourse()

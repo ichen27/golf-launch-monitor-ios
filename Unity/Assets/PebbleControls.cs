@@ -214,7 +214,7 @@ namespace SwingScope
                 {
                     var pos = ray.GetPoint(t);
                     var point = new Vector2(pos.x, -pos.z);
-                    if (pos.y > Mathf.Max(1, coast.Elevation(point)))
+                    if (pos.y > Mathf.Max(1, fairways.At(point).y))
                         continue;
                     if ((point - round.pos).magnitude > 1)
                     {

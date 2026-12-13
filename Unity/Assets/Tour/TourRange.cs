@@ -9,8 +9,8 @@ namespace SwingScope
     // The course and camera use yards. The flight integrator uses metres.
     public sealed partial class TourRange : MonoBehaviour
     {
-        public Texture2D chart, grass;
-        public Shader surface, finish;
+        public Texture2D chart;
+        public LinksStyle style;
         const float Yard = PebbleCourse.Yard, W = 1672, H = 941;
         sealed class Green
         {

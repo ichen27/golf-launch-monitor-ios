@@ -4,6 +4,16 @@ Shader "SwingScope/TourLinks"
     {
         _MainTex("Coast",2D)="white"{}
         _Grass("Putting surface",2D)="white"{}
+        _Layout("Course layout",Float)=0
+        _GreenCut("Green",2D)="white"{}
+        _FairwayCut("Fairway",2D)="white"{}
+        _RoughCut("Rough",2D)="white"{}
+        _SandCut("Bunker",2D)="white"{}
+        _RoughNormal("Fescue relief",2D)="bump"{}
+        _SandNormal("Raked sand relief",2D)="bump"{}
+        _SandBed("Sand bed",2D)="white"{}
+        _Rough("Fescue",2D)="white"{}
+        _Cliff("Rock",2D)="white"{}
     }
     SubShader
     {
@@ -31,14 +41,15 @@ Shader "SwingScope/TourLinks"
             TEXTURE2D(_Grass);
             SAMPLER(sampler_Grass);
             float4 _Green[5], _Sand[7];
-            float _Overview;
+            float _Overview, _Layout, _Dusk;
+            float4 _GolfBall, _Tee, _Pin;
             float4 _Shadow;
-            struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;};
-            Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 n:NORMAL,float2 cover:TEXCOORD1)
+            struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;float4 cuts:TEXCOORD4;};
+            Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 n:NORMAL,float2 cover:TEXCOORD1,float4 cuts:TEXCOORD2)
             {
                 Varyings o;
                 o.position=TransformObjectToHClip(p.xyz);
-                o.cover=cover; o.uv=uv; o.normal=n; o.world=p.xyz;
+                o.cuts=cuts; o.cover=cover; o.uv=uv; o.normal=n; o.world=p.xyz;
                 return o;
             }
             float hash21(float2 p)
@@ -57,6 +68,9 @@ Shader "SwingScope/TourLinks"
             half4 Frag(Varyings i):SV_Target
             {
                 float2 p=i.uv*float2(200,400)-float2(100,28);
+                bool mapped=_Layout>.5;
+                bool course=_Layout>2.5;
+                if(mapped) p=i.world.xz*(course?1.09361:1);
                 float2 uv=saturate(i.uv);
                 float3 col=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
                 float grain=field(p*34)-.5;
@@ -64,25 +78,37 @@ Shader "SwingScope/TourLinks"
                 float wash=field(p*.13)-.5;
                 float green=1e5, sand=1e5;
                 float2 local=0, delta=0;
-                for(int j=0;j<5;j++)
+                // Headland defines contours analytically. Other courses carry
+                // distances to real map boundaries in mesh UV channel 3.
+                if(mapped)
                 {
-                    float2 relative=p-_Green[j].xy;
-                    float2 q=relative/_Green[j].z;
-                    float bend=.14*sin(3*q.y+_Green[j].x)*q.y;
-                    float contour=length((q+float2(bend,0))*sqrt(float2(.88,1.14)))+
-                        .105*sin(4*q.x+2*q.y+_Green[j].x)*sin(3*q.y-1.7*q.x);
-                    if(contour<green)
-                    {
-                        green=contour;
-                        local=q;
-                        delta=relative;
-                    }
+                    green=1+i.cuts.x*.1;
+                    sand=1+i.cuts.y*.22;
+                    local=frac(p*.031)-.5;
+                    delta=(i.world.xz-_Pin.xy)*(course?1.09361:1);
                 }
-                for(int k=0;k<7;k++)
+                else
                 {
-                    float2 q=(p-_Sand[k].xy)/_Sand[k].zw;
-                    float lip=.11*sin(q.x*5+q.y*3)+.07*sin(q.y*6-2*q.x)+.05*cos(7*q.x-4*q.y);
-                    sand=min(sand,length(q)-lip);
+                    for(int j=0;j<5;j++)
+                    {
+                        float2 relative=p-_Green[j].xy;
+                        float2 q=relative/_Green[j].z;
+                        float bend=.14*sin(3*q.y+_Green[j].x)*q.y;
+                        float contour=length((q+float2(bend,0))*sqrt(float2(.88,1.14)))+
+                            .105*sin(4*q.x+2*q.y+_Green[j].x)*sin(3*q.y-1.7*q.x);
+                        if(contour<green)
+                        {
+                            green=contour;
+                            local=q;
+                            delta=relative;
+                        }
+                    }
+                    for(int k=0;k<7;k++)
+                    {
+                        float2 q=(p-_Sand[k].xy)/_Sand[k].zw;
+                        float lip=.11*sin(q.x*5+q.y*3)+.07*sin(q.y*6-2*q.x)+.05*cos(7*q.x-4*q.y);
+                        sand=min(sand,length(q)-lip);
+                    }
                 }
                 float3 lawn=SAMPLE_TEXTURE2D(_Grass,sampler_Grass,saturate(.5+local*.44)).rgb;
                 float2 patch=abs(frac(p*.037+wash*.15)*2-1);
@@ -97,11 +123,34 @@ Shader "SwingScope/TourLinks"
                 float2 detailUV=p*.29;
                 float3 dry=SAMPLE_TEXTURE2D(_Rough,sampler_Rough,detailUV).rgb;
                 float3 rough=lerp(float3(.33,.43,.168),float3(.61,.546,.27),smoothstep(-.33,.34,wash));
+                // Monterey's maintained first cut gradually yields to dry fescue.
+                if(course)
+                {
+                    float longGrass=smoothstep(1.2,4.2,min(i.cuts.x,i.cuts.z)+1.45*wash);
+                    rough=lerp(float3(.18,.32,.124),float3(.379,.412,.173),longGrass);
+                    rough+=float3(.11,.065,.023)*wash;
+                }
                 rough*=.52+1.45*dry.g;
                 float3 fair=float3(.274,.453,.213)+float3(.054,.037,.008)*wash;
                 float mowing=tanh(2.6*sin((p.x-.19*p.y+3*sin(p.y*.05))*.68));
                 float tee=1-smoothstep(2.38,2.58,length(p*float2(.87,.66)));
                 float fringe=smoothstep(-.45,.85,edge+wash*4+tufts*.73);
+                if(mapped)
+                {
+                    float2 rel=i.world.xz-_Tee.xy;
+                    float2 onTee=float2(dot(rel,float2(_Tee.w,-_Tee.z)),dot(rel,_Tee.zw));
+                    float width=2.42+.33*max(onTee.y,0);
+                    float margin=abs(onTee.x)-width;
+                    float approach=smoothstep(11,28,onTee.y);
+                    float apron=lerp(margin,i.cuts.z,approach);
+                    if(onTee.y < -4) apron=i.cuts.z;
+                    tee=1-smoothstep(2.38,2.64,length(onTee*float2(.87,.66)));
+                    if(course) tee=max(tee,1-smoothstep(-.32,.23,i.cuts.w));
+                    fringe=smoothstep(-.84,.8,apron+wash*.8+tufts*.46)*(1-tee);
+                    fringe*=smoothstep(.85,2.4,i.cuts.x);
+                    if(course) fringe*=1-tee;
+                    mowing=tanh(2.6*sin((onTee.x-.23*onTee.y+2*sin(onTee.y*.043))*.68));
+                }
                 float3 base=lerp(fair,rough,fringe);
                 base=lerp(base,float3(.283,.476,.219),tee);
                 float cut=lerp(.084*mowing,.033*cos(p.x*4+p.y*1.7),tee)*(1-fringe);
@@ -154,6 +203,12 @@ Shader "SwingScope/TourLinks"
                 col*=.24+.76*smoothstep(.08,.11,length(delta));
                 float2 s=p-_Shadow.xy;
                 col*=1-.54*exp(-dot(s,s)*122)*_Shadow.z;
+                if(mapped)
+                {
+                    float3 contact=i.world-_GolfBall.xyz;
+                    contact.xz+=sun.direction.xz*_GolfBall.w;
+                    col*=1-.74*exp(-dot(contact,contact)*.94/max(.0001,_GolfBall.w*_GolfBall.w));
+                }
                 if(_Overview<.5)
                 {
                     float2 relief=SAMPLE_TEXTURE2D(_RoughNormal,sampler_Rough,detailUV).xy*2-1;
@@ -163,14 +218,24 @@ Shader "SwingScope/TourLinks"
                     float light=saturate(dot(normal,sun.direction))*shadow;
                     float3 daylight=float3(.46,.54,.64)+light*float3(.98,.85,.60);
                     float rock=1-smoothstep(-21,-17,i.world.y);
+                    if(mapped)
+                    {
+                        float water=course?1:(_Layout>1.5?-13:-9);
+                        rock=max(1-smoothstep(water+.34,water+1.35,i.world.y+.24*tufts),
+                                 smoothstep(.077,.22,1-i.normal.y+.07*wash));
+                        rock*=1-bed;
+                        daylight=lerp(daylight,float3(.49,.49,.66)+light*float3(1.26,.83,.44),_Dusk);
+                    }
                     float3 cliff=SAMPLE_TEXTURE2D(_Cliff,sampler_Rough,float2(i.world.x*.28+p.y*.19,i.world.y*.24)).rgb;
                     col=lerp(col,cliff*1.6,rock);
+                    if(course) col*=1-.054*smoothstep(2,4,i.cuts.z)*fringe;
                     col*=daylight*(1-.42*i.cover.y);
                     // Roll the brightest sand grains into white.
                     float3 peak=max(col-.84,0);
                     col=min(col,.84)+peak/(1+peak*6.25);
                     // Keep the far targets distinct through the sea air.
-                    col=lerp(col,float3(.61,.78,.90),1-exp(-dist*.00089));
+                    float3 haze=lerp(float3(.61,.78,.90),float3(.96,.68,.49),_Dusk);
+                    col=lerp(col,haze,1-exp(-dist*.00089));
                 }
                 else
                 {

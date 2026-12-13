@@ -200,7 +200,8 @@ namespace SwingScope
             yield return Capture("green");
             inspecting = false;
             hideHud = false;
-            ok &= grove && grove.isSupported && surface.isSupported && finish.isSupported && RenderSettings.sun;
+            ok &= style.grove && style.grove.isSupported && style.surface.isSupported &&
+                  style.finish.isSupported && RenderSettings.sun;
             var bunker = traps[2];
             ok &= SurfaceAt(new Vector2(bunker.x, -bunker.y) * Yard) == "bunker" &&
                   Ground(bunker.x, bunker.y) < Ground(bunker.x + bunker.z, bunker.y);

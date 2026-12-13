@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e29a1a6e12c64989acdb6097f50a44d9, type: 3}
+  m_Name: LinksStyle
+  m_EditorClassIdentifier:
+  grass: {fileID: 2800000, guid: e8c07f2176674315b9326436cd1bd087, type: 3}
+  surface: {fileID: 4800000, guid: d24f2f1a5cd84519a47a4f7be4629904, type: 3}
+  library: {fileID: 11400000, guid: 3188d46f3d4884a7f854970ce510f465, type: 2}
+  cliff: {fileID: 2800000, guid: 654e40043efe4941b78e4fde8e9cca07, type: 3}
+  cliffNormal: {fileID: 2800000, guid: 463f6baf7aaf466fbbfc66fd96788df9, type: 3}
+  bark: {fileID: 2800000, guid: 5b646add774248df9eb5efcf1f31efb5, type: 3}
+  sandBed: {fileID: 2800000, guid: 1af6f30e9b734eec9f7c0f8f05299648, type: 3}
+  sandNormal: {fileID: 2800000, guid: f1c80b5ed090427488dd353356669475, type: 3}
+  fescue: {fileID: 2800000, guid: e70ac2deaf604de385a2579b90bce4b3, type: 3}
+  fescueNormal: {fileID: 2800000, guid: 1f59a22054e54fe88b610d9c8a59a179, type: 3}
+  grove: {fileID: 4800000, guid: 97983b6963a04bd08275252083bfa565, type: 3}
+  finish: {fileID: 4800000, guid: 096b1c6d98f44768ac3f79b677f08fc6, type: 3}

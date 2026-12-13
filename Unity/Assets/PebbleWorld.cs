@@ -27,8 +27,9 @@ namespace SwingScope
             group = coastline.transform;
             coastSky = new Material(Resources.Load<Shader>("PebbleSky"));
             coastSky.mainTexture = library.sky.GetComponent<MeshRenderer>().sharedMaterial.mainTexture;
-            landMaterial = Turf("PebbleTurf");
-            seaMaterial = new Material(Resources.Load<Shader>("PebbleSea"));
+            fairways = new LinksTerrain(LinksStyle.Layout.Course, coast);
+            landMaterial = style.Land(fairways.layout);
+            seaMaterial = style.Sea(false);
             terrain = Layer("Monterey Peninsula", landMaterial);
             sea = Layer("Pacific", seaMaterial);
             flag = new GameObject("Hole").transform;
@@ -39,8 +40,8 @@ namespace SwingScope
             teeMarkers.SetParent(coastline.transform, false);
             group = teeMarkers;
             foreach (int side in new[] { -1, 1 })
-                Shape(PrimitiveType.Sphere, Vector3.right * (side * 2.5f) + Vector3.up * .12f,
-                      Vector3.one * .32f, "#1663d9");
+                Shape(PrimitiveType.Sphere, new Vector3(side * 1.78f, .08f, .11f), Vector3.one * .16f,
+                      "#24549c");
             group = null;
         }
 
@@ -77,50 +78,11 @@ namespace SwingScope
             float top = points.Min(p => p.y), bottom = points.Max(p => p.y);
             var xs = Axis(left, right, coast.width);
             var ys = Axis(top, bottom, coast.height);
-            var vertices = new Vector3[xs.Count * ys.Count];
-            var water = new Vector3[vertices.Length];
-            var depths = new Vector2[vertices.Length];
-            int[] indices = new int[6 * (xs.Count - 1) * (ys.Count - 1)];
-            int t = 0;
-            for (int y = 0; y < ys.Count; y++)
-                for (int x = 0; x < xs.Count; x++)
-                {
-                    var pos = new Vector2(xs[x], ys[y]);
-                    int i = y * xs.Count + x;
-                    vertices[i] = coast.Ground(pos);
-                    float edge = vertices[i].y > 1 ? 0
-                                 : coast.Elevation(pos + Vector2.up * 3) > 1 ||
-                                         coast.Elevation(pos - Vector2.up * 3) > 1 ||
-                                         coast.Elevation(pos + Vector2.right * 3) > 1 ||
-                                         coast.Elevation(pos - Vector2.right * 3) > 1
-                                     ? 1
-                                     : 4;
-                    depths[i] = new Vector2(edge, 0);
-                    water[i] = new Vector3(x == 0              ? -3700
-                                           : x == xs.Count - 1 ? 6000
-                                                               : pos.x,
-                                           1,
-                                           y == 0              ? 3700
-                                           : y == ys.Count - 1 ? -6000
-                                                               : -pos.y);
-                    if (x == xs.Count - 1 || y == ys.Count - 1)
-                        continue;
-                    int j = i + xs.Count;
-                    indices[t++] = i;
-                    indices[t++] = i + 1;
-                    indices[t++] = j;
-                    indices[t++] = j;
-                    indices[t++] = i + 1;
-                    indices[t++] = j + 1;
-                }
-            terrain.Clear();
-            terrain.vertices = vertices;
-            terrain.triangles = indices;
-            terrain.RecalculateNormals();
-            sea.Clear();
-            sea.vertices = water;
-            sea.uv = depths;
-            sea.triangles = indices;
+            var trees = coast.trees
+                            .Where(a => a.x >= left - 160 && a.x <= right + 160 && -a.z >= top - 160 &&
+                                        -a.z <= bottom + 160)
+                            .ToArray();
+            fairways.Build(terrain, sea, xs, ys, trees);
             if (pines)
             {
                 var old = coastline.transform.Find("Windward cypress").gameObject;
@@ -129,19 +91,20 @@ namespace SwingScope
                 Destroy(pines);
             }
             group = coastline.transform;
-            pines = Grove(coast.trees
-                              .Where(a => a.x >= left - 160 && a.x <= right + 160 && -a.z >= top - 160 &&
-                                          -a.z <= bottom + 160)
-                              .ToArray());
+            pines = Grove(trees, fairways);
             group = null;
-            flag.position = coast.Ground(Hole.Pin);
-            PlaceTeeGrass();
-            teeMarkers.position = coast.Ground(Hole.Tee);
+            flag.position = fairways.At(Hole.Pin);
+            teeMarkers.position = fairways.At(Hole.Tee);
+            var tee = teeMarkers.position;
+            var forward = Horizontal((Hole.route[1] - Hole.Tee).normalized);
+            landMaterial.SetVector("_Tee", new Vector4(tee.x, tee.z, forward.x, forward.z));
+            landMaterial.SetVector("_Pin", new Vector4(flag.position.x, flag.position.z, 0, 0));
+            DressMap(fairways, terrain, coastline.transform, tee, forward);
             teeMarkers.rotation = Quaternion.LookRotation(Horizontal((Hole.route[1] - Hole.Tee).normalized));
             foreach (Transform marker in teeMarkers)
             {
                 var point = marker.position;
-                point.y = coast.Elevation(new Vector2(point.x, -point.z)) + .12f;
+                point.y = fairways.At(point.x, point.z).y + .08f;
                 marker.position = point;
             }
         }
@@ -150,14 +113,14 @@ namespace SwingScope
 
         void Address()
         {
-            var origin = coast.Ground(round.pos);
+            var origin = fairways.At(round.pos);
             var forward = Horizontal(heading);
             ball.position = origin + Vector3.up * .047f;
             ball.localScale = Vector3.one * .094f;
             trace.positionCount = 0;
             trace.widthMultiplier = .105f;
             flag.rotation = Quaternion.LookRotation(forward);
-            eye.fieldOfView = aerial ? 51 : 43;
+            eye.fieldOfView = aerial ? 51 : 39;
             eye.transform.position =
                 origin - forward * (aerial ? 29 : 5.8f) + Vector3.up * (aerial ? 60 : 2.15f);
             if (aerial)
@@ -166,7 +129,7 @@ namespace SwingScope
             {
                 // Keep the ball above the controls even on an uphill lie.
                 var cam = eye.transform.position;
-                cam.y = Mathf.Max(cam.y, coast.Elevation(new Vector2(cam.x, -cam.z)) + .85f);
+                cam.y = Mathf.Max(cam.y, fairways.At(cam.x, cam.z).y + .85f);
                 eye.transform.position = cam;
                 float pitch = Mathf.Atan2(cam.y - ball.position.y, 5.8f) - .207f;
                 eye.transform.rotation = Quaternion.LookRotation(forward - Vector3.up * Mathf.Tan(pitch));

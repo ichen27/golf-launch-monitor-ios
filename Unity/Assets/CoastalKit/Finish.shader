@@ -14,7 +14,7 @@ Shader "SwingScope/TourFinish"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
-            float _Kind, _Coast;
+            float _Kind, _Coast, _Dusk;
             float4 _Tint;
             struct Varyings{float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 norm:TEXCOORD1;float4 color:COLOR;float3 world:TEXCOORD2;};
             Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
@@ -70,7 +70,9 @@ Shader "SwingScope/TourFinish"
                     float wave=ripple*.65+noise2(p*float2(1.1,4.5)+drift*2)*.35;
                     float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
                     float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
-                    float shallow=lerp(.35+.28*swell,1-smoothstep(4,54,edge+18*swell),_Coast);
+                    // Surveyed coasts and ponds use the mesh distance to shore.
+                    if(_Coast>1.5) edge=i.uv.x;
+                    float shallow=lerp(.35+.28*swell,1-smoothstep(4,54,edge+18*swell),saturate(_Coast));
                     float3 sea=lerp(float3(.027,.235,.384),float3(.043,.526,.554),shallow);
                     float fresnel=pow(1-saturate(-normalize(ray).y),4);
                     sea=lerp(sea,float3(.35,.58,.77),fresnel*.73);
@@ -91,7 +93,8 @@ Shader "SwingScope/TourFinish"
                     }
                     float breaker=sin(edge*1.03+_Time.y*1.66+4*swell+p.y*.21);
                     float foam=(1-smoothstep(7,24,edge+4*breaker))*smoothstep(.38,.81,wave+.22*breaker);
-                    sea=lerp(sea,float3(.88,.94,.96),foam*_Coast);
+                    sea=lerp(sea,float3(.88,.94,.96),foam*saturate(_Coast));
+                    sea=lerp(sea,sea*float3(.94,.73,.75)+float3(.16,.044,.025)*fresnel,_Dusk);
                     return float4(lerp(sea,float3(.69,.8,.87),smoothstep(290,1880,distanceToEye)),1);
                 }
                 if(_Kind==8)
