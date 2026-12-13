@@ -6,23 +6,34 @@ let quiet = Color(red: 0.63, green: 0.72, blue: 0.7)
 let ink = Color(red: 0.03, green: 0.075, blue: 0.08)
 
 @main struct SwingScope: App {
-  var body: some Scene { WindowGroup { RecorderView().preferredColorScheme(.dark) } }
+  var body: some Scene { WindowGroup { GameHost().preferredColorScheme(.dark) } }
 }
 
 struct RecorderView: View {
-  @StateObject var state = Session()
+  @ObservedObject var state: Session
+  var courseReturn: ((Shot?) -> Void)? = nil
+  @State private var captured: Shot?
+  @State private var leaveMenu = false
   @State var library = false
   @State var height = false
   @State var ballSheet = false
   @State var help = false
-  @State private var course = false
+
   @Environment(\.scenePhase) var scene
   var body: some View {
     GeometryReader { geo in
       VStack(spacing: 10) {
         HStack(spacing: 9) {
-          Image(systemName: "scope").font(.title2).foregroundStyle(accent)
-          Text("SwingScope").font(.headline)
+          Button {
+            if let courseReturn {
+              state.leave()
+              courseReturn(nil)
+            } else {
+              leaveMenu = true
+            }
+          } label: {
+            Label(state.round?.mode == .range ? "Range" : "Course", systemImage: "chevron.left")
+          }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
           if state.demo {
             Menu {
@@ -48,16 +59,9 @@ struct RecorderView: View {
             }.disabled(state.busy)
           #endif
           Button {
-            state.leave()
-            course = true
-          } label: {
-            Image(systemName: "flag.fill").foregroundStyle(accent)
-          }
-          .disabled(state.busy).accessibilityIdentifier("course").accessibilityLabel("Play Pebble Beach")
-          Button {
             library = true
           } label: {
-            Label("Shots · \(state.saved.count)", systemImage: "tray.full")
+            Label("Shots · \(state.currentShots.count)", systemImage: "tray.full")
           }.disabled(state.busy).accessibilityIdentifier("library")
           Button {
             help = true
@@ -73,15 +77,30 @@ struct RecorderView: View {
     }
     .background(ink.ignoresSafeArea())
     .statusBarHidden()
-    .onAppear { if !course { state.enter() } }
-    .fullScreenCover(isPresented: $course, onDismiss: {
-      if scene == .active { state.enter() }
-    }) { CourseView() }
+    .onAppear { state.enter() }
+    .onDisappear { state.leave() }
     .onChange(of: scene) { _, value in
-      if value == .active && !course { state.enter() } else if value == .background { state.leave() }
+      if value == .active { state.enter() } else if value == .background { state.leave() }
     }
-    .sheet(item: $state.selected) { s in ShotEditor(state: state, shot: s) }
-    .sheet(isPresented: $library) { History(state: state) }
+    .confirmationDialog("Range session", isPresented: $leaveMenu) {
+      Button("Save & exit") { state.closeGame(finish: false) }
+      Button("Finish session") { state.closeGame(finish: true) }
+    }
+    .sheet(
+      item: $state.selected,
+      onDismiss: {
+        if let courseReturn, let shot = captured {
+          state.leave()
+          captured = nil
+          courseReturn(shot)
+        }
+      }
+    ) { s in
+      ShotEditor(state: state, shot: s, onSave: courseReturn == nil ? nil : { captured = $0 })
+    }
+    .sheet(isPresented: $library) {
+      NavigationStack { SessionDetail(state: state, round: state.round) }
+    }
     .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
     .sheet(isPresented: $height) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }

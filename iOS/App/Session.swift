@@ -10,6 +10,8 @@ final class Session: ObservableObject {
   @Published var format: CaptureInfo?
   @Published var demo = true
   @Published var reference = Reference()
+  @Published var rounds = RoundRecord.list()
+  @Published var round: RoundRecord?
   @Published var saved = Store.list()
   @Published var selected: Shot?
   @Published var notice: String?
@@ -98,6 +100,7 @@ final class Session: ObservableObject {
   }
   func leave() {
     active = false
+    request += 1
     if phase == .recording {
       movement = true
       stop()
@@ -174,6 +177,7 @@ final class Session: ObservableObject {
     guard phase == .ready, let info = format else { return }
     var shot = Shot(calibration: calibration, capture: info, reference: reference)
     do {
+      try link(&shot)
       if demo {
         shot.reference = Reference()
         shot.reference.environment = example == .iron ? "Outdoor" : "Indoor"
@@ -227,19 +231,32 @@ final class Session: ObservableObject {
           analysis.status = "Phone moved · capture only"
         }
         shot.analysis = analysis
+        if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
+          shot.rangeFlight = FoamModel.flight(
+            .init(
+              mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
+            optical: analysis.spin?.source == .optical)
+        }
       } catch { shot.error = error.localizedDescription }
       do {
         try shot.save()
-        saved = Store.list()
+        replace(shot)
         selected = shot
       } catch { notice = error.localizedDescription }
       phase = .setup
       if !demo { hasBall = false }
     }
   }
+  func replace(_ shot: Shot) {
+    if let index = saved.firstIndex(where: { $0.id == shot.id }) {
+      saved[index] = shot
+    } else {
+      saved.insert(shot, at: 0)
+    }
+  }
   func update(_ shot: Shot) throws {
     try shot.save()
-    saved = Store.list()
+    replace(shot)
     if !shot.capture.demo {
       reference = Reference()
       reference.player = shot.reference.player

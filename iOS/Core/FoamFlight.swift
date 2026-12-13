@@ -55,11 +55,14 @@ struct FoamModel: Decodable {
     else { return nil }
     let estimate = RegulationProjection.LaunchState(
       mph: y[0], elevation: y[1], direction: y[2], rpm: y[3], axis: y[4])
-    return flight(estimate, optical: optical)
+    return Self.flight(estimate, optical: optical, coefficients: coefficients, version: version)
   }
 
   // Same still-air integrator and fitted drag/lift terms as flight.py.
-  private func flight(_ shot: RegulationProjection.LaunchState, optical: Bool)
+  static func flight(
+    _ shot: RegulationProjection.LaunchState, optical: Bool,
+    coefficients: [Double] = [0.21, 0.18, 0.1, 1.6, 3.0], version: Int = 0
+  )
     -> RegulationProjection?
   {
     let rad = Double.pi / 180

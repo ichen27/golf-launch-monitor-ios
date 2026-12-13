@@ -39,6 +39,11 @@ struct Shot: Identifiable, Codable {
   var reference: Reference
   var analysis: Analysis?
   var error: String?
+  var roundID: UUID?
+  var sequence: Int?
+  var hole: Int?
+  var game: GameStroke?
+  var rangeFlight: RegulationProjection?
   var status: String { error ?? analysis?.status ?? "Unprocessed" }
   var folder: URL { Store.root.appendingPathComponent(id.uuidString, isDirectory: true) }
   var movie: URL { folder.appendingPathComponent("swing.mov") }

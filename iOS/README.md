@@ -2,15 +2,17 @@
 
 This prototype records one swing at a time and pairs it with a manually entered launch monitor reading. The iPhone app and Mac Catalyst replay use the same video analysis code. Estimates are experimental. Physical iPhone calibration and real shot accuracy remain unverified.
 
-## Play a course
+## Range and Play a Course
 
-Tap the flag in the recorder toolbar to open [Pebble Beach](../docs/PEBBLE.md). The Xcode target bundles the standalone course HTML as a resource, so course play needs neither a server nor detector weights. The recorder pauses while the course is open. Tap × to return. To include simulator edits in the app, rebuild the HTML from the course directory and then rebuild the Xcode target.
+Choose **Range** for the [driving range and closest-to-pin drill](../docs/RANGE.md) or **Play a Course** for [Pebble Beach](../docs/PEBBLE.md). Both maps run offline. **Hit shot** uses a club preset without requiring any models. Choose **Record swing** for camera input or an example clip. Save a complete reading to see the shot on the map. The app keeps incomplete readings and their clips in history.
+
+The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
 ## Try it
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.
 
-Open the **Outdoor iron** menu. Choose a regular shot, **Practice swing**, **Dotted drive**, **Foam iron** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **Shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
+Choose **Range → Record swing**. Open the **Outdoor iron** menu. Choose a regular shot, **Practice swing**, **Dotted drive**, **Foam iron** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
 For **Foam at Home**, replay **Foam iron** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
 

@@ -1,11 +1,36 @@
 import XCTest
 
 final class RecorderTests: XCTestCase {
+  func openRangeRecorder(_ app: XCUIApplication) {
+    app.buttons["range"].tap()
+    if app.webViews.firstMatch.waitForExistence(timeout: 3) {
+      let capture = app.webViews.firstMatch.buttons["Record swing"]
+      XCTAssertTrue(capture.waitForExistence(timeout: 20))
+      capture.tap()
+    }
+  }
+  func anotherShot(_ app: XCUIApplication) {
+    if app.alerts.firstMatch.waitForExistence(timeout: 2) {
+      app.alerts.firstMatch.buttons["OK"].tap()
+    }
+    let web = app.webViews.firstMatch
+    if web.waitForExistence(timeout: 3) {
+      let button = web.buttons["Record swing"]
+      XCTAssertTrue(button.waitForExistence(timeout: 12))
+      let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: button)
+      wait(for: [enabled], timeout: 15)
+      button.tap()
+    }
+  }
   func testOfflineCourse() {
     let app = XCUIApplication()
     app.launch()
     let course = app.buttons["course"]
     XCTAssertTrue(course.waitForExistence(timeout: 10))
+    let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    home.name = "Game modes"
+    home.lifetime = .keepAlways
+    add(home)
     course.tap()
     let web = app.webViews.firstMatch
     let hit = web.buttons["Hit shot"]
@@ -32,13 +57,64 @@ final class RecorderTests: XCTestCase {
     add(landing)
     web.buttons["Mulligan"].tap()
     XCTAssertTrue(hit.waitForExistence(timeout: 5))
-    app.buttons["Close course"].tap()
-    XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+    app.buttons["roundMenu"].tap()
+    app.buttons["Save & exit"].tap()
+    XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
+    app.terminate()
+    app.launch()
+    app.buttons["sessions"].tap()
+    app.buttons.matching(identifier: "sessionRow").firstMatch.tap()
+    let saved = app.buttons.matching(identifier: "sessionShot").firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 5))
+    saved.tap()
+    XCTAssertTrue(app.buttons["watchVideo"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["watchVideo"].isEnabled)
+    app.buttons["save"].tap()
+    app.buttons["resumeSession"].tap()
+    XCTAssertTrue(hit.waitForExistence(timeout: 25))
+  }
+
+  func testRangeHistory() {
+    let app = XCUIApplication()
+    app.launch()
+    app.buttons["range"].tap()
+    let web = app.webViews.firstMatch
+    let hit = web.buttons["Hit shot"]
+    XCTAssertTrue(hit.waitForExistence(timeout: 30))
+    hit.tap()
+    let menu = app.buttons["roundMenu"]
+    let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: menu)
+    wait(for: [enabled], timeout: 20)
+    menu.tap()
+    app.buttons["Review shots"].tap()
+    let shots = app.buttons.matching(identifier: "sessionShot")
+    XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(shots.count, 1)
+    shots.firstMatch.tap()
+    let video = app.buttons["watchVideo"]
+    XCTAssertTrue(video.waitForExistence(timeout: 6))
+    XCTAssertTrue(video.isEnabled)
+    video.tap()
+    XCTAssertTrue(app.buttons["closeVideo"].waitForExistence(timeout: 6))
+    app.buttons["closeVideo"].tap()
+    app.buttons["save"].tap()
+    app.buttons["Done"].tap()
+    menu.tap()
+    app.buttons["Finish session"].tap()
+    XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
+    app.terminate()
+    app.launch()
+    app.buttons["sessions"].tap()
+    app.buttons.matching(identifier: "sessionRow").firstMatch.tap()
+    XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 6))
+    XCTAssertEqual(shots.count, 1)
+    XCTAssertFalse(app.buttons["resumeSession"].exists)
   }
 
   func testReplayAndSave() {
     let app = XCUIApplication()
     app.launch()
+    openRangeRecorder(app)
     let lock = app.buttons["primary"]
     XCTAssertTrue(lock.waitForExistence(timeout: 10))
     let arrow = app.otherElements["Target direction"]
@@ -65,6 +141,7 @@ final class RecorderTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Frame unavailable"].exists)
     app.buttons["Done"].tap()
     app.buttons["save"].tap()
+    anotherShot(app)
     app.buttons["library"].tap()
     XCTAssertTrue(app.navigationBars["Saved shots"].waitForExistence(timeout: 5))
     XCTAssertGreaterThan(
@@ -76,6 +153,7 @@ extension RecorderTests {
   func testFoamAndOptical() {
     let app = XCUIApplication()
     app.launch()
+    openRangeRecorder(app)
     let ball = app.buttons["ballProfile"]
     XCTAssertTrue(ball.waitForExistence(timeout: 10))
     ball.tap()
@@ -107,6 +185,7 @@ extension RecorderTests {
       app.buttons["Done"].tap()
     }
     app.buttons["save"].tap()
+    anotherShot(app)
     app.buttons["examples"].tap()
     let dotted = app.buttons["Dotted foam"]
     XCTAssertTrue(dotted.waitForExistence(timeout: 5))
@@ -120,6 +199,7 @@ extension RecorderTests {
     optical.lifetime = .keepAlways
     add(optical)
     app.buttons["save"].tap()
+    anotherShot(app)
     app.buttons["library"].tap()
     let entry = app.buttons.matching(
       NSPredicate(format: "label CONTAINS 'Synthetic replay · Dotted foam'")

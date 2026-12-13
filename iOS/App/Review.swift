@@ -64,49 +64,10 @@ struct Help: View {
   }
 }
 
-struct History: View {
-  @ObservedObject var state: Session
-  @Environment(\.dismiss) var dismiss
-  @State var edit: Shot?
-  var body: some View {
-    NavigationStack {
-      List(state.saved) { s in
-        Button {
-          edit = s
-        } label: {
-          HStack {
-            VStack(alignment: .leading) {
-              Text(
-                s.capture.demo
-                  ? "Synthetic replay · " + s.capture.camera
-                  : "\(s.calibration.ballName) · \(s.reference.player)  \(s.reference.club) · \(s.reference.environment)"
-              ).bold()
-              Text(s.date.formatted()).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(
-              s.analysis?.regulationProjection.map { String(format: "~%.0f yd", $0.carryYards) }
-                ?? s.analysis?.launch.map { String(format: "%.1f mph", $0.mph) } ?? s.status
-            ).font(
-              .subheadline
-            ).foregroundStyle(accent)
-            Image(systemName: "chevron.right").foregroundStyle(.secondary)
-          }
-        }.foregroundStyle(.primary)
-      }.overlay {
-        if state.saved.isEmpty { ContentUnavailableView("No shots yet", systemImage: "tray") }
-      }
-      .navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline).toolbar {
-        Button("Done") { dismiss() }
-      }
-      .sheet(item: $edit) { s in ShotEditor(state: state, shot: s) }
-    }
-  }
-}
-
 struct ShotEditor: View {
   @ObservedObject var state: Session
   @State var shot: Shot
+  var onSave: ((Shot) -> Void)? = nil
   @State var error: String?
   @State var replay = false
   @State var share = false
@@ -116,40 +77,11 @@ struct ShotEditor: View {
   var body: some View {
     NavigationStack {
       Form {
-        if let projected = shot.analysis?.regulationProjection {
-          Section("Foam at Home · Simulated regulation ball") {
-            ProjectionCard(projection: projected) { flight = true }
-            Text(
-              "Estimated from a foam strike. Rebound varies by ball and can change carry by tens of yards."
-            )
-            .font(.caption).foregroundStyle(.secondary)
-          }
-        }
-        Section(
-          (shot.capture.demo ? "Simulated · " : "") + shot.calibration.ballName + " · "
-            + shot.status
-        ) {
-          if let result = shot.analysis?.launch {
-            HStack {
-              metric("Ball speed", String(format: "%.1f mph", result.mph))
-              metric("Launch", String(format: "%.1f°", result.elevation))
-              metric("Direction", String(format: "%+.1f°", result.direction))
-            }
-          }
-          if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
-            SpinSummary(reading: spin)
-          }
-          if let a = shot.analysis {
-            let gaps = zip(a.times, a.times.dropFirst()).filter {
-              $1 - $0 > 1.5 / Double(shot.capture.fps)
-            }.count
-            Text(
-              "\(a.times.count) frames · \(a.track.count) tracked · \(gaps) timing gaps · \(shot.capture.fps) fps requested"
-            ).font(.footnote)
-          }
+        Section {
           HStack {
-            Button("Watch clip") { replay = true }.disabled(
-              !FileManager.default.fileExists(atPath: shot.movie.path))
+            Button(shot.virtual ? "Watch flight" : "Watch clip") { replay = true }.disabled(
+              !shot.hasMovie
+            ).accessibilityIdentifier("watchVideo")
             Spacer()
             if let a = shot.analysis, a.times.count > 1 {
               Button("Frames") { inspect = true }.accessibilityIdentifier("frames")
@@ -162,6 +94,51 @@ struct ShotEditor: View {
               } catch { self.error = error.localizedDescription }
             }
           }.buttonStyle(.bordered).tint(accent)
+          if shot.virtual {
+            Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
+          }
+          if !shot.hasMovie { Text("Video unavailable").foregroundStyle(.orange) }
+        }
+        if let game = shot.game { GameMetrics(stroke: game) }
+        if let projected = shot.rangeFlight, shot.game == nil {
+          Section("Still-air estimate") {
+            ProjectionCard(projection: projected) { flight = true }
+          }
+        }
+        if let projected = shot.analysis?.regulationProjection {
+          Section("Foam at Home · Simulated regulation ball") {
+            ProjectionCard(projection: projected) { flight = true }
+            Text(
+              "Estimated from a foam strike. Rebound varies by ball and can change carry by tens of yards."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+          }
+        }
+        if !shot.virtual {
+          Section(
+            (shot.capture.demo ? "Simulated · " : "") + shot.calibration.ballName + " · "
+              + shot.status
+          ) {
+            if let result = shot.analysis?.launch {
+              HStack {
+                metric("Ball speed", String(format: "%.1f mph", result.mph))
+                metric("Launch", String(format: "%.1f°", result.elevation))
+                metric("Direction", String(format: "%+.1f°", result.direction))
+              }
+            }
+            if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
+              SpinSummary(reading: spin)
+            }
+            if let a = shot.analysis {
+              let gaps = zip(a.times, a.times.dropFirst()).filter {
+                $1 - $0 > 1.5 / Double(shot.capture.fps)
+              }.count
+              Text(
+                "\(a.times.count) frames · \(a.track.count) tracked · \(gaps) timing gaps · \(shot.capture.fps) fps requested"
+              ).font(.footnote)
+            }
+
+          }
         }
         if let foam = shot.calibration.foam {
           Section("Foam practice") {
@@ -191,38 +168,55 @@ struct ShotEditor: View {
             TextField("Spin axis (°)", text: $shot.reference.axis)
           }.autocorrectionDisabled()
         }
-      }.navigationTitle(shot.capture.demo ? "Replay results" : "Shot review")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Save") {
-              do {
-                try state.update(shot)
-                dismiss()
-              } catch { self.error = error.localizedDescription }
-            }.accessibilityIdentifier("save")
-          }
-        }.interactiveDismissDisabled()
-        .alert(
-          "Check shot", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
-        ) {
-          Button("OK") {}
-        } message: {
-          Text(error ?? "")
+      }.navigationTitle(
+        shot.virtual ? "Simulated shot" : shot.capture.demo ? "Replay results" : "Shot review"
+      )
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save") {
+            do {
+              try state.update(shot)
+              onSave?(shot)
+              dismiss()
+            } catch { self.error = error.localizedDescription }
+          }.accessibilityIdentifier("save")
         }
-        .sheet(isPresented: $share) {
-          Share(
-            urls: [shot.metadata, shot.movie].filter {
-              FileManager.default.fileExists(atPath: $0.path)
-            })
+      }.interactiveDismissDisabled()
+      .alert(
+        "Check shot", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+      ) {
+        Button("OK") {}
+      } message: {
+        Text(error ?? "")
+      }
+      .task {
+        // An interrupted export can be reconstructed from the archived trace.
+        guard shot.virtual, !shot.hasMovie, let game = shot.game,
+          let map = state.rounds.first(where: { $0.id == shot.roundID })?.map
+        else { return }
+        do {
+          try game.validate(for: map)
+          try await FlightMovie.write(game, to: shot.movie)
+          shot.error = nil
+          try state.update(shot)
+        } catch { self.error = error.localizedDescription }
+      }
+      .sheet(isPresented: $share) {
+        Share(
+          urls: [shot.metadata, shot.movie].filter {
+            FileManager.default.fileExists(atPath: $0.path)
+          })
+      }
+      .sheet(isPresented: $flight) {
+        if let p = shot.analysis?.regulationProjection ?? shot.rangeFlight {
+          FlightView(projection: p, foam: shot.calibration.foam != nil)
         }
-        .sheet(isPresented: $flight) {
-          if let p = shot.analysis?.regulationProjection { FlightView(projection: p) }
-        }
-        .sheet(isPresented: $inspect) {
-          if let a = shot.analysis { Inspection(shot: shot, analysis: a) }
-        }
-        .sheet(isPresented: $replay) { PlayerView(url: shot.movie) }
+      }
+      .sheet(isPresented: $inspect) {
+        if let a = shot.analysis { Inspection(shot: shot, analysis: a) }
+      }
+      .sheet(isPresented: $replay) { PlayerView(url: shot.movie, rate: shot.virtual ? 1 : 0.125) }
     }
   }
   func picker(_ title: String, _ value: Binding<String>, _ choices: [String]) -> some View {
@@ -237,11 +231,20 @@ struct ShotEditor: View {
 }
 
 struct PlayerView: View {
+  @Environment(\.dismiss) private var dismiss
   @State private var player: AVPlayer
-  init(url: URL) { _player = State(initialValue: AVPlayer(url: url)) }
+  let rate: Float
+  init(url: URL, rate: Float) {
+    self.rate = rate
+    _player = State(initialValue: AVPlayer(url: url))
+  }
   var body: some View {
-    VideoPlayer(player: player).onAppear { player.playImmediately(atRate: 0.125) }.onDisappear {
-      player.pause()
+    NavigationStack {
+      VideoPlayer(player: player).onAppear { player.playImmediately(atRate: rate) }.onDisappear {
+        player.pause()
+      }.navigationTitle(rate == 1 ? "Simulated flight" : "Swing replay")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo") }
     }
   }
 }

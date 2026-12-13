@@ -1,0 +1,103 @@
+import Foundation
+
+struct GameEvent: Decodable {
+  enum Action: String, Decodable { case checkpoint, shot, mulligan, record }
+  let action: Action
+  let state: GameCheckpoint
+  let shot: GameStroke?
+}
+
+extension Session {
+  // A renderer cannot choose a session or attach an arbitrary file.
+  @MainActor func accept(_ event: GameEvent, in roundID: UUID) async throws {
+    guard var item = round, item.id == roundID, item.ended == nil, let map = item.map else {
+      throw Issue("This session is no longer active.")
+    }
+    try event.state.validate(for: map)
+    let previous = item.checkpoint?.pending
+    switch event.action {
+    case .shot:
+      guard let stroke = event.shot,
+        map.mode == .range ? event.state.pending == nil : stroke.id == event.state.pending,
+        stroke.hole == event.state.number, stroke.stroke == event.state.strokes + 1,
+        previous == nil || previous == stroke.id
+      else { throw Issue("Unexpected shot order.") }
+      try stroke.validate(for: map)
+      var shot: Shot
+      if let existing = saved.first(where: { $0.id == stroke.id }) {
+        guard existing.roundID == roundID, existing.hole == stroke.hole || map.mode == .range,
+          (existing.game == nil && stroke.source == .capture
+            && existing.launchForPlay?.valid == true)
+            || (existing.game?.id == stroke.id
+              && (previous == stroke.id || map.mode == .range))
+        else { throw Issue("Shot does not belong to this session.") }
+        if existing.game != nil { return }
+        shot = existing
+      } else {
+        guard stroke.source != .capture else { throw Issue("Capture is missing.") }
+        shot = Shot(
+          id: stroke.id, calibration: .initial, capture: FlightMovie.format, reference: Reference())
+        try link(&shot)
+        shot.reference.club = stroke.club
+        shot.hole = map.mode == .course ? stroke.hole : nil
+      }
+      if shot.game == nil {
+        shot.game = stroke
+        try shot.save()
+        replace(shot)
+      }
+      item.checkpoint = event.state
+      try persist(item)
+      if shot.virtual && !shot.hasMovie {
+        do {
+          try await FlightMovie.write(stroke, to: shot.movie)
+          shot.error = nil
+        } catch { shot.error = "Replay unavailable · " + error.localizedDescription }
+        try shot.save()
+        replace(shot)
+        if let message = shot.error { notice = message }
+      }
+      return
+    case .mulligan:
+      guard let id = previous, event.state.pending == nil,
+        var shot = currentShots.first(where: { $0.id == id }), shot.game != nil
+      else {
+        throw Issue("No pending stroke.")
+      }
+      shot.game?.mulligan = true
+      try shot.save()
+      replace(shot)
+    case .record, .checkpoint:
+      guard event.state.pending == nil else { throw Issue("Invalid checkpoint.") }
+    }
+    item.checkpoint = event.state
+    try persist(item)
+  }
+  func initialGameData(_ item: RoundRecord) throws -> String {
+    guard let checkpoint = item.checkpoint else { return "null" }
+    struct Mark: Encodable {
+      let x, z, miss, carry, target: Double
+      let hit: Bool?
+    }
+    struct Resume: Encodable {
+      let state: GameCheckpoint
+      let shot: GameStroke?
+      let marks: [Mark]
+    }
+    let marks =
+      item.mode == .range
+      ? currentShots.reversed().compactMap { shot -> Mark? in
+        guard let game = shot.game, let target = game.target, game.first.count == 2 else {
+          return nil
+        }
+        return Mark(
+          x: game.first[1] / 0.9144, z: game.first[0] / 0.9144, miss: game.remaining / 0.9144,
+          carry: game.carry / 0.9144, target: target, hit: game.onGreen)
+      } : []
+    let pending = currentShots.first(where: { $0.id == checkpoint.pending })?.game
+    if checkpoint.pending != nil && pending == nil { throw Issue("Saved shot missing.") }
+    return String(
+      decoding: try JSONEncoder().encode(Resume(state: checkpoint, shot: pending, marks: marks)),
+      as: UTF8.self)
+  }
+}
