@@ -366,7 +366,10 @@ extension RecorderTests {
       NSPredicate(
         format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
     ).firstMatch
-    if !entry.exists { app.swipeUp() }
+    XCTAssertTrue(app.navigationBars["Saved shots"].waitForExistence(timeout: 10))
+    let chart = app.buttons["carryDisclosure"]
+    if chart.exists { chart.tap() }
+    if !entry.exists || !entry.isHittable { app.collectionViews.firstMatch.swipeUp() }
     XCTAssertTrue(entry.waitForExistence(timeout: 5))
     entry.tap()
     XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 4))
