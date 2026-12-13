@@ -19,23 +19,30 @@ struct FoamModel: Decodable {
   let materials: [String]
   let layers: [SpinModels.Layer]
   let coefficients, mean, scale, outputMean, outputScale, lower, upper: [Double]
-  static let current: FoamModel? = {
-    guard let data = try? Data(contentsOf: Assets.file("FoamModel.json")),
+  static let current = load("FoamModel.json", version: 1)
+  private static let extended = load("FoamExtended.json", version: 2)
+
+  private static func load(_ file: String, version: Int) -> FoamModel? {
+    guard let data = try? Data(contentsOf: Assets.file(file)),
       let model = try? JSONDecoder().decode(FoamModel.self, from: data),
-      model.version == 1, model.materials.count == 4, model.mean.count == 12,
+      model.version == version, model.materials.count == 4, model.mean.count == 12,
       model.scale.count == 12,
       model.outputScale.count == 5, model.outputMean.count == 5, model.lower.count == 3,
       model.upper.count == 3,
       model.coefficients.count == 5, model.layers.count == 3
     else { return nil }
     return model
-  }()
+  }
 
   func project(_ ball: PracticeBall, launch: Launch, spin: SpinReading?) -> RegulationProjection? {
     let actual = [launch.mph, launch.elevation, launch.direction]
-    guard ball.isValid, materials.contains(ball.material.rawValue),
-      actual.indices.allSatisfy({ actual[$0] >= lower[$0] && actual[$0] <= upper[$0] })
-    else { return nil }
+    guard ball.isValid, materials.contains(ball.material.rawValue) else { return nil }
+    guard actual.indices.allSatisfy({ actual[$0] >= lower[$0] && actual[$0] <= upper[$0] }) else {
+      // Keep existing in-domain predictions unchanged. Never clip a measured
+      // angle to the training bounds or extrapolate beyond both datasets.
+      guard version == 1 else { return nil }
+      return Self.extended?.project(ball, launch: launch, spin: spin)
+    }
     var input = actual + [ball.grams, ball.diameterMM]
     input += materials.map { $0 == ball.material.rawValue ? 1.0 : 0 }
     let rate = spin?.rpm ?? 0

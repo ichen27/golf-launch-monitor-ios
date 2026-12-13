@@ -13,7 +13,9 @@ The Mac and iPhone simulator use synthetic video. Select **Play example swing** 
 
 The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
-The detector checks local color contrast automatically. If the screen stays on **Finding ball…**, keep the whole ball visible and use a plain contrasting mat. An orange outline highlights a nearby candidate. Move it inside the square or use **… → Camera setup** to realign. Orange stripes indicate positions outside the calibrated range or aim limits. For a foam practice ball select **Foam** and enter its actual properties. Color alone cannot identify the material. For a synthetic trial on Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Keep spare balls outside the square. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
+For a foam practice ball, tap **Using foam? Choose Foam** and select **Foam** before locking. Check the mass and diameter. The optional per-install preset in the app container at `Library/Application Support/DefaultPracticeBall.json` uses the same JSON as a saved practice ball (for example `{"material":"EVA","grams":9,"diameterMM":42.6}`). An explicit profile selection takes precedence, including switching back to Regulation.
+
+The detector checks local color contrast automatically. If the screen stays on **Finding ball…**, keep the whole ball visible and use a plain contrasting mat. An orange outline highlights a nearby candidate. Move it inside the square or use **… → Camera setup** to realign. Orange stripes indicate positions outside the calibrated range or aim limits. Color alone cannot identify the material. For a synthetic trial on Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Keep spare balls outside the square. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
 
 The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitching-wedge chip. On Mac choose **Range → Outdoor iron → 50% 6 iron** or **PW chip**, then **Play example swing**. These are fixed synthetic videos. The app measures the moving ball. Club, strike location and swing path are simulation inputs only.
 
@@ -43,6 +45,7 @@ The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/
 ```sh
 python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/SpinModels.json
 python -m vision.foam iOS/Fixtures/FoamModel.json private/foam-report.json
+python -m vision.foam --extended iOS/Fixtures/FoamExtended.json private/foam-extended-report.json
 ```
 
 Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.

@@ -178,6 +178,10 @@ struct RecorderView: View {
                   ? "Drag the ring to the ball. Aim the arrow along the ground."
                   : "Move the square over the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
+          if !state.demo && !locked && state.calibration.foam == nil {
+            Button("Using foam? Choose Foam") { ballSheet = true }
+              .foregroundStyle(accent).font(.caption.bold())
+          }
           if let foam = state.calibration.foam {
             Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
               accent)

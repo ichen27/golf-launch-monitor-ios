@@ -51,7 +51,7 @@ def launch_values(v, w):
     )
 
 
-def pairs(n, seed, rebound_shift=0.0):
+def pairs(n, seed, rebound_shift=0.0, *, extended=False):
     rng = np.random.default_rng(seed)
     club = rng.integers(0, 3, n)
 
@@ -66,6 +66,13 @@ def pairs(n, seed, rebound_shift=0.0):
     attack = spread([-3, -8, -10], [7, 2, 0])
     face = path + rng.uniform(-6, 6, n)
     loft = spread([11, 19, 33], [19, 32, 51])
+    if extended:
+        # Include partial deliveries, delofted irons and wider aim errors.
+        mph = spread([35, 20, 18], [117, 100, 83])
+        path = rng.uniform(-19, 19, n)
+        face = path + rng.uniform(-6, 6, n)
+        loft = spread([5, 4, 24], [19, 34, 55])
+        attack = np.minimum(attack, loft - 2)
     velocity = direction(path, attack) * (0.44704 * mph[:, None])
     normal = direction(face, loft)
     head_mass = choice([0.203, 0.26, 0.295])
@@ -132,13 +139,13 @@ def predict(payload, x):
     return decode(x, z * payload["outputScale"] + payload["outputMean"])
 
 
-def train(n, coefficients):
+def train(n, coefficients, *, extended=False):
     import torch
     from torch import nn
 
     torch.manual_seed(2026)
     torch.set_num_threads(2)
-    foam, real, g, mm, m = pairs(n, 412)
+    foam, real, g, mm, m = pairs(n, 412, extended=extended)
     visible = np.random.default_rng(54).random(n) < 0.5
     x = features(foam, g, mm, m, visible)
     y = real.copy()
@@ -167,7 +174,7 @@ def train(n, coefficients):
         for i in (0, 2, 4)
     ]
     return dict(
-        version=1,
+        version=2 if extended else 1,
         layers=layers,
         materials=MATERIALS,
         mean=mean.tolist(),
@@ -183,7 +190,9 @@ def train(n, coefficients):
 def audit(payload, n=4000):
     report = {}
     for shift in [0, 0.15]:
-        foam, y, g, mm, m = pairs(n, 805, rebound_shift=shift)
+        foam, y, g, mm, m = pairs(
+            n, 805, rebound_shift=shift, extended=payload["version"] == 2
+        )
         real = simulate(y, payload["coefficients"], dt=0.025)
         for optical in [False, True]:
             x = features(foam, g, mm, m, np.full(n, optical))
@@ -225,13 +234,19 @@ if __name__ == "__main__":
     p.add_argument("model", type=Path)
     p.add_argument("report", type=Path)
     p.add_argument("--flight", type=Path)
+    p.add_argument(
+        "--extended",
+        action="store_true",
+        help="Train additional low and wide launch coverage",
+    )
     args = p.parse_args()
     coef = (
         json.loads(args.flight.read_text())["coefficients"] if args.flight else INITIAL
     )
-    payload = train(36000, coef)
+    count = 72000 if args.extended else 36000
+    payload = train(count, coef, extended=args.extended)
     result = dict(
-        training_pairs=36000,
+        training_pairs=count,
         error_order=[
             "mph",
             "elevation_deg",

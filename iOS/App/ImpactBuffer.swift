@@ -10,11 +10,69 @@ struct SwingTrigger {
   private var last: Double?
   private var baseline = SIMD3<Double>.zero
   private var absent = 0
+  private var returned = 0
   private(set) var armed = false
   private(set) var departure: Double?
 
-  mutating func observe(_ level: SIMD3<Double>, at time: Double, verified: Bool) -> Event {
-    if let departure { return time - departure >= 0.22 ? .complete : .impact }
+  // The club can cover the center for much longer than three frames at
+  // address. Look for the resting ball's color around the covered patch.
+  mutating func observe(_ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool)
+    -> Event
+  {
+    guard let level = Self.teeColor(image, at: point) else { return .waiting }
+    let covered = armed && simd_abs(level - baseline).max() >= 35 && visibleRim(image, at: point)
+    return observe(level, at: time, verified: verified, covered: covered)
+  }
+
+  private func visibleRim(_ image: CVPixelBuffer, at point: Pixel) -> Bool {
+    let spread = baseline.max() - baseline.min()
+    guard spread >= 58, spread >= baseline.max() * 0.4,
+      CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess
+    else { return false }
+    defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+    guard let p = CVPixelBufferGetBaseAddress(image)?.assumingMemoryBound(to: UInt8.self) else {
+      return false
+    }
+    let w = CVPixelBufferGetWidth(image)
+    let h = CVPixelBufferGetHeight(image)
+    let stride = CVPixelBufferGetBytesPerRow(image)
+    let hue = (baseline - baseline.min()) / spread
+    var matches = 0
+    for dy in -4...4 {
+      for dx in -4...4 {
+        let x = Int((point.x + 0.5 + Double(dx) * 2) * Double(w) / 960)
+        let y = Int((point.y + 0.5 + Double(dy) * 2) * Double(h) / 540)
+        guard x >= 0, x < w, y >= 0, y < h else { continue }
+        let i = y * stride + x * 4
+        let rgb = SIMD3(Double(p[i + 2]), Double(p[i + 1]), Double(p[i]))
+        let chroma = rgb.max() - rgb.min()
+        if chroma >= max(55, spread * 0.45), simd_abs((rgb - rgb.min()) / chroma - hue).max() < 0.19
+        {
+          matches += 1
+          if matches >= 8 { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  mutating func observe(
+    _ level: SIMD3<Double>, at time: Double, verified: Bool, covered: Bool = false
+  ) -> Event {
+    let changed = simd_abs(level - baseline).max() >= 35 && !covered
+    if let departure {
+      // A full occlusion can also hide the rim. Cancel a tentative capture
+      // when the ball reappears and continue watching the same placement.
+      returned = changed ? 0 : returned + 1
+      if returned >= 3 {
+        self.departure = nil
+        absent = 0
+        returned = 0
+        last = time
+        return .armed
+      }
+      return time - departure >= 0.22 && returned == 0 ? .complete : .impact
+    }
     if let last, time <= last || time - last > 0.04 { self = Self() }
     last = time
     if !armed {
@@ -31,7 +89,7 @@ struct SwingTrigger {
     }
     // A colored ball can reveal a lighter mat, or one of equal brightness.
     // The changing tee color only starts analysis. A moving track is required.
-    if simd_abs(level - baseline).max() >= 35 {
+    if changed {
       absent += 1
       if absent >= 3 {
         departure = time
@@ -39,7 +97,7 @@ struct SwingTrigger {
       }
     } else {
       absent = 0
-      baseline += (level - baseline) * 0.04
+      if !covered { baseline += (level - baseline) * 0.04 }
       if !verified {
         self = Self()
         return .waiting
@@ -211,10 +269,11 @@ struct PlacementTracker {
   }
 
   mutating func observe(_ image: CVPixelBuffer, at time: Double) -> SwingTrigger.Event {
-    guard let placement, let color = SwingTrigger.teeColor(image, at: placement.ball) else {
+    guard let placement else {
       return .waiting
     }
-    let event = gate.observe(color, at: time, verified: time - verifiedAt < 0.55)
+    let event = gate.observe(
+      image, at: placement.ball, time: time, verified: time - verifiedAt < 0.55)
     if event == .waiting && time - verifiedAt >= 0.55 {
       self.placement = nil
       alignment = BallAlignment()

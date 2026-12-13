@@ -48,8 +48,14 @@ final class Session: ObservableObject {
     var fullHD: Bool { isFoam || self == .marked }
   }
   private static let profileKey = "SwingScope.practiceBall"
-  private var liveProfile: PracticeBall? {
-    guard let data = UserDefaults.standard.data(forKey: Self.profileKey),
+  // An optional per-install preset seeds an unconfigured phone. An explicit
+  // selection in the app, including Regulation, always takes precedence.
+  static func liveProfile(
+    defaults: UserDefaults = .standard,
+    preset: URL = URL.applicationSupportDirectory.appendingPathComponent("DefaultPracticeBall.json")
+  ) -> PracticeBall? {
+    if defaults.string(forKey: profileKey) == "Regulation" { return nil }
+    guard let data = defaults.data(forKey: profileKey) ?? (try? Data(contentsOf: preset)),
       let profile = try? JSONDecoder().decode(PracticeBall.self, from: data), profile.isValid
     else { return nil }
     return profile
@@ -67,7 +73,7 @@ final class Session: ObservableObject {
     if let foam {
       UserDefaults.standard.set(try? JSONEncoder().encode(foam), forKey: Self.profileKey)
     } else {
-      UserDefaults.standard.removeObject(forKey: Self.profileKey)
+      UserDefaults.standard.set("Regulation", forKey: Self.profileKey)
     }
     if calibration.foam != foam {
       calibration.foam = foam
@@ -281,7 +287,7 @@ final class Session: ObservableObject {
         self.demo = false
         self.phase = .setup
         self.calibration = .initial
-        self.calibration.foam = self.liveProfile
+        self.calibration.foam = Self.liveProfile()
         self.preview = nil
         self.findBall()
         self.format = nil
