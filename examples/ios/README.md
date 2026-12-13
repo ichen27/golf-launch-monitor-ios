@@ -1,12 +1,14 @@
 # SwingScope on iPhone
 
-These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. [Build the app and try a swing](../../iOS/README.md).
+These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The examples include the embedded Unity player and the offline WebGL fallback. [Build the app and try a swing](../../iOS/README.md).
 
 ## Choose a mode
 
-Tap an illustration to start a session. Use **Resume** to return to an unfinished session. Shot Lab opens a separate practice space without changing your history.
+Tap an illustration to start a session. Use **Resume** to return to an unfinished session. Shot Lab opens a separate practice space without changing your history. Builds with Unity also include [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
 
-![Mode selection with three illustrated courses](game-modes.png)
+![Mode selection with three illustrated courses](unity/unified-home.jpg)
+
+[Home without the Unity player](game-modes.png)
 
 ## Set up and swing
 
@@ -14,13 +16,19 @@ The white ring and arrow set the ball and target line in the example video. On a
 
 ![Aligning a synthetic swing](setup.png)
 
-After a range shot, the left column shows the latest result. The upper right shows the session average. Use Replay last for a closer look.
+Use **Preview controls** to try a preset swing.
 
-![Driving range with an example shot and an overhead shot map](range-result.png)
+![Driving range before a shot with the Unity player](unity/range-tee.jpg)
+
+After a range shot, the left column shows the latest result. The upper right shows the session average. Use **Replay last** for a closer look.
+
+![Driving range with an example shot and an overhead shot map](unity/range-result.png)
+
+[Offline WebGL range result](range-result.png)
 
 ### Closest to the Pin
 
-The [pin leaderboard](pin-history.png) keeps your best distance for each pin. The first landing on the green determines the distance to the flag.
+Select a target on the [pin map](unity/closest-tee.jpg). The [pin leaderboard](pin-history.png) keeps your best distance for each pin. The first landing on the green determines the distance to the flag.
 
 ![Simulated flight to the 175-yard pin](closest-to-pin.png)
 
@@ -28,7 +36,9 @@ The [pin leaderboard](pin-history.png) keeps your best distance for each pin. Th
 
 Tap the hole number for the scorecard. After a shot, review its landing, distance, height and speed before moving to the next lie.
 
-![Pebble Beach with the hole map and controls](course-tee.png)
+![Pebble Beach with the hole map and controls](unity/course-tee.jpg)
+
+[Offline WebGL course view](course-tee.png)
 
 ## Review the session
 
@@ -50,4 +60,6 @@ Choose **Course replay** to scrub through a saved flight on the original map.
 
 Move the contact point and adjust delivery to see the predicted launch and [flight](shot-lab-flight.png) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
 
-![Edited driver delivery in Shot Lab](shot-lab.png)
+![Driver preview in the embedded Unity range](unity/lab-preview.jpg)
+
+[View a shot in flight](unity/lab-flight.jpg) or [inspect an edited driver delivery in the WebGL view](shot-lab.png).
