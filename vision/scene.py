@@ -176,7 +176,7 @@ class Renderer:
             indoor=inside,
             seed=float(seed),
             club=swing.club,
-            tee=float(swing.origin[2] - RADIUS),
+            tee=float(swing.origin[2] - getattr(swing, "radius", RADIUS)),
         ).items():
             setvar(name, value)
         if self.detailed:
@@ -191,6 +191,7 @@ class Renderer:
             for name, val in dict(
                 offset=(float(left), float(cam.height - top - self.size[1])),
                 res=(float(cam.width), float(cam.height)),
+                R=float(getattr(swing, "radius", RADIUS)),
                 marking=marking,
                 spinStep=float(swing.omega),
                 spinStart=float(t),

@@ -14,7 +14,7 @@ uniform float seed,f,tee;
 uniform int club;
 uniform bool indoor;
 out vec4 rgba;
-const float R=.021335;
+uniform float R;
 float hash(vec2 p){
     vec3 p3=fract(vec3(p.xyx)*.1031);
     p3+=dot(p3,p3.yzx+33.33);
