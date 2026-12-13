@@ -29,7 +29,7 @@ vec3 mist(vec3 rgb,float d){
  return mix(rgb,mix(vec3(.82,.89,.90),vec3(.97,.798,.634),golden),1.-exp(-d*.00084));
 }
 `;
-function sky(scene) {
+export function sky(scene) {
   let obj = mesh(
     new T.SphereGeometry(4800, 40, 30),
     new T.ShaderMaterial({
@@ -242,7 +242,7 @@ function land(scene, c, tex) {
     }
 }
 // Wind-shaped, individually textured coastal trees. Locations are illustrative.
-function treeImage(seed) {
+export function treeImage(seed) {
   let random = rng(seed),
     el = document.createElement("canvas");
   el.width = 384;
