@@ -15,7 +15,14 @@ from vision.scene import CLUBS, FPS, RADIUS, Camera, Renderer, Swing
 HEIGHTS = (5, 10, 20, 30, 50, 90)
 ANGLES = (0, 15, 30, 45, 60, 90)
 GRID = list(itertools.product(HEIGHTS, ANGLES))
-SEEDS = {"train": 801000, "grid": 902000, "confirm": 953000}
+SEEDS = {
+    "train": 801000,
+    "grid": 902000,
+    "confirm": 953000,
+    "residual": 1100000,
+    "audit": 1200000,
+}
+AUDIT = [(10, 0), (90, 0), (30, 45), (90, 60), (65, 37)]
 
 
 def camera(cm, angle, rng):
@@ -132,8 +139,10 @@ renderer = None
 
 
 def generate(folder, split, n, workers, source, grid):
-    if not grid or len(set(grid)) != len(grid) or any(p not in GRID for p in grid):
-        raise ValueError("Specify distinct poses from the 36-placement grid")
+    allowed = AUDIT if split == "audit" else GRID
+    if not grid or len(set(grid)) != len(grid) or any(p not in allowed for p in grid):
+        raise ValueError("Specify distinct poses from the selected split")
+
     folder.mkdir(parents=True, exist_ok=True)
     if any(folder.glob("*.npz")) or not 0 < n <= 10000:
         raise ValueError("Use an empty output and 1 to 10000 swings")
@@ -149,7 +158,7 @@ def generate(folder, split, n, workers, source, grid):
                 folder,
                 split,
                 i,
-                [grid[assignments[i]]] if split == "train" else grid,
+                [grid[assignments[i]]] if split in ("train", "residual") else grid,
                 params,
                 launches if split == "train" else None,
             )
@@ -174,6 +183,6 @@ if __name__ == "__main__":
     grid = (
         [tuple(map(int, item.split(","))) for item in args.poses]
         if args.poses
-        else GRID
+        else (AUDIT if args.split == "audit" else GRID)
     )
     generate(args.folder, args.split, args.n, args.workers, args.source, grid)

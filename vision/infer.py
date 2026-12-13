@@ -8,11 +8,14 @@ import cv2
 import numpy as np
 
 from vision.detect import detect, load
+from vision.launch_model import adjust, features
 from vision.scene import Camera
 from vision.track import corrected, measure
 
 
-def infer(folder, weights, calibration=None):
+def infer(folder, weights, calibration=None, *, launch_model=None):
+    if calibration is not None and launch_model is not None:
+        raise ValueError("Cannot combine rear-only and multi-view corrections")
     camera = json.loads((folder / "camera.json").read_text())
     keys = {"eye", "aim", "width", "height", "focal"}
     if not keys <= set(camera) <= keys | {"readout", "k1"}:
@@ -46,6 +49,9 @@ def infer(folder, weights, calibration=None):
     if calibration is not None:
         with np.load(calibration, allow_pickle=False) as model:
             est = corrected(track, est, model)
+    if launch_model is not None and est is not None:
+        with np.load(launch_model, allow_pickle=False) as model:
+            est = adjust(model, features(cam, track, est), est)
     names = ("speed_mph", "elevation_deg", "direction_deg", "impact_frame")
     return {
         "launch": dict(zip(names, est)) if est else None,
@@ -58,7 +64,14 @@ if __name__ == "__main__":
     p.add_argument("burst", type=Path)
     p.add_argument("weights", type=Path)
     p.add_argument("correction", type=Path, nargs="?")
+    p.add_argument(
+        "--launch-model", type=Path, help="Experimental multi-view correction"
+    )
     a = p.parse_args()
     print(
-        json.dumps(infer(a.burst, a.weights, a.correction), allow_nan=False, indent=2)
+        json.dumps(
+            infer(a.burst, a.weights, a.correction, launch_model=a.launch_model),
+            allow_nan=False,
+            indent=2,
+        )
     )
