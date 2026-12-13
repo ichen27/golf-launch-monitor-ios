@@ -241,48 +241,61 @@ private struct ModeIcon: View {
 private struct CarryHistory: View {
   let shots: [Shot]
   @State private var selection: String?
+  @State private var expanded = true
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack {
-        Text("Carry by shot").font(.subheadline.bold())
-        Spacer()
-        if let selection, let number = Int(selection), (1...shots.count).contains(number) {
-          let shot = shots[shots.count - number]
-          let value = shot.carry.map { String(format: "%.1f yd", $0) } ?? "No estimate"
-          Text("Shot #\(shot.sequence ?? number)  ·  \(value)").font(.subheadline.bold())
-            .foregroundStyle(accent)
-        } else {
-          Text("Yards · oldest to newest").font(.caption).foregroundStyle(quiet)
-        }
-      }
-      Chart {
-        ForEach(shots.indices, id: \.self) { index in
-          let shot = shots[shots.count - 1 - index]
-          let attempt = String(index + 1)
-          if let yards = shot.carry {
-            BarMark(
-              x: .value("Attempt", attempt), y: .value("Carry", yards),
-              width: shots.count < 12 ? .fixed(26) : .ratio(0.68)
-            )
-            .foregroundStyle(
-              LinearGradient(
-                colors: [accent, accent.opacity(0.35)],
-                startPoint: .top, endPoint: .bottom)
-            )
-            .cornerRadius(3)
-            .opacity(selection == nil || selection == attempt ? 1 : 0.36)
-          } else {
-            PointMark(x: .value("Attempt", attempt), y: .value("Baseline", 0))
-              .symbol(.cross).foregroundStyle(quiet).accessibilityValue("No estimate")
+    VStack(spacing: 0) {
+      Button {
+        expanded.toggle()
+        selection = nil
+      } label: {
+        HStack {
+          Text("Carry by shot").font(.subheadline.bold()).foregroundStyle(.white)
+          Spacer()
+          if expanded {
+            if let selection, let number = Int(selection), (1...shots.count).contains(number) {
+              let shot = shots[shots.count - number]
+              let value = shot.carry.map { String(format: "%.1f yd", $0) } ?? "No estimate"
+              Text("Shot #\(shot.sequence ?? number)  ·  \(value)").font(.subheadline.bold())
+                .foregroundStyle(accent)
+            } else {
+              Text("Yards · oldest to newest").font(.caption).foregroundStyle(quiet)
+            }
           }
-        }
-      }.chartXSelection(value: $selection)
-        .chartXAxis(.hidden).chartYAxis {
-          AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
-        }
-        .frame(height: 80).accessibilityIdentifier("carryHistory")
-    }.padding(.vertical, 4)
+          Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            .font(.caption.bold()).foregroundStyle(accent)
+        }.frame(minHeight: 38).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityIdentifier("carryDisclosure")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+      if expanded {
+        Chart {
+          ForEach(shots.indices, id: \.self) { index in
+            let shot = shots[shots.count - 1 - index]
+            let attempt = String(index + 1)
+            if let yards = shot.carry {
+              BarMark(
+                x: .value("Attempt", attempt), y: .value("Carry", yards),
+                width: shots.count < 12 ? .fixed(26) : .ratio(0.68)
+              )
+              .foregroundStyle(
+                LinearGradient(
+                  colors: [accent, accent.opacity(0.35)],
+                  startPoint: .top, endPoint: .bottom)
+              )
+              .cornerRadius(3)
+              .opacity(selection == nil || selection == attempt ? 1 : 0.36)
+            } else {
+              PointMark(x: .value("Attempt", attempt), y: .value("Baseline", 0))
+                .symbol(.cross).foregroundStyle(quiet).accessibilityValue("No estimate")
+            }
+          }
+        }.chartXSelection(value: $selection)
+          .chartXAxis(.hidden).chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+          }
+          .frame(height: 80).accessibilityIdentifier("carryHistory")
+      }
+    }
   }
 }
 

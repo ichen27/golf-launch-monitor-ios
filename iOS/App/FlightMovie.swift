@@ -46,7 +46,7 @@ enum FlightMovie {
     let xy = points.indices.map {
       CGPoint(x: 65 + distances[$0] * scaleX, y: 128 + (points[$0][3] - floor) * scaleY)
     }
-    let lime = CGColor(red: 0.71, green: 0.96, blue: 0.44, alpha: 1)
+    let mint = CGColor(red: 0.39, green: 0.96, blue: 0.77, alpha: 1)
     let white = CGColor(gray: 0.95, alpha: 1)
     var index = 0
     for frame in 0..<96 {
@@ -88,7 +88,7 @@ enum FlightMovie {
           ctx.textPosition = CGPoint(x: x, y: y)
           CTLineDraw(CTLineCreateWithAttributedString(line), ctx)
         }
-        ctx.setFillColor(CGColor(red: 0.03, green: 0.075, blue: 0.08, alpha: 1))
+        ctx.setFillColor(CGColor(red: 0.027, green: 0.060, blue: 0.087, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.13))
         for i in 0...4 {
@@ -99,7 +99,7 @@ enum FlightMovie {
         ctx.move(to: .init(x: 65, y: 128))
         ctx.addLine(to: .init(x: 895, y: 128))
         ctx.strokePath()
-        label("SWINGSCOPE    /    SIMULATED FLIGHT", 65, 476, 21, lime)
+        label("SWINGSCOPE    /    SIMULATED FLIGHT", 65, 476, 21, mint)
         label(String(format: "%.0f yd", distances[index] / 0.9144), 730, 467, 39, white)
         label(
           String(
@@ -110,12 +110,14 @@ enum FlightMovie {
         label(
           "Side view  ·  scaled height  ·  condensed time", 65, 25, 17, CGColor(gray: 0.7, alpha: 1)
         )
-        ctx.setStrokeColor(lime)
-        ctx.setLineWidth(5)
+        ctx.setStrokeColor(mint)
+        ctx.setLineWidth(4)
         ctx.setLineJoin(.round)
         ctx.addLines(between: Array(xy.prefix(index + 1)))
         ctx.strokePath()
         let center = xy[index]
+        ctx.setFillColor(mint.copy(alpha: 0.2) ?? mint)
+        ctx.fillEllipse(in: .init(x: center.x - 15, y: center.y - 15, width: 30, height: 30))
         ctx.setFillColor(white)
         ctx.fillEllipse(in: .init(x: center.x - 8, y: center.y - 8, width: 16, height: 16))
       }

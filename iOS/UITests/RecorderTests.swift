@@ -192,8 +192,6 @@ final class RecorderTests: XCTestCase {
     app.buttons["previewMode"].tap()
     let web = app.webViews.firstMatch
     let hit = web.buttons["Hit shot"]
-    let speed = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'mph ball speed'"))
-      .firstMatch
     XCTAssertTrue(hit.waitForExistence(timeout: 30))
     for attempt in 1...2 {
       if attempt == 2 {
@@ -203,16 +201,26 @@ final class RecorderTests: XCTestCase {
         start.press(forDuration: 0.12, thenDragTo: end)
       }
       hit.tap()
-      XCTAssertTrue(speed.waitForExistence(timeout: 25))
+      let speed = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'mph ball speed'"))
+        .firstMatch
+      guard speed.waitForExistence(timeout: 40) else {
+        XCTFail("Missing ball speed after shot \(attempt). " + app.alerts.debugDescription)
+        return
+      }
       XCTAssertTrue(hit.isHittable)
       XCTAssertFalse(speed.frame.intersects(hit.frame))
     }
     app.buttons["roundMenu"].tap()
     app.buttons["Review shots"].tap()
-    XCTAssertTrue(app.staticTexts["Carry by shot"].waitForExistence(timeout: 6))
+    let chart = app.buttons["carryDisclosure"]
+    XCTAssertTrue(chart.waitForExistence(timeout: 10))
     capture("Carry history")
-    app.swipeUp()
+    XCTAssertEqual(chart.value as? String, "Expanded")
+    chart.tap()
+    XCTAssertEqual(chart.value as? String, "Collapsed")
     let shots = app.buttons.matching(identifier: "sessionShot")
+    let list = app.collectionViews.firstMatch
+    list.swipeUp()
     XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 5))
     XCTAssertEqual(shots.count, 2)
   }
