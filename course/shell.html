@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Pebble Beach · SwingScope</title>
+<style>/*STYLE*/</style>
+<body>
+<canvas id="world" aria-label="3D golf course"></canvas><canvas id="overlay"></canvas>
+<div id="load">Preparing the course…</div>
+<header><button class="card heading" id="holes" aria-label="Select hole and view scorecard"><span class="number" id="num">07</span><span><b>Pebble Beach <small>⌄</small></b><span class="sub" id="par"></span></span></button>
+<div class="card wind"><button id="breeze" title="Change wind"><span id="arrow">↑</span><span id="wind"></span></button></div>
+<div class="card tools"><button id="view" title="Toggle aerial view (V)" aria-label="Aerial view">⌖</button><button id="replay" title="Replay last shot" aria-label="Replay last shot">↻</button><button id="full" title="Full screen" aria-label="Full screen">⛶</button><button id="help" title="How to play">?</button></div></header>
+<div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div></div>
+<div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="maptext">CLICK TO AIM</div></div>
+<div id="result" class="card" hidden><div class="sub" id="land"></div><div id="metrics"></div><div id="spin"></div><div class="actions"><button id="back">Mulligan</button><button class="hot" id="next">Next shot</button></div></div>
+<div id="controls" class="card">
+<label>CLUB<select id="club" aria-label="Club"></select></label>
+<label id="strength">POWER <output id="powerText"></output><input aria-label="Power" type="range" min="5" max="110" id="power"></label>
+<div class="group"><div class="sub">AIM</div><div><button id="left" title="Aim left">‹</button><button id="line" title="Reset aim"></button><button id="right" title="Aim right">›</button></div></div>
+<button id="launch">Shot data</button><button class="hot" id="hit">Hit shot <span>↗</span></button></div>
+<footer><span>SWING<span>SCOPE</span> &nbsp; / &nbsp; COURSE PREVIEW</span><span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · USGS 3DEP</span></footer>
+<dialog id="modal"><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="panel"></div></dialog>
+<script id="dem" type="text/plain">__HEIGHT__</script><script id="layout" type="text/plain">__LAYOUT__</script>
+<!-- __LICENSE__ -->
+<script>/*BUNDLE*/</script></body></html>
