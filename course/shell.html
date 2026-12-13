@@ -6,7 +6,17 @@
 <div id="load">Preparing the course…</div>
 <header><button class="card heading" id="holes" aria-label="Select hole and view scorecard"><span class="number" id="num">07</span><span><b>Pebble Beach <small>⌄</small></b><span class="sub" id="par"></span></span></button>
 <div class="card wind"><button id="breeze" title="Change wind"><span id="arrow">↑</span><span id="wind"></span></button></div>
-<div class="card tools"><button id="view" title="Toggle aerial view (V)" aria-label="Aerial view">⌖</button><button id="replay" title="Replay last shot" aria-label="Replay last shot">↻</button><button id="light" title="Switch to daylight" aria-label="Sunset lighting" aria-pressed="true">☀</button><button id="full" title="Full screen" aria-label="Full screen">⛶</button><button id="help" title="How to play">?</button></div></header>
+<div class="card tools"><button id="view" title="Toggle aerial view (V)" aria-label="Aerial view">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+<button id="replay" title="Replay last shot" aria-label="Replay last shot">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
+<button id="light" title="Switch to daylight" aria-label="Sunset lighting" aria-pressed="true">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+<button id="full" title="Full screen" aria-label="Full screen">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+<button id="help" title="How to play" aria-label="How to play">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4.5M12 17v-.25"/></svg></button>
+</div></header>
 <div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div><button id="capture" hidden>Record swing</button></div>
 <div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="clubKey" hidden></div><div id="maptext">CLICK TO AIM</div></div>
 <div id="result" class="card" hidden><div class="sub" id="land"></div><div id="metrics"></div><div id="spin"></div><div class="actions"><button id="back">Mulligan</button><button class="hot" id="next">Next shot</button></div></div>

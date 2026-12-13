@@ -38,7 +38,7 @@ export function mountLab(preview, play) {
           d="M4 47Q4 7 83 3Q170 -2 176 40Q180 83 103 89Q13 92 4 47Z"/>
         <ellipse cx="90" cy="46" rx="78" ry="38" fill="url(#grooves)"/>
         <path d="M90 5V87 M12 46H168" stroke="white" stroke-dasharray="3 3"/>
-        <circle id="labContact" cx="90" cy="46" r="9" fill="#c2fa76" stroke="#112c27" stroke-width="3"/>
+        <circle id="labContact" cx="90" cy="46" r="9" fill="#64f5c5" stroke="#112c27" stroke-width="3"/>
       </svg>
       <div class="labEnds"><span>Heel</span><span>Toe</span></div>
       <output id="labPoint"></output>

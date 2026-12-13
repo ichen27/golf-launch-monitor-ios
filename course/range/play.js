@@ -430,33 +430,27 @@ function finishSwing(event) {
   setTimeout(() => {
     lock(false);
     update();
-    if (!range && !closest)
-      $("result").innerHTML =
-        "<b>" +
-        (mark.hit ? "On green" : "Missed") +
-        "</b> " +
-        carry.toFixed(1) +
-        " yd carry &nbsp; " +
-        mark.miss.toFixed(1) +
-        " yd to pin";
-    if (closest) {
-      const label = !mark.hit ? "Off green" :
-        !previous || mark.miss < previous.miss ? "New best" : "On green";
-      $("result").innerHTML = "<b>" + label + "</b> " +
-        (mark.miss * 3).toFixed(1) + " ft to pin · " + carry.toFixed(1) + " yd carry";
-    }
-    if (range)
-      $("result").innerHTML =
-        "<b>" +
-        carry.toFixed(1) +
-        " yd carry</b> " +
-        (Math.abs(mark.x) < 0.05
-          ? "Center"
-          : Math.abs(mark.x).toFixed(1) +
-            " yd " +
-            (mark.x < 0 ? "left" : "right"));
+    const rows = range
+      ? [
+          carry.toFixed(1) + " yd carry",
+          (flight.total / yard).toFixed(1) + " yd total",
+          Math.abs(mark.x) < 0.05 ? "Center" :
+            Math.abs(mark.x).toFixed(1) + (mark.x < 0 ? " yd left" : " yd right"),
+          Math.round(flight.launch.speed) + " mph ball speed",
+        ]
+      : [
+          !mark.hit ? "Off green" : closest && (!previous || mark.miss < previous.miss)
+            ? "New best" : "On green",
+          closest ? (mark.miss * 3).toFixed(1) + " ft to pin" : mark.miss.toFixed(1) + " yd to pin",
+          carry.toFixed(1) + " yd carry",
+          (flight.total / yard).toFixed(1) + " yd total",
+        ];
+    $("result").replaceChildren(...rows.map((text, index) => {
+      const row = document.createElement(index === 0 ? "b" : "span");
+      row.textContent = text;
+      return row;
+    }));
     $("result").hidden = false;
-    $("result").insertAdjacentText("beforeend", " · " + (flight.total / yard).toFixed(1) + " yd total");
     $("pin").style.visibility = "hidden";
     arm();
   }, 750);
@@ -507,6 +501,7 @@ let stored = session?.marks ?? [];
 const closest = archived ? archived.target > 0 : bridge.active && window.swingScopeMode === "closest-to-pin";
 if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {
+  document.body.classList.add("embedded");
   $("mode").value = closest ? "pins" : "range";
   $("mode").hidden = true;
   const title = document.createElement("strong");
@@ -548,8 +543,6 @@ const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
   error => { $("result").textContent = error.message; $("result").hidden = false; });
 if (automatic) {
   document.body.classList.add("automatic");
-  $("controls").insertAdjacentHTML("afterbegin", '<strong class="live"></strong>');
-  document.querySelector(".live").textContent = window.swingScopeDemo ? "Example swing" : "Swing to play";
   arm();
 }
 

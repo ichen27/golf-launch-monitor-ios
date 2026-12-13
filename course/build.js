@@ -11,7 +11,7 @@ const result = await build({
   legalComments: "inline",
 });
 const html = read("shell.html")
-  .replace("/*STYLE*/", () => read("style.css") + read("replay.css"))
+  .replace("/*STYLE*/", () => read("interface.css") + read("style.css") + read("replay.css"))
   .replace("/*BUNDLE*/", () =>
     result.outputFiles[0].text.replaceAll("</script", "<\\/script"),
   )

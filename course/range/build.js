@@ -28,7 +28,7 @@ const result = await build({
   legalComments: "inline",
 });
 const html = read("range/index.html", "utf8")
-  .replace("/*CSS*/", () => read("range/style.css", "utf8") + read("replay.css", "utf8") + read("range/lab.css", "utf8"))
+  .replace("/*CSS*/", () => read("interface.css", "utf8") + read("range/style.css", "utf8") + read("replay.css", "utf8") + read("range/lab.css", "utf8"))
   .replace("/*GAME*/", () =>
     result.outputFiles[0].text.replaceAll("</script", "<\\/script"),
   )

@@ -3,15 +3,15 @@
 }
 body {
   margin: 0;
-  background: #172f34;
+  background: var(--night);
   color: white;
   font:
     15px -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  --accent: #c0f474;
-  --ink: #0a2526;
+  --accent: var(--mint);
+  --ink: var(--night);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   user-select: none;
@@ -78,14 +78,14 @@ label,
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 1.35px;
-  color: #dfede9;
+  color: var(--secondary);
 }
 .card,
 dialog {
-  background: linear-gradient(115deg, #102a2df5, #12292be8);
-  border: 1px solid #ffffff32;
+  background: var(--surface);
+  border: 1px solid var(--edge);
   border-radius: 15px;
-  box-shadow: 0 6px 25px #0d22252b;
+  box-shadow: var(--shadow);
   backdrop-filter: blur(12px);
   color: white;
 }
@@ -125,8 +125,8 @@ header > * {
 }
 .number {
   font-size: 26px;
-  background: var(--accent);
-  color: var(--ink);
+  background: #64f5c51c;
+  color: var(--mint);
   padding: 8px 10px;
   border-radius: 9px;
 }
@@ -152,9 +152,19 @@ header > * {
   gap: 2px;
 }
 .tools button {
-  font-size: 21px;
+  display: grid;
+  place-items: center;
   width: 38px;
 }
+.tools svg {
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flying header, .flying #hud { display: none; }
 #hud,
 #mapbox,
 #controls,
@@ -188,7 +198,7 @@ header > * {
   top: 95px;
   padding: 6px 6px 11px;
   text-align: center;
-  background: #112a2bd9;
+  background: var(--surface);
 }
 #map {
   height: min(45vh, 350px);
@@ -255,7 +265,7 @@ input[type="range"] {
   font-size: 16px;
 }
 .hot:hover {
-  background: #ddffa9;
+  background: #9ffadd;
 }
 .hot span {
   padding-left: 12px;
@@ -299,7 +309,7 @@ a {
 }
 #metrics b {
   font-size: 24px;
-  font-weight: 550;
+  font-weight: 680;
   white-space: nowrap;
 }
 #metrics .sub {
@@ -566,7 +576,7 @@ label select {
 }
 
 #spin {
-  color: #d4e3e0;
+  color: var(--secondary);
   font-size: 12px;
   text-align: center;
 }
@@ -591,7 +601,7 @@ html {
   overscroll-behavior: none;
 }
 #light[aria-pressed="true"] {
-  color: #ffd579;
+  color: #ffda8b;
 }
 @media (pointer: coarse) {
   body {
@@ -816,8 +826,8 @@ html {
 }
 
 #capture {
-  background: #b5f470;
-  color: #081314;
+  background: var(--mint);
+  color: var(--night);
   border-radius: 10px;
   padding: 9px 11px;
   margin-top: 10px;
@@ -826,11 +836,49 @@ html {
 }
 .in-app header { right: calc(env(safe-area-inset-right, 0px) + 60px); }
 .automatic #controls label, .automatic #hit, .automatic #launch, .automatic #capture { display:none; }
-.automatic .live { color:#c2fa76; font-size:15px; padding:0 14px; }
+
 
 #mapbox #clubKey {
   width:0;
   min-width:100%;
   padding:3px 0;
   font-size:clamp(9px, 1.8dvh, 13px);
+}
+
+#map { border-radius: 10px; }
+#maptext { letter-spacing: .7px; margin-top: 4px; }
+#metrics > div + div { border-left: 1px solid var(--edge); padding-left: 16px; }
+#metrics > div:first-child b { color: var(--mint); }
+#metrics b { letter-spacing: -.6px; }
+#metrics small { font-size: .63em; color: var(--secondary); }
+#result { gap: 10px; }
+#spin { font-variant-numeric: tabular-nums; }
+dialog { background: var(--raised); }
+.fields input, .fields select { background: var(--night); border-radius: 10px; }
+.score button { font-size: 16px; }
+.score button small { font-weight: 500; }
+@media (orientation: landscape) {
+  .in-app .automatic header { right: calc(env(safe-area-inset-right) + 112px); }
+  .in-app .automatic #controls {
+    left: calc(env(safe-area-inset-left) + 12px);
+    transform: none;
+    bottom: calc(env(safe-area-inset-bottom) + 10px);
+    padding: 3px 6px;
+  }
+  .automatic .group { display: flex; align-items: center; gap: 4px; padding-left: 6px; }
+  .automatic .group button { min-height: 38px; }
+  .in-app #map { height: min(39dvh, 178px); }
+  .in-app #maptext { font-size: 9px; }
+  .in-app #mapbox { top: 68px; }
+  .in-app .tools button { width: clamp(32px, 4.8vw, 44px); }
+  .in-app .tools { padding: 2px; }
+  .in-app #distance { font-weight: 700; }
+  .in-app #metrics > div { text-align: left; }
+  .in-app #result { padding: 12px 18px; }
+  .in-app #result .actions { width: 100%; }
+  .in-app #result .actions button { flex: 1; }
+  .in-app #metrics { gap: 15px; }
+}
+@media (max-width: 620px) {
+  #metrics > div + div { padding-left: 6px; }
 }
