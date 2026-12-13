@@ -95,7 +95,7 @@ namespace SwingScope
 
         void OnGUI()
         {
-            if (!eye || scale <= 0)
+            if (!eye || scale <= 0 || hideHud)
                 return;
             if (label == null)
                 label = new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false };
@@ -113,6 +113,14 @@ namespace SwingScope
                 float gap = frame.x / scale + 1;
                 Box(new Rect(-gap, 0, gap, H), Color.black);
                 Box(new Rect(W, 0, gap, H), Color.black);
+            }
+            if (inspecting)
+            {
+                Box(new Rect(32, 34, 528, 56), Navy, 10);
+                Text(new Rect(53, 34, 490, 56),
+                     $"{Pin.yards} YD     /     G   Return to tee       H   Hide       Space   Hit", 18, Paper);
+                GUI.matrix = Matrix4x4.identity;
+                return;
             }
             bool open = menu != Menu.None;
             GUI.enabled = !live && !open;
@@ -409,7 +417,7 @@ namespace SwingScope
             {
                 string[] help = { "1–5     Choose a green and load a suggested club",
                                   "C     Cycle clubs       ↑ ↓     Power       ← →     Fine aim",
-                                  "S     Straight, draw or fade       M     Sound",
+                                  "S     Shape       M     Sound       H     HUD       G     Green view",
                                   "Space     Hit       R     Replay       V     Follow      Tab     Scout",
                                   "Click a flag to target it. Right-drag or click turf to aim.",
                                   "Select the wind indicator to change the crosswind.",

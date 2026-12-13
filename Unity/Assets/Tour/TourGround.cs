@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace SwingScope
 {
@@ -28,14 +27,18 @@ namespace SwingScope
                 float dx = x - g.pos.x, dz = z - g.pos.y;
                 if (Mathf.Abs(dx) > g.radius * 2 || Mathf.Abs(dz) > g.radius * 2)
                     continue;
-                float d = Mathf.Sqrt(dx * dx + dz * dz) / g.radius;
+                float d = g.Contour(x, z);
                 height = Mathf.Lerp(Valley(g.pos.y) + .42f + dz * .009f, height, Blend(.96f, 1.82f, d));
             }
             foreach (var b in traps)
             {
                 if (Mathf.Abs(z - b.y) > b.w * 1.5f || Mathf.Abs(x - b.x) > b.z * 1.5f)
                     continue;
-                height -= .63f * (1 - Blend(.68f, 1.15f, TrapDistance(x, z, b)));
+                float depth = TrapDistance(x, z, b);
+                // A shallow floor, steep sand face and raised grass collar.
+                float lip = Blend(.85f, 1.03f, depth) * (1 - Blend(1.03f, 1.45f, depth));
+                height += lip * (.28f + .14f * Mathf.Sin(x * .84f + z * .45f)) -
+                          .91f * (1 - Blend(.58f, 1.02f, depth));
             }
             return Mathf.Lerp(height, SeaLevel - 2, Blend(-2, 6, edge));
         }
@@ -90,132 +93,12 @@ namespace SwingScope
             mesh.RecalculateNormals();
             Geometry("Headland", mesh, land);
             var horizon = Paint(0, Color.white, 1000);
-            horizon.mainTexture = tee;
+            horizon.mainTexture = skyDome;
             Part(eye.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 3000, horizon);
             var ocean = Part(null, PrimitiveType.Quad, new Vector3(0, SeaLevel, 200),
                              new Vector3(3500, 3500, 1), Paint(6, Color.white, 2450));
             ocean.rotation = Quaternion.Euler(90, 0, 0);
-            DressShore();
-        }
-
-        // Batch wind-blown grasses, cypress boughs and granite outcrops in a single draw.
-        void DressShore()
-        {
-            var rng = new System.Random(171);
-            float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-            var points = new List<Vector3>();
-            var colors = new List<Color>();
-            var weights = new List<Vector2>();
-            var faces = new List<int>();
-            void Add(Vector3 p, Color tint, float bend = 0)
-            {
-                points.Add(p);
-                colors.Add(tint);
-                weights.Add(new Vector2(bend, 0));
-            }
-            void Tri(int a, int b, int c)
-            {
-                faces.Add(a);
-                faces.Add(b);
-                faces.Add(c);
-            }
-            void Clump(Vector3 p, Vector3 size, Color color, float motion = 0)
-            {
-                const int sides = 8;
-                int begin = points.Count;
-                for (int i = 0; i < 5; i++)
-                    for (int k = 0; k < sides; k++)
-                    {
-                        float angle = k * Mathf.PI * 2 / sides + i * .21f;
-                        float h = (i - 2) * .5f, radius = Mathf.Sqrt(1 - h * h) * R(.78f, 1.23f);
-                        Vector3 n = new Vector3(radius * Mathf.Cos(angle), h, radius * Mathf.Sin(angle));
-                        int at = points.Count;
-                        Add(p + Vector3.Scale(n, size), color * (.84f + .21f * h - .11f * n.x + R(-.07f, .07f)),
-                            motion);
-                        if (i == 0)
-                            continue;
-                        int next = k == sides - 1 ? begin + i * sides : at + 1;
-                        Tri(at, next, next - sides);
-                        Tri(at, next - sides, at - sides);
-                    }
-            }
-            void Twig(Vector3 a, Vector3 b, float width)
-            {
-                var axis = (b - a).normalized;
-                var side = Vector3.Cross(axis, Vector3.forward).normalized;
-                var back = Vector3.Cross(axis, side);
-                int begin = points.Count;
-                for (int i = 0; i < 7; i++)
-                {
-                    float t = i * 2 * Mathf.PI / 6;
-                    Vector3 v = (Mathf.Sin(t) * side + Mathf.Cos(t) * back) * width;
-                    var tint = Hex("665647") * (.86f + .23f * Mathf.Cos(t));
-                    Add(a + v, tint);
-                    Add(b + v * .62f, tint);
-                    if (i == 0)
-                        continue;
-                    int j = begin + i * 2;
-                    Tri(j - 2, j - 1, j);
-                    Tri(j, j - 1, j + 1);
-                }
-            }
-            void Cypress(float x, float z, float size)
-            {
-                var basePoint = new Vector3(x, Ground(x, z) - .23f, z);
-                var fork = basePoint + new Vector3(.7f, 2.1f, 0) * size;
-                Twig(basePoint, fork, size * .46f);
-                for (int i = 0; i < 16; i++)
-                {
-                    float dx = R(-3.8f, 4.8f), dz = R(-2, 2);
-                    Vector3 end = fork + new Vector3(dx + 1, 3.4f - .11f * dx * dx + R(-.5f, .5f), dz) * size;
-                    var elbow = Vector3.Lerp(fork, end, .55f) + new Vector3(0, R(-.7f, .4f), 0) * size;
-                    Twig(fork, elbow, .17f * size);
-                    Twig(elbow, end, .10f * size);
-                    for (int k = 0; k < 11; k++)
-                    {
-                        var leaf = end + new Vector3(R(-1.45f, 1.45f), R(-.27f, .28f), R(-.95f, .95f)) * size;
-                        if (k % 3 == 0)
-                            Twig(elbow, leaf, .04f * size);
-                        Clump(leaf, new Vector3(R(.5f, 1.3f), R(.21f, .53f), .8f) * size,
-                              Color.Lerp(Hex("0C322F"), Hex("588438"), R(.05f, .83f)), .045f);
-                    }
-                }
-            }
-            Cypress(-14.5f, 11, 1.20f);
-            Cypress(-19, 23, .85f);
-            for (int i = 0; i < 25; i++)
-                Cypress(R(-89, -64), R(45, 310), R(.73f, 1.6f));
-            for (int i = 0; i < 580; i++)
-            {
-                float z = R(4, 315), x = Shore(z) + R(.4f, 16), s = R(.38f, 2.28f);
-                Clump(new Vector3(x, Mathf.Max(SeaLevel - .35f, Ground(x, z)), z),
-                      new Vector3(s * 1.3f, s * .87f, s), Color.Lerp(Hex("615D56"), Hex("ABA394"), R(0, 1)));
-            }
-            for (int i = 0; i < 5200; i++)
-            {
-                float z = R(-2, 23), x = (i % 2 == 0 ? -1 : 1) * (R(2.2f, 5.9f) + .36f * z);
-                if (x > Shore(z) - 1)
-                    continue;
-                float y = Ground(x, z), height = R(.12f, .44f);
-                Color tint = Color.Lerp(Hex("577629"), Hex("D2B46D"), R(0, 1));
-                for (int k = 0; k < 7; k++)
-                {
-                    int j = points.Count;
-                    var basePoint = new Vector3(x + R(-.05f, .05f), y - .06f, z);
-                    Add(basePoint, tint * .55f);
-                    Add(basePoint + Vector3.right * R(.013f, .033f), tint * .69f);
-                    Add(basePoint + new Vector3(R(-.12f, .17f), height * R(.7f, 1.2f), R(-.1f, .1f)), tint,
-                        .094f);
-                    Tri(j, j + 1, j + 2);
-                }
-            }
-            var mesh = Keep(
-                new Mesh { name = "Coastal planting", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 });
-            mesh.SetVertices(points);
-            mesh.SetColors(colors);
-            mesh.SetUVs(0, weights);
-            mesh.SetTriangles(faces, 0);
-            Geometry("Cypress, rocks and fescue", mesh, Paint(7, Color.white, 2100));
+            DressShore(mesh, grid, columns);
         }
     }
 }

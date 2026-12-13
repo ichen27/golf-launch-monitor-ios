@@ -5,6 +5,8 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
+        public Texture2D skyDome, cliff, cliffNormal, bark, sandBed, sandNormal, fescue, fescueNormal;
+        public Shader grove;
         Camera eye;
         Transform ball, shadow;
         LineRenderer trail;
@@ -47,9 +49,19 @@ namespace SwingScope
             eye.nearClipPlane = .05f;
             eye.farClipPlane = 2100;
             eye.fieldOfView = 37;
+            var sun = new GameObject("Afternoon sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Hard;
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(.86f, -.87f, -.38f));
+            RenderSettings.sun = sun;
             land = Keep(new Material(surface));
             land.mainTexture = chart;
             land.SetTexture("_Grass", grass);
+            land.SetTexture("_Rough", fescue);
+            land.SetTexture("_RoughNormal", fescueNormal);
+            land.SetTexture("_SandBed", sandBed);
+            land.SetTexture("_SandNormal", sandNormal);
+            land.SetTexture("_Cliff", cliff);
             Vector4[] circles = new Vector4[greens.Length];
             for (int i = 0; i < greens.Length; i++)
                 circles[i] = new Vector4(greens[i].pos.x, greens[i].pos.y, greens[i].radius, 0);
@@ -145,6 +157,16 @@ namespace SwingScope
         {
             if (live)
                 return;
+            if (inspecting)
+            {
+                var pin = PinAt(Pin);
+                var seat = pin + new Vector3(-17, 6.2f, -21);
+                seat.y = Mathf.Max(Ground(seat.x, seat.z) + 2.1f, seat.y);
+                eye.transform.SetPositionAndRotation(seat,
+                                                     Quaternion.LookRotation(pin - Vector3.up * .95f - seat));
+                eye.fieldOfView = 48;
+                return;
+            }
             float f = 1 - Mathf.Exp(-Mathf.Min(.05f, Time.deltaTime) * 5);
             heading = Mathf.Lerp(heading, Aim, f);
             scout = Mathf.Lerp(scout, surveying ? 1 : 0, f);
