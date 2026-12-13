@@ -61,9 +61,11 @@ Shader "SwingScope/TourFinish"
                     float2 uv=float2(.651+asin(sin(yaw*1.44))*.204, .656+ray.y*1.59);
                     uv.x+=.008*sin(.09*_Time.y)*smoothstep(.73,.9,uv.y);
                     float3 sky=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
-                    sky=lerp(sky,float3(.53,.68,.80),smoothstep(.89,1.07,uv.y));
+                    sky=lerp(sky,float3(.42,.70,.94),smoothstep(.89,1.07,uv.y));
                     sky=lerp(float3(.51,.61,.68),sky,smoothstep(.632,.658,uv.y));
-                    return float4(lerp(sky,mist,.21),1);
+                    // Clear blue overhead, with a pale sunlit haze near the horizon.
+                    sky+=float3(.10,.17,.23)*sky*(1-sky)*2;
+                    return float4(lerp(sky,float3(.96,.94,.87),.16-.12*smoothstep(.64,.78,uv.y)),1);
                 }
                 if(_Kind==6)
                 {
@@ -72,20 +74,20 @@ Shader "SwingScope/TourFinish"
                     float swell=noise2(p*.12+drift*.3);
                     float ripple=noise2(p*float2(.42,1.5)+swell*2+drift);
                     float wave=ripple*.65+noise2(p*float2(1.5,5)+drift*2)*.35;
-                    float3 sea=lerp(float3(.21,.36,.44),float3(.34,.55,.61),swell);
-                    sea+=.22*(wave-.5)+smoothstep(.7,.94,wave)*.25;
+                    float3 sea=lerp(float3(.18,.40,.51),float3(.32,.62,.70),swell);
+                    sea+=.22*(wave-.5)+smoothstep(.68,.94,wave)*.35;
                     float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
                     float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
                     float foam=1-smoothstep(6,15,edge+sin(_Time.y*1.28+p.y*.48)*2);
                     sea=lerp(sea,float3(.81,.88,.87),foam*smoothstep(.36,.75,wave)*.87);
-                    return float4(lerp(sea,float3(.59,.68,.75),smoothstep(65,750,distanceToEye)*.95),1);
+                    return float4(lerp(sea,float3(.59,.74,.84),smoothstep(65,750,distanceToEye)*.95),1);
                 }
                 if(_Kind==7)
                 {
                     float3 col=i.color.rgb;
                     float detail=noise2(i.world.xy*8+i.world.z)+.55*noise2(i.world.xy*29+i.world.z*1.15);
                     if(i.uv.x>.025 && i.uv.x<.063) clip(detail-.36);
-                    col*=.79+.275*detail;
+                    col*=(.79+.275*detail)*float3(1.15,1.11,1.03);
                     return float4(lerp(col,mist,1-exp(-distanceToEye*.00245)),1);
                 }
                 if(_Kind==8)
