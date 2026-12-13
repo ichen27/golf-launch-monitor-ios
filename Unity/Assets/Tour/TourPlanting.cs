@@ -1,3 +1,4 @@
+using SwingScope.Coastal;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -6,43 +7,6 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
-        // Split by material so the opaque bark and stone don't pay for foliage overdraw.
-        sealed class Batch
-        {
-            readonly List<Vector3> positions = new();
-            readonly List<Vector2> coords = new();
-            readonly List<Color32> colors = new();
-            readonly List<int> triangles = new();
-            public int Count => positions.Count;
-            public void Add(Vector3 point, Color tint, float u, float v)
-            {
-                positions.Add(point);
-                coords.Add(new Vector2(u, v));
-                colors.Add(tint);
-            }
-            public void Tri(int a, int b, int c)
-            {
-                triangles.Add(a);
-                triangles.Add(b);
-                triangles.Add(c);
-            }
-            public void Quad(int a, int b, int c, int d)
-            {
-                Tri(a, b, c);
-                Tri(a, c, d);
-            }
-            public Mesh Build(string label)
-            {
-                var mesh = new Mesh { name = label, indexFormat = IndexFormat.UInt32 };
-                mesh.SetVertices(positions);
-                mesh.SetUVs(0, coords);
-                mesh.SetColors(colors);
-                mesh.SetTriangles(triangles, 0);
-                mesh.RecalculateNormals();
-                return mesh;
-            }
-        }
-
         void DressShore(Mesh ground, Vector3[] grid, int columns)
         {
             // The main light resolves individual branches near the camera. Project a
@@ -81,40 +45,6 @@ namespace SwingScope
             var up = Vector3.up;
             Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
             Vector3 OnGround(float x, float z) => new Vector3(x, Ground(x, z), z);
-            void Limb(Vector3 a, Vector3 b, float root, float tip)
-            {
-                int sides = root > .18f ? 10 : 5;
-                var axis = (b - a).normalized;
-                var side = Vector3.Cross(axis, Vector3.forward).normalized;
-                var across = Vector3.Cross(axis, side);
-                for (int j = 0; j <= sides; j++)
-                {
-                    float t = j / (float)sides;
-                    var d = side * Mathf.Cos(t * 6.283f) + across * Mathf.Sin(t * 6.283f);
-                    int i = wood.Count;
-                    wood.Add(a + d * root - axis * root * .5f, Color.white, t, 0);
-                    wood.Add(b + d * tip + axis * tip * .6f, Color.white, t, Vector3.Distance(a, b) * .65f);
-                    if (j > 0)
-                        wood.Quad(i - 2, i, i + 1, i - 1);
-                }
-            }
-
-            void Bough(Vector3 root, Vector3 end, float width, Color tint)
-            {
-                var axis = (end - root).normalized;
-                var side = Vector3.Cross(axis, up).normalized;
-                for (int j = 0; j < 3; j++)
-                {
-                    var s = Quaternion.AngleAxis(j * 60f, axis) * side * width;
-                    int i = leaves.Count;
-                    leaves.Add(root - s, tint * .53f, 0, 0);
-                    leaves.Add(root + s, tint * .53f, 1, 0);
-                    leaves.Add(end + s, tint, 1, 1);
-                    leaves.Add(end - s, tint, 0, 1);
-                    leaves.Quad(i, i + 1, i + 2, i + 3);
-                }
-            }
-
             // Wind-trained cypresses have bent, dividing leaders and flattened crowns.
             void Cypress(float x, float z, float scale, bool near)
             {
@@ -122,7 +52,7 @@ namespace SwingScope
                 Occlude(foot, 5.4f * scale, false);
                 var bend = Radial(R(0, 6.28f)) * .58f - Vector3.right * .45f;
                 var fork = foot + (up * R(2.0f, 3.25f) + bend) * scale;
-                Limb(foot, fork, .56f * scale, .31f * scale);
+                wood.Limb(foot, fork, .56f * scale, .31f * scale);
                 int leaders = near ? 13 : 9;
                 float phase = R(0, 6.28f);
                 for (int i = 0; i < leaders; i++)
@@ -132,15 +62,15 @@ namespace SwingScope
                     var elbow = fork + (d * reach * .48f + up * R(.55f, 2.55f) + bend * .48f) * scale;
                     var fan = fork + (d * reach + up * (6.15f - reach * .65f + R(-.62f, .62f)) + bend) * scale;
                     Occlude(fan + up * scale, 3.4f * scale, true);
-                    Limb(fork, elbow, .22f * scale, .13f * scale);
-                    Limb(elbow, fan, .145f * scale, .047f * scale);
+                    wood.Limb(fork, elbow, .22f * scale, .13f * scale);
+                    wood.Limb(elbow, fan, .145f * scale, .047f * scale);
                     int tips = near ? 13 : 6;
                     var shade = Color.Lerp(Hex("37632C"), Hex("859348"), R(0, .88f));
                     for (int j = 0; j < tips; j++)
                     {
                         var spread = Radial(j * 2.4f + phase);
                         var tip = fan + (spread * R(.6f, 2.45f) + up * R(.15f, 1.17f)) * scale;
-                        Limb(fan, tip, .06f * scale, .018f * scale);
+                        wood.Limb(fan, tip, .06f * scale, .018f * scale);
                         for (int k = 0; k < (near ? 6 : 3); k++)
                         {
                             var radial = Radial(R(0, 6.28f));
@@ -148,7 +78,8 @@ namespace SwingScope
                                 tip + (up * R(.35f, 1.52f) + radial * R(.54f, 1.9f) + spread * .45f) * scale;
                             float lit = Mathf.Clamp01(.46f + .27f * (end.y - tip.y) / scale - .24f * radial.x);
                             var tint = Color.Lerp(Hex("10392E"), shade, lit) * R(.73f, 1.24f);
-                            Bough(Vector3.Lerp(fan, tip, .78f), end, scale * (near ? .83f : 1.22f), tint);
+                            leaves.Bough(Vector3.Lerp(fan, tip, .78f), end, scale * (near ? .83f : 1.22f),
+                                         tint);
                         }
                     }
                 }
@@ -265,7 +196,8 @@ namespace SwingScope
                 {
                     var start = OnGround(x + R(-1, 1), z + R(-1.7f, 1.7f));
                     var end = start + Radial(R(0, 6.28f)) * .58f + up * R(.46f, 1.23f);
-                    Bough(start - up * .16f, end, .55f, Color.Lerp(Hex("46562F"), Hex("A6A253"), R(0, 1)));
+                    leaves.Bough(start - up * .16f, end, .55f,
+                                 Color.Lerp(Hex("46562F"), Hex("A6A253"), R(0, 1)));
                 }
             }
 
@@ -304,7 +236,7 @@ namespace SwingScope
             ground.uv2 = skyAccess;
             Install(hills, "Distant bluffs", 4, cliff, false);
             Install(wood, "Cypress trunks", 0, bark, true);
-            Install(leaves, "Cypress sprays", 1, Needles(), true);
+            Install(leaves, "Cypress sprays", 1, library.needles, true);
             Install(stone, "Sea stacks", 2, cliff, true);
             Install(herbs, "Fescue", 3, null, false);
         }

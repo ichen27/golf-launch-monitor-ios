@@ -1,6 +1,6 @@
 Shader "SwingScope/TourFinish"
 {
-    Properties { _Depth("Depth",Float)=0  _MainTex("Landscape",2D)="white"{} _Kind("Part",Float)=0 _Tint("Tint",Color)=(1,1,1,1) }
+    Properties { _Coast("Headland surf",Float)=0  _Depth("Depth",Float)=0  _MainTex("Landscape",2D)="white"{} _Kind("Part",Float)=0 _Tint("Tint",Color)=(1,1,1,1) }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" }
@@ -14,7 +14,7 @@ Shader "SwingScope/TourFinish"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
-            float _Kind;
+            float _Kind, _Coast;
             float4 _Tint;
             struct Varyings{float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 norm:TEXCOORD1;float4 color:COLOR;float3 world:TEXCOORD2;};
             Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
@@ -70,14 +70,28 @@ Shader "SwingScope/TourFinish"
                     float wave=ripple*.65+noise2(p*float2(1.1,4.5)+drift*2)*.35;
                     float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
                     float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
-                    float shallow=1-smoothstep(4,54,edge+18*swell);
+                    float shallow=lerp(.35+.28*swell,1-smoothstep(4,54,edge+18*swell),_Coast);
                     float3 sea=lerp(float3(.027,.235,.384),float3(.043,.526,.554),shallow);
                     float fresnel=pow(1-saturate(-normalize(ray).y),4);
                     sea=lerp(sea,float3(.35,.58,.77),fresnel*.73);
                     sea+=(.25*(wave-.5)+.11*(swell-.5)+smoothstep(.7,.94,wave)*.52)*(1-smoothstep(180,500,distanceToEye));
+                    // Crosswind and short capillary waves break the highlights into flecks.
+                    if(distanceToEye<110)
+                    {
+                        float2 q=p*float2(3.8,9.6)+drift*2.3;
+                        float chop=noise2(q+float2(1.4*ripple,2*swell));
+                        float grain=noise2(q*2.4+float2(chop,3*ripple)-drift*5);
+                        float detail=.62*chop+.38*grain;
+                        float glint=smoothstep(.66,.9,detail+.28*(wave-.5));
+                        float3 n=normalize(float3(.36*(grain-.5),1,.67*(chop-.5)));
+                        float3 reflection=reflect(normalize(ray),n);
+                        float surface=pow(1-saturate(reflection.y),3);
+                        float3 light=float3(.38,.71,.92)*surface*.34;
+                        sea+=(light+.56*glint+.21*(detail-.5))*(1-smoothstep(26,110,distanceToEye));
+                    }
                     float breaker=sin(edge*1.03+_Time.y*1.66+4*swell+p.y*.21);
                     float foam=(1-smoothstep(7,24,edge+4*breaker))*smoothstep(.38,.81,wave+.22*breaker);
-                    sea=lerp(sea,float3(.88,.94,.96),foam);
+                    sea=lerp(sea,float3(.88,.94,.96),foam*_Coast);
                     return float4(lerp(sea,float3(.69,.8,.87),smoothstep(290,1880,distanceToEye)),1);
                 }
                 if(_Kind==8)
@@ -91,13 +105,12 @@ Shader "SwingScope/TourFinish"
                 {
                     float3 n=normalize(i.norm);
                     if(!facing) discard;
-                    float2 p=i.uv*float2(32,17);
-                    p.x+=.5*fmod(floor(p.y),2.);
-                    float2 hole=frac(p)-.5;
-                    float dim=(1-smoothstep(.23,.43,length(hole)))*hole.y;
-                    float l=saturate(dot(n,_MainLightPosition.xyz)*.88+.32+dim*.5);
-                    float3 c=lerp(float3(.45,.52,.62),float3(1,.993,.941),l);
-                    return float4(c,1);
+                    float3 sun=_MainLightPosition.xyz;
+                    float3 v=-normalize(ray);
+                    float diffuse=saturate(dot(n,sun)*.87+.29);
+                    float shine=pow(saturate(dot(n,normalize(sun+v))),74);
+                    float3 shell=lerp(float3(.40,.48,.58),float3(.98,.965,.91),diffuse);
+                    return float4(shell*i.color.rgb+.20*shine,1);
                 }
                 if(_Kind==2)
                 {

@@ -19,6 +19,10 @@ Shader "SwingScope/TourLinks"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_Rough); SAMPLER(sampler_Rough);
             TEXTURE2D(_RoughNormal);
+            TEXTURE2D(_GreenCut);
+            TEXTURE2D(_FairwayCut);
+            TEXTURE2D(_RoughCut);
+            TEXTURE2D(_SandCut);
             TEXTURE2D(_Cliff);
             TEXTURE2D(_SandBed);
             TEXTURE2D(_SandNormal);
@@ -107,6 +111,13 @@ Shader "SwingScope/TourLinks"
                 base=lerp(base,float3(.48,.351,.167),smoothstep(.877,.978,wear)*tee*.84);
                 float contrast=1+(detail.g-.5)*.27+(textureGrass.g-.52)*.28*(1-smoothstep(3,13,dist))+.17*wash+.085*tufts+cut+.066*(field(.56*p)-.5);
                 float3 grassColor=base*contrast+.123*(dry.g-.32)+.065*grain*(1-smoothstep(4,15,dist));
+                // One-yard maps share the repeating anisotropic ground sampler.
+                float2 cutUV=p+float2(field(.73*p),field(.67*p+23))*.32;
+                float3 shortCut=SAMPLE_TEXTURE2D(_FairwayCut,sampler_Rough,cutUV).rgb;
+                float3 longCut=SAMPLE_TEXTURE2D(_RoughCut,sampler_Rough,cutUV).rgb;
+                float close=1-smoothstep(5,38,dist);
+                float3 bladeColor=lerp(shortCut-float3(.33,.45,.19),longCut-float3(.36,.40,.18),fringe);
+                grassColor+=bladeColor*(.20+.59*close);
                 float skyShade=field(.023*p+float2(.8,_Time.y*.013));
                 grassColor*=1-.11*smoothstep(.52,.86,skyShade);
                 if (_Overview<.5) col=grassColor;
@@ -114,6 +125,7 @@ Shader "SwingScope/TourLinks"
                 lawn=lerp(float3(.441,.609,.284),lawn,.28);
                 float blades=1-smoothstep(12,52,dist);
                 lawn+=float3(.014,.012,.04)+(.065*grain+.055*brush)*blades+.066*wash+.017*sin(delta.x*1.51+delta.y*.42);
+                lawn+=(.23+.30*close)*(SAMPLE_TEXTURE2D(_GreenCut,sampler_Rough,cutUV).rgb-float3(.46,.59,.28));
                 float rim=1-smoothstep(.994,1.012,green+.017*wash);
                 float collar=1-smoothstep(1.065,1.084,green+.025*wash);
                 col=lerp(col,lawn*float3(.68,.79,.74),collar);
@@ -126,6 +138,7 @@ Shader "SwingScope/TourLinks"
                 float3 sandTexture=SAMPLE_TEXTURE2D(_SandBed,sampler_Rough,p*.35).rgb;
                 float rake=sin(118*p.x+8*sin(p.y*1.6))*(1-smoothstep(8,26,dist));
                 float3 bunker=float3(.91,.844,.699)*(.66+.52*sandTexture.g+.087*grain+.022*rake);
+                bunker+=.48*(SAMPLE_TEXTURE2D(_SandCut,sampler_Rough,p).rgb-float3(.89,.824,.69));
                 bunker*=1-.26*smoothstep(.79,1,d);
                 col=lerp(col,bunker,bed);
                 float2 lean=-3.55*sun.direction.xz/max(.1,sun.direction.y);

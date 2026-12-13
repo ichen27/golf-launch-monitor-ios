@@ -3,3 +3,5 @@ examples/pebble/index.html -diff linguist-generated=true
 course/layout.json linguist-generated=true
 examples/range/range.html -diff linguist-generated=true
 Unity/Assets/Resources/Cove.json linguist-generated=true
+Unity/Assets/CoastalKit/Generated/** linguist-generated=true
+Unity/Assets/CoastalKit/Generated/Meshes/*.asset -diff

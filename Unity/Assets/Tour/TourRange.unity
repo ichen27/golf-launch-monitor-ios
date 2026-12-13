@@ -151,7 +151,7 @@ MonoBehaviour:
   chart: {fileID: 2800000, guid: 3b11a525c3a743ee9703a12d567365b4, type: 3}
   grass: {fileID: 2800000, guid: e8c07f2176674315b9326436cd1bd087, type: 3}
   surface: {fileID: 4800000, guid: d24f2f1a5cd84519a47a4f7be4629904, type: 3}
-  skyDome: {fileID: 2800000, guid: b05e762e1d0f409cb0c3d8af28ac2429, type: 3}
+  library: {fileID: 11400000, guid: 3188d46f3d4884a7f854970ce510f465, type: 2}
   cliff: {fileID: 2800000, guid: 654e40043efe4941b78e4fde8e9cca07, type: 3}
   cliffNormal: {fileID: 2800000, guid: 463f6baf7aaf466fbbfc66fd96788df9, type: 3}
   bark: {fileID: 2800000, guid: 5b646add774248df9eb5efcf1f31efb5, type: 3}

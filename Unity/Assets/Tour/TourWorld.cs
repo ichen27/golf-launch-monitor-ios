@@ -5,8 +5,9 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
-        public Texture2D skyDome, cliff, cliffNormal, bark, sandBed, sandNormal, fescue, fescueNormal;
+        public Texture2D cliff, cliffNormal, bark, sandBed, sandNormal, fescue, fescueNormal;
         public Shader grove;
+        public Coastal.CoastalLibrary library;
         Camera eye;
         Transform ball, shadow;
         LineRenderer trail;
@@ -57,6 +58,10 @@ namespace SwingScope
             land = Keep(new Material(surface));
             land.mainTexture = chart;
             land.SetTexture("_Grass", grass);
+            land.SetTexture("_GreenCut", library.green);
+            land.SetTexture("_FairwayCut", library.fairway);
+            land.SetTexture("_RoughCut", library.rough);
+            land.SetTexture("_SandCut", library.sand);
             land.SetTexture("_Rough", fescue);
             land.SetTexture("_RoughNormal", fescueNormal);
             land.SetTexture("_SandBed", sandBed);
@@ -81,7 +86,7 @@ namespace SwingScope
                      softShadow)
                     .rotation = Quaternion.Euler(90, 0, 0);
             }
-            ball = Part(null, PrimitiveType.Sphere, Vector3.zero, Vector3.one, Paint(1, Color.white, 3060));
+            ball = Instantiate(library.ball).transform;
             shadow = Part(null, PrimitiveType.Quad, new Vector3(.038f, .003f, -.01f),
                           new Vector3(.19f, .115f, 1), softShadow);
             shadow.rotation = Quaternion.Euler(90, 0, 0);
