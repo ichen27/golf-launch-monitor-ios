@@ -581,10 +581,22 @@ if (session) {
 }
 resize();
 let redrawReplay;
-new ResizeObserver(() => {
+const layout = new ResizeObserver(() => {
   resize();
   redrawReplay?.();
-}).observe($("view"));
+});
+layout.observe($("view"));
+if (player) {
+  layout.observe($("chart"));
+  // WebKit can report the safe area after the first frame. The floating map
+  // then moves horizontally without resizing the full-bleed camera or map.
+  if (bridge.active) {
+    const inset = document.createElement("div");
+    inset.style.cssText = "position:fixed;visibility:hidden;width:env(safe-area-inset-right);height:1px";
+    document.body.append(inset);
+    layout.observe(inset);
+  }
+}
 if (archived) {
   if (closest) select(pins.find(p => p.yd === archived.target));
   const heading = closest ? Math.atan2(pin.x, pin.z) : 0;
