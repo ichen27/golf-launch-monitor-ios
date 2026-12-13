@@ -238,9 +238,10 @@ struct ShotReplay: View {
               }
             }.frame(width: 78)
           }.padding(.vertical, 10).buttonStyle(ReplayButton())
-          controls(time).padding(.horizontal, 14).frame(height: 52).background(panel)
+          controls(time).padding(.horizontal, 14).frame(height: 50).surface()
+            .padding(.bottom, 6)
         }
-      }.foregroundStyle(.white).background(ink.ignoresSafeArea())
+      }.foregroundStyle(.white).background(backdrop)
         .statusBarHidden().persistentSystemOverlays(.hidden)
         .task {
           guard transport.duration == 0 else { return }
@@ -335,7 +336,6 @@ private struct ReplayButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.footnote.bold()).minimumScaleFactor(0.80)
       .frame(width: 76).frame(minHeight: 44).padding(.vertical, 6)
-      .background(
-        panel.opacity(configuration.isPressed ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 16))
+      .surface(fill: configuration.isPressed ? accent.opacity(0.25) : panel)
   }
 }

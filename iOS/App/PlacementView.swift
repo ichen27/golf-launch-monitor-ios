@@ -105,7 +105,7 @@ struct PlacementOverlay: View {
           : state.candidate == nil
             ? "BALL ZONE" : state.candidateUsable ? "HOLD STILL" : "OUT OF RANGE"
       )
-      .font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(0.7)
+      .font(.system(size: 10, weight: .bold)).tracking(0.7)
       .padding(.horizontal, 8).padding(.vertical, 4)
       .foregroundStyle(tint).background(ink.opacity(0.9), in: Capsule())
       .position(x: center.x, y: center.y - side / 2 - 15).allowsHitTesting(false)
@@ -133,8 +133,8 @@ struct SurfaceLabel: View {
   let found: Bool
   var body: some View {
     Label(found ? "Estimated ground" : "Scanning ground", systemImage: "square.grid.3x3")
-      .lineLimit(1).font(.caption2.bold()).foregroundStyle(found ? Color.mint : .white)
-      .padding(.horizontal, 9).padding(.vertical, 6).background(ink.opacity(0.86), in: Capsule())
+      .lineLimit(1).font(.caption2.bold()).foregroundStyle(found ? accent : .white)
+      .padding(.horizontal, 9).padding(.vertical, 6).surface(radius: 10, fill: ink.opacity(0.9))
   }
 }
 

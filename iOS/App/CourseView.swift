@@ -201,7 +201,7 @@ struct CourseView: View {
         ProgressView("Preparing \(state.round?.title ?? "game")")
           .tint(accent).foregroundStyle(.white)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(ink).ignoresSafeArea()
+          .background(backdrop).ignoresSafeArea()
       }
       if automatic && pendingWatch != nil && !state.demo && !loading && !failed {
         if state.showDetection {
@@ -210,15 +210,14 @@ struct CourseView: View {
         if state.locatingBall || state.readyToSwing {
           ClubMenu(state: state)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 78)
+            .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 66)
         }
         if state.readyToSwing {
           Button {
             state.inspectCamera.toggle()
           } label: {
             Image(systemName: state.inspectCamera ? "eye.slash" : "camera.viewfinder")
-              .font(.headline).frame(width: 44, height: 44).background(
-                ink.opacity(0.94), in: Circle())
+              .font(.headline).frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
           }.foregroundStyle(.white).accessibilityLabel(
             state.inspectCamera ? "Show game" : "Show live detection"
           )
@@ -227,9 +226,9 @@ struct CourseView: View {
       }
       if automatic && pendingWatch != nil {
         HStack(spacing: 8) {
-          Circle().fill(state.readyToSwing || state.demo && !state.busy ? accent : Color.orange)
-            .frame(
-              width: 8, height: 8)
+          let ready = state.readyToSwing || state.demo && !state.busy && hint.isEmpty
+          Image(systemName: ready ? "checkmark.circle.fill" : "scope")
+            .font(.headline).foregroundStyle(ready ? accent : Color.orange)
           if state.demo && samplePlayed && !state.busy {
             Button(hint.isEmpty ? "Next example" : "No read · try again") { listen() }
               .accessibilityIdentifier("nextExample")
@@ -238,14 +237,16 @@ struct CourseView: View {
               hint.isEmpty ? (state.locatingBall ? state.placementHint : state.swingStatus) : hint)
           }
         }.font(.subheadline.bold()).foregroundStyle(.white)
-          .padding(.horizontal, 14).padding(.vertical, 9)
-          .background(ink.opacity(0.94), in: Capsule())
+          .lineLimit(2).minimumScaleFactor(0.8)
+          .padding(.horizontal, 14).frame(minHeight: 44)
+          .surface(fill: ink.opacity(0.93))
+          .padding(.horizontal, state.showDetection ? 150 : 176)
           .frame(
             maxWidth: .infinity, maxHeight: .infinity,
             alignment: state.showDetection ? .top : .bottom
           )
           .padding(.top, state.showDetection ? 12 : 0)
-          .padding(.bottom, state.showDetection ? 0 : 78)
+          .padding(.bottom, state.showDetection ? 0 : 10)
       }
       if automatic, pendingWatch != nil, !loading, !failed, !saving, !state.busy,
         let last = state.currentShots.first, last.hasMovie || last.game != nil
@@ -255,17 +256,17 @@ struct CourseView: View {
         } label: {
           Label("Replay last", systemImage: "play.circle.fill")
             .font(.subheadline.bold()).foregroundStyle(accent)
-            .padding(.horizontal, 14).frame(height: 44).background(ink.opacity(0.94), in: Capsule())
+            .padding(.horizontal, 14).frame(height: 44).surface(fill: ink.opacity(0.93))
         }.accessibilityIdentifier("replayLast")
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-          .padding(.trailing, 12).padding(.bottom, state.showDetection ? 12 : 78)
+          .padding(.trailing, 12).padding(.bottom, 10)
       }
       Button {
         menu = true
       } label: {
         Group {
           if saving { ProgressView() } else { Image(systemName: "ellipsis").font(.headline) }
-        }.frame(width: 44, height: 44).background(ink.opacity(0.94), in: Circle())
+        }.frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
       }.disabled(saving || state.busy).foregroundStyle(.white).accessibilityLabel("Round menu")
         .accessibilityIdentifier("roundMenu")
         .padding(.top, 8).padding(.trailing, 8)

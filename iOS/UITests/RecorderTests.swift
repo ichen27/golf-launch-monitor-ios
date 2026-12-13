@@ -1,6 +1,13 @@
 import XCTest
 
 final class RecorderTests: XCTestCase {
+  private func capture(_ name: String) {
+    let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    image.name = name
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
   func testShotLab() {
     let app = XCUIApplication()
     app.launch()
@@ -12,12 +19,6 @@ final class RecorderTests: XCTestCase {
     let play = web.buttons["Play shot"]
     XCTAssertTrue(play.waitForExistence(timeout: 25))
     XCTAssertFalse(web.buttons["Record swing"].exists)
-    func capture(_ name: String) {
-      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      image.name = name
-      image.lifetime = .keepAlways
-      add(image)
-    }
     capture("Stock driver")
     let path = web.sliders["Club path"]
     XCTAssertTrue(path.waitForExistence(timeout: 5))
@@ -32,11 +33,13 @@ final class RecorderTests: XCTestCase {
     drag(web.sliders["Clubhead speed"], from: 0.68, to: 0.75)
     let face = web.otherElements["Drag impact from heel to toe or low to high"]
     drag(face, from: 0.5, to: 0.71)
-    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'toe'"))
-      .firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(
+      web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'toe'"))
+        .firstMatch.waitForExistence(timeout: 3))
     XCTAssertFalse(web.staticTexts["106 mph"].exists)
-    XCTAssertTrue(web.staticTexts.containing(NSPredicate(format: "label ENDSWITH 'yd L'"))
-      .firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(
+      web.staticTexts.containing(NSPredicate(format: "label ENDSWITH 'yd L'"))
+        .firstMatch.waitForExistence(timeout: 3))
     capture("Edited delivery")
     play.tap()
     XCTAssertTrue(play.waitForNonExistence(timeout: 4))
@@ -182,6 +185,38 @@ final class RecorderTests: XCTestCase {
     XCTAssertTrue(hit.waitForExistence(timeout: 25))
   }
 
+  func testCarryHistory() {
+    let app = XCUIApplication()
+    app.launch()
+    app.buttons["range"].tap()
+    app.buttons["previewMode"].tap()
+    let web = app.webViews.firstMatch
+    let hit = web.buttons["Hit shot"]
+    let speed = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'mph ball speed'"))
+      .firstMatch
+    XCTAssertTrue(hit.waitForExistence(timeout: 30))
+    for attempt in 1...2 {
+      if attempt == 2 {
+        let slider = web.sliders["Power"]
+        let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.74, dy: 0.5))
+        let end = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.5))
+        start.press(forDuration: 0.12, thenDragTo: end)
+      }
+      hit.tap()
+      XCTAssertTrue(speed.waitForExistence(timeout: 25))
+      XCTAssertTrue(hit.isHittable)
+      XCTAssertFalse(speed.frame.intersects(hit.frame))
+    }
+    app.buttons["roundMenu"].tap()
+    app.buttons["Review shots"].tap()
+    XCTAssertTrue(app.staticTexts["Carry by shot"].waitForExistence(timeout: 6))
+    capture("Carry history")
+    app.swipeUp()
+    let shots = app.buttons.matching(identifier: "sessionShot")
+    XCTAssertTrue(shots.firstMatch.waitForExistence(timeout: 5))
+    XCTAssertEqual(shots.count, 2)
+  }
+
   func testRangeHistory() {
     let app = XCUIApplication()
     app.launch()
@@ -320,8 +355,10 @@ extension RecorderTests {
     wait(for: [ready], timeout: 10)
     library.tap()
     let entry = app.buttons.matching(
-      NSPredicate(format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
+      NSPredicate(
+        format: "identifier == 'sessionShot' AND label CONTAINS 'Synthetic replay · Dotted foam'")
     ).firstMatch
+    if !entry.exists { app.swipeUp() }
     XCTAssertTrue(entry.waitForExistence(timeout: 5))
     entry.tap()
     XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 4))
@@ -338,6 +375,7 @@ extension RecorderTests {
       throw XCTSkip("Requires the local camera model.")
     }
     XCTAssertFalse(app.webViews.firstMatch.exists)
+    capture("Alignment")
     app.buttons["primary"].tap()
     let web = app.webViews.firstMatch
     XCTAssertTrue(web.waitForExistence(timeout: 10))
@@ -346,6 +384,7 @@ extension RecorderTests {
     XCTAssertTrue(
       web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'")).firstMatch
         .waitForExistence(timeout: 5))
+    capture("Range result")
     app.buttons["roundMenu"].tap()
     app.buttons["Review shots"].tap()
     let row = app.buttons.matching(identifier: "sessionShot")
@@ -354,8 +393,10 @@ extension RecorderTests {
     row.firstMatch.tap()
     XCTAssertTrue(app.buttons["watchVideo"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["watchVideo"].isEnabled)
+    capture("Shot metrics")
     app.buttons["watchVideo"].tap()
     XCTAssertTrue(app.buttons["toggleTracer"].waitForExistence(timeout: 6))
+    capture("Swing replay")
   }
 }
 

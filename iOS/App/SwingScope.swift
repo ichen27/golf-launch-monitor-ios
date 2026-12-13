@@ -1,9 +1,60 @@
 import SwiftUI
 
-let accent = Color(red: 0.71, green: 0.96, blue: 0.44)
-let panel = Color(red: 0.075, green: 0.13, blue: 0.13)
-let quiet = Color(red: 0.63, green: 0.72, blue: 0.7)
-let ink = Color(red: 0.03, green: 0.075, blue: 0.08)
+let accent = Color(red: 0.39, green: 0.96, blue: 0.77)
+let panel = Color(red: 0.085, green: 0.137, blue: 0.17)
+let quiet = Color(red: 0.68, green: 0.76, blue: 0.81)
+let ink = Color(red: 0.027, green: 0.060, blue: 0.087)
+let backdrop: some View = LinearGradient(
+  colors: [Color(red: 0.056, green: 0.17, blue: 0.19), ink, ink],
+  startPoint: .topLeading, endPoint: .bottomTrailing
+).ignoresSafeArea()
+
+extension View {
+  func surface(radius: CGFloat = 14, fill: Color = panel) -> some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    return background(fill).clipShape(shape)
+      .overlay(shape.strokeBorder(.white.opacity(0.105), lineWidth: 0.8).allowsHitTesting(false))
+  }
+
+  func reviewSurface() -> some View {
+    scrollContentBackground(.hidden).background(backdrop)
+      .tint(accent).monospacedDigit().listSectionSpacing(12)
+      .contentMargins(.top, 8, for: .scrollContent)
+  }
+}
+
+struct ToolButton: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+      .padding(.horizontal, 13).frame(minHeight: 40)
+      .surface(
+        radius: 13, fill: configuration.isPressed ? accent.opacity(0.32) : .white.opacity(0.055)
+      )
+      .opacity(enabled ? 1 : 0.45)
+      .contentShape(Rectangle()).frame(minHeight: 44)
+  }
+}
+
+struct Reading: View {
+  let label: String
+  let value: String
+  var unit = ""
+  var highlight = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(label.uppercased()).tracking(0.85).font(.caption2.weight(.semibold)).foregroundStyle(
+        quiet)
+      HStack(alignment: .firstTextBaseline, spacing: unit == "°" ? 0 : 3) {
+        Text(value).font(.title3.bold().monospacedDigit())
+          .foregroundStyle(highlight ? accent : .white)
+        if !unit.isEmpty { Text(unit).font(.caption.weight(.medium)).foregroundStyle(quiet) }
+      }
+    }.lineLimit(1).minimumScaleFactor(0.68)
+      .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+  }
+}
 
 @main struct SwingScope: App {
   var body: some Scene { WindowGroup { GameHost().preferredColorScheme(.dark) } }
@@ -23,7 +74,7 @@ struct RecorderView: View {
   @Environment(\.scenePhase) var scene
   var body: some View {
     GeometryReader { geo in
-      VStack(spacing: 10) {
+      VStack(spacing: 6) {
         HStack(spacing: 9) {
           Button {
             if startGame != nil {
@@ -82,14 +133,15 @@ struct RecorderView: View {
           } label: {
             Image(systemName: "questionmark.circle").font(.title3)
           }.disabled(state.busy).accessibilityLabel("Setup help")
-        }.font(.subheadline.weight(.medium)).buttonStyle(.bordered).tint(quiet)
-        HStack(alignment: .center, spacing: 16) {
+        }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.72)
+        HStack(alignment: .center, spacing: 12) {
           AlignmentView(state: state)
-          controls.frame(width: min(310, geo.size.width * 0.30))
+          controls.padding(12).frame(width: min(330, max(230, geo.size.width * 0.345)))
+            .surface(radius: 18, fill: panel.opacity(0.68))
         }
       }.padding(.horizontal, 12).padding(.vertical, 8)
     }
-    .background(ink.ignoresSafeArea())
+    .background(backdrop)
     .statusBarHidden()
     .onAppear {
       state.enter()
@@ -151,7 +203,7 @@ struct RecorderView: View {
       ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Text(title).font(.system(size: 23, weight: .semibold, design: .rounded))
+        Text(title).font(.system(size: 21, weight: .bold))
         Spacer(minLength: 4)
         Button {
           ballSheet = true
@@ -160,7 +212,7 @@ struct RecorderView: View {
             Image(systemName: "circle.dotted")
             Text(state.calibration.ballName)
             if !locked { Image(systemName: "chevron.down").font(.caption2) }
-          }.padding(.horizontal, 9).padding(.vertical, 8).background(panel, in: Capsule())
+          }.padding(.horizontal, 9).padding(.vertical, 8).surface(radius: 10)
         }.disabled(locked).foregroundStyle(accent).font(.caption.bold()).accessibilityIdentifier(
           "ballProfile")
       }.lineLimit(1).minimumScaleFactor(0.7)
@@ -178,10 +230,12 @@ struct RecorderView: View {
                 : state.demo
                   ? "Drag the ring to the ball. Aim the arrow along the ground."
                   : "Move the square over the ball. Aim the arrow along the ground."
-          ).foregroundStyle(quiet).font(.subheadline)
+          ).foregroundStyle(quiet).font(.footnote)
           if !state.demo && !locked, let format = state.format, format.slowShutter {
-            Label(String(format: "%.2f ms exposure · Add light to reduce blur", format.exposure * 1000),
-              systemImage: "sun.max").font(.caption).foregroundStyle(.orange)
+            Label(
+              String(format: "%.2f ms exposure · Add light to reduce blur", format.exposure * 1000),
+              systemImage: "sun.max"
+            ).font(.caption).foregroundStyle(.orange)
           }
           if !state.demo && !locked && state.calibration.foam == nil {
             Button("Using foam? Choose Foam") { ballSheet = true }
@@ -204,8 +258,8 @@ struct RecorderView: View {
               ).monospacedDigit()
               if !locked && !state.demo { Image(systemName: "chevron.right") }
             }
-          }.allowsHitTesting(!locked && !state.demo).font(.caption).padding(10).background(
-            panel, in: RoundedRectangle(cornerRadius: 10))
+          }.allowsHitTesting(!locked && !state.demo).font(.caption.weight(.medium)).padding(10)
+            .surface(radius: 10)
           if let pose, state.hasBall && (state.demo || state.ballConfirmed || locked) {
             HStack {
               Label(String(format: "%.2f m", pose.range), systemImage: "ruler")
@@ -297,7 +351,9 @@ struct RecorderView: View {
             Text("Processing")
           }
         }.font(.subheadline.bold()).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 45)
-          .background(state.phase == .recording ? Color.orange : accent, in: Capsule())
+          .background(
+            state.phase == .recording ? Color.orange : accent,
+            in: RoundedRectangle(cornerRadius: 13))
       }.disabled(
         state.phase == .processing
           || (startGame != nil && !state.demo && !locked && !state.ballConfirmed)
@@ -328,11 +384,11 @@ struct AlignmentView: View {
           Path { p in
             p.move(to: a)
             p.addLine(to: b)
-          }.stroke(.black.opacity(0.55), lineWidth: 5).allowsHitTesting(false)
+          }.stroke(.black.opacity(0.55), lineWidth: 3).allowsHitTesting(false)
           Path { p in
             p.move(to: a)
             p.addLine(to: b)
-          }.stroke(accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
+          }.stroke(accent, style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
             .allowsHitTesting(false)
           if state.demo {
             marker(a, ball: true, scale: scale)
@@ -351,7 +407,10 @@ struct AlignmentView: View {
               Spacer()
             }
             if let info = state.format { Text("\(info.fps) FPS") }
-          }.font(.caption2.bold().monospaced()).padding(10).background(.black.opacity(0.52))
+          }.font(.caption2.bold().monospacedDigit()).tracking(1).padding(10)
+            .background(
+              LinearGradient(
+                colors: [ink.opacity(0.85), .clear], startPoint: .top, endPoint: .bottom))
           Spacer()
         }.allowsHitTesting(false)
       }.frame(width: w, height: h).coordinateSpace(name: "viewfinder").clipShape(
@@ -421,9 +480,8 @@ struct ClubMenu: View {
         Image(systemName: "chevron.down").font(.caption2.bold())
       }
       .lineLimit(1).font(.subheadline.bold()).foregroundStyle(accent)
-      .padding(.horizontal, 12).frame(minHeight: 36)
-      .background(ink.opacity(0.94), in: Capsule())
-      .overlay(Capsule().stroke(accent.opacity(0.45), lineWidth: 1))
+      .padding(.horizontal, 12).frame(minHeight: 44)
+      .surface(fill: ink.opacity(0.92))
     }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
       .accessibilityLabel("Select club").accessibilityValue(
         state.reference.club.isEmpty ? "No club" : state.reference.club)
