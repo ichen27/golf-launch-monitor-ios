@@ -1,10 +1,12 @@
 # SwingScope asset library
 
-[Offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/Coastal-Kit.html) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/CoastalKit.unitypackage) · [Editable graphics project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Project.zip) · [JSON inventory](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-assets.json) · [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt)
+[Standalone 0.6.0 gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/Coastal-Kit.html) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/CoastalKit.unitypackage) · [Current project](https://github.com/ichen27/golf-launch-monitor-ios/archive/refs/heads/main.zip) · [Standalone 0.6.0 inventory](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-assets.json) · [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt)
 
 Open the downloaded HTML in a browser. Search for a feature such as sand or a file such as `Cypress sprig.png`. Open a card for both views, setup notes and Unity paths. **Export list** saves the visible entries as JSON. **Keep** and **Revise** are personal review marks stored in this browser. Use **Export notes** before replacing the file or changing browsers. Browsing works offline. Source links and downloads need a connection.
 
 ![Library showing a tree, sculpted bunkers and water](library.jpg)
+
+Open [index.html](index.html) from a checkout for the current inventory, including the [iPhone shot display](../../iOS/README.md#unity-graphics-in-swingscope). Version 0.6.0 predates the integration.
 
 ## Reuse a piece
 

@@ -129,7 +129,8 @@ namespace SwingScope
                 var cam = eye.transform.position;
                 cam.y = Mathf.Max(cam.y, fairways.At(cam.x, cam.z).y + .85f);
                 eye.transform.position = cam;
-                float pitch = Mathf.Atan2(cam.y - ball.position.y, 5.8f) - .207f;
+                // The iPhone controls and home indicator take up the lower quarter.
+                float pitch = Mathf.Atan2(cam.y - ball.position.y, 5.8f) - (display == null ? .207f : .12f);
                 eye.transform.rotation = Quaternion.LookRotation(forward - Vector3.up * Mathf.Tan(pitch));
             }
         }

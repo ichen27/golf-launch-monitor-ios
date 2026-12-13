@@ -834,3 +834,8 @@ html {
   padding:3px 0;
   font-size:clamp(9px, 1.8dvh, 13px);
 }
+
+.unity body, .unity #mapbox { background: transparent; }
+.unity #mapbox { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.unity #map { border-radius: 8px; outline: 2px solid #112a2b; }
+.unity #maptext { background: #112a2b; padding: 3px; border-radius: 4px; }

@@ -329,6 +329,24 @@
         "CoastalKit/Batch.cs",
         "CoastalKit/Grove.shader"
       ]
+    },
+    {
+      "name": "iPhone shot display",
+      "category": "Rendering",
+      "source": "SwingScopePlayer.cs",
+      "description": "Draws a captured, simulated or saved shot in the same Unity scenery and overhead camera as the standalone courses.",
+      "use": "Build both scenes with iOS/Tools/build-golf.sh. Open iOS/SwingScope.xcodeproj and run SwingScope. Supply DisplayShot frames from course/display.js with a normalized viewport and the path in metres. This display uses the app for input and scoring.",
+      "views": [
+        "ios/unity/range-tee.jpg",
+        "ios/unity/lab-preview.jpg"
+      ],
+      "related": [
+        "CoveRange.cs",
+        "GolfScenes.cs",
+        "PebbleWorld.cs",
+        "Tour/LinksMap.cs",
+        "Editor/CoveBuild.cs"
+      ]
     }
   ]
 }
