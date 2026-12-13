@@ -172,9 +172,11 @@ struct RecorderView: View {
                 : "Record one swing. Capture stops after 8 seconds.")
               : startGame != nil && !state.demo
                 ? (state.ballConfirmed
-                  ? "Ball found. Aim the arrow down your target line, then lock."
-                  : "Drag the ring over the ball. Hold still until the ring turns green.")
-                : "Drag the ring to the ball. Aim the arrow along the ground."
+                  ? "Ball found. Aim the arrow along the ground, then lock."
+                  : "Drag the square over the mat or floor. Place one ball inside, away from stripes. Wait for green.")
+                : state.demo
+                  ? "Drag the ring to the ball. Aim the arrow along the ground."
+                  : "Move the square over the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.subheadline)
           if let foam = state.calibration.foam {
             Text("Foam at Home · " + foam.summary).font(.caption.monospacedDigit()).foregroundStyle(
@@ -195,7 +197,7 @@ struct RecorderView: View {
             }
           }.allowsHitTesting(!locked && !state.demo).font(.caption).padding(10).background(
             panel, in: RoundedRectangle(cornerRadius: 10))
-          if let pose, state.hasBall {
+          if let pose, state.hasBall && (state.demo || state.ballConfirmed || locked) {
             HStack {
               Label(String(format: "%.2f m", pose.range), systemImage: "ruler")
               Spacer()
@@ -209,7 +211,8 @@ struct RecorderView: View {
             ).foregroundStyle(quiet).font(.caption)
           } else {
             Text(
-              state.hasBall ? "Check height, tilt and target." : "Locate the ball or drag the ring."
+              state.ballConfirmed || state.demo
+                ? "Check height, tilt and target." : "Waiting for a stable ball in the square."
             ).font(.caption).foregroundStyle(.orange)
           }
           if !locked {
@@ -226,7 +229,7 @@ struct RecorderView: View {
             Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(.orange)
           }
           if !state.demo && !locked {
-            Button("Find ball again") { state.findBall() }.font(.caption).foregroundStyle(
+            Button("Reset ball zone") { state.findBall() }.font(.caption).foregroundStyle(
               accent)
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -248,7 +251,7 @@ struct RecorderView: View {
             }
             guard state.canStartTracking else {
               state.notice =
-                "Ball not confirmed. Center the ring on a stationary ball and wait for green."
+                "Ball not confirmed. Place a stationary ball inside the square and wait for green."
               return
             }
             guard let pose = try? state.calibration.solve(), pose.sensitivity <= 2 else {
@@ -301,8 +304,8 @@ struct AlignmentView: View {
       let scale = min(geo.size.width / 960, geo.size.height / 540)
       let w = 960 * scale
       let h = 540 * scale
-      let a = CGPoint(
-        x: (state.calibration.ball.x + 0.5) * scale, y: (state.calibration.ball.y + 0.5) * scale)
+      let origin = state.demo ? state.calibration.ball : (state.candidate ?? state.zone.center)
+      let a = CGPoint(x: (origin.x + 0.5) * scale, y: (origin.y + 0.5) * scale)
       let b = CGPoint(
         x: (state.calibration.target.x + 0.5) * scale, y: (state.calibration.target.y + 0.5) * scale
       )
@@ -316,12 +319,17 @@ struct AlignmentView: View {
           Path { p in
             p.move(to: a)
             p.addLine(to: b)
-          }.stroke(.black.opacity(0.55), lineWidth: 5)
+          }.stroke(.black.opacity(0.55), lineWidth: 5).allowsHitTesting(false)
           Path { p in
             p.move(to: a)
             p.addLine(to: b)
           }.stroke(accent, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
-          marker(a, ball: true, scale: scale)
+            .allowsHitTesting(false)
+          if state.demo {
+            marker(a, ball: true, scale: scale)
+          } else {
+            PlacementOverlay(state: state, scale: scale, interactive: state.phase == .setup)
+          }
           marker(b, ball: false, scale: scale)
         }
         VStack {
@@ -329,6 +337,10 @@ struct AlignmentView: View {
             Text(state.demo ? "SYNTHETIC REPLAY" : state.phase == .recording ? "● REC" : "LIVE")
               .foregroundStyle(state.phase == .recording ? .orange : accent)
             Spacer()
+            if !state.demo {
+              SurfaceLabel(found: state.surface.visible)
+              Spacer()
+            }
             if let info = state.format { Text("\(info.fps) FPS") }
           }.font(.caption2.bold().monospaced()).padding(10).background(.black.opacity(0.52))
           Spacer()
@@ -345,7 +357,7 @@ struct AlignmentView: View {
         ball && (state.demo || !state.ballConfirmed) ? .white : accent, lineWidth: 2.5
       ).frame(width: 28, height: 28)
       if !ball {
-        let a = state.calibration.ball
+        let a = state.demo ? state.calibration.ball : (state.candidate ?? state.zone.center)
         let b = state.calibration.target
         Image(systemName: "arrow.right").font(.system(size: 17, weight: .heavy)).foregroundStyle(
           accent

@@ -38,7 +38,7 @@ struct Help: View {
         }
         Section("2   Calibrate") {
           Text(
-            "Set the lens and tee heights relative to a level mat. Center the white ring on the resting ball. Drag the green arrow to a ground point on the target line. The ± number shows the largest heading change from a two-pixel endpoint shift along either image axis."
+            "Set the lens and tee heights relative to a level mat. Slide the square over the ball. Mint dots estimate level ground. Avoid orange stripes. Check that the green outline surrounds the ball. Drag the green arrow to a ground point on the target line. The ± number shows the largest heading change from a two-pixel endpoint shift along either image axis."
           )
           Text(
             "Above 2°, move the arrow farther along the target line before starting a game. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -46,7 +46,7 @@ struct Help: View {
         }
         Section("3   Capture") {
           Text(
-            "Choose Lock & start. Wait for Ready, then swing. Keep the phone fixed. A tracked swing plays automatically. Replace the ball on the mark for the next shot. In course play, accept the result or take a mulligan first."
+            "Choose Lock & start. Wait for Ready, then swing. Keep the phone fixed. A tracked swing plays automatically. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."

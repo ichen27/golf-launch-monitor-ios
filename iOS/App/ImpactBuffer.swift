@@ -175,3 +175,50 @@ final class ImpactBuffer {
     guard writer.status == .completed else { throw writer.error ?? Issue("Recording interrupted.") }
   }
 }
+
+/// State confined to the capture queue. Never change the sampling point while
+/// armed, including during club occlusion and the post-impact recording window.
+struct PlacementTracker {
+  let zone: PlacementZone
+  let setup: Calibration
+  private var alignment = BallAlignment()
+  private var verifiedAt = -Double.infinity
+  private(set) var placement: Calibration?
+  private var gate = SwingTrigger()
+  init(zone: PlacementZone, setup: Calibration) {
+    self.zone = zone
+    self.setup = setup
+  }
+
+  mutating func scan(_ points: [Pixel], at time: Double) {
+    if gate.armed, let placement {
+      if BallAlignment.verified(points.filter(zone.contains), at: placement.ball) {
+        verifiedAt = time
+      }
+      return
+    }
+    guard let point = alignment.update(points, in: zone), let adjusted = setup.placed(at: point)
+    else {
+      gate = SwingTrigger()
+      placement = nil
+      return
+    }
+    if (placement?.ball.distance(point) ?? .infinity) > 3 {
+      gate = SwingTrigger()
+      placement = adjusted
+    }
+    verifiedAt = time
+  }
+
+  mutating func observe(_ image: CVPixelBuffer, at time: Double) -> SwingTrigger.Event {
+    guard let placement, let color = SwingTrigger.teeColor(image, at: placement.ball) else {
+      return .waiting
+    }
+    let event = gate.observe(color, at: time, verified: time - verifiedAt < 0.55)
+    if event == .waiting && time - verifiedAt >= 0.55 {
+      self.placement = nil
+      alignment = BallAlignment()
+    }
+    return event
+  }
+}

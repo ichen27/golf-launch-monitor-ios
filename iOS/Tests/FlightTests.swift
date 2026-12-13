@@ -1,10 +1,25 @@
 import AVFoundation
+import CoreImage
+import UIKit
 import XCTest
 import simd
 
 @testable import SwingScope
 
 final class FlightTests: XCTestCase {
+  func testPlacementIgnoresTurfTexture() async throws {
+    let setup = try Assets.replay("OrangeFoam/")
+    let input = try XCTUnwrap(
+      UIImage(contentsOfFile: Assets.file("OrangeFoam/Preview.jpg").path)?.cgImage)
+    let frame = try floorFrame(center: nil)
+    let scale = CGAffineTransform(scaleX: 960 / Double(input.width), y: 540 / Double(input.height))
+    CIContext().render(CIImage(cgImage: input).transformed(by: scale), to: frame)
+    let detector = try Detector()
+    let picks = try detector.teeCandidates(frame)
+    let match = try XCTUnwrap(PlacementZone().candidate(picks))
+    XCTAssertLessThan(match.distance(setup.ball), 3)
+  }
+
   private func floorFrame(
     center: Pixel?, rgb: [UInt8] = [245, 86, 5], radius: Int = 10, square: Bool = false
   ) throws -> CVPixelBuffer {
@@ -35,6 +50,7 @@ final class FlightTests: XCTestCase {
     let frame = try floorFrame(center: center)
     let state = Session()
     state.demo = false
+    state.calibration = try Assets.replay("OrangeFoam/")
     state.markBall(Pixel(505, 395))
     let points = try detector.teeCandidates(frame)
     state.updateBall(points)
@@ -70,9 +86,9 @@ final class FlightTests: XCTestCase {
     let detector = try Detector()
     let mark = Pixel(490, 406)
     var alignment = BallAlignment()
-    XCTAssertNil(alignment.update([mark], near: nil))
-    XCTAssertEqual(alignment.update([mark], near: nil), mark)
-    XCTAssertNil(alignment.update([Pixel(540, 406)], near: mark))
+    XCTAssertNil(alignment.update([mark], in: PlacementZone()))
+    XCTAssertEqual(alignment.update([mark], in: PlacementZone()), mark)
+    XCTAssertNil(alignment.update([Pixel(601, 406)], in: PlacementZone(mark)))
     for frame in [try floorFrame(center: nil), try floorFrame(center: mark, square: true)] {
       XCTAssertFalse(BallAlignment.verified(try detector.teeCandidates(frame), at: mark))
     }
@@ -83,6 +99,110 @@ final class FlightTests: XCTestCase {
     XCTAssertTrue(try detector.teeCandidates(yellow).contains { $0.distance(Pixel(490, 380)) < 2 })
     let different = try detector.detections(yellow, at: 0.01, readout: 0, rest: mark)
     XCTAssertFalse(different.contains { $0.probability == 0.6 })
+  }
+
+  func testSquareIncludesCornersAndKeepsAim() throws {
+    let shallow = try Assets.replay()
+    let far = Pixel(shallow.ball.x - 99, shallow.ball.y - 99)
+    XCTAssertTrue(PlacementZone(shallow.ball).contains(far))
+    XCTAssertNil(shallow.placed(at: far))
+    let c = try Assets.replay("OrangeFoam/")
+    let zone = PlacementZone(c.ball)
+    let initial = try c.solve()
+    for dx in [-99.0, 99] {
+      for dy in [-99.0, 99] {
+        let corner = Pixel(zone.center.x + dx, zone.center.y + dy)
+        XCTAssertTrue(zone.contains(corner))
+        let moved = try XCTUnwrap(c.placed(at: corner))
+        XCTAssertEqual(moved.ball, corner)
+        let pose = try moved.solve()
+        XCTAssertEqual(simd_dot(initial.forward, pose.forward), 1, accuracy: 0.00001)
+      }
+    }
+    XCTAssertFalse(zone.contains(Pixel(zone.center.x + 101, zone.center.y)))
+    XCTAssertFalse(zone.contains(Pixel(zone.center.x, zone.center.y - 101)))
+    XCTAssertEqual(PlacementZone(Pixel(-50, 800)).center, Pixel(110, 429))
+  }
+
+  func testZoneReacquiresAndFreezesPlacementThroughImpact() throws {
+    let c = try Assets.replay()
+    let zone = PlacementZone()
+    let moved = Pixel(560, 465)
+    let frame = try floorFrame(center: moved)
+    let empty = try floorFrame(center: nil)
+    var tracker = PlacementTracker(zone: zone, setup: c)
+    for index in 0...100 {
+      if index % 35 == 0 { tracker.scan([Pixel(581, 385)], at: Double(index) / 240) }
+      XCTAssertEqual(tracker.observe(frame, at: Double(index) / 240), .waiting)
+    }
+    XCTAssertNil(tracker.placement)
+    tracker.scan([moved], at: 0.45)
+    XCTAssertNil(tracker.placement)
+    tracker.scan([moved], at: 0.6)
+    XCTAssertEqual(tracker.placement?.ball, moved)
+    for i in 0...65 { _ = tracker.observe(frame, at: 0.6 + Double(i) / 240) }
+    XCTAssertEqual(tracker.observe(frame, at: 0.88), .armed)
+    tracker.scan([c.ball], at: 0.89)
+    tracker.scan([c.ball], at: 0.90)
+    for i in 1...3 { _ = tracker.observe(empty, at: 0.9 + Double(i) / 240) }
+    XCTAssertEqual(tracker.observe(empty, at: 0.92), .impact)
+    XCTAssertEqual(tracker.observe(empty, at: 1.16), .complete)
+    XCTAssertEqual(tracker.placement?.ball, moved)
+  }
+
+  func testLiveDetectionVisibilityAndFixedZone() throws {
+    let state = Session()
+    state.demo = false
+    state.calibration = try Assets.replay("OrangeFoam/")
+    state.markBall(Pixel(480, 385))
+    let point = Pixel(558, 465)
+    state.updateBall([point])
+    state.updateBall([point])
+    XCTAssertEqual(state.zone.center, Pixel(480, 385))
+    XCTAssertEqual(state.calibration.ball, point)
+    state.phase = .ready
+    state.updateTrigger(.waiting)
+    XCTAssertTrue(state.showDetection)
+    state.updateTrigger(.armed)
+    XCTAssertFalse(state.showDetection)
+    state.inspectCamera = true
+    XCTAssertTrue(state.showDetection)
+    state.updateTrigger(.waiting)
+    XCTAssertTrue(state.showDetection)
+    state.updateTrigger(.armed)
+    XCTAssertFalse(state.showDetection)
+    state.inspectCamera = true
+    state.updateTrigger(.impact)
+    XCTAssertFalse(state.showDetection)
+    state.updateTrigger(.waiting)
+    XCTAssertTrue(state.showDetection)
+    state.disarm()
+    XCTAssertFalse(state.showDetection)
+    state.demo = true
+    state.updateTrigger(.waiting)
+    XCTAssertFalse(state.showDetection)
+  }
+
+  func testSurfaceStopsAtObstacleAndHorizon() throws {
+    let frame = try floorFrame(center: nil)
+    CVPixelBufferLockBaseAddress(frame, [])
+    let pixels = try XCTUnwrap(CVPixelBufferGetBaseAddress(frame)).assumingMemoryBound(
+      to: UInt32.self)
+    for row in 0..<540 {
+      (pixels + row * CVPixelBufferGetBytesPerRow(frame) / 4 + 600).update(
+        repeating: 0xff30_2624, count: 360)
+    }
+    CVPixelBufferUnlockBaseAddress(frame, [])
+    let samples = try XCTUnwrap(SurfaceMap.Samples(frame))
+    let c = try Assets.replay()
+    let zone = PlacementZone()
+    let map = SurfaceMap(samples, zone: zone, calibration: c)
+    XCTAssertTrue(map.visible)
+    XCTAssertTrue(map.contains(zone.center))
+    XCTAssertFalse(map.contains(Pixel(650, 420)))
+    XCTAssertFalse(map.contains(Pixel(420, 50)))
+    XCTAssertFalse(map.grid(c, zone: zone).isEmpty)
+    XCTAssertFalse(SurfaceMap(samples, zone: zone, calibration: .initial).visible)
   }
 
   func testRecoverPose() throws {

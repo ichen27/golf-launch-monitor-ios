@@ -187,6 +187,8 @@ struct CourseView: View {
             if !state.demo || !samplePlayed { listen() }
           }, loading: $loading, failed: $failed, saving: $saving
         ).ignoresSafeArea()
+          .allowsHitTesting(!state.showDetection)
+          .accessibilityHidden(state.showDetection)
       } else {
         VStack(spacing: 14) {
           Text("The map could not load.")
@@ -199,6 +201,23 @@ struct CourseView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(ink).ignoresSafeArea()
       }
+      if automatic && pendingWatch != nil && !state.demo && !loading && !failed {
+        if state.showDetection {
+          LivePlacementView(state: state).ignoresSafeArea().transition(.opacity)
+        }
+        if state.readyToSwing {
+          Button {
+            state.inspectCamera.toggle()
+          } label: {
+            Image(systemName: state.inspectCamera ? "eye.slash" : "camera.viewfinder")
+              .font(.headline).frame(width: 44, height: 44).background(
+                ink.opacity(0.94), in: Circle())
+          }.foregroundStyle(.white).accessibilityLabel(
+            state.inspectCamera ? "Show game" : "Show live detection"
+          )
+          .padding(.top, 8).padding(.trailing, 60)
+        }
+      }
       if automatic && pendingWatch != nil {
         HStack(spacing: 8) {
           Circle().fill(state.readyToSwing || state.demo && !state.busy ? accent : Color.orange)
@@ -208,13 +227,18 @@ struct CourseView: View {
             Button(hint.isEmpty ? "Next example" : "No read · try again") { listen() }
               .accessibilityIdentifier("nextExample")
           } else {
-            Text(hint.isEmpty ? state.swingStatus : hint)
+            Text(
+              hint.isEmpty ? (state.locatingBall ? state.placementHint : state.swingStatus) : hint)
           }
         }.font(.subheadline.bold()).foregroundStyle(.white)
           .padding(.horizontal, 14).padding(.vertical, 9)
           .background(ink.opacity(0.94), in: Capsule())
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-          .padding(.bottom, 78)
+          .frame(
+            maxWidth: .infinity, maxHeight: .infinity,
+            alignment: state.showDetection ? .top : .bottom
+          )
+          .padding(.top, state.showDetection ? 12 : 0)
+          .padding(.bottom, state.showDetection ? 0 : 78)
       }
       Button {
         menu = true
@@ -226,6 +250,7 @@ struct CourseView: View {
         .accessibilityIdentifier("roundMenu")
         .padding(.top, 8).padding(.trailing, 8)
     }
+    .animation(.easeInOut(duration: 0.28), value: state.showDetection)
     .statusBarHidden().persistentSystemOverlays(.hidden)
     .onChange(of: menu || library) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }

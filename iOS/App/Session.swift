@@ -77,34 +77,85 @@ final class Session: ObservableObject {
   }
   @Published var hasBall = false
   @Published private(set) var ballConfirmed = false
+  @Published private(set) var zone = PlacementZone()
+  @Published private(set) var candidate: Pixel?
+  @Published private(set) var surface = SurfaceMap()
+  @Published private(set) var outsideBall: Pixel?
+  @Published private(set) var locatingBall = false
+  @Published var inspectCamera = false
   private var alignment = BallAlignment()
-  private var manualMark = false
   private var confirmedAt = -Double.infinity
 
-  func findBall() {
+  private func clearDetection() {
     alignment = BallAlignment()
+    candidate = nil
+    outsideBall = nil
     hasBall = false
-    manualMark = false
     ballConfirmed = false
     confirmedAt = -Double.infinity
   }
 
+  func findBall() {
+    zone = PlacementZone()
+    clearDetection()
+    surface = SurfaceMap()
+  }
+
   func markBall(_ p: Pixel) {
-    findBall()
-    calibration.ball = p
-    manualMark = true
+    if demo {
+      calibration.ball = p
+      hasBall = true
+      return
+    }
+    zone = PlacementZone(p)
+    clearDetection()
+    // Still allow a manually marked point for collection-only recordings.
+    calibration.ball = zone.center
     hasBall = true
   }
 
   func updateBall(_ candidates: [Pixel]) {
-    let match = alignment.update(candidates, near: hasBall ? calibration.ball : nil)
-    ballConfirmed = match != nil
-    if let match {
-      calibration.ball = match
+    let match = alignment.update(candidates, in: zone)
+    candidate = alignment.candidate
+    outsideBall =
+      candidate == nil
+      ? candidates.filter { $0.distance(zone.center) < 180 }.min {
+        $0.distance(zone.center) < $1.distance(zone.center)
+      } : nil
+    ballConfirmed = match != nil && candidateUsable
+    if let match, ballConfirmed {
+      if phase == .setup { calibration.ball = match }
       hasBall = true
       confirmedAt = ProcessInfo.processInfo.systemUptime
-    } else if !manualMark {
-      hasBall = false
+    }
+  }
+
+  var showDetection: Bool {
+    !demo && phase == .ready && (locatingBall || (inspectCamera && readyToSwing))
+  }
+  var candidateUsable: Bool {
+    guard let candidate else { return false }
+    if phase == .setup { return calibration.inRange(candidate) }
+    return calibration.placed(at: candidate) != nil
+  }
+  var placementHint: String {
+    guard candidate != nil else {
+      return outsideBall == nil ? swingStatus : "Move the ball inside the square"
+    }
+    if !candidateUsable { return "Move ball off stripes or adjust setup" }
+    return "Hold the ball still"
+  }
+  func updateTrigger(_ event: SwingTrigger.Event) {
+    readyToSwing = event == .armed
+    locatingBall = event == .waiting
+    switch event {
+    case .waiting:
+      inspectCamera = false
+      swingStatus = "Place the ball inside the square"
+    case .armed: swingStatus = "Ready · swing now"
+    case .impact, .complete:
+      inspectCamera = false
+      swingStatus = "Tracking impact"
     }
   }
 
@@ -129,6 +180,8 @@ final class Session: ObservableObject {
     camera.pauseMonitoring()
     swingStatus = ""
     readyToSwing = false
+    locatingBall = false
+    inspectCamera = false
   }
   func watchSwing(_ callback: @escaping (Shot) -> Void) {
     guard !busy, phase == .ready, let info = format, round != nil else { return }
@@ -140,24 +193,20 @@ final class Session: ObservableObject {
       capture()
       return
     }
-    swingStatus = "Return ball to mark · … for setup"
+    clearDetection()
+    updateTrigger(.waiting)
     camera.monitor(
-      calibration,
+      calibration, zone: zone,
       status: { [weak self] event in
         guard let self, self.watchID == token else { return }
-        self.readyToSwing = event == .armed
-        switch event {
-        case .waiting: self.swingStatus = "Return ball to mark · … for setup"
-        case .armed: self.swingStatus = "Ready · swing now"
-        case .impact, .complete: self.swingStatus = "Tracking impact"
-        }
+        self.updateTrigger(event)
       },
       done: { [weak self] outcome in
         guard let self, self.watchID == token else { return }
         do {
-          let frames = try outcome.get()
+          let (frames, placement) = try outcome.get()
           var shot = Shot(
-            calibration: self.calibration, capture: self.format ?? info, reference: self.reference)
+            calibration: placement, capture: self.format ?? info, reference: self.reference)
           try self.link(&shot)
           shot.error = "Recording incomplete"
           try shot.save()
@@ -238,14 +287,16 @@ final class Session: ObservableObject {
         self.format = nil
         self.movement = false
         self.camera.start(
-          preview: { [weak self] frame, up, f, marks, info in
+          preview: { [weak self] frame, up, f, marks, samples, info in
             guard let self, self.request == current, !self.demo else { return }
-            if self.phase == .setup || self.automaticResult == nil { self.preview = frame }
-            self.format = info
+            let show = self.phase == .setup || self.showDetection
+            if show || self.automaticResult == nil {
+              self.preview = frame
+              self.format = info
+            }
             if self.phase == .setup {
               self.calibration.up = up
               self.calibration.focal = f
-              if let marks { self.updateBall(marks) }
             } else if let locked = self.lockUp,
               simd_distance(up, locked) > 0.016 && self.phase != .processing
             {
@@ -256,6 +307,12 @@ final class Session: ObservableObject {
                 self.phase = .setup
                 self.findBall()
                 self.notice = "Phone tilt changed. Check both markers and lock alignment again."
+              }
+            }
+            if show, let marks {
+              self.updateBall(marks)
+              if let samples {
+                self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
               }
             }
           },
@@ -272,7 +329,7 @@ final class Session: ObservableObject {
   func lock() {
     do {
       guard hasBall, format != nil else {
-        throw Issue("Drag the ball marker onto the resting ball.")
+        throw Issue("Place the square over the resting ball.")
       }
       _ = try calibration.solve()
       movement = false
