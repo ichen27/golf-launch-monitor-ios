@@ -883,3 +883,8 @@ dialog { background: var(--raised); }
 @media (max-width: 620px) {
   #metrics > div + div { padding-left: 6px; }
 }
+
+.unity body, .unity #mapbox { background: transparent; }
+.unity #mapbox { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.unity #map { border-radius: 8px; outline: 2px solid var(--night); }
+.unity #maptext { background: var(--surface); padding: 3px; border-radius: 4px; }

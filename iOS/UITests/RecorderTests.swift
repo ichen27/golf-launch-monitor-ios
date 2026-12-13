@@ -8,6 +8,60 @@ final class RecorderTests: XCTestCase {
     add(image)
   }
 
+  // Walk through the same Metal view as it moves from Tour to the lab and live game.
+  // Opt in only with the simulator engine installed, never write test rounds to a phone.
+  func testEmbeddedDisplay() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launch()
+      let tour = app.buttons["tourRange"]
+      try XCTSkipUnless(
+        tour.waitForExistence(timeout: 10), "Build the simulator Unity player first")
+      capture("Unified home")
+      tour.tap()
+      let done = app.buttons["closeTour"]
+      XCTAssertTrue(done.waitForExistence(timeout: 45))
+      // Allow for cold Metal startup and the additive Tour scene load.
+      sleep(12)
+      capture("Tour practice")
+      done.tap()
+      let lab = app.buttons["shotLab"]
+      XCTAssertTrue(lab.waitForExistence(timeout: 8))
+      lab.tap()
+      let web = app.webViews.firstMatch
+      let play = web.buttons["Play shot"]
+      XCTAssertTrue(play.waitForExistence(timeout: 25))
+      sleep(3)
+      capture("Lab preview")
+      play.tap()
+      sleep(2)
+      capture("Lab flight")
+      XCTAssertTrue(play.waitForExistence(timeout: 20))
+      app.buttons["closeLab"].tap()
+      for mode in ["range", "closest", "course"] {
+        let button = app.buttons[mode]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        app.buttons["previewMode"].tap()
+        let hit = web.buttons["Hit shot"]
+        XCTAssertTrue(hit.waitForExistence(timeout: 25))
+        sleep(2)
+        capture(mode + " tee")
+        if mode == "range" {
+          hit.tap()
+          sleep(2)
+          capture("Range flight")
+          XCTAssertTrue(
+            web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'"))
+              .firstMatch.waitForExistence(timeout: 20))
+        }
+        app.buttons["roundMenu"].tap()
+        app.buttons["Save & exit"].tap()
+      }
+      XCTAssertTrue(tour.waitForExistence(timeout: 10))
+    #endif
+  }
+
   func testShotLab() {
     let app = XCUIApplication()
     app.launch()

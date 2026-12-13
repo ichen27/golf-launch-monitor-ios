@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "98925e95bcf7",
+    "revision": "787f9e44aa72",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "6396901879e9",
+    "revision": "9cf27da03d67",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "a204f5b955fd",
+    "revision": "3d0199c0c1ca",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "52e8df1029d4",
+    "revision": "7574676fff27",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -625,5 +625,26 @@ const pieces = [
     "kind": "Component",
     "revision": "ef32691b0443",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
+  },
+  {
+    "name": "iPhone shot display",
+    "category": "Rendering",
+    "source": "SwingScopePlayer.cs",
+    "description": "Draws a captured, simulated or saved shot in the same Unity scenery and overhead camera as the standalone courses.",
+    "use": "Build both scenes with iOS/Tools/build-golf.sh. Open iOS/SwingScope.xcodeproj and run SwingScope. Supply DisplayShot frames from course/display.js with a normalized viewport and the path in metres. This display uses the app for input and scoring.",
+    "views": [
+      "ios/unity/range-tee.jpg",
+      "ios/unity/lab-preview.jpg"
+    ],
+    "related": [
+      "CoveRange.cs",
+      "GolfScenes.cs",
+      "PebbleWorld.cs",
+      "Tour/LinksMap.cs",
+      "Editor/CoveBuild.cs"
+    ],
+    "kind": "Component",
+    "revision": "dc1f8dd35777",
+    "guid": "4e314b9f708e46e3a5bad05216442ea9"
   }
 ];

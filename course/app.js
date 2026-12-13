@@ -1,3 +1,4 @@
+import { player, present, courseProjection } from "./display.js";
 import { legend, plotFlight, plotMarks } from "./shotMap.js";
 import { mountReplay } from "./replay.js";
 import { courseCamera, playback, swingInput } from "./playback.js";
@@ -283,6 +284,7 @@ function update() {
   paintMap();
 }
 function mapTransform() {
+  if (player) return courseProjection(path[0], target);
   const start = path[0],
     h = angle(start, target),
     v = Math.cos(h),
@@ -313,27 +315,29 @@ function paintMap() {
   g.beginPath();
   g.roundRect(2, 2, 404, 696, 22);
   g.clip();
-  g.fillStyle = "#365a42";
-  g.fillRect(0, 0, 408, 700);
-  g.fillStyle = "#23607b";
-  for (let y = 0; y < 700; y += 3)
-    for (let x = 0; x < 408; x += 3)
-      if (c.height(back(x, y)) < 1.05) g.fillRect(x, y, 3, 3);
-  for (let [type, polys] of Object.entries(c.layers)) {
-    g.fillStyle = {
-      fairway: "#72a457",
-      tee: "#99c966",
-      green: "#b4df77",
-      bunker: "#f4daa7",
-    }[type];
-    for (let r of polys) {
-      g.beginPath();
-      for (let ring of r) {
-        g.moveTo(...point(ring[0]));
-        for (let p of ring) g.lineTo(...point(p));
-        g.closePath();
+  if (!player) {
+    g.fillStyle = "#365a42";
+    g.fillRect(0, 0, 408, 700);
+    g.fillStyle = "#23607b";
+    for (let y = 0; y < 700; y += 3)
+      for (let x = 0; x < 408; x += 3)
+        if (c.height(back(x, y)) < 1.05) g.fillRect(x, y, 3, 3);
+    for (let [type, polys] of Object.entries(c.layers)) {
+      g.fillStyle = {
+        fairway: "#72a457",
+        tee: "#99c966",
+        green: "#b4df77",
+        bunker: "#f4daa7",
+      }[type];
+      for (let r of polys) {
+        g.beginPath();
+        for (let ring of r) {
+          g.moveTo(...point(ring[0]));
+          for (let p of ring) g.lineTo(...point(p));
+          g.closePath();
+        }
+        g.fill("evenodd");
       }
-      g.fill("evenodd");
     }
   }
   let line = (lst, color, w) => {
@@ -367,6 +371,7 @@ function paintMap() {
   g.restore();
   if (result) {
     mapPoint = point;
+    baseMap.getContext("2d").clearRect(0, 0, 408, 700);
     baseMap.getContext("2d").drawImage(map, 0, 0);
     if (!playing) plotFlight(g, result, playback(result, result.time), point, 17);
   }
@@ -393,7 +398,7 @@ map.onclick = (e) => {
 $("world").onclick = (e) => {
   if (playing || result) return;
   let r = $("world").getBoundingClientRect();
-  let fov = innerWidth / innerHeight < 1 ? 66 : 58;
+  let fov = player ? (high ? 51 : 39) : innerWidth / innerHeight < 1 ? 66 : 58;
   setAim(
     aim +
       Math.atan(
@@ -714,10 +719,12 @@ $("view").onclick = () => {
 const embedded = navigator.userAgent.includes("SwingScopeCourse");
 document.documentElement.classList.toggle("in-app", embedded);
 $("full").hidden = embedded || !document.fullscreenEnabled;
-let evening = archived?.evening ?? true;
+let evening = archived?.evening ?? !player;
+$("light").setAttribute("aria-pressed", String(evening));
+$("light").title = evening ? "Switch to daylight" : "Switch to sunset";
 $("light").onclick = () => {
   evening = !evening;
-  scene.light(evening);
+  scene?.light(evening);
   $("light").setAttribute("aria-pressed", String(evening));
   $("light").title = evening ? "Switch to daylight" : "Switch to sunset";
 };
@@ -728,7 +735,7 @@ $("full").onclick = () =>
 addEventListener("keydown", (e) => {
   if (
     archived || bridge.saving || document.body.inert ||
-    !scene ||
+    (!scene && !player) ||
     $("load") ||
     $("modal").open ||
     playing ||
@@ -781,7 +788,10 @@ function draw(clock, savedTime) {
     follow = courseCamera(frame[0], result.hang);
     if (!archived && sample.done && playing) finish();
   }
-  scene.draw({
+  if (player) {
+    present({mode: 2, hole: number, east: pos[0], south: pos[1], aim, high, evening},
+      $("world"), map, result, sample);
+  } else scene.draw({
     pos,
     aim,
     target,
@@ -791,10 +801,11 @@ function draw(clock, savedTime) {
     clock: clock / 1000,
   });
   if (result && playing) {
+    g.clearRect(0, 0, 408, 700);
     g.drawImage(baseMap, 0, 0);
     plotFlight(g, result, sample, mapPoint, 17);
     label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), archived ? 30 : h - 55);
-  } else if (!result) {
+  } else if (!result && !player) {
     const [x, y, ok] = scene.project(target, c.height(target) + 2.65);
     if (ok && x > 42 && x < w - 42 && y > 76 && y < h) {
       o.strokeStyle = "#ffffffce";
@@ -827,8 +838,9 @@ async function start() {
     JSON.parse(new TextDecoder().decode(json)),
     new Uint16Array(dem),
   );
-  scene = createScene($("world"), c);
-  scene.light(evening);
+  if (player) document.documentElement.classList.add("unity");
+  else scene = createScene($("world"), c);
+  scene?.light(evening);
   $("club").innerHTML = bag
     .map(([name], i) => '<option value="' + i + '">' + name + "</option>")
     .join("");

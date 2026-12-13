@@ -79,7 +79,18 @@ namespace SwingScope
         public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/SwingScope Golf.app");
 
         [MenuItem("SwingScope/Export golf to Xcode")]
-        public static void Export() => Build(BuildTarget.iOS, "Builds/iOS");
+        public static void Export()
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
+            Build(BuildTarget.iOS, "Builds/iOS");
+        }
+
+        public static void Simulator()
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+            Build(BuildTarget.iOS, "Builds/Simulator");
+        }
 
         [MenuItem("SwingScope/Build Tour Range sample for Mac")]
         public static void Tour() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/Tour Range.app", true);
@@ -97,8 +108,18 @@ namespace SwingScope
             string id = PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone);
             string product = PlayerSettings.productName;
             int height = PlayerSettings.defaultScreenHeight;
+            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
+            int samples = pipeline.msaaSampleCount;
             try
             {
+                // UIKit supplies a single-sample drawable. The embedded viewport can
+                // be smaller than the screen, so a four-sample load pass is invalid.
+                if (target == BuildTarget.iOS)
+                {
+                    pipeline.msaaSampleCount = 1;
+                    EditorUtility.SetDirty(pipeline);
+                    AssetDatabase.SaveAssets();
+                }
                 if (tour)
                 {
                     PlayerSettings.productName = "Tour Range";
@@ -122,6 +143,12 @@ namespace SwingScope
             }
             finally
             {
+                if (pipeline.msaaSampleCount != samples)
+                {
+                    pipeline.msaaSampleCount = samples;
+                    EditorUtility.SetDirty(pipeline);
+                    AssetDatabase.SaveAssets();
+                }
                 if (tour)
                 {
                     PlayerSettings.productName = product;

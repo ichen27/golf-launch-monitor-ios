@@ -592,3 +592,8 @@ body:not(.flying) #marks { z-index:2; }
 @media (orientation: portrait) {
   #result { flex-wrap: wrap; justify-content: center; width: 94%; white-space: normal; }
 }
+
+/* The native Metal surface fills these two openings behind the touch layer. */
+html.unity, .unity body, .unity aside { background: transparent; }
+.unity #chartImage, .unity #pin { visibility: hidden !important; }
+.unity aside { box-shadow: inset 0 0 0 1px var(--night); }

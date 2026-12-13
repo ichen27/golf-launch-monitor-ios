@@ -19,7 +19,8 @@ struct GameHost: View {
 struct PlayHome: View {
   @ObservedObject var state: Session
   @State private var history = false
-  @State private var lab = false
+  @State private var tour = false
+  @State private var lab = CommandLine.arguments.contains("-openShotLab")
   @State private var courses = false
   @State private var resume: RoundRecord?
   @State private var detail: RoundRecord?
@@ -29,6 +30,13 @@ struct PlayHome: View {
         Image(systemName: "scope").font(.title.weight(.medium)).foregroundStyle(accent)
         Text("SwingScope").font(.system(size: 25, weight: .bold)).tracking(-1)
         Spacer()
+        if GolfRuntime.available() {
+          Button {
+            tour = true
+          } label: {
+            Label("Tour Range", systemImage: "mountain.2")
+          }.accessibilityIdentifier("tourRange")
+        }
         Button {
           lab = true
         } label: {
@@ -88,6 +96,7 @@ struct PlayHome: View {
       .confirmationDialog("Choose a course", isPresented: $courses) {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
+      .fullScreenCover(isPresented: $tour) { TourPractice() }
       .fullScreenCover(isPresented: $lab) { ShotLab() }
       .sheet(isPresented: $history, onDismiss: openSelection) {
         SessionHistory(state: state, resume: $resume)

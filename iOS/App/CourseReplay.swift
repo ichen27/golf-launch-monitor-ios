@@ -117,7 +117,7 @@ private struct IsolatedPage: UIViewRepresentable {
     ) { parent.failed = true }
   }
   func makeCoordinator() -> Coordinator { Coordinator(self) }
-  func makeUIView(context: Context) -> WKWebView {
+  func makeUIView(context: Context) -> GolfSurface {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     let controller = config.userContentController
@@ -129,13 +129,15 @@ private struct IsolatedPage: UIViewRepresentable {
     page.scrollView.isScrollEnabled = false
     page.scrollView.contentInsetAdjustmentBehavior = .never
     page.navigationDelegate = context.coordinator
+    let surface = GolfSurface(page: page, file: file)
     page.loadFileURL(file, allowingReadAccessTo: file)
-    return page
+    return surface
   }
-  func updateUIView(_ page: WKWebView, context: Context) {}
-  static func dismantleUIView(_ page: WKWebView, coordinator: Coordinator) {
+  func updateUIView(_ page: GolfSurface, context: Context) {}
+  static func dismantleUIView(_ surface: GolfSurface, coordinator: Coordinator) {
+    surface.stop()
+    guard let page = surface.page else { return }
     page.configuration.userContentController.removeScriptMessageHandler(forName: "replayReady")
-    page.stopLoading()
   }
 }
 

@@ -21,8 +21,11 @@ namespace SwingScope
             tour = scene.GetRootGameObjects().Select(go => go.GetComponent<TourRange>()).First(t => t != null);
             SceneManager.SetActiveScene(scene);
             world.gameObject.SetActive(false);
-            tour.ReturnToGame = () => StartCoroutine(LeaveTour());
+            if (display == null)
+                tour.ReturnToGame = () => StartCoroutine(LeaveTour());
             tour.Initialize();
+            if (display != null && display.mode != 3)
+                yield return ResumeSession();
         }
 
         IEnumerator LeaveTour()
