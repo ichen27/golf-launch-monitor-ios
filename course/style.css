@@ -109,9 +109,10 @@ header > * {
   padding: 11px 19px 11px 11px;
   text-align: left;
 }
-.heading:hover {
-  background: #1d3b3e;
-}
+.heading:hover { background: var(--raised); }
+/* Keep hole and wind readings legible while a result locks their controls. */
+.heading:disabled, #breeze:disabled { opacity: 1; }
+.heading:disabled small { visibility: hidden; }
 .heading b {
   font-size: 19px;
   letter-spacing: -0.3px;
