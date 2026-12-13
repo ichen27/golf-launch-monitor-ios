@@ -4,9 +4,9 @@ Download [range.html](../examples/range/range.html) and open it in a current Web
 
 ![Range preview](../examples/range/driving-range.png)
 
-Choose a club, change power or aim, then tap **Hit shot**. The thin white lines mark 25-yard intervals out to 325 yards. Read them against the numbers on the right of the map. The yellow centerline stays fixed when you adjust aim.
+Choose a club, change power or aim, then tap **Hit shot**. The overhead map marks every 25 yards up to 325. From the tee, short guides mark every 50 yards. The first four guides have smaller numbers that line up from the tee camera. The yellow centerline stays fixed when you adjust aim.
 
-The range has a level landing area bordered by rolling banks, sand bunkers and five red flags. These flags are visual landmarks. They do not change your aim or score. Preset shots end at first impact and use the same level-ground carry model throughout. There are no tree collisions or sand bounces.
+A shallow dip separates the raised tee from the landing area. The fairway winds between a pond on the right and a cart path on the left. The pond, sand bunkers and five red flags are visual landmarks. They do not change your aim or score. Preset shots end at first impact and use the same level-ground carry model throughout. There are no tree collisions or sand bounces.
 
 Try a stock 7 iron at 100% and aim one degree left. Expect 159.9 yards of carry and 2.8 yards left. Carry is the straight-line distance from the tee to the first bounce. Yardage lines measure downrange position, so the two distances diverge on angled shots. The map shows the most recent 100 first landings. The counter and average include the whole current practice run.
 

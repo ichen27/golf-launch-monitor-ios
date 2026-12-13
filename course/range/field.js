@@ -1,5 +1,5 @@
 import { Resvg } from "@resvg/resvg-js";
-import { bunkers, yardageRows } from "./terrain.js";
+import { bunkers, teeLabelOffset, yardageRows } from "./terrain.js";
 
 // Coordinates match the flight map. Yard 0 is row 340, yard 325 is row 15.
 // Outlined numerals keep the same yard markings on machines without fonts.
@@ -20,11 +20,19 @@ function number(yards, x, row, sx, sy) {
 
 export function stripes(overhead, { woods, spots }) {
   const fairway =
-    "M91 351 Q73 348 81 321 C89 302 58 305 65 281 S104 258 77 231 C50 204 31 199 46 166 S74 139 54 113 S13 70 32 37 Q42 8 89 10 C139 13 176 4 172 43 S140 87 161 112 C183 149 132 164 140 202 S172 243 137 263 C118 274 114 288 121 305 S128 351 108 351Z";
+    "M91 351 Q74 346 84 321 C91 300 50 306 62 273 S99 240 62 224 C20 206 37 175 58 156 S78 127 44 107 C22 93 7 61 31 38 Q47 25 46 10 C90 -6 145 14 152 34 S118 76 154 92 C194 112 153 149 135 164 S129 187 151 218 C172 246 132 256 120 272 S104 301 118 317 Q135 349 106 351Z";
+  const pond =
+    "M116 291 C113 279 126 280 125 267 S137 257 141 265 C148 276 162 265 159 285 S146 306 137 299 C127 292 119 300 116 291Z";
+  const path =
+    "M7 361 C71 312 14 301 28 272 S6 238 19 190 S39 143 18 110 S-1 31 31 -7";
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2160" viewBox="0 0 200 360">
   <defs>
-    <pattern id="cut" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
-      <rect width="16" height="16" fill="#77aa52"/><rect width="8" height="16" fill="#81b25a"/>
+    <linearGradient id="water" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#276966"/><stop offset=".55" stop-color="#519b97"/><stop offset="1" stop-color="#87c5ac"/></linearGradient>
+    <clipPath id="shore"><path d="${pond}"/></clipPath>
+    <linearGradient id="tee" x2=".25" y2="1"><stop stop-color="#9ac165"/><stop offset="1" stop-color="#78a946"/></linearGradient>
+    <linearGradient id="rule"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".24" stop-color="#fff" stop-opacity=".72"/><stop offset=".87" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <pattern id="cut" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+      <rect width="16" height="16" fill="#71a64d"/><rect width="8" height="16" fill="#7aad54"/>
     </pattern>
     <linearGradient id="green" x2=".36" y2="1"><stop stop-color="#b9d673"/><stop offset="1" stop-color="#8abb55"/></linearGradient>
     <linearGradient id="sand" x2="0" y2="1"><stop stop-color="#c9ab76"/><stop offset=".35" stop-color="#f6dfae"/><stop offset="1" stop-color="#fff2c8"/></linearGradient>
@@ -33,12 +41,27 @@ export function stripes(overhead, { woods, spots }) {
   </defs>
   <rect width="200" height="360" fill="#365f39"/>
   <path d="${fairway}" fill="#477c42" stroke="#437442" stroke-width="51"/>
-  <path d="M8 361C63 327 20 300 36 267 S9 195 22 162 S42 131 15 95 S6 21 36 -4" fill="none" stroke="#b8ad7b" stroke-width="2.2"/>
+  <path d="${path}" fill="none" stroke="#365936" stroke-width="3.6"/>
+  <path d="${path}" fill="none" stroke="#bcaf80" stroke-width="2.5"/>
   <path d="${fairway}" fill="url(#cut)" stroke="#5d9146" stroke-width="10"/>
   <path d="${fairway}" fill="url(#cut)"/>`;
   const group = (x, z, a) =>
     `<g transform="translate(${100 + x} ${340 - z}) rotate(${a})">`;
-  let details = "";
+  let details = `<path d="${pond}" fill="#519570" stroke="#598940" stroke-width="3"/>
+    <path d="${pond}" fill="url(#water)" stroke="#c7c579" stroke-width=".6"/>
+    <g clip-path="url(#shore)">`;
+  for (let i = 1; i <= 180; i++) {
+    const x = 114 + ((i * 17.31) % 48),
+      y = 256 + ((i * 31.3) % 48);
+    details += `<path d="M${x} ${y}h${0.5 + (i % 6)}" stroke="#fff7cc" stroke-width=".13" opacity="${0.11 + (i % 7) * 0.07}"/>`;
+  }
+  // Reflected late sunlight along the far bank.
+  for (let i = 0; i < 46; i++) {
+    const x = 126 + Math.sin(i * 13.9) * (i % 6) * 1.8;
+    details += `<path d="M${x} ${265 + i * 0.57}h${0.3 + (i % 3)}" stroke="#fff1ae" stroke-width=".22" opacity=".68"/>`;
+  }
+  details += "</g>";
+
   for (const { x, z, w, d, angle } of spots) {
     details +=
       group(x, z, angle) +
@@ -65,28 +88,35 @@ export function stripes(overhead, { woods, spots }) {
   }
   if (overhead) details += cover;
   svg +=
-    '<path d="M89 337Q89 333 94 333H106Q111 333 111 337V345Q111 348 106 348H94Q89 348 89 345Z" fill="#8bbb5c" stroke="#6fa44b" stroke-width=".38"/>';
+    '<path d="M89 337Q89 333 94 333H106Q111 333 111 337V345Q111 348 106 348H94Q89 348 89 345Z" fill="url(#tee)" stroke="#6fa44b" stroke-width=".21"/>';
   let labels = "";
   for (const { yards, row, major } of yardageRows()) {
-    const width = overhead ? (major ? 0.55 : 0.32) : major ? 0.22 : 0.155;
-    const span = overhead
-      ? Math.min(53, 12 + yards * 0.14)
-      : Math.min(48, 9 + yards * 0.14);
-    const line = (from, to) =>
-      `<path d="M${from} ${row} H${to}" fill="none" stroke="#ffffed" stroke-width="${width}" opacity="${major ? 0.89 : 0.64}"/>`;
+    // Map ticks, guide and digit center use the same downrange coordinate.
     if (overhead) {
-      svg += line(100 - span, 177);
+      const start = 100 - Math.min(47, 8 + yards * 0.14);
+      const w = major ? 0.4 : 0.26;
+      svg += `<path d="M${start} ${row}H178" fill="none" stroke="#fffbe0" opacity="${major ? 0.8 : 0.52}" stroke-width="${w}"/>`;
       labels +=
-        `<rect x="177" y="${row - 5.4}" width="20" height="10.8" rx="3" fill="#0d3029" opacity="${major ? 0.94 : 0.75}"/>` +
-        number(yards, 187, row, 0.61, 0.64);
-    } else if (major && yards <= 200) {
-      svg +=
-        line(100 - span, 107) +
-        (yards === 50 ? "" : line(113, 100 + span)) +
-        number(yards, 110, row, 0.19, Math.min(0.8, (yards + 26) * 0.005));
-    } else svg += line(100 - span, 100 + span);
+        `<rect x="178" y="${row - 4.8}" width="19" height="9.6" rx="4.8" fill="#0a312b" opacity=".82"/>` +
+        number(yards, 187.5, row, 0.52, 0.56);
+    } else if (major) {
+      // Small gaps for the near yardages keep white paint off the numerals.
+      const half = Math.min(33, 4 + yards * 0.13);
+      const span = (x, to) =>
+        `<rect x="${x}" y="${row - 0.075}" width="${to - x}" height=".15" fill="url(#rule)"/>`;
+      if (yards <= 200) {
+        const x = 100 + teeLabelOffset(yards);
+        svg +=
+          span(100 - half, x - 2.6) +
+          number(yards, x, row, 0.15, Math.min(0.65, (yards + 26) * 0.004));
+        if (100 + half > x + 4) svg += span(x + 2.6, 100 + half);
+      } else svg += span(100 - half, 100 + half);
+    }
   }
   svg += details + labels;
-  svg += `<path d="M100 340V15" stroke="#ffe576" stroke-width="${overhead ? 0.75 : 0.145}" opacity=".92"/></svg>`;
+  const center = overhead
+    ? 'stroke-width=".5" opacity=".86"'
+    : 'stroke-width=".09" opacity=".76" stroke-dasharray="3.5 1.3"';
+  svg += `<path d="M100 ${overhead ? 340 : 335}V15" stroke="#ffeb86" ${center}/></svg>`;
   return new Resvg(svg).render().asPng();
 }

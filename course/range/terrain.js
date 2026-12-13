@@ -1,36 +1,39 @@
-// Yards from the tee. The measured lane stays at datum through the entire
-// +/-8 degree shot fan, including a margin for the two-yard mesh cells.
+// Yards from the tee. A shallow hollow sits between the raised tee and
+// the shortest preset landing. The landing fan stays at zero elevation.
 const greens = [
   [-20, 48, 9, 6, -18],
-  [32, 94, 12, 8, 24],
-  [-42, 164, 14, 9, -34],
-  [48, 216, 12, 9, 8],
-  [-56, 276, 15, 10, 27],
+  [28, 98, 10, 7, 21],
+  [-46, 144, 12, 8, -34],
+  [50, 220, 14, 9, 8],
+  [-56, 302, 12, 10, 27],
 ];
 export const bunkers = [
-  [14, 30, 7, 3, -24],
+  [13, 33, 5.4, 2.4, 36],
   [-14, 40, 5, 2.6, 14],
   [-32, 55, 5, 9, -30],
-  [26, 81, 9, 4, 29],
-  [46, 97, 5, 7, 34],
+  [21, 90, 6.5, 3.3, 32],
+  [43, 105, 6, 9, 34],
   [-37, 118, 10, 5, 56],
-  [-31, 152, 7, 4, -20],
+  [-33, 141, 6, 4, -18],
   [48, 181, 11, 5, -43],
   [42, 206, 8, 3, 10],
-  [-58, 259, 11, 5, 37],
+  [-55, 290, 10, 4, 12],
   [62, 292, 8, 13, -25],
 ];
 const hills = [
-  [26, 36, 13, 18, 2.65],
-  [-38, 60, 15, 26, 5.3],
+  [27, 20, 10, 11, 2.7],
+  [-16, 20, 7, 14, 2.25],
+  [-29, 76, 12, 18, 4.7],
+  [45, 95, 17, 13, 3.8],
+  [-45, 50, 18, 28, 5.7],
   [58, 92, 19, 25, 6.7],
   [-48, 122, 20, 23, 4.9],
-  [42, 150, 19, 27, 3.6],
+  [40, 161, 17, 33, 7.2],
   [-79, 175, 25, 46, 9],
-  [76, 221, 23, 29, 8.4],
+  [76, 221, 26, 38, 10.5],
   [-65, 272, 28, 41, 5],
   [76, 321, 22, 30, 5],
-  [-41, 338, 41, 14, 4],
+  [-41, 338, 48, 21, 9],
 ];
 
 function height(x, z) {
@@ -38,7 +41,10 @@ function height(x, z) {
     0,
     Math.min(1, (Math.abs(x) - 4 - 0.142 * Math.max(0, z)) / 15),
   );
-  if (!t) return 0;
+  // Blend back to the reference plane before the 33.6-yard lob wedge.
+  const dip =
+    z > 6 && z < 32 ? -1.8 * Math.sin((Math.PI * (z - 6)) / 26) ** 2 : 0;
+  if (!t) return dip;
   let y = 0;
   for (const [u, v, w, d, h] of hills)
     y += h * Math.exp(-(((x - u) / w) ** 2 + ((z - v) / d) ** 2));
@@ -49,7 +55,13 @@ function height(x, z) {
   }
   for (const [u, v, w, d] of bunkers)
     y -= 0.8 * Math.exp(-(((x - u) / w) ** 2 + ((z - v) / d) ** 2));
-  return Math.max(0, y) * t * t * (3 - 2 * t);
+  // Keep the water and immediate shoreline at a single elevation.
+  const shore = Math.max(
+    0,
+    Math.min(1, Math.hypot((x - 39) / 26, (z - 60) / 30) - 1),
+  );
+  const fade = t * t * (3 - 2 * t);
+  return dip * (1 - fade) + Math.max(0, y) * fade * shore;
 }
 
 export function landscape() {
@@ -71,13 +83,13 @@ export function landscape() {
   }
   const woods = [];
   for (const [cx, cz, rx, rz, count] of [
-    [-34, 22, 11, 15, 9],
-    [42, 49, 12, 21, 10],
-    [-60, 79, 15, 35, 18],
+    [-32, 32, 10, 12, 7],
+    [64, 52, 8, 22, 8],
+    [-58, 83, 15, 33, 14],
     [72, 110, 16, 49, 18],
     [-78, 164, 16, 35, 12],
-    [66, 166, 9, 21, 6],
-    [-68, 231, 20, 24, 10],
+    [57, 156, 12, 18, 5],
+    [-70, 215, 18, 42, 10],
     [82, 252, 12, 38, 16],
     [-84, 305, 13, 27, 10],
     [-54, 334, 26, 5, 8],
@@ -93,6 +105,14 @@ export function landscape() {
     }
   }
   return { heights, spots, woods };
+}
+
+// Both renderers look from (0, 12, -29) to (0, 0, 27). Horizontal
+// screen position is proportional to lateral offset divided by view depth.
+export const teeCamera = { height: 12, back: 29, look: 27 };
+export function teeLabelOffset(yards) {
+  const { height, back, look } = teeCamera;
+  return 0.078 * (yards + back + height ** 2 / (look + back));
 }
 
 export function yardageRows() {
