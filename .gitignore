@@ -6,3 +6,7 @@ private/
 *.npz
 *.joblib
 .DS_Store
+
+# Private training outputs
+*.pt
+*.pth

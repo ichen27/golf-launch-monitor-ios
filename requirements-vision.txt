@@ -1,0 +1,5 @@
+-r requirements.txt
+moderngl==5.13.0
+opencv-python-headless==5.1.0.95
+torch==2.15.0
+pillow==13.0.0

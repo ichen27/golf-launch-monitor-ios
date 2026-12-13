@@ -1,0 +1,58 @@
+"""Measure an unlabeled 240 fps RGB burst and a camera calibration file."""
+
+import argparse
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from vision.detect import detect, load
+from vision.scene import Camera
+from vision.track import corrected, measure
+
+
+def infer(folder, weights, calibration):
+    camera = json.loads((folder / "camera.json").read_text())
+    if set(camera) != {"eye", "aim", "width", "height", "focal"}:
+        raise ValueError("Provide only the five camera settings")
+    cam = Camera(
+        **{
+            k: np.asarray(v, float) if k in ("eye", "aim") else v
+            for k, v in camera.items()
+        }
+    )
+    if (
+        (cam.width, cam.height) != (960, 540)
+        or cam.focal <= 0
+        or not np.isfinite(cam.matrix).all()
+    ):
+        raise ValueError("Expected a calibrated 960 by 540 camera")
+    files = sorted(folder.glob("*.png"))
+    if not 10 <= len(files) <= 240:
+        raise ValueError("Provide a 10 to 240 frame burst")
+    frames = []
+    for path in files:
+        image = cv2.imread(str(path))
+        if image is None or image.shape != (540, 960, 3):
+            raise ValueError(f"Cannot read 960 by 540 RGB frame {path.name}")
+        frames.append(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    track, base = measure(cam, detect(load(weights), frames))
+    with np.load(calibration, allow_pickle=False) as model:
+        est = corrected(track, base, model)
+    names = ("speed_mph", "elevation_deg", "direction_deg", "impact_frame")
+    return {
+        "launch": dict(zip(names, est)) if est else None,
+        "track_frame_x_y_diameter": track,
+    }
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("burst", type=Path)
+    p.add_argument("weights", type=Path)
+    p.add_argument("correction", type=Path)
+    a = p.parse_args()
+    print(
+        json.dumps(infer(a.burst, a.weights, a.correction), allow_nan=False, indent=2)
+    )
