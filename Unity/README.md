@@ -4,6 +4,8 @@ Play Pebble Beach, Closest to Pin, Range and Tour Range in a single offline Unit
 
 ![Tour Range, Pebble Beach, Closest to Pin and Range](../examples/range/unity/modes.jpg)
 
+For the camera, saved sessions and Shot Lab, [build the SwingScope iPhone app](../iOS/README.md#unity-graphics-in-swingscope). The downloads below are standalone games.
+
 ## Downloads
 
 [Version 0.6.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.6.0) includes the following files.

@@ -4,6 +4,8 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 [Research and third-party sources](#research-and-third-party-sources)
 
+**[Build SwingScope with Unity on iPhone](iOS/README.md#unity-graphics-in-swingscope)** to use the Tour Range scenery in camera sessions, Shot Lab and saved course replays. The same app also includes a separate Tour Range practice screen.
+
 Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The virtual camera follows the ball in flight and through bounce and roll. Watch the earlier fixed-camera [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
 
 Open **[Shot Lab](docs/RANGE.md#shot-lab)** on the home screen to explore a simulated swing without the camera. Drag the contact point toward the heel or toe and change clubhead speed, face angle, club path, dynamic loft or attack angle. Play the resulting shot in 3D. Test flights stay out of your sessions.

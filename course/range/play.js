@@ -1,3 +1,4 @@
+import { player, present } from "../display.js";
 import { mountLab } from "./lab.js";
 import { createTracer } from "../tracer.js";
 import { legend, plotFlight, plotMarks, practicePoint } from "../shotMap.js";
@@ -26,160 +27,176 @@ let range = true,
   aim = 0,
   history = [],
   flying = false;
-const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(56, 1, 0.06, 5500);
-const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-scene.fog = new T.FogExp2(0xffd7ad, 0.00225);
-const dome = sky(scene);
-// Look down the negative Z axis towards the sea and late sun.
-dome.material.fragmentShader = dome.material.fragmentShader.replace(
-  "normalize(wp-cameraPosition)",
-  "normalize((wp-cameraPosition)*vec3(-1.,1.,-1.))",
-);
-function object(geometry, material, x, y, z) {
-  const mesh = new T.Mesh(geometry, material);
-  mesh.position.copy(point(x, y, z));
-  scene.add(mesh);
-  return mesh;
-}
-const flat = (color) => new T.MeshBasicMaterial({ color });
-const plane = (w, h, m, y, z) => {
-  const o = object(new T.PlaneGeometry(w, h), m, 0, y, z);
-  o.rotation.x = -Math.PI / 2;
-  return o;
-};
-await Promise.all([
-  $("lanes").decode(),
-  $("striped").decode(),
-  $("field").decode(),
-]);
 const targetImage = $("chartImage").src;
-const tex = new T.Texture($("field"));
-tex.colorSpace = T.SRGBColorSpace;
-tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-tex.needsUpdate = true;
-const turf = new T.MeshBasicMaterial({ map: tex });
-turf.onBeforeCompile = (shader) => {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <map_fragment>",
-    `
-    #include <map_fragment>
-    vec2 grid=floor(vMapUv*vec2(12400.,22320.));
-    vec3 p=fract(vec3(grid.xyx)*.1031);
-    p+=dot(p,p.yzx+33.33);
-    float n=fract((p.x+p.y)*p.z)-.5;
-    diffuseColor.rgb*=1.+n*.25*smoothstep(.0,.055,gl_FragCoord.w);
-  `,
-  );
-};
-const field = plane(200, 360, turf, 0, 160);
-const level = field.geometry;
-const banks = new T.PlaneGeometry(200, 360, 100, 180);
-heights.forEach((height, i) => banks.attributes.position.setZ(i, height));
-banks.computeVertexNormals();
-// Keep the original turf colors on the level lane. Light the banks from the sunset.
-const shade = [];
-for (let i = 0; i < heights.length; i++) {
-  const normal = banks.attributes.normal;
-  const light = 1 + 0.85 * normal.getX(i) + 1.1 * normal.getY(i);
-  const tone = T.MathUtils.clamp(light, 0.42, 1.34);
-  shade.push(tone, tone, tone);
-}
-banks.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
-
-const surround = plane(3000, 3000, flat("#488c91"), -0.11, 120);
-const targets = new T.Group(),
-  edge = new T.Group();
-scene.add(targets, edge);
-const foliage = [0, 1, 2, 3].map(
-  (i) =>
-    new T.SpriteMaterial({
-      map: treeImage(i + 16),
-      alphaTest: 0.45,
-      transparent: false,
-    }),
-);
-trees.forEach(({ x, z, h, w }, i) => {
-  const tree = new T.Sprite(foliage[i % 4]);
-  tree.position.copy(point(x, h * 0.47, z));
-  tree.scale.set(w * 3, h, 1);
-  targets.add(tree);
-});
-woods.forEach(({ x, y, z, h, w }, i) => {
-  const tree = new T.Sprite(foliage[i % 4]);
-  tree.position.copy(point(x, y + h * 0.47, z));
-  tree.scale.set(w * 3, h, 1);
-  edge.add(tree);
-});
-const pennant = new T.BufferGeometry();
-pennant.setAttribute(
-  "position",
-  new T.Float32BufferAttribute([0, 0, 0, 1.85, -0.57, 0, 0, -1.14, 0], 3),
-);
-const red = flat("#ff512e");
-red.side = T.DoubleSide;
-for (const { x, y, z } of spots) {
-  edge.add(
-    object(
-      new T.CylinderGeometry(0.06, 0.075, 4.4, 6),
-      flat("#fffeed"),
-      x,
-      y + 1.6,
-      z,
-    ),
-    object(pennant, red, x, y + 3.8, z),
-  );
-}
-for (const p of pins) {
-  const pole = object(
-    new T.CylinderGeometry(0.084, 0.095, 4, 8),
-    flat("#fffce9"),
-    p.x,
-    2,
-    p.z,
-  );
-  const flag = object(
-    new T.BoxGeometry(2.25, 1.28, 0.09),
-    flat(p.color),
-    p.x + 1.1,
-    3.4,
-    p.z,
-  );
-  flag.rotation.y = 0.17;
-  targets.add(pole, flag);
-}
-for (const x of [-3.4, 3.4]) {
-  object(new T.BoxGeometry(0.51, 0.24, 0.34), flat("#153432"), x, 0.12, 0);
-  object(new T.BoxGeometry(0.52, 0.045, 0.35), flat("#c2fa76"), x, 0.2, 0);
-}
-scene.add(new T.HemisphereLight(0xfff9e8, 0x798253, 1.65));
-const sun = new T.DirectionalLight(0xffeed8, 2.1);
-sun.position.set(90, 75, -105);
-scene.add(sun);
-const ball = object(
-  new T.SphereGeometry(0.133, 28, 20),
-  new T.MeshStandardMaterial(),
-  0,
-  0.135,
-  0,
-);
-const shadow = object(
-  new T.CircleGeometry(0.16, 24),
-  flat("#345423"),
-  -0.06,
-  0.009,
-  -0.05,
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.material.transparent = true;
-const line = new T.Line(
-  new T.BufferGeometry(),
-  new T.LineBasicMaterial({ color: "#fffeca" }),
-);
-scene.add(line);
 const toWorld = ([, forward, right, y]) => point(right / yard, y / yard, forward / yard);
-const tracer = createTracer(scene, ball, camera, toWorld);
+async function webScene() {
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(56, 1, 0.06, 5500);
+  const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  scene.fog = new T.FogExp2(0xffd7ad, 0.00225);
+  const dome = sky(scene);
+  // Look down the negative Z axis towards the sea and late sun.
+  dome.material.fragmentShader = dome.material.fragmentShader.replace(
+    "normalize(wp-cameraPosition)",
+    "normalize((wp-cameraPosition)*vec3(-1.,1.,-1.))",
+  );
+  function object(geometry, material, x, y, z) {
+    const mesh = new T.Mesh(geometry, material);
+    mesh.position.copy(point(x, y, z));
+    scene.add(mesh);
+    return mesh;
+  }
+  const flat = (color) => new T.MeshBasicMaterial({ color });
+  const plane = (w, h, m, y, z) => {
+    const o = object(new T.PlaneGeometry(w, h), m, 0, y, z);
+    o.rotation.x = -Math.PI / 2;
+    return o;
+  };
+  await Promise.all([
+    $("lanes").decode(),
+    $("striped").decode(),
+    $("field").decode(),
+  ]);
+
+  const tex = new T.Texture($("field"));
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  const turf = new T.MeshBasicMaterial({ map: tex });
+  turf.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+      #include <map_fragment>
+      vec2 grid=floor(vMapUv*vec2(12400.,22320.));
+      vec3 p=fract(vec3(grid.xyx)*.1031);
+      p+=dot(p,p.yzx+33.33);
+      float n=fract((p.x+p.y)*p.z)-.5;
+      diffuseColor.rgb*=1.+n*.25*smoothstep(.0,.055,gl_FragCoord.w);
+    `,
+    );
+  };
+  const field = plane(200, 360, turf, 0, 160);
+  const level = field.geometry;
+  const banks = new T.PlaneGeometry(200, 360, 100, 180);
+  heights.forEach((height, i) => banks.attributes.position.setZ(i, height));
+  banks.computeVertexNormals();
+  // Keep the original turf colors on the level lane. Light the banks from the sunset.
+  const shade = [];
+  for (let i = 0; i < heights.length; i++) {
+    const normal = banks.attributes.normal;
+    const light = 1 + 0.85 * normal.getX(i) + 1.1 * normal.getY(i);
+    const tone = T.MathUtils.clamp(light, 0.42, 1.34);
+    shade.push(tone, tone, tone);
+  }
+  banks.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
+
+  const surround = plane(3000, 3000, flat("#488c91"), -0.11, 120);
+  const targets = new T.Group(),
+    edge = new T.Group();
+  scene.add(targets, edge);
+  const foliage = [0, 1, 2, 3].map(
+    (i) =>
+      new T.SpriteMaterial({
+        map: treeImage(i + 16),
+        alphaTest: 0.45,
+        transparent: false,
+      }),
+  );
+  trees.forEach(({ x, z, h, w }, i) => {
+    const tree = new T.Sprite(foliage[i % 4]);
+    tree.position.copy(point(x, h * 0.47, z));
+    tree.scale.set(w * 3, h, 1);
+    targets.add(tree);
+  });
+  woods.forEach(({ x, y, z, h, w }, i) => {
+    const tree = new T.Sprite(foliage[i % 4]);
+    tree.position.copy(point(x, y + h * 0.47, z));
+    tree.scale.set(w * 3, h, 1);
+    edge.add(tree);
+  });
+  const pennant = new T.BufferGeometry();
+  pennant.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([0, 0, 0, 1.85, -0.57, 0, 0, -1.14, 0], 3),
+  );
+  const red = flat("#ff512e");
+  red.side = T.DoubleSide;
+  for (const { x, y, z } of spots) {
+    edge.add(
+      object(
+        new T.CylinderGeometry(0.06, 0.075, 4.4, 6),
+        flat("#fffeed"),
+        x,
+        y + 1.6,
+        z,
+      ),
+      object(pennant, red, x, y + 3.8, z),
+    );
+  }
+  for (const p of pins) {
+    const pole = object(
+      new T.CylinderGeometry(0.084, 0.095, 4, 8),
+      flat("#fffce9"),
+      p.x,
+      2,
+      p.z,
+    );
+    const flag = object(
+      new T.BoxGeometry(2.25, 1.28, 0.09),
+      flat(p.color),
+      p.x + 1.1,
+      3.4,
+      p.z,
+    );
+    flag.rotation.y = 0.17;
+    targets.add(pole, flag);
+  }
+  for (const x of [-3.4, 3.4]) {
+    object(new T.BoxGeometry(0.51, 0.24, 0.34), flat("#153432"), x, 0.12, 0);
+    object(new T.BoxGeometry(0.52, 0.045, 0.35), flat("#c2fa76"), x, 0.2, 0);
+  }
+  scene.add(new T.HemisphereLight(0xfff9e8, 0x798253, 1.65));
+  const sun = new T.DirectionalLight(0xffeed8, 2.1);
+  sun.position.set(90, 75, -105);
+  scene.add(sun);
+  const ball = object(
+    new T.SphereGeometry(0.133, 28, 20),
+    new T.MeshStandardMaterial(),
+    0,
+    0.135,
+    0,
+  );
+  const shadow = object(
+    new T.CircleGeometry(0.16, 24),
+    flat("#345423"),
+    -0.06,
+    0.009,
+    -0.05,
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.material.transparent = true;
+  const line = new T.Line(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({ color: "#fffeca" }),
+  );
+  scene.add(line);
+
+  const tracer = createTracer(scene, ball, camera, toWorld);
+  return {scene, camera, renderer, tex, surround, field, banks, level, turf,
+    edge, targets, ball, shadow, line, tracer};
+}
+const {scene, camera, renderer, tex, surround, field, banks, level, turf,
+  edge, targets, ball, shadow, line, tracer} = player ? {} : await webScene();
+if (player) document.documentElement.classList.add("unity");
+let display;
+function drawPlayer(flight, sample, preview = false) {
+  display = {flight, sample, preview};
+  present({mode: range ? 0 : 1, pin: pin.yd, aim: angle(), preview,
+    downrange: flight?.first[0], lateral: flight?.first[1]},
+    $("view"), $("chart"), flight, sample);
+}
 const marks = $("marks").getContext("2d");
 const route = $("route").getContext("2d");
 const mapPoint = p => practicePoint(p).map(v => v * 3);
@@ -203,6 +220,11 @@ function draw() {
   renderer.render(scene, camera);
 }
 function tee(preview) {
+  if (player) {
+    distance.hidden = true;
+    drawPlayer(preview, preview && playback(preview, preview.time), !!preview);
+    return;
+  }
   camera.position.copy(
     range ? point(0, teeCamera.height, -teeCamera.back) : world(-20, 5.4),
   );
@@ -240,6 +262,15 @@ function chart(current) {
   if (range)
     $("overlay").innerHTML =
       '<circle cx="100" cy="340" r="3.2" fill="white" stroke="#15332b" stroke-width="1"/>';
+  if (player && range) {
+    const carry = automatic ? 300 : shot.carry;
+    const x = 100 + Math.sin(angle()) * carry, y = 340 - Math.cos(angle()) * carry;
+    $("overlay").innerHTML += `<path d="M100 340L${x} ${y}" stroke="white" stroke-dasharray="2 3"/>
+      <circle cx="${x}" cy="${y}" r="3" fill="#c2fa76" stroke="#091f20"/>`;
+    for (let yd = 50; yd <= 300; yd += 50)
+      $("overlay").innerHTML += `<text x="6" y="${344-yd}" text-anchor="start" fill="white"
+        stroke="#091f20" stroke-width="3" paint-order="stroke" font-size="11">${yd}</text>`;
+  }
   clearMap(marks);
   plotMarks(marks, history, mapPoint, 12);
   legend($("clubKey"), history, current);
@@ -371,17 +402,24 @@ async function swing(record, sensed = null) {
   showFlight(event.shot, () => finishSwing(event));
 }
 function showFlight(flight, finish) {
-  const origin = camera.position.clone();
-  const direction = camera.getWorldDirection(new T.Vector3());
-  const look = origin.clone().addScaledVector(direction, 32);
+  const origin = camera?.position.clone();
+  const direction = camera?.getWorldDirection(new T.Vector3());
+  const look = origin?.clone().addScaledVector(direction, 32);
   clearMap(route);
   chart(flight.club);
   const landing = point(flight.first[1] / yard, 0.021335 / yard, flight.first[0] / yard);
-  line.visible = false;
+  if (!player) line.visible = false;
   distance.hidden = false;
   function render(seconds) {
     const sample = playback(flight, seconds);
     const pos = toWorld(sample.frame);
+    if (player) {
+      drawPlayer(flight, sample);
+      clearMap(route);
+      plotFlight(route, flight, sample, mapPoint, 12);
+      distance.textContent = Math.hypot(pos.x, pos.z).toFixed(1) + " yd";
+      return sample.done;
+    }
     ball.position.copy(pos);
     const t = sample.frame[0];
     const view = rangeCamera(t, flight);
@@ -462,6 +500,10 @@ function finishSwing(event) {
   }, 750);
 }
 function resize() {
+  if (player) {
+    if (display) drawPlayer(display.flight, display.sample, display.preview);
+    return;
+  }
   const w = $("view").clientWidth,
     h = $("view").clientHeight;
   camera.aspect = w / h;
@@ -472,27 +514,40 @@ function resize() {
 function switchMode() {
   range = $("mode").value === "range";
   document.body.classList.toggle("range", range);
-  tex.image = range ? $("lanes") : $("field");
-  tex.needsUpdate = true;
-  $("chartImage").src = range ? $("striped").src : targetImage;
-  surround.material.color.set(range ? "#3c7045" : "#488c91");
-  surround.position.y = range ? -2.1 : -0.11;
-  field.geometry = range ? banks : level;
-  turf.vertexColors = range;
-  turf.needsUpdate = true;
-  edge.visible = range;
-  targets.visible = !range;
+  if (!player) {
+    tex.image = range ? $("lanes") : $("field");
+    tex.needsUpdate = true;
+    $("chartImage").src = range ? $("striped").src : targetImage;
+    surround.material.color.set(range ? "#3c7045" : "#488c91");
+    surround.position.y = range ? -2.1 : -0.11;
+    field.geometry = range ? banks : level;
+    turf.vertexColors = range;
+    turf.needsUpdate = true;
+    edge.visible = range;
+    targets.visible = !range;
+  }
   history = stored.filter(p => (p.target === 0) === range);
   $("metric").textContent = range ? "AVG CARRY" : closest ? "BEST" : "ON GREEN";
   $("legend").innerHTML = range
     ? "25 yd lines <i></i> Center"
     : "Tap a target <i></i> Yards";
+  if (player && range) $("legend").textContent = "Tap to aim · Yards";
   select(pins[4]);
   if (range) {
     $("club").value = "7 iron";
     update();
   }
 }
+if (player) $("chart").addEventListener("click", event => {
+  if (!range || flying || archived || bridge.saving) return;
+  const r = $("chart").getBoundingClientRect();
+  const right = (event.clientX - r.left) * 200 / r.width - 100;
+  const forward = 340 - (event.clientY - r.top) * 360 / r.height;
+  if (forward > 1) {
+    aim = Math.max(-8, Math.min(8, Math.round(Math.atan2(right, forward) * 180 / Math.PI)));
+    update();
+  }
+});
 $("hit").onclick = () => swing(false);
 if (bridge.active) {
   const capture = document.createElement("button");

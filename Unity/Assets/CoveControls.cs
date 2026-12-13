@@ -130,6 +130,14 @@ namespace SwingScope
         // switched in the same frame, leaving a blank strip under the map.
         void FitView()
         {
+            if (display != null)
+            {
+                var box = Pixels(display.view);
+                box.y = Screen.height - box.yMax;
+                if (box.width > 0 && box.height > 0)
+                    eye.pixelRect = box;
+                return;
+            }
             var safe = Screen.safeArea;
             float scale = Mathf.Min(safe.height / 440f, safe.width / 840f);
             if (scale <= 0)
@@ -143,6 +151,11 @@ namespace SwingScope
         {
             if (!eye || changingScene)
                 return;
+            if (display != null)
+            {
+                DisplayMap();
+                return;
+            }
             var safe = Screen.safeArea;
             float scale = Mathf.Min(safe.height / 440f, safe.width / 840f);
             if (scale <= 0)

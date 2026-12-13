@@ -77,7 +77,7 @@ private struct CoursePage: UIViewRepresentable {
   }
 
   func makeCoordinator() -> Coordinator { Coordinator(self) }
-  func makeUIView(context: Context) -> WKWebView {
+  func makeUIView(context: Context) -> GolfSurface {
     let configuration = WKWebViewConfiguration()
     configuration.applicationNameForUserAgent = "SwingScopeCourse"
     let controller = configuration.userContentController
@@ -98,23 +98,26 @@ private struct CoursePage: UIViewRepresentable {
         failed = true
         state.notice = error.localizedDescription
       }
-      return WKWebView(frame: .zero)
+      return GolfSurface(page: WKWebView(frame: .zero))
     }
     let page = WKWebView(frame: .zero, configuration: configuration)
     page.navigationDelegate = context.coordinator
     page.scrollView.contentInsetAdjustmentBehavior = .never
     page.scrollView.bounces = false
     page.isOpaque = false
+    let surface = GolfSurface(page: page, file: file)
     page.loadFileURL(file, allowingReadAccessTo: file)
-    return page
+    return surface
   }
-  static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+  static func dismantleUIView(_ surface: GolfSurface, coordinator: Coordinator) {
+    surface.stop()
+    guard let view = surface.page else { return }
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "swingWatch", contentWorld: .page)
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "swingScope", contentWorld: .page)
   }
-  func updateUIView(_ view: WKWebView, context: Context) {}
+  func updateUIView(_ view: GolfSurface, context: Context) {}
 }
 
 struct CourseView: View {
