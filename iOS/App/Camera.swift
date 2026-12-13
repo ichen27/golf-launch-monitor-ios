@@ -61,8 +61,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         throw Issue("Phone moved. Realign the ball and target.")
       }
       try watch.buffer.append(pixel, time: pts)
+      guard let color = SwingTrigger.teeColor(pixel, at: watch.ball) else {
+        throw Issue("Cannot sample the ball. Check the alignment ring.")
+      }
       let event = watch.gate.observe(
-        SwingTrigger.brightness(pixel, at: watch.ball),
+        color,
         at: pts.seconds, verified: pts.seconds - watch.verifiedAt < 0.85)
       if event == .complete {
         let frames = try watch.buffer.drain()

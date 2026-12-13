@@ -2,7 +2,7 @@
 
 [Watch five examples](../examples/tracking.mp4). The left panel is the actual 960 × 540 rear view with detections drawn after inference. The right panel shows a separate side camera for inspection and a magnified crop from the rear camera. It includes a practice swing and a failed driver reading. Slow motion holds camera frames while the side view advances between exposures. Times on the side view are relative to simulated contact or closest approach. Measurements appear after processing the burst.
 
-For the later multi-angle experiment with rolling shutter, see the [camera placement study](PLACEMENT.md). The original rear-only experiment below uses its own camera and calibration.
+For the current app detector and the six-color training recipe see [color and lighting](COLOR.md). For the later multi-angle experiment with rolling shutter, see the [camera placement study](PLACEMENT.md). The original rear-only experiment below uses its own camera and calibration.
 
 ## What drives the ball?
 

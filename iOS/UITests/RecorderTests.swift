@@ -301,7 +301,7 @@ extension RecorderTests {
 }
 
 extension RecorderTests {
-  func playExample(_ mode: String, practice: Bool = false) throws -> XCUIApplication {
+  func playExample(_ mode: String, example: String? = nil) throws -> XCUIApplication {
     let app = XCUIApplication()
     app.launch()
     app.buttons[mode].tap()
@@ -309,9 +309,11 @@ extension RecorderTests {
     if app.staticTexts["Capture only · BallNet unavailable"].exists {
       throw XCTSkip("Requires the local camera model.")
     }
-    if practice {
+    if let example {
       app.buttons["examples"].tap()
-      app.buttons["Practice swing"].tap()
+      let item = app.buttons[example]
+      XCTAssertTrue(item.waitForExistence(timeout: 5))
+      item.tap()
     }
     app.buttons["primary"].tap()
     XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12))
@@ -334,8 +336,21 @@ extension RecorderTests {
       web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'ft to pin'")).firstMatch
         .waitForExistence(timeout: 5))
   }
+  func testAutomaticOrangeFoam() throws { try verifyFoam("Orange foam") }
+  func testAutomaticYellowFoam() throws { try verifyFoam("Yellow foam") }
+
+  private func verifyFoam(_ example: String) throws {
+    let app = try playExample("range", example: example)
+    XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 40))
+    let web = app.webViews.firstMatch
+    XCTAssertFalse(web.buttons["Hit shot"].exists)
+    XCTAssertTrue(
+      web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'yd carry'")).firstMatch
+        .waitForExistence(timeout: 5))
+  }
+
   func testAutomaticNoRead() throws {
-    let app = try playExample("range", practice: true)
+    let app = try playExample("range", example: "Practice swing")
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 30))
     XCTAssertFalse(
       app.webViews.firstMatch.staticTexts.containing(

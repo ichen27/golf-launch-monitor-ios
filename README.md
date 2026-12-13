@@ -4,6 +4,8 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The view stays at the tee through first landing, then follows the bounce and roll. Watch the [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
 
+The [color and lighting study](docs/COLOR.md) compares the original and retrained detectors. Try **Orange foam** or **Yellow foam** from the example menu on Mac.
+
 ![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
 
 **[Open the driving range](examples/range/range.html)** · [Practice controls](docs/RANGE.md) · [Unity player, editable project and iOS export](Unity/README.md)

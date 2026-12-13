@@ -15,6 +15,9 @@ mat3 face,turn;
 uniform float seed,f,tee;
 uniform int club;
 uniform bool indoor;
+// Unset uniforms preserve the original white-ball scenes.
+uniform vec3 paint, matGain, illuminant;
+uniform float shadeEdge;
 out vec4 rgba;
 uniform float R;
 float hash(vec2 p){
@@ -127,6 +130,7 @@ vec3 backdrop(vec3 d,inout float t){
         t=-eye.z/d.z;
         vec3 p=eye+d*t;
         c=turf(p.xy);
+        if(matGain.g>0.) c*=mix(matGain,vec3(1.),smoothstep(1.,2.,length(p.xy)));
         c*=1.-.36*exp(-sq((p.y+.64)*3.)-sq((abs(p.x)-.26)*7.));
         // Diffuse occlusion under spare balls and directional cast shadows.
         for(int i=0;i<3;i++){
@@ -256,7 +260,11 @@ vec4 trace(vec3 d){
     for(int i=0;i<3;i++){
         vec3 extra=vec3(.32*hash(vec2(seed,i)),.56+.065*float(i),R);
         s=sphere(eye,d,extra,R);
-        if(s<t){t=s;c=vec3(.66,.68,.64)*(.65+.34*dot(normalize(eye+d*t-extra),light));}
+        if(s<t){
+            t=s;
+            vec3 spare=(paint.r>0. && i==0)?paint:vec3(.66,.68,.64);
+            c=spare*(.65+.34*dot(normalize(eye+d*t-extra),light));
+        }
     }
     float mask=0.;
     s=sphere(eye,d,ball,R);
@@ -275,8 +283,9 @@ vec4 trace(vec3 d){
         vec3 v=cross(rot,u)*sign(rot.z);
         vec3 bump=turn*(q.x*u+q.y*v);
         vec3 normal=normalize(n-2.9*bump*(1.-smoothstep(.071,.084,length(q))));
+        if(marking==5) normal=n; // Smooth foam, without dimples or ink.
         float shade=.71+.285*dot(normal,light)+.14*pow(max(0.,dot(reflect(d,normal),light)),38.);
-        c=vec3(1.,1.,.975)*shade;
+        c=(paint.r>0.?paint:vec3(1.,1.,.975))*shade;
         // Separate textures for optical spin trials. Zero retains the original replay.
         if(marking==1 && rot.y>.93 && abs(rot.z)<.06 && sin(50.*rot.x)>.0)c*=.16;
         if(marking==4){
@@ -298,6 +307,10 @@ vec4 trace(vec3 d){
         mask=1.;
     }
     c*=.91+.15*hash(vec2(seed,5.));
+    if(illuminant.g>0.){
+        c*=illuminant;
+        if(shadeEdge!=0.) c*=mix(.57,1.12,smoothstep(-.12,.12,(eye+t*d).x-shadeEdge));
+    }
     return vec4(c,mask);
 }
 void main(){

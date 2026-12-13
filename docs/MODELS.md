@@ -33,7 +33,7 @@ Test small perturbations to the anchor, arrow, scale and phone tilt. If the resu
 
 ### Model 1 · Find the ball in pixels
 
-**Implemented.** [BallNet](../vision/detect.py) considers bright-region proposals, then processes 32 × 32 RGB patches through three convolution blocks with 12, 20 and 24 channels and a 64-unit hidden layer. It predicts ball probability, two center offsets and apparent diameter. Training combines binary classification and a Smooth L1 loss on positive locations and sizes. The existing multi-view detector was frozen for the comparison below.
+**Implemented.** [BallNet](../vision/detect.py) considers [white highlights and local color contrast](COLOR.md), then processes 32 × 32 RGB patches through three convolution blocks with 12, 20 and 24 channels and a 64-unit hidden layer. It predicts ball probability, two center offsets and apparent diameter. Training combines binary classification and a Smooth L1 loss on positive locations and sizes. The existing multi-view detector was frozen for the comparison below.
 
 **Next experiment.** Label real sequences with visible ball centers, visibility and blur endpoints. Include empty frames, spare balls, club highlights, misses and white shoes. Compare center-only detection with a version that also predicts blur length and orientation. Measure proposal recall separately. A missed proposal cannot be recovered by fine-tuning the crop classifier. Compare rendered-only, real-only and mixed training on the same untouched footage.
 

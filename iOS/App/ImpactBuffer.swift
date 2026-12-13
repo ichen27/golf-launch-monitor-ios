@@ -1,5 +1,6 @@
 import AVFoundation
 import VideoToolbox
+import simd
 
 // A departure is a recording trigger only. BallNet and the launch fit still
 // have to find an actual outgoing track before the virtual ball can move.
@@ -7,28 +8,30 @@ struct SwingTrigger {
   enum Event { case waiting, armed, impact, complete }
   private var restSince: Double?
   private var last: Double?
-  private var baseline = 0.0
+  private var baseline = SIMD3<Double>.zero
   private var absent = 0
   private(set) var armed = false
   private(set) var departure: Double?
 
-  mutating func observe(_ level: Double, at time: Double, verified: Bool) -> Event {
+  mutating func observe(_ level: SIMD3<Double>, at time: Double, verified: Bool) -> Event {
     if let departure { return time - departure >= 0.22 ? .complete : .impact }
     if let last, time <= last || time - last > 0.04 { self = Self() }
     last = time
     if !armed {
-      guard verified, level >= 135 else {
+      guard verified, level.max() >= 82 else {
         restSince = nil
         return .waiting
       }
-      if restSince == nil || abs(baseline - level) > 28 {
+      if restSince == nil || simd_abs(baseline - level).max() > 28 {
         restSince = time
         baseline = level
       }
       armed = time - (restSince ?? time) >= 0.25
       return armed ? .armed : .waiting
     }
-    if level < baseline - 35 {
+    // A colored ball can reveal a lighter mat, or one of equal brightness.
+    // The changing tee color only starts analysis. A moving track is required.
+    if simd_abs(level - baseline).max() >= 35 {
       absent += 1
       if absent >= 3 {
         departure = time
@@ -45,13 +48,13 @@ struct SwingTrigger {
     return .armed
   }
 
-  static func brightness(_ image: CVPixelBuffer, at point: Pixel) -> Double {
+  static func teeColor(_ image: CVPixelBuffer, at point: Pixel) -> SIMD3<Double>? {
     guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
       CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess
-    else { return 0 }
+    else { return nil }
     defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
     guard let p = CVPixelBufferGetBaseAddress(image)?.assumingMemoryBound(to: UInt8.self) else {
-      return 0
+      return nil
     }
     let w = CVPixelBufferGetWidth(image)
     let h = CVPixelBufferGetHeight(image)
@@ -59,15 +62,15 @@ struct SwingTrigger {
     let x = Int((point.x + 0.5) * Double(w) / 960)
     let y = Int((point.y + 0.5) * Double(h) / 540)
     let r = max(2, w / 320)
-    guard x >= r, y >= r, x + r <= w, y + r <= h else { return 0 }
-    var sum = 0
+    guard x >= r, y >= r, x + r <= w, y + r <= h else { return nil }
+    var sum = SIMD3<Double>.zero
     for row in y - r..<y + r {
       for col in x - r..<x + r {
         let i = row * stride + 4 * col
-        sum += Int(p[i]) + Int(p[i + 1]) + Int(p[i + 2])
+        sum += SIMD3(Double(p[i + 2]), Double(p[i + 1]), Double(p[i]))
       }
     }
-    return Double(sum) / Double(12 * r * r)
+    return sum / Double(4 * r * r)
   }
 }
 

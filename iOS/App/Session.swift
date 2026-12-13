@@ -24,6 +24,8 @@ final class Session: ObservableObject {
     case marked = "Dotted drive"
     case foam = "Foam iron"
     case foamDots = "Dotted foam"
+    case orangeFoam = "Orange foam"
+    case yellowFoam = "Yellow foam"
     var prefix: String {
       switch self {
       case .iron: return ""
@@ -32,9 +34,13 @@ final class Session: ObservableObject {
       case .marked: return "Marked/"
       case .foam: return "Foam/"
       case .foamDots: return "FoamDots/"
+      case .orangeFoam: return "OrangeFoam/"
+      case .yellowFoam: return "YellowFoam/"
       }
     }
-    var isFoam: Bool { self == .foam || self == .foamDots }
+    var isFoam: Bool {
+      self == .foam || self == .foamDots || self == .orangeFoam || self == .yellowFoam
+    }
     var fullHD: Bool { isFoam || self == .marked }
   }
   private static let profileKey = "SwingScope.practiceBall"

@@ -43,13 +43,19 @@ def foam_delivery(seed):
     return s
 
 
-def make(root, foam, marked, seed):
+def make(root, foam, marked, seed, *, example=None):
     folder = root / ("Marked" if not foam else "FoamDots" if marked else "Foam")
+    if example:
+        folder = root / example[0]
     folder.mkdir(parents=True, exist_ok=True)
     swing = foam_delivery(seed) if foam else Delivery(seed)
     cam = camera((45, 0.90, 2.5), 2, 240)
     scaled = camera((45, 0.90, 2.5), 1, 240)
     renderer = Renderer(1920, 1080, True)
+    if example:
+        _, paint, illuminant = example
+        renderer.program["paint"].value = paint
+        renderer.program["illuminant"].value = illuminant
     phase = np.random.default_rng(seed).uniform()
     frames = []
     for i in range(21):
@@ -57,7 +63,14 @@ def make(root, foam, marked, seed):
         if swing.pose(t + 0.0012)[0][0] > 2.47:
             break
         frame, _ = renderer.frame(
-            cam, swing, t, True, seed, 0.0002, 5, marking=3 if marked else 1
+            cam,
+            swing,
+            t,
+            True,
+            seed,
+            0.0002,
+            5,
+            marking=5 if example else 3 if marked else 1,
         )
         frame = cv2.GaussianBlur(frame, (5, 5), 0.78)
         cv2.setRNGSeed(seed + i)
@@ -131,6 +144,15 @@ def make(root, foam, marked, seed):
     )
 
 
+def color_replays(root):
+    # Hold the club delivery fixed for a direct comparison with the white replay.
+    for example in [
+        ("OrangeFoam", (1.0, 0.46, 0.04), (1.06, 0.85, 0.65)),
+        ("YellowFoam", (0.99, 0.94, 0.08), (0.72, 0.81, 0.95)),
+    ]:
+        make(root, True, False, 860003, example=example)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
@@ -138,3 +160,4 @@ if __name__ == "__main__":
     make(a.root, False, True, 860001)
     make(a.root, True, False, 860003)
     make(a.root, True, True, 860003)
+    color_replays(a.root)

@@ -225,18 +225,72 @@ extension FlightTests {
   func testVerifiedDeparture() {
     var gate = SwingTrigger()
     for i in 0...100 {
-      XCTAssertEqual(gate.observe(190, at: Double(i) / 240, verified: false), .waiting)
+      XCTAssertEqual(
+        gate.observe(.init(repeating: 190), at: Double(i) / 240, verified: false), .waiting)
     }
-    for i in 101...170 { _ = gate.observe(190, at: Double(i) / 240, verified: true) }
+    for i in 101...170 {
+      _ = gate.observe(.init(repeating: 190), at: Double(i) / 240, verified: true)
+    }
     XCTAssertTrue(gate.armed)
     for i in 171...172 {
-      XCTAssertEqual(gate.observe(65, at: Double(i) / 240, verified: true), .armed)
+      XCTAssertEqual(
+        gate.observe(.init(repeating: 65), at: Double(i) / 240, verified: true), .armed)
     }
-    XCTAssertEqual(gate.observe(190, at: 173.0 / 240, verified: true), .armed)
-    for i in 174...176 { _ = gate.observe(65, at: Double(i) / 240, verified: true) }
+    XCTAssertEqual(gate.observe(.init(repeating: 190), at: 173.0 / 240, verified: true), .armed)
+    for i in 174...176 {
+      _ = gate.observe(.init(repeating: 65), at: Double(i) / 240, verified: true)
+    }
     XCTAssertNotNil(gate.departure)
-    XCTAssertEqual(gate.observe(65, at: 0.96, verified: false), .complete)
+    XCTAssertEqual(gate.observe(.init(repeating: 65), at: 0.96, verified: false), .complete)
   }
+  func testEqualBrightnessColorDeparture() {
+    var gate = SwingTrigger()
+    let ball = SIMD3<Double>(165, 72, 18)
+    let mat = SIMD3<Double>(42, 141, 72)
+    for i in 0...64 { _ = gate.observe(ball, at: Double(i) / 240, verified: true) }
+    XCTAssertTrue(gate.armed)
+    for i in 65...67 { _ = gate.observe(mat, at: Double(i) / 240, verified: true) }
+    XCTAssertNotNil(gate.departure)
+  }
+
+  func testColoredFoamReplays() async throws {
+    guard Assets.hasDetector else { throw XCTSkip("Requires local BallNet") }
+    for prefix in ["OrangeFoam/", "YellowFoam/"] {
+      let c = try Assets.replay(prefix)
+      let movie = Assets.file(prefix + "Replay.mov")
+      let a = try await Analyzer.analyze(movie, calibration: c)
+      let launch = try XCTUnwrap(a.launch, prefix)
+      XCTAssertEqual(launch.mph, 70.88, accuracy: 3, prefix)
+      if FoamModel.current != nil { XCTAssertNotNil(a.regulationProjection, prefix) }
+
+      let asset = AVURLAsset(url: movie)
+      let track = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let out = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(track.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(out)
+      XCTAssertTrue(reader.startReading())
+      let detector = try Detector()
+      var gate = SwingTrigger()
+      var index = 0
+      while let sample = out.copyNextSampleBuffer() {
+        let image = try XCTUnwrap(sample.imageBuffer)
+        let color = try XCTUnwrap(SwingTrigger.teeColor(image, at: c.ball))
+        if index == 0 {
+          let found = try detector.detections(image, at: 0, readout: 0)
+            .contains { $0.pixel.distance(c.ball) < 6 }
+          XCTAssertTrue(found, prefix)
+          for i in -70..<0 { _ = gate.observe(color, at: Double(i) / 240, verified: found) }
+          XCTAssertTrue(gate.armed, prefix)
+        }
+        _ = gate.observe(color, at: Double(index) / 240, verified: true)
+        index += 1
+      }
+      XCTAssertNotNil(gate.departure, prefix)
+    }
+  }
+
   func testImpactBufferAndPractice() async throws {
     for prefix in ["Practice/", ""] {
       let c = try Assets.replay(prefix)
@@ -255,7 +309,7 @@ extension FlightTests {
       var count = 0
       while let sample = output.copyNextSampleBuffer() {
         let image = try XCTUnwrap(sample.imageBuffer)
-        let level = SwingTrigger.brightness(image, at: c.ball)
+        let level = try XCTUnwrap(SwingTrigger.teeColor(image, at: c.ball))
         if count == 0 {
           for i in -70..<0 { _ = gate.observe(level, at: Double(i) / 240, verified: true) }
           if prefix.isEmpty {

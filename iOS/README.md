@@ -13,23 +13,25 @@ The Mac and iPhone simulator use synthetic video. Select **Play example swing** 
 
 The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
+The detector checks local color contrast automatically. For a synthetic trial on Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Check the alignment ring if a spare ball is nearby. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
+
 ## Try it
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.
 
-For the manual analysis workflow choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose a regular shot, **Practice swing**, **Dotted drive**, **Foam iron** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
+For the manual analysis workflow choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose a regular shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
-For **Foam at Home**, replay **Foam iron** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
+For **Foam at Home**, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
 
 **Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The separate regulation projection estimates its own spin, with or without that input.
 
 ## Enable inference
 
-The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, train a checkpoint following the repository's docs/VISION.md. In that Python environment on macOS, run from the repository root before rebuilding the app.
+The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [color training recipe](../docs/COLOR.md#reproduce). In that Python environment on macOS, run from the repository root before rebuilding the app.
 
 ```sh
 python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
-python -m vision.ios_export private/rig/ball.pt iOS/Fixtures
+python -m vision.ios_export private/colors/foam.pt iOS/Fixtures
 ```
 
 The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. For foam projection, train the paired model with either the default flight coefficients below or your own calibrated coefficients by appending `--flight private/model.json`.
@@ -39,7 +41,7 @@ python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/
 python -m vision.foam iOS/Fixtures/FoamModel.json private/foam-report.json
 ```
 
-Rebuild after export. Keep local weights and real recordings out of Git. The six included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
+Rebuild after export. Keep local weights and real recordings out of Git. The eight included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
 
 ## Record a paired shot
 
