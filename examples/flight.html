@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwingScope · Flight study</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1170px;padding:30px 4%;color:#143e3a;background:#f5f6f0;font:15px/1.5 system-ui,sans-serif}
+header,section,.row,.metric{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cdd8d2;padding-bottom:18px;font-weight:700}header b{font-size:23px;letter-spacing:-1px}
+small,.eyebrow{color:#46635c;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:650}
+h1{font:normal 40px Georgia,serif;margin:26px 0 8px;letter-spacing:-1px}p{margin:8px 0 20px}
+main{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2.5fr);gap:20px}
+article,aside{background:white;border:1px solid #d7e0da;border-radius:16px;padding:20px}
+label{display:block;margin-top:22px;font-weight:500}output,.metric b{font-variant-numeric:tabular-nums;font-weight:650}
+input{width:100%;accent-color:#02775f;margin:11px 0 0;cursor:pointer}button{background:#e4f3ea;color:#154e41;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:600}
+.metric{align-items:start;background:#113e36;color:white;padding:18px;border-radius:12px;font-size:13px}
+.metric b{display:block;font-size:23px}.row{margin-top:16px}.row span{color:#526b64;font-size:12px}
+svg{display:block;width:100%;height:auto}#warn{color:#954013;font-weight:600;margin:14px 0 0;font-size:13px}
+footer{font-size:14px;color:#46635c;margin-top:15px}#about{max-width:740px}
+@media(max-width:780px){main{grid-template-columns:1fr}body{padding:16px}h1{font-size:32px}label{margin-top:12px}article{padding:12px}.metric b{font-size:18px}}
+</style>
+<header><b>SwingScope</b><small>Flight study &nbsp; / &nbsp; Offline</small></header>
+<h1>How far will the ball fly?</h1>
+<p id="about">Explore a still-air shot on level ground. Change the spin axis to see how a shot can start straight and finish wide.</p>
+<main><aside><section><strong>Launch conditions</strong><button id="reset">Reset</button></section>
+<div id="controls"></div><p id="warn" aria-live="polite"></p></aside>
+<article><div class="metric" id="numbers" aria-live="polite"></div>
+<div class="row"><b>Height</b><span>Feet above the tee</span></div>
+<svg role="img" aria-label="Height versus distance downrange" id="side" viewBox="0 0 640 190"></svg>
+<div class="row"><b>Shot shape</b><span>Yards right (+) or left (−)</span></div>
+<svg role="img" aria-label="Lateral displacement versus distance downrange" id="top" viewBox="0 0 640 190"></svg>
+<center class="eyebrow">Downrange distance in yards</center></article></main>
+<footer><strong id="mode">Illustrative coefficients</strong> · Positive direction and spin tilt bend the result right. Carry is horizontal distance to first landing. The two plots rescale independently. No wind, bounce or roll. No camera measurements.</footer>
+<script>
+const coeff = [0.21,0.18,0.10,1.6,3.0];
+function flight(speed,angle,heading,spin,tilt){
+ const {cos,sin,PI,hypot,exp,min}=Math;
+ const [a,b,c]=[angle,heading,tilt].map(z=>z*PI/180);
+ const f=[cos(a)*cos(b),cos(a)*sin(b),sin(a)];
+ const axis=[sin(b)*cos(c)-sin(a)*cos(b)*sin(c),-cos(b)*cos(c)-sin(a)*sin(b)*sin(c),cos(a)*sin(c)];
+ const [base,sd,slow,slope,sat]=coeff;
+ const force=.5*1.184*PI*.021335**2/.04593;
+ const add=(x,y,k)=>x.map((n,i)=>n+y[i]*k);
+ function accel(v,t){
+   const [x,y,z]=v,[i,j,k]=axis,u=hypot(...v);
+   const s=min(.6,spin*PI/30*.021335*exp(-.04*t)/u);
+   const drag=base+sd*s+slow/(1+(u/28)**6),lift=slope*s/(1+sat*s);
+   const acc=[j*z-k*y,k*x-i*z,i*y-j*x].map((n,l)=>force*u*(lift*n-drag*v[l]));
+   acc[2]-=9.80665;return acc;
+ }
+ let p=[0,0,0],v=f.map(n=>n*speed*.44704),t=0,dt=1/240,path=[p];
+ while(t<20){
+   const mid=add(v,accel(v,t),dt/2);
+   const q=add(p,mid,dt),w=add(v,accel(mid,t+dt/2),dt);
+   if(q[2]<=0){
+     const h=dt*p[2]/(p[2]-q[2]);
+     const end=add(p,mid,h);end[2]=0;path.push(end);
+     return {path,carry:hypot(end[0],end[1])/.9144,side:end[1]/.9144,peak:Math.max(...path.map(d=>d[2]))/.3048,hang:t+h};
+   }
+   p=q;v=w;t+=dt;path.push(p);
+ }
+ throw Error("No landing within 20 seconds");
+}
+</script>
+<script>
+const by=id=>document.getElementById(id);
+const fields=[["Ball speed",30,185,1,125," mph"],["Launch angle",2,48,.5,15,"°"],["Direction",-20,20,.5,0,"°"],["Spin rate",0,11000,50,3200," rpm"],["Spin axis",-45,45,1,8,"°"]];
+fields.forEach(([name,min,max,step,value],i)=>{
+ by("controls").insertAdjacentHTML("beforeend",'<label for="s'+i+'"><section>'+name+'<output id="v'+i+'"></output></section><input id="s'+i+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>');
+ by("s"+i).oninput=draw;
+});
+function plot(id,pts,plan){
+ const yMax=Math.max(...pts.map(d=>Math.abs(d[1]))),yLim=Math.max(2,Math.ceil(yMax/2)*2);
+ const xMax=Math.max(4,Math.ceil(pts.at(-1)[0]/4)*4);
+ const X=x=>50+565*x/xMax,Y=y=>plan?88-y*70/yLim:158-y*140/yLim;
+ let s='<g fill="#45635e" font-size="12">';
+ for(let i=0;i<=4;i++){
+   let x=xMax*i/4,y=yLim*(plan?1-i/2:1-i/4);
+   s+='<path stroke="#dce6e2" d="M50 '+Y(y)+'H615M'+X(x)+' 18V158"/><text x="39" y="'+(Y(y)+4)+'" text-anchor="end">'+y+'</text><text x="'+X(x)+'" y="179" text-anchor="middle">'+x+'</text>';
+ }
+ const line=pts.map(([x,y])=>X(x).toFixed(2)+','+Y(y).toFixed(2)).join(' ');
+ s+='</g><path stroke="#778f89" stroke-dasharray="4 4" d="M50 '+Y(0)+'H615"/><polyline fill="none" points="'+line+'" stroke="#037c67" stroke-width="3"/><circle cx="'+X(pts.at(-1)[0])+'" cy="'+Y(pts.at(-1)[1])+'" r="5" fill="#d35c20"/>';
+ by(id).innerHTML=s;
+}
+function draw(){
+ const values=fields.map((field,i)=>{const n=+by("s"+i).value;by("v"+i).textContent=n.toLocaleString("en-US")+field[5];return n;});
+ const r=flight(...values);
+ by("numbers").innerHTML=[["Carry",r.carry,"yd"],["Side",r.side,"yd"],["Peak",r.peak,"ft"],["Flight",r.hang,"s"]].map(([label,x,u])=>'<div>'+label+'<b>'+x.toFixed(1)+' '+u+'</b></div>').join("");
+ const points=r.path.filter((_,i)=>i%4===0||i===r.path.length-1);
+ plot("side",points.map(p=>[p[0]/.9144,p[2]/.3048]),false);
+ plot("top",points.map(p=>[p[0]/.9144,p[1]/.9144]),true);
+ by("warn").textContent=values[0]>=140?"High-speed extrapolation. Treat these distances as experimental.":"";
+}
+by("reset").onclick=()=>{fields.forEach((f,i)=>by("s"+i).value=f[4]);draw()};draw();
+</script></html>

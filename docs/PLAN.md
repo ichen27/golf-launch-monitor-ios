@@ -26,33 +26,14 @@ our own launch model.
 
 ### Camera position
 
-- **Default: overhead.** The phone sits on a tripod arm above the target line
-  and about 0.5 m ahead of the ball, pointing straight down, with the long side
-  of the frame along the target line.
-- **Height is adjustable.** 3 to 4 ft works with the ultra-wide lens; 2.5 to 3 m
-  works with the main lens. The app measures its own height and adapts, and
-  tells the user how many frames of a drive that setup will catch.
-- **The tripod cannot straddle the ball.** It stands on the far side from the
-  golfer with a horizontal arm reaching over, so the legs stay out of the swing.
-- **Second supported setup: side-on**, on a ground tripod facing the golfer.
-  It is the easiest rig and the portable option.
-- **With two phones:** overhead plus side-on. Between them every number is seen
-  directly by one camera.
-- **Not behind the ball.** That position suits radar units such as TrackMan and
-  Garmin, which measure speed toward or away from themselves. A camera measures
-  movement across its image well and depth poorly, so behind the ball it loses
-  ball speed.
+The preferred position is directly behind the ball. Indoor nets and outdoor
+ranges have equal priority. A single rear view makes speed hard to distinguish
+from vertical launch. Test short and long tracks separately, including missed
+reads. Overhead and side-on views remain useful as comparisons. Two views of
+ball position alone cannot establish rotation.
 
-Why overhead: the lens has to sit at right angles to the target line so ball
-speed stays in view. Along that arc one number always falls into depth, either
-direction (side-on) or launch angle (overhead). A geometry model puts the two
-close together, with overhead slightly ahead, and overhead also sees club path
-and face angle, gets a plain mat as background, and can track putts.
-Diagram: https://claude.ai/artifact/5D5nJBk7fNjeRxM6ff3qTQ
-
-These rankings come from a geometry model under ideal conditions (half-pixel
-tracking error, known ball start, no blur). They have not been tested on real
-footage.
+See the [research protocol](RESEARCH.md) for the initial simulation assumptions.
+Nothing in these experiments establishes real-device accuracy.
 
 ### Everything else
 
@@ -63,7 +44,7 @@ footage.
   do not train video straight to distance.
 - **Spin is estimated.** At 240 fps a wedge shot turns more than half a
   revolution between frames. Spin rate and axis are predicted from speed, launch
-  angle and club delivery, the same way TrackMan estimates them indoors.
+  angle and club delivery, subject to validation. Reference devices can measure or estimate spin differently.
 - **Three kinds of training data.** A maths simulation for the geometry, a
   rendered simulation (Blender first, Omniverse optional) to pre-train ball and
   club detection, and real footage beside a TrackMan for truth. Accuracy is only
@@ -79,7 +60,7 @@ footage.
 | 3 | Launch maths | Code that turns ball positions in the image into speed and angles, for any tripod height or lens | Nothing |
 | 4 | Rendered simulation | Labelled synthetic footage, using the flight model for ball paths, to pre-train detection | Phases 1 and 3 |
 | 5 | Recorder app | 240 fps capture, impact trigger, setup calibration, saved clips with metadata | Mac with Xcode |
-| 6 | Real data | Sessions recorded beside a TrackMan, overhead and side-on together | Phase 5, TrackMan time |
+| 6 | Real data | Sessions recorded beside a TrackMan, rear view in both environments | Phase 5, TrackMan time |
 | 7 | Accuracy | Fine-tune on real footage, measure against TrackMan, move the models onto the phone | Phase 6 |
 | 8 | Simulator | Range view, bounce and roll, games, then courses and putting | Phase 1 for a first version |
 
@@ -109,17 +90,17 @@ at commit `f5c30c9` if anything from them is ever wanted.
 - Set the club correctly and hit in blocks by club. With the wrong club
   selected, TrackMan's estimated spin, carry, height and landing angle for
   those shots are wrong, not just mislabelled.
-- Use Titleist RCT balls or hit outdoors, so spin is measured and not estimated.
+- Use compatible balls and verify the measurement status of spin rate and axis separately.
 - Record whether normalisation was on, the ball type, and indoor or outdoor.
-- Ball speed, launch angle and launch direction stay trustworthy even when the
-  club was set wrong.
+- Screen speed and angles for measurement flags independently of club labels.
+- Record a player code for each shot. A single session may include multiple golfers.
 
 ## Still open
 
 - **Club detection.** A fixed distance ladder was rejected. The current
   suggestion is to infer the club from ball speed, launch angle and smash
   factor and let the user correct it. Parked until the flight model is done.
-- **Indoor or outdoor.** Indoor into a net is assumed and not yet confirmed.
+- **Indoor or outdoor.** Both are required. Evaluate them separately.
 - **Launch angle from overhead.** Workable in the geometry model; unproven on
   real footage.
 - **Ultra-wide at 240 fps.** Needs checking on each iPhone model we support.
@@ -131,4 +112,4 @@ at commit `f5c30c9` if anything from them is ever wanted.
 
 ## Status
 
-Planning is done. Phase 1 has not started.
+The first flight simulator, spin baseline and synthetic rear-camera experiments are implemented. The phase order above is the original proposal. Real capture and paired reference measurements are the next feasibility test.
