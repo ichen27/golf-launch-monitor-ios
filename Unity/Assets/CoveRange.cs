@@ -19,6 +19,7 @@ namespace SwingScope
         LineRenderer trace;
         Material lit;
         Texture2D chart;
+        Mesh banks;
         GameObject range, challenge;
         bool practice = true;
         float totalCarry;
@@ -80,13 +81,47 @@ namespace SwingScope
             SetMode(true);
         }
 
+        // Same two-yard grid as the web renderer, starting at the far left.
+        Mesh RangeMesh()
+        {
+            const int columns = 101, rows = 181;
+            var vertices = new Vector3[columns * rows];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[6 * (columns - 1) * (rows - 1)];
+            int offset = 0;
+            for (int row = 0; row < rows; row++)
+            for (int col = 0; col < columns; col++)
+            {
+                int i = row * columns + col;
+                vertices[i] = new Vector3(2 * col - 100, model.heights[i], 340 - 2 * row);
+                uv[i] = new Vector2(col / 100f, 1 - row / 180f);
+                if (col == columns - 1 || row == rows - 1) continue;
+                triangles[offset++] = i;
+                triangles[offset++] = i + 1;
+                triangles[offset++] = i + columns;
+                triangles[offset++] = i + columns;
+                triangles[offset++] = i + 1;
+                triangles[offset++] = i + columns + 1;
+            }
+            var mesh = new Mesh { name = "Practice terrain", vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
         GameObject Ground(string key, string color, string border)
         {
             group = new GameObject(key).transform;
             group.SetParent(transform, false);
             var field = Shape(PrimitiveType.Quad, new Vector3(0, 0, 160),
                 new Vector3(200, 360, 1), color);
-            field.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            if (key == "Lanes")
+            {
+                field.transform.localPosition = Vector3.zero;
+                field.transform.localScale = Vector3.one;
+                banks = RangeMesh();
+                field.GetComponent<MeshFilter>().sharedMesh = banks;
+            }
+            else field.transform.localRotation = Quaternion.Euler(90, 0, 0);
             field.GetComponent<Renderer>().sharedMaterial.mainTexture = Resources.Load<Texture2D>(key);
             Shape(PrimitiveType.Plane, Vector3.down * .15f, Vector3.one * 160, border);
             return group.gameObject;
@@ -95,15 +130,21 @@ namespace SwingScope
         void BuildField()
         {
             range = Ground("Lanes", "#fffefd", "#3c7045");
-            int index = 0;
-            foreach (var tree in model.trees.Take(78))
+            foreach (var tree in model.woods)
             {
-                float x = (index % 2 == 1 ? 1 : -1) * (97 + 5 * Mathf.Cos(index));
-                float z = 4.65f * index++ - 15;
-                Shape(PrimitiveType.Cylinder, new Vector3(x, tree.h * .31f, z),
+                var root = new Vector3(tree.x, tree.y, tree.z);
+                Shape(PrimitiveType.Cylinder, root + Vector3.up * (tree.h * .31f),
                     new Vector3(.8f, tree.h * .31f, .8f), "#564332");
-                Shape(PrimitiveType.Sphere, new Vector3(x, tree.h * .72f, z),
+                Shape(PrimitiveType.Sphere, root + Vector3.up * (tree.h * .72f),
                     new Vector3(tree.w * 2, tree.h * .64f, tree.w * 2), "#356244");
+            }
+            foreach (var spot in model.spots)
+            {
+                var root = new Vector3(spot.x, spot.y, spot.z);
+                Shape(PrimitiveType.Cylinder, root + Vector3.up * 1.6f,
+                    new Vector3(.15f, 2.2f, .15f), "#fffeed");
+                Shape(PrimitiveType.Cube, root + new Vector3(.83f, 3.3f, 0),
+                    new Vector3(1.66f, 1, .08f), "#ff512e");
             }
             challenge = Ground("Field", "#fffefe", "#428c97");
             foreach (var t in model.trees)
@@ -161,8 +202,8 @@ namespace SwingScope
             trace.positionCount = 0;
             ball.position = Vector3.up * .16f;
             ball.localScale = Vector3.one * .32f;
-            eye.transform.position = practice ? new Vector3(0, 9.8f, -29) : Direction * -20 + Vector3.up * 5.4f;
-            eye.transform.LookAt(practice ? Vector3.forward * 33 : Direction * 24);
+            eye.transform.position = practice ? new Vector3(0, 12, -29) : Direction * -20 + Vector3.up * 5.4f;
+            eye.transform.LookAt(practice ? Vector3.forward * 27 : Direction * 24);
         }
 
         IEnumerator Play()
@@ -200,6 +241,7 @@ namespace SwingScope
 
         void OnDestroy()
         {
+            if (banks) Destroy(banks);
             foreach (var material in colors.Values) Destroy(material);
         }
     }

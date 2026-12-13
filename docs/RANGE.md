@@ -4,7 +4,9 @@ Download [range.html](../examples/range/range.html) and open it in a current Web
 
 ![Range preview](../examples/range/driving-range.png)
 
-Choose a club, change power or aim, then tap **Hit shot**. Each white line is 25 yards from the previous one. Longer white marks on the sidelines and interior hash marks help read 5-yard steps. The last measured line is 325 yards. The yellow line stays at zero lateral offset when you adjust aim.
+Choose a club, change power or aim, then tap **Hit shot**. The thin white lines mark 25-yard intervals out to 325 yards. Read them against the numbers on the right of the map. The yellow centerline stays fixed when you adjust aim.
+
+The range has a level landing area bordered by rolling banks, sand bunkers and five red flags. These flags are visual landmarks. They do not change your aim or score. Preset shots end at first impact and use the same level-ground carry model throughout. There are no tree collisions or sand bounces.
 
 Try a stock 7 iron at 100% and aim one degree left. Expect 159.9 yards of carry and 2.8 yards left. Carry is the straight-line distance from the tee to the first bounce. Yardage lines measure downrange position, so the two distances diverge on angled shots. The map shows the most recent 100 first landings. The counter and average include the whole current practice run.
 
@@ -12,7 +14,7 @@ Select **Closest to pin** from the practice menu to play [the ten target greens]
 
 ## Unity 6
 
-The [Unity project](../Unity) and the browser preview share the two flat-field textures, target layout, flag positions and 121 sampled trajectories. The two renderers have their own lighting, trees and controls. The screenshots show the browser build.
+The [Unity project](../Unity) and the browser preview share the terrain grid, turf textures, tree positions, flag locations and 121 sampled trajectories. The two renderers have their own lighting, trees and controls. The screenshots show the browser build.
 
 1. Open the Unity directory in a licensed Unity 6000.3.12f1 editor with Universal Render Pipeline 17.3.0. Allow the package manager to resolve dependencies.
 2. Choose **SwingScope → Prepare driving range**. This generates the URP asset, renderer, material, scene and build list inside this project. Enter Play Mode. The scene builds its field at runtime. Tap the upper-left mode control to switch drills. Tap the club to cycle clubs.
@@ -31,6 +33,6 @@ npm run range
 npm test
 ```
 
-Edit [field.js](../course/range/field.js) for the two yardage textures, [paint.js](../course/range/paint.js) for the target illustration and [model.js](../course/range/model.js) for the serialized trajectories. The latter calls the existing [flight integrator](../course/physics.js). Map coordinates use yards, with positive X to the right and positive Z downrange. The tee is at pixel-space coordinate (100, 340) in a 200 by 360 yard map. A landing at (x, z) plots at (100 + x, 340 − z). The WebGL camera looks toward negative world Z. Unity uses positive Z.
+Edit [terrain.js](../course/range/terrain.js) for the two-yard height grid, landmarks and measurement rows, [field.js](../course/range/field.js) for the two range textures, [paint.js](../course/range/paint.js) for the target illustration and [model.js](../course/range/model.js) for the serialized trajectories. The latter calls the existing [flight integrator](../course/physics.js). Map coordinates use yards, with positive X to the right and positive Z downrange. The tee is at pixel-space coordinate (100, 340) in a 200 by 360 yard map. A landing at (x, z) plots at (100 + x, 340 − z). The WebGL camera looks toward negative world Z. Unity uses positive Z.
 
 The build refreshes the offline HTML and Unity/Assets/Resources together. Commit these outputs with edits to the generator. The original layouts require no game files. The HTML embeds the Three.js license. The repository licensing terms apply to the map sources and exports.

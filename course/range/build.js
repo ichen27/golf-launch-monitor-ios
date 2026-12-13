@@ -1,15 +1,18 @@
 import { build } from "esbuild";
 import { readFileSync as read, writeFileSync as write } from "node:fs";
 import { pins, shots } from "./model.js";
+import { landscape } from "./terrain.js";
 import { stripes } from "./field.js";
 import { paint } from "./paint.js";
 const { ground, map, trees } = paint();
-const data = JSON.stringify({ pins, trees, shots: shots() }, (_, x) =>
-  typeof x === "number" ? +x.toFixed(5) : x,
+const terrain = landscape();
+const data = JSON.stringify(
+  { pins, trees, shots: shots(), ...terrain },
+  (_, x) => (typeof x === "number" ? +x.toFixed(5) : x),
 );
 const out = "../Unity/Assets/Resources/";
-const striped = stripes(true),
-  lanes = stripes(false);
+const striped = stripes(true, terrain),
+  lanes = stripes(false, terrain);
 write(out + "Lanes.png", lanes);
 write(out + "Range.png", striped);
 write(out + "Cove.json", data);
