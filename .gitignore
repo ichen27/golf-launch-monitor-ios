@@ -24,3 +24,4 @@ iOS/Fixtures/FoamModel.json
 
 # Reproducible flight example using illustrative coefficients
 !examples/trajectory.csv
+/course/node_modules/
