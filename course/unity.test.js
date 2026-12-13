@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { courseProjection, pathTo } from "./display.js";
+import { playback } from "./playback.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -105,4 +107,35 @@ test("Tour practice cuts keep every target, pond and ocean on the correct side",
   assert.ok(range(139, 280, 3) < 0);
   assert.ok(drill(195, 255, 3) < 0);
   for (const field of [range, drill]) assert.ok(field(100, 340, 3) > 3);
+});
+
+test("native overhead markers and tap coordinates match the Unity camera on all holes", () => {
+  for (const {route} of player.holes) {
+    const tee = pair(route[0]), pin = pair(route.at(-1));
+    const {point, back} = courseProjection(tee, pin);
+    const span = Math.max(154, Math.hypot(pin[0]-tee[0], pin[1]-tee[1]) * 1.25);
+    const h = angle(tee, pin);
+    for (const {x, y} of route) {
+      const [px, py] = point([x, y]);
+      const [east, south] = back(px, py);
+      assert.ok(Math.hypot(east-x, south-y) < 1e-7);
+      const dx = x - (tee[0]+pin[0])/2, dy = y - (tee[1]+pin[1])/2;
+      assert.ok(Math.abs(px/408 - (.5 + 2*(dy*Math.cos(h)-dx*Math.sin(h))/span)) < 1e-7);
+      assert.ok(Math.abs(py/700 - (.5 - (dx*Math.cos(h)+dy*Math.sin(h))/span)) < 1e-7);
+    }
+    assert.ok(point(pin)[1] < point(tee)[1]);
+  }
+});
+
+test("native tracer follows the saved clock on long flights, seeks and roll", () => {
+  const trace = Array.from({length: 2001}, (_, i) => [i/100, i, -i, i/2]);
+  const flight = {time: 20, trace};
+  for (const t of [0, 12.123, 20, 4.567, 0]) {
+    const sample = playback(flight, t);
+    const path = pathTo(flight, sample);
+    assert.ok(path.length <= 600);
+    assert.deepEqual(path.slice(-3), sample.frame.slice(1));
+    for (let i = 0; i < path.length; i += 3) assert.ok(path[i] <= t*100+1e-6);
+  }
+  assert.deepEqual(pathTo(null, null), []);
 });

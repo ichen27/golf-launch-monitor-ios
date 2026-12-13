@@ -8,8 +8,9 @@ if [[ "$editor" == *.app ]]; then editor="$editor/Contents/MacOS/Unity"; fi
 case "${1:-}" in
   tour) target=StandaloneOSX; method=Tour ;;
   mac) target=StandaloneOSX; method=Mac ;;
+  sim) target=iOS; method=Simulator ;;
   ios) target=iOS; method=Export ;;
-  *) echo "Usage: bash Unity/build.sh mac|ios|tour" >&2; exit 2 ;;
+  *) echo "Usage: bash Unity/build.sh mac|ios|sim|tour" >&2; exit 2 ;;
 esac
 if [[ ! -x "$editor" ]]; then
   echo "Set UNITY_EDITOR to the Unity $version .app or executable." >&2
