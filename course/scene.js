@@ -1,3 +1,4 @@
+import { createTracer } from "./tracer.js";
 import * as T from "three";
 import { frameBall } from "./playback.js";
 import { move, dist } from "./physics.js";
@@ -423,6 +424,7 @@ export function createScene(canvas, c) {
   flag.position.set(0.42, 2.2, 0);
   pin.add(pole, flag);
   scene.add(pin, ball);
+  const tracer = createTracer(scene, ball, camera, ([, x, z, y]) => V(x, y, z));
   const markers = [-1, 1].map(() =>
     mesh(
       new T.SphereGeometry(0.105, 16, 10),
@@ -463,7 +465,7 @@ export function createScene(canvas, c) {
     ];
   }
   const tiles = scene.children.filter((x) => x.userData.center);
-  function draw({ pos, aim, target, teeLine, high, frame, follow, clock }) {
+  function draw({ pos, aim, target, teeLine, high, frame, follow, flight, sample, clock }) {
     const h = c.height(pos);
     pin.position.copy(world(target));
     pin.rotation.y = -aim - Math.PI / 2;
@@ -519,9 +521,11 @@ export function createScene(canvas, c) {
     if (frame) frameBall(camera, focus, current);
     else camera.lookAt(focus);
     ball.position.copy(current);
-    ball.scale.setScalar(
-      Math.max(1, camera.position.distanceTo(current) * 0.006),
-    );
+    ball.scale.setScalar(1);
+    tracer(flight, sample);
+    const gap = Math.max(0, current.y - c.height([current.x, current.z]));
+    shadow.scale.setScalar(frame ? 2 + Math.min(6, gap * .4) : 1);
+    shadow.material.opacity = .65 / (1 + .075 * gap);
     shadow.position.set(
       current.x,
       c.height([current.x, current.z]) + 0.018,

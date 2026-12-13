@@ -37,6 +37,8 @@ export function rangeStroke(id, pin, aim, preset, capture, strokes) {
   shot.target = state.target;
   shot.onGreen = mark.hit;
   if (!capture) shot.power = preset.power;
+  mark.club = shot.club;
+  mark.end = pin ? shot.first : shot.end;
   return { state, shot, mark };
 }
 

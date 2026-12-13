@@ -827,3 +827,10 @@ html {
 .in-app header { right: calc(env(safe-area-inset-right, 0px) + 60px); }
 .automatic #controls label, .automatic #hit, .automatic #launch, .automatic #capture { display:none; }
 .automatic .live { color:#c2fa76; font-size:15px; padding:0 14px; }
+
+#mapbox #clubKey {
+  width:0;
+  min-width:100%;
+  padding:3px 0;
+  font-size:clamp(9px, 1.8dvh, 13px);
+}

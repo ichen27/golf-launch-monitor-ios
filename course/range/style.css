@@ -380,7 +380,7 @@ i {
     font-size: 13px;
   }
 }
-#marks {
+#marks, #route {
   z-index: 1;
   pointer-events: none;
 }
@@ -470,9 +470,22 @@ i {
   letter-spacing: 0.25px;
 }
 body:has(#rule) #result { top: 31%; }
-#trail { position:absolute; inset:0; pointer-events:none; }
+aside:has(#clubKey:not([hidden])) #legend { display:none; }
+aside #clubKey {
+  position:absolute;
+  bottom:0;
+  width:100%;
+  z-index:2;
+  background:#0d2826ed;
+  padding:4px 7px;
+  font-size:clamp(10px, 2.65dvh, 15px);
+}
+#overlay { pointer-events:none; }
+
 #flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:12px; padding:9px 15px; font-weight:700; font-variant-numeric:tabular-nums; }
 .automatic #hit, .automatic #controls label, .automatic #capture, .flying #controls, .flying #rule, .flying #capture { display:none; }
 .automatic #controls { width:auto; grid-template-columns:max-content 134px; gap:24px; }
 .live { color:var(--lime); font-size:16px; }
 #result { font-size:clamp(11px, 1.9vw, 16px); }
+
+body:not(.flying) #marks { z-index:2; }
