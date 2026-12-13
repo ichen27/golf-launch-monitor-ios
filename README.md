@@ -26,6 +26,8 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 **[Camera calibration, flight experiments and field validation](docs/FIELD-STUDY.md)**
 
+**[Try the two-stage launch estimator](docs/TRAJECTORY.md)** on a calibrated burst. Download the two models and replay the synthetic evaluation, including missed shots and calibration sensitivity. Real phone accuracy remains unverified.
+
 [Compare eight trained models and an ensemble](docs/SCALING.md) on synthetic shots. Download the checkpoints and replay the same comparisons, including no-reads and large speed errors.
 
 **[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)

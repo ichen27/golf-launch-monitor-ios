@@ -9,3 +9,6 @@ Unity/Assets/CoastalKit/Generated/Meshes/*.asset -diff
 # Per-shot simulation outputs, reproduced by vision.scale_score.
 examples/scaling/fresh*.json linguist-generated=true
 examples/scaling/regression*.json linguist-generated=true
+
+# Reproducible launch benchmark reports.
+examples/trajectory/*.json linguist-generated=true
