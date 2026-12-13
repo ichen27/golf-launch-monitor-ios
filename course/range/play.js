@@ -1,3 +1,7 @@
+import { sessionBridge } from "../session.js";
+import { rangeStroke } from "../rangeSession.js";
+import { yard } from "../physics.js";
+const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
 import { sky, treeImage } from "../scene.js";
 import { rangeLanding, landing } from "./model.js";
@@ -280,10 +284,37 @@ function lock(state) {
   $("hit").textContent = state ? "In flight…" : "Hit shot";
   $("pin").style.visibility = state ? "hidden" : "visible";
 }
-$("hit").onclick = () => {
+async function swing(record) {
+  if (flying || bridge.saving) return;
+  update();
+  let event;
+  if (bridge.active) {
+    lock(true);
+    try {
+      const count = stored.length;
+      const id = crypto.randomUUID();
+      event = rangeStroke(id, range ? null : pin, aim, shot, null, count);
+      if (record) {
+        const capture = await bridge.send("record", event.state);
+        if (!capture) { lock(false); update(); return; }
+        event = rangeStroke(id, range ? null : pin, aim, shot, capture, count);
+      }
+      await bridge.send("shot", event.state, event.shot);
+    } catch (error) {
+      lock(false);
+      update();
+      $("result").textContent = "Unable to save shot. " + error.message;
+      $("result").hidden = false;
+      return;
+    }
+  }
   update();
   lock(true);
-  const points = shot.points.map((p) => world(p.z, p.y));
+  const points = event
+    ? event.shot.trace.filter(p => p[0] <= event.shot.hang).map(([,z,x,y]) => point(x / yard,y / yard,z / yard))
+    : shot.points.map((p) => world(p.z, p.y));
+  const carry = event ? event.shot.carry / yard : shot.carry;
+  const peak = event ? event.shot.peak / yard : shot.peak;
   const curve = new T.CatmullRomCurve3(points, false, "catmullrom");
   path.geometry.dispose();
   path.geometry = new T.TubeGeometry(curve, 120, 0.113, 5, false);
@@ -292,24 +323,23 @@ $("hit").onclick = () => {
   shadow.visible = false;
   const start = performance.now();
   function frame(now) {
-    const f = Math.min(1, (now - start) / 2800);
+    const f = Math.min(1, Math.max(0, now - start) / 2800);
     path.geometry.setDrawRange(0, 30 * Math.floor(120 * f));
     const pos = curve.getPoint(f);
     ball.position.copy(pos);
     ball.scale.setScalar(1 + 1.8 * Math.sin(Math.PI * f));
     const cam = world(
-      (range ? -29 : -20) + Math.max(0, f - 0.14) * shot.carry * 0.94,
-      (range ? 9.8 : 5.4) + Math.sin(Math.PI * f) * shot.peak * 0.66 + f * 14,
+      (range ? -29 : -20) + Math.max(0, f - 0.14) * carry * 0.94,
+      (range ? 9.8 : 5.4) + Math.sin(Math.PI * f) * peak * 0.66 + f * 14,
     );
     camera.position.copy(cam);
-    camera.lookAt(pos.clone().lerp(world(shot.carry, 0), 0.24));
+    camera.lookAt(pos.clone().lerp(points.at(-1), 0.24));
     chart(pos);
     draw();
     if (f < 1) return requestAnimationFrame(frame);
-    const mark = range
-      ? rangeLanding(shot.carry, aim)
-      : landing(pin, shot.carry, aim);
+    const mark = event?.mark ?? (range ? rangeLanding(carry, aim) : landing(pin, carry, aim));
     history.push(mark);
+    if (event) stored.push({...mark,target:event.shot.target});
     chart();
     setTimeout(() => {
       lock(false);
@@ -319,14 +349,14 @@ $("hit").onclick = () => {
           "<b>" +
           (mark.hit ? "On green" : "Missed") +
           "</b> " +
-          shot.carry.toFixed(1) +
+          carry.toFixed(1) +
           " yd carry &nbsp; " +
           mark.miss.toFixed(1) +
           " yd to pin";
       if (range)
         $("result").innerHTML =
           "<b>" +
-          shot.carry.toFixed(1) +
+          carry.toFixed(1) +
           " yd carry</b> " +
           (Math.abs(mark.x) < 0.05
             ? "Center"
@@ -356,7 +386,7 @@ function switchMode() {
   surround.material.color.set(range ? "#3c7045" : "#488c91");
   edge.visible = range;
   targets.visible = !range;
-  history = [];
+  history = stored.filter(p => (p.target === 0) === range);
   $("metric").textContent = range ? "AVG CARRY" : "ON GREEN";
   $("legend").innerHTML = range
     ? "25 yd lines <i></i> Center"
@@ -367,7 +397,24 @@ function switchMode() {
     update();
   }
 }
+$("hit").onclick = () => swing(false);
+if (bridge.active) {
+  const capture = document.createElement("button");
+  capture.textContent = "Record swing";
+  capture.id = "capture";
+  capture.onclick = () => swing(true);
+  $("view").append(capture);
+  $("reset").hidden = true;
+}
+const session = window.swingScopeSession;
+const stored = session?.marks ?? [];
+if (session?.state.target) $("mode").value = "pins";
 $("mode").onchange = switchMode;
 switchMode();
+if (session) {
+  if (!range) select(pins.find(p => p.yd === session.state.target) ?? pins[4]);
+  aim = session.state.offset ?? 0;
+  update();
+}
 resize();
 new ResizeObserver(resize).observe($("view"));

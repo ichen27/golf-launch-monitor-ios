@@ -1,12 +1,14 @@
 import { bag, simulate, yard } from "./physics.js";
+import { rangeLanding } from "./range/model.js";
 import { strokeRecord } from "./session.js";
 
-// The range scores first contact. Preserve roll and the complete path in the archive.
+// Range coordinates are forward and right in metres. Marks on the chart use yards.
+// A null pin means the striped range, where the target is the center line.
 export function rangeStroke(id, pin, aim, preset, capture, strokes) {
-  const heading = Math.atan2(pin.x, pin.z) + (aim * Math.PI) / 180;
+  const heading = (pin ? Math.atan2(pin.x, pin.z) : 0) + (aim * Math.PI) / 180;
   const state = {
     scores: [], number: 1, strokes, pos: [0, 0], wind: 0, bearing: 0,
-    aim: heading, target: pin.yd, offset: aim,
+    aim: heading, target: pin?.yd ?? 0, offset: aim,
   };
   const [, , loft, spin] = bag.find(([name]) => name === preset.club);
   const launch = capture ?? {
@@ -15,15 +17,18 @@ export function rangeStroke(id, pin, aim, preset, capture, strokes) {
   const flight = simulate(
     { height: () => 0, surface: () => "fairway" }, state.pos, heading, launch,
   );
-  const [z, x] = flight.first.map(v => v / yard);
-  const miss = Math.hypot(pin.x - x, pin.z - z);
-  const mark = { x, z, miss, hit: miss <= pin.radius };
+  const [forward, right] = flight.first.map(v => v / yard);
+  const {x, z} = !pin && !capture
+    ? rangeLanding(flight.carry / yard, aim)
+    : {x: right, z: forward};
+  const miss = pin ? Math.hypot(pin.x - x, pin.z - z) : Math.abs(x);
+  const mark = { x, z, miss, carry: flight.carry / yard, hit: pin ? miss <= pin.radius : null };
   const shot = strokeRecord(
     capture?.id ?? id, capture ? "capture" : "preset",
     capture ? capture.club || "Recorded swing" : preset.club, state, launch, flight,
     { putts: null, picked: false, remaining: miss * yard },
   );
-  shot.target = pin.yd;
+  shot.target = state.target;
   shot.onGreen = mark.hit;
   if (!capture) shot.power = preset.power;
   return { state, shot, mark };

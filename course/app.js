@@ -382,6 +382,7 @@ async function play(data, source="preset", captureID, capturedClub) {
       const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
       const state = checkpoint(id);
       const shot = strokeRecord(id, source, club, state, data, result, score());
+      if (source === "preset") shot.power = +$("power").value;
       if (!await send("shot", state, shot)) return;
     }
   }

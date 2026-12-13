@@ -51,3 +51,11 @@ test("bridge locks in-flight requests, returns camera response and releases on e
   assert.equal(bridge.saving,false);
   assert.equal(sessionBridge(null).active,false);
 });
+test("striped range measures side relative to center and keeps carry",()=>{
+  const {shot,mark}=rangeStroke("one",null,-2,preset,null,0);
+  assert.equal(shot.target,0);
+  assert.equal(mark.hit,null);
+  assert.ok(mark.x < 0);
+  assert.equal(mark.carry, shot.carry/0.9144);
+  assert.equal(shot.remaining, Math.abs(mark.x)*0.9144);
+});

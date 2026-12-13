@@ -446,3 +446,15 @@ i {
     font-size: 13px;
   }
 }
+
+#capture {
+  position: absolute;
+  top: clamp(68px, 16vh, 104px);
+  left: 12px;
+  padding: 10px 14px;
+  background: var(--glass);
+  color: var(--lime);
+  font-weight: 700;
+  border-radius: 12px;
+}
+#reset[hidden] { display:none; }
