@@ -2,6 +2,8 @@
 // World axes: X downrange, Y right, Z up. Distances in metres.
 uniform vec2 res,offset;
 uniform int marking;
+uniform int markerCount;
+uniform vec4 markerCaps[34];
 uniform vec3 spinAxis;
 uniform float spinStep,spinStart;
 uniform vec3 eye,centers[3],heads[3],axes[3];
@@ -277,6 +279,11 @@ vec4 trace(vec3 d){
         c=vec3(1.,1.,.975)*shade;
         // Separate textures for optical spin trials. Zero retains the original replay.
         if(marking==1 && rot.y>.93 && abs(rot.z)<.06 && sin(50.*rot.x)>.0)c*=.16;
+        if(marking==4){
+            for(int k=0;k<markerCount;k++){
+                if(dot(rot,markerCaps[k].xyz)>markerCaps[k].w)c*=.13;
+            }
+        }
         if(marking==3){
             // Aperiodic spiral of large ink dots with two different diameters.
             for(int k=0;k<34;k++){
