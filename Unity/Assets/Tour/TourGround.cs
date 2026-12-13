@@ -62,6 +62,32 @@ namespace SwingScope
             return renderer;
         }
 
+        void PlantLibrary()
+        {
+            void Place(GameObject model, float x, float z, float yaw, float size)
+            {
+                var item = Instantiate(model, new Vector3(x, Ground(x, z), z), Quaternion.Euler(0, yaw, 0));
+                item.transform.localScale *= size;
+            }
+            Place(library.pine, -34, 137, 124, 1.04f);
+            Place(library.pine, -39, 135, 9, .79f);
+            Place(library.pine, -46, 188, 15, 1.13f);
+            Place(library.cypress, 40, 165, 15, .93f);
+            Place(library.willow, -33, 182, -58, 1.15f);
+            Place(library.willow, -52, 98, 128, 1.1f);
+            var random = new System.Random(557);
+            float R() => (float)random.NextDouble();
+            foreach (var anchor in new[] { new Vector2(-5, 5), new Vector2(5.6f, 6.7f),
+                                           new Vector2(-6.8f, 8.8f), new Vector2(-23, 162),
+                                           new Vector2(38, 161), new Vector2(-31, 136) })
+                for (int i = 0; i < 13; i++)
+                {
+                    var plant = i % 5 == 0 ? library.lupine : i % 4 == 0 ? library.broom : library.fescue;
+                    Place(plant, anchor.x + (R() - .5f) * 1.9f, anchor.y + R() * 3.2f, 360 * R(),
+                          .58f + R() * .68f);
+                }
+        }
+
         void Landscape()
         {
             const int columns = 385, rows = 753;
@@ -92,12 +118,13 @@ namespace SwingScope
             mesh.triangles = tris;
             mesh.RecalculateNormals();
             Geometry("Headland", mesh, land);
-            var horizon = Paint(0, Color.white, 1000);
-            horizon.mainTexture = skyDome;
-            Part(eye.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 3000, horizon);
-            var ocean = Part(null, PrimitiveType.Quad, new Vector3(0, SeaLevel, 200),
-                             new Vector3(3500, 3500, 1), Paint(6, Color.white, 2450));
-            ocean.rotation = Quaternion.Euler(90, 0, 0);
+            Instantiate(library.sky, eye.transform, false);
+            var ocean = Instantiate(library.ocean);
+            ocean.transform.position = new Vector3(0, SeaLevel, 200);
+            var sea = ocean.GetComponent<MeshRenderer>();
+            sea.sharedMaterial = Keep(new Material(sea.sharedMaterial));
+            sea.sharedMaterial.SetFloat("_Coast", 1);
+            PlantLibrary();
             DressShore(mesh, grid, columns);
         }
     }

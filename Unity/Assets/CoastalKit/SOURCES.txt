@@ -1,0 +1,24 @@
+SwingScope Coastal Kit
+Unity 6000.3.12f1 with Universal Render Pipeline 17.3.0
+
+Drag models from Generated/Prefabs. One unit is one yard. In metre scenes
+use a parent at scale 0.9144. Use a directional sun and Gamma color space
+to match the reference player. Set camera far clip above 1500 for the sky.
+Attach the sky to the camera at local origin. Water is an animated plane.
+Bunker inserts require a hole in the surrounding terrain. The prefabs
+supply visuals only. Add colliders and gameplay rules for your own scene.
+Duplicate custom variants outside Generated before rebuilding.
+
+Tools > Coastal Kit > Validate assets
+Tools > Coastal Kit > Rebuild assets   (overwrites Generated)
+Tools > Coastal Kit > Export package   (writes CoastalKit.unitypackage)
+
+CC0 sources from Poly Haven
+https://polyhaven.com/license
+SkyDome.jpg  Greg Zaal and Jarod Guest
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+Bark.jpg  Dimitrios Savva
+https://polyhaven.com/a/knotted_pine_bark
+
+Other kit assets and code retain the terms of the source repository.
+https://github.com/ichen27/golf-launch-monitor-ios

@@ -46,6 +46,62 @@ namespace SwingScope
                 File.WriteAllBytes(Path.Combine(folder, name + ".png"), frameTexture.EncodeToPNG());
                 Destroy(frameTexture);
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tourLibrary") >= 0)
+            {
+                hideHud = true;
+                live = true;
+                eye.cullingMask = 1 << 30;
+                eye.backgroundColor = new Color(.76f, .82f, .84f);
+                eye.nearClipPlane = .005f;
+                foreach (var prefab in library.Items)
+                {
+                    var item = Instantiate(prefab);
+                    foreach (var child in item.GetComponentsInChildren<Transform>())
+                        child.gameObject.layer = 30;
+                    var renderers = item.GetComponentsInChildren<MeshRenderer>();
+                    var bounds = renderers[0].bounds;
+                    foreach (var renderer in renderers)
+                        bounds.Encapsulate(renderer.bounds);
+                    bool surface = prefab == library.greenTile || prefab == library.fairwayTile ||
+                                   prefab == library.roughTile || prefab == library.sandTile;
+                    bool sand = prefab == library.pot || prefab == library.crescent;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        eye.orthographic = false;
+                        eye.fieldOfView = 44;
+                        var angle = Quaternion.Euler(i == 0 ? 8 : 24, i == 0 ? 12 : 123, 0);
+                        float span = Mathf.Max(bounds.size.y, bounds.size.x * .64f, bounds.size.z * .65f);
+                        if (sand)
+                            angle = Quaternion.Euler(i == 0 ? 36 : 76, i == 0 ? 23 : -12, 0);
+                        if (prefab == library.ocean || prefab == library.sky)
+                        {
+                            bool sky = prefab == library.sky;
+                            eye.transform.SetPositionAndRotation(
+                                new Vector3(0, sky ? 0 : 3, 0),
+                                Quaternion.Euler(sky ? -21 : (i == 0 ? 28 : 57), i * 105, 0));
+                        }
+                        else if (surface)
+                        {
+                            eye.orthographic = true;
+                            eye.orthographicSize = i == 0 ? .277f : .123f;
+                            eye.transform.SetPositionAndRotation(Vector3.up, Quaternion.Euler(90, 0, 0));
+                        }
+                        else
+                        {
+                            eye.fieldOfView = 29;
+                            eye.transform.SetPositionAndRotation(
+                                bounds.center - angle * Vector3.forward * span * 2.52f, angle);
+                        }
+                        yield return null;
+                        yield return Capture("kit-" + prefab.name + "-" + i);
+                    }
+                    item.SetActive(false);
+                    Destroy(item);
+                }
+                Debug.Log("Library checks passed");
+                Application.Quit();
+                yield break;
+            }
             bool film = Array.IndexOf(Environment.GetCommandLineArgs(), "-tourFilm") >= 0;
             if (film)
                 StartCoroutine(RecordFrames(folder));

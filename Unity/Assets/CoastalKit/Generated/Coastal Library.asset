@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fb62d7bddfdd4f4380b9433dc534b3e, type: 3}
+  m_Name: Coastal Library
+  m_EditorClassIdentifier: Assembly-CSharp::SwingScope.Coastal.CoastalLibrary
+  green: {fileID: 2800000, guid: 7fb5f30bab16245fb985992c0836b25d, type: 3}
+  fairway: {fileID: 2800000, guid: d2d37c934d7a347f5b6c826cc68c3451, type: 3}
+  rough: {fileID: 2800000, guid: 1b71532a020cf494c8a941cc367b93b6, type: 3}
+  sand: {fileID: 2800000, guid: c9715b7f724e941e5a2c1eb2e73cf5fe, type: 3}
+  needles: {fileID: 2800000, guid: bbd5aacb86bac4111ab088b3ad10575e, type: 3}
+  greenTile: {fileID: 8230214532163271278, guid: bc8b57dd3d00c448b9371328521ab298, type: 3}
+  fairwayTile: {fileID: 5138378236910558595, guid: 39038366f8a5c4558be9daacea529c64, type: 3}
+  roughTile: {fileID: 1744021018034969560, guid: d9d06cc613a244af69eb67e0c1166511, type: 3}
+  sandTile: {fileID: 5886958950618306698, guid: a55003a5e8c3248afba2d8b69169e8dc, type: 3}
+  pot: {fileID: 8478949272342483057, guid: 02fd17c0ab0d84ed1abacc26476765bc, type: 3}
+  crescent: {fileID: 7966615067590654693, guid: 317d40ce19a6a452b8d6cd05f4a7ee3d, type: 3}
+  pine: {fileID: 4874894139290027585, guid: c4e0221be3d94462782274425af42b21, type: 3}
+  cypress: {fileID: 2545425065374851668, guid: bfa112d2566894b2c9fdaf2c64cf0763, type: 3}
+  willow: {fileID: 7218431128455030987, guid: 63f04669fe3b74113bc4f438a9459fbc, type: 3}
+  fescue: {fileID: 5205852230216426962, guid: e28bd1b9b167c42af900dcfa52ba1875, type: 3}
+  lupine: {fileID: 6287793021823287651, guid: 9303fe61174974f139a2d4b3548b7d9e, type: 3}
+  broom: {fileID: 6528518906881287499, guid: 136935502eeed4935aa495e2cd256e4e, type: 3}
+  sky: {fileID: 5614071317940085247, guid: b0644c6999456492bb82e42142bdfe4b, type: 3}
+  ocean: {fileID: 5262432973615574824, guid: fc9e5b5cebf0640a0aea5ecf3a966d58, type: 3}
+  ball: {fileID: 8903564792343609069, guid: 7f9998482f5004301ad5d5eeed19cde6, type: 3}

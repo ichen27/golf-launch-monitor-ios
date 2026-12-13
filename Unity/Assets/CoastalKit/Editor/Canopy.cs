@@ -1,12 +1,12 @@
 using UnityEngine;
 
-namespace SwingScope
+namespace SwingScope.Coastal
 {
-    public sealed partial class TourRange
+    internal static partial class KitBuilder
     {
         // A tile of needle sprays for the outer branches. Generate it once, including
         // interior gaps, so the same silhouette is available to the sun and the camera.
-        Texture2D Needles()
+        static Texture2D Needles()
         {
             const int size = 256;
             var random = new System.Random(904);
@@ -44,10 +44,10 @@ namespace SwingScope
             for (int i = 0; i < 10; i++)
                 Spray(new Vector2(128, 12), (i - 4.5f) * .197f,
                       (102 + Next() * 30) * (1 - .07f * Mathf.Abs(i - 4.5f)), 3);
-            var mask = Keep(new Texture2D(size, size, TextureFormat.RGBA32, true, true));
+            var mask = new Texture2D(size, size, TextureFormat.RGBA32, true, true);
             mask.wrapMode = TextureWrapMode.Clamp;
             mask.SetPixels32(pixels);
-            mask.Apply(true, true);
+            mask.Apply(true, false);
             return mask;
         }
     }
