@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>SwingScope · Camera placement study</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.48 system-ui,sans-serif;color:#192c2b;background:#f5f5ef;margin:0}
+main{max-width:1170px;margin:auto;padding:32px 26px}header,section{border-bottom:1px solid #c6d1ca;padding:18px 0 28px}
+header{padding-top:0}h1,h2,h3,p{margin:0 0 12px}h1{font:500 clamp(35px,5vw,60px)/1.1 Georgia;letter-spacing:-.035em}h2{font:500 30px Georgia}
+small,.sub{color:#496561}b.label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#23675d}header p{font-size:17px;max-width:850px}
+.split{display:grid;grid-template-columns:1fr 1.17fr;gap:32px}
+button,select{font:inherit;color:inherit;border:1px solid #b3c3ba;border-radius:7px;padding:6px;background:white;cursor:pointer}
+#matrix{display:grid;grid-template-columns:1.26fr repeat(6,1fr);align-items:center;gap:5px;text-align:center;font-variant-numeric:tabular-nums}
+#matrix button{font-weight:600;font-size:16px;height:44px;border:none}
+#matrix button[aria-pressed=true]{outline:3px solid #d37734;outline-offset:0}
+#matrix span{font-size:13px}.bar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:10px 0}
+canvas{width:100%;background:#132927;display:block;border-radius:8px}input[type=range]{flex:1;min-width:80px;accent-color:#0c6859}#desc,#shot{font-size:14px}
+table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;border-bottom:1px solid #c6d1ca;padding:10px 8px}td:first-child,th:first-child{text-align:left}thead{font-size:13px}tbody tr:first-child{background:#dbeae1}
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gallery img{width:100%;border-radius:7px}figure{margin:0}figcaption{font-size:13px}
+@media(max-width:880px){.split{grid-template-columns:1fr}.gallery{grid-template-columns:1fr 1fr}main{padding:18px 12px}#matrix{gap:4px}}
+</style>
+<main>
+<header><b class="label">SwingScope &nbsp; / &nbsp; Synthetic camera study &nbsp; · &nbsp; 240 fps</b>
+<h1>Where should the camera go?</h1>
+<p id="lead"></p>
+<span class="sub">Simulation only. Every view assumes a calibrated camera and a known ball position on the mat. Real phone accuracy remains untested.</span></header>
+<section class="split"><div>
+<h2>36 camera positions</h2>
+<div class="bar"><label for="mode">Show passes</label><select id="mode"><option value="all">Both environments</option><option value="indoor">Indoor net</option><option value="outdoor">Outdoor range</option><option value="scale">Both with +2% scale error</option></select></div>
+<div id="matrix"></div>
+<div class="bar"><small id="legend"></small></div>
+<p id="desc"></p><small>Choose a cell to inspect its view. Height is measured to the lens. At 0° the camera looks down the target line. At 90° it faces the golfer across the ball.</small>
+</div><div>
+<h2 id="heading"></h2>
+<div class="bar"><select aria-label="Example swing" id="scene"><option value="0">Indoor · driver</option><option value="3">Outdoor · iron</option></select>
+<label><input type="checkbox" id="overlay" checked> Show tracked centers</label></div>
+<canvas width="960" height="540" id="view" aria-label="Selected simulation frame"></canvas>
+<div class="bar"><button id="play">Play</button><input type="range" min="0" max="14" value="9" id="frame" aria-label="Frame"><span id="time"></span></div>
+<p id="shot"></p>
+<small>Each example replays the same swing across placements. Frames are reduced for display. Times are relative to contact. Dots show the track used for the estimate.</small>
+</div></section>
+<section>
+<h2>Fresh swings for the finalists</h2>
+<p id="trial"></p>
+<div style="overflow:auto"><table><thead><tr><th>Lens · angle</th><th>Passes</th><th>Indoor</th><th>Outdoor</th><th>No read</th><th>False triggers</th><th>+2% scale</th><th>Speed</th><th>Launch</th><th>Direction</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="sub">The last three columns show median absolute errors on returned readings. A pass requires speed within 3 mph, launch angle within 1.5° and direction within 1.5°. No-reads count as failures. The scale test increases the camera position and aim coordinates supplied to the solver by 2% while keeping every frame unchanged.</p>
+</section>
+<section><h2>How sensitive is the result?</h2>
+<p>Each column changes one condition and counts strikes within all limits. The brightness test multiplies decoded RGB values by 0.8. This isolates the detector’s sensitivity to brightness. Real low-light capture also changes blur and noise.</p>
+<div style="overflow:auto"><table><thead><tr><th>Lens · angle</th><th>Reference</th><th>−2% scale</th><th>+2% scale</th><th>Ignore row timing</th><th>Darker pixels</th></tr></thead><tbody id="stress"></tbody></table></div></section>
+<section><h2>What was in the scene?</h2><div class="gallery" id="parts"></div>
+<p style="margin-top:15px">These close-ups use a separate inspection camera with the shutter frozen. The detector sees only the selected camera. Club motion is constructed from the sampled launch. The golfer is a simplified obstruction. No brand-specific club scans, independent impact prediction or measured phone optics were used.</p>
+<p class="sub">The lens sits 2.35–2.65 m horizontally from the ball. The renderer samples five times per exposure and models row timing, radial distortion, edge darkening, softness, sensor grain and JPEG compression at 960 × 540. Indoor flight ends before the 2.5 m net. The grid and confirmation use synthetic shots and separate seeds.</p>
+</section></main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id), label=r=>r.cm+' cm · '+r.angle+'°', ratio=s=>s.within_all+' / '+s.hits;
+const rank=data.confirm.sort((x,y)=>y.all.within_all-x.all.within_all||x.all.false_triggers-y.all.false_triggers||y.all.scaled_pass-x.all.scaled_pass);
+const topRow=rank[0],s=topRow.all;
+el('lead').textContent=rank.filter(r=>r.all.within_all===s.within_all).map(label).join(' and ')+' scored '+ratio(s)+' strikes within all three limits on fresh swings. These are candidates for a phone test. Small differences between positions can be sampling noise.';
+el('trial').textContent='Each finalist saw the same '+s.hits+' strikes and '+(s.swings-s.hits)+' practice swings, evenly split between the two settings.';
+for(const r of rank){let x=r.all;el('results').insertAdjacentHTML('beforeend','<tr>'+[label(r),ratio(x),ratio(r.indoor),ratio(r.outdoor),x.hits-x.read,x.false_triggers,x.scaled_pass,...x.median_abs.slice(0,3).map((v,i)=>v.toFixed(2)+(i?'°':' mph'))].map(v=>'<td>'+v+'</td>').join('')+'</tr>')}
+for(const r of rank){const v=data.stress.find(x=>label(x)===label(r));el('stress').insertAdjacentHTML('beforeend','<tr>'+[label(r),v.reference,v.minus_2_percent,r.all.scaled_pass,v.no_row_correction,v.dimmer_rgb].map(y=>'<td>'+y+'</td>').join('')+'</tr>')}
+data.gallery.forEach((src,i)=>{const name=['42.67 mm ball · 388 dimples','Driver · raised tee','Iron · grooved face','Wedge · higher loft'][i];el('parts').insertAdjacentHTML('beforeend','<figure><img alt="'+name+'" src="'+src+'"><figcaption>'+name+'</figcaption></figure>')});
+let selected=data.grid.find(r=>label(r)===label(topRow)),img,clip,timer;
+function matrix(){
+ const m=el('matrix'),mode=el('mode').value,k=mode==='scale'?'all':mode,key=mode==='scale'?'scaled_pass':'within_all';
+ m.innerHTML=['Lens','0°','15°','30°','45°','60°','90°'].map(x=>'<span>'+x+'</span>').join('');
+ let vals=data.grid.map(r=>r[k][key]),min=Math.min(...vals),max=Math.max(...vals);
+ el('legend').textContent='Passes out of '+selected[k].hits+' strikes. Darker cells score higher ('+min+' to '+max+').';
+ for(const r of data.grid){
+ if(r.angle===0)m.insertAdjacentHTML('beforeend','<span>'+r.cm+' cm</span>');
+ let b=document.createElement('button'),x=r[k][key],t=(x-min)/Math.max(1,max-min);
+ b.textContent=x;b.setAttribute('aria-label',label(r)+' · '+x+' passes');b.setAttribute('aria-pressed',r===selected);
+ b.style.background='hsl(162 36% '+(93-68*t)+'%)';b.style.color=t>.59?'white':'#102d25';
+ b.onclick=()=>{selected=r;matrix();update()};m.append(b)}
+ let x=selected[k];el('desc').textContent=label(selected)+'  ·  '+x[key]+' passes out of '+x.hits+' strikes.'+(mode==='scale'?'':' '+(x.hits-x.read)+' no-reads and '+x.false_triggers+' false triggers on '+(x.swings-x.hits)+' practice swings.');
+}
+function update(){
+ el('heading').textContent=label(selected);let key='000'+el('scene').value+'-'+String(selected.cm).padStart(2,'0')+'-'+String(selected.angle).padStart(2,'0')+'.npz';
+ clip=data.clips[key];img=new Image();img.onload=draw;img.src=clip.image;
+ const format=x=>x?x[0].toFixed(1)+' mph, '+x[1].toFixed(1)+'° launch, '+x[2].toFixed(1)+'° direction':'No reading';
+ el('shot').innerHTML='Simulated &nbsp; '+format(clip.actual)+'<br>Estimated (nominal) &nbsp; '+format(clip.estimate)
+}
+function draw(){
+ if(!img.naturalWidth)return;
+ const c=el('view').getContext('2d'),i=+el('frame').value;
+ c.drawImage(img,(i%5)*480,Math.floor(i/5)*270,480,270,0,0,960,540);
+ if(el('overlay').checked)for(let [j,x,y,d] of clip.track)if(j<=i){c.beginPath();c.arc(x,y,j===i?d/2+6:3,0,2*Math.PI);c.strokeStyle='#091815';c.lineWidth=5;c.stroke();c.strokeStyle='#ffd46b';c.lineWidth=3;c.stroke()}
+ el('time').textContent=((i+clip.offset)*1000/240).toFixed(1)+' ms'
+}
+el('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;el('play').textContent='Play'}else{el('play').textContent='Pause';timer=setInterval(()=>{el('frame').value=(+el('frame').value+1)%15;draw()},150)}};
+el('frame').oninput=el('overlay').onchange=draw;el('scene').onchange=update;el('mode').onchange=matrix;matrix();update();
+</script></html>

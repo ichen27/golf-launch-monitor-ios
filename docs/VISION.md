@@ -2,6 +2,8 @@
 
 [Watch five examples](../examples/tracking.mp4). The left panel is the actual 960 × 540 rear view with detections drawn after inference. The right panel shows a separate side camera for inspection and a magnified crop from the rear camera. It includes a practice swing and a failed driver reading. Slow motion holds camera frames while the side view advances between exposures. Times on the side view are relative to simulated contact or closest approach. Measurements appear after processing the burst.
 
+For the later multi-angle experiment with rolling shutter, see the [camera placement study](PLACEMENT.md). The original rear-only experiment below uses its own camera and calibration.
+
 ## What drives the ball?
 
 The renderer casts rays against a spinning sphere, an inclined swinging shaft with grip and clubhead, a tee, extra balls, a textured mat and an indoor bay or outdoor range. The driver has a rounded crown and flat face. Iron and wedge heads have different dimensions. A random camera sits 2.2–2.85 m behind the origin and 0.72–1.06 m above the ground. Three exposure samples model blur at 240 frames per simulated second. JPEG compression, grain, optical softness, pose, focal length, exposure timing and backgrounds vary.

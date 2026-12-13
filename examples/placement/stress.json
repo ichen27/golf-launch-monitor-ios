@@ -1,0 +1,65 @@
+[
+  {
+    "cm": 10,
+    "angle": 0,
+    "hits": 126,
+    "reference": 54,
+    "minus_2_percent": 29,
+    "no_row_correction": 19,
+    "dimmer_rgb": 71
+  },
+  {
+    "cm": 10,
+    "angle": 45,
+    "hits": 126,
+    "reference": 123,
+    "minus_2_percent": 96,
+    "no_row_correction": 74,
+    "dimmer_rgb": 105
+  },
+  {
+    "cm": 20,
+    "angle": 90,
+    "hits": 126,
+    "reference": 122,
+    "minus_2_percent": 111,
+    "no_row_correction": 99,
+    "dimmer_rgb": 22
+  },
+  {
+    "cm": 30,
+    "angle": 45,
+    "hits": 126,
+    "reference": 125,
+    "minus_2_percent": 92,
+    "no_row_correction": 56,
+    "dimmer_rgb": 114
+  },
+  {
+    "cm": 90,
+    "angle": 0,
+    "hits": 126,
+    "reference": 102,
+    "minus_2_percent": 50,
+    "no_row_correction": 22,
+    "dimmer_rgb": 86
+  },
+  {
+    "cm": 90,
+    "angle": 45,
+    "hits": 126,
+    "reference": 126,
+    "minus_2_percent": 84,
+    "no_row_correction": 37,
+    "dimmer_rgb": 120
+  },
+  {
+    "cm": 90,
+    "angle": 60,
+    "hits": 126,
+    "reference": 126,
+    "minus_2_percent": 103,
+    "no_row_correction": 61,
+    "dimmer_rgb": 111
+  }
+]
