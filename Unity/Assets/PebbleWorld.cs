@@ -13,7 +13,7 @@ namespace SwingScope
         Material coastSky, landMaterial, seaMaterial;
         Texture2D charts;
         Transform flag, teeMarkers;
-        bool daylight, aerial;
+        bool daylight = true, aerial;
         int builtHole = -1;
 
         void LoadCoast()
@@ -23,19 +23,18 @@ namespace SwingScope
             coast = PebbleCourse.Load();
             charts = Resources.Load<Texture2D>("PebbleMaps");
             coastline = new GameObject("Pebble Beach");
-            coastline.transform.SetParent(transform, false);
+            coastline.transform.SetParent(world, false);
             group = coastline.transform;
             coastSky = new Material(Resources.Load<Shader>("PebbleSky"));
-            landMaterial = new Material(Resources.Load<Shader>("PebbleLand"));
-            landMaterial.mainTexture = Resources.Load<Texture2D>("PebbleTurf");
+            coastSky.mainTexture = library.sky.GetComponent<MeshRenderer>().sharedMaterial.mainTexture;
+            landMaterial = Turf("PebbleTurf");
             seaMaterial = new Material(Resources.Load<Shader>("PebbleSea"));
             terrain = Layer("Monterey Peninsula", landMaterial);
             sea = Layer("Pacific", seaMaterial);
             flag = new GameObject("Hole").transform;
             flag.SetParent(group, false);
             group = flag;
-            Shape(PrimitiveType.Cylinder, Vector3.up * 1.45f, new Vector3(.067f, 1.45f, .067f), "#fffeed");
-            Shape(PrimitiveType.Cube, new Vector3(.52f, 2.58f, 0), new Vector3(1.05f, .65f, .04f), "#ff512e");
+            Flag(Vector3.zero, 2.92f, "#ff512e");
             teeMarkers = new GameObject("Blue tees").transform;
             teeMarkers.SetParent(coastline.transform, false);
             group = teeMarkers;
@@ -124,7 +123,9 @@ namespace SwingScope
             sea.triangles = indices;
             if (pines)
             {
-                Destroy(coastline.transform.Find("Windward cypress").gameObject);
+                var old = coastline.transform.Find("Windward cypress").gameObject;
+                old.SetActive(false);
+                Destroy(old);
                 Destroy(pines);
             }
             group = coastline.transform;
@@ -134,6 +135,7 @@ namespace SwingScope
                               .ToArray());
             group = null;
             flag.position = coast.Ground(Hole.Pin);
+            PlaceTeeGrass();
             teeMarkers.position = coast.Ground(Hole.Tee);
             teeMarkers.rotation = Quaternion.LookRotation(Horizontal((Hole.route[1] - Hole.Tee).normalized));
             foreach (Transform marker in teeMarkers)
@@ -150,8 +152,8 @@ namespace SwingScope
         {
             var origin = coast.Ground(round.pos);
             var forward = Horizontal(heading);
-            ball.position = origin + Vector3.up * .09f;
-            ball.localScale = Vector3.one * .18f;
+            ball.position = origin + Vector3.up * .047f;
+            ball.localScale = Vector3.one * .094f;
             trace.positionCount = 0;
             trace.widthMultiplier = .105f;
             flag.rotation = Quaternion.LookRotation(forward);

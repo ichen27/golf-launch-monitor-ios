@@ -105,28 +105,7 @@ namespace SwingScope
         {
             var red = Paint(3, Hex("E95A3D"), 2210);
             var pole = Paint(5, new Color(1, .985f, .89f), 2200);
-            var cloth = Keep(new Mesh { name = "Flag" });
-            var v = new Vector3[26];
-            var uv = new Vector2[26];
-            var ix = new int[72];
-            for (int i = 0; i < 13; i++)
-            {
-                float u = i / 12f;
-                v[2 * i] = new Vector3(u, .12f * u, 0);
-                v[2 * i + 1] = new Vector3(u, 1 - .19f * u, 0);
-                uv[2 * i] = new Vector2(u, 0);
-                uv[2 * i + 1] = new Vector2(u, 1);
-                if (i < 12)
-                {
-                    int k = i * 2;
-                    int[] pair = { k, k + 1, k + 2, k + 2, k + 1, k + 3 };
-                    pair.CopyTo(ix, i * 6);
-                }
-            }
-            cloth.vertices = v;
-            cloth.uv = uv;
-            cloth.triangles = ix;
-            cloth.RecalculateNormals();
+            var cloth = Keep(FlagCloth.Create());
             void Place(Transform parent, Vector3 pos, float height)
             {
                 Part(parent, PrimitiveType.Cylinder, pos + Vector3.up * (height * .5f),
@@ -237,6 +216,10 @@ namespace SwingScope
 
         void OnDestroy()
         {
+            if (strike)
+                Destroy(strike);
+            if (tap)
+                Destroy(tap);
             if (overview)
                 overview.Release();
             foreach (var obj in resources)

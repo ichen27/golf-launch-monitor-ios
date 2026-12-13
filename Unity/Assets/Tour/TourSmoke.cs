@@ -29,6 +29,17 @@ namespace SwingScope
             Time.captureFramerate = 0;
         }
 
+        internal IEnumerator CheckEmbeddedShot()
+        {
+            muted = true;
+            Hit();
+            while (live)
+                yield return null;
+            if (shots.Count != 1 || !last.hit)
+                throw new InvalidOperationException("Embedded 160-yard shot missed");
+            Debug.Log("Tour 160-yard target passed");
+        }
+
         IEnumerator Start()
         {
             if (!testing)

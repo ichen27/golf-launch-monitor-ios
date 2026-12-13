@@ -20,7 +20,9 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 **[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
 
-![Pebble Beach seventh hole in Unity](examples/pebble/unity/pebble.png)
+Play all 18 Pebble Beach holes, Range and Closest to Pin with the same Coastal Kit scenery. Open **Tour Range** between shots and choose **Back to Golf** to resume your round.
+
+![Four playable modes in SwingScope Golf](examples/range/unity/modes.jpg)
 
 **[Open the driving range](examples/range/range.html)** · [Practice controls](docs/RANGE.md)
 

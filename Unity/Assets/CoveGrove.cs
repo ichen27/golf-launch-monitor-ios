@@ -1,83 +1,92 @@
-using System.Collections.Generic;
+using System.Linq;
+using SwingScope.Coastal;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SwingScope
 {
-    // Build a grove in one mesh, with the same anchors as the overhead map.
-    // Each winding trunk has a low fork and overlapping, wind-shaped crowns.
-    sealed class CoveGrove
+    public sealed partial class CoveRange
     {
-        readonly System.Random random = new System.Random(411);
-        readonly List<Vector3> vertices = new List<Vector3>();
-        readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
-        float Next() => (float)random.NextDouble();
+        Material groveBark, groveLeaves;
 
-        void Branch(Vector3 start, Vector3 end, float radius)
+        // Spend the detail budget along the line of play, including the approach
+        // on doglegs. The overhead maps and 3D scenery share the same anchors.
+        float DistanceToPlay(CoveModel.Tree tree, bool course)
         {
-            int first = vertices.Count;
-            var axis = (end - start).normalized;
-            var u = Vector3.Cross(axis, Vector3.forward).normalized * radius;
-            var v = Vector3.Cross(axis, u);
-            for (int i = 0; i < 6; i++)
+            var p = new Vector2(tree.x, -tree.z);
+            if (!course)
+                return tree.x * tree.x + tree.z * tree.z * .14f;
+            var route = Hole.route;
+            float best = float.MaxValue;
+            for (int i = 1; i < route.Length; i++)
             {
-                float a = i * Mathf.PI / 3;
-                var offset = Mathf.Cos(a) * u + Mathf.Sin(a) * v;
-                vertices.Add(start + offset);
-                vertices.Add(end + offset * .55f);
-                int left = first + 2 * i, right = first + 2 * ((i + 1) % 6);
-                faces[0].AddRange(new[] { left, right, left + 1, right, right + 1, left + 1 });
+                var line = route[i] - route[i - 1];
+                var offset = p - route[i - 1];
+                float t = Mathf.Clamp01(Vector2.Dot(offset, line) / Mathf.Max(.01f, line.sqrMagnitude));
+                best = Mathf.Min(best, (offset - line * t).sqrMagnitude);
             }
+            return best;
         }
 
-        void Crown(Vector3 center, Vector3 radius, int color)
+        Mesh Grove(CoveModel.Tree[] trees)
         {
-            const int sides = 8;
-            int first = vertices.Count;
-            vertices.Add(center - Vector3.up * radius.y);
-            for (int ring = -1; ring <= 1; ring++)
-            for (int i = 0; i < sides; i++)
+            var root = new GameObject("Windward cypress");
+            root.transform.SetParent(group, false);
+            bool course = coastline && group == coastline.transform;
+            bool pins = group.name == "Field";
+            if (!groveBark)
             {
-                float a = (i + .43f * ring) * (2 * Mathf.PI / sides);
-                float size = (ring == 0 ? 1 : .73f) * (.81f + Next() * .38f);
-                var p = new Vector3(Mathf.Cos(a) * size, ring * .62f + Next() * .2f, Mathf.Sin(a) * size);
-                vertices.Add(center + Vector3.Scale(p, radius));
+                groveBark = new Material(
+                    library.cypress.transform.Find("Trunk").GetComponent<MeshRenderer>().sharedMaterial);
+                groveLeaves = new Material(groveBark.shader) { mainTexture = library.needles };
+                groveLeaves.SetFloat("_Kind", 1);
             }
-            int top = vertices.Count;
-            vertices.Add(center + Vector3.up * radius.y);
-            for (int i = 0; i < sides; i++)
+            var wood = new Batch();
+            var leaves = new Batch();
+            var up = Vector3.up;
+            int budget = Application.isMobilePlatform ? 14 : 32;
+            foreach (var tree in trees.OrderBy(t => DistanceToPlay(t, course)))
             {
-                int a = first + 1 + i, b = first + 1 + (i + 1) % sides;
-                faces[color].AddRange(new[] { first, a, b });
-                for (int j = 0; j < 2; j++, a += sides, b += sides)
-                    faces[color].AddRange(new[] { a, a + sides, b, b, a + sides, b + sides });
-                faces[color].AddRange(new[] { a, top, b });
-            }
-        }
-
-        public Mesh Build(CoveModel.Tree[] trees)
-        {
-            foreach (var tree in trees)
-            {
-                var foot = new Vector3(tree.x, tree.y - .3f, tree.z);
+                var foot = new Vector3(tree.x, tree.y - .24f, tree.z);
                 float h = tree.h, w = tree.w;
-                var fork = foot + new Vector3(.14f * w, .35f * h, 0);
-                Branch(foot, fork, h * .034f);
-                float turn = Next() * 6.28f;
-                for (int j = 0; j < 7; j++)
+                float phase = Mathf.Repeat(tree.x * 7.81f + tree.z * 3.71f, 6.28f);
+                if (budget-- > 0)
                 {
-                    float a = turn + j * 2.4f;
-                    float spread = j == 0 ? 0 : w * (.54f + Next() * .54f);
-                    float y = j == 0 ? .86f : .57f + Next() * .22f;
-                    var center = foot + new Vector3(Mathf.Cos(a) * spread + .18f*w, h*y, Mathf.Sin(a)*spread);
-                    Branch(fork, center, h * .016f);
-                    Crown(center, new Vector3(.82f*w, h*(.11f+.07f*Next()), .74f*w),
-                        j == 0 ? 3 : (y < .65f ? 1 : 2));
+                    bool pine = h > w * 3.14f;
+                    bool willow = !course && !pine && (pins ? tree.x > 12 : tree.x > 0 && tree.z < 106);
+                    var prefab = pine ? library.pine : willow ? library.willow : library.cypress;
+                    var go = Instantiate(prefab, foot, Quaternion.Euler(0, phase * Mathf.Rad2Deg, 0),
+                                         root.transform);
+                    float width = w / (pine ? 3.3f : 5.5f);
+                    go.transform.localScale = new Vector3(width, h / (pine ? 15f : 9.4f), width);
+                    continue;
+                }
+                // The rest of the grove shares two draws instead of duplicating
+                // detailed meshes for hundreds of distant trees on each hole.
+                var fork = foot + new Vector3(-.17f * w, .34f * h, 0);
+                wood.Limb(foot, fork, h * .036f, h * .023f);
+                for (int j = 0; j < 8; j++)
+                {
+                    float angle = phase + j * 2.4f;
+                    var dir = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                    var center = fork + dir * w * (j == 0 ? .1f : .91f) +
+                                 up * h * (j == 0 ? .38f : .26f + .08f * Mathf.Sin(3 * angle));
+                    wood.Limb(fork, center, h * .015f, h * .006f);
+                    var color =
+                        Color.Lerp(Tint("#1e5035"), Tint("#829744"), .44f + .33f * Mathf.Sin(angle * 4));
+                    leaves.Bough(center - up * .08f * h, center + dir * w * .66f + up * h * .29f, w * 1.07f,
+                                 color);
                 }
             }
-            var mesh = new Mesh { name = "Cypress grove", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = faces.Length };
-            mesh.SetVertices(vertices);
-            for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
-            mesh.RecalculateNormals();
+            Mesh trunks = wood.Build("Trunks"), sprays = leaves.Build("Sprays");
+            var mesh = new Mesh { name = "Distant grove", indexFormat = IndexFormat.UInt32 };
+            mesh.CombineMeshes(
+                new[] { new CombineInstance { mesh = trunks }, new CombineInstance { mesh = sprays } }, false,
+                false);
+            Destroy(trunks);
+            Destroy(sprays);
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            root.AddComponent<MeshRenderer>().sharedMaterials = new[] { groveBark, groveLeaves };
             return mesh;
         }
     }

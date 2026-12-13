@@ -13,6 +13,8 @@ namespace SwingScope
     {
         const string ScenePath = "Assets/CypressCove.unity";
 
+        const string TourPath = "Assets/Tour/TourRange.unity";
+
         [MenuItem("SwingScope/Prepare golf scene")]
         public static void Prepare()
         {
@@ -64,11 +66,12 @@ namespace SwingScope
             if (!File.Exists(ScenePath))
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                new GameObject("Cypress Cove").AddComponent<CoveRange>();
+                var range = new GameObject("Cypress Cove").AddComponent<CoveRange>();
+                range.library=AssetDatabase.LoadAssetAtPath<Coastal.CoastalLibrary>("Assets/CoastalKit/Generated/Coastal Library.asset");
                 EditorSceneManager.SaveScene(scene, ScenePath);
             }
             else EditorSceneManager.OpenScene(ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(TourPath,true) };
             AssetDatabase.SaveAssets();
         }
 
@@ -90,7 +93,7 @@ namespace SwingScope
             if (EditorSceneManager.GetActiveScene().path != ScenePath)
                 throw new InvalidOperationException("Range preparation cancelled.");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string scene = tour ? "Assets/Tour/TourRange.unity" : ScenePath;
+            var scenes = tour ? new[]{TourPath} : new[]{ScenePath,TourPath};
             string id = PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone);
             string product = PlayerSettings.productName;
             int height = PlayerSettings.defaultScreenHeight;
@@ -102,7 +105,8 @@ namespace SwingScope
                     PlayerSettings.defaultScreenHeight = 720;
                     PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,
                         "com.ichen27.swingscope.tour");
-                    foreach (string name in new[] {"Plan", "Tee", "Grass"})
+                }
+                foreach (string name in new[] {"Plan", "Tee", "Grass"})
                     {
                         var tex = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tour/{name}.png");
                         tex.textureCompression = TextureImporterCompression.Uncompressed;
@@ -111,8 +115,7 @@ namespace SwingScope
                         tex.anisoLevel = 8;
                         tex.SaveAndReimport();
                     }
-                }
-                var report = BuildPipeline.BuildPlayer(new[] { scene }, path, target, BuildOptions.None);
+                var report = BuildPipeline.BuildPlayer(scenes, path, target, BuildOptions.None);
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new InvalidOperationException($"{target} build failed with {report.summary.totalErrors} errors.");
                 Debug.Log($"Range built for {target} at {path}");
