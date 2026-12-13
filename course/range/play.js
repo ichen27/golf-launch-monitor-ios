@@ -7,7 +7,9 @@ import { sky, treeImage } from "../scene.js";
 import { rangeLanding, landing } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
-const { pins, trees, shots } = JSON.parse($("model").textContent);
+const { pins, trees, shots, heights, spots, woods } = JSON.parse(
+  $("model").textContent,
+);
 const clubs = [...new Set(shots.map((s) => s.club))];
 const point = (x, y, z) => new T.Vector3(x, y, -z);
 let range = true,
@@ -63,7 +65,21 @@ turf.onBeforeCompile = (shader) => {
   `,
   );
 };
-plane(200, 360, turf, 0, 160);
+const field = plane(200, 360, turf, 0, 160);
+const level = field.geometry;
+const banks = new T.PlaneGeometry(200, 360, 100, 180);
+heights.forEach((height, i) => banks.attributes.position.setZ(i, height));
+banks.computeVertexNormals();
+// Keep the original turf colors on the level lane. Light the banks from the sunset.
+const shade = [];
+for (let i = 0; i < heights.length; i++) {
+  const normal = banks.attributes.normal;
+  const light = 1 + 0.85 * normal.getX(i) + 1.3 * normal.getY(i);
+  const tone = T.MathUtils.clamp(light, 0.42, 1.34);
+  shade.push(tone, tone, tone);
+}
+banks.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
+
 const surround = plane(3000, 3000, flat("#488c91"), -0.11, 120);
 const targets = new T.Group(),
   edge = new T.Group();
@@ -81,14 +97,32 @@ trees.forEach(({ x, z, h, w }, i) => {
   tree.position.copy(point(x, h * 0.47, z));
   tree.scale.set(w * 3, h, 1);
   targets.add(tree);
-  if (i < 78) {
-    const side = tree.clone();
-    side.position.copy(
-      point((i % 2 ? 1 : -1) * (97 + 5 * Math.cos(i)), h * 0.47, i * 4.65 - 15),
-    );
-    edge.add(side);
-  }
 });
+woods.forEach(({ x, y, z, h, w }, i) => {
+  const tree = new T.Sprite(foliage[i % 4]);
+  tree.position.copy(point(x, y + h * 0.47, z));
+  tree.scale.set(w * 3, h, 1);
+  edge.add(tree);
+});
+const pennant = new T.BufferGeometry();
+pennant.setAttribute(
+  "position",
+  new T.Float32BufferAttribute([0, 0, 0, 1.85, -0.57, 0, 0, -1.14, 0], 3),
+);
+const red = flat("#ff512e");
+red.side = T.DoubleSide;
+for (const { x, y, z } of spots) {
+  edge.add(
+    object(
+      new T.CylinderGeometry(0.06, 0.075, 4.4, 6),
+      flat("#fffeed"),
+      x,
+      y + 1.6,
+      z,
+    ),
+    object(pennant, red, x, y + 3.8, z),
+  );
+}
 for (const p of pins) {
   const pole = object(
     new T.CylinderGeometry(0.084, 0.095, 4, 8),
@@ -150,8 +184,8 @@ function draw() {
   renderer.render(scene, camera);
 }
 function tee() {
-  camera.position.copy(range ? point(0, 9.8, -29) : world(-20, 5.4));
-  camera.lookAt(range ? point(0, 0, 33) : world(24, 0));
+  camera.position.copy(range ? point(0, 12, -29) : world(-20, 5.4));
+  camera.lookAt(range ? point(0, 0, 27) : world(24, 0));
   camera.updateMatrixWorld();
   ball.position.copy(point(0, 0.135, 0));
   ball.scale.setScalar(1);
@@ -346,7 +380,7 @@ async function swing(record) {
     ball.scale.setScalar(1 + 1.8 * Math.sin(Math.PI * f));
     const cam = world(
       (range ? -29 : -20) + Math.max(0, f - 0.14) * carry * 0.94,
-      (range ? 9.8 : 5.4) + Math.sin(Math.PI * f) * peak * 0.66 + f * 14,
+      (range ? 12 : 5.4) + Math.sin(Math.PI * f) * peak * 0.66 + f * 14,
     );
     camera.position.copy(cam);
     camera.lookAt(pos.clone().lerp(points.at(-1), 0.24));
@@ -408,6 +442,9 @@ function switchMode() {
   tex.needsUpdate = true;
   $("chartImage").src = range ? $("striped").src : targetImage;
   surround.material.color.set(range ? "#3c7045" : "#488c91");
+  field.geometry = range ? banks : level;
+  turf.vertexColors = range;
+  turf.needsUpdate = true;
   edge.visible = range;
   targets.visible = !range;
   history = stored.filter(p => (p.target === 0) === range);
