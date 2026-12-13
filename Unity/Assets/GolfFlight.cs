@@ -19,13 +19,14 @@ namespace SwingScope
 
         public static GolfFlight Launch(PebbleCourse course, Vector2 start, Vector2 forward, float speed,
                                         float loft, float spin, Vector2 wind, float axis = 0,
-                                        float pinRadius = 0, float pinDistance = 0, float pinEast = 0)
+                                        float pinRadius = 0, float pinDistance = 0, float pinEast = 0,
+                                        System.Func<Vector2, string> surfaceAt = null)
         {
             var shot = new GolfFlight();
             var right = PebbleCourse.Right(forward);
             float Height(Vector2 at) => course == null ? 0 : course.Elevation(at);
             string Surface(Vector2 at) =>
-                course != null
+                surfaceAt != null ? surfaceAt(at) : course != null
                     ? course.Surface(at)
                     : (pinRadius > 0 && (at - new Vector2(pinEast, pinDistance)).magnitude <= pinRadius
                            ? "green"

@@ -78,18 +78,54 @@ namespace SwingScope
         [MenuItem("SwingScope/Export golf to Xcode")]
         public static void Export() => Build(BuildTarget.iOS, "Builds/iOS");
 
-        static void Build(BuildTarget target, string path)
+        [MenuItem("SwingScope/Build Tour Range sample for Mac")]
+        public static void Tour() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/Tour Range.app", true);
+
+        static void Build(BuildTarget target, string path, bool tour = false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != target)
                 throw new InvalidOperationException($"Switch the active Build Profile to {target} first.");
+            if (tour && !Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Prepare();
             if (EditorSceneManager.GetActiveScene().path != ScenePath)
                 throw new InvalidOperationException("Range preparation cancelled.");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, path, target, BuildOptions.None);
-            if (report.summary.result != BuildResult.Succeeded)
-                throw new InvalidOperationException($"{target} build failed with {report.summary.totalErrors} errors.");
-            Debug.Log($"Range built for {target} at {path}");
+            string scene = tour ? "Assets/Tour/TourRange.unity" : ScenePath;
+            string id = PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone);
+            string product = PlayerSettings.productName;
+            int height = PlayerSettings.defaultScreenHeight;
+            try
+            {
+                if (tour)
+                {
+                    PlayerSettings.productName = "Tour Range";
+                    PlayerSettings.defaultScreenHeight = 720;
+                    PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,
+                        "com.ichen27.swingscope.tour");
+                    foreach (string name in new[] {"Plan", "Tee", "Grass"})
+                    {
+                        var tex = (TextureImporter)AssetImporter.GetAtPath($"Assets/Tour/{name}.png");
+                        tex.textureCompression = TextureImporterCompression.Uncompressed;
+                        tex.npotScale = TextureImporterNPOTScale.None;
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        tex.anisoLevel = 8;
+                        tex.SaveAndReimport();
+                    }
+                }
+                var report = BuildPipeline.BuildPlayer(new[] { scene }, path, target, BuildOptions.None);
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new InvalidOperationException($"{target} build failed with {report.summary.totalErrors} errors.");
+                Debug.Log($"Range built for {target} at {path}");
+            }
+            finally
+            {
+                if (tour)
+                {
+                    PlayerSettings.productName = product;
+                    PlayerSettings.defaultScreenHeight = height;
+                    PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, id);
+                }
+            }
         }
     }
 }
