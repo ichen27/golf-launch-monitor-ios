@@ -511,7 +511,10 @@ extension RecorderTests {
     image.lifetime = .keepAlways
     add(image)
     app.buttons["Restart replay"].tap()
-    app.buttons["closeCourseReplay"].tap()
+    let close = app.buttons["closeCourseReplay"]
+    close.tap()
+    let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)
+    wait(for: [dismissed], timeout: 8)
   }
 
   func testAutomaticCourse() throws {
@@ -523,7 +526,7 @@ extension RecorderTests {
     app.buttons["Review shots"].tap()
     openSavedCourseReplay(app)
     checkCourseReplay(app, name: "Course landing")
-    app.buttons["Done"].tap()
+    app.navigationBars["Saved shots"].buttons["Done"].tap()
     XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 5))
     web.buttons["Next shot"].tap()
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 10))

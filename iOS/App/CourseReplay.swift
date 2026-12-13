@@ -77,9 +77,18 @@ struct CourseReplay: View {
             if !Task.isCancelled && !ready { failed = true }
           }
       } else {
-        ContentUnavailableView(
-          "Course replay unavailable", systemImage: "flag.slash",
-          description: Text("The saved path or its map could not be loaded."))
+        ContentUnavailableView {
+          Label("Course replay unavailable", systemImage: "flag.slash")
+        } description: {
+          Text(play == nil ? "The saved path or its map is missing." : "The course could not load.")
+        } actions: {
+          if play != nil {
+            Button("Try again") {
+              ready = false
+              failed = false
+            }.buttonStyle(ToolButton())
+          }
+        }
       }
     }.background(backdrop).foregroundStyle(.white)
       .statusBarHidden().persistentSystemOverlays(.hidden)
@@ -171,9 +180,18 @@ struct ShotLab: View {
           if !Task.isCancelled && !ready { failed = true }
         }
       } else {
-        ContentUnavailableView(
-          "Shot Lab unavailable", systemImage: "flag.slash",
-          description: Text("Close Shot Lab and try opening the range again."))
+        ContentUnavailableView {
+          Label("Shot Lab unavailable", systemImage: "flag.slash")
+        } description: {
+          Text("The practice range could not load.")
+        } actions: {
+          if failed {
+            Button("Try again") {
+              ready = false
+              failed = false
+            }.buttonStyle(ToolButton())
+          }
+        }
       }
     }.background(backdrop).foregroundStyle(.white).tint(accent)
       .statusBarHidden().persistentSystemOverlays(.hidden)
