@@ -147,3 +147,27 @@ test("capture waits for an in-progress checkpoint", async () => {
   await arm();
   assert.deepEqual(shots, ["after-save"]);
 });
+
+import { replayClock } from "./replay.js";
+
+test("saved playback follows archived samples through landing, pause, rewind and restart", () => {
+  const original = rangeStroke("first", pin, -3, preset, null, 0).shot;
+  const json = JSON.stringify(original);
+  const saved = JSON.parse(json);
+  const clock = replayClock(saved.time);
+  clock.play(1000);
+  clock.pause(1100);
+  assert.equal(clock.time(2000), 0.1);
+  clock.seek(saved.hang);
+  assert.deepEqual(playback(saved, clock.time(3000)).frame.slice(1, 3), saved.first);
+  assert.equal(playback(saved, clock.time(3000)).follow, 0);
+  clock.play(3000);
+  assert.ok(playback(saved, clock.time(3100)).follow > 0);
+  clock.seek(0.2);
+  assert.equal(playback(saved, clock.time(3200)).follow, 0);
+  clock.seek(100);
+  assert.deepEqual(playback(saved, clock.time(3300)).frame.slice(1, 3), saved.end);
+  clock.play(3400);
+  assert.equal(clock.time(3400), 0);
+  assert.equal(JSON.stringify(saved), json);
+});

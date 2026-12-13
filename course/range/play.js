@@ -1,3 +1,4 @@
+import { mountReplay } from "../replay.js";
 import { sessionBridge } from "../session.js";
 import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
@@ -6,6 +7,7 @@ import * as T from "three";
 import { teeCamera } from "./terrain.js";
 import { sky, treeImage } from "../scene.js";
 import { playback, swingInput } from "../playback.js";
+const archived = window.swingScopeReplay;
 const automatic = bridge.active && window.swingScopeAuto;
 
 const $ = (id) => document.getElementById(id);
@@ -374,9 +376,11 @@ async function swing(record, sensed = null) {
   update();
   lock(true);
   if (!event) event = rangeStroke("preview", range ? null : pin, aim, shot, null, history.length);
-  const flight = event.shot;
-  const carry = flight.carry / yard;
+  showFlight(event.shot, () => finishSwing(event));
+}
+function showFlight(flight, finish) {
   const origin = camera.position.clone();
+  const orientation = camera.quaternion.clone();
   const direction = camera.getWorldDirection(new T.Vector3());
   const look = origin.clone().addScaledVector(direction, 32);
   const toWorld = ([, forward, right, height]) => point(right / yard, height / yard, forward / yard);
@@ -384,12 +388,14 @@ async function swing(record, sensed = null) {
   line.visible = false;
   shadow.visible = false;
   distance.hidden = false;
-  const start = performance.now();
-  function frame(now) {
-    const sample = playback(flight, (now - start) / 1000);
+  function render(seconds) {
+    const sample = playback(flight, seconds);
     const pos = toWorld(sample.frame);
     ball.position.copy(pos);
-    if (sample.follow > 0) {
+    if (sample.follow === 0) {
+      camera.position.copy(origin);
+      camera.quaternion.copy(orientation);
+    } else {
       const chase = pos.clone().add(world(-12, 5));
       camera.position.copy(origin).lerp(chase, sample.follow);
       camera.lookAt(look.clone().lerp(pos, sample.follow));
@@ -425,49 +431,59 @@ async function swing(record, sensed = null) {
       pen.fill();
     }
     distance.textContent = Math.hypot(pos.x, pos.z).toFixed(1) + " yd";
-    if (!sample.done) return requestAnimationFrame(frame);
-    const mark = event.mark;
-    const previous = closest ? pinScore(history, pin.yd).best : null;
-    if (closest) mark.target = pin.yd;
-    history.push(mark);
-    if (bridge.active) stored.push({...mark,target:event.shot.target});
-    chart();
-    setTimeout(() => {
-      lock(false);
-      update();
-      if (!range && !closest)
-        $("result").innerHTML =
-          "<b>" +
-          (mark.hit ? "On green" : "Missed") +
-          "</b> " +
-          carry.toFixed(1) +
-          " yd carry &nbsp; " +
-          mark.miss.toFixed(1) +
-          " yd to pin";
-      if (closest) {
-        const label = !mark.hit ? "Off green" :
-          !previous || mark.miss < previous.miss ? "New best" : "On green";
-        $("result").innerHTML = "<b>" + label + "</b> " +
-          (mark.miss * 3).toFixed(1) + " ft to pin · " + carry.toFixed(1) + " yd carry";
-      }
-      if (range)
-        $("result").innerHTML =
-          "<b>" +
-          carry.toFixed(1) +
-          " yd carry</b> " +
-          (Math.abs(mark.x) < 0.05
-            ? "Center"
-            : Math.abs(mark.x).toFixed(1) +
-              " yd " +
-              (mark.x < 0 ? "left" : "right"));
-      $("result").hidden = false;
-      $("result").insertAdjacentText("beforeend", " · " + (flight.total / yard).toFixed(1) + " yd total");
-      $("pin").style.visibility = "hidden";
-      arm();
-    }, 750);
+    return sample.done;
+  }
+  if (archived) return mountReplay(flight, render);
+  const start = performance.now();
+  function frame(now) {
+    if (render((now - start) / 1000)) finish();
+    else requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-};
+}
+function finishSwing(event) {
+  const flight = event.shot;
+  const carry = flight.carry / yard;
+  const mark = event.mark;
+  const previous = closest ? pinScore(history, pin.yd).best : null;
+  if (closest) mark.target = pin.yd;
+  history.push(mark);
+  if (bridge.active) stored.push({...mark,target:event.shot.target});
+  chart();
+  setTimeout(() => {
+    lock(false);
+    update();
+    if (!range && !closest)
+      $("result").innerHTML =
+        "<b>" +
+        (mark.hit ? "On green" : "Missed") +
+        "</b> " +
+        carry.toFixed(1) +
+        " yd carry &nbsp; " +
+        mark.miss.toFixed(1) +
+        " yd to pin";
+    if (closest) {
+      const label = !mark.hit ? "Off green" :
+        !previous || mark.miss < previous.miss ? "New best" : "On green";
+      $("result").innerHTML = "<b>" + label + "</b> " +
+        (mark.miss * 3).toFixed(1) + " ft to pin · " + carry.toFixed(1) + " yd carry";
+    }
+    if (range)
+      $("result").innerHTML =
+        "<b>" +
+        carry.toFixed(1) +
+        " yd carry</b> " +
+        (Math.abs(mark.x) < 0.05
+          ? "Center"
+          : Math.abs(mark.x).toFixed(1) +
+            " yd " +
+            (mark.x < 0 ? "left" : "right"));
+    $("result").hidden = false;
+    $("result").insertAdjacentText("beforeend", " · " + (flight.total / yard).toFixed(1) + " yd total");
+    $("pin").style.visibility = "hidden";
+    arm();
+  }, 750);
+}
 function resize() {
   const w = $("view").clientWidth,
     h = $("view").clientHeight;
@@ -513,7 +529,8 @@ if (bridge.active) {
 }
 const session = window.swingScopeSession;
 const stored = session?.marks ?? [];
-const closest = bridge.active && window.swingScopeMode === "closest-to-pin";
+const closest = archived ? archived.target > 0 : bridge.active && window.swingScopeMode === "closest-to-pin";
+if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {
   $("mode").value = closest ? "pins" : "range";
   $("mode").hidden = true;
@@ -536,7 +553,20 @@ if (session) {
   update();
 }
 resize();
-new ResizeObserver(resize).observe($("view"));
+let redrawReplay;
+new ResizeObserver(() => {
+  resize();
+  redrawReplay?.();
+}).observe($("view"));
+if (archived) {
+  if (closest) select(pins.find(p => p.yd === archived.target));
+  const heading = closest ? Math.atan2(pin.x, pin.z) : 0;
+  aim = (archived.aim - heading) * 180 / Math.PI;
+  tee();
+  lock(true);
+  $("legend").textContent = closest ? archived.target + " yd flag" : "Driving range";
+  redrawReplay = showFlight(archived);
+}
 
 const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
   () => !flying && !bridge.saving, capture => swing(false, capture),

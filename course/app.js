@@ -1,3 +1,4 @@
+import { mountReplay } from "./replay.js";
 import { playback, swingInput } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
@@ -18,6 +19,7 @@ import {
 import { createScene } from "./scene.js";
 const $ = (id) => document.getElementById(id);
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
+const archived = window.swingScopeReplay;
 const automatic = bridge.active && window.swingScopeAuto;
 const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
   () => !playing && !result && !bridge.saving && !$("load") && !$("modal").open && !document.body.inert,
@@ -108,7 +110,7 @@ function hole(n) {
   high = false;
   ready();
 }
-function suggest() {
+function aimWaypoint() {
   let distance = dist(pos, target);
   let waypoint = target;
   if (distance > 235) {
@@ -118,6 +120,10 @@ function suggest() {
         .find((p) => dist(pos, p) > 115 && dist(p, target) < distance - 25) ??
       target;
   }
+  return waypoint;
+}
+function suggest() {
+  const distance = dist(pos, target), waypoint = aimWaypoint();
   aim = defaultAim = angle(pos, waypoint);
   aimDist = Math.min(dist(pos, waypoint), 225);
   let desired = yd(distance) + (c.height(target) - c.height(pos)) * 0.9;
@@ -394,6 +400,7 @@ async function play(data, source="preset", captureID, capturedClub) {
       const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
       const state = checkpoint(id);
       const shot = strokeRecord(id, source, club, state, data, result, score());
+      shot.evening = evening;
       if (source === "preset") shot.power = +$("power").value;
       if (!await send("shot", state, shot)) return;
     }
@@ -691,7 +698,7 @@ $("view").onclick = () => {
 const embedded = navigator.userAgent.includes("SwingScopeCourse");
 document.documentElement.classList.toggle("in-app", embedded);
 $("full").hidden = embedded || !document.fullscreenEnabled;
-let evening = true;
+let evening = archived?.evening ?? true;
 $("light").onclick = () => {
   evening = !evening;
   scene.light(evening);
@@ -704,7 +711,7 @@ $("full").onclick = () =>
     : document.documentElement.requestFullscreen();
 addEventListener("keydown", (e) => {
   if (
-    bridge.saving || document.body.inert ||
+    archived || bridge.saving || document.body.inert ||
     !scene ||
     $("load") ||
     $("modal").open ||
@@ -733,7 +740,7 @@ function label(text, x, y) {
   o.fillText(text, x, y + 4);
 }
 let lastRender = 0;
-function draw(clock) {
+function draw(clock, savedTime) {
   if (!playing && clock - lastRender < 60) {
     requestAnimationFrame(draw);
     return;
@@ -753,11 +760,11 @@ function draw(clock) {
   o.clearRect(0, 0, w, h);
   let idx = 0, follow = 0;
   if (result) {
-    const sample = playback(result, (clock - startTime) / 1000);
+    const sample = playback(result, savedTime ?? (clock - startTime) / 1000);
     frame = sample.frame;
     idx = sample.index;
     follow = sample.follow;
-    if (sample.done && playing) finish();
+    if (!archived && sample.done && playing) finish();
   }
   scene.draw({
     pos,
@@ -797,7 +804,7 @@ function draw(clock) {
       o.fillStyle = "white";
       o.fill();
     }
-    label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), h - 55);
+    label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), archived ? 30 : h - 55);
   } else if (!result) {
     const [x, y, ok] = scene.project(target, c.height(target) + 2.65);
     if (ok && x > 42 && x < w - 42 && y > 76 && y < h) {
@@ -823,7 +830,7 @@ function draw(clock) {
       o.stroke();
     }
   }
-  requestAnimationFrame(draw);
+  if (!archived) requestAnimationFrame(draw);
 }
 async function start() {
   const [json, dem] = await Promise.all([unpack("layout"), unpack("dem")]);
@@ -836,6 +843,19 @@ async function start() {
   $("club").innerHTML = bag
     .map(([name], i) => '<option value="' + i + '">' + name + "</option>")
     .join("");
+  if (archived) {
+    result = archived;
+    ({hole: number, start: pos, aim} = result);
+    strokes = result.stroke - 1;
+    path = c.paths[number - 1];
+    target = path.at(-1);
+    defaultAim = angle(pos, aimWaypoint());
+    playing = true;
+    paintMap();
+    $("load").remove();
+    mountReplay(result, t => draw(t * 1000, t));
+    return;
+  }
   resume();
   // Only make shot controls interactive after the first course frame.
   requestAnimationFrame((time) => {

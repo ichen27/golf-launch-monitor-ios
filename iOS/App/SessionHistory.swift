@@ -60,6 +60,7 @@ struct SessionDetail: View {
   @Environment(\.dismiss) var dismiss
   @State var edit: Shot?
   @State private var replay: Shot?
+  @State private var courseReplay: Shot?
   var shots: [Shot] {
     if let round { return state.shots(in: round.id) }
     let ids = Set(state.rounds.map(\.id))
@@ -134,11 +135,13 @@ struct SessionDetail: View {
             }
           }
           if let scores = round.checkpoint?.scores, !scores.isEmpty {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 8) {
-              ForEach(scores.indices, id: \.self) { i in
-                VStack {
-                  Text("\(i+1)").font(.caption2).foregroundStyle(quiet)
-                  Text(scores[i].map(String.init) ?? "–").bold()
+            DisclosureGroup("Scorecard") {
+              LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 8) {
+                ForEach(scores.indices, id: \.self) { i in
+                  VStack {
+                    Text("\(i+1)").font(.caption2).foregroundStyle(quiet)
+                    Text(scores[i].map(String.init) ?? "–").bold()
+                  }
                 }
               }
             }
@@ -188,11 +191,22 @@ struct SessionDetail: View {
               }.contentShape(Rectangle())
             }.foregroundStyle(.primary).accessibilityIdentifier(
               "sessionShot")
+            if s.game != nil {
+              Button {
+                courseReplay = s
+              } label: {
+                Label("Course replay", systemImage: "flag.checkered")
+                  .font(.subheadline.bold()).foregroundStyle(accent).padding(.horizontal, 12)
+                  .frame(minHeight: 44).background(ink, in: Capsule()).contentShape(Rectangle())
+              }.accessibilityIdentifier("savedCourseReplay")
+            }
           }.buttonStyle(.plain)
         }
       }
-    }.navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline)
+    }.listSectionSpacing(8).contentMargins(.top, 6, for: .scrollContent)
+      .navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline)
       .toolbar { if open == nil { Button("Done") { dismiss() } } }
+      .fullScreenCover(item: $courseReplay) { CourseReplay(shot: $0) }
       .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
       .sheet(item: $edit) { s in ShotEditor(state: state, shot: s) }
   }

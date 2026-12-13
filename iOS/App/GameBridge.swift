@@ -47,6 +47,7 @@ extension Session {
       }
       if shot.game == nil {
         shot.game = stroke
+        shot.mapID = item.mapID
         try shot.save()
         replace(shot)
       }

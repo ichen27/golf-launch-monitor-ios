@@ -10,6 +10,14 @@ The iPhone and Mac Catalyst apps share the same session history format. Each ins
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
 
+## Saved course replays
+
+Choose **Course replay** beside a shot in **Review shots** or **Sessions**, from its details, or while watching its camera clip. This opens the 3D map for the saved shot, including the original hole or target. Use the timeline, pause, restart or tap **Landing** to freeze at first contact. Scrub back into flight to return to the fixed tee camera.
+
+The app saves the map ID and the original game stroke, including timestamped positions, aim, first landing time, carry and roll. Course shots also retain the lighting at launch. The 3D player reads those samples directly, so later physics changes do not recalculate an old result. The map uses the installed graphics. This is an interactive replay stored in shot.json. The original swing.mov stays separate.
+
+Older shots with a game trace use their target field to identify the original map. Older course shots use sunset lighting. A shot that never played in the game has no course replay, even when camera analysis can recover a track later. A saved game trace can play without its movie. The read-only player has no camera or session messaging access and cannot change the score or lie.
+
 ## Video and shot tracer
 
 **Replay last** pauses live shot detection between swings. **… → Replay last shot** also works while reviewing a course result. In **Review shots** or **Sessions**, tap the play icon for a recording or the rest of its row for details. Return with **Done** and wait for **Ready** before swinging again.

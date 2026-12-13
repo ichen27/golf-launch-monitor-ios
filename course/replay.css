@@ -1,0 +1,18 @@
+.saved-replay header, .saved-replay #controls, .saved-replay #stats,
+.saved-replay #maptext, .saved-replay #hud, .saved-replay #result { display:none; }
+.saved-replay #mapbox { top:12px; right:12px; pointer-events:none; }
+.saved-replay #flightDistance { bottom:auto; top:12px; left:12px; }
+.saved-replay > footer { pointer-events:none; left:auto; right:10px; max-width:16%; text-align:right; }
+.saved-replay > footer span:first-child { display:none; }
+.saved-replay #world { cursor:default; }
+#replayBar {
+  position:fixed; bottom:8px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:6px; width:min(65%,540px);
+  background:#081c1df2; color:white; border:1px solid #ffffff30; border-radius:16px;
+  padding:2px 8px; font:600 14px -apple-system,sans-serif; font-variant-numeric:tabular-nums;
+}
+#replayBar button { color:#bef77b; background:none; border:0; padding:0 5px; min-width:54px; height:40px; font:inherit; }
+#replayBar button:first-child { font-size:24px; min-width:38px; }
+#replayBar input { min-width:30px; flex:1; height:36px; accent-color:#bef77b; margin:0; }
+#replayBar output { min-width:52px; text-align:center; }
+@media (max-width:620px) { #replayBar { width:85%; } }
