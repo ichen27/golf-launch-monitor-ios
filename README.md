@@ -83,4 +83,6 @@ The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits,
 
 Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js 22 or newer is required for the course tests and enables the browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
 
-No redistribution license has been granted. Third-party data and packages retain their own terms.
+## Rights and third-party materials
+
+The original SwingScope code and artifacts are available for inspection. No redistribution license has been granted. Third-party data and packages retain their own terms. See the [course data and software notices](docs/PEBBLE.md) for OpenStreetMap, USGS and Three.js, and the [Unity project notes](Unity/README.md) for the player builds.
