@@ -97,6 +97,8 @@ def read(path):
             cv2.imdecode(img, cv2.IMREAD_COLOR)
             for img in np.split(raw["images"], np.cumsum(raw["sizes"])[:-1])
         ]
+        if info.get("format") == "bgr":
+            frames = [cv2.cvtColor(frame, cv2.COLOR_BGR2RGB) for frame in frames]
         return frames, cam, raw["truth"], info
 
 

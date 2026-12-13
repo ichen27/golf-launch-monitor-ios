@@ -7,7 +7,7 @@ from flight import RADIUS
 from vision.scene import FPS
 
 
-def associate(cam, detections):
+def associate(cam, detections, wide=False):
     # The calibrated mat origin is known. The tee height and impact time are not.
     origin = cam.project([0.0, 0.0, RADIUS])
     initial = []
@@ -23,6 +23,8 @@ def associate(cam, detections):
     if len(initial) < 2:
         return None, []
     rest = np.median(initial, axis=0)
+    if wide:
+        return rest, link_flight(rest, origin, detections)
     track = []
     for i, items in enumerate(detections):
         for x, y, d, p in items:
@@ -54,12 +56,63 @@ def associate(cam, detections):
     return rest, track
 
 
-def measure(cam, detections):
-    rest, track = associate(cam, detections)
+def link_flight(rest, origin, detections):
+    """Launch can move across the image or upward. Keep the longest smooth path."""
+    paths = []
+    for i, items in enumerate(detections):
+        additions = []
+        for x, y, d, _ in items:
+            dx, dy = x - rest[0], rest[1] - y
+            distance = np.hypot(dx, dy)
+            if dy < 0 or distance < 7 or d > origin[2] * 1.42:
+                continue
+            best = []
+            for path in paths:
+                j, u, v, diam = path[-1]
+                gap = i - j
+                if not 1 <= gap <= 3 or d > diam + 4:
+                    continue
+                if np.hypot(u - rest[0], v - rest[1]) + 1.2 > distance:
+                    continue
+                if np.hypot(x - u, y - v) > gap * 170 or y > v + 2:
+                    continue
+                # A perspective projection of a short straight launch passes
+                # through the resting center. Reject unrelated highlights.
+                relx, rely = u - rest[0], rest[1] - v
+                if (
+                    abs(relx * dy - rely * dx) > distance * 6
+                    or relx * dx + rely * dy <= 0
+                ):
+                    continue
+                if len(path) > 1:
+                    k, oldx, oldy, _ = path[-2]
+                    scale = gap / (j - k)
+                    deviation = np.hypot(
+                        x - u - (u - oldx) * scale, y - v - (v - oldy) * scale
+                    )
+                    if (
+                        deviation
+                        > max(8, 0.25 * scale * np.hypot(u - oldx, v - oldy)) * gap
+                    ):
+                        continue
+                if len(path) > len(best):
+                    best = path
+            if best or distance < 280:
+                additions.append([*best, (i, x, y, d)])
+        paths.extend(additions)
+    return max(paths, key=len, default=[])
+
+
+def measure(cam, detections, wide=False):
+    rest, track = associate(cam, detections, wide)
     if len(track) < 5:
         return track, None
     indices = np.array(track)[:, 0]
     observations = np.array(track)[:, 1:]
+
+    indices = indices + cam.readout * FPS * (
+        (observations[:, 1] + 0.5) / cam.height - 0.5
+    )
 
     def residual(params):
         speed, a, b, impact, z = params

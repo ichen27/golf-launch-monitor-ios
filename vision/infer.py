@@ -12,10 +12,11 @@ from vision.scene import Camera
 from vision.track import corrected, measure
 
 
-def infer(folder, weights, calibration):
+def infer(folder, weights, calibration=None):
     camera = json.loads((folder / "camera.json").read_text())
-    if set(camera) != {"eye", "aim", "width", "height", "focal"}:
-        raise ValueError("Provide only the five camera settings")
+    keys = {"eye", "aim", "width", "height", "focal"}
+    if not keys <= set(camera) <= keys | {"readout", "k1"}:
+        raise ValueError("Provide camera geometry and optional readout and k1")
     cam = Camera(
         **{
             k: np.asarray(v, float) if k in ("eye", "aim") else v
@@ -24,6 +25,10 @@ def infer(folder, weights, calibration):
     )
     if (
         (cam.width, cam.height) != (960, 540)
+        or cam.eye.shape != (3,)
+        or cam.aim.shape != (3,)
+        or not np.isfinite([cam.focal, cam.k1, cam.readout]).all()
+        or abs(cam.readout) > 1 / 240
         or cam.focal <= 0
         or not np.isfinite(cam.matrix).all()
     ):
@@ -37,9 +42,10 @@ def infer(folder, weights, calibration):
         if image is None or image.shape != (540, 960, 3):
             raise ValueError(f"Cannot read 960 by 540 RGB frame {path.name}")
         frames.append(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-    track, base = measure(cam, detect(load(weights), frames))
-    with np.load(calibration, allow_pickle=False) as model:
-        est = corrected(track, base, model)
+    track, est = measure(cam, detect(load(weights), frames), wide=calibration is None)
+    if calibration is not None:
+        with np.load(calibration, allow_pickle=False) as model:
+            est = corrected(track, est, model)
     names = ("speed_mph", "elevation_deg", "direction_deg", "impact_frame")
     return {
         "launch": dict(zip(names, est)) if est else None,
@@ -51,7 +57,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("burst", type=Path)
     p.add_argument("weights", type=Path)
-    p.add_argument("correction", type=Path)
+    p.add_argument("correction", type=Path, nargs="?")
     a = p.parse_args()
     print(
         json.dumps(infer(a.burst, a.weights, a.correction), allow_nan=False, indent=2)

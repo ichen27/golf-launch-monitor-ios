@@ -30,6 +30,8 @@ class Camera:
     focal: float
     width: int = 960
     height: int = 540
+    k1: float = 0.0
+    readout: float = 0.0
 
     @property
     def matrix(self):
@@ -39,11 +41,12 @@ class Camera:
 
     def project(self, points):
         x, y, z = np.moveaxis((np.asarray(points) - self.eye) @ self.matrix.T, -1, 0)
+        scale = 1 + self.k1 * (x * x + y * y) / (z * z)
         return np.stack(
             [
-                self.width / 2 + self.focal * x / z - 0.5,
-                self.height / 2 - self.focal * y / z - 0.5,
-                2 * RADIUS * self.focal / z,
+                self.width / 2 + self.focal * scale * x / z - 0.5,
+                self.height / 2 - self.focal * scale * y / z - 0.5,
+                2 * RADIUS * self.focal * scale / z,
             ],
             axis=-1,
         )
@@ -52,8 +55,9 @@ class Camera:
 class Swing:
     """Infer a compatible impact from a launch. No club labels or per-golfer identity."""
 
-    def __init__(self, shot, params=INITIAL, miss=False):
+    def __init__(self, shot, params=INITIAL, miss=False, detailed=False):
         v, spin, surface = launch(shot)
+        self.detailed = detailed
         self.shot = np.asarray(shot)
         self.axis = spin[:, 0]
         self.omega = surface[0] / RADIUS
@@ -77,6 +81,8 @@ class Swing:
             self.contact = self.contact + np.array([0, 0.18, 0.04])
         # Club velocity normal to the face follows a 1D restitution constraint.
         mass = (0.20, 0.26, 0.295)[self.club]
+        if detailed and self.club == 0:
+            mass = 0.203
         restitution = (0.80, 0.76, 0.72)[self.club]
         self.speed = (
             np.dot(velocity, self.normal)
@@ -85,6 +91,8 @@ class Swing:
         )
         self.after = self.speed if miss else self.speed - 0.04593 * velocity[0] / mass
         inclination = np.deg2rad([54, 61, 65][self.club])
+        if detailed:
+            inclination = np.deg2rad([58.5, 62, 64][self.club])
         radial = np.array([0, np.cos(inclination), -np.sin(inclination)])
         self.arm = radial * [1.55, 1.42, 1.35][self.club]
         self.hinge = np.cross(radial, [1.0, 0.0, 0.0])
@@ -113,7 +121,8 @@ class Swing:
 class Renderer:
     """Ray trace RGB with a separate alpha channel for visibility labels."""
 
-    def __init__(self, width=960, height=540):
+    def __init__(self, width=960, height=540, detailed=False):
+        self.detailed = detailed
         import moderngl as gl
 
         self.ctx = gl.create_standalone_context(
@@ -127,7 +136,9 @@ class Renderer:
         void main(){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
         gl_Position=vec4(p,0.,1.);}""",
-            fragment_shader=Path(__file__).with_name("range.frag").read_text(),
+            fragment_shader=Path(__file__)
+            .with_name("optics.frag" if detailed else "range.frag")
+            .read_text(),
         )
         self.vao = self.ctx.vertex_array(self.program, [])
 
@@ -152,6 +163,34 @@ class Renderer:
             tee=float(swing.origin[2] - RADIUS),
         ).items():
             setvar(name, value)
+        if self.detailed:
+            import cv2
+
+            # Two linear segments meet at impact. Preserve the velocity change
+            # even when the frame spans both sides of contact.
+            span = (abs(cam.readout) + exposure) / 2
+            lo, hi = t - span, t + span
+            mid = 0.0 if lo < 0 < hi else t
+            for name, val in dict(
+                k1=cam.k1,
+                scan=cam.readout,
+                shutter=exposure,
+                count=samples,
+                middle=mid - t,
+            ).items():
+                setvar(name, val)
+            poses = list(zip(*(swing.pose(now) for now in (lo, mid, hi))))
+            for key, values in zip(
+                ("centers", "spins", "heads", "faces", "axes"), poses
+            ):
+                self.program[key].write(
+                    np.array([v.T for v in values], dtype="f4").tobytes()
+                )
+            self.vao.render(vertices=3)
+            raw = self.target.read(components=4, alignment=1)
+            a = np.frombuffer(raw, np.uint8).reshape(cam.height, cam.width, 4)
+            image = cv2.flip(a, 0)
+            return cv2.cvtColor(image, cv2.COLOR_RGBA2RGB), cv2.extractChannel(image, 3)
         layers = []
         for j in range(samples):
             now = t + ((j + 0.5) / samples - 0.5) * exposure
