@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import CoreML
 import UIKit
 import XCTest
 import simd
@@ -785,5 +786,66 @@ extension FlightTests {
     XCTAssertEqual(info(120).savedReadout(defaults), 0)
     defaults.set(0.005, forKey: format.timingKey)
     XCTAssertEqual(format.savedReadout(defaults), 0)
+  }
+}
+
+extension FlightTests {
+  func testAutomaticTrajectoryWindow() throws {
+    for rate: Float in [239.5, 240] {
+      let window = try XCTUnwrap(TrajectoryWindow(duration: 436 / Double(rate), fps: rate))
+      XCTAssertEqual(
+        (0..<436).filter { window.contains(Double($0) / Double(rate)) }, Array(372...404))
+    }
+    XCTAssertNil(TrajectoryWindow(duration: 2, fps: 120))
+    XCTAssertNil(TrajectoryWindow(duration: 0.15, fps: 240))
+    XCTAssertNil(TrajectoryWindow(duration: .nan, fps: 240))
+  }
+
+  func testDenseBallPeakDecoding() throws {
+    let grid = try MLMultiArray(shape: [1, 4, 68, 120], dataType: .float32)
+    let data = grid.dataPointer.assumingMemoryBound(to: Float.self)
+    let area = 68 * 120
+    data.update(repeating: 0, count: grid.count)
+    data.update(repeating: -20, count: area)
+    XCTAssertTrue(try TrajectoryDetector.peaks(grid).isEmpty)
+    let i = 30 * 120 + 42
+    data[i] = 8
+    data[area + i] = 0.4
+    data[2 * area + i] = -0.2
+    let peak = try XCTUnwrap(TrajectoryDetector.peaks(grid).first)
+    XCTAssertEqual(peak.x, 338.5, accuracy: 0.001)
+    XCTAssertEqual(peak.y, 239.5, accuracy: 0.001)
+    data[i + 1] = 4
+    XCTAssertEqual(try TrajectoryDetector.peaks(grid).count, 1)
+    let malformed = try MLMultiArray(shape: [1, 6], dataType: .float32)
+    XCTAssertThrowsError(try TrajectoryDetector.peaks(malformed))
+  }
+
+  func testTrajectoryModelsOnSyntheticStrike() async throws {
+    for name in ["DenseBall.bin", "PrecisionNet.bin"] {
+      guard FileManager.default.fileExists(atPath: Assets.file(name).path) else {
+        throw XCTSkip("Requires the optional trajectory release")
+      }
+    }
+    let c = try Assets.replay()
+    let detector = try XCTUnwrap(TrajectoryDetector())
+    let asset = AVURLAsset(url: Assets.file("Replay.mov"))
+    let tracks = try await asset.loadTracks(withMediaType: .video)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(
+      track: try XCTUnwrap(tracks.first),
+      outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    reader.add(output)
+    XCTAssertTrue(reader.startReading())
+    var tracker = Tracker(rest: c.ball)
+    while let sample = output.copyNextSampleBuffer() {
+      let time = sample.presentationTimeStamp.seconds
+      let image = try XCTUnwrap(sample.imageBuffer)
+      tracker.observe(try detector.detections(image, at: time, readout: c.readout), at: time)
+    }
+    XCTAssertEqual(reader.status, .completed)
+    let launch = try XCTUnwrap(Estimator.fit(tracker.best, c))
+    XCTAssertEqual(launch.mph, 81.19, accuracy: 3)
+    XCTAssertEqual(launch.direction, 5.46, accuracy: 1.5)
   }
 }

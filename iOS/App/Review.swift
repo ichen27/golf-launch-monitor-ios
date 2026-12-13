@@ -171,6 +171,9 @@ struct ShotEditor: View {
               SpinSummary(reading: spin)
             }
             if let a = shot.analysis {
+              if let name = a.detectorName {
+                Text("Analysis · \(name)").font(.footnote)
+              }
               let gaps = zip(a.times, a.times.dropFirst()).filter {
                 $1 - $0 > 1.5 / Double(shot.capture.fps)
               }.count

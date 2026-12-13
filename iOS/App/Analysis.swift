@@ -1,13 +1,24 @@
 import AVFoundation
 import Accelerate
 import CoreML
-import UIKit
 
 enum Assets {
   static func file(_ name: String) -> URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Fixtures/" + name)
   }
   static var hasDetector: Bool { FileManager.default.fileExists(atPath: file("BallNet.bin").path) }
+  static func loadNetwork(_ name: String, units: MLComputeUnits) throws -> MLModel {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".mlmodel")
+    try FileManager.default.copyItem(at: file(name), to: temp)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let compiled = try MLModel.compileModel(at: temp)
+    defer { try? FileManager.default.removeItem(at: compiled) }
+    let config = MLModelConfiguration()
+    config.computeUnits = units
+    return try MLModel(contentsOf: compiled, configuration: config)
+  }
+
   static func replay(_ prefix: String = "") throws -> Calibration {
     try JSONDecoder().decode(Calibration.self, from: Data(contentsOf: file(prefix + "Replay.json")))
   }
@@ -22,21 +33,13 @@ final class Detector {
   private var stack = [Int]()
   init() throws {
     if Assets.hasDetector {
-      let temp = FileManager.default.temporaryDirectory.appendingPathComponent(
-        UUID().uuidString + ".mlmodel")
-      try FileManager.default.copyItem(at: Assets.file("BallNet.bin"), to: temp)
-      defer { try? FileManager.default.removeItem(at: temp) }
-      let compiled = try MLModel.compileModel(at: temp)
-      defer { try? FileManager.default.removeItem(at: compiled) }
-      let config = MLModelConfiguration()
-      config.computeUnits = .cpuOnly
-      model = try MLModel(contentsOf: compiled, configuration: config)
+      model = try Assets.loadNetwork("BallNet.bin", units: .cpuOnly)
     } else {
       model = nil
     }
   }
 
-  private func resize(_ pixel: CVPixelBuffer) throws {
+  static func resize(_ pixel: CVPixelBuffer, into image: inout [UInt8]) throws {
     guard CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_32BGRA else {
       throw Issue("Expected a BGRA video buffer.")
     }
@@ -292,7 +295,7 @@ final class Detector {
   func detections(_ pixel: CVPixelBuffer, at time: Double, readout: Double, rest: Pixel? = nil)
     throws -> [Detection]
   {
-    try resize(pixel)
+    try Self.resize(pixel, into: &image)
     var result = [Detection]()
     for center in try candidates() {
       let cx = Int(center.x.rounded())
@@ -339,6 +342,7 @@ struct Analysis: Codable {
   var status: String
   var spin: SpinReading?
   var regulationProjection: RegulationProjection?
+  var detectorName: String?
 }
 
 enum Analyzer {
@@ -349,9 +353,33 @@ enum Analyzer {
     guard let track = try await asset.loadTracks(withMediaType: .video).first else {
       throw Issue("Video has no frames.")
     }
+    let duration = try await asset.load(.duration).seconds
+    if impactWindow, Assets.hasDetector,
+      let window = TrajectoryWindow(
+        duration: duration, fps: try await track.load(.nominalFrameRate)),
+      let detector = try? TrajectoryDetector()
+    {
+      // A missing, incompatible or unsuccessful model pair falls back to the
+      // original analyzer. Never mix different detectors in one flight.
+      if let reading = try? await run(
+        asset, track, calibration, start: window.start,
+        end: window.end, trajectory: detector), reading.launch != nil
+      {
+        return reading
+      }
+      try Task.checkCancellation()
+    }
+    return try await run(
+      asset, track, calibration, start: impactWindow ? duration - 0.42 : 0,
+      end: .infinity, trajectory: nil)
+  }
+
+  private static func run(
+    _ asset: AVURLAsset, _ track: AVAssetTrack,
+    _ calibration: Calibration, start: Double, end: Double, trajectory: TrajectoryDetector?
+  ) async throws -> Analysis {
     // Decode the complete clip so saved frame indices remain valid. Run the
     // detector only near the departure, which has 220 ms of post-roll.
-    let scanStart = impactWindow ? try await asset.load(.duration).seconds - 0.42 : 0
     let reader = try AVAssetReader(asset: asset)
     let output = AVAssetReaderTrackOutput(
       track: track,
@@ -361,7 +389,7 @@ enum Analyzer {
     reader.add(output)
     guard reader.startReading() else { throw reader.error ?? Issue("Cannot start video analysis.") }
     let useNetwork = Assets.hasDetector
-    let detector = try Detector()
+    let detector = try trajectory == nil ? Detector() : nil
     var tracker = Tracker(rest: calibration.ball)
     var motion = Tracker(rest: calibration.ball)
     var times = [Double]()
@@ -374,15 +402,20 @@ enum Analyzer {
         throw Issue("Invalid frame timestamp.")
       }
       times.append(time)
-      if useNetwork && time >= scanStart {
-        let detections = try autoreleasepool {
-          try detector.detections(
+      if useNetwork && time >= start && time < end {
+        let detections = try autoreleasepool { () throws -> [Detection] in
+          if let trajectory {
+            return try trajectory.detections(buffer, at: time, readout: calibration.readout)
+          }
+          guard let detector else { return [] }
+          let hits = try detector.detections(
             buffer, at: time, readout: calibration.readout, rest: calibration.ball)
+          let moving = detector.motionCandidates(
+            hits, rest: calibration.ball, time: time, readout: calibration.readout)
+          motion.observe(moving, at: time)
+          return hits
         }
         tracker.observe(detections, at: time)
-        let moving = detector.motionCandidates(
-          detections, rest: calibration.ball, time: time, readout: calibration.readout)
-        motion.observe(moving, at: time)
         if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
           patches[latest.time] == nil,
           detections.contains(where: { $0.time == latest.time && $0.pixel == latest.pixel }),
@@ -400,7 +433,7 @@ enum Analyzer {
       throw reader.error ?? Issue("Recording too short.")
     }
     var result = Estimator.fit(tracker.best, calibration)
-    let scaled = detector.scaledMotion(motion.best, calibration: calibration)
+    let scaled = detector?.scaledMotion(motion.best, calibration: calibration) ?? []
     if result == nil, scaled.count >= 8, let launch = Estimator.fit(scaled, calibration) {
       motion.best = scaled
       tracker = motion
@@ -426,6 +459,7 @@ enum Analyzer {
     }
     return Analysis(
       times: times, track: tracker.best, launch: result, status: reason, spin: spin,
-      regulationProjection: projection)
+      regulationProjection: projection,
+      detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil))
   }
 }

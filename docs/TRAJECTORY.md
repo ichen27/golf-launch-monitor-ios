@@ -39,7 +39,14 @@ The remaining 234 of the 1,000 held-out clips included 33 whiffs and 201 foam st
 2. **Refine the measurement.** [PrecisionNet](../vision/trajectory_precision.py) uses 305,798 parameters on paired 32 × 32 crops at the original resolution. It estimates center, apparent diameter and a separate error scale for each. The training loss includes a Laplace likelihood. These scales weight observations and do not tell the user the probability of an accurate launch.
 3. **Recover motion.** The [tracker and solver](../vision/trajectory_fit.py) look for a resting ball near the calibrated origin and link detections moving away from it. A ball still present at the end can veto a launch. The fit uses each row's exposure time, apparent diameter, lens distortion, gravity and approximate lift and drag. It jointly estimates velocity, height and impact time. For low shots the fit also tests a ground phase with no bounce and a horizontal decay rate of 2.88 per second, approximating the simulator. It constrains initial vertical velocity to be nonnegative. These assumptions can fail on real turf. An apparent displacement caused by club occlusion can occur before impact. The solver allows a stationary segment before the fitted launch.
 
-These models replace the proposal stage in the [scaling experiment](SCALING.md). They run in Python. The iOS build and its installed weights are unchanged.
+These models replace the proposal stage in the [scaling experiment](SCALING.md). The results above use the Python tracker and solver. [SwingScope on iOS](../iOS/README.md#automatic-trajectory-detection) can run both networks locally with its own tracker, geometry checks and foam projection. The Python benchmark does not measure iPhone accuracy.
+
+To export the two checkpoints on macOS, follow the demo setup below and then run these commands from the repository root. The exporter checks the published checkpoint hashes and compares the Core ML outputs used by the app against PyTorch.
+
+```sh
+python -m pip install coremltools==9.0
+python -m vision.ios_trajectory "$D" iOS/Fixtures
+```
 
 ## Try one shot without any training data
 

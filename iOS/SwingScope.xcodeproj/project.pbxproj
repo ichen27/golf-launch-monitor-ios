@@ -35,6 +35,7 @@
 		CFCAF0CA050B33229E47FA2C /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = 6CD594E90D0E6120CA24641B /* index.html */; };
 		D57214219B736CCE496B3E82 /* CourseReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B79FFE7F5AFA782E83E1F6 /* CourseReplay.swift */; };
 		D92B3F0A96EF9CA513B1AC0B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E97542F43CFDAFE0127652CE /* Assets.xcassets */; };
+		DB3C5A0F0356066BDDC30112 /* TrajectoryDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FDA964AD2155DDE50AABFBF /* TrajectoryDetector.swift */; };
 		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
 		E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764D5B53EC1C8989480BEF91 /* Ball.swift */; };
 		E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */; };
@@ -66,6 +67,7 @@
 		138D6CE934199406D298FA1E /* FoamFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoamFlight.swift; sourceTree = "<group>"; };
 		16E5DDA0FE046722E796BD5C /* GameBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameBridge.swift; sourceTree = "<group>"; };
 		19E24DA66B6D78711C5ED4DE /* Placement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Placement.swift; sourceTree = "<group>"; };
+		1FDA964AD2155DDE50AABFBF /* TrajectoryDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrajectoryDetector.swift; sourceTree = "<group>"; };
 		207DDA2D2C3F85370952A5D1 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		241D686A66A85F7D32B54519 /* Spin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spin.swift; sourceTree = "<group>"; };
 		29B1014A5F19F6E023EEE543 /* PlayHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayHome.swift; sourceTree = "<group>"; };
@@ -143,6 +145,7 @@
 				BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */,
 				9BF71A5025A752FB660AB5EC /* SurfaceMap.swift */,
 				C36612B483C0DE512AB81F76 /* SwingScope.swift */,
+				1FDA964AD2155DDE50AABFBF /* TrajectoryDetector.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -387,6 +390,7 @@
 				9F5DC6B1351F8895A65F63AA /* Spin.swift in Sources */,
 				FBFB2305C27F540532BBBD42 /* SurfaceMap.swift in Sources */,
 				94CB611E5B372B64B412996C /* SwingScope.swift in Sources */,
+				DB3C5A0F0356066BDDC30112 /* TrajectoryDetector.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
