@@ -19,6 +19,7 @@ struct GameHost: View {
 struct PlayHome: View {
   @ObservedObject var state: Session
   @State private var history = false
+  @State private var lab = false
   @State private var courses = false
   @State private var resume: RoundRecord?
   @State private var detail: RoundRecord?
@@ -28,6 +29,12 @@ struct PlayHome: View {
         Image(systemName: "scope").font(.title).foregroundStyle(accent)
         Text("SwingScope").font(.title2.bold())
         Spacer()
+        Button {
+          lab = true
+        } label: {
+          Label("Shot Lab", systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(.bordered).accessibilityIdentifier("shotLab")
         Button {
           history = true
         } label: {
@@ -82,6 +89,7 @@ struct PlayHome: View {
       .confirmationDialog("Choose a course", isPresented: $courses) {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
+      .fullScreenCover(isPresented: $lab) { ShotLab() }
       .sheet(isPresented: $history, onDismiss: openSelection) {
         SessionHistory(state: state, resume: $resume)
       }
