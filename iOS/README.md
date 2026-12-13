@@ -2,6 +2,32 @@
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
+## Unity graphics in SwingScope
+
+Build the **SwingScope** scheme to use the Unity courses in the same app as the camera and session library. The standalone Unity player has its own menus and simulated shots. Installing it separately does not update SwingScope.
+
+From the repository root, use Xcode with the iOS SDK and a licensed Unity 6000.3.12f1 editor with iOS Build Support.
+
+```sh
+# Set UNITY_EDITOR to the .app path if installed outside Unity Hub.
+bash iOS/Tools/build-golf.sh ios
+open iOS/SwingScope.xcodeproj
+```
+
+Select your signing team and run SwingScope on an iPhone. The build embeds the signed Unity framework and matching course data from `Unity/Builds/Player`. Rerun the script after changing the Unity scenes or scripts. For another build location, set the Xcode build setting `GOLF_PLAYER_DIR` to a directory containing both `UnityFramework.framework` and `Data`. Use matching bundles, including both scenes and the SwingScope display bridge. The older standalone 0.6.0 export lacks the bridge.
+
+For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` once, then run the usual simulator scheme. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Simulator builds without a player, Catalyst and the offline HTML files use WebGL. For a deliberate lightweight iPhone build set `SWINGSCOPE_WEB_ONLY=YES`. A normal device build fails with a setup reminder if the Unity player is missing.
+
+- **Range, Closest to the Pin and Play a Course** keep the recorder, preview controls and saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
+- **Shot Lab** previews the simulated path on the same Unity practice field. It never writes a shot to the current session.
+- **Tour Range** on the home screen opens the standalone five-target simulation inside SwingScope. Use **Done** to leave. This optional practice mode uses its own controls and does not record camera swings or create session entries.
+
+### Simulator captures
+
+[Home](../examples/ios/unity/unified-home.jpg) · [Tour Range](../examples/ios/unity/tour-practice.jpg) · [Range](../examples/ios/unity/range-tee.jpg) · [Pin challenge](../examples/ios/unity/closest-tee.jpg) · [Pebble Beach](../examples/ios/unity/course-tee.jpg) · [Shot Lab](../examples/ios/unity/lab-preview.jpg) · [Simulated flight](../examples/ios/unity/lab-flight.jpg)
+
+The Unity export, compiled frameworks, local inference weights and device signing assets stay out of Git. The editable renderer lives in [Unity](../Unity), and the integration contract is in [Game sessions](../docs/GAME-SESSIONS.md#shared-display). [Course and asset credits](../docs/TOUR-RANGE.md#third-party-assets) apply.
+
 ## Play a swing
 
 1. Start a mode. Mount the phone in landscape, with the top edge to the left and the rear camera aimed at the ball. Use a stationary support outside the swing and ball path. Allow camera access. The app selects a compatible 240 or 120 fps rear camera format.
@@ -29,7 +55,7 @@ Tap **Replay last** between swings, or open **Sessions**, choose a session and t
 
 ## Try it
 
-Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording, select a signing team under Signing & Capabilities, connect an unlocked development iPhone and run on the phone.
+Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording on an iPhone, follow the [Unity setup](#unity-graphics-in-swingscope) first.
 
 For the manual analysis workflow choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 

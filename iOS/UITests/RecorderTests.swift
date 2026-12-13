@@ -19,7 +19,8 @@ final class RecorderTests: XCTestCase {
     tour.tap()
     let done = app.buttons["closeTour"]
     XCTAssertTrue(done.waitForExistence(timeout: 45))
-    sleep(4)
+    // Allow for cold Metal startup and the additive Tour scene load.
+    sleep(12)
     capture("Tour practice")
     done.tap()
     let lab = app.buttons["shotLab"]
