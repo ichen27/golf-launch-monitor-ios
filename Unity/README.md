@@ -2,6 +2,8 @@
 
 Play Pebble Beach, Closest to Pin and the driving range in a single offline Unity 6 player. Select a tab at the top left. The scene builds its terrain at runtime. No browser, web server or sensor is required.
 
+**[Try Tour Range for Mac](../docs/TOUR-RANGE.md)** · A separate coastal practice sample with five targets, simulated shots and a landing camera.
+
 ![Seventh tee in the Unity player](../examples/pebble/unity/pebble.png)
 
 ## Downloads

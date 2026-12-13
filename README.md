@@ -12,6 +12,8 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 ![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
 
+**[Try Tour Range for Mac](docs/TOUR-RANGE.md)** · A separate coastal practice sample with five targets, simulated shots and a landing camera.
+
 **[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
 
 ![Pebble Beach seventh hole in Unity](examples/pebble/unity/pebble.png)
