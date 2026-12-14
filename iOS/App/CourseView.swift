@@ -326,7 +326,8 @@ struct CourseView: View {
               .accessibilityIdentifier("nextExample")
           } else {
             Text(
-              hint.isEmpty ? (state.locatingBall ? state.placementHint : state.swingStatus) : hint)
+              state.locatingBall && !hint.isEmpty && state.candidate == nil
+                ? hint + " · Place ball" : (state.locatingBall ? state.placementHint : state.swingStatus))
           }
         }.font(.subheadline.bold()).foregroundStyle(.white)
           .lineLimit(2).minimumScaleFactor(0.8)
@@ -481,21 +482,17 @@ struct CourseView: View {
     started = false
     hint = ""
   }
-  private func listen() {
+  private func listen(previous: String = "") {
     guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, replay == nil,
       !state.busy
     else { return }
-    hint = ""
+    hint = previous
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
         let unscored = shot.calibration.foam != nil && shot.analysis?.launch != nil
-        hint = unscored ? shot.status : "No read · shot saved"
-        if !state.demo {
-          DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-            if !hint.isEmpty { listen() }
-          }
-        }
+        let message = unscored ? shot.status : "No read · shot saved"
+        if state.demo { hint = message } else { listen(previous: message) }
         return
       }
       let callback = pendingWatch

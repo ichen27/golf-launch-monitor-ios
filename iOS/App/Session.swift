@@ -172,7 +172,9 @@ final class Session: ObservableObject {
       inspectCamera = false
       swingStatus = "Place the ball inside the square"
     case .armed: swingStatus = "Ready · swing now"
-    case .impact, .complete:
+    case .impact:
+      swingStatus = "Checking ball"
+    case .complete:
       inspectCamera = false
       swingStatus = "Tracking impact"
     }

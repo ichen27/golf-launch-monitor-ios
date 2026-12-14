@@ -63,3 +63,26 @@ extension Calibration {
     return adjusted
   }
 }
+
+extension Calibration {
+  /// Compare two sightings of the same ball directly above the same mat spot.
+  /// A single image cannot distinguish extra range from a raised ball.
+  func clearance(above mat: Calibration) -> Double? {
+    guard height == mat.height, ballRadius == mat.ballRadius, height > ballRadius + 0.08,
+      focal > 100, abs(focal - mat.focal) < 0.5, k1 == mat.k1,
+      abs(simd_length(up) - 1) < 0.01, simd_distance(up, mat.up) < 0.003,
+      mat.up.y > 0.7, mat.inRange(mat.ball)
+    else { return nil }
+    let vertical = simd_normalize(mat.up)
+    let baseRay = mat.ray(mat.ball)
+    let base = baseRay * ((ballRadius - height) / simd_dot(baseRay, vertical))
+    let direction = simd_normalize(ray(ball))
+    // Closest point on the vertical through the reference ball to the new ray.
+    let normal = vertical - direction * simd_dot(vertical, direction)
+    guard simd_length_squared(normal) > 0.25 else { return nil }
+    let lift = -simd_dot(base, normal) / simd_length_squared(normal)
+    guard (0.003...0.072).contains(lift),
+      project(base + vertical * lift).distance(ball) < 2 else { return nil }
+    return min(0.07, (lift * 1000).rounded() / 1000)
+  }
+}

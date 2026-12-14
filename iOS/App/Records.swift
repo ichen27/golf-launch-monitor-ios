@@ -126,8 +126,8 @@ enum ClubBag {
         return "\(type) \(loft)°"
       }),
     Group(title: "Irons", clubs: (2...9).map { "\($0) iron" }),
-    Group(title: "Hybrids", clubs: (2...7).map { "\($0) hybrid" }),
-    Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "7 wood", "9 wood"]),
+    Group(title: "Hybrids", clubs: (2...9).map { "\($0) hybrid" }),
+    Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "6 wood", "7 wood", "8 wood", "9 wood"]),
   ]
   static let key = "SwingScope.liveClub"
   static func valid(_ name: String) -> Bool {

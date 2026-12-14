@@ -160,7 +160,16 @@ enum Estimator {
     let distances = points.indices.map { hypot(e[3 * $0], e[3 * $0 + 1]) }.sorted()
     let median = distances[points.count / 2]
     let sizeErrors = points.indices.map { abs(e[3 * $0 + 2]) / 0.55 }.sorted()
-    guard (15...205).contains(speed), abs(az) < 30, (0.1...60).contains(elevation),
+    // Below the old 15 mph floor a few pixels of jitter can resemble a
+    // launch. Require a longer, clean, independently observed flight.
+    if speed < 15 {
+      guard let first = points.first, let last = points.last, points.count >= 10,
+        last.time - first.time >= 0.035, last.pixel.distance(first.pixel) >= 22,
+        median < 1.5, sizeErrors[points.count / 2] < 2,
+        last.pixel.y < first.pixel.y - 8
+      else { return nil }
+    }
+    guard (3...205).contains(speed), abs(az) < 30, (0.1...60).contains(elevation),
       median < 2.5, sizeErrors[points.count / 2] < 2.5, q.w < 10, originTime >= q.w / 240
     else { return nil }
     return Launch(

@@ -147,7 +147,10 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(tracker.observe(frame, at: 0.88), .armed)
     tracker.scan([c.ball], at: 0.89)
     tracker.scan([c.ball], at: 0.90)
-    for i in 1...3 { _ = tracker.observe(empty, at: 0.9 + Double(i) / 240) }
+    for i in 1...3 {
+      let rising = try floorFrame(center: Pixel(moved.x, moved.y - Double(i * 20)))
+      _ = tracker.observe(rising, at: 0.9 + Double(i) / 240)
+    }
     XCTAssertEqual(tracker.observe(empty, at: 0.92), .impact)
     XCTAssertEqual(tracker.observe(empty, at: 1.16), .complete)
     XCTAssertEqual(tracker.placement?.ball, moved)
@@ -574,7 +577,10 @@ extension FlightTests {
     }
     XCTAssertFalse(events.contains(.complete))
     XCTAssertEqual(events.last, .armed)
-    for i in 191...249 { events.append(tracker.observe(empty, at: Double(i) / 240)) }
+    for i in 191...260 {
+      let moved = Pixel(c.ball.x, c.ball.y - Double(i - 190) * 3)
+      events.append(tracker.observe(try floorFrame(center: moved), at: Double(i) / 240))
+    }
     XCTAssertEqual(events.last, .complete)
   }
 
@@ -890,5 +896,68 @@ extension FlightTests {
     await fulfillment(of: [elapsed], timeout: 6)
     XCTAssertEqual(results, [true, false, false, true])
     XCTAssertEqual(countdown.remaining, 0)
+  }
+}
+
+extension FlightTests {
+  func testWalkThroughRearmsWithoutSavingThenCapturesChip() throws {
+    for color: [UInt8] in [[228, 74, 12], [226, 230, 240]] {
+      let c = try Assets.replay("OrangeFoam/")
+      let ball = try floorFrame(center: c.ball, rgb: color)
+      let cover = try floorFrame(center: c.ball, rgb: [44, 44, 46], radius: 55, square: true)
+      var tracker = PlacementTracker(zone: PlacementZone(), setup: c)
+      var event = SwingTrigger.Event.waiting
+      for i in 0..<250 {
+        let time = Double(i) / 240
+        let blocked = (80..<162).contains(i)
+        if i % 20 == 0 { tracker.scan(blocked ? [] : [c.ball], at: time) }
+        event = tracker.observe(blocked ? cover : ball, at: time)
+        XCTAssertNotEqual(event, .complete)
+        if i == 79 || i == 249 { XCTAssertEqual(event, .armed) }
+        if i == 115 { XCTAssertEqual(event, .waiting) }
+      }
+      let empty = try floorFrame(center: nil)
+      for i in 250...325 {
+        let y = c.ball.y - Double(i - 249) * 1.4
+        let frame = i < 290 ? try floorFrame(center: Pixel(c.ball.x, y), rgb: color) : empty
+        event = tracker.observe(frame, at: Double(i) / 240)
+      }
+      XCTAssertEqual(event, .complete)
+    }
+  }
+
+  func testTeeEstimateNeedsSameMatSpotAndFixedCamera() throws {
+    var mat = try Assets.replay("Drive/")
+    mat.tee = 0
+    let pose = try mat.solve()
+    for mm in [10.0, 35, 70] {
+      var raised = mat
+      raised.ball = mat.project(pose.center + pose.up * (mm / 1000))
+      XCTAssertEqual(try XCTUnwrap(raised.clearance(above: mat)), mm / 1000, accuracy: 0.001)
+      raised.ball.x += 6
+      XCTAssertNil(raised.clearance(above: mat))
+      raised.ball.x -= 6
+      raised.height += 0.01
+      XCTAssertNil(raised.clearance(above: mat))
+    }
+    XCTAssertNil(mat.clearance(above: mat))
+  }
+
+  func testSlowChipRequiresSustainedMotion() throws {
+    let c = try Assets.replay("Chip/")
+    let pose = try c.solve()
+    let velocity = (pose.forward * cos(0.55) + pose.up * sin(0.55)) * (8 * 0.44704)
+    let points = (3...21).map { i -> Detection in
+      let t = Double(i) / 240
+      let p = pose.center + velocity * (t / (1 + 0.0025 * simd_length(velocity) * t))
+        - pose.up * (4.903325 * t * t)
+      return Detection(pixel: c.project(p), diameter: 2 * c.ballRadius * c.focal / p.z,
+                       time: 0.3 + t, probability: 1)
+    }
+    XCTAssertEqual(try XCTUnwrap(Estimator.fit(points, c)).mph, 8, accuracy: 0.1)
+    XCTAssertNil(Estimator.fit(Array(points.prefix(8)), c))
+    XCTAssertNil(Estimator.fit(points.map {
+      Detection(pixel: c.ball, diameter: $0.diameter, time: $0.time, probability: 1)
+    }, c))
   }
 }
