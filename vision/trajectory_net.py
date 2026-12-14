@@ -6,39 +6,13 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
 from torch.nn import functional as F
 
+from vision.models.active.ball import DenseBall
+from vision.models.active.ball import block as block
 from vision.trajectory_data import RANGES
 
 torch.set_num_threads(3)
-
-
-def block(i, o, stride=1):
-    return nn.Sequential(
-        nn.Conv2d(i, o, 3, stride, 1, bias=False), nn.BatchNorm2d(o), nn.SiLU()
-    )
-
-
-class DenseBall(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.encoder = nn.Sequential(
-            block(6, 24, 2),
-            block(24, 32),
-            block(32, 40, 2),
-            block(40, 56),
-            block(56, 64),
-            block(64, 64),
-            block(64, 64),
-        )
-        self.head = nn.Sequential(block(64, 48), nn.Conv2d(48, 4, 1))
-
-    def forward(self, x):
-        frame, reference = (x.permute(0, 3, 1, 2).float() / 255 - 0.5).chunk(2, 1)
-        return self.head(
-            self.encoder(torch.cat([frame, frame - reference], dim=1))
-        ).permute(0, 2, 3, 1)
 
 
 def loss(output, y, grid):

@@ -1,0 +1,78 @@
+import importlib.util
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from vision import foam
+from vision.models.active import foam as active
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ModelBoundary(unittest.TestCase):
+    def test_legacy_foam_pairs_unchanged(self):
+        self.assertIs(foam.pairs, active.pairs)
+        original = foam.pairs(64, 71234, extended=True)
+        labeled = foam.pairs(64, 71234, extended=True, return_delivery=True)
+        self.assertEqual(len(original), 5)
+        for a, b in zip(original, labeled, strict=False):
+            np.testing.assert_array_equal(a, b)
+        self.assertEqual(labeled[-1].shape, (64, 3))
+
+    def test_experiments_are_opt_in_and_never_stage_checkpoints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixtures = root / "Fixtures"
+            fixtures.mkdir()
+            for name in ("Delivery.bin", "Fusion.json", "tcn.pt"):
+                (root / name).write_text(name)
+
+            def run(value):
+                return subprocess.run(
+                    ["bash", str(ROOT / "iOS/Tools/stage-models.sh")],
+                    env={
+                        **os.environ,
+                        "TARGET_BUILD_DIR": tmp,
+                        "SRCROOT": tmp,
+                        "UNLOCALIZED_RESOURCES_FOLDER_PATH": "App",
+                        "CLUB_MODEL_DIR": tmp,
+                        "SWINGSCOPE_EXPERIMENTS": value,
+                    },
+                    capture_output=True,
+                )
+
+            target = root / "App/Experimental"
+            self.assertEqual(run("YES").returncode, 0)
+            self.assertEqual(
+                {p.name for p in target.iterdir()}, {"Delivery.bin", "Fusion.json"}
+            )
+            self.assertEqual(run("NO").returncode, 0)
+            self.assertEqual(list(target.iterdir()), [])
+            (fixtures / "experiment.pt").touch()
+            self.assertNotEqual(run("NO").returncode, 0)
+            (fixtures / "experiment.pt").unlink()
+            (root / "Delivery.bin").unlink()
+            self.assertNotEqual(run("YES").returncode, 0)
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "needs vision dependencies")
+    def test_two_heads_receive_identical_preimpact_features(self):
+        import torch
+
+        from vision.models.experimental.club_study import data
+        from vision.models.experimental.delivery import DeliveryNet
+
+        x, y, _ = data(128, 71402)
+        self.assertEqual(tuple(x.shape), (128, 12, 9))
+        self.assertTrue(torch.equal(x, data(128, 71402)[0]))
+        self.assertTrue((x[:, :, 4][x[:, :, 8] > 0] < 0).all())
+        self.assertTrue((x[x[:, :, 8] == 0] == 0).all())
+        self.assertTrue((x[:, :, 8].sum(1) >= 5).all())
+        for kind in ("tcn", "transformer"):
+            pred = DeliveryNet(kind)(x)
+            self.assertEqual(pred.shape, (len(y), 6))
+            self.assertTrue(torch.isfinite(pred).all())
+            self.assertTrue((pred[:, 3:] > 0).all())

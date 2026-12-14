@@ -41,6 +41,9 @@ targets:
         INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UISupportsDocumentBrowser: NO
     postBuildScripts:
+      - name: Stage optional club experiments
+        script: 'bash "$SRCROOT/Tools/stage-models.sh"'
+        basedOnDependencyAnalysis: false
       - name: Embed golf player on iPhone
         script: 'bash "$SRCROOT/Tools/embed-golf.sh"'
         basedOnDependencyAnalysis: false
