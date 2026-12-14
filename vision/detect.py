@@ -10,6 +10,7 @@ from torch import nn
 
 from vision.color_candidates import candidates as color_candidates
 from vision.dataset import read
+from vision.models.active.ball import BallNet
 
 SIZE = 32
 torch.set_num_threads(4)
@@ -43,29 +44,6 @@ def proposals(rgb):
 
 def patch(rgb, xy):
     return cv2.getRectSubPix(rgb, (SIZE, SIZE), tuple(map(float, xy)))
-
-
-class BallNet(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.layers = nn.Sequential(
-            nn.Conv2d(3, 12, 3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Conv2d(12, 20, 3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Conv2d(20, 24, 3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Flatten(),
-            nn.Linear(24 * 4 * 4, 64),
-            nn.ReLU(),
-            nn.Linear(64, 4),
-        )
-
-    def forward(self, x):
-        return self.layers(x.permute(0, 3, 1, 2).float() / 255.0 - 0.5)
 
 
 def prepare(folder):

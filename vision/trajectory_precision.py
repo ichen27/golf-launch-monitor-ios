@@ -9,34 +9,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
-from torch import nn
 
+from vision.models.active.ball import PrecisionNet
 from vision.trajectory_data import paths
 from vision.trajectory_detail import crop
 from vision.trajectory_detect import read_frames
-from vision.trajectory_net import block
-
-
-class PrecisionNet(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.encoder = nn.Sequential(
-            block(6, 24, 2),
-            block(24, 32),
-            block(32, 48, 2),
-            block(48, 48),
-            block(48, 64, 2),
-            block(64, 64),
-            nn.Flatten(),
-            nn.Linear(1024, 192),
-            nn.SiLU(),
-            nn.Linear(192, 6),
-        )
-
-    def forward(self, x):
-        a, b = (x.permute(0, 3, 1, 2).float() / 255 - 0.5).chunk(2, dim=1)
-        result = self.encoder(torch.cat([a, a - b], dim=1))
-        return result[:, :3], result[:, 3:].clamp(-4.5, 2)
 
 
 def train(root, device, epochs):
