@@ -221,7 +221,7 @@ private final class ReplayTransport: ObservableObject {
     observer = nil
   }
 
-  func load(_ url: URL, start: Double) async {
+  func load(_ url: URL, start: Double, autoplay: Bool) async {
     do {
       let asset = AVURLAsset(url: url)
       let length = try await asset.load(.duration).seconds
@@ -229,8 +229,14 @@ private final class ReplayTransport: ObservableObject {
       guard !Task.isCancelled else { return }
       duration = length
       player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
-      seek(start, play: true)
+      seek(start, play: autoplay)
     } catch { failed = true }
+  }
+
+  func resume() {
+    request += 1
+    seeking = false
+    player.playImmediately(atRate: speed)
   }
 
   func pause() {
@@ -398,12 +404,17 @@ struct ShotReplay: View {
       .statusBarHidden().persistentSystemOverlays(.hidden)
       .task {
         guard transport.duration == 0 else { return }
-        if clubEligible, trace != nil, let launch {
+        let prepareClub = clubEligible && trace != nil && launch != nil
+        await transport.load(shot.movie, start: start, autoplay: !prepareClub)
+        if prepareClub, let launch, !Task.isCancelled, !transport.failed {
+          // Show the initial video frame immediately. A user seek, play or
+          // pause during analysis takes precedence over automatic playback.
+          let initial = transport.request
           let result = await ClubReplay.load(shot, launch: launch)
           guard !Task.isCancelled else { return }
           club = result
+          if initial == transport.request { transport.seek(start, play: true) }
         }
-        await transport.load(shot.movie, start: start)
         guard trace == nil, shot.analysis?.status == "No reliable flight", shot.error == nil,
           !shot.capture.demo, Assets.hasDetector, !Task.isCancelled
         else { return }
@@ -475,7 +486,7 @@ struct ShotReplay: View {
           } else if time >= end - 0.002 {
             transport.seek(start, play: true)
           } else {
-            transport.player.playImmediately(atRate: transport.speed)
+            transport.resume()
           }
         } label: {
           Image(systemName: running ? "pause.fill" : "play.fill").frame(width: 32, height: 44)
