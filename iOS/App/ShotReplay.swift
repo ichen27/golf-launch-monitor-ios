@@ -102,33 +102,23 @@ struct TrackingOverlay: View {
         ctx.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
       }
       if let club {
-        // The dim preview remains visible during the lead-in and between
-        // observed sections. Never draw a chord across a long occlusion.
-        var preview = Path()
+        let visible = club.samples.prefix { $0.time <= time + 0.000001 }
         var solid = Path()
         var filled = Path()
-        var head: ClubTrack.Sample?
-        for (i, sample) in club.samples.enumerated() {
-          let elapsed = sample.time <= time + 0.000001
-          if elapsed { head = sample }
-          guard i > 0 else { continue }
-          let previous = club.samples[i - 1]
+        for (previous, sample) in zip(visible, visible.dropFirst()) {
           guard sample.time - previous.time < 0.005, previous.takeaway == sample.takeaway else {
             continue
           }
           let ends = [screen(previous.point), screen(sample.point)]
           if previous.interpolated || sample.interpolated {
-            if elapsed { filled.addLines(ends) }
-          } else if elapsed {
-            solid.addLines(ends)
+            filled.addLines(ends)
           } else {
-            preview.addLines(ends)
+            solid.addLines(ends)
           }
         }
-        ctx.stroke(preview, with: .color(clubColor.opacity(0.48)), lineWidth: 2)
         line(solid, color: clubColor, width: 2.5)
         ctx.stroke(filled, with: .color(clubColor), style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
-        if let head, time - head.time < 0.0043 {
+        if let head = visible.last, time - head.time < 0.0043 {
           let p = screen(head.point)
           let label =
             head.interpolated
@@ -145,8 +135,6 @@ struct TrackingOverlay: View {
         }
       }
       if let trace {
-        ctx.stroke(
-          trace.path(at: .infinity, size: size), with: .color(accent.opacity(0.42)), lineWidth: 2)
         guard let head = trace.visible(at: time).last else { return }
         line(trace.path(at: time, size: size), color: accent, width: 3)
         let p = screen(head.point)
