@@ -57,8 +57,37 @@ struct Reading: View {
 }
 
 @main struct SwingScope: App {
-  var body: some Scene { WindowGroup { GameHost().preferredColorScheme(.dark) } }
+  var body: some Scene {
+    WindowGroup {
+      #if targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-testClubSelection") {
+          ClubSelectionFixture().preferredColorScheme(.dark)
+        } else {
+          GameHost().preferredColorScheme(.dark)
+        }
+      #else
+        GameHost().preferredColorScheme(.dark)
+      #endif
+    }
+  }
 }
+
+#if targetEnvironment(simulator)
+  // A simulator cannot arm the rear camera. Exercise the same live picker
+  // at the low landscape anchor used while waiting for a swing.
+  private struct ClubSelectionFixture: View {
+    @StateObject var state = Session()
+    var body: some View {
+      ClubMenu(state: state).padding(.leading, 12).padding(.bottom, 66)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .onAppear {
+          state.demo = false
+          state.phase = .ready
+          state.updateTrigger(.armed)
+        }
+    }
+  }
+#endif
 
 enum SetupStep: String, CaseIterable {
   case camera = "Camera"
@@ -612,27 +641,59 @@ struct AlignmentView: View {
 struct ClubMenu: View {
   @ObservedObject var state: Session
 
-  private func choice(_ club: String) -> some View {
-    Button {
-      state.selectClub(club)
-    } label: {
-      let label = club.isEmpty ? "Clear club" : club
-      if state.reference.club == club {
-        Label(label, systemImage: "checkmark")
-      } else {
-        Text(label)
+  @State private var showing = false
+  @State private var group = 0
+
+  private func select(_ club: String) {
+    state.selectClub(club)
+    showing = false
+  }
+
+  private var picker: some View {
+    VStack(spacing: 8) {
+      HStack {
+        Text("Select club").font(.headline)
+        Spacer()
+        Button("Clear club") { select("") }
+          .disabled(state.reference.club.isEmpty)
+        Button {
+          showing = false
+        } label: {
+          Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+        }.accessibilityLabel("Close club picker")
       }
+      Picker("Club type", selection: $group) {
+        ForEach(ClubBag.groups.indices, id: \.self) { index in
+          Text(ClubBag.groups[index].title).tag(index)
+        }
+      }.pickerStyle(.segmented)
+      ScrollView {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
+          ForEach(ClubBag.groups[group].clubs, id: \.self) { club in
+            let selected = state.reference.club == club
+            Button {
+              select(club)
+            } label: {
+              Text(club).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                .foregroundStyle(selected ? ink : .white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .surface(radius: 10, fill: selected ? accent : panel)
+                .contentShape(Rectangle())
+            }.accessibilityAddTraits(selected ? .isSelected : [])
+          }
+        }
+      }.id(group)
     }
+    .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
+    .frame(width: 460, height: 260)
+    .background(ink).foregroundStyle(.white)
+    .presentationCompactAdaptation(.popover)
   }
 
   var body: some View {
-    Menu {
-      ForEach(ClubBag.groups, id: \.title) { group in
-        Menu(group.title) {
-          ForEach(group.clubs, id: \.self) { club in choice(club) }
-        }
-      }
-      if !state.reference.club.isEmpty { choice("") }
+    Button {
+      group = ClubBag.groups.firstIndex { $0.clubs.contains(state.reference.club) } ?? 0
+      showing = true
     } label: {
       HStack(spacing: 6) {
         Image(systemName: "figure.golf")
@@ -644,6 +705,8 @@ struct ClubMenu: View {
       .surface(fill: ink.opacity(0.92))
     }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
       .accessibilityLabel("Select club").accessibilityValue(
-        state.reference.club.isEmpty ? "No club" : state.reference.club)
+        state.reference.club.isEmpty ? "No club" : state.reference.club
+      )
+      .popover(isPresented: $showing) { picker }
   }
 }
