@@ -10,9 +10,17 @@ Tap an illustration to start a session. Use **Resume** to return to an unfinishe
 
 ## Set up and swing
 
-The white ring and arrow set the ball and target line in the example video. On a phone the placement square and camera feed guide setup.
+The three setup screens below use a fixed synthetic camera frame with a simulated ball detection. Check the [phone position and heights](camera-step.jpg), then tap the ball to position the square.
 
-![Aligning a synthetic swing](setup.png)
+![Ball placement with a confirmed ball in a test frame](ball-step.jpg)
+
+In **Aim**, tap the ground beyond the ball along the target line. **Shot delay** gives you time to walk back to the phone. You can change it in the round menu, too.
+
+![Target direction and shot delay on a test frame](aim-and-delay.jpg)
+
+With an [example swing](setup.png), setup starts with the example already aligned. A saved shot waits for the chosen delay. **Play now** skips the remaining time for that shot. [See the ball in flight](unity/automatic-flight.jpg).
+
+![Saved shot countdown over the embedded Unity range](unity/countdown.jpg)
 
 Use **Preview controls** to try a preset swing.
 
@@ -52,7 +60,7 @@ Choose **Course replay** to scrub through a saved flight on the original map.
 
 ## Explore Shot Lab
 
-Move the contact point and adjust delivery to see the predicted launch and [flight](shot-lab-flight.png) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
+Move the contact point and adjust delivery to see the predicted launch and [flight](unity/lab-flight.jpg) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
 
 ![Driver preview in the embedded Unity range](unity/lab-preview.jpg)
 

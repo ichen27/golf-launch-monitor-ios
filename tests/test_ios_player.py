@@ -11,7 +11,10 @@ class PlayerBuildTests(unittest.TestCase):
     def test_missing_player_stops_build_even_with_legacy_override(self):
         root = Path(__file__).resolve().parents[1]
         for platform, target in [("iphoneos", "ios"), ("iphonesimulator", "sim")]:
-            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as output:
+            with (
+                self.subTest(platform=platform),
+                tempfile.TemporaryDirectory() as output,
+            ):
                 result = subprocess.run(
                     ["bash", str(root / "iOS/Tools/embed-golf.sh")],
                     env={

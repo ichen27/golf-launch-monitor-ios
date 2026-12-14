@@ -408,11 +408,40 @@ struct CourseView: View {
         state.closeGame(finish: true)
       }
     }
-    .confirmationDialog(
-      "Play after the shot is saved", isPresented: $editingDelay, titleVisibility: .visible
-    ) {
-      ForEach(ShotDelay.options, id: \.self) { seconds in
-        Button(seconds == 0 ? "Instant" : "\(seconds) seconds") { delay = seconds }
+    .accessibilityHidden(editingDelay)
+    .overlay {
+      if editingDelay {
+        ZStack {
+          Color.black.opacity(0.54).ignoresSafeArea().onTapGesture { editingDelay = false }
+          VStack(alignment: .leading, spacing: 12) {
+            HStack {
+              Label("Shot delay", systemImage: "timer").font(.title3.bold())
+              Spacer()
+              Button {
+                editingDelay = false
+              } label: {
+                Image(systemName: "xmark").frame(width: 44, height: 44)
+              }.accessibilityLabel("Close delay settings")
+            }
+            Text("Choose how long to wait after each shot is saved.")
+              .font(.subheadline).foregroundStyle(quiet)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+              ForEach(ShotDelay.options, id: \.self) { seconds in
+                Button {
+                  delay = seconds
+                  editingDelay = false
+                } label: {
+                  Text(ShotDelay.label(seconds)).monospacedDigit().bold()
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(delay == seconds ? ink : .white)
+                    .surface(radius: 12, fill: delay == seconds ? accent : panel)
+                }.buttonStyle(.plain)
+                  .accessibilityLabel(seconds == 0 ? "Instant" : "\(seconds) seconds")
+                  .accessibilityAddTraits(delay == seconds ? .isSelected : [])
+              }
+            }
+          }.padding(20).frame(maxWidth: 440).surface(radius: 22, fill: ink)
+        }
       }
     }
     .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }

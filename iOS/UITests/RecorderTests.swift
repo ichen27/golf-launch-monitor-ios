@@ -649,8 +649,12 @@ extension RecorderTests {
       XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 30))
       app.buttons["roundMenu"].tap()
       app.buttons["Shot delay · 15 s"].tap()
-      app.buttons["Instant"].tap()
-      XCTAssertTrue(app.buttons["Instant"].waitForNonExistence(timeout: 4))
+      let instant = app.buttons["Instant"]
+      XCTAssertTrue(instant.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["20 seconds"].isHittable)
+      capture("Round delay settings")
+      instant.tap()
+      XCTAssertTrue(instant.waitForNonExistence(timeout: 4))
       let menu = app.buttons["roundMenu"]
       let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: menu)
       wait(for: [ready], timeout: 5)
