@@ -1,6 +1,6 @@
-# Foam at Home
+# Foam at Home · Archived transfer study
 
-> **Deprecated conversion models.** This page documents the original translation study. Existing installations can still use the standard and extended estimates for scoring. Replay no longer runs Fusion. See the [model inventory](../vision/models/README.md#deprecated-foam-translation) for deployment status. Foam detection, tracking and flight simulation remain supported.
+> **Retired models.** This page describes the original conversion study. The app now uses [club-based scoring](FOAM-PHYSICS.md#club-based-scoring). Historical flights can still be replayed. See the [model inventory](../vision/models/README.md#deprecated-foam-translation) for deployment status.
 
 See [foam impact, aerodynamics and experimental replay](FOAM-PHYSICS.md) for the current physics and comparison. See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 

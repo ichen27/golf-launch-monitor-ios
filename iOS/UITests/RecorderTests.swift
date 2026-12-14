@@ -429,16 +429,7 @@ extension RecorderTests {
     foamResult.name = "Foam result"
     foamResult.lifetime = .keepAlways
     add(foamResult)
-    if app.buttons["projectedFlight"].exists {
-      app.buttons["projectedFlight"].tap()
-      XCTAssertTrue(app.navigationBars["Simulated regulation ball"].waitForExistence(timeout: 4))
-      let plot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      plot.name = "Regulation flight"
-      plot.lifetime = .keepAlways
-      add(plot)
-      app.segmentedControls.buttons["Top"].tap()
-      app.buttons["Done"].tap()
-    }
+    XCTAssertFalse(app.buttons["projectedFlight"].exists)
     app.buttons["save"].tap()
     anotherShot(app)
     app.buttons["examples"].tap()
@@ -581,8 +572,17 @@ extension RecorderTests {
   }
   func testAutomaticHalfIron() throws { try verifyExampleShot("50% 6 iron") }
   func testAutomaticChip() throws { try verifyExampleShot("PW chip") }
-  func testAutomaticOrangeFoam() throws { try verifyExampleShot("Orange foam") }
-  func testAutomaticYellowFoam() throws { try verifyExampleShot("Yellow foam") }
+  func testAutomaticOrangeFoam() throws { try verifyUnscoredFoam("Orange foam") }
+  func testAutomaticYellowFoam() throws { try verifyUnscoredFoam("Yellow foam") }
+
+  private func verifyUnscoredFoam(_ example: String) throws {
+    // Short bundled samples have no complete pre-impact club track.
+    let app = try playExample("range", example: example)
+    XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 40))
+    XCTAssertTrue(app.buttons["nextExample"].label.contains("Unscored"))
+    XCTAssertFalse(app.webViews.firstMatch.staticTexts.containing(
+      NSPredicate(format: "label CONTAINS 'yd carry'")).firstMatch.exists)
+  }
 
   private func verifyExampleShot(_ example: String) throws {
     let app = try playExample("range", example: example)
@@ -635,12 +635,8 @@ extension RecorderTests {
     image.name = "Tracer replay"
     image.lifetime = .keepAlways
     add(image)
-    app.buttons["replayFlight"].tap()
-    XCTAssertTrue(app.buttons["animateFlight"].waitForExistence(timeout: 6))
-    app.buttons["animateFlight"].tap()
-    app.buttons["closeFlight"].tap()
-    app.buttons["videoCourseReplay"].tap()
-    checkCourseReplay(app, name: "Foam landing")
+    XCTAssertFalse(app.buttons["replayFlight"].exists)
+    XCTAssertFalse(app.buttons["videoCourseReplay"].exists)
     app.buttons["closeVideo"].tap()
     XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 6))
     app.buttons["roundMenu"].tap()

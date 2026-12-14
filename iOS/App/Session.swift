@@ -429,6 +429,10 @@ final class Session: ObservableObject {
           analysis.regulationProjection = nil
           analysis.spin = .none("Camera moved during the shot.")
           analysis.status = "Phone moved · capture only"
+        } else if item.calibration.foam != nil {
+          analysis = await ClubLab.projectFoam(
+            analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
+            fps: item.capture.fps)
         }
         shot.analysis = analysis
         if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {

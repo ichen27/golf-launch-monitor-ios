@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
@@ -46,14 +47,27 @@ class ModelBoundary(unittest.TestCase):
                 )
 
             target = root / "App/Experimental"
+            bundle = root / "App/Fixtures"
+            bundle.mkdir(parents=True)
+            for name in ("FoamModel.json", "FoamExtended.json"):
+                (bundle / name).write_text("stale")
+            profile = [0.21, 0.18, 0.1, 1.6, 3.0]
+            old = fixtures / "FoamModel.json"
+            old.write_text(json.dumps({"coefficients": profile, "layers": ["retired"]}))
             target.mkdir(parents=True)
             (target / "Fusion.json").write_text("stale")
             self.assertEqual(run("YES").returncode, 0)
+            self.assertEqual({p.name for p in bundle.iterdir()}, {"FlightProfile.json"})
+            self.assertEqual(
+                json.loads((bundle / "FlightProfile.json").read_text()), profile
+            )
+            old.unlink()
             (root / "Fusion.json").unlink()
             self.assertEqual(run("YES").returncode, 0)
             self.assertEqual({p.name for p in target.iterdir()}, {"Delivery.bin"})
             self.assertEqual(run("NO").returncode, 0)
             self.assertEqual(list(target.iterdir()), [])
+            self.assertEqual(list(bundle.iterdir()), [])
             (fixtures / "experiment.pt").touch()
             self.assertNotEqual(run("NO").returncode, 0)
             (fixtures / "experiment.pt").unlink()

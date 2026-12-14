@@ -1,8 +1,56 @@
 import CoreML
 import simd
 
-/// Optional replay experiment. Never writes to Analysis, Shot or the scoring pipeline.
+/// Pre-impact delivery for club review and experimental foam scoring.
 enum ClubLab {
+  static func projectFoam(
+    _ analysis: Analysis, url: URL, setup: Calibration, club: String, fps: Int
+  ) async -> Analysis {
+    guard setup.foam != nil, let launch = analysis.launch else { return analysis }
+    var result = analysis
+    result.regulationProjection = nil
+    result.projectionClub = nil
+    result.clubDelivery = nil
+    guard ClubImpact.headMass(club) != nil else {
+      result.status = "Unscored · select a club before hitting"
+      return result
+    }
+    guard fps == 240, available else {
+      result.status = "Unscored · 240 fps club tracking required"
+      return result
+    }
+    do {
+      let window = try await ClubTrack.decode(url, ball: setup.ball, impact: launch.impactSeconds)
+      let reading = try await estimate(
+        window.delivery, setup: setup, launch: launch, spin: nil, track: [])
+      return project(result, club: club, delivery: .init(
+        speed: reading.speed, path: reading.path, attack: reading.attack,
+        speedError: reading.speedError, count: reading.count))
+    } catch {
+      result.status = "Unscored · club track unavailable"
+      return result
+    }
+  }
+
+  static func project(_ analysis: Analysis, club: String, delivery: ClubImpact.Delivery) -> Analysis {
+    var result = analysis
+    result.clubDelivery = delivery
+    result.regulationProjection = nil
+    result.projectionClub = nil
+    guard let launch = analysis.launch,
+      let shot = ClubImpact.launch(
+        club: club, delivery: delivery, elevation: launch.elevation, direction: launch.direction),
+      let projection = RegulationFlight.flight(shot, optical: false, version: ClubImpact.version)
+    else {
+      result.status = "Unscored · uncertain club impact"
+      return result
+    }
+    result.regulationProjection = projection
+    result.projectionClub = club
+    result.status = "Experimental club simulation"
+    return result
+  }
+
   struct Reading {
     let speed, path, attack, speedError: Double
     let count: Int
@@ -109,7 +157,7 @@ enum ClubLab {
     return Reading(
       speed: delivery[0], path: delivery[1], attack: delivery[2], speedError: delivery[3],
       count: points.count,
-      refit: refit(
+      refit: track.isEmpty ? nil : refit(
         track, setup: setup, original: launch, spin: spin, delivery: delivery))
   }
 }

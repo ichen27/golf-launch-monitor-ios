@@ -111,7 +111,7 @@ enum Store {
   }
 }
 
-/// Labels describe the club in hand. The camera still measures launch.
+/// Foam impact uses the club selected at capture to choose the effective head mass.
 enum ClubBag {
   struct Group {
     let title: String

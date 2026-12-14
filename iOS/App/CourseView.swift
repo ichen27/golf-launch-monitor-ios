@@ -322,7 +322,7 @@ struct CourseView: View {
           Image(systemName: ready ? "checkmark.circle.fill" : "scope")
             .font(.headline).foregroundStyle(ready ? accent : Color.orange)
           if state.demo && samplePlayed && !state.busy {
-            Button(hint.isEmpty ? "Next example" : "No read · try again") { listen() }
+            Button(hint.isEmpty ? "Next example" : hint + " · retry") { listen() }
               .accessibilityIdentifier("nextExample")
           } else {
             Text(
@@ -489,7 +489,8 @@ struct CourseView: View {
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        hint = "No read · shot saved"
+        let unscored = shot.calibration.foam != nil && shot.analysis?.launch != nil
+        hint = unscored ? shot.status : "No read · shot saved"
         if !state.demo {
           DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
             if !hint.isEmpty { listen() }
@@ -519,8 +520,12 @@ struct CourseView: View {
       return
     }
     guard let l = captured.launchForPlay, l.valid else {
-      state.notice =
-        "Shot saved. A complete launch and spin reading is needed to play it. Your lie is unchanged."
+      if captured.calibration.foam != nil, captured.analysis?.launch != nil {
+        state.notice = captured.status + ". Shot saved. Your lie is unchanged."
+      } else {
+        state.notice =
+          "Shot saved. A complete launch and spin reading is needed to play it. Your lie is unchanged."
+      }
       reply?(NSNull(), nil)
       return
     }

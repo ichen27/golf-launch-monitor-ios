@@ -1,6 +1,6 @@
 # SwingScope models
 
-[Active definitions](active/) feed the standard iPhone analysis. [Experimental definitions](experimental/) support offline studies and optional, read-only club review. [Deprecated models](deprecated/) are kept for legacy scoring and historical comparisons. This separation describes deployment status. Real-world accuracy still needs validation.
+[Active definitions](active/) feed standard iPhone analysis. [Experimental definitions](experimental/) include the optional club estimator used for foam scoring and review. [Deprecated models](deprecated/) are retained for historical comparisons. Real-world accuracy still needs validation.
 
 [Training and evaluation coverage](../../docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
 
@@ -21,11 +21,11 @@ The [native launch solver](../../iOS/Core/Launch.swift) and [flight integrator](
 
 | Export | Status | Source |
 | --- | --- | --- |
-| FoamModel.json | Version 1 still scores eligible foam shots when installed. | [Legacy training](deprecated/foam.py) |
-| FoamExtended.json | Version 2 still handles out-of-range launches from version 1. | [Legacy training](deprecated/foam.py) |
+| FoamModel.json | Version 1 retired from scoring. | [Legacy training](deprecated/foam.py) |
+| FoamExtended.json | Version 2 retired from scoring. | [Legacy training](deprecated/foam.py) |
 | Fusion.json | Retired from club replay and excluded from app builds. | [Archived study](deprecated/fusion.py) |
 
-The app marks legacy carry in shot details and replay. Missing translation weights leave foam launch readings available without projected scores. Existing shots keep their saved results. The proposed club-based replacement needs independent validation before adoption.
+All three networks are excluded from app bundles. Saved legacy flights remain viewable but cannot start a new game stroke. New projections use [club impact physics](../../docs/FOAM-PHYSICS.md#club-based-scoring).
 
 Use the shared [contact equations](../paired_contact.py) and [paired simulator](../paired_impact.py) for new physics work. They run independently of the translation models. The historical training entry point `python -m vision.foam` remains available. To reproduce the archived fusion results after training the club model, run `python -m vision.models.deprecated.fusion private/club-lab`.
 
@@ -35,7 +35,7 @@ Use the shared [contact equations](../paired_contact.py) and [paired simulator](
 | --- | --- | --- |
 | [ClubNet](experimental/clubnet.py) and [SpinNet](experimental/spinnet.py) | Original camera motion study | Offline. SpinNet training also produces the optical ranker exported for iOS. |
 | [Launch correction](experimental/launch_model.py), [scaling study](experimental/scale_models.py) and [temporal ball heads](experimental/temporal_models.py) | Post-impact ball measurements | Offline. Use the [launch benchmark](../../docs/LAUNCH-BENCHMARK.md) for comparisons. |
-| [Temporal club heads](experimental/delivery.py) | Estimate club speed, path, attack and expected absolute errors | Only the selected head is available in optional review builds. |
+| [Temporal club heads](experimental/delivery.py) | Estimate club speed, path, attack and expected absolute errors | The selected model supplies optional foam scoring and club review. |
 
 ### Try club review
 
@@ -45,7 +45,7 @@ The [tracker](../../iOS/App/Experimental/ClubTrack.swift) uses the saved impact 
 
 For replay, a separate pass uses the video luminance, motion and recorded timestamps to follow the visible takeaway, approach and follow-through. It uses the earlier club track as a starting point, excludes the tracked ball and looks for both bright and dark edges. Short gaps between observations can be shown with linear interpolation. Only consistent observed edges extend the end of the track. A long occlusion, missing footage or the head leaving the camera view limits coverage. The player clock drives the tracer. The additional samples and edge guides never enter delivery inference or scoring.
 
-The [Swift inference code](../../iOS/App/Experimental/ClubLab.swift) checks frame timing, camera placement, track quality and output bounds. It withholds club estimates above 15 mph predicted mean absolute speed error and the foam speed refit above 8 mph. Those are experimental cutoffs. Model error predictions are not calibrated confidence intervals. Low light, reflections, calibration error and limited depth information can produce misleading results even for accepted tracks. A missing launch cannot be recovered here.
+The [Swift inference code](../../iOS/App/Experimental/ClubLab.swift) checks frame timing, camera placement, track quality and output bounds. It withholds club estimates above 15 mph predicted mean absolute speed error and foam scoring or speed refits above 8 mph. Those are experimental cutoffs. Model error predictions are uncalibrated. Low light, reflections, camera placement and limited depth information can produce misleading results even for accepted tracks.
 
 ### Reproduce the study
 

@@ -346,6 +346,8 @@ struct Analysis: Codable {
   var spin: SpinReading?
   var regulationProjection: RegulationProjection?
   var detectorName: String?
+  var clubDelivery: ClubImpact.Delivery?
+  var projectionClub: String?
 }
 
 enum Analyzer {
@@ -456,13 +458,8 @@ enum Analyzer {
     }
     let spin = AutomaticSpin.resolve(
       launch: result, foam: calibration.foam, windows: votes, models: models)
-    var projection: RegulationProjection?
-    if let foam = calibration.foam, let result {
-      projection = LegacyFoamTranslation.standard?.project(foam, launch: result, spin: spin)
-    }
     return Analysis(
       times: times, track: tracker.best, launch: result, status: reason, spin: spin,
-      regulationProjection: projection,
       detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil))
   }
 }

@@ -2,7 +2,7 @@
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
-[Active models and optional club review](../vision/models/README.md) · The standard build uses the original capture pipeline. Set `SWINGSCOPE_EXPERIMENTS=YES` with locally trained exports to enable club speed, path and attack estimates in recorded shot details and video replay.
+[Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
@@ -40,7 +40,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 1. **Camera** — Mount the phone behind the ball on a stationary support outside the swing and ball path. Turn the top edge to the left and allow camera access. The app selects a compatible 240 or 120 fps rear camera format. Check **Lens / tee** against the measured heights above the mat. Check **Exposure limit** below, then tap **Locate ball**.
 2. **Ball** — Tap the ball to move the square or drag the square over it. Keep one ball inside, clear of orange stripes. The mint dots assume level ground. Choose **Ball type** for regulation or foam. Check the green ring, then tap **Set direction**.
-3. **Aim** — Tap a visible point on the ground beyond the ball along the intended line. Drag the arrow or use the fine controls to adjust. This defines straight ahead. Map aim rotates that line in the simulation. Tap **Start playing**, keep the phone fixed and wait for **Ready · swing now**. The app records automatically. A missing launch or spin reading cannot advance play.
+3. **Aim** — Tap a visible point on the ground beyond the ball along the intended line. Drag the arrow or use the fine controls to adjust. This defines straight ahead. Map aim rotates that line in the simulation. Tap **Start playing**, keep the phone fixed and wait for **Ready · swing now**. The app records automatically. Regulation shots require launch and spin. Foam shots require launch angles and a reliable club estimate.
 4. **Shot delay** — On the Aim screen or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.
 5. On the range or pin challenge, put the next ball anywhere in the usable part of the square. While the app looks for the ball, the game fades behind the live camera. The game returns to full view at **Ready**. Tap the camera button to inspect placement again. On the course, accept the result to move to the next lie or take a mulligan. Use **… → Camera setup** if the phone or hitting spot moves. Recheck alignment after any change in camera orientation, even if the app does not warn you.
 
@@ -76,22 +76,22 @@ Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Follow the [U
 
 For manual analysis in the simulator choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
-With the deprecated translation models installed, **Foam at Home** shows **Legacy carry**. To inspect a projection, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
+**Foam at Home** uses the [club-based simulation](../docs/FOAM-PHYSICS.md#club-based-scoring). Select the club before each swing and use 240 fps. A successful estimate can count in the range, pin challenge and course. A missing club selection, short clip, unavailable model or uncertain delivery leaves the shot unscored. The original video and available launch metrics stay in Sessions. The bundled foam examples lack a full club track and demonstrate launch-only behavior. Previous scores and replay files are preserved.
 
-**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. Legacy regulation projections estimate their own spin. Club review no longer displays separate Fusion carry estimates.
+**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The regulation simulation derives spin from impact.
 
 ## Enable inference
 
-For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and foam conversion require separate models.
+For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
 
-The private evaluation packages include the trained detector, spin models and foam conversion model. A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
+A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
 
 ```sh
 python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
 python -m vision.ios_export private/matrix/shots.pt iOS/Fixtures
 ```
 
-The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. The [deprecated foam models](../vision/models/README.md#deprecated-foam-translation) remain optional for legacy scoring.
+The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. An optional private `Fixtures/FlightProfile.json` contains the five regulation flight coefficients as a JSON array. For older local setups, the build extracts just these coefficients from `FoamModel.json` using Python 3. Without either file it uses the default coefficients.
 
 ```sh
 python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/SpinModels.json
@@ -111,7 +111,7 @@ done
 (cd iOS/Fixtures && shasum -a 256 -c ../../examples/trajectory/ios-SHA256SUMS)
 ```
 
-DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. Only legacy foam scoring needs translation weights. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
+DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
 
 BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
 

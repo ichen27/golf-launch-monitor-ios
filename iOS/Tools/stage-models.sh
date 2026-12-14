@@ -5,12 +5,32 @@ set -eu
 # Fixtures is an Xcode folder reference. Reject stray model exports before shipping.
 while IFS= read -r -d '' path; do
   case "${path#"$SRCROOT/Fixtures/"}" in
-    BallNet.bin|DenseBall.bin|PrecisionNet.bin|FoamModel.json|FoamExtended.json|SpinModels.json) ;;
+    BallNet.bin|DenseBall.bin|PrecisionNet.bin|FoamModel.json|FoamExtended.json|FlightProfile.json|SpinModels.json) ;;
     Replay.json|*/Replay.json|Replay.mov|*/Replay.mov|Preview.jpg|*/Preview.jpg|.DS_Store) ;;
     *) echo "error: Unexpected fixture $path. Keep research weights outside Fixtures."; exit 1 ;;
   esac
 done < <(find "$SRCROOT/Fixtures" -type f -print0)
-target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Experimental"
+resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+fixtures="$resources/Fixtures"
+mkdir -p "$fixtures"
+# Preserve the installed regulation aerodynamics without shipping any translation weights.
+# Older local exports stored the coefficients inside the standard transfer network.
+rm -f "$fixtures/FoamModel.json" "$fixtures/FoamExtended.json"
+if [[ -s "$SRCROOT/Fixtures/FlightProfile.json" ]]; then
+  cp "$SRCROOT/Fixtures/FlightProfile.json" "$fixtures/FlightProfile.json"
+elif [[ -s "$SRCROOT/Fixtures/FoamModel.json" ]]; then
+  python3 - "$SRCROOT/Fixtures/FoamModel.json" "$fixtures/FlightProfile.json" <<'PROFILE'
+import json, sys
+from pathlib import Path
+values = json.loads(Path(sys.argv[1]).read_text())["coefficients"]
+if not isinstance(values, list) or len(values) != 5 or not all(type(x) in (int, float) for x in values):
+    raise ValueError("Expected five flight coefficients")
+Path(sys.argv[2]).write_text(json.dumps(values, allow_nan=False))
+PROFILE
+else
+  rm -f "$fixtures/FlightProfile.json"
+fi
+target="$resources/Experimental"
 source_dir="${CLUB_MODEL_DIR:-$SRCROOT/../private/club-lab}"
 # Never carry the deprecated fusion network into an incremental build.
 rm -f "$target/Fusion.json"

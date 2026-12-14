@@ -22,6 +22,7 @@ iOS/DerivedData/
 iOS/Fixtures/SpinModels.json
 iOS/Fixtures/FoamModel.json
 iOS/Fixtures/FoamExtended.json
+iOS/Fixtures/FlightProfile.json
 
 # Reproducible flight example using illustrative coefficients
 !examples/trajectory.csv
