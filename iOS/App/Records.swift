@@ -23,12 +23,37 @@ struct Reference: Codable {
   }
 }
 
+enum ExposureLimit: String, Codable, CaseIterable {
+  case auto, twoMS, oneMS
+
+  static let key = "capture.exposureLimit"
+  static func saved(_ defaults: UserDefaults = .standard) -> Self {
+    Self(rawValue: defaults.string(forKey: key) ?? "") ?? .auto
+  }
+
+  var milliseconds: Int? {
+    switch self {
+    case .auto: nil
+    case .twoMS: 2
+    case .oneMS: 1
+    }
+  }
+
+  var label: String { milliseconds.map { "\($0) ms" } ?? "Auto" }
+}
+
 struct CaptureInfo: Codable {
   let fps: Int
   let width, height: Int
   let exposure, iso: Double
   let camera: String
   let demo: Bool
+  var exposureLimit: ExposureLimit?
+  var exposureOffset: Double?
+  var lightWarning: Bool { (exposureOffset ?? 0) < -0.7 }
+  var exposureSummary: String {
+    String(format: "%d fps · %.3f ms · ISO %.0f", fps, exposure * 1000, iso)
+  }
   var timingKey: String { "sensor.readout.v1.\(camera).\(width)x\(height).\(fps)" }
   var slowShutter: Bool { !demo && exposure > 0.00135 }
   var readoutLimit: Double { 1 / Double(max(1, fps)) }

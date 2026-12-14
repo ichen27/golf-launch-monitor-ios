@@ -9,6 +9,12 @@ final class Session: ObservableObject {
   @Published var preview: CGImage?
   @Published var format: CaptureInfo?
   @Published var demo = true
+  @Published var exposureLimit = ExposureLimit.saved() {
+    didSet {
+      UserDefaults.standard.set(exposureLimit.rawValue, forKey: ExposureLimit.key)
+      camera.setExposureLimit(exposureLimit)
+    }
+  }
   @Published var reference = Reference(club: ClubBag.current())
   func selectClub(_ club: String, defaults: UserDefaults = .standard) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
@@ -217,9 +223,9 @@ final class Session: ObservableObject {
       done: { [weak self] outcome in
         guard let self, self.watchID == token else { return }
         do {
-          let (frames, placement) = try outcome.get()
+          let (frames, placement, capture) = try outcome.get()
           var shot = Shot(
-            calibration: placement, capture: self.format ?? info, reference: self.reference)
+            calibration: placement, capture: capture ?? self.format ?? info, reference: self.reference)
           try self.link(&shot)
           shot.error = "Recording incomplete"
           try shot.save()
@@ -300,6 +306,7 @@ final class Session: ObservableObject {
         self.format = nil
         self.movement = false
         self.camera.start(
+          exposureLimit: self.exposureLimit,
           preview: { [weak self] frame, up, f, marks, samples, info in
             guard let self, self.request == current, !self.demo else { return }
             if self.format?.timingKey != info.timingKey && self.phase == .setup {
