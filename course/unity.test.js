@@ -2,7 +2,8 @@ import { test } from "node:test";
 import { courseProjection, pathTo } from "./display.js";
 import { courseCameraTravel, playback } from "./playback.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { practicePoint } from "./shotMap.js";
+import { readdirSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import * as scale from "./scale.js";
 import { angle, dist, inside, move, makeCourse, bag, blue, pars, simulate } from "./physics.js";
@@ -55,6 +56,7 @@ test("Unity player fixtures match current browser trajectories for all 234 tee s
         axis: 0,
         direction: 0,
       });
+      assert.ok(Math.abs(shot.trace[0][3] - course.height(path[0]) - scale.ballRadius) < 1e-7);
       assert.ok(
         Math.abs(shot.carry - player.holes[i].carries[j]) < 1e-5,
         `Hole ${i + 1} ${club.name}`,
@@ -73,27 +75,100 @@ function contours(name, width, height, scale) {
   };
 }
 
-test("the same equipment dimensions reach Unity, the native tracker and the course", () => {
-  const unity = read("../Unity/Assets/GolfFlight.cs").toString();
-  const prefab = read("../Unity/Assets/CoastalKit/Generated/Prefabs/Pearl Ball.prefab").toString();
-  const native = read("../iOS/Core/Calibration.swift").toString();
-  const root = prefab.split("m_Father: {fileID: 0}")[0].split("m_LocalScale: ").at(-1);
-  const axes = root.match(/[xyz]: ([\d.]+)/g).map(s => Number(s.slice(3)));
-  assert.equal(axes.length, 3);
-  for (const axis of axes) assert.ok(Math.abs(axis * scale.yard - scale.ballDiameter) < 1e-7);
-  assert.equal(scale.ballDiameter, .04267);
-  assert.equal(scale.cupRadius * 2, .108);
-  assert.equal(Number(native.match(/let radius = ([\d.]+)/)[1]), scale.ballRadius);
-  for (const name of ["ballDiameter", "cupRadius", "poleHeight", "poleDiameter",
-    "flagWidth", "flagHeight", "markerDiameter"]) {
+test("equipment and unit conversions match the reviewed dimensions in docs/GOLF-SCALE.md", () => {
+  // Independent references catch a coordinated change in both renderers.
+  const reference = {
+    yard: .9144, foot: .3048, ballDiameter: .04267, cupRadius: .054,
+    markerDiameter: .127, poleHeight: 2.286, poleDiameter: .0127, flagWidth: .508, flagHeight: .3556,
+  };
+  const unity = ["GolfFlight", "PebbleCourse"].map(name =>
+    read("../Unity/Assets/" + name + ".cs").toString()).join("\n");
+  for (const [name, metres] of Object.entries(reference)) {
+    assert.equal(scale[name], metres, name);
     const field = name[0].toUpperCase() + name.slice(1);
-    assert.equal(Number(unity.match(new RegExp(field + " = ([0-9.]+)f"))[1]), scale[name], name);
+    const value = unity.match(new RegExp(`\\b${field}\\s*=\\s*([0-9.]+)f`));
+    assert.equal(Number(value?.[1]), metres, "Unity " + field);
   }
-  // A second scale assignment in a playback path previously undid the authored dimensions.
-  for (const path of ["SwingScopePlayer", "CoveRange", "PebblePlay", "PebbleWorld", "Tour/TourWorld"])
-    assert.doesNotMatch(read("../Unity/Assets/" + path + ".cs").toString(), /ball\.localScale\s*=/);
-  for (const path of ["scene.js", "range/play.js", "tracer.js"])
-    assert.doesNotMatch(read(path).toString(), /ball\.scale\b/);
+  assert.equal(scale.ballRadius, reference.ballDiameter / 2);
+  const native = read("../iOS/Core/Calibration.swift").toString();
+  const physics = read("../flight.py").toString();
+  assert.equal(Number(native.match(/let radius = ([\d.]+)/)[1]), scale.ballRadius);
+  assert.equal(Number(physics.match(/^RADIUS = ([\d.]+)/m)[1]), scale.ballRadius);
+});
+
+test("the imported ball is regulation size on all three axes", () => {
+  const kit = "../Unity/Assets/CoastalKit/Generated/";
+  const prefab = read(kit + "Prefabs/Pearl Ball.prefab").toString();
+  const mesh = read(kit + "Meshes/Pearl Ball Shell.asset").toString();
+  const transforms = [...prefab.matchAll(/m_LocalScale: \{([^}]+)\}/g)];
+  const extent = mesh.split("m_LocalAABB:")[1].match(/m_Extent: \{([^}]+)\}/)[1];
+  // Shell and parent. Unity's build check also measures the instantiated renderer.
+  assert.equal(transforms.length, 2);
+  for (const axis of "xyz") {
+    const component = v => Number(v.match(new RegExp(axis + ": ([0-9.]+)"))[1]);
+    const factor = transforms.reduce((s, [, vector]) => s * component(vector), 1);
+    assert.ok(Math.abs(factor * scale.yard - scale.ballDiameter) < 1e-7, axis);
+    const mm = 2000 * component(extent) * factor * scale.yard;
+    assert.ok(Math.abs(mm - 42.67) < .25, `Ball shell on ${axis} measures ${mm} mm`);
+  }
+});
+
+function* sources(directory, extension) {
+  for (const entry of readdirSync(directory, {withFileTypes: true})) {
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directory);
+    if (entry.isDirectory()) yield* sources(url, extension);
+    else if (entry.isFile() && entry.name.endsWith(extension) && !entry.name.endsWith(".test.js"))
+      yield [url, readFileSync(url, "utf8")];
+  }
+}
+
+test("ball sizing belongs to placement, never to a camera or playback script", () => {
+  // Include new game modes automatically. Allow only the shared placement assignment.
+  const assets = new URL("../Unity/Assets/", import.meta.url);
+  for (const [url, text] of sources(assets, ".cs")) {
+    let source = text;
+    if (url.href === new URL("GolfFlight.cs", assets).href) {
+      const placement = /ball\.localScale\s*=\s*Vector3\.one\s*\*\s*\(BallDiameter\s*\/\s*metresPerUnit\);/;
+      assert.match(source, placement);
+      source = source.replace(placement, "");
+    }
+    assert.doesNotMatch(source, /\bball\s*\.\s*(?:transform\s*\.\s*)?localScale\s*[-+*/]?=(?!=)/i, url.pathname);
+  }
+  for (const [url, source] of sources(new URL("./", import.meta.url), ".js"))
+    assert.doesNotMatch(source, /\bball\s*\.\s*scale\b/i, url.pathname);
+  for (const [scene, unit] of [["PebbleWorld", "1"], ["CoveRange", "PebbleCourse.Yard"], ["Tour/TourWorld", "Yard"]]) {
+    const source = read("../Unity/Assets/" + scene + ".cs").toString();
+    const call = source.match(/GolfScale\.PlaceBall\(ball,\s*[^,]+,\s*([\w.]+)\)/);
+    assert.equal(call?.[1], unit, scene + " ball units");
+  }
+  assert.match(read("scene.js").toString(), /SphereGeometry\(ballRadius\s*,/);
+  const range = read("range/play.js").toString();
+  assert.match(range, /radiusYards\s*=\s*ballRadius\s*\/\s*yard\b/);
+  assert.match(range, /SphereGeometry\(radiusYards\s*,/);
+});
+
+test("course and practice overlays match the native map and preserve yardage", () => {
+  const canvas = (file, id) => {
+    const tag = read(file).toString().match(new RegExp(`<canvas [^>]*id="${id}"[^>]*>`))[0];
+    return ["width", "height"].map(attr => Number(tag.match(new RegExp(attr + '="([0-9]+)"'))[1]));
+  };
+  assert.deepEqual(canvas("shell.html", "map"), [408, 700]);
+  for (const id of ["marks", "route"])
+    assert.deepEqual(canvas("range/index.html", id), [600, 1080]);
+  assert.match(read("style.css").toString(), /#map\s*\{[^}]*aspect-ratio:\s*408\s*\/\s*700/);
+  assert.match(read("range/style.css").toString(), /#chart\s*\{[^}]*aspect-ratio:\s*5\s*\/\s*9/);
+  const native = read("../Unity/Assets/Tour/LinksMap.cs").toString();
+  assert.match(native, /embeddedCourse\s*\?\s*408\s*:\s*practice\s*\?\s*500\s*:\s*450/);
+  assert.match(native, /embeddedCourse\s*\?\s*700\s*:\s*900/);
+  assert.match(native, /camera\.aspect\s*=\s*\(float\)width\s*\/\s*pixelsHigh\s*;/);
+  assert.match(read("../Unity/Assets/GolfTurf.cs").toString(), /embeddedCourse:\s*display != null/);
+  const origin = practicePoint([0, 0]);
+  assert.deepEqual(origin, [100, 340]);
+  for (const delta of [[20, 0], [0, 20], [12, -16]]) {
+    const pixel = practicePoint(delta.map(v => v * scale.yard));
+    assert.ok(Math.abs(dist(origin, pixel) - 20) < 1e-7);
+  }
 });
 
 test("mapped fairways, greens and bunkers preserve real-world dimensions", () => {
@@ -151,6 +226,17 @@ test("mapped fairways, greens and bunkers preserve real-world dimensions", () =>
 
 test("Tour contours use the same course coordinates as the lie model", () => {
   const cut = contours("Course", player.width, player.height, 1);
+  // Every mapped boundary must be near zero in its signed-distance channel.
+  // Allow two one-metre cells for rasterization around acute corners.
+  for (const [channel, type] of ["green", "bunker", "fairway", "tee"].entries()) {
+    for (const [index, polygon] of layout.layers[type].entries()) {
+      for (const [x, y] of polygon.flat()) {
+        if (x < 0 || y < 0 || x >= player.width || y >= player.height) continue;
+        const offset = cut(x, y, channel);
+        assert.ok(Math.abs(offset) <= 2, `${type} ${index} at (${x}, ${y}) is ${offset} m from its contour`);
+      }
+    }
+  }
   for (const hole of player.holes) {
     const tee = hole.route[0],
       pin = hole.route.at(-1);
