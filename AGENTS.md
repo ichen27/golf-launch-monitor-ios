@@ -13,3 +13,9 @@ Use docs/LAUNCH-BENCHMARK.md for all post-shot launch model comparisons. Reserve
 ## Reusable golf graphics
 
 Search the [Coastal Kit inventory](examples/kit/README.md) before building scenery or rendering components. Keep reusable assets in the shared Unity project with their sources, metadata and notices. Register new prefabs and reusable systems in `examples/kit/catalog.json` in the same change. Include two representative views and explain setup and limits. Refresh affected previews and run `python3 examples/kit/pack.py --update` followed by `python3 examples/kit/pack.py --check`. Commit the refreshed index with the source. Validate changes to the portable kit in an empty Unity project before distributing the package.
+
+## Golf scale
+
+Apply [the scale guide](docs/GOLF-SCALE.md) to every new game mode, asset, replay and camera. Use metres for physical dimensions and convert once for yard-based scenes. The regulation ball stays 42.67 mm across throughout play. Use the tracer or a screen marker for visibility. Preserve the same distance per pixel on both map axes and in tap handling.
+
+Run `node --test course/unity.test.js` for scale changes. Use **SwingScope → Validate golf scale** in Unity to check the imported mesh and cameras. Every player build runs this validation. Add checks for new equipment and map formats. Document the measurement source and reason for any intentional change to the reference dimensions.

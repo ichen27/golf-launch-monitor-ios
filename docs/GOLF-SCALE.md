@@ -32,3 +32,11 @@ The width check measures the outer fairway outline, including any interior islan
 - Flight samples give the ball centre in metres and already include its radius. Place a resting ball one radius above the surface. Never add another radius during playback. Keep measured foam-ball calibration independent of the simulated regulation ball.
 - Preserve a single pixels-per-unit factor for both axes, including the inverse used for aiming. The iPhone course camera and overlay use 408 × 700. Practice maps span 200 × 360 yd. Unity samples the course contours once per metre and practice contours twice per yard.
 - Run `cd course && npm test` to check equipment parity, terrain dimensions, routes, map taps and trajectories. Rebuild both Unity players and both bundled web pages after changes. Inspect a long drive, a short shot and a replay on the phone or simulator.
+
+## How scale is enforced
+
+The repository's `test` check runs [the scale tests](../course/unity.test.js) through `bash ci/run.sh`. To run the focused checks from the repository root, use `node --test course/unity.test.js`. They compare the reference sizes with the simulation, prefab, mesh and renderer sources. They check map dimensions, forward and inverse projections, and every in-bounds outline vertex against its Unity contour. The two-metre boundary tolerance allows for the raster grid and sharp corners.
+
+Unity runs [a pre-build check](../Unity/Assets/GolfScaleValidation.cs) before every player export. Run **SwingScope → Validate golf scale** to check without exporting. It places the imported ball in metre and yard units, measures its three axes and checks that the centre sits one radius above the turf. The dimpled mesh can differ from the nominal diameter by up to 0.25 mm. The camera check projects equal 20-unit offsets across and along each map, then verifies the plotted position and inverse tap.
+
+For a failure, check the scene units, parent scale, mesh bounds and camera aspect before changing any reference. For new layouts, add their camera and overlay sizes to both checks. For new equipment, record the source and test its physical dimensions. Inspect a real render whenever camera or scene code changes. Automated checks cannot judge readability or detect every visual distortion.
