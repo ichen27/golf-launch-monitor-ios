@@ -15,6 +15,7 @@ namespace SwingScope
             public bool high, evening, preview;
             public Rect view, map;
             public float[] path;
+            public float[] cameraTravel;
         }
 
         DisplayFrame display;
@@ -128,17 +129,45 @@ namespace SwingScope
                 return;
             ball.position = current;
             float t = Mathf.Clamp01(f.progress);
+            if (course && f.cameraTravel?.Length == 3)
+            {
+                FollowCourse(current, f.cameraTravel, t);
+                return;
+            }
+
             ball.localScale = Vector3.one * Mathf.Lerp(.104f, .48f, Mathf.Sin(t * Mathf.PI));
             var forward = course ? Horizontal(heading) :
                 new Vector3(Mathf.Sin(f.aim), 0, Mathf.Cos(f.aim));
-            // Ease the extra course distance in from the original tee view.
-            // Scale the look-ahead too, keeping the ball clear of the controls.
-            float follow = Mathf.SmoothStep(0, 1, t * 2.5f);
-            float scale = course ? Mathf.Lerp(1, 1.45f, follow) : 1;
-            var chase = current + (Vector3.up * (3 + 4 * t) - forward * Mathf.Lerp(11, 5, t)) * scale;
+            var chase = current - forward * Mathf.Lerp(11, 5, t) + Vector3.up * (3 + 4 * t);
             chase.y = Mathf.Max(chase.y, ground.At(chase.x, chase.z).y + 2);
-            eye.transform.position = Vector3.Lerp(eye.transform.position, chase, follow);
-            eye.transform.LookAt(current + forward * (Mathf.Lerp(6, 1.8f, t) * scale));
+            eye.transform.position = Vector3.Lerp(eye.transform.position, chase, Mathf.SmoothStep(0, 1, t * 2.5f));
+            eye.transform.LookAt(current + forward * Mathf.Lerp(6, 1.8f, t));
+        }
+
+        void FollowCourse(Vector3 current, float[] travel, float progress)
+        {
+            // Address() restores the same starting pose on each frame, including a replay seek.
+            var offset = new Vector3(travel[0], travel[2], -travel[1]);
+            var forward = Horizontal(heading);
+            var right = Vector3.Cross(Vector3.up, forward);
+            // Rise and move off the shot line so the tracer reads against the fairway.
+            // A short chip keeps the camera near the golfer.
+            float wide = Mathf.SmoothStep(0, 1, offset.magnitude / 65f);
+            var seat = eye.transform.position + offset +
+                (right * 21 - forward * 11 + Vector3.up * 15) * wide;
+            seat.y = Mathf.Max(seat.y, fairways.At(seat.x, seat.z).y + .85f);
+
+            var toBall = current - seat;
+            var framing = Quaternion.LookRotation(toBall) * Quaternion.Euler(-3, -5 * wide, 0);
+            eye.transform.rotation = Quaternion.Slerp(eye.transform.rotation, framing,
+                Mathf.SmoothStep(0, 1, progress / .065f));
+            eye.transform.position = seat;
+            eye.fieldOfView = Mathf.Lerp(39, 51, wide);
+
+            // Keep the ball and path legible at distance without enlarging the ball at the apex.
+            float span = 2 * toBall.magnitude * Mathf.Tan(eye.fieldOfView * Mathf.Deg2Rad * .5f);
+            ball.localScale = Vector3.one * Mathf.Max(.104f, span * .017f);
+            trace.widthMultiplier = Mathf.Max(.055f, span * .005f);
         }
 
         static Rect Pixels(Rect box) => new Rect(box.x * Screen.width, box.y * Screen.height,

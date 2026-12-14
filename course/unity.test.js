@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { courseProjection, pathTo } from "./display.js";
-import { playback } from "./playback.js";
+import { courseCameraTravel, playback } from "./playback.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -138,4 +138,33 @@ test("native tracer follows the saved clock on long flights, seeks and roll", ()
     for (let i = 0; i < path.length; i += 3) assert.ok(path[i] <= t*100+1e-6);
   }
   assert.deepEqual(pathTo(null, null), []);
+});
+
+test("course camera gives the ball a head start and trails the curved path through seeks", () => {
+  const shot = {hang: 6, time: 8, trace: [
+    [0, 500, 300, 10], [1, 560, 298, 21], [3, 650, 310, 32],
+    [6, 710, 330, 12], [8, 721, 334, 11],
+  ]};
+  const at = t => courseCameraTravel(shot, t);
+  assert.deepEqual(at(.7), [0, 0, 0]);
+  assert.ok(at(1)[0] > 0 && at(1)[0] < 12);
+  assert.deepEqual(at(4), [150, 10, 22]);
+  assert.deepEqual(at(6), at(8));
+  assert.ok(at(8)[0] < 210);
+  assert.deepEqual(at(3), [105, 4, 16.5]);
+  assert.deepEqual(at(0), [0, 0, 0]);
+});
+
+test("short chips shorten the camera delay and never track ahead of the ball", () => {
+  for (const hang of [0, .3, .9, 2, 3.6, 7]) {
+    const shot = {hang, time: 8, trace: [[0, 0, 0, 0], [8, 80, 0, 0]]};
+    let last = 0;
+    for (let i = 0; i <= 100; i++) {
+      const t = hang * i / 100;
+      const [x] = courseCameraTravel(shot, t);
+      assert.ok(x >= last && x <= t * 10);
+      if (hang && i === 50) assert.ok(x > 0 && x < t * 10);
+      last = x;
+    }
+  }
 });
