@@ -184,6 +184,10 @@ struct ShotEditor: View {
 
           }.listRowBackground(panel)
         }
+        if ClubLab.available, !shot.virtual, !shot.capture.demo, shot.hasMovie, shot.capture.fps == 240,
+          let launch = shot.analysis?.launch {
+          ClubReview(shot: shot, launch: launch).id(shot.id)
+        }
         if let foam = shot.calibration.foam {
           Section("Foam practice") {
             Text(foam.summary)
