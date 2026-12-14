@@ -409,18 +409,20 @@ $("world").onclick = (e) => {
 async function play(data, source="preset", captureID, capturedClub) {
   if (playing || bridge.saving || (automatic && data && source !== "capture")) return;
   if (data) {
-    shotData = data;
-    result = simulate(c, pos, aim, data);
+    const flight = simulate(c, pos, aim, data);
     const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
-    result.club = club;
+    flight.club = club;
     if (bridge.active) {
       const id = captureID || crypto.randomUUID();
       const state = checkpoint(id);
-      const shot = strokeRecord(id, source, club, state, data, result, score());
+      const shot = strokeRecord(id, source, club, state, data, flight, score(flight));
       shot.evening = evening;
       if (source === "preset") shot.power = +$("power").value;
       if (!await send("shot", state, shot)) return;
     }
+    // Draw only after the save completes so the previous clock cannot reveal the landing.
+    shotData = data;
+    result = flight;
   }
   if (!result) return;
   high = false;
@@ -432,7 +434,7 @@ async function play(data, source="preset", captureID, capturedClub) {
   $("view").setAttribute("aria-pressed", "false");
   update();
 }
-function score() {
+function score(result) {
   let remaining = dist(result.end, target);
   let putts =
     result.lie === "green" && remaining < 36 ? autoPutts(remaining) : null;
@@ -444,7 +446,7 @@ function finish() {
   playing = false;
   document.body.classList.remove("flying");
   update();
-  const { remaining, putts, count, done, picked } = score();
+  const { remaining, putts, count, done, picked } = score(result);
   let note = result.penalty
     ? "Penalty +1 · Rehit"
     : result.lie + " · " + yd(remaining) + " yd left";
@@ -496,7 +498,7 @@ function finish() {
 }
 function advance() {
   marks.push({hole: number, club: result.club, end: result.end});
-  const { putts, count, done } = score();
+  const { putts, count, done } = score(result);
   if (done) {
     scores[number - 1] = count + (putts ?? 0);
     if (number === 18) {

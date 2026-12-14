@@ -38,7 +38,7 @@ Select a target on the [pin map](unity/closest-tee.jpg). The [pin leaderboard](p
 
 ### Play a Course
 
-Tap the hole number for the scorecard. After a shot, review its landing, distance, height and speed before moving to the next lie.
+Tap the hole number for the scorecard. The camera pulls back [during flight](unity/course-flight.jpg) to show the fairway and [landing area](unity/course-approach.jpg). After a shot, review its landing, distance, height and speed before moving to the next lie.
 
 ![Pebble Beach with the hole map and controls](unity/course-tee.jpg)
 
