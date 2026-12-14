@@ -8,6 +8,8 @@ This index covers the December 2026 prototype. Start with the [four-camera repla
 
 **[Launch benchmark v1](LAUNCH-BENCHMARK.md)** · Compare models on the same 400 development and 2,000 held-out synthetic clips. Score regulation launches, difficult shots, foam and false launches separately.
 
+**[Temporal launch models](TEMPORAL.md)** · Compare 22 trained checkpoints across six architectures, two seeds and up to 96,000 synthetic training clips. [Download weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1)
+
 ## 1 · Camera placement
 
 ![Launch passes for each camera height and angle, with a separate confirmation set](../examples/analytics/placement.svg)

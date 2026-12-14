@@ -13,6 +13,49 @@ from vision.trajectory_fit import fit
 VISION = all(importlib.util.find_spec(k) for k in ("cv2", "torch"))
 
 
+class PublishedResultsTests(unittest.TestCase):
+    def test_round_matches_training_and_paired_counts(self):
+        root = Path(__file__).resolve().parents[1] / "examples" / "temporal"
+        frozen = root / "frozen.json"
+        models = set(json.loads(frozen.read_text())["models"])
+        runs = json.loads((root / "training.json").read_text())
+        self.assertEqual(models, set(runs))
+        self.assertEqual(len(models), 22)
+        for name, run in runs.items():
+            with self.subTest(name=name):
+                best = min(run["history"], key=lambda r: sum(r["mae"]))
+                self.assertEqual(run["selected"], best["epoch"])
+                self.assertEqual(len(run["history"]), run["epochs"])
+        for file, scale in [("development", 1), ("test", 5)]:
+            report = json.loads((root / f"{file}.json").read_text())
+            scores = report["scores"]
+            self.assertEqual(report["freeze_sha256"], sha(frozen))
+            self.assertEqual(set(scores), models | {"baseline", "original"})
+            for name, row in scores.items():
+                self.assertEqual(row["control"]["whiffs"], 40 * scale)
+                for group, n in [("core", 240), ("stress", 60), ("foam", 60)]:
+                    with self.subTest(file=file, name=name, group=group):
+                        stats = row[group]
+                        self.assertEqual(stats["attempts"], n * scale)
+                        self.assertEqual(
+                            stats["passed"]
+                            + stats["no_reads"]
+                            + stats["inaccurate_reads"],
+                            stats["attempts"],
+                        )
+                        pair = stats["paired_success"]
+                        self.assertEqual(
+                            stats["passed"] - scores["baseline"][group]["passed"],
+                            pair["gains"] - pair["losses"],
+                        )
+            for seed in (417, 819):
+                a, b = f"transformer-96000-{seed}", f"transformer-4000-{seed}"
+                pair = report["paired"][f"{a} vs {b}"]["core"]
+                net = scores[a]["core"]["passed"] - scores[b]["core"]["passed"]
+                self.assertEqual(net, pair["gains"] - pair["losses"])
+                self.assertAlmostEqual(pair["delta"], net / (240 * scale))
+
+
 class MeasurementTests(unittest.TestCase):
     def test_calibrated_foam(self):
         cam = Camera(np.array([-2.5, 0.65, 0.9]), np.array([0.2, 0, 0.4]), 880)
