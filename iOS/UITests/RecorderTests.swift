@@ -655,10 +655,9 @@ extension RecorderTests {
       capture("Round delay settings")
       instant.tap()
       XCTAssertTrue(instant.waitForNonExistence(timeout: 4))
-      let menu = app.buttons["roundMenu"]
-      let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: menu)
-      wait(for: [ready], timeout: 5)
-      menu.tap()
+      // Check the actual menu interaction. A second Unity window can make
+      // XCTest report a false negative for the hittable predicate.
+      app.buttons["roundMenu"].tap()
       XCTAssertTrue(app.buttons["Shot delay · Instant"].waitForExistence(timeout: 5))
       app.buttons["Review shots"].tap()
       XCTAssertTrue(app.buttons["sessionShot"].waitForExistence(timeout: 5))

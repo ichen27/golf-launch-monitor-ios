@@ -14,7 +14,7 @@ The three setup screens below use a fixed synthetic camera frame with a simulate
 
 ![Ball placement with a confirmed ball in a test frame](ball-step.jpg)
 
-In **Aim**, tap the ground beyond the ball along the target line. **Shot delay** gives you time to walk back to the phone. You can change it in the round menu, too.
+In **Aim**, tap the ground beyond the ball along the target line. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
 
 ![Target direction and shot delay on a test frame](aim-and-delay.jpg)
 
