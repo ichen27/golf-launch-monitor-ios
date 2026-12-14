@@ -31,7 +31,7 @@ def profile(seed):
     return inside, float(exposure / 1000)
 
 
-def render_job(job, *, exposure_seconds=None, post_frames=14):
+def render_job(job, *, exposure_seconds=None, post_frames=14, trial=None):
     global _renderer
     path, seed, full, plate = job
     if not 1 <= post_frames <= 26:
@@ -56,7 +56,16 @@ def render_job(job, *, exposure_seconds=None, post_frames=14):
         texture.use(0)
     rng = np.random.default_rng(seed + 300)
     _, club, kind, foam = CASES[seed % len(CASES)]
-    s = sample(club, kind, seed, foam)
+    if trial is not None:
+        if (
+            not full
+            or plate is not None
+            or seed != trial.seed
+            or exposure_seconds is not None
+        ):
+            raise ValueError("Benchmark requires the specified synthetic full frame")
+        club, kind, foam = trial.club, trial.kind, trial.group == "foam"
+    s = sample(club, kind, seed, foam, foam_grams=trial.foam_grams if trial else None)
     swing = MatrixSwing(s)
     inside, exposure = profile(seed)
     if exposure_seconds is not None:
@@ -64,6 +73,8 @@ def render_job(job, *, exposure_seconds=None, post_frames=14):
             raise ValueError("Exposure exceeds frame interval")
         exposure = exposure_seconds
     color = str(rng.choice(list(COLORS)))
+    if trial is not None:
+        inside, exposure, color = trial.inside, trial.exposure, trial.color
     light = str(rng.choice(list(LIGHT)))
     mat = appearance(_renderer, color, light, rng)
     family = CLUBS[club].family
@@ -75,6 +86,8 @@ def render_job(job, *, exposure_seconds=None, post_frames=14):
         _renderer.program[key].value = value
     cm = int(rng.integers(18, 106))
     angle = int(rng.integers(0, 65))
+    if trial is not None:
+        cm, angle = trial.cm, trial.angle
     cam = camera(cm, angle, rng)
     cam.readout = rng.uniform(0.0003, 0.00415)
     x, y, _ = cam.project(swing.origin)
@@ -86,6 +99,9 @@ def render_job(job, *, exposure_seconds=None, post_frames=14):
     grain_sd = rng.uniform(2, 9 if inside else 4)
     frames, labels = [], []
     start = -7 if full else -4
+    if trial is not None:
+        start = -trial.lead
+        post_frames = 33 - trial.lead
     marking = 3 if rng.random() < 0.15 else 5 if foam else 0
     for k in range(start, post_frames if full else 8):
         t = (k + phase) / 240

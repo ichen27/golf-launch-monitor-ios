@@ -131,7 +131,7 @@ def plan(split):
         yield seed, club, kind, foam
 
 
-def sample(name, kind, seed, foam=False):
+def sample(name, kind, seed, foam=False, *, foam_grams=None):
     c = CLUBS[name]
     f = c.family
     rng = np.random.default_rng(seed)
@@ -212,7 +212,11 @@ def sample(name, kind, seed, foam=False):
         loft, attack, face, path = 3, 1, u(-3, 3), u(-3, 3)
     foam = bool(foam and kind not in ("400-yard", "long-drive", "tap-in", "lag"))
     grams = float(rng.choice([4, 9, 13])) if foam else 45.93
-    rebound = {4: 0.28, 9: 0.42, 13: 0.56}.get(grams, 0.8)
+    if foam_grams is not None:
+        if not foam or foam_grams not in (4, 7, 9, 13):
+            raise ValueError("Unsupported foam profile")
+        grams = float(foam_grams)
+    rebound = {4: 0.28, 7: 0.42, 9: 0.42, 13: 0.56}.get(grams, 0.8)
     mass = grams / 1000
     radius = 0.0213 if foam else RADIUS
     speed = full * fraction

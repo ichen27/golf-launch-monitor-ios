@@ -6,6 +6,8 @@ This index covers the December 2026 prototype. Start with the [four-camera repla
 
 [Pebble Beach simulator](../examples/pebble/index.html) · [Course data, sample shot and limits](PEBBLE.md) · [Seventh tee preview](../examples/pebble/preview.jpg)
 
+**[Launch benchmark v1](LAUNCH-BENCHMARK.md)** · Compare models on the same 400 development and 2,000 held-out synthetic clips. Score regulation launches, difficult shots, foam and false launches separately.
+
 ## 1 · Camera placement
 
 ![Launch passes for each camera height and angle, with a separate confirmation set](../examples/analytics/placement.svg)
