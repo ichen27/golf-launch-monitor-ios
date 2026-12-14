@@ -60,15 +60,15 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "Set the lens and tee heights relative to a level mat. Slide the square over the ball. Mint dots estimate level ground. Avoid orange stripes. Check that the green outline surrounds the ball. Drag the green arrow to a ground point on the target line. The ± number shows the largest heading change from a two-pixel endpoint shift along either image axis."
+            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid orange stripes. Check the green ring. In Aim, tap the ground beyond the ball along the target line. Drag the arrow to adjust."
           )
           Text(
-            "Above 2°, move the arrow farther along the target line before starting a game. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
+            "If the aim is too sensitive, move the arrow farther along the target line. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
           )
         }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
-            "Choose Lock & start. Wait for Ready, then swing. Keep the phone fixed. A tracked swing plays automatically. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
+            "Choose Start playing. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in Aim or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
@@ -76,7 +76,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("4   Ball and spin") {
           Text(
-            "Tap Regulation or Foam next to Align shot before locking. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
+            "Choose Regulation or Foam under Ball type. In the manual recorder, tap the ball profile next to Align shot. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
           )
         }.listRowBackground(panel)
       }.reviewSurface().navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline)
@@ -108,7 +108,7 @@ struct ShotEditor: View {
             } label: {
               Label(shot.virtual ? "Watch flight" : "Replay swing", systemImage: "play.fill")
             }.disabled(!shot.hasMovie).accessibilityIdentifier("watchVideo")
-            if shot.game != nil {
+            if shot.game != nil && GolfRuntime.available() {
               Button {
                 courseReplay = true
               } label: {

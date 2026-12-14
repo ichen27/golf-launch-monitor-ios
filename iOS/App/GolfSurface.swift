@@ -8,13 +8,22 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
   let page: WKWebView?
   private let file: URL?
   private var latest: String?
-  private var usesPlayer = false
+  private var active = true
+  private var loaded = false
+  private let startPlayer: (UIWindow) -> UIView?
+  private let unavailable: () -> Void
   private static weak var current: GolfSurface?
   private weak var previous: GolfSurface?
   private weak var metal: UIView?
   private var running = false
 
-  init(page: WKWebView? = nil, file: URL? = nil) {
+  init(
+    page: WKWebView? = nil, file: URL? = nil,
+    startPlayer: @escaping (UIWindow) -> UIView? = { GolfRuntime.start(in: $0) },
+    unavailable: @escaping () -> Void
+  ) {
+    self.startPlayer = startPlayer
+    self.unavailable = unavailable
     self.page = page
     self.file = file
     super.init(frame: .zero)
@@ -26,8 +35,6 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
     } else {
       latest = #"{"mode":3}"#
     }
-    usesPlayer = GolfRuntime.available()
-    guard usesPlayer else { return }
     page?.configuration.userContentController.add(self, name: "golfDisplay")
     let center = NotificationCenter.default
     for name in [
@@ -51,7 +58,7 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    guard usesPlayer else { return }
+    guard active else { return }
     if window != nil {
       if Self.current !== self {
         previous = Self.current
@@ -65,14 +72,12 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
   }
 
   private func attach() {
-    guard usesPlayer, Self.current === self, let window, !bounds.isEmpty,
+    guard active, Self.current === self, let window, !bounds.isEmpty,
       metal?.superview !== self
     else { return }
-    guard let view = GolfRuntime.start(in: window) else {
-      // A missing framework must never leave the touch controls over a blank course.
-      usesPlayer = false
-      page?.configuration.userContentController.removeScriptMessageHandler(forName: "golfDisplay")
-      page?.reload()
+    guard let view = startPlayer(window) else {
+      stop()
+      unavailable()
       return
     }
     view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -82,6 +87,12 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
     view.frame = bounds
     running = true
     GolfRuntime.pause(false)
+    // Only the attached Unity display may start the controls or request a swing.
+    // Reattaching after a replay must preserve the current hole and shot clock.
+    if !loaded, let page, let file {
+      loaded = true
+      page.loadFileURL(file, allowingReadAccessTo: file)
+    }
     if let latest { GolfRuntime.display(latest) }
   }
 
@@ -105,7 +116,7 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
   func stop() {
     page?.configuration.userContentController.removeScriptMessageHandler(forName: "golfDisplay")
     detach()
-    usesPlayer = false
+    active = false
     page?.stopLoading()
   }
 
@@ -124,19 +135,33 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
 }
 
 private struct TourPlayer: UIViewRepresentable {
-  func makeUIView(context: Context) -> GolfSurface { GolfSurface() }
+  @Binding var failed: Bool
+  func makeUIView(context: Context) -> GolfSurface { GolfSurface { failed = true } }
   func updateUIView(_ view: GolfSurface, context: Context) {}
   static func dismantleUIView(_ view: GolfSurface, coordinator: ()) { view.stop() }
 }
 
+struct PlayerUnavailable: View {
+  var body: some View {
+    ContentUnavailableView(
+      "Unity player unavailable", systemImage: "mountain.2",
+      description: Text(
+        "Reopen SwingScope. If this continues, install a build with the matching Unity player.")
+    ).accessibilityIdentifier("playerUnavailable")
+  }
+}
+
 struct TourPractice: View {
+  @State private var failed = false
   @Environment(\.dismiss) private var dismiss
   var body: some View {
-    TourPlayer().ignoresSafeArea()
-      .overlay(alignment: .top) {
-        Button("Done") { dismiss() }.buttonStyle(ToolButton())
-          .background(ink.opacity(0.9), in: RoundedRectangle(cornerRadius: 13))
-          .padding(8).accessibilityIdentifier("closeTour")
-      }.statusBarHidden().persistentSystemOverlays(.hidden)
+    Group {
+      if failed { PlayerUnavailable() } else { TourPlayer(failed: $failed).ignoresSafeArea() }
+    }
+    .overlay(alignment: .top) {
+      Button("Done") { dismiss() }.buttonStyle(ToolButton())
+        .background(ink.opacity(0.9), in: RoundedRectangle(cornerRadius: 13))
+        .padding(8).accessibilityIdentifier("closeTour")
+    }.statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }

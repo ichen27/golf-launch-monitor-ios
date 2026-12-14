@@ -1,19 +1,19 @@
 # Range, courses and saved sessions
 
-The iPhone and Mac Catalyst apps share the same session history format. Each installation has its own local archive. The Mac uses example clips. iPhone camera capture requires permission and a compatible device.
+The iPhone and Mac Catalyst apps share the same session history format. Each installation has its own local archive. Mac Catalyst supports recording review with example clips. Use iPhone or its simulator for gameplay. iPhone camera capture requires permission and a compatible device.
 
 ## Shared display
 
 The app embeds a single Unity player. [GolfSurface](../iOS/App/GolfSurface.swift) puts the Metal view behind the accessible controls and restores the previous frame after a saved replay closes. The app pauses the player when no game is visible. [GolfRuntime](../iOS/App/GolfRuntime.m) loads only the framework in the signed app bundle.
 
-The bundled session page still owns the physics clock, map taps, shot records, club colors and HUD. When the host supplies the one-way `golfDisplay` handler, the page skips WebGL scene creation. [The display adapter](../course/display.js) sends the layout, viewport, aim and up to 199 positions ending at the current interpolated sample. The range and pin challenge use forward and right in metres. Pebble uses east and south in metres. [SwingScopePlayer](../Unity/Assets/SwingScopePlayer.cs) converts these to Unity coordinates and places the trace against the rendered terrain. The view and map rectangles are normalized from the upper left. The transparent overlay uses the same tee-to-pin axis and span as the overhead camera.
+The bundled session page still owns the physics clock, map taps, shot records, club colors and HUD. SwingScope registers the one-way `golfDisplay` handler and attaches Unity before loading the page. A failed launch leaves the page unloaded and reports the problem. WebGL is limited to standalone browser demos. [The display adapter](../course/display.js) sends the layout, viewport, aim and up to 199 positions ending at the current interpolated sample. The range and pin challenge use forward and right in metres. Pebble uses east and south in metres. [SwingScopePlayer](../Unity/Assets/SwingScopePlayer.cs) converts these to Unity coordinates and places the trace against the rendered terrain. The view and map rectangles are normalized from the upper left. The transparent overlay uses the same tee-to-pin axis and span as the overhead camera.
 
 Only the existing session and camera handlers can persist a score or request a capture. Replays and Shot Lab receive a display handler and a readiness handler only. Returning to a saved round uses its existing stroke IDs, lie and checkpoint. The player never estimates a second launch or advances a saved round.
 
 ## Play and review
 
 1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Follow [camera setup](../iOS/README.md#play-a-swing). Lock once, then wait for Ready and swing. The game plays automatically from the analyzed clip. The Mac and simulator offer a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
+2. Follow [camera setup](../iOS/README.md#play-a-swing). Set the target line, tap **Start playing**, then wait for Ready and swing. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
@@ -50,7 +50,7 @@ The phone checks for a stationary ball inside the square and at least 250 ms of 
 
 The map accepts the saved speed, elevation, direction, spin and axis. For foam it uses the projected regulation launch. Launch and spin errors affect the entire simulated flight. A single rear camera cannot independently verify the landing from an indoor net. The game interpolates the timestamped physics trace at normal speed. The tracer ends at the current ball position. On the course, the view turns toward the launch and moves behind the airborne ball. On the range and pin challenge, it rises and travels downrange with the shot. The camera follows through bounce and roll in live play and saved replays. Range markers show first impact. Total distance includes bounce and roll.
 
-When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
+When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Await the shot acknowledgement before starting the animation. The app saves the stroke first and holds the reply for the chosen display delay. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
 
 ## What gets saved
 

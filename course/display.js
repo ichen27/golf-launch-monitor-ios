@@ -1,5 +1,5 @@
-// Only the bundled iPhone host supplies this one-way renderer. Browser and
-// simulator builds keep their WebGL scene and the same session/physics code.
+// SwingScope requires this bridge on iPhone and simulator. Only standalone
+// browser demos create the WebGL scene. Both share session and physics code.
 export const player = globalThis.webkit?.messageHandlers?.golfDisplay;
 
 export function courseProjection(start, end) {

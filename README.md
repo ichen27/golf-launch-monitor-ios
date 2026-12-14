@@ -22,7 +22,7 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 [Explore the iPhone interface and shot history](examples/ios/README.md)
 
-![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/game-modes.png)
+![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/unity/unified-home.jpg)
 
 **[Browse the golf asset library](examples/kit/README.md)** · Search reusable scenery, materials and camera systems. Download the offline gallery, Unity package or editable project.
 

@@ -207,7 +207,7 @@ struct SessionDetail: View {
               }.contentShape(Rectangle())
             }.foregroundStyle(.primary).accessibilityIdentifier(
               "sessionShot")
-            if s.game != nil {
+            if s.game != nil && GolfRuntime.available() {
               Button {
                 courseReplay = s
               } label: {

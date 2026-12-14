@@ -35,8 +35,9 @@ static id<GolfEngine> engine;
 + (UIView *)startInWindow:(UIWindow *)host {
     if (!engine) {
         NSBundle *bundle = [self framework];
-        if (![bundle load]) return nil;
+        if (![self available] || ![bundle load]) return nil;
         Class<GolfEngine> factory = (Class<GolfEngine>)bundle.principalClass;
+        if (![bundle.principalClass respondsToSelector:@selector(getInstance)]) return nil;
         engine = [factory getInstance];
         [engine setExecuteHeader:&_mh_execute_header];
         [engine runEmbeddedWithArgc:*_NSGetArgc() argv:*_NSGetArgv() appLaunchOpts:nil];

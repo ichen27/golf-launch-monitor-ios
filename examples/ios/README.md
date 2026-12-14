@@ -1,20 +1,26 @@
 # SwingScope on iPhone
 
-These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The examples include the embedded Unity player and the offline WebGL fallback. [Build the app and try a swing](../../iOS/README.md).
+These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
 
 ## Choose a mode
 
-Tap an illustration to start a session. Use **Resume** to return to an unfinished session. Shot Lab opens a separate practice space without changing your history. Builds with Unity also include [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
+Tap an illustration to start a session. Use **Resume** to return to an unfinished session. Shot Lab opens a separate practice space without changing your history. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
 
 ![Mode selection with three illustrated courses](unity/unified-home.jpg)
 
-[Home without the Unity player](game-modes.png)
-
 ## Set up and swing
 
-The white ring and arrow set the ball and target line in the example video. On a phone the placement square and camera feed guide setup.
+The three setup screens below use a fixed synthetic camera frame with a simulated ball detection. Check the [phone position and heights](camera-step.jpg), then tap the ball to position the square.
 
-![Aligning a synthetic swing](setup.png)
+![Ball placement with a confirmed ball in a test frame](ball-step.jpg)
+
+In **Aim**, tap the ground beyond the ball along the target line. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
+
+![Target direction and shot delay on a test frame](aim-and-delay.jpg)
+
+With an [example swing](setup.png), setup starts with the example already aligned. A saved shot waits for the chosen delay. **Play now** skips the remaining time for that shot. [See the ball in flight](unity/automatic-flight.jpg).
+
+![Saved shot countdown over the embedded Unity range](unity/countdown.jpg)
 
 Use **Preview controls** to try a preset swing.
 
@@ -24,21 +30,17 @@ After a range shot, the left column shows the latest result. The upper right sho
 
 ![Driving range with an example shot and an overhead shot map](unity/range-result.png)
 
-[Offline WebGL range result](range-result.png)
-
 ### Closest to the Pin
 
 Select a target on the [pin map](unity/closest-tee.jpg). The [pin leaderboard](pin-history.png) keeps your best distance for each pin. The first landing on the green determines the distance to the flag.
 
-![Simulated flight to the 175-yard pin](closest-to-pin.png)
+![Unity pin challenge](unity/closest-tee.jpg)
 
 ### Play a Course
 
 Tap the hole number for the scorecard. After a shot, review its landing, distance, height and speed before moving to the next lie.
 
 ![Pebble Beach with the hole map and controls](unity/course-tee.jpg)
-
-[Offline WebGL course view](course-tee.png)
 
 ## Review the session
 
@@ -54,12 +56,12 @@ Open a shot to inspect the launch, watch the original clip when available, or re
 
 Choose **Course replay** to scrub through a saved flight on the original map.
 
-![Saved course shot at landing](course-replay.png)
+[Earlier saved-shot controls](course-replay.png)
 
 ## Explore Shot Lab
 
-Move the contact point and adjust delivery to see the predicted launch and [flight](shot-lab-flight.png) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
+Move the contact point and adjust delivery to see the predicted launch and [flight](unity/lab-flight.jpg) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
 
 ![Driver preview in the embedded Unity range](unity/lab-preview.jpg)
 
-[View a shot in flight](unity/lab-flight.jpg) or [inspect an edited driver delivery in the WebGL view](shot-lab.png).
+[View a shot in flight](unity/lab-flight.jpg).

@@ -1,9 +1,31 @@
 import AVFoundation
+import WebKit
 import XCTest
 
 @testable import SwingScope
 
 final class GameTests: XCTestCase {
+  @MainActor func testUnityStartupFailureDoesNotLoadGameplay() async throws {
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 844, height: 390))
+    let page = WKWebView()
+    let file = try XCTUnwrap(Bundle.main.url(forResource: "range", withExtension: "html"))
+    let failed = expectation(description: "Report missing Unity player")
+    let surface = GolfSurface(page: page, file: file, startPlayer: { _ in nil }) {
+      failed.fulfill()
+    }
+    surface.frame = window.bounds
+    window.addSubview(surface)
+    defer {
+      surface.stop()
+      surface.removeFromSuperview()
+    }
+    await fulfillment(of: [failed], timeout: 5)
+    XCTAssertNil(page.url)
+    XCTAssertFalse(page.isLoading)
+    XCTAssertNil(page.backForwardList.currentItem)
+  }
+
+
   func testResumeAndFinishAreDurable() throws {
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: tmp) }
