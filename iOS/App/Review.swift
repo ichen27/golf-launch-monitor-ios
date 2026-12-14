@@ -29,6 +29,12 @@ struct ExposureControl: View {
 }
 
 struct Heights: View {
+  @State private var mat: Calibration?
+  private var suggested: Double? {
+    guard let mat, state.canStartTracking else { return nil }
+    return state.calibration.clearance(above: mat)
+  }
+
   @ObservedObject var state: Session
   @Environment(\.dismiss) var dismiss
   var body: some View {
@@ -47,6 +53,33 @@ struct Heights: View {
           ).font(.footnote)
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
+          if state.phase == .setup {
+            Section("Estimate tee height") {
+              if mat == nil {
+                Text("Place the ball on the mat at the tee spot and wait for detection.")
+                Button("Mark ball on mat") {
+                  var reference = state.calibration
+                  reference.tee = 0
+                  mat = reference
+                }.disabled(!state.canStartTracking)
+              } else {
+                Text("Tee up the same ball directly above the mark. Keep the phone fixed. Moving the ball toward or away from the camera changes the estimate.")
+                if let lift = suggested {
+                  Button(String(format: "Use estimate · %.0f mm", lift * 1000)) {
+                    state.calibration.tee = lift
+                    mat = nil
+                  }
+                } else {
+                  Text("Waiting for a raised ball above the mark…").foregroundStyle(.secondary)
+                }
+                Button("Clear mat mark") { mat = nil }
+              }
+              Button("Reset to ground") {
+                state.calibration.tee = 0
+                mat = nil
+              }
+            }.listRowBackground(panel)
+          }
           Section("Sensor timing") {
             ExposureControl(state: state, info: info)
             Stepper(

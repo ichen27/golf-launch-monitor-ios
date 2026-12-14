@@ -290,7 +290,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     else { return }
     let activeWatch = watch
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
-    let scan = recording == nil && pts.seconds - lastScan >= 0.15
+    // Reacquire on the next preview while waiting. Once armed the fast
+    // center check runs on every frame and the detector only verifies it.
+    let interval = watch?.event == .waiting ? 0.078 : 0.15
+    let scan = recording == nil && pts.seconds - lastScan >= interval
     if scan { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds

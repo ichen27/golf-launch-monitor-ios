@@ -1,0 +1,1069 @@
+{
+  "seed": 72104,
+  "selected": {
+    "all": {
+      "attempts": 43500,
+      "club_speed_mae": 4.632,
+      "club_within3": 18860,
+      "unscored": 6656,
+      "launch_pass": 7730,
+      "carry_within3": 7465,
+      "carry_within10": 20070
+    },
+    "Driver": {
+      "attempts": 1500,
+      "club_speed_mae": 6.116,
+      "club_within3": 490,
+      "unscored": 269,
+      "launch_pass": 299,
+      "carry_within3": 260,
+      "carry_within10": 643
+    },
+    "3W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.003,
+      "club_within3": 599,
+      "unscored": 201,
+      "launch_pass": 336,
+      "carry_within3": 255,
+      "carry_within10": 667
+    },
+    "4W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.897,
+      "club_within3": 605,
+      "unscored": 225,
+      "launch_pass": 365,
+      "carry_within3": 232,
+      "carry_within10": 666
+    },
+    "5W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.821,
+      "club_within3": 617,
+      "unscored": 215,
+      "launch_pass": 334,
+      "carry_within3": 220,
+      "carry_within10": 644
+    },
+    "6W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.509,
+      "club_within3": 647,
+      "unscored": 201,
+      "launch_pass": 381,
+      "carry_within3": 242,
+      "carry_within10": 690
+    },
+    "7W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.57,
+      "club_within3": 644,
+      "unscored": 230,
+      "launch_pass": 363,
+      "carry_within3": 264,
+      "carry_within10": 677
+    },
+    "8W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.633,
+      "club_within3": 644,
+      "unscored": 209,
+      "launch_pass": 340,
+      "carry_within3": 247,
+      "carry_within10": 670
+    },
+    "9W": {
+      "attempts": 1500,
+      "club_speed_mae": 4.808,
+      "club_within3": 630,
+      "unscored": 221,
+      "launch_pass": 329,
+      "carry_within3": 239,
+      "carry_within10": 660
+    },
+    "2H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.733,
+      "club_within3": 644,
+      "unscored": 230,
+      "launch_pass": 331,
+      "carry_within3": 256,
+      "carry_within10": 658
+    },
+    "3H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.535,
+      "club_within3": 673,
+      "unscored": 212,
+      "launch_pass": 361,
+      "carry_within3": 266,
+      "carry_within10": 695
+    },
+    "4H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.341,
+      "club_within3": 698,
+      "unscored": 198,
+      "launch_pass": 383,
+      "carry_within3": 262,
+      "carry_within10": 674
+    },
+    "5H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.458,
+      "club_within3": 690,
+      "unscored": 224,
+      "launch_pass": 302,
+      "carry_within3": 224,
+      "carry_within10": 635
+    },
+    "6H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.642,
+      "club_within3": 654,
+      "unscored": 222,
+      "launch_pass": 283,
+      "carry_within3": 217,
+      "carry_within10": 663
+    },
+    "7H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.484,
+      "club_within3": 688,
+      "unscored": 221,
+      "launch_pass": 261,
+      "carry_within3": 212,
+      "carry_within10": 674
+    },
+    "8H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.44,
+      "club_within3": 661,
+      "unscored": 209,
+      "launch_pass": 233,
+      "carry_within3": 235,
+      "carry_within10": 701
+    },
+    "9H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.389,
+      "club_within3": 678,
+      "unscored": 239,
+      "launch_pass": 182,
+      "carry_within3": 261,
+      "carry_within10": 719
+    },
+    "4i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.437,
+      "club_within3": 672,
+      "unscored": 209,
+      "launch_pass": 339,
+      "carry_within3": 216,
+      "carry_within10": 629
+    },
+    "5i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.477,
+      "club_within3": 681,
+      "unscored": 217,
+      "launch_pass": 298,
+      "carry_within3": 215,
+      "carry_within10": 628
+    },
+    "6i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.529,
+      "club_within3": 673,
+      "unscored": 223,
+      "launch_pass": 275,
+      "carry_within3": 220,
+      "carry_within10": 645
+    },
+    "7i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.293,
+      "club_within3": 677,
+      "unscored": 215,
+      "launch_pass": 238,
+      "carry_within3": 252,
+      "carry_within10": 690
+    },
+    "8i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.593,
+      "club_within3": 654,
+      "unscored": 224,
+      "launch_pass": 222,
+      "carry_within3": 257,
+      "carry_within10": 687
+    },
+    "9i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.667,
+      "club_within3": 654,
+      "unscored": 247,
+      "launch_pass": 170,
+      "carry_within3": 237,
+      "carry_within10": 694
+    },
+    "PW": {
+      "attempts": 1500,
+      "club_speed_mae": 4.61,
+      "club_within3": 645,
+      "unscored": 263,
+      "launch_pass": 175,
+      "carry_within3": 250,
+      "carry_within10": 744
+    },
+    "48\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.55,
+      "club_within3": 643,
+      "unscored": 222,
+      "launch_pass": 177,
+      "carry_within3": 328,
+      "carry_within10": 762
+    },
+    "50\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.587,
+      "club_within3": 650,
+      "unscored": 235,
+      "launch_pass": 158,
+      "carry_within3": 333,
+      "carry_within10": 783
+    },
+    "52\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.455,
+      "club_within3": 688,
+      "unscored": 245,
+      "launch_pass": 150,
+      "carry_within3": 299,
+      "carry_within10": 731
+    },
+    "54\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.723,
+      "club_within3": 637,
+      "unscored": 249,
+      "launch_pass": 142,
+      "carry_within3": 316,
+      "carry_within10": 778
+    },
+    "56\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.63,
+      "club_within3": 660,
+      "unscored": 270,
+      "launch_pass": 172,
+      "carry_within3": 342,
+      "carry_within10": 790
+    },
+    "60\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.409,
+      "club_within3": 664,
+      "unscored": 311,
+      "launch_pass": 131,
+      "carry_within3": 308,
+      "carry_within10": 773
+    },
+    "full": {
+      "attempts": 2900,
+      "club_speed_mae": 4.679,
+      "club_within3": 1206,
+      "unscored": 121,
+      "launch_pass": 541,
+      "carry_within3": 467,
+      "carry_within10": 1350
+    },
+    "half": {
+      "attempts": 2900,
+      "club_speed_mae": 4.748,
+      "club_within3": 1250,
+      "unscored": 316,
+      "launch_pass": 634,
+      "carry_within3": 752,
+      "carry_within10": 1872
+    },
+    "three-quarter": {
+      "attempts": 2900,
+      "club_speed_mae": 4.46,
+      "club_within3": 1296,
+      "unscored": 175,
+      "launch_pass": 585,
+      "carry_within3": 526,
+      "carry_within10": 1581
+    },
+    "high": {
+      "attempts": 2900,
+      "club_speed_mae": 4.68,
+      "club_within3": 1250,
+      "unscored": 159,
+      "launch_pass": 399,
+      "carry_within3": 443,
+      "carry_within10": 1356
+    },
+    "stinger": {
+      "attempts": 2900,
+      "club_speed_mae": 4.533,
+      "club_within3": 1298,
+      "unscored": 109,
+      "launch_pass": 784,
+      "carry_within3": 418,
+      "carry_within10": 1276
+    },
+    "draw": {
+      "attempts": 2900,
+      "club_speed_mae": 4.497,
+      "club_within3": 1251,
+      "unscored": 109,
+      "launch_pass": 532,
+      "carry_within3": 425,
+      "carry_within10": 1318
+    },
+    "fade": {
+      "attempts": 2900,
+      "club_speed_mae": 4.405,
+      "club_within3": 1293,
+      "unscored": 121,
+      "launch_pass": 538,
+      "carry_within3": 495,
+      "carry_within10": 1377
+    },
+    "slice": {
+      "attempts": 2900,
+      "club_speed_mae": 4.552,
+      "club_within3": 1236,
+      "unscored": 114,
+      "launch_pass": 554,
+      "carry_within3": 466,
+      "carry_within10": 1448
+    },
+    "hook": {
+      "attempts": 2900,
+      "club_speed_mae": 4.535,
+      "club_within3": 1286,
+      "unscored": 147,
+      "launch_pass": 577,
+      "carry_within3": 464,
+      "carry_within10": 1336
+    },
+    "thin": {
+      "attempts": 2900,
+      "club_speed_mae": 4.728,
+      "club_within3": 1206,
+      "unscored": 131,
+      "launch_pass": 775,
+      "carry_within3": 380,
+      "carry_within10": 1057
+    },
+    "chunk": {
+      "attempts": 2900,
+      "club_speed_mae": 4.987,
+      "club_within3": 1202,
+      "unscored": 882,
+      "launch_pass": 390,
+      "carry_within3": 722,
+      "carry_within10": 1463
+    },
+    "shank": {
+      "attempts": 2900,
+      "club_speed_mae": 4.818,
+      "club_within3": 1210,
+      "unscored": 2592,
+      "launch_pass": 17,
+      "carry_within3": 68,
+      "carry_within10": 171
+    },
+    "chip": {
+      "attempts": 2900,
+      "club_speed_mae": 4.81,
+      "club_within3": 1300,
+      "unscored": 1219,
+      "launch_pass": 451,
+      "carry_within3": 811,
+      "carry_within10": 1464
+    },
+    "open-face": {
+      "attempts": 2900,
+      "club_speed_mae": 4.623,
+      "club_within3": 1264,
+      "unscored": 248,
+      "launch_pass": 453,
+      "carry_within3": 503,
+      "carry_within10": 1413
+    },
+    "soft-high": {
+      "attempts": 2900,
+      "club_speed_mae": 4.431,
+      "club_within3": 1312,
+      "unscored": 213,
+      "launch_pass": 500,
+      "carry_within3": 525,
+      "carry_within10": 1588
+    },
+    "driver-ground": {
+      "attempts": 1,
+      "club_speed_mae": 1.133,
+      "club_within3": 1,
+      "unscored": 0,
+      "launch_pass": 1,
+      "carry_within3": 0,
+      "carry_within10": 1
+    },
+    "driver-tee": {
+      "attempts": 1499,
+      "club_speed_mae": 6.119,
+      "club_within3": 489,
+      "unscored": 269,
+      "launch_pass": 298,
+      "carry_within3": 260,
+      "carry_within10": 642
+    },
+    "woods-ground": {
+      "attempts": 5250,
+      "club_speed_mae": 4.744,
+      "club_within3": 2168,
+      "unscored": 739,
+      "launch_pass": 1223,
+      "carry_within3": 840,
+      "carry_within10": 2362
+    },
+    "woods-tee": {
+      "attempts": 5250,
+      "club_speed_mae": 4.754,
+      "club_within3": 2218,
+      "unscored": 763,
+      "launch_pass": 1225,
+      "carry_within3": 859,
+      "carry_within10": 2312
+    },
+    "driver-0mm": {
+      "attempts": 429,
+      "club_speed_mae": 6.107,
+      "club_within3": 144,
+      "unscored": 75,
+      "launch_pass": 93,
+      "carry_within3": 72,
+      "carry_within10": 177
+    },
+    "driver-20mm": {
+      "attempts": 428,
+      "club_speed_mae": 6.233,
+      "club_within3": 134,
+      "unscored": 69,
+      "launch_pass": 84,
+      "carry_within3": 87,
+      "carry_within10": 188
+    },
+    "driver-40mm": {
+      "attempts": 428,
+      "club_speed_mae": 6.067,
+      "club_within3": 138,
+      "unscored": 84,
+      "launch_pass": 79,
+      "carry_within3": 74,
+      "carry_within10": 189
+    },
+    "driver-60mm": {
+      "attempts": 215,
+      "club_speed_mae": 5.997,
+      "club_within3": 74,
+      "unscored": 41,
+      "launch_pass": 43,
+      "carry_within3": 27,
+      "carry_within10": 89
+    },
+    "chip-5yd": {
+      "attempts": 610,
+      "club_speed_mae": 5.065,
+      "club_within3": 278,
+      "unscored": 341,
+      "launch_pass": 70,
+      "carry_within3": 179,
+      "carry_within10": 257
+    },
+    "chip-10yd": {
+      "attempts": 460,
+      "club_speed_mae": 4.588,
+      "club_within3": 211,
+      "unscored": 132,
+      "launch_pass": 95,
+      "carry_within3": 192,
+      "carry_within10": 302
+    },
+    "chip-15yd": {
+      "attempts": 351,
+      "club_speed_mae": 4.641,
+      "club_within3": 146,
+      "unscored": 86,
+      "launch_pass": 76,
+      "carry_within3": 123,
+      "carry_within10": 247
+    },
+    "chip-20yd": {
+      "attempts": 297,
+      "club_speed_mae": 4.707,
+      "club_within3": 126,
+      "unscored": 44,
+      "launch_pass": 57,
+      "carry_within3": 86,
+      "carry_within10": 218
+    },
+    "chip-30yd": {
+      "attempts": 147,
+      "club_speed_mae": 5.286,
+      "club_within3": 54,
+      "unscored": 12,
+      "launch_pass": 30,
+      "carry_within3": 33,
+      "carry_within10": 97
+    },
+    "chip-40yd": {
+      "attempts": 37,
+      "club_speed_mae": 3.654,
+      "club_within3": 17,
+      "unscored": 2,
+      "launch_pass": 13,
+      "carry_within3": 12,
+      "carry_within10": 25
+    }
+  },
+  "incumbent": {
+    "all": {
+      "attempts": 43500,
+      "club_speed_mae": 5.156,
+      "club_within3": 17247,
+      "unscored": 4402,
+      "launch_pass": 7425,
+      "carry_within3": 7356,
+      "carry_within10": 21050
+    },
+    "Driver": {
+      "attempts": 1500,
+      "club_speed_mae": 6.703,
+      "club_within3": 445,
+      "unscored": 241,
+      "launch_pass": 249,
+      "carry_within3": 223,
+      "carry_within10": 628
+    },
+    "3W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.804,
+      "club_within3": 517,
+      "unscored": 141,
+      "launch_pass": 318,
+      "carry_within3": 261,
+      "carry_within10": 655
+    },
+    "4W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.789,
+      "club_within3": 516,
+      "unscored": 162,
+      "launch_pass": 323,
+      "carry_within3": 231,
+      "carry_within10": 651
+    },
+    "5W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.62,
+      "club_within3": 521,
+      "unscored": 135,
+      "launch_pass": 313,
+      "carry_within3": 225,
+      "carry_within10": 664
+    },
+    "6W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.392,
+      "club_within3": 549,
+      "unscored": 137,
+      "launch_pass": 304,
+      "carry_within3": 212,
+      "carry_within10": 667
+    },
+    "7W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.299,
+      "club_within3": 571,
+      "unscored": 163,
+      "launch_pass": 320,
+      "carry_within3": 240,
+      "carry_within10": 688
+    },
+    "8W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.374,
+      "club_within3": 558,
+      "unscored": 150,
+      "launch_pass": 306,
+      "carry_within3": 221,
+      "carry_within10": 652
+    },
+    "9W": {
+      "attempts": 1500,
+      "club_speed_mae": 5.403,
+      "club_within3": 581,
+      "unscored": 144,
+      "launch_pass": 319,
+      "carry_within3": 230,
+      "carry_within10": 699
+    },
+    "2H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.446,
+      "club_within3": 555,
+      "unscored": 151,
+      "launch_pass": 332,
+      "carry_within3": 255,
+      "carry_within10": 694
+    },
+    "3H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.412,
+      "club_within3": 567,
+      "unscored": 153,
+      "launch_pass": 331,
+      "carry_within3": 238,
+      "carry_within10": 691
+    },
+    "4H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.079,
+      "club_within3": 615,
+      "unscored": 138,
+      "launch_pass": 350,
+      "carry_within3": 214,
+      "carry_within10": 680
+    },
+    "5H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.059,
+      "club_within3": 613,
+      "unscored": 141,
+      "launch_pass": 283,
+      "carry_within3": 224,
+      "carry_within10": 676
+    },
+    "6H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.149,
+      "club_within3": 624,
+      "unscored": 148,
+      "launch_pass": 285,
+      "carry_within3": 212,
+      "carry_within10": 695
+    },
+    "7H": {
+      "attempts": 1500,
+      "club_speed_mae": 5.046,
+      "club_within3": 583,
+      "unscored": 136,
+      "launch_pass": 251,
+      "carry_within3": 215,
+      "carry_within10": 680
+    },
+    "8H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.83,
+      "club_within3": 608,
+      "unscored": 141,
+      "launch_pass": 229,
+      "carry_within3": 259,
+      "carry_within10": 710
+    },
+    "9H": {
+      "attempts": 1500,
+      "club_speed_mae": 4.972,
+      "club_within3": 608,
+      "unscored": 153,
+      "launch_pass": 218,
+      "carry_within3": 272,
+      "carry_within10": 773
+    },
+    "4i": {
+      "attempts": 1500,
+      "club_speed_mae": 5.027,
+      "club_within3": 590,
+      "unscored": 137,
+      "launch_pass": 316,
+      "carry_within3": 216,
+      "carry_within10": 657
+    },
+    "5i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.957,
+      "club_within3": 624,
+      "unscored": 146,
+      "launch_pass": 290,
+      "carry_within3": 205,
+      "carry_within10": 674
+    },
+    "6i": {
+      "attempts": 1500,
+      "club_speed_mae": 5.062,
+      "club_within3": 603,
+      "unscored": 136,
+      "launch_pass": 270,
+      "carry_within3": 226,
+      "carry_within10": 699
+    },
+    "7i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.608,
+      "club_within3": 650,
+      "unscored": 146,
+      "launch_pass": 262,
+      "carry_within3": 245,
+      "carry_within10": 733
+    },
+    "8i": {
+      "attempts": 1500,
+      "club_speed_mae": 4.98,
+      "club_within3": 616,
+      "unscored": 135,
+      "launch_pass": 213,
+      "carry_within3": 238,
+      "carry_within10": 731
+    },
+    "9i": {
+      "attempts": 1500,
+      "club_speed_mae": 5.044,
+      "club_within3": 609,
+      "unscored": 142,
+      "launch_pass": 178,
+      "carry_within3": 245,
+      "carry_within10": 746
+    },
+    "PW": {
+      "attempts": 1500,
+      "club_speed_mae": 4.852,
+      "club_within3": 641,
+      "unscored": 155,
+      "launch_pass": 197,
+      "carry_within3": 268,
+      "carry_within10": 796
+    },
+    "48\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.886,
+      "club_within3": 620,
+      "unscored": 134,
+      "launch_pass": 179,
+      "carry_within3": 319,
+      "carry_within10": 820
+    },
+    "50\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.878,
+      "club_within3": 656,
+      "unscored": 147,
+      "launch_pass": 169,
+      "carry_within3": 323,
+      "carry_within10": 840
+    },
+    "52\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.747,
+      "club_within3": 655,
+      "unscored": 151,
+      "launch_pass": 138,
+      "carry_within3": 287,
+      "carry_within10": 813
+    },
+    "54\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.817,
+      "club_within3": 656,
+      "unscored": 155,
+      "launch_pass": 145,
+      "carry_within3": 321,
+      "carry_within10": 857
+    },
+    "56\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.71,
+      "club_within3": 642,
+      "unscored": 170,
+      "launch_pass": 182,
+      "carry_within3": 374,
+      "carry_within10": 912
+    },
+    "60\u00b0": {
+      "attempts": 1500,
+      "club_speed_mae": 4.589,
+      "club_within3": 654,
+      "unscored": 214,
+      "launch_pass": 155,
+      "carry_within3": 357,
+      "carry_within10": 869
+    },
+    "full": {
+      "attempts": 2900,
+      "club_speed_mae": 4.963,
+      "club_within3": 1155,
+      "unscored": 99,
+      "launch_pass": 508,
+      "carry_within3": 393,
+      "carry_within10": 1283
+    },
+    "half": {
+      "attempts": 2900,
+      "club_speed_mae": 4.49,
+      "club_within3": 1322,
+      "unscored": 83,
+      "launch_pass": 669,
+      "carry_within3": 853,
+      "carry_within10": 2036
+    },
+    "three-quarter": {
+      "attempts": 2900,
+      "club_speed_mae": 4.572,
+      "club_within3": 1267,
+      "unscored": 99,
+      "launch_pass": 579,
+      "carry_within3": 535,
+      "carry_within10": 1583
+    },
+    "high": {
+      "attempts": 2900,
+      "club_speed_mae": 5.066,
+      "club_within3": 1118,
+      "unscored": 133,
+      "launch_pass": 372,
+      "carry_within3": 401,
+      "carry_within10": 1270
+    },
+    "stinger": {
+      "attempts": 2900,
+      "club_speed_mae": 5.029,
+      "club_within3": 1173,
+      "unscored": 73,
+      "launch_pass": 752,
+      "carry_within3": 407,
+      "carry_within10": 1206
+    },
+    "draw": {
+      "attempts": 2900,
+      "club_speed_mae": 4.927,
+      "club_within3": 1183,
+      "unscored": 79,
+      "launch_pass": 516,
+      "carry_within3": 418,
+      "carry_within10": 1265
+    },
+    "fade": {
+      "attempts": 2900,
+      "club_speed_mae": 4.872,
+      "club_within3": 1151,
+      "unscored": 77,
+      "launch_pass": 505,
+      "carry_within3": 434,
+      "carry_within10": 1282
+    },
+    "slice": {
+      "attempts": 2900,
+      "club_speed_mae": 4.999,
+      "club_within3": 1147,
+      "unscored": 84,
+      "launch_pass": 504,
+      "carry_within3": 409,
+      "carry_within10": 1340
+    },
+    "hook": {
+      "attempts": 2900,
+      "club_speed_mae": 4.974,
+      "club_within3": 1189,
+      "unscored": 90,
+      "launch_pass": 514,
+      "carry_within3": 363,
+      "carry_within10": 1262
+    },
+    "thin": {
+      "attempts": 2900,
+      "club_speed_mae": 5.299,
+      "club_within3": 1102,
+      "unscored": 99,
+      "launch_pass": 754,
+      "carry_within3": 468,
+      "carry_within10": 1264
+    },
+    "chunk": {
+      "attempts": 2900,
+      "club_speed_mae": 5.41,
+      "club_within3": 1100,
+      "unscored": 172,
+      "launch_pass": 439,
+      "carry_within3": 794,
+      "carry_within10": 2013
+    },
+    "shank": {
+      "attempts": 2900,
+      "club_speed_mae": 5.069,
+      "club_within3": 1160,
+      "unscored": 2597,
+      "launch_pass": 22,
+      "carry_within3": 79,
+      "carry_within10": 203
+    },
+    "chip": {
+      "attempts": 2900,
+      "club_speed_mae": 8.017,
+      "club_within3": 804,
+      "unscored": 376,
+      "launch_pass": 413,
+      "carry_within3": 809,
+      "carry_within10": 2101
+    },
+    "open-face": {
+      "attempts": 2900,
+      "club_speed_mae": 5.053,
+      "club_within3": 1135,
+      "unscored": 222,
+      "launch_pass": 425,
+      "carry_within3": 448,
+      "carry_within10": 1356
+    },
+    "soft-high": {
+      "attempts": 2900,
+      "club_speed_mae": 4.607,
+      "club_within3": 1241,
+      "unscored": 119,
+      "launch_pass": 453,
+      "carry_within3": 545,
+      "carry_within10": 1586
+    },
+    "driver-ground": {
+      "attempts": 1,
+      "club_speed_mae": 4.206,
+      "club_within3": 0,
+      "unscored": 0,
+      "launch_pass": 0,
+      "carry_within3": 0,
+      "carry_within10": 1
+    },
+    "driver-tee": {
+      "attempts": 1499,
+      "club_speed_mae": 6.705,
+      "club_within3": 445,
+      "unscored": 241,
+      "launch_pass": 249,
+      "carry_within3": 223,
+      "carry_within10": 627
+    },
+    "woods-ground": {
+      "attempts": 5250,
+      "club_speed_mae": 5.597,
+      "club_within3": 1877,
+      "unscored": 506,
+      "launch_pass": 1078,
+      "carry_within3": 798,
+      "carry_within10": 2311
+    },
+    "woods-tee": {
+      "attempts": 5250,
+      "club_speed_mae": 5.455,
+      "club_within3": 1936,
+      "unscored": 526,
+      "launch_pass": 1125,
+      "carry_within3": 822,
+      "carry_within10": 2365
+    },
+    "driver-0mm": {
+      "attempts": 429,
+      "club_speed_mae": 6.704,
+      "club_within3": 140,
+      "unscored": 65,
+      "launch_pass": 79,
+      "carry_within3": 66,
+      "carry_within10": 176
+    },
+    "driver-20mm": {
+      "attempts": 428,
+      "club_speed_mae": 6.79,
+      "club_within3": 118,
+      "unscored": 67,
+      "launch_pass": 70,
+      "carry_within3": 64,
+      "carry_within10": 183
+    },
+    "driver-40mm": {
+      "attempts": 428,
+      "club_speed_mae": 6.678,
+      "club_within3": 126,
+      "unscored": 71,
+      "launch_pass": 71,
+      "carry_within3": 69,
+      "carry_within10": 185
+    },
+    "driver-60mm": {
+      "attempts": 215,
+      "club_speed_mae": 6.577,
+      "club_within3": 61,
+      "unscored": 38,
+      "launch_pass": 29,
+      "carry_within3": 24,
+      "carry_within10": 84
+    },
+    "chip-5yd": {
+      "attempts": 610,
+      "club_speed_mae": 8.863,
+      "club_within3": 71,
+      "unscored": 58,
+      "launch_pass": 43,
+      "carry_within3": 164,
+      "carry_within10": 462
+    },
+    "chip-10yd": {
+      "attempts": 460,
+      "club_speed_mae": 5.162,
+      "club_within3": 183,
+      "unscored": 13,
+      "launch_pass": 94,
+      "carry_within3": 207,
+      "carry_within10": 396
+    },
+    "chip-15yd": {
+      "attempts": 351,
+      "club_speed_mae": 4.134,
+      "club_within3": 170,
+      "unscored": 12,
+      "launch_pass": 84,
+      "carry_within3": 142,
+      "carry_within10": 303
+    },
+    "chip-20yd": {
+      "attempts": 297,
+      "club_speed_mae": 4.281,
+      "club_within3": 139,
+      "unscored": 8,
+      "launch_pass": 64,
+      "carry_within3": 100,
+      "carry_within10": 250
+    },
+    "chip-30yd": {
+      "attempts": 147,
+      "club_speed_mae": 4.325,
+      "club_within3": 69,
+      "unscored": 3,
+      "launch_pass": 40,
+      "carry_within3": 46,
+      "carry_within10": 107
+    },
+    "chip-40yd": {
+      "attempts": 37,
+      "club_speed_mae": 2.926,
+      "club_within3": 22,
+      "unscored": 0,
+      "launch_pass": 14,
+      "carry_within3": 13,
+      "carry_within10": 32
+    }
+  }
+}

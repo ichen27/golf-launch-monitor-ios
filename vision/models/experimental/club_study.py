@@ -8,15 +8,17 @@ import numpy as np
 import torch
 from torch import nn
 
-from vision.curriculum import MIN_PAIRS, PAIRS, VERSION, require_count
+from vision.curriculum import BAG, MIN_PAIRS, PAIRS, VERSION, require_count
 from vision.models.experimental.delivery import CENTER, SCALE, DeliveryNet, tracks
 from vision.paired_contact import direction
 from vision.paired_impact import generate, pairs
 
+DELIVERY_VERSION = VERSION + "-short-game-v1"
+
 
 def load_club(folder):
     study = json.loads((folder / "club.json").read_text())
-    if study.get("curriculum") != VERSION:
+    if study.get("curriculum") != DELIVERY_VERSION:
         raise ValueError(
             "Retrain the delivery model on the current club coverage first"
         )
@@ -26,8 +28,33 @@ def load_club(folder):
     return net.eval()
 
 
+def validate_short_game(batch):
+    speed = batch["speed"][batch["kind"] == "chip"]
+    if (
+        not len(speed)
+        or speed.min() < 3
+        or speed.max() > 40
+        or not np.histogram(speed, [3, 10, 18, 25, 32, 40])[0].all()
+    ):
+        raise ValueError("Missing chip speeds")
+    for club, spec in BAG.items():
+        if spec.family not in ("driver", "wood"):
+            continue
+        tee = batch["tee"][batch["club"] == club]
+        limit = 0.070 if spec.family == "driver" else 0.035
+        if (
+            not len(tee)
+            or tee.min() != 0
+            or tee.max() > limit
+            or not np.histogram(tee, np.linspace(0, limit, 5))[0].all()
+        ):
+            raise ValueError(f"Missing tee heights for {club}")
+
+
 def data(n, seed):
-    batch = generate(n, seed, extended=True, strict=n >= MIN_PAIRS)
+    batch = generate(n, seed, extended=True, strict=n >= MIN_PAIRS, short_game=True)
+    if n >= MIN_PAIRS:
+        validate_short_game(batch)
     obs, reg, g, mm, m, labels = pairs(batch, return_delivery=True)
     x = tracks(labels, seed + 100, batch=batch)
     return (
@@ -106,7 +133,7 @@ def train_club(out):
 
 def score_club(out, models):
     dev = data(*PAIRS["delivery-dev"][:2])
-    report = {"curriculum": VERSION}
+    report = {"curriculum": DELIVERY_VERSION}
     for kind, net in models.items():
         report[kind] = dict(dev=delivery_score(net, dev))
         print(kind, report[kind], flush=True)

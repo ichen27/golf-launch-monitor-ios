@@ -9,6 +9,7 @@ struct SwingTrigger {
   private var restSince: Double?
   private var last: Double?
   private var baseline = SIMD3<Double>.zero
+  private var motion = DepartureEvidence()
   private var absent = 0
   private var returned = 0
   private(set) var armed = false
@@ -21,7 +22,19 @@ struct SwingTrigger {
   {
     guard let level = Self.teeColor(image, at: point) else { return .waiting }
     let covered = armed && simd_abs(level - baseline).max() >= 35 && visibleRim(image, at: point)
-    return observe(level, at: time, verified: verified, covered: covered)
+    let event = observe(level, at: time, verified: verified, covered: covered)
+    guard armed else { return event }
+    if departure == nil && absent == 0 && !covered {
+      motion.rest(image, at: point, time: time)
+    } else if absent > 0 || covered {
+      motion.check(image, at: point, color: baseline)
+    }
+    if let departure, time - departure >= 0.10, motion.obstructed {
+      // Keep the encoder rolling. Demand fresh placement scans before rearming.
+      self = Self()
+      return .waiting
+    }
+    return event
   }
 
   private func visibleRim(_ image: CVPixelBuffer, at point: Pixel) -> Bool {
@@ -84,7 +97,7 @@ struct SwingTrigger {
         restSince = time
         baseline = level
       }
-      armed = time - (restSince ?? time) >= 0.25
+      armed = time - (restSince ?? time) >= 0.16
       return armed ? .armed : .waiting
     }
     // A colored ball can reveal a lighter mat, or one of equal brightness.
@@ -129,6 +142,95 @@ struct SwingTrigger {
       }
     }
     return sum / Double(4 * r * r)
+  }
+}
+
+// A covered tee and a departing ball both change the center patch. Compare a
+// sparse patch with the last clear view, looking for newly visible ball-colored
+// pixels moving away from the tee. Never retain camera-owned pixel buffers.
+private struct DepartureEvidence {
+  private var background = [SIMD3<UInt8>]()
+  private var sampled = -Double.infinity
+  private var nearest = Int.max
+  private var outgoing = false
+  private var blockedFrames = 0
+  private var checked = 0
+  private var distinctive = false
+
+  var obstructed: Bool {
+    checked >= 5 && !outgoing && (distinctive || blockedFrames >= 4)
+  }
+
+  mutating func rest(_ image: CVPixelBuffer, at point: Pixel, time: Double) {
+    nearest = .max
+    outgoing = false
+    blockedFrames = 0
+    checked = 0
+    guard time - sampled >= 0.08 else { return }
+    sampled = time
+    background = Self.grid(image, at: point)
+  }
+
+  private static let columns = 81
+  private static func grid(_ image: CVPixelBuffer, at point: Pixel) -> [SIMD3<UInt8>] {
+    guard CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return [] }
+    defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+    guard let p = CVPixelBufferGetBaseAddress(image)?.assumingMemoryBound(to: UInt8.self) else {
+      return []
+    }
+    let w = CVPixelBufferGetWidth(image)
+    let h = CVPixelBufferGetHeight(image)
+    let row = CVPixelBufferGetBytesPerRow(image)
+    var grid = [SIMD3<UInt8>]()
+    grid.reserveCapacity(columns * 60)
+    for j in 0..<60 {
+      let y = Int((point.y + 0.5 + Double(24 - 3 * j)) * Double(h) / 540)
+      for i in 0..<columns {
+        let x = Int((point.x + 0.5 + Double(3 * i - 120)) * Double(w) / 960)
+        guard x >= 0, x < w, y >= 0, y < h else { grid.append(.zero); continue }
+        let k = y * row + 4 * x
+        grid.append(SIMD3(p[k + 2], p[k + 1], p[k]))
+      }
+    }
+    return grid
+  }
+
+  mutating func check(_ image: CVPixelBuffer, at point: Pixel, color: V3) {
+    guard !outgoing, !background.isEmpty, checked < 30 else { return }
+    let grid = Self.grid(image, at: point)
+    guard grid.count == background.count else { return }
+    checked += 1
+    let spread = color.max() - color.min()
+    distinctive = spread >= max(58, color.max() * 0.4)
+    let hue = (color - color.min()) / max(1, spread)
+    var changed = 0
+    var hits = 0
+    var xSum = 0
+    var ySum = 0
+    for k in grid.indices {
+      let rgb = V3(grid[k])
+      guard simd_abs(rgb - V3(background[k])).max() >= 35 else { continue }
+      let x = 3 * (k % Self.columns) - 120
+      let y = 3 * (k / Self.columns) - 24
+      if abs(x) <= 36 && abs(y) <= 24 && x * x + y * y >= 144 { changed += 1 }
+      guard y >= 6, x * x + y * y >= 144 else { continue }
+      let sat = rgb.max() - rgb.min()
+      if distinctive {
+        guard sat >= max(40, spread * 0.32),
+          simd_abs((rgb - rgb.min()) / sat - hue).max() < 0.24 else { continue }
+      } else if rgb.min() < max(100, color.min() * 0.65) || sat > 55 { continue }
+      hits += 1
+      xSum += x
+      ySum += y
+    }
+    if changed >= 65 { blockedFrames += 1 }
+    guard ((distinctive ? 2 : 3)...85).contains(hits) else { return }
+    let distance = Int(hypot(Double(xSum), Double(ySum)) / Double(hits))
+    // A fast drive can clear the patch before a second sample.
+    if nearest < distance - 3 || (distinctive && checked <= 3 && distance > 70 && hits >= 4) {
+      outgoing = true
+    }
+    nearest = min(nearest, distance)
   }
 }
 
@@ -272,9 +374,10 @@ struct PlacementTracker {
     guard let placement else {
       return .waiting
     }
+    let wasArmed = gate.armed
     let event = gate.observe(
       image, at: placement.ball, time: time, verified: time - verifiedAt < 0.55)
-    if event == .waiting && time - verifiedAt >= 0.55 {
+    if event == .waiting && (time - verifiedAt >= 0.55 || wasArmed) {
       self.placement = nil
       alignment = BallAlignment()
     }

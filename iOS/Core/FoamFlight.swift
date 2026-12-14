@@ -75,8 +75,12 @@ enum ClubImpact {
     club: String, delivery: Delivery, elevation: Double, direction yaw: Double
   ) -> RegulationProjection.LaunchState? {
     guard let head = headMass(club), (5...12).contains(delivery.count),
-      (18...117).contains(delivery.speed), abs(delivery.path) <= 19,
-      (-10...7).contains(delivery.attack), delivery.speedError > 0, delivery.speedError <= 8,
+      (3...117).contains(delivery.speed),
+      delivery.speed >= 18
+        || (delivery.count >= 8 && delivery.speedError <= 3),
+      abs(delivery.path) <= 19,
+      (-10...7).contains(delivery.attack), delivery.speedError > 0,
+      delivery.speedError <= min(8, delivery.speed / 4),
       (0.1...60).contains(elevation), abs(yaw) < 30
     else { return nil }
     let velocity = direction(delivery.path, delivery.attack) * (delivery.speed * 0.44704)

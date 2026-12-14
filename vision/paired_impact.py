@@ -47,6 +47,7 @@ def generate(
     misses=False,
     rebound_shift=0.0,
     strict=True,
+    short_game=False,
 ):
     from vision.paired_contact import REBOUND, direction, impact, launch_values
 
@@ -82,6 +83,13 @@ def generate(
     soft = (kind == "soft-high") & (family == "iron")
     full[soft] = u(66, 84)[soft]
     speed = full * fraction
+    if short_game:
+        # Independent draws keep all other delivery and environment inputs paired.
+        chip = kind == "chip"
+        speed[chip] = np.random.default_rng([seed, 199]).uniform(3, 40, chip.sum())
+        full[chip] = np.maximum(full[chip], speed[chip] / 0.65)
+        fraction[chip] = speed[chip] / full[chip]
+        backswing[chip] = fraction[chip] ** 1.25
     path = u(-17, 17) if extended else u(-10, 10)
     face = path + u(-4, 4)
     attack = np.select(
@@ -217,6 +225,17 @@ def generate(
         regulation=reg,
         observation=obs,
     )
+    if short_game:
+        # Clearance below the ball, measured from the local playing surface.
+        tee = np.zeros(n)
+        for club in ("Driver", *(f"{i}W" for i in range(3, 10))):
+            selected = a["club"] == club
+            count = selected.sum()
+            heights = np.linspace(0, 0.070 if club == "Driver" else 0.035, count)
+            if club != "Driver":
+                heights[::2] = 0
+            tee[selected] = rng.permutation(heights)
+        a["tee"] = tee
     if strict:
         validate(a, images=images, misses=misses)
     return a

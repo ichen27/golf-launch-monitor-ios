@@ -272,3 +272,21 @@ extension ClubTests {
     XCTAssertNil(Estimator.fitFoam(track, setup, rpm: 4000, tilt: 0))
   }
 }
+
+extension ClubTests {
+  func testSlowApproachNeedsSustainedMovementAndLowUncertainty() {
+    let ball = Pixel(480, 380)
+    let frames = (0..<12).map { i in
+      [ClubTrack.Candidate(point: Pixel(480, 404 - Double(i / 2) * 4), strength: 45)]
+    }
+    XCTAssertEqual(ClubTrack.bestPath(frames, ball: ball)?.count, 12)
+    XCTAssertNil(ClubTrack.bestPath(Array(frames.suffix(7)), ball: ball))
+    func chip(_ count: Int, _ error: Double) -> RegulationProjection.LaunchState? {
+      ClubImpact.launch(club: "SW", delivery: .init(speed: 10, path: 1, attack: -3,
+        speedError: error, count: count), elevation: 32, direction: 0)
+    }
+    XCTAssertNotNil(chip(10, 2))
+    XCTAssertNil(chip(7, 2))
+    XCTAssertNil(chip(10, 4))
+  }
+}

@@ -92,3 +92,32 @@ class ModelBoundary(unittest.TestCase):
             self.assertEqual(pred.shape, (len(y), 6))
             self.assertTrue(torch.isfinite(pred).all())
             self.assertTrue((pred[:, 3:] > 0).all())
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "needs vision dependencies")
+    def test_delivery_splits_enforce_short_game(self):
+        import numpy as np
+
+        from vision.curriculum import PAIRS
+        from vision.models.experimental.club_study import validate_short_game
+        from vision.models.experimental.delivery_audit import groups
+        from vision.paired_impact import generate
+
+        for name in ("delivery-train", "delivery-dev", "delivery-test"):
+            n, seed, _ = PAIRS[name]
+            a = generate(n, seed, extended=True, short_game=True)
+            validate_short_game(a)
+            panels = dict(groups(a, np.zeros(n)))
+            woods = panels["woods-tee"] | panels["woods-ground"]
+            self.assertEqual(set(a["club"][woods]), {f"{i}W" for i in range(3, 10)})
+            self.assertTrue((a["backswing"] <= 1).all())
+            for club in ("Driver", "6W", "8W"):
+                tee = a["tee"].copy()
+                tee[a["club"] == club] = 0.01
+                with self.assertRaisesRegex(ValueError, "tee heights"):
+                    validate_short_game(a | {"tee": tee})
+            a["speed"][a["kind"] == "chip"] = 24
+            with self.assertRaisesRegex(ValueError, "chip speeds"):
+                validate_short_game(a)
+            panels = dict(groups(a, np.zeros(n)))
+            woods = panels["woods-tee"] | panels["woods-ground"]
+            self.assertEqual(set(a["club"][woods]), {f"{i}W" for i in range(3, 10)})
