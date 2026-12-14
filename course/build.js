@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
+import { fonts } from "./fonts.js";
 const read = (file) => fs.readFileSync(file, "utf8");
 const result = await build({
   entryPoints: ["app.js"],
@@ -11,7 +12,7 @@ const result = await build({
   legalComments: "inline",
 });
 const html = read("shell.html")
-  .replace("/*STYLE*/", () => read("interface.css") + read("style.css") + read("replay.css"))
+  .replace("/*STYLE*/", () => fonts + read("interface.css") + read("style.css") + read("replay.css"))
   .replace("/*BUNDLE*/", () =>
     result.outputFiles[0].text.replaceAll("</script", "<\\/script"),
   )

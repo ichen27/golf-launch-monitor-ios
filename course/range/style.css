@@ -7,15 +7,15 @@
 }
 :root {
   --glass: var(--surface);
-  --lime: var(--mint);
-  --pin: var(--lime);
+  --accent: var(--orange);
+  --pin: var(--accent);
   font:
     15px -apple-system,
     BlinkMacSystemFont,
     "Helvetica Neue",
     Arial,
     sans-serif;
-  color: white;
+  color: var(--linen);
   background: var(--night);
 }
 body {
@@ -53,33 +53,38 @@ header,
   display: flex;
   align-items: center;
   box-shadow: var(--shadow);
-  border: 1px solid #ffffff26;
-  border-radius: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 26px;
+}
+header,
+#stats {
+  border-radius: 999px;
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
 }
 header,
 #stats {
   top: 20px;
   gap: 14px;
   height: 72px;
-  padding: 12px 18px;
+  padding: 12px 24px;
 }
 header {
   left: 20px;
 }
-#mark {
-  color: var(--lime);
+#mark svg {
+  width: 30px;
 }
 small,
 footer {
   display: block;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--secondary);
-  letter-spacing: 1.5px;
   white-space: nowrap;
 }
 header small {
-  color: var(--lime);
+  color: var(--secondary);
 }
 strong {
   display: block;
@@ -112,7 +117,7 @@ button:disabled {
 }
 #reset,
 #aimBox button {
-  background: #ffffff19;
+  background: var(--wash);
   border-radius: 50%;
   width: 36px;
   height: 36px;
@@ -147,7 +152,14 @@ button:disabled {
   font-size: 16px;
 }
 #result b {
-  color: var(--lime);
+  font: 400 1.5em/1 var(--serif);
+  letter-spacing: -.02em;
+}
+#result b small {
+  display: inline;
+  font: italic 400 .62em var(--serif);
+  letter-spacing: 0;
+  color: var(--linen);
 }
 #result[hidden] {
   display: none;
@@ -170,7 +182,7 @@ button:disabled {
   margin-bottom: 4px;
 }
 #level {
-  color: var(--lime);
+  color: var(--accent);
   letter-spacing: 0;
 }
 select,
@@ -180,10 +192,10 @@ input,
   height: 34px;
   margin: 0;
   padding: 0;
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 select option {
-  color: #142d25;
+  color: var(--on-orange);
 }
 #aimBox > div {
   display: flex;
@@ -194,9 +206,10 @@ select option {
   font-size: 15px;
 }
 #hit {
-  border-radius: 13px;
-  color: var(--night);
-  background: var(--lime);
+  border-radius: 999px;
+  color: var(--on-orange);
+  background: var(--accent);
+  font-weight: 700;
   height: 100%;
   min-height: 42px;
 }
@@ -237,11 +250,11 @@ aside {
   display: grid;
   place-content: center;
   font-size: clamp(11px, 2.15dvh, 20px);
-  background: #102926ed;
+  background: #1c1611ed;
   border-radius: 50%;
   padding: 0;
   border: 2px solid var(--c);
-  box-shadow: 0 3px 5px #0d271c33;
+  box-shadow: 0 3px 5px #0f0c0a33;
 }
 #chart button:after {
   content: "";
@@ -250,8 +263,8 @@ aside {
 }
 #chart button[aria-pressed="true"] {
   background: var(--c);
-  color: #0d2723;
-  outline: 2px solid white;
+  color: var(--on-orange);
+  outline: 2px solid var(--linen);
   outline-offset: 3px;
 }
 footer {
@@ -261,13 +274,11 @@ footer {
   text-align: center;
   width: 100%;
   padding: 9px;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
   pointer-events: none;
 }
 i {
   display: inline-block;
-  background: var(--lime);
+  background: var(--accent);
   height: 4px;
   width: 4px;
   border-radius: 50%;
@@ -278,8 +289,7 @@ i {
   #stats {
     top: 9px;
     height: 51px;
-    border-radius: 13px;
-    padding: 7px 10px;
+    padding: 7px 16px;
     gap: 10px;
   }
   header {
@@ -290,8 +300,7 @@ i {
   }
   small,
   footer {
-    font-size: 9px;
-    letter-spacing: 0.8px;
+    font-size: 10.5px;
   }
   strong,
   #stats b {
@@ -305,8 +314,8 @@ i {
     gap: 12px;
     font-size: 14px;
     bottom: 8px;
-    padding: 9px 12px;
-    border-radius: 15px;
+    padding: 9px 14px;
+    border-radius: 24px;
     width: 96%;
   }
   #controls small {
@@ -367,7 +376,7 @@ i {
     font-size: 11px;
   }
   footer {
-    font-size: 9px;
+    font-size: 10.5px;
     padding: 4px;
   }
   #view {
@@ -385,7 +394,7 @@ i {
   pointer-events: none;
 }
 #chart.played button {
-  background: #12342422;
+  background: #1c161122;
 }
 #chart.played button span {
   position: absolute;
@@ -395,7 +404,7 @@ i {
   color: var(--c);
   border-radius: 10px;
   padding: 1px 4px;
-  background: #102926e8;
+  background: #1c1611e8;
 }
 #chart.played button.label-right span {
   right: auto;
@@ -451,11 +460,11 @@ i {
   position: absolute;
   top: clamp(68px, 16vh, 104px);
   left: 12px;
-  padding: 10px 14px;
+  padding: 10px 18px;
   background: var(--glass);
-  color: var(--lime);
-  font-weight: 700;
-  border-radius: 12px;
+  color: var(--linen);
+  font-weight: 600;
+  border-radius: 999px;
 }
 #reset[hidden] { display:none; }
 #mode[hidden] { display: none; }
@@ -463,11 +472,10 @@ i {
   position: absolute;
   right: 10px;
   top: clamp(71px, 16vh, 104px);
-  color: var(--lime);
+  color: var(--linen);
   background: var(--glass);
-  padding: 8px 10px;
-  border-radius: 10px;
-  letter-spacing: 0.25px;
+  padding: 8px 14px;
+  border-radius: 999px;
 }
 
 aside:has(#clubKey:not([hidden])) #legend { display:none; }
@@ -482,7 +490,7 @@ aside #clubKey {
 }
 #overlay { pointer-events:none; }
 
-#flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:12px; padding:9px 15px; font-weight:700; font-variant-numeric:tabular-nums; }
+#flightDistance { position:absolute; left:16px; bottom:16px; background:var(--glass); border-radius:999px; padding:8px 22px 9px; font-family:var(--serif); font-weight:400; font-variant-numeric:tabular-nums; }
 .automatic #hit, .automatic #controls label, .automatic #capture, .flying #controls, .flying #rule, .flying #capture { display:none; }
 
 
@@ -493,10 +501,9 @@ body:not(.flying) #marks { z-index:2; }
   border-left: 1px solid var(--edge);
   padding-left: clamp(8px, 1.4vw, 20px);
 }
-#score { color: var(--lime); }
 #flightDistance {
-  font-size: clamp(20px, 5dvh, 32px);
-  letter-spacing: -.6px;
+  font-size: clamp(24px, 8dvh, 40px);
+  letter-spacing: -.02em;
   border: 1px solid var(--edge);
 }
 #result { font-size: clamp(12px, 1.55vw, 16px); }
@@ -518,9 +525,10 @@ body:not(.flying) #marks { z-index:2; }
   .embedded header, .embedded #stats {
     top: 8px;
     height: 46px;
-    padding: 6px 12px;
-    border-radius: 14px;
+    padding: 6px 18px 6px 9px;
   }
+  .embedded #stats { padding-left: 18px; }
+  .embedded #mark svg { width: 28px; }
   .embedded header { left: var(--start); }
   .embedded header small { display: none; }
   .embedded header strong { margin: 0; }
@@ -533,7 +541,7 @@ body:not(.flying) #marks { z-index:2; }
     top: 64px;
     width: var(--map-width);
     border: 1px solid var(--edge);
-    border-radius: 16px;
+    border-radius: 22px;
     box-shadow: var(--shadow);
   }
   .embedded #chart button { min-width: 21px; width: 16%; font-size: clamp(10px, 2.6dvh, 16px); }
@@ -570,23 +578,29 @@ body:not(.flying) #marks { z-index:2; }
     align-items: flex-start;
     gap: 5px;
     white-space: normal;
-    max-width: 31vw;
-    padding: 11px 14px;
-    border-radius: 14px;
+    max-width: 34vw;
+    padding: 0 4px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-shadow: var(--halo);
   }
   .embedded.automatic #result { top: 64px; }
-  .embedded #result span { border: 0; padding: 0; font-weight: 550; }
-  .embedded #result b { font-size: clamp(16px, 2.2vw, 23px); letter-spacing: -.45px; }
+  .embedded #result span { border: 0; padding: 0; font-size: 15px; font-weight: 600; }
+  .embedded #result b { font-size: clamp(40px, 16dvh, 76px); margin-bottom: 5px; }
+  .embedded #result b small { font-size: .27em; }
   .embedded #rule {
     left: 50%; right: auto; transform: translateX(-50%);
-    top: 12px; color: white; font-size: 11px; font-weight: 550;
+    top: 12px; color: var(--linen); font-size: 12px; font-weight: 500;
   }
   .embedded:has(#result:not([hidden])) #rule { display: none; }
   .embedded #flightDistance { bottom: var(--bottom); }
   .embedded #aim { min-width: 28px; text-align: center; }
   .embedded #aimBox button { flex-shrink: 0; }
   @media (max-height: 350px) {
-    .embedded #result { gap: 3px; padding: 8px 10px; }
+    .embedded #result { gap: 3px; }
     .embedded #rule { top: 60px; }
   }
   @media (max-width: 800px) {
@@ -597,8 +611,36 @@ body:not(.flying) #marks { z-index:2; }
 @media (orientation: portrait) {
   #result { flex-wrap: wrap; justify-content: center; width: 94%; white-space: normal; }
 }
+@media (orientation: landscape) {
+  /* A saved replay keeps the map beside the scene. Center its bar on the scene, clear of the map. */
+  body.saved-replay:not(.embedded) #replayBar {
+    --scene: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - min(55.55dvh, 35vw));
+    left: calc(env(safe-area-inset-left) + var(--scene) / 2);
+    width: min(var(--scene) - 24px, 540px);
+  }
+}
 
 /* The native Metal surface fills these two openings behind the touch layer. */
 html.unity, .unity body, .unity aside { background: transparent; }
 .unity #chartImage, .unity #pin { visibility: hidden !important; }
 .unity aside { box-shadow: inset 0 0 0 1px var(--night); }
+/* The native map is a plain rectangle. A dark frame as wide as its corner overhang rounds it off. */
+.unity .embedded aside {
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 5px rgba(24, 18, 14, .88), 0 0 0 6px var(--edge);
+}
+.unity aside footer, .unity aside #clubKey {
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+}
+
+/* A result set straight on the scene sits over a soft shade on the left. */
+.unity body.embedded:has(#result:not([hidden]))::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(15, 12, 10, .5), rgba(15, 12, 10, 0) 46%);
+}

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SwingScope"><title>Pebble Beach · SwingScope</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dimple"><title>Pebble Beach · Dimple</title>
 <style>/*STYLE*/</style>
 <body>
 <script>if (window.swingScopeAuto) document.body.classList.add("automatic");</script>
@@ -18,14 +18,14 @@
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4.5M12 17v-.25"/></svg></button>
 </div></header>
 <div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div><button id="capture" hidden>Record swing</button></div>
-<div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="clubKey" hidden></div><div id="maptext">CLICK TO AIM</div></div>
+<div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="clubKey" hidden></div><div id="maptext">Click to aim</div></div>
 <div id="result" class="card" hidden><div class="sub" id="land"></div><div id="metrics"></div><div id="spin"></div><div class="actions"><button id="back">Mulligan</button><button class="hot" id="next">Next shot</button></div></div>
 <div id="controls" class="card">
-<label>CLUB<select id="club" aria-label="Club"></select></label>
-<label id="strength">POWER <output id="powerText"></output><input aria-label="Power" type="range" min="5" max="110" id="power"></label>
-<div class="group"><div class="sub">AIM</div><div><button id="left" title="Aim left">‹</button><button id="line" title="Reset aim"></button><button id="right" title="Aim right">›</button></div></div>
+<label>Club<select id="club" aria-label="Club"></select></label>
+<label id="strength">Power <output id="powerText"></output><input aria-label="Power" type="range" min="5" max="110" id="power"></label>
+<div class="group"><div class="sub">Aim</div><div><button id="left" title="Aim left">‹</button><button id="line" title="Reset aim"></button><button id="right" title="Aim right">›</button></div></div>
 <button id="launch">Shot data</button><button class="hot" id="hit" disabled aria-label="Hit shot">Hit shot <span>↗</span></button></div>
-<footer><span>SWING<span>SCOPE</span> &nbsp; / &nbsp; COURSE PREVIEW</span><span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · USGS 3DEP</span></footer>
+<footer><span><span>DIMPLE</span> &nbsp; / &nbsp; COURSE PREVIEW</span><span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · USGS 3DEP</span></footer>
 <dialog id="modal"><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="panel"></div></dialog>
 <script id="dem" type="text/plain">__HEIGHT__</script><script id="layout" type="text/plain">__LAYOUT__</script>
 <!-- __LICENSE__ -->

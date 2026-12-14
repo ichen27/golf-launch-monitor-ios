@@ -4,6 +4,7 @@ import { pins, shots } from "./model.js";
 import { landscape } from "./terrain.js";
 import { stripes } from "./field.js";
 import { paint } from "./paint.js";
+import { fonts } from "../fonts.js";
 const { ground, map, trees } = paint();
 const terrain = landscape();
 const data = JSON.stringify(
@@ -28,7 +29,7 @@ const result = await build({
   legalComments: "inline",
 });
 const html = read("range/index.html", "utf8")
-  .replace("/*CSS*/", () => read("interface.css", "utf8") + read("range/style.css", "utf8") + read("replay.css", "utf8") + read("range/lab.css", "utf8"))
+  .replace("/*CSS*/", () => fonts + read("interface.css", "utf8") + read("range/style.css", "utf8") + read("replay.css", "utf8") + read("range/lab.css", "utf8"))
   .replace("/*GAME*/", () =>
     result.outputFiles[0].text.replaceAll("</script", "<\\/script"),
   )
