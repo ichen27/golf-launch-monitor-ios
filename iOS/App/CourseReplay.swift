@@ -96,7 +96,7 @@ struct CourseReplay: View {
           }
         }
       }
-    }.background(backdrop).foregroundStyle(.white)
+    }.background(backdrop).foregroundStyle(linen)
       .statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }
@@ -202,7 +202,7 @@ struct ShotLab: View {
           }
         }
       }
-    }.background(backdrop).foregroundStyle(.white).tint(accent)
+    }.background(backdrop).foregroundStyle(linen).tint(accent)
       .statusBarHidden().persistentSystemOverlays(.hidden)
   }
 }

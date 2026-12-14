@@ -16,14 +16,14 @@
 .labChoices, #labActions { display: flex; gap: 8px; }
 .labChoices select, #labActions button {
   flex: 1;
-  border-radius: 11px;
+  border-radius: 999px;
   min-width: 0;
-  padding: 0 9px;
-  background: var(--raised);
+  padding: 0 14px;
+  background: var(--control);
   height: clamp(36px, 11dvh, 50px);
 }
 .labChoices select:last-child { flex: 1.4; }
-#labActions #labPlay { flex: 2; background: var(--lime); color: var(--night); }
+#labActions #labPlay { flex: 2; background: var(--accent); color: var(--on-orange); }
 #labSliders {
   display: flex;
   flex: 1;
@@ -31,34 +31,33 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
-#labSliders label { flex: 1; min-height: 43px; font-weight: 500; padding-top: 4px; }
+#labSliders label { flex: 1; min-height: 43px; font-weight: 500; padding-top: 4px; color: var(--secondary); }
 #labSliders input { display:block; height:calc(100% - 16px); min-height: 23px; }
-#labSliders output { float: right; font-weight: 700; color: var(--lime); }
+#labSliders output { float: right; font-weight: 600; color: var(--linen); }
 .labGlass, #labError {
   position: absolute;
-  padding: 10px 13px;
-  border-radius: 14px;
+  padding: 10px 16px;
+  border-radius: 22px;
   border: 1px solid var(--edge);
   background: var(--surface);
   box-shadow: var(--shadow);
   font-size: clamp(12px, 3.6dvh, 17px);
 }
-.labGlass small { text-transform: uppercase; letter-spacing: .7px; font-size: max(9px, .72em); }
+.labGlass small { font-size: max(10.5px, .74em); }
 #labTotals { top: 10px; left: 10px; right: 10px; display:flex; justify-content: space-between; }
 #labTotals span { display: grid; gap: 3px; }
-#labTotals b { font-size: 1.18em; letter-spacing: -.45px; }
-#labTotals span:first-child b, #labNumbers span:first-child b { color: var(--lime); }
+#labTotals b { font: 400 1.4em/1.1 var(--serif); letter-spacing: -.02em; }
 #labStrike, #labNumbers { bottom: 10px; }
 #labStrike { left: 10px; width: clamp(126px, 31%, 206px); text-align:center; padding: 6px 10px 9px; }
 #labStrike div, #labNumbers span { display:flex; align-items:center; justify-content:space-between; }
-#labStrike button { padding: 6px 0 6px 8px; color: var(--lime); }
+#labStrike button { padding: 6px 0 6px 8px; color: var(--accent); }
 #labFace { width:100%; cursor:crosshair; }
 #labFace, #labFace * { touch-action:none; }
 .labEnds { color:var(--secondary); font-size:.85em; }
 #labPoint { font-size:.9em; display:block; margin-top:2px; white-space:nowrap; }
 #labNumbers { right: 10px; display: grid; gap: 6px; min-width: clamp(148px, 34%, 235px); }
 #labNumbers span { gap:8px; }
-#labError { left:10px; top:10px; color:#ffdd92; }
+#labError { left:10px; top:10px; color:var(--caution); }
 @media (max-height: 330px), (max-width: 740px) {
   #labPanel { padding: 6px 9px; gap: 4px; }
   #labSliders label { min-height: 40px; padding-top: 1px; }
@@ -71,12 +70,12 @@
   .labGlass { font-size: 12px; }
 }
 #labPanel { border-left: 1px solid var(--edge); }
-#labSliders label + label { border-top: 1px solid #ffffff14; }
+#labSliders label + label { border-top: 1px solid var(--hairline); }
 #labSliders output { font-variant-numeric: tabular-nums; }
 #labTotals span { flex: 1; }
 #labTotals b { white-space: nowrap; }
-#labNumbers b { font-weight: 620; }
-#labNumbers span + span { border-top: 1px solid #ffffff14; padding-top: 4px; }
+#labNumbers b { font-weight: 600; }
+#labNumbers span + span { border-top: 1px solid var(--hairline); padding-top: 4px; }
 #labStrike button { font-size: .93em; }
 @media (max-height: 350px) {
   #labNumbers span + span { padding-top: 1px; }

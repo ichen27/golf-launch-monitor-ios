@@ -241,11 +241,11 @@ function ready(save = true) {
   $("controls").hidden = false;
   $("num").textContent = String(number).padStart(2, "0");
   $("par").textContent =
-    "PAR " +
+    "Par " +
     pars[number - 1] +
-    "   ·   " +
+    "  ·  " +
     blue[number - 1] +
-    " YD   ·   " +
+    " yd  ·  " +
     signed(roundScore());
   suggest();
   update();
@@ -254,11 +254,10 @@ function ready(save = true) {
 function update() {
   let current = result && !playing ? result.end : pos;
   let remaining = dist(current, target);
-  $("shot").textContent = (
+  $("shot").textContent =
     result && !playing
-      ? result.lie
-      : "Shot " + (strokes + 1) + " · " + (strokes ? c.surface(pos) : "Tee")
-  ).toUpperCase();
+      ? result.lie[0].toUpperCase() + result.lie.slice(1)
+      : "Shot " + (strokes + 1) + " · " + (strokes ? c.surface(pos) : "tee");
   $("distance").innerHTML =
     remaining < 10
       ? Math.round(remaining / foot) + " <small>ft</small>"
@@ -267,7 +266,7 @@ function update() {
   $("delta").textContent =
     (drop < 0 ? "↓ " : drop > 0 ? "↑ " : "") +
     Math.abs(drop) +
-    " FT  ·  TO PIN";
+    " ft  ·  to pin";
   let offset = (aim - defaultAim) / rad;
   $("line").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + "°";
   $("powerText").textContent = $("power").value + "%";
@@ -376,8 +375,8 @@ function paintMap() {
     if (!playing) plotFlight(g, result, playback(result, result.time), point, 11);
   }
   $("maptext").textContent = result
-    ? "HOLE " + number
-    : yd(aimDist) + " YD · TAP TO AIM";
+    ? "Hole " + number
+    : yd(aimDist) + " yd · tap to aim";
 }
 function setAim(h) {
   if (playing || result) return;
@@ -463,12 +462,12 @@ function finish() {
         " · " +
         (count + putts) +
         " strokes";
-  $("land").textContent = note.toUpperCase();
+  $("land").textContent = note[0].toUpperCase() + note.slice(1);
   $("metrics").innerHTML = [
-    ["CARRY", yd(result.carry), "yd"],
-    ["TOTAL", yd(result.total), "yd"],
-    ["APEX", Math.round(result.peak / foot), "ft"],
-    ["SPEED", Math.round(shotData.speed), "mph"],
+    ["Carry", yd(result.carry), "yd"],
+    ["Total", yd(result.total), "yd"],
+    ["Apex", Math.round(result.peak / foot), "ft"],
+    ["Speed", Math.round(shotData.speed), "mph"],
   ]
     .map(
       ([name, value, u]) =>
@@ -567,7 +566,7 @@ function addImport() {
   const form = $("custom");
   const box = document.createElement("div");
   box.innerHTML =
-    '<p><label>LOAD LOCAL CSV<input id="csv" type="file" accept=".csv,text/csv"></label></p><p id="info"></p><select id="record" aria-label="Select launch reading" hidden></select>';
+    '<p><label>Load local CSV<input id="csv" type="file" accept=".csv,text/csv"></label></p><p id="info"></p><select id="record" aria-label="Select launch reading" hidden></select>';
   form.prepend(box);
   function options() {
     $("record").replaceChildren(new Option("Choose reading…", ""));
@@ -638,7 +637,7 @@ function edit(weather = false) {
     "<p>" +
       (weather
         ? "0° is a tailwind. +90° blows right. Wind stays fixed on the course."
-        : "Enter one shot or load a SwingScope CSV locally. Positive direction and spin axis move right. Speed is used as entered, without a lie penalty.") +
+        : "Enter one shot or load a Dimple CSV locally. Positive direction and spin axis move right. Speed is used as entered, without a lie penalty.") +
       '</p><form id="custom"><div class="fields">' +
       fields
         .map(
@@ -684,7 +683,7 @@ $("help").onclick = () => {
     <p>Tap the map or course to aim. The arrows adjust aim by half a degree. Tap the hole number for the scorecard or to switch holes.</p>
     <p>The tracer follows the simulated ball. The camera turns toward the ball, then follows it through flight and roll. Accept the shot to continue or take a mulligan.</p>
     <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p>
-    <p>Independent SwingScope preview. Terrain and routes are approximate. Trees and scenery are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
+    <p>Independent Dimple preview. Terrain and routes are approximate. Trees and scenery are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
     <p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>`,
   );
 };
@@ -754,15 +753,15 @@ addEventListener("keydown", (e) => {
   if (e.target.type !== "range" && e.code === "ArrowRight") $("right").click();
 });
 function label(text, x, y) {
-  o.font = "600 13px -apple-system, sans-serif";
-  let w = o.measureText(text).width + 24;
-  o.fillStyle = "#0a1720ed";
+  o.font = '400 17px "Fraunces Soft", ui-serif, Georgia, serif';
+  let w = o.measureText(text).width + 28;
+  o.fillStyle = "#18120edb";
   o.beginPath();
-  o.roundRect(x - w / 2, y - 14, w, 28, 8);
+  o.roundRect(x - w / 2, y - 15, w, 30, 15);
   o.fill();
   o.textAlign = "center";
-  o.fillStyle = "white";
-  o.fillText(text, x, y + 4);
+  o.fillStyle = "#f4ecdd";
+  o.fillText(text, x, y + 5.5);
 }
 let lastRender = 0;
 function draw(clock, savedTime) {

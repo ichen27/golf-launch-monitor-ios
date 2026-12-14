@@ -1,29 +1,40 @@
 /* Shared by the two offline players, Shot Lab and saved replays. */
 :root {
-  --night: #070f16;
-  --raised: #16232b;
-  --surface: rgba(10, 23, 32, .91);
-  --edge: rgba(255,255,255,.17);
-  --shadow: 0 4px 16px rgba(3,12,20,.18);
-  --secondary: #b9cbd5;
-  --mint: #64f5c5;
+  --night: #0f0c0a;
+  --raised: #1c1611;
+  --control: #2b2119;
+  --surface: rgba(24, 18, 14, .62);
+  --edge: rgba(244, 236, 221, .2);
+  --hairline: rgba(244, 236, 221, .13);
+  --wash: rgba(244, 236, 221, .1);
+  --shadow: 0 6px 22px rgba(8, 5, 3, .26);
+  --linen: #f4ecdd;
+  --secondary: #c4bbae;
+  --orange: #ff8a1f;
+  --glow: #ffb870;
+  --on-orange: #1a1208;
+  --caution: #f5cf55;
+  --serif: "Fraunces Soft", ui-serif, "New York", Georgia, serif;
+  --frost: blur(18px) saturate(1.4);
+  /* Text set straight on the scene keeps a soft dark halo in daylight. */
+  --halo: 0 2px 22px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .35);
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
 }
 button:focus-visible, select:focus-visible, input:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--linen);
   outline-offset: 2px;
 }
 button, select { -webkit-tap-highlight-color: transparent; }
-#controls, #hud, #stats, #result, .labGlass, #flightDistance {
+#controls, #stats, #result, .labGlass, #flightDistance, #replayBar, #pin, #capture, #rule {
   font-variant-numeric: tabular-nums;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
 }
 #controls select, .labChoices select { color-scheme: dark; }
-#controls select option { background: white; color: var(--night); }
-#controls #hit, #labActions #labPlay, #next { font-weight: 720; letter-spacing: -.25px; }
-#controls #left, #controls #right { color: var(--mint); }
+#controls select option { background: white; color: var(--on-orange); }
+#controls #hit, #labActions #labPlay, #next { font-weight: 700; }
+#controls #left, #controls #right { color: var(--orange); }
 @media (prefers-reduced-transparency: reduce) {
-  :root { --surface: #101d26; }
+  :root { --surface: #1c1611; }
 }

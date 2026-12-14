@@ -27,7 +27,7 @@ final class GolfSurface: UIView, WKScriptMessageHandler {
     self.page = page
     self.file = file
     super.init(frame: .zero)
-    backgroundColor = UIColor(red: 0.04, green: 0.13, blue: 0.13, alpha: 1)
+    backgroundColor = UIColor(ink)
     if let page {
       page.backgroundColor = .clear
       page.scrollView.backgroundColor = .clear
@@ -146,7 +146,7 @@ struct PlayerUnavailable: View {
     ContentUnavailableView(
       "Unity player unavailable", systemImage: "mountain.2",
       description: Text(
-        "Reopen SwingScope. If this continues, install a build with the matching Unity player.")
+        "Reopen \(Brand.name). If this continues, install a build with the matching Unity player.")
     ).accessibilityIdentifier("playerUnavailable")
   }
 }
@@ -160,7 +160,6 @@ struct TourPractice: View {
     }
     .overlay(alignment: .top) {
       Button("Done") { dismiss() }.buttonStyle(ToolButton())
-        .background(ink.opacity(0.9), in: RoundedRectangle(cornerRadius: 13))
         .padding(8).accessibilityIdentifier("closeTour")
     }.statusBarHidden().persistentSystemOverlays(.hidden)
   }

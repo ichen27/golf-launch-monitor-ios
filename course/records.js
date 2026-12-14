@@ -38,7 +38,7 @@ export function readShots(text) {
     columns.every((k) => header.includes(p + k)),
   );
   if (prefix === undefined)
-    throw Error("No complete launch columns. See the SwingScope CSV format.");
+    throw Error("No complete launch columns. See the Dimple CSV format.");
   let shots = [];
   for (const [index, row] of csv.entries()) {
     if (row.length !== header.length) continue;

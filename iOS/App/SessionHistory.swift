@@ -78,7 +78,7 @@ struct SessionDetail: View {
           HStack(spacing: 12) {
             ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
-              Text(round.title).font(.title3.bold())
+              Text(round.title).font(.serif(24))
               Text(round.started.formatted(date: .abbreviated, time: .standard)).font(.caption)
                 .foregroundStyle(quiet)
               if round.mode == .course { Text(round.detail).font(.caption) }
@@ -112,7 +112,7 @@ struct SessionDetail: View {
                   edit = winner
                 } label: {
                   HStack {
-                    Image(systemName: "trophy.fill").foregroundStyle(.yellow)
+                    Image(systemName: "trophy.fill").foregroundStyle(accent)
                     Text(best.pinName ?? "Pin").bold()
                     Text("Shot #\(winner.sequence ?? best.stroke)")
                       .foregroundStyle(quiet)
@@ -233,7 +233,7 @@ private struct ModeIcon: View {
   var body: some View {
     Image(systemName: mode.icon).font(.title3.weight(.medium))
       .foregroundStyle(accent).frame(width: 44, height: 44)
-      .surface(radius: 13, fill: accent.opacity(0.09)).accessibilityHidden(true)
+      .surface(radius: 22, fill: accent.opacity(0.12)).accessibilityHidden(true)
   }
 }
 
@@ -250,7 +250,7 @@ private struct CarryHistory: View {
         selection = nil
       } label: {
         HStack {
-          Text("Carry by shot").font(.subheadline.bold()).foregroundStyle(.white)
+          Text("Carry by shot").font(.subheadline.bold()).foregroundStyle(linen)
           Spacer()
           if expanded {
             if let selection, let number = Int(selection), (1...shots.count).contains(number) {
@@ -330,7 +330,7 @@ struct GameMetrics: View {
           .foregroundStyle(green ? accent : quiet)
       }
       if let power = stroke.power { Text(String(format: "Power · %.0f%%", power)) }
-      if stroke.mulligan == true { Text("Mulligan · excluded from score").foregroundStyle(.orange) }
+      if stroke.mulligan == true { Text("Mulligan · excluded from score").foregroundStyle(caution) }
       HStack {
         cell("Carry", stroke.carry / 0.9144, "yd")
         cell("Total", stroke.total / 0.9144, "yd")

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:,"><title>Cypress Cove · SwingScope</title>
+<link rel="icon" href="data:,"><title>Cypress Cove · Dimple</title>
 <style>/*CSS*/</style></head>
 <body>
 <script>if (window.swingScopeAuto) document.body.classList.add("automatic");</script>
@@ -9,16 +9,16 @@
 <section id="view">
 <canvas id="world"></canvas>
 <header>
-<div id="mark"><svg width="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22V3L26 8 12 13" fill="currentColor"/><path d="M8 17Q-5 21 10 25T30 21Q30 18 18 17M4 27Q13 32 27 27"/></svg></div>
-<div><small>SWINGSCOPE &nbsp; / &nbsp; PRACTICE</small><select id="mode" aria-label="Practice mode"><option value="range">Driving range</option><option value="pins">Closest to pin</option></select></div>
+<div id="mark"><svg width="32" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ff8a1f"/><g fill="#0f0c0a" fill-opacity=".82"><circle cx="32" cy="32" r="4.6"/><circle cx="45" cy="32" r="4.6"/><circle cx="38.5" cy="43.3" r="4.6"/><circle cx="25.5" cy="43.3" r="4.6"/><circle cx="19" cy="32" r="4.6"/><circle cx="25.5" cy="20.7" r="4.6"/><circle cx="38.5" cy="20.7" r="4.6"/></g></svg></div>
+<div><small>Dimple &nbsp;/&nbsp; Practice</small><select id="mode" aria-label="Practice mode"><option value="range">Driving range</option><option value="pins">Closest to pin</option></select></div>
 </header>
-<div id="stats"><span><small>SHOTS</small><b id="count">0</b></span><span><small id="metric">AVG CARRY</small><b id="score">—</b></span><button id="reset" aria-label="Clear shots" disabled>↺</button></div>
+<div id="stats"><span><small>Shots</small><b id="count">0</b></span><span><small id="metric">Avg carry</small><b id="score">—</b></span><button id="reset" aria-label="Clear shots" disabled>↺</button></div>
 <div id="pin"><b id="yd"></b> yd</div>
 <div id="result" role="status" hidden></div>
 <div id="controls">
-<label><small>CLUB</small><select id="club" aria-label="Club"></select></label>
-<label id="powerBox"><small>POWER &nbsp;<b id="level"></b></small><input type="range" id="power" aria-label="Power" min="70" max="110" step="5"></label>
-<div id="aimBox"><small>AIM</small><div><button id="left" aria-label="Aim left">‹</button><b id="aim"></b><button id="right" aria-label="Aim right">›</button></div></div>
+<label><small>Club</small><select id="club" aria-label="Club"></select></label>
+<label id="powerBox"><small>Power &nbsp;<b id="level"></b></small><input type="range" id="power" aria-label="Power" min="70" max="110" step="5"></label>
+<div id="aimBox"><small>Aim</small><div><button id="left" aria-label="Aim left">‹</button><b id="aim"></b><button id="right" aria-label="Aim right">›</button></div></div>
 <button id="hit">Hit shot</button>
 </div>
 </section>

@@ -8,12 +8,12 @@
 #replayBar {
   position:fixed; bottom:8px; left:50%; transform:translateX(-50%);
   display:flex; align-items:center; gap:6px; width:min(65%,540px);
-  background:var(--surface); color:white; border:1px solid var(--edge); border-radius:16px;
-  box-shadow:var(--shadow); padding:4px 10px; font:600 14px -apple-system,sans-serif; font-variant-numeric:tabular-nums;
+  background:var(--surface); color:var(--linen); border:1px solid var(--edge); border-radius:999px;
+  box-shadow:var(--shadow); padding:4px 14px; font:600 14px -apple-system,sans-serif; font-variant-numeric:tabular-nums;
 }
-#replayBar button { color:var(--mint); background:none; border:0; padding:0 5px; min-width:54px; height:40px; font:inherit; }
+#replayBar button { color:var(--orange); background:none; border:0; padding:0 5px; min-width:54px; height:40px; font:inherit; }
 #replayBar button:first-child { font-size:24px; min-width:38px; }
-#replayBar input { min-width:30px; flex:1; height:36px; accent-color:var(--mint); margin:0; }
+#replayBar input { min-width:30px; flex:1; height:36px; accent-color:var(--orange); margin:0; }
 #replayBar output { min-width:52px; text-align:center; }
 @media (max-width:620px) { #replayBar { width:85%; } }
 
@@ -24,8 +24,8 @@
   gap:10px;
   overflow-x:auto;
   scrollbar-width:none;
-  font-weight:650;
-  color:white;
+  font-weight:600;
+  color:var(--linen);
   font-variant-numeric:tabular-nums;
 }
 #clubKey span { display:flex; align-items:center; gap:4px; white-space:nowrap; }
@@ -35,5 +35,5 @@
   height:.8em;
   background:var(--club);
   border-radius:50%;
-  box-shadow:0 0 0 1px #071b23;
+  box-shadow:0 0 0 1px var(--night);
 }

@@ -1,8 +1,6 @@
 import AVFoundation
 import SwiftUI
 
-let clubColor = Color(red: 1, green: 0.76, blue: 0.32)
-
 /// View-only analysis. A good track remains useful even without a delivery model.
 struct ClubReplay {
   let samples: [ClubTrack.Sample]
@@ -243,7 +241,7 @@ struct ClubZoom: View {
           }
         }
       }
-    }.padding(.horizontal).padding(.vertical, 6).foregroundStyle(.white).tint(clubColor).background(
+    }.padding(.horizontal).padding(.vertical, 6).foregroundStyle(linen).tint(clubColor).background(
       backdrop)
   }
 }

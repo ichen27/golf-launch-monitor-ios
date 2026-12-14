@@ -461,7 +461,13 @@ function finishSwing(event) {
         ];
     $("result").replaceChildren(...rows.map((text, index) => {
       const row = document.createElement(index === 0 ? "b" : "span");
-      row.textContent = text;
+      // The leading number is set large, with its unit as a caption beside it.
+      const [, value, unit] = (index === 0 && text.match(/^([\d.]+) (.+)$/)) || [];
+      if (unit) {
+        const caption = document.createElement("small");
+        caption.textContent = " " + unit;
+        row.append(value, caption);
+      } else row.textContent = text;
       return row;
     }));
     $("result").hidden = false;
@@ -497,7 +503,7 @@ function switchMode() {
     targets.visible = !range;
   }
   history = stored.filter(p => (p.target === 0) === range);
-  $("metric").textContent = range ? "AVG CARRY" : closest ? "BEST" : "ON GREEN";
+  $("metric").textContent = range ? "Avg carry" : closest ? "Best" : "On green";
   $("legend").innerHTML = range
     ? "25 yd lines <i></i> Center"
     : "Tap a target <i></i> Yards";
@@ -539,7 +545,7 @@ if (bridge.active) {
   title.textContent = closest ? "Closest to the Pin" : "Driving range";
   $("mode").after(title);
   if (closest) {
-    $("count").previousElementSibling.textContent = "AT PIN";
+    $("count").previousElementSibling.textContent = "At pin";
     const rule = document.createElement("small");
     rule.textContent = "First landing on green counts";
     $("capture").after(rule);
