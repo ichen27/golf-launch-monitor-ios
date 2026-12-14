@@ -23,7 +23,8 @@ struct ClubReplay {
         return Self(samples: samples, reading: nil, failure: "Club speed model unavailable.")
       }
       let reading = try await ClubLab.estimate(
-        window.delivery, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin)
+        window.delivery, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin,
+        track: shot.analysis?.track ?? [])
       return Self(samples: samples, reading: reading, failure: nil)
     } catch {
       return Self(samples: samples, reading: nil, failure: error.localizedDescription)
@@ -60,8 +61,27 @@ struct ClubReview: View {
           ).font(.footnote)
           if let projection = reading.projection {
             LabeledContent(
-              "Experimental regulation carry",
+              "Club + original launch · carry",
               value: String(format: "%.1f yd", projection.carryYards))
+          }
+          if let refit = reading.refit {
+            LabeledContent(
+              "Refitted foam speed", value: String(format: "%.1f mph", refit.launch.mph))
+            LabeledContent(
+              "Club + refitted launch · carry",
+              value: refit.projection.map { String(format: "%.1f yd", $0.carryYards) }
+                ?? "Unavailable")
+            Text(
+              refit.optical
+                ? "Uses optical spin and assumes still air. Both carries estimate a regulation ball."
+                : "Assumes 4,000 rpm backspin and still air. Both carries estimate a regulation ball."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+          } else if shot.calibration.foam != nil {
+            Text(
+              "No reliable refit. Spin assumptions, launch timing or club uncertainty can change the estimate too much."
+            )
+            .font(.caption).foregroundStyle(.secondary)
           }
         } else if let failure = result.failure {
           Text(failure).foregroundStyle(.secondary)
@@ -205,7 +225,8 @@ struct ClubZoom: View {
               Toggle("Edge line", isOn: $showEdge).disabled(sample.edge == nil)
               Text(
                 sample.edge.map {
-                  $0.tilt.rounded() == 0 ? "Image tilt 0°" : String(format: "Image tilt %+.0f°", $0.tilt)
+                  $0.tilt.rounded() == 0
+                    ? "Image tilt 0°" : String(format: "Image tilt %+.0f°", $0.tilt)
                 }
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)

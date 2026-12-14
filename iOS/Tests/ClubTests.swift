@@ -1,6 +1,7 @@
 import CoreML
 import SwiftUI
 import XCTest
+import simd
 
 @testable import SwingScope
 
@@ -207,5 +208,74 @@ final class ClubTests: XCTestCase {
     } catch let error as Issue {
       XCTAssertEqual(error.message, "Too few consecutive frames before impact.")
     }
+  }
+}
+
+extension ClubTests {
+  func testFoamMidpointMatchesPythonAndRefitsTiltedFlight() throws {
+    var setup = try Assets.replay("Foam/")
+    setup.foam = PracticeBall(grams: 7)
+    let pose = try setup.solve()
+    let shot = FoamBurst(ball: try XCTUnwrap(setup.foam), rpm: 4500, tilt: 15)
+    let pitch = 23 * Double.pi / 180
+    let yaw = 5 * Double.pi / 180
+    let velocity = V3(cos(yaw) * cos(pitch), sin(yaw) * cos(pitch), sin(pitch)) * (90 * 0.44704)
+    let times = (1...24).map { Double($0) / 240 }
+    let path = shot.positions(velocity, times: times)
+    // flight.simulate([90,23,5,4500,15], FoamAir(7,42.6), 1/960, trace)
+    let expected = V3(3.3331479891, 0.3195349994, 1.4877803654)
+    XCTAssertLessThan(simd_length(path[23] - expected), 1e-8)
+    let track = zip(times, path).map { t, offset in
+      let p = pose.center + pose.forward * offset.x + pose.right * offset.y + pose.up * offset.z
+      return Detection(
+        pixel: setup.project(p), diameter: 2 * setup.ballRadius * setup.focal / p.z,
+        time: t + 0.1, probability: 1)
+    }
+    let launch = try XCTUnwrap(Estimator.fitFoam(track, setup, rpm: 4500, tilt: 15))
+    XCTAssertEqual(launch.mph, 90, accuracy: 0.05)
+    XCTAssertEqual(launch.direction, 5, accuracy: 0.05)
+    XCTAssertEqual(launch.elevation, 23, accuracy: 0.05)
+    XCTAssertEqual(launch.impactSeconds, 0.1, accuracy: 0.0001)
+    let spin = SpinReading(source: .optical, rpm: 4500, axisDegrees: 15, reason: "fixture")
+    let delivery = [80.0, 2, -3, 4, 2, 2]
+    let refit = try XCTUnwrap(
+      ClubLab.refit(
+        track, setup: setup, original: launch, spin: spin,
+        delivery: delivery, model: nil))
+    XCTAssertTrue(refit.optical)
+    XCTAssertNil(refit.projection)
+    let short = Array(track.prefix(12))
+    let assumed = try XCTUnwrap(
+      ClubLab.refit(
+        short, setup: setup, original: launch,
+        spin: nil, delivery: delivery, model: nil))
+    XCTAssertFalse(assumed.optical)
+    var light = setup
+    light.foam?.grams = 3
+    let view = try light.solve()
+    let low = FoamBurst(ball: try XCTUnwrap(light.foam), rpm: 200, tilt: 0)
+    let thin = low.positions(V3(50, 0, 7), times: times)
+    let ambiguous = zip(times, thin).map { t, offset in
+      let p = view.center + view.forward * offset.x + view.right * offset.y + view.up * offset.z
+      return Detection(
+        pixel: light.project(p), diameter: 2 * light.ballRadius * light.focal / p.z,
+        time: t + 0.1, probability: 1)
+    }
+    XCTAssertNotNil(Estimator.fitFoam(ambiguous, light, rpm: 200, tilt: 0))
+    XCTAssertNil(Estimator.stableFoamFit(ambiguous, light))
+    XCTAssertNil(
+      ClubLab.refit(
+        track, setup: setup, original: launch, spin: nil,
+        delivery: [80, 2, -3, 9, 2, 2], model: nil))
+    let other = Launch(
+      mph: 90, elevation: 23, direction: 5, impactSeconds: 0.15, medianPixelError: 0)
+    XCTAssertNil(
+      ClubLab.refit(
+        track, setup: setup, original: other, spin: spin,
+        delivery: delivery, model: nil))
+    XCTAssertNil(Estimator.fitFoam(track, setup, rpm: .nan, tilt: 15))
+    XCTAssertNil(Estimator.fitFoam(track, setup, rpm: 4000, tilt: .infinity))
+    setup.foam = nil
+    XCTAssertNil(Estimator.fitFoam(track, setup, rpm: 4000, tilt: 0))
   }
 }

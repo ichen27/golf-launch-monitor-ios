@@ -7,6 +7,45 @@ enum ClubLab {
     let speed, path, attack, speedError: Double
     let count: Int
     let projection: RegulationProjection?
+    let refit: FoamRefit?
+  }
+
+  struct FoamRefit {
+    let launch: Launch
+    let optical: Bool
+    let projection: RegulationProjection?
+  }
+
+  // A timing shift larger than one frame invalidates the club window.
+  // Keep the original analysis intact if this experiment cannot be run.
+  static func refit(
+    _ points: [Detection], setup: Calibration, original: Launch,
+    spin: SpinReading?, delivery: [Double], model: Fusion?
+  ) -> FoamRefit? {
+    guard let ball = setup.foam, delivery.count == 6, delivery.allSatisfy({ $0.isFinite }),
+      delivery[0] > 0, delivery[3] > 0, delivery[3] <= 8
+    else { return nil }
+    let optical = spin?.source == .optical
+    let fit: Launch?
+    if optical {
+      guard let rpm = spin?.rpm, let axis = spin?.axisDegrees,
+        (600...10000).contains(rpm), abs(axis) <= 45
+      else { return nil }
+      fit = Estimator.fitFoam(points, setup, rpm: rpm, tilt: axis)
+    } else {
+      fit = Estimator.stableFoamFit(points, setup)
+    }
+    guard let candidate = fit,
+      abs(candidate.impactSeconds - original.impactSeconds) <= 1.0 / 240
+    else { return nil }
+    // Reject implausible pairings even at the upper end of club speed
+    // uncertainty. Do not force agreement by rescaling the observed speed.
+    let ceiling = 2 * (delivery[0] + 2 * delivery[3])
+    let combined =
+      candidate.mph <= ceiling
+      ? model?.project(ball, launch: candidate, spin: optical ? spin : nil, delivery: delivery)
+      : nil
+    return FoamRefit(launch: candidate, optical: optical, projection: combined)
   }
 
   static func resource(_ name: String) -> URL {
@@ -55,7 +94,8 @@ enum ClubLab {
   }
 
   static func estimate(
-    _ samples: [ClubTrack.Sample], setup: Calibration, launch: Launch, spin: SpinReading?
+    _ samples: [ClubTrack.Sample], setup: Calibration, launch: Launch, spin: SpinReading?,
+    track: [Detection]
   )
     async throws -> Reading
   {
@@ -83,7 +123,9 @@ enum ClubLab {
     }
     return Reading(
       speed: delivery[0], path: delivery[1], attack: delivery[2], speedError: delivery[3],
-      count: points.count, projection: projection)
+      count: points.count, projection: projection,
+      refit: refit(
+        track, setup: setup, original: launch, spin: spin, delivery: delivery, model: fusion))
   }
 }
 

@@ -12,11 +12,82 @@ struct Launch: Codable {
   let mph, elevation, direction, impactSeconds, medianPixelError: Double
 }
 
+// Replay-only midpoint integration in forward/right/up coordinates. The
+// camera cannot identify wind or texture, so use still air and the midpoint
+// surface prior in flight.FoamAir. Spin is an explicit input, never a label.
+struct FoamBurst {
+  let ball: PracticeBall
+  let rpm, tilt: Double
+
+  func positions(_ velocity: V3, times: [Double]) -> [V3] {
+    let radius = ball.diameterMM / 2000
+    let scale = 0.5 * 1.184 * Double.pi * radius * radius / (ball.grams / 1000)
+    let heading = atan2(velocity.y, velocity.x)
+    let right = V3(-sin(heading), cos(heading), 0)
+    let forward = velocity / max(1e-7, simd_length(velocity))
+    let angle = tilt * Double.pi / 180
+    let axis = simd_cross(forward, right) * sin(angle) - right * cos(angle)
+    let surface = rpm * Double.pi / 30 * radius
+    func acceleration(_ v: V3, _ t: Double) -> V3 {
+      let speed = max(1e-7, simd_length(v))
+      let ratio = min(0.6, surface * exp(-0.24 * t) / speed)
+      let re = speed * 2 * radius / 1.5e-5
+      let drag = 0.48 - 0.18 / (1 + pow(97500 / re, 4)) + 0.08 * ratio
+      let lift = 0.9 * ratio / (1 + 3 * ratio)
+      return (simd_cross(axis, v) * lift - v * drag) * (scale * speed) - V3(0, 0, 9.80665)
+    }
+    var p = V3.zero
+    var v = velocity
+    var time = 0.0
+    return times.map { target in
+      // Fixed substeps avoid a discontinuity in the solver's time derivative.
+      while time < target {
+        let h = min(1.0 / 960, target - time)
+        let mid = v + acceleration(v, time) * (0.5 * h)
+        p += mid * h
+        v += acceleration(mid, time + h * 0.5) * h
+        time += h
+      }
+      return p
+    }
+  }
+}
+
 enum Estimator {
   // Search impact time in frame units and velocity in SI. Fitting position
   // and apparent diameter together helps constrain depth from one view.
   static func fit(_ points: [Detection], _ setup: Calibration) -> Launch? {
-    if let fit = solve(points, setup) { return fit }
+    fit(points, setup, burst: nil)
+  }
+
+  // With no optical reading, probe three backspin scenarios. A spread
+  // wider than twice the launch benchmark tolerance makes the refit
+  // ambiguous. This is a sensitivity check, not a spin measurement.
+  static func stableFoamFit(_ points: [Detection], _ setup: Calibration) -> Launch? {
+    guard let mid = fitFoam(points, setup, rpm: 4000, tilt: 0),
+      let low = fitFoam(points, setup, rpm: 0, tilt: 0),
+      let high = fitFoam(points, setup, rpm: 8000, tilt: 0)
+    else { return nil }
+    let trials = [low, mid, high]
+    for (key, tolerance) in [(\Launch.mph, 6.0), (\Launch.elevation, 3), (\Launch.direction, 3)] {
+      let values = trials.map { $0[keyPath: key] }
+      guard let lo = values.min(), let hi = values.max(), hi - lo <= tolerance else { return nil }
+    }
+    return mid
+  }
+
+  static func fitFoam(_ points: [Detection], _ setup: Calibration, rpm: Double, tilt: Double)
+    -> Launch?
+  {
+    guard let ball = setup.foam, ball.isValid, (0...16000).contains(rpm), abs(tilt) <= 180,
+      let first = points.first, let last = points.last, last.time - first.time <= 0.25
+    else { return nil }
+    return fit(points, setup, burst: FoamBurst(ball: ball, rpm: rpm, tilt: tilt))
+  }
+
+  private static func fit(_ points: [Detection], _ setup: Calibration, burst: FoamBurst?) -> Launch?
+  {
+    if let fit = solve(points, setup, burst: burst) { return fit }
     // A rebound or obstruction can invalidate the later track. Retry once
     // with a fixed launch window, requiring a well-sampled initial segment.
     guard let start = points.first?.time, let end = points.last?.time, end - start > 0.08 else {
@@ -26,10 +97,12 @@ enum Estimator {
     guard initial.count >= 10, let last = initial.last, last.time - start >= 0.04 else {
       return nil
     }
-    return solve(initial, setup)
+    return solve(initial, setup, burst: burst)
   }
 
-  private static func solve(_ points: [Detection], _ setup: Calibration) -> Launch? {
+  private static func solve(_ points: [Detection], _ setup: Calibration, burst: FoamBurst?)
+    -> Launch?
+  {
     guard points.count >= 5, let pose = try? setup.solve(), pose.sensitivity <= 2,
       zip(points, points.dropFirst()).allSatisfy({ $0.time < $1.time && $1.time - $0.time < 0.03 })
     else { return nil }
@@ -38,11 +111,18 @@ enum Estimator {
       let velocity = pose.forward * q.x + pose.right * q.y + pose.up * q.z
       let speed = simd_length(velocity)
       var out = [Double]()
-      for p in points {
-        let dt = p.time - originTime + q.w / 240
-        let travel =
-          setup.foam?.travelTime(speed: speed, dt: dt) ?? (dt / (1 + 0.0025 * speed * dt))
-        let xyz = pose.center + velocity * travel - pose.up * (4.903325 * dt * dt)
+      let path = burst?.positions(
+        V3(q.x, q.y, q.z), times: points.map { $0.time - originTime + q.w / 240 })
+      for (index, p) in points.enumerated() {
+        let xyz: V3
+        if let offset = path?[index] {
+          xyz = pose.center + pose.forward * offset.x + pose.right * offset.y + pose.up * offset.z
+        } else {
+          let dt = p.time - originTime + q.w / 240
+          let travel =
+            setup.foam?.travelTime(speed: speed, dt: dt) ?? (dt / (1 + 0.0025 * speed * dt))
+          xyz = pose.center + velocity * travel - pose.up * (4.903325 * dt * dt)
+        }
         let uv = setup.project(xyz)
         out += [
           uv.x - p.pixel.x, uv.y - p.pixel.y,
