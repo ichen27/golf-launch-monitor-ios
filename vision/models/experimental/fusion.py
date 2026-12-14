@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from vision.curriculum import PAIRS, VERSION
 from vision.models.active import foam
 from vision.models.experimental.club_study import data, fit, predict
 from vision.models.experimental.delivery import CENTER, SCALE, DeliveryNet
@@ -16,7 +17,12 @@ OUTPUT = np.array([20, 8, 6, 3500, 20])
 
 
 def load_club(folder):
-    kind = json.loads((folder / "club.json").read_text())["selected"]
+    study = json.loads((folder / "club.json").read_text())
+    if study.get("curriculum") != VERSION:
+        raise ValueError(
+            "Retrain the delivery model on the current club coverage first"
+        )
+    kind = study["selected"]
     net = DeliveryNet(kind)
     net.load_state_dict(torch.load(folder / f"{kind}.pt", weights_only=True))
     return net.eval()
@@ -38,8 +44,8 @@ def sample(club, n, seed):
 
 def train(out):
     club = load_club(out)
-    inputs, y, anchor = sample(club, 49152, 73201)
-    test, ref, prior = sample(club, 8192, 73202)
+    inputs, y, anchor = sample(club, *PAIRS["fusion-train"][:2])
+    test, ref, prior = sample(club, *PAIRS["fusion-test"][:2])
     report = {}
     for mode in ("ball_only", "learned", "hybrid"):
         torch.manual_seed(940)
@@ -76,6 +82,7 @@ def train(out):
             ]
             payload = dict(
                 version=1,
+                curriculum=VERSION,
                 materials=foam.MATERIALS,
                 mean=mean.tolist(),
                 scale=scale.tolist(),

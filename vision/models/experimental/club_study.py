@@ -8,15 +8,16 @@ import numpy as np
 import torch
 from torch import nn
 
+from vision.curriculum import MIN_PAIRS, PAIRS, VERSION, require_count
 from vision.models.active import foam
 from vision.models.experimental.delivery import CENTER, SCALE, DeliveryNet, tracks
+from vision.paired_impact import generate, pairs
 
 
 def data(n, seed):
-    obs, reg, g, mm, m, labels = foam.pairs(
-        n, seed, extended=True, return_delivery=True
-    )
-    x = tracks(labels, seed + 100)
+    batch = generate(n, seed, extended=True, strict=n >= MIN_PAIRS)
+    obs, reg, g, mm, m, labels = pairs(batch, return_delivery=True)
+    x = tracks(labels, seed + 100, batch=batch)
     return (
         torch.from_numpy(x),
         torch.tensor((labels - CENTER) / SCALE, dtype=torch.float32),
@@ -25,6 +26,7 @@ def data(n, seed):
 
 
 def fit(net, x, y, epochs, delivery=False):
+    require_count(len(x))
     opt = torch.optim.AdamW(net.parameters(), lr=0.003)
     for epoch in range(epochs):
         if epoch == epochs * 3 // 4:
@@ -80,19 +82,24 @@ def constant_direction_score(d):
 
 
 def train_club(out):
-    train = data(32768, 72101)
-    dev = data(4096, 72102)
-    test = data(8192, 72103)
-    report = {}
+    train = data(*PAIRS["delivery-train"][:2])
     models = {}
     for kind in ("tcn", "transformer"):
         torch.manual_seed(71)
         net = fit(DeliveryNet(kind), *train[:2], 30, True)
         torch.save(net.state_dict(), out / f"{kind}.pt")
         models[kind] = net
+    score_club(out, models)
+
+
+def score_club(out, models):
+    dev = data(*PAIRS["delivery-dev"][:2])
+    report = {"curriculum": VERSION}
+    for kind, net in models.items():
         report[kind] = dict(dev=delivery_score(net, dev))
         print(kind, report[kind], flush=True)
-    winner = min(report, key=lambda k: report[k]["dev"]["mae"][0])
+    winner = min(models, key=lambda k: report[k]["dev"]["mae"][0])
+    test = data(*PAIRS["delivery-test"][:2])
     for kind, net in models.items():
         report[kind]["test"] = delivery_score(net, test)
     report["constant_direction"] = dict(
