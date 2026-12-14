@@ -51,7 +51,7 @@ def launch_values(v, w):
     )
 
 
-def pairs(n, seed, rebound_shift=0.0, *, extended=False):
+def pairs(n, seed, rebound_shift=0.0, *, extended=False, return_delivery=False):
     rng = np.random.default_rng(seed)
     club = rng.integers(0, 3, n)
 
@@ -108,7 +108,10 @@ def pairs(n, seed, rebound_shift=0.0, *, extended=False):
     )
     # Camera errors are perturbations, not measurements of real hardware.
     observation = foam + rng.normal(0, [1.5, 0.75, 0.65, 150, 3], (n, 5))
-    return observation, regulation, grams, mm, material
+    result = observation, regulation, grams, mm, material
+    if return_delivery:
+        return *result, np.column_stack([mph, path, attack])
+    return result
 
 
 def features(foam, grams, diameter, material, visible):
