@@ -12,7 +12,7 @@ struct ProjectionCard: View {
           Text(String(format: "%.0f yd", projection.carryYards)).font(
             .system(size: 30, weight: .bold)
           ).monospacedDigit().foregroundStyle(accent)
-          Text(offsetLabel(projection.sideYards)).font(.caption).foregroundStyle(.white)
+          Text(offsetLabel(projection.sideYards)).font(.caption).foregroundStyle(linen)
         }
         TraceView(projection: projection, progress: 1, overhead: false, compact: true).frame(
           height: 76)
@@ -131,7 +131,7 @@ struct FlightView: View {
             .font(.caption2).foregroundStyle(quiet)
           }
           VStack(alignment: .leading, spacing: 6) {
-            Text(String(format: "%.0f yd carry", projection.carryYards)).font(.title2.bold())
+            Text(String(format: "%.0f yd carry", projection.carryYards)).font(.serif(28))
               .foregroundStyle(accent)
             Text(offsetLabel(projection.sideYards)).foregroundStyle(quiet)
             Divider()
@@ -148,7 +148,7 @@ struct FlightView: View {
           Text("Experimental club simulation · Tracked launch angles and estimated club motion")
             .font(.footnote).foregroundStyle(quiet)
           Text("Assumes centered contact. Speed, spin and carry are simulated.")
-            .font(.footnote).foregroundStyle(.orange)
+            .font(.footnote).foregroundStyle(caution)
         } else if foam {
           Text(
             projection.usedOpticalSpin
@@ -157,7 +157,7 @@ struct FlightView: View {
           ).font(.footnote).foregroundStyle(quiet)
           Text(
             "Deprecated foam conversion. Trained on simulated swings only."
-          ).font(.footnote).foregroundStyle(.orange)
+          ).font(.footnote).foregroundStyle(caution)
         } else {
           Text(
             projection.usedOpticalSpin ? "Still air · optical spin" : "Still air · estimated spin"

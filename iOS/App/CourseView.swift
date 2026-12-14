@@ -25,10 +25,9 @@ struct ShotDelayMenu: View {
       HStack {
         Label("Shot delay", systemImage: "timer")
         Spacer()
-        Text(ShotDelay.label(delay)).monospacedDigit().foregroundStyle(accent)
-        Image(systemName: "chevron.up.chevron.down").font(.caption2)
-      }.font(.subheadline.weight(.medium)).padding(.horizontal, 12)
-        .frame(minHeight: 44).surface(radius: 12)
+        Text(ShotDelay.label(delay)).monospacedDigit().fontWeight(.semibold)
+        Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(quiet)
+      }.font(.subheadline.weight(.medium)).field()
     }.buttonStyle(.plain).accessibilityIdentifier("shotDelay")
       .accessibilityLabel("Shot display delay").accessibilityValue(ShotDelay.label(delay))
   }
@@ -291,7 +290,7 @@ struct CourseView: View {
       }
       if loading && !failed && !playerFailed {
         ProgressView("Preparing \(state.round?.title ?? "game")")
-          .tint(accent).foregroundStyle(.white)
+          .tint(accent).foregroundStyle(linen)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(backdrop).ignoresSafeArea()
       }
@@ -309,8 +308,8 @@ struct CourseView: View {
             state.inspectCamera.toggle()
           } label: {
             Image(systemName: state.inspectCamera ? "eye.slash" : "camera.viewfinder")
-              .font(.headline).frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
-          }.foregroundStyle(.white).accessibilityLabel(
+              .font(.headline).frame(width: 44, height: 44).frost()
+          }.foregroundStyle(linen).accessibilityLabel(
             state.inspectCamera ? "Show game" : "Show live detection"
           )
           .padding(.top, 8).padding(.trailing, 60)
@@ -320,7 +319,7 @@ struct CourseView: View {
         HStack(spacing: 8) {
           let ready = state.readyToSwing || state.demo && !state.busy && hint.isEmpty
           Image(systemName: ready ? "checkmark.circle.fill" : "scope")
-            .font(.headline).foregroundStyle(ready ? accent : Color.orange)
+            .font(.headline).foregroundStyle(ready ? accent : caution)
           if state.demo && samplePlayed && !state.busy {
             Button(hint.isEmpty ? "Next example" : hint + " · retry") { listen() }
               .accessibilityIdentifier("nextExample")
@@ -329,10 +328,10 @@ struct CourseView: View {
               state.locatingBall && !hint.isEmpty && state.candidate == nil
                 ? hint + " · Place ball" : (state.locatingBall ? state.placementHint : state.swingStatus))
           }
-        }.font(.subheadline.bold()).foregroundStyle(.white)
+        }.font(.subheadline.bold()).foregroundStyle(linen)
           .lineLimit(2).minimumScaleFactor(0.8)
-          .padding(.horizontal, 14).frame(minHeight: 44)
-          .surface(fill: ink.opacity(0.93))
+          .padding(.horizontal, 18).frame(minHeight: 44)
+          .frost()
           .padding(.horizontal, state.showDetection ? 150 : 176)
           .frame(
             maxWidth: .infinity, maxHeight: .infinity,
@@ -347,24 +346,30 @@ struct CourseView: View {
         Button {
           replay = last
         } label: {
-          Label("Replay last", systemImage: "play.circle.fill")
-            .font(.subheadline.bold()).foregroundStyle(accent)
-            .padding(.horizontal, 14).frame(height: 44).surface(fill: ink.opacity(0.93))
+          Label("Replay last", systemImage: "play.fill")
+            .font(.subheadline.weight(.semibold)).foregroundStyle(linen)
+            .padding(.horizontal, 18).frame(height: 44).frost()
         }.accessibilityIdentifier("replayLast")
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
           .padding(.trailing, 12).padding(.bottom, 10)
       }
       if countdown.remaining > 0 {
-        HStack(spacing: 18) {
-          Label("Shot saved", systemImage: "checkmark.circle.fill")
-            .foregroundStyle(accent)
-          Text("Playing in \(countdown.remaining) s").monospacedDigit()
+        HStack(spacing: 14) {
+          ZStack {
+            Circle().stroke(linen.opacity(0.18), lineWidth: 4)
+            Circle().trim(from: 0, to: min(1, Double(countdown.remaining) / Double(max(1, delay))))
+              .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+            Text("\(countdown.remaining)").font(.serif(22)).monospacedDigit()
+          }.frame(width: 48, height: 48).accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 1) {
+            Text("Shot saved").font(.headline)
+            Text("Playing in \(countdown.remaining) s").font(.subheadline).monospacedDigit()
+              .foregroundStyle(quiet)
+          }.padding(.trailing, 10)
           Button("Play now") { countdown.finish(play: true) }
-            .foregroundStyle(ink).padding(.horizontal, 18).frame(minHeight: 46)
-            .background(accent, in: Capsule()).accessibilityIdentifier("playNow")
-        }.font(.headline).padding(12).padding(.leading, 6).surface(
-          radius: 32, fill: ink.opacity(0.95)
-        )
+            .buttonStyle(GoButton()).fixedSize().accessibilityIdentifier("playNow")
+        }.padding(.leading, 12).padding(.trailing, 10).frame(height: 68).frost()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 16)
       } else {
@@ -373,8 +378,8 @@ struct CourseView: View {
         } label: {
           Group {
             if saving { ProgressView() } else { Image(systemName: "ellipsis").font(.headline) }
-          }.frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
-        }.disabled(saving || state.busy).foregroundStyle(.white).accessibilityLabel("Round menu")
+          }.frame(width: 44, height: 44).frost()
+        }.disabled(saving || state.busy).foregroundStyle(linen).accessibilityLabel("Round menu")
           .accessibilityIdentifier("roundMenu")
           .padding(.top, 8).padding(.trailing, 8)
       }
@@ -413,18 +418,19 @@ struct CourseView: View {
     .overlay {
       if editingDelay {
         ZStack {
-          Color.black.opacity(0.54).ignoresSafeArea().onTapGesture { editingDelay = false }
+          ink.opacity(0.5).ignoresSafeArea().onTapGesture { editingDelay = false }
           VStack(alignment: .leading, spacing: 12) {
             HStack {
-              Label("Shot delay", systemImage: "timer").font(.title3.bold())
+              Text("Shot delay").font(.serif(27))
               Spacer()
               Button {
                 editingDelay = false
               } label: {
-                Image(systemName: "xmark").frame(width: 44, height: 44)
-              }.accessibilityLabel("Close delay settings")
+                Image(systemName: "xmark").font(.footnote.bold()).frame(width: 36, height: 36)
+                  .background(linen.opacity(0.1), in: Circle()).frame(width: 44, height: 44)
+              }.foregroundStyle(linen).accessibilityLabel("Close delay settings")
             }
-            Text("Choose how long to wait after each shot is saved.")
+            Text("Time to walk back before the shot plays.")
               .font(.subheadline).foregroundStyle(quiet)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
               ForEach(ShotDelay.options, id: \.self) { seconds in
@@ -432,16 +438,18 @@ struct CourseView: View {
                   delay = seconds
                   editingDelay = false
                 } label: {
-                  Text(ShotDelay.label(seconds)).monospacedDigit().bold()
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .foregroundStyle(delay == seconds ? ink : .white)
-                    .surface(radius: 12, fill: delay == seconds ? accent : panel)
+                  Text(ShotDelay.label(seconds)).monospacedDigit().fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(delay == seconds ? ink : linen)
+                    .background(delay == seconds ? accent : linen.opacity(0.1), in: Capsule())
+                    .contentShape(Capsule())
                 }.buttonStyle(.plain)
                   .accessibilityLabel(seconds == 0 ? "Instant" : "\(seconds) seconds")
                   .accessibilityAddTraits(delay == seconds ? .isSelected : [])
               }
             }
-          }.padding(20).frame(maxWidth: 440).surface(radius: 22, fill: ink)
+          }.padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 20).frame(maxWidth: 440)
+            .frost(radius: 30, tint: ink.opacity(0.62))
         }
       }
     }
@@ -458,7 +466,7 @@ struct CourseView: View {
         })
     }
     .alert(
-      "SwingScope",
+      Brand.name,
       isPresented: Binding(
         get: { !recording && state.notice != nil }, set: { if !$0 { state.notice = nil } })
     ) {

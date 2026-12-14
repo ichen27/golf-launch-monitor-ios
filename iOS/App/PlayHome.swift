@@ -17,7 +17,7 @@ struct GameHost: View {
       } else {
         PlayHome(state: state)
       }
-    }.tint(accent).background(ink.ignoresSafeArea())
+    }.tint(accent).foregroundStyle(linen).background(ink.ignoresSafeArea())
   }
 }
 
@@ -32,8 +32,7 @@ struct PlayHome: View {
   var body: some View {
     VStack(spacing: 14) {
       HStack(spacing: 10) {
-        Image(systemName: "scope").font(.title.weight(.medium)).foregroundStyle(accent)
-        Text("SwingScope").font(.system(size: 25, weight: .bold)).tracking(-1)
+        Lockup().padding(.leading, 4)
         Spacer()
         #if !targetEnvironment(macCatalyst)
           if GolfRuntime.available() {
@@ -85,10 +84,11 @@ struct PlayHome: View {
         Button {
           if last.ended == nil && last.map != nil { state.open(last) } else { detail = last }
         } label: {
-          HStack {
-            Image(systemName: last.ended == nil ? "play.fill" : "list.bullet.rectangle")
-              .font(.subheadline).foregroundStyle(accent).frame(width: 28)
-            Text(last.ended == nil ? "Resume" : "Last session").bold()
+          HStack(spacing: 10) {
+            Image(systemName: last.ended == nil ? "play.fill" : "list.bullet")
+              .font(.footnote.bold()).foregroundStyle(ink).frame(width: 34, height: 34)
+              .background(accent, in: Circle())
+            Text(last.ended == nil ? "Resume" : "Last session").fontWeight(.semibold)
             Text(last.title).foregroundStyle(quiet)
             Spacer()
             Text(
@@ -96,8 +96,9 @@ struct PlayHome: View {
                 ? "Hole \(last.checkpoint?.number ?? 1)  ·  \(state.shots(in:last.id).shotCount)"
                 : "\(state.shots(in:last.id).shotCount)"
             ).foregroundStyle(quiet)
-            Image(systemName: "chevron.right").foregroundStyle(accent)
-          }.font(.subheadline.monospacedDigit()).lineLimit(1).padding(14).surface()
+            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(faint)
+          }.font(.subheadline.monospacedDigit()).lineLimit(1).padding(.leading, 9)
+            .padding(.trailing, 18).frame(height: 52).frost()
         }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
       } else {
         Label("Shots and videos save on this device", systemImage: "internaldrive").font(
@@ -136,24 +137,29 @@ struct PlayHome: View {
     Button(action: action) {
       GeometryReader { geo in
         let compact = geo.size.height < 200
-        let height = compact ? 57.0 : 72.0
-        VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
           Image(mode == .range ? "Range" : mode == .course ? "Coast" : "Pin")
             .resizable().scaledToFill()
-            .frame(width: geo.size.width, height: max(0, geo.size.height - height))
+            .frame(width: geo.size.width, height: geo.size.height)
             .clipped().accessibilityHidden(true)
-          HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 4) {
-              Text(title).font(.system(size: 21, weight: .bold)).tracking(-0.6)
-                .minimumScaleFactor(0.66)
+          // The art stays bright at the top and fades to warm black under the title.
+          LinearGradient(
+            stops: [
+              .init(color: ink.opacity(0.95), location: 0),
+              .init(color: ink.opacity(0.7), location: 0.28),
+              .init(color: ink.opacity(0), location: 0.62),
+            ], startPoint: .bottom, endPoint: .top)
+          HStack(alignment: .bottom, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(title).font(.serif(compact ? 22 : 27)).minimumScaleFactor(0.66)
               Text(note).foregroundStyle(quiet).font(.subheadline).minimumScaleFactor(0.8)
             }.lineLimit(1)
             Spacer(minLength: 0)
-            Image(systemName: "arrow.up.right").font(.subheadline.bold())
-              .foregroundStyle(accent).frame(width: 30, height: 30)
-              .background(accent.opacity(0.12), in: Circle())
-          }.padding(.horizontal, compact ? 10 : 14).frame(height: height)
-        }.surface(radius: 19)
+            Image(systemName: "arrow.up.right").font(.footnote.bold())
+              .foregroundStyle(linen).frame(width: 32, height: 32)
+              .background(linen.opacity(0.14), in: Circle())
+          }.padding(.horizontal, compact ? 12 : 16).padding(.bottom, compact ? 10 : 14)
+        }.surface(radius: 26)
       }
     }.buttonStyle(ModePress()).accessibilityIdentifier(id)
   }

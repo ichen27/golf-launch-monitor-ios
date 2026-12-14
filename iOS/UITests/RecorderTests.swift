@@ -657,7 +657,7 @@ extension RecorderTests {
       app.buttons["range"].tap()
       let next = app.buttons["primary"]
       XCTAssertTrue(next.waitForExistence(timeout: 8))
-      app.segmentedControls.buttons["Camera"].tap()
+      app.buttons["Camera"].tap()
       XCTAssertTrue(app.staticTexts["Position your phone"].exists)
       capture("Camera step")
       next.tap()

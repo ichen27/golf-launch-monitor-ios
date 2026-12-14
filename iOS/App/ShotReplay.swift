@@ -333,7 +333,7 @@ struct ShotReplay: View {
                       ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "eye.slash")
                   Text("Tracer")
                 }
-              }.foregroundStyle(showTracer ? accent : .white)
+              }.foregroundStyle(showTracer ? accent : linen)
                 .accessibilityIdentifier("toggleTracer")
                 .accessibilityValue(showTracer ? "On" : "Off")
             }
@@ -385,10 +385,10 @@ struct ShotReplay: View {
             }
           }.frame(width: 78)
         }.padding(.vertical, 10).buttonStyle(ReplayButton())
-        controls(time).padding(.horizontal, 14).frame(height: 50).surface()
+        controls(time).padding(.horizontal, 18).frame(height: 50).frost()
           .padding(.bottom, 6)
       }
-      .foregroundStyle(.white).background(backdrop)
+      .foregroundStyle(linen).background(backdrop)
       .statusBarHidden().persistentSystemOverlays(.hidden)
       .task {
         guard transport.duration == 0 else { return }
@@ -458,8 +458,7 @@ struct ShotReplay: View {
           } label: {
             Text(speedLabel(rate)).frame(maxWidth: .infinity, minHeight: 40)
               .background(
-                transport.speed == rate ? accent.opacity(0.20) : .clear,
-                in: RoundedRectangle(cornerRadius: 10))
+                transport.speed == rate ? accent.opacity(0.20) : .clear, in: Capsule())
           }
         }
         Button {

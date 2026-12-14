@@ -15,12 +15,12 @@ struct ExposureControl: View {
       }.pickerStyle(.segmented).disabled(state.phase != .setup)
       Text(info.exposureSummary).monospacedDigit()
       if let applied = info.exposureLimit, applied != state.exposureLimit {
-        Text("Limit unavailable. Camera is using \(applied.label).").foregroundStyle(.orange)
+        Text("Limit unavailable. Camera is using \(applied.label).").foregroundStyle(caution)
       } else if info.lightWarning {
         Text(state.exposureLimit == .auto ? "Too dark. Add light around the ball."
-          : "Too dark. Add light or switch to Auto.").foregroundStyle(.orange)
+          : "Too dark. Add light or switch to Auto.").foregroundStyle(caution)
       } else if info.slowShutter && state.exposureLimit == .auto {
-        Text("Try 2 ms to reduce blur, or 1 ms in bright light.").foregroundStyle(.orange)
+        Text("Try 2 ms to reduce blur, or 1 ms in bright light.").foregroundStyle(caution)
       } else {
         Text("If the ball looks dark, add light or switch to Auto.")
       }
@@ -116,7 +116,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid orange stripes. Check the green ring. In Aim, tap the ground beyond the ball along the target line. Drag the arrow to adjust."
+            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid yellow stripes. Check the orange ring. In Aim, tap the ground beyond the ball along the target line. Drag the arrow to adjust."
           )
           Text(
             "If the aim is too sensitive, move the arrow farther along the target line. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -191,7 +191,7 @@ struct ShotEditor: View {
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }
-          if !shot.hasMovie { Text("Video unavailable").foregroundStyle(.orange) }
+          if !shot.hasMovie { Text("Video unavailable").foregroundStyle(caution) }
         }.listRowBackground(panel)
         if shot.supportsClubReplay, let launch = shot.analysis?.launch {
           ClubReview(shot: shot, launch: launch).id(shot.id)
@@ -263,11 +263,11 @@ struct ShotEditor: View {
             }
             Text(String(format: "%+.2f ms row readout", shot.calibration.readout * 1000))
             if shot.capture.lightWarning {
-              Text("Low light. Check that the ball is visible.").foregroundStyle(.orange)
+              Text("Low light. Check that the ball is visible.").foregroundStyle(caution)
             }
             if shot.capture.slowShutter {
               Text("Long exposure. Review the ball streak before relying on this shot.")
-                .foregroundStyle(.orange)
+                .foregroundStyle(caution)
             }
           }.listRowBackground(panel)
           Section("Shot details") {
@@ -548,7 +548,7 @@ struct SpinSummary: View {
   let reading: SpinReading
   var body: some View {
     let color =
-      reading.source == .optical ? accent : reading.source == .estimated ? Color.orange : quiet
+      reading.source == .optical ? accent : reading.source == .estimated ? caution : quiet
     VStack(alignment: .leading, spacing: 5) {
       HStack {
         Label(

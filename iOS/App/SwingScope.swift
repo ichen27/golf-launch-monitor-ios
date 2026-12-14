@@ -1,62 +1,7 @@
 import SwiftUI
 
-let accent = Color(red: 0.39, green: 0.96, blue: 0.77)
-let panel = Color(red: 0.085, green: 0.137, blue: 0.17)
-let quiet = Color(red: 0.68, green: 0.76, blue: 0.81)
-let ink = Color(red: 0.027, green: 0.060, blue: 0.087)
-let backdrop: some View = LinearGradient(
-  colors: [Color(red: 0.056, green: 0.17, blue: 0.19), ink, ink],
-  startPoint: .topLeading, endPoint: .bottomTrailing
-).ignoresSafeArea()
-
-extension View {
-  func surface(radius: CGFloat = 14, fill: Color = panel) -> some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(fill).clipShape(shape)
-      .overlay(shape.strokeBorder(.white.opacity(0.105), lineWidth: 0.8).allowsHitTesting(false))
-  }
-
-  func reviewSurface() -> some View {
-    scrollContentBackground(.hidden).background(backdrop)
-      .tint(accent).monospacedDigit().listSectionSpacing(12)
-      .contentMargins(.top, 8, for: .scrollContent)
-  }
-}
-
-struct ToolButton: ButtonStyle {
-  @Environment(\.isEnabled) private var enabled
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-      .padding(.horizontal, 13).frame(minHeight: 40)
-      .surface(
-        radius: 13, fill: configuration.isPressed ? accent.opacity(0.32) : .white.opacity(0.055)
-      )
-      .opacity(enabled ? 1 : 0.45)
-      .contentShape(Rectangle()).frame(minHeight: 44)
-  }
-}
-
-struct Reading: View {
-  let label: String
-  let value: String
-  var unit = ""
-  var highlight = false
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(label.uppercased()).tracking(0.85).font(.caption2.weight(.semibold)).foregroundStyle(
-        quiet)
-      HStack(alignment: .firstTextBaseline, spacing: unit == "°" ? 0 : 3) {
-        Text(value).font(.title3.bold().monospacedDigit())
-          .foregroundStyle(highlight ? accent : .white)
-        if !unit.isEmpty { Text(unit).font(.caption.weight(.medium)).foregroundStyle(quiet) }
-      }
-    }.lineLimit(1).minimumScaleFactor(0.68)
-      .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-  }
-}
-
 @main struct SwingScope: App {
+  init() { Brand.prepare() }
   var body: some Scene {
     WindowGroup {
       #if targetEnvironment(simulator)
@@ -190,8 +135,8 @@ struct RecorderView: View {
           AlignmentView(step: startGame == nil ? nil : step, aimed: $aimed, state: state)
           Group {
             if let startGame { setup(startGame) } else { controls }
-          }.padding(12).frame(width: min(330, max(246, geo.size.width * 0.36)))
-            .surface(radius: 18, fill: panel.opacity(0.68))
+          }.padding(16).frame(width: min(330, max(246, geo.size.width * 0.36)))
+            .frost(radius: 26)
         }
       }.padding(.horizontal, 12).padding(.vertical, 8)
     }
@@ -241,7 +186,7 @@ struct RecorderView: View {
     .sheet(isPresented: $height) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }
     .alert(
-      "SwingScope",
+      Brand.name,
       isPresented: Binding(get: { state.notice != nil }, set: { if !$0 { state.notice = nil } })
     ) {
       Button("OK") {}
@@ -256,8 +201,8 @@ struct RecorderView: View {
       state.calibration.target = Pixel(max(0, min(959, t.x + x)), max(0, min(539, t.y + y)))
       aimed = true
     } label: {
-      Image(systemName: "arrow." + label).frame(width: 30, height: 34).background(
-        panel, in: RoundedRectangle(cornerRadius: 9))
+      Image(systemName: "arrow." + label).font(.footnote.bold()).frame(width: 34, height: 34)
+        .background(linen.opacity(0.1), in: Circle())
     }
     .accessibilityLabel("Adjust target " + label)
   }
@@ -267,7 +212,7 @@ struct RecorderView: View {
   }
 
   private var aimIssue: String? {
-    guard state.canStartTracking else { return "Return to Ball and check the green ring." }
+    guard state.canStartTracking else { return "Return to Ball and check the orange ring." }
     guard aimed else { return "Tap the ground beyond the ball on your target line." }
     do {
       let pose = try state.calibration.solve()
@@ -277,9 +222,9 @@ struct RecorderView: View {
 
   private var ballGuide: String {
     if state.demo { return "Tap the ball or drag the ring to its center." }
-    if state.ballConfirmed { return "Check that the green ring surrounds your ball." }
+    if state.ballConfirmed { return "Check that the orange ring surrounds your ball." }
     if state.candidate != nil { return state.placementHint }
-    return "Tap the ball to move the square. Keep one ball inside, clear of orange stripes."
+    return "Tap the ball to move the square. Keep one ball inside, clear of yellow stripes."
   }
 
   private func setup(_ startGame: @escaping (Bool) -> Void) -> some View {
@@ -290,16 +235,12 @@ struct RecorderView: View {
       !ready || (step == .ball && !found)
       || (step == .aim && (issue != nil || !Assets.hasDetector))
     return VStack(alignment: .leading, spacing: 9) {
-      Picker("Setup", selection: $step) {
-        ForEach(SetupStep.allCases, id: \.self) { item in
-          Text(item.rawValue).tag(item)
-        }
-      }.pickerStyle(.segmented)
+      StepBar(step: $step)
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
           switch step {
           case .camera:
-            Text("Position your phone").font(.title3.bold())
+            Text("Position your phone").font(.serif(27))
             Text(
               state.demo
                 ? "This example includes the camera measurements."
@@ -317,19 +258,18 @@ struct RecorderView: View {
                     format: "%.0f cm / %.0f mm", state.calibration.height * 100,
                     state.calibration.tee * 1000))
                 if !state.demo { Image(systemName: "chevron.right") }
-              }.font(.footnote.bold()).monospacedDigit().padding(.horizontal, 10)
-                .frame(minHeight: 44).surface(radius: 12)
-            }.disabled(state.demo).foregroundStyle(.white)
+              }.font(.footnote.weight(.semibold)).monospacedDigit().field()
+            }.disabled(state.demo).foregroundStyle(linen)
             if !ready {
               Text(state.preview == nil ? "Starting camera…" : "Level the phone in landscape.")
-                .foregroundStyle(.orange).font(.footnote)
+                .foregroundStyle(caution).font(.footnote)
             }
             if let info = state.format, !info.demo {
               ExposureControl(state: state, info: info)
             }
           case .ball:
             Text(state.demo ? "Check the ball" : found ? "Ball found" : "Place one ball").font(
-              .title3.bold())
+              .serif(27))
             Text(ballGuide).font(.subheadline).foregroundStyle(quiet)
             Button {
               ballSheet = true
@@ -337,26 +277,26 @@ struct RecorderView: View {
               HStack {
                 Label("Ball type", systemImage: "circle.dotted")
                 Spacer()
-                Text(state.calibration.ballName).foregroundStyle(accent)
-                Image(systemName: "chevron.down").font(.caption)
-              }.font(.footnote.bold()).padding(.horizontal, 10).frame(minHeight: 44).surface(
-                radius: 12)
+                Text(state.calibration.ballName).foregroundStyle(linen)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(quiet)
+              }.font(.footnote.weight(.semibold)).field()
             }.buttonStyle(.plain).accessibilityIdentifier("ballProfile")
             if let foam = state.calibration.foam {
               Text(foam.summary).font(.caption).foregroundStyle(quiet)
             }
             if !state.demo {
-              Button("Reset ball zone") { state.findBall() }.font(.footnote)
+              Button("Reset ball zone") { state.findBall() }.font(.footnote).underline()
+                .foregroundStyle(quiet).frame(minHeight: 30)
             }
           case .aim:
-            Text("Set your line").font(.title3.bold())
+            Text("Set your line").font(.serif(27))
             Text(
               issue
                 ?? (state.demo
                   ? "Example aligned. Tap the ground to adjust the arrow."
                   : "Keep the phone still. Swing when you see Ready.")
             )
-            .font(.subheadline).foregroundStyle(issue != nil && aimed ? Color.orange : quiet)
+            .font(.subheadline).foregroundStyle(issue != nil && aimed ? caution : quiet)
             if aimed && found {
               HStack {
                 Text("Adjust").font(.caption).foregroundStyle(quiet)
@@ -371,7 +311,7 @@ struct RecorderView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
       if !Assets.hasDetector {
-        Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(.orange)
+        Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
       }
       if step == .aim { ShotDelayMenu() }
       Button {
@@ -392,10 +332,8 @@ struct RecorderView: View {
           case .aim:
             Label(state.demo ? "Play example swing" : "Start playing", systemImage: "play.fill")
           }
-        }.font(.subheadline.bold()).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 46)
-          .background(accent, in: RoundedRectangle(cornerRadius: 13))
-      }.buttonStyle(.plain).accessibilityIdentifier("primary")
-        .disabled(disabled).opacity(disabled ? 0.48 : 1)
+        }
+      }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(disabled)
     }
   }
 
@@ -407,7 +345,7 @@ struct RecorderView: View {
       ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Text(title).font(.system(size: 21, weight: .bold))
+        Text(title).font(.serif(25))
         Spacer(minLength: 4)
         Button {
           ballSheet = true
@@ -416,8 +354,9 @@ struct RecorderView: View {
             Image(systemName: "circle.dotted")
             Text(state.calibration.ballName)
             if !locked { Image(systemName: "chevron.down").font(.caption2) }
-          }.padding(.horizontal, 9).padding(.vertical, 8).surface(radius: 10)
-        }.disabled(locked).foregroundStyle(accent).font(.caption.bold()).accessibilityIdentifier(
+          }.padding(.horizontal, 11).padding(.vertical, 8)
+            .background(linen.opacity(0.09), in: Capsule())
+        }.disabled(locked).foregroundStyle(linen).font(.caption.bold()).accessibilityIdentifier(
           "ballProfile")
       }.lineLimit(1).minimumScaleFactor(0.7)
       ScrollView {
@@ -435,7 +374,7 @@ struct RecorderView: View {
             Label(
               String(format: "%.2f ms exposure · Add light to reduce blur", format.exposure * 1000),
               systemImage: "sun.max"
-            ).font(.caption).foregroundStyle(.orange)
+            ).font(.caption).foregroundStyle(caution)
           }
           if !state.demo && !locked && state.calibration.foam == nil {
             Button("Using foam? Choose Foam") { ballSheet = true }
@@ -458,14 +397,14 @@ struct RecorderView: View {
               ).monospacedDigit()
               if !locked && !state.demo { Image(systemName: "chevron.right") }
             }
-          }.allowsHitTesting(!locked && !state.demo).font(.caption.weight(.medium)).padding(10)
-            .surface(radius: 10)
+          }.allowsHitTesting(!locked && !state.demo).font(.caption.weight(.medium))
+            .foregroundStyle(linen).field(height: 38)
           if let pose, state.hasBall && (state.demo || state.ballConfirmed || locked) {
             HStack {
               Label(String(format: "%.2f m", pose.range), systemImage: "ruler")
               Spacer()
               Text(String(format: "±%.1f°", pose.sensitivity)).foregroundStyle(
-                pose.sensitivity > 2 ? .orange : accent)
+                pose.sensitivity > 2 ? caution : accent)
             }
             .font(.subheadline.monospacedDigit())
             Text(
@@ -476,7 +415,7 @@ struct RecorderView: View {
             Text(
               state.ballConfirmed || state.demo
                 ? "Check height, tilt and target." : "Waiting for a stable ball in the square."
-            ).font(.caption).foregroundStyle(.orange)
+            ).font(.caption).foregroundStyle(caution)
           }
           if !locked {
             HStack {
@@ -489,7 +428,7 @@ struct RecorderView: View {
             }.buttonStyle(.plain)
           }
           if !Assets.hasDetector {
-            Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(.orange)
+            Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
           }
           if !state.demo && !locked {
             Button("Reset ball zone") { state.findBall() }.font(.caption).foregroundStyle(
@@ -523,11 +462,9 @@ struct RecorderView: View {
             ProgressView().tint(ink)
             Text("Processing")
           }
-        }.font(.subheadline.bold()).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 45)
-          .background(
-            state.phase == .recording ? Color.orange : accent,
-            in: RoundedRectangle(cornerRadius: 13))
-      }.disabled(state.phase == .processing).accessibilityIdentifier("primary")
+        }
+      }.buttonStyle(GoButton(fill: state.phase == .recording ? live : accent))
+        .disabled(state.phase == .processing).accessibilityIdentifier("primary")
     }
   }
 }
@@ -587,30 +524,37 @@ struct AlignmentView: View {
         }
         VStack {
           HStack {
-            Text(state.demo ? "SYNTHETIC REPLAY" : state.phase == .recording ? "● REC" : "LIVE")
-              .foregroundStyle(state.phase == .recording ? .orange : accent)
+            HStack(spacing: 6) {
+              Circle().fill(state.phase == .recording ? live : accent).frame(width: 7, height: 7)
+              Text(
+                state.demo
+                  ? "Synthetic replay" : state.phase == .recording ? "Recording" : "Live")
+            }.padding(.horizontal, 11).frame(height: 28).frost()
             Spacer()
             if !state.demo {
               SurfaceLabel(found: state.surface.visible)
               Spacer()
             }
-            if let info = state.format { Text("\(info.fps) FPS") }
-          }.font(.caption2.bold().monospacedDigit()).tracking(1).padding(10)
-            .background(
-              LinearGradient(
-                colors: [ink.opacity(0.85), .clear], startPoint: .top, endPoint: .bottom))
+            if let info = state.format {
+              Text("\(info.fps) fps").padding(.horizontal, 11).frame(height: 28).frost()
+            }
+          }.font(.caption.weight(.semibold).monospacedDigit()).padding(10)
           Spacer()
         }.allowsHitTesting(false)
-      }.frame(width: w, height: h).coordinateSpace(name: "viewfinder").clipShape(
-        RoundedRectangle(cornerRadius: 16)
-      ).position(x: geo.size.width / 2, y: geo.size.height / 2)
+      }.frame(width: w, height: h).coordinateSpace(name: "viewfinder")
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 26, style: .continuous)
+            .strokeBorder(linen.opacity(0.22), lineWidth: 0.8).allowsHitTesting(false)
+        )
+        .position(x: geo.size.width / 2, y: geo.size.height / 2)
     }
   }
   func marker(_ point: CGPoint, ball: Bool, scale: CGFloat) -> some View {
     ZStack {
       Circle().stroke(.black.opacity(0.6), lineWidth: 5).frame(width: 28, height: 28)
       Circle().stroke(
-        ball && (state.demo || !state.ballConfirmed) ? .white : accent, lineWidth: 2.5
+        ball && (state.demo || !state.ballConfirmed) ? linen : accent, lineWidth: 2.5
       ).frame(width: 28, height: 28)
       if !ball {
         let a = state.demo ? state.calibration.ball : (state.candidate ?? state.zone.center)
@@ -675,9 +619,9 @@ struct ClubMenu: View {
               select(club)
             } label: {
               Text(club).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(selected ? ink : .white)
+                .foregroundStyle(selected ? ink : linen)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .surface(radius: 10, fill: selected ? accent : panel)
+                .surface(radius: 22, fill: selected ? accent : raised)
                 .contentShape(Rectangle())
             }.accessibilityAddTraits(selected ? .isSelected : [])
           }
@@ -686,7 +630,7 @@ struct ClubMenu: View {
     }
     .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
     .frame(width: 460, height: 260)
-    .background(ink).foregroundStyle(.white)
+    .background(panel).foregroundStyle(linen)
     .presentationCompactAdaptation(.popover)
   }
 
@@ -698,15 +642,37 @@ struct ClubMenu: View {
       HStack(spacing: 6) {
         Image(systemName: "figure.golf")
         Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
-        Image(systemName: "chevron.down").font(.caption2.bold())
+        Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(quiet)
       }
-      .lineLimit(1).font(.subheadline.bold()).foregroundStyle(accent)
-      .padding(.horizontal, 12).frame(minHeight: 44)
-      .surface(fill: ink.opacity(0.92))
+      .lineLimit(1).font(.subheadline.weight(.semibold)).foregroundStyle(linen)
+      .padding(.horizontal, 16).frame(minHeight: 44)
+      .frost()
     }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
       .accessibilityLabel("Select club").accessibilityValue(
         state.reference.club.isEmpty ? "No club" : state.reference.club
       )
       .popover(isPresented: $showing) { picker }
+  }
+}
+
+/// The three setup steps, shown as a short progress rail that also switches step.
+struct StepBar: View {
+  @Binding var step: SetupStep
+  var body: some View {
+    let current = SetupStep.allCases.firstIndex(of: step) ?? 0
+    HStack(spacing: 5) {
+      ForEach(Array(SetupStep.allCases.enumerated()), id: \.offset) { index, item in
+        let color = index == current ? accent : index < current ? linen : faint
+        Button {
+          step = item
+        } label: {
+          VStack(alignment: .leading, spacing: 6) {
+            Capsule().fill(index > current ? linen.opacity(0.2) : color).frame(height: 3)
+            Text(item.rawValue).font(.caption.weight(.semibold)).foregroundStyle(color)
+          }.frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(index == current ? .isSelected : [])
+      }
+    }
   }
 }

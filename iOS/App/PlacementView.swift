@@ -8,7 +8,7 @@ struct PlacementOverlay: View {
   var draggable = true
   @State private var dragStart: Pixel?
 
-  private var tint: Color { state.ballConfirmed ? accent : .white }
+  private var tint: Color { state.ballConfirmed ? accent : linen }
   private var side: CGFloat { 2 * PlacementZone.half * scale }
   private func viewPoint(_ p: Pixel) -> CGPoint {
     CGPoint(x: (p.x + 0.5) * scale, y: (p.y + 0.5) * scale)
@@ -38,7 +38,7 @@ struct PlacementOverlay: View {
               }
             }
           }
-          context.fill(patch, with: .color(.mint.opacity(0.09)))
+          context.fill(patch, with: .color(linen.opacity(0.07)))
           var dots = Path()
           for p in surface.grid(state.calibration, zone: state.zone) {
             if let ball = state.candidate, ball.distance(p) < 22 { continue }
@@ -46,7 +46,7 @@ struct PlacementOverlay: View {
             dots.addEllipse(in: CGRect(x: pt.x - 1.2, y: pt.y - 1.2, width: 2.4, height: 2.4))
           }
           context.stroke(dots, with: .color(.black.opacity(0.24)), lineWidth: 1.4)
-          context.fill(dots, with: .color(.mint.opacity(0.92)))
+          context.fill(dots, with: .color(linen.opacity(0.92)))
         }
 
         let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
@@ -71,7 +71,7 @@ struct PlacementOverlay: View {
             }
           }
           context.stroke(invalid, with: .color(.black.opacity(0.45)), lineWidth: 3.5)
-          context.stroke(invalid, with: .color(.orange.opacity(0.95)), lineWidth: 1.7)
+          context.stroke(invalid, with: .color(caution.opacity(0.95)), lineWidth: 1.7)
         }
         context.stroke(outline, with: .color(.black.opacity(0.5)), lineWidth: 2.5)
         context.stroke(
@@ -97,18 +97,19 @@ struct PlacementOverlay: View {
           let r = max(11, 21 * scale)
           let box = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
           context.stroke(box, with: .color(.black.opacity(0.7)), lineWidth: 4)
-          context.stroke(box, with: .color(state.ballConfirmed ? accent : .orange), lineWidth: 2)
+          context.stroke(box, with: .color(state.ballConfirmed ? accent : caution), lineWidth: 2)
         }
       }.allowsHitTesting(false)
       Text(
         state.ballConfirmed
-          ? "BALL FOUND"
+          ? "Ball found"
           : state.candidate == nil
-            ? "BALL ZONE" : state.candidateUsable ? "HOLD STILL" : "OUT OF RANGE"
+            ? "Ball zone" : state.candidateUsable ? "Hold still" : "Out of range"
       )
-      .font(.system(size: 10, weight: .bold)).tracking(0.7)
-      .padding(.horizontal, 8).padding(.vertical, 4)
-      .foregroundStyle(tint).background(ink.opacity(0.9), in: Capsule())
+      .font(.system(size: 12, weight: .bold))
+      .padding(.horizontal, 10).padding(.vertical, 5)
+      .foregroundStyle(state.ballConfirmed ? ink : linen)
+      .background(state.ballConfirmed ? accent : ink.opacity(0.9), in: Capsule())
       .position(x: center.x, y: center.y - side / 2 - 15).allowsHitTesting(false)
       if interactive && draggable {
         Color.clear.frame(width: side, height: side).contentShape(Rectangle())
@@ -139,8 +140,8 @@ struct SurfaceLabel: View {
   let found: Bool
   var body: some View {
     Label(found ? "Estimated ground" : "Scanning ground", systemImage: "square.grid.3x3")
-      .lineLimit(1).font(.caption2.bold()).foregroundStyle(found ? accent : .white)
-      .padding(.horizontal, 9).padding(.vertical, 6).surface(radius: 10, fill: ink.opacity(0.9))
+      .lineLimit(1).font(.caption.weight(.semibold)).foregroundStyle(found ? accent : linen)
+      .padding(.horizontal, 11).frame(height: 28).frost()
   }
 }
 

@@ -30,6 +30,7 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.ichen27.swingscope
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Dimple
         SUPPORTS_MACCATALYST: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Record high-speed golf swings and locate the ball for launch analysis."
         INFOPLIST_KEY_NSMotionUsageDescription: "Measure phone tilt to align the ground and target line."

@@ -46,8 +46,8 @@ enum FlightMovie {
     let xy = points.indices.map {
       CGPoint(x: 65 + distances[$0] * scaleX, y: 128 + (points[$0][3] - floor) * scaleY)
     }
-    let mint = CGColor(red: 0.39, green: 0.96, blue: 0.77, alpha: 1)
-    let white = CGColor(gray: 0.95, alpha: 1)
+    let orange = CGColor(red: 1, green: 0.541, blue: 0.122, alpha: 1)
+    let white = CGColor(red: 0.957, green: 0.925, blue: 0.867, alpha: 1)
     var index = 0
     for frame in 0..<96 {
       try Task.checkCancellation()
@@ -88,9 +88,9 @@ enum FlightMovie {
           ctx.textPosition = CGPoint(x: x, y: y)
           CTLineDraw(CTLineCreateWithAttributedString(line), ctx)
         }
-        ctx.setFillColor(CGColor(red: 0.027, green: 0.060, blue: 0.087, alpha: 1))
+        ctx.setFillColor(CGColor(red: 0.059, green: 0.047, blue: 0.039, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.13))
+        ctx.setStrokeColor(white.copy(alpha: 0.13) ?? white)
         for i in 0...4 {
           let x = 65 + Double(i) * 207.5
           ctx.move(to: .init(x: x, y: 105))
@@ -99,7 +99,7 @@ enum FlightMovie {
         ctx.move(to: .init(x: 65, y: 128))
         ctx.addLine(to: .init(x: 895, y: 128))
         ctx.strokePath()
-        label("SWINGSCOPE    /    SIMULATED FLIGHT", 65, 476, 21, mint)
+        label("DIMPLE    /    SIMULATED FLIGHT", 65, 476, 21, orange)
         label(String(format: "%.0f yd", distances[index] / 0.9144), 730, 467, 39, white)
         label(
           String(
@@ -108,15 +108,15 @@ enum FlightMovie {
             shot.carry / 0.9144, shot.total / 0.9144, shot.peak / 0.3048, shot.hang), 65, 61, 25,
           white)
         label(
-          "Side view  ·  scaled height  ·  condensed time", 65, 25, 17, CGColor(gray: 0.7, alpha: 1)
+          "Side view  ·  scaled height  ·  condensed time", 65, 25, 17, CGColor(red: 0.769, green: 0.733, blue: 0.682, alpha: 1)
         )
-        ctx.setStrokeColor(mint)
+        ctx.setStrokeColor(orange)
         ctx.setLineWidth(4)
         ctx.setLineJoin(.round)
         ctx.addLines(between: Array(xy.prefix(index + 1)))
         ctx.strokePath()
         let center = xy[index]
-        ctx.setFillColor(mint.copy(alpha: 0.2) ?? mint)
+        ctx.setFillColor(orange.copy(alpha: 0.2) ?? orange)
         ctx.fillEllipse(in: .init(x: center.x - 15, y: center.y - 15, width: 30, height: 30))
         ctx.setFillColor(white)
         ctx.fillEllipse(in: .init(x: center.x - 8, y: center.y - 8, width: 16, height: 16))
