@@ -1,34 +1,54 @@
 // Run with swift Tools/Icon.swift from the iOS directory.
+// Draws the Dimple icon: an orange ball with a centre dimple and a ring of six on warm black.
 import AppKit
 
+let side = 1024.0
 let rgb = CGColorSpaceCreateDeviceRGB()
 let ctx = CGContext(
-  data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+  data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-let mint = CGColor(red: 0.72, green: 0.97, blue: 0.46, alpha: 1)
-let base = CGColor(red: 0.025, green: 0.095, blue: 0.105, alpha: 1)
-let light = CGColor(red: 0.09, green: 0.28, blue: 0.25, alpha: 1)
-let gradient = CGGradient(colorsSpace: rgb, colors: [base, light] as CFArray, locations: [0, 1])!
-ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 1024, y: 1024), options: [])
-ctx.setStrokeColor(mint)
-ctx.setLineWidth(44)
-ctx.setLineCap(.round)
-ctx.addArc(
-  center: CGPoint(x: 512, y: 512), radius: 318, startAngle: 1.12, endAngle: 6.63, clockwise: false)
-ctx.strokePath()
-for i in 0...3 {
-  let a = Double(i) * Double.pi / 2
-  ctx.move(to: CGPoint(x: 512 + 243 * cos(a), y: 512 + 243 * sin(a)))
-  ctx.addLine(to: CGPoint(x: 512 + 396 * cos(a), y: 512 + 396 * sin(a)))
-  ctx.strokePath()
+
+func color(_ hex: UInt32) -> CGColor {
+  CGColor(
+    red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
+    blue: Double(hex & 0xFF) / 255, alpha: 1)
 }
-ctx.setFillColor(CGColor(red: 0.98, green: 1, blue: 0.91, alpha: 1))
-ctx.fillEllipse(in: CGRect(x: 336, y: 330, width: 240, height: 240))
-for (i, r) in [38.0, 30, 23, 16].enumerated() {
-  let v = 602 + Double(i) * 85
-  ctx.setFillColor(mint)
-  ctx.fillEllipse(in: CGRect(x: v - r, y: v - 12 - r, width: r * 2, height: r * 2))
+
+let center = CGPoint(x: side / 2, y: side / 2)
+let glow = CGGradient(
+  colorsSpace: rgb, colors: [color(0x2A1C12), color(0x0F0C0A)] as CFArray, locations: [0, 1])!
+ctx.drawRadialGradient(
+  glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: side * 0.72,
+  options: [.drawsAfterEndLocation])
+
+let radius = 318.0
+let ball = CGRect(
+  x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+ctx.saveGState()
+ctx.addEllipse(in: ball)
+ctx.clip()
+let shade = CGGradient(
+  colorsSpace: rgb, colors: [color(0xFF9B3D), color(0xFF8A1F), color(0xF27A10)] as CFArray,
+  locations: [0, 0.5, 1])!
+ctx.drawLinearGradient(
+  shade, start: CGPoint(x: ball.minX, y: ball.maxY), end: CGPoint(x: ball.maxX, y: ball.minY),
+  options: [])
+ctx.restoreGState()
+
+// The same proportions as App/Assets.xcassets/Mark.imageset: dimples 13/30 of the radius apart.
+let dimple = radius * 4.6 / 30
+let ring = radius * 13 / 30
+ctx.setFillColor(color(0xC2610A))
+var spots = [center]
+for i in 0..<6 {
+  let angle = Double(i) * Double.pi / 3
+  spots.append(CGPoint(x: center.x + ring * cos(angle), y: center.y + ring * sin(angle)))
 }
+for spot in spots {
+  ctx.fillEllipse(
+    in: CGRect(x: spot.x - dimple, y: spot.y - dimple, width: dimple * 2, height: dimple * 2))
+}
+
 let icon = NSBitmapImageRep(cgImage: ctx.makeImage()!)
 try icon.representation(using: .png, properties: [:])!.write(
   to: URL(fileURLWithPath: "App/Assets.xcassets/AppIcon.appiconset/Icon.png"))
