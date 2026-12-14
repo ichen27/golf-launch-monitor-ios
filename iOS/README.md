@@ -76,9 +76,9 @@ Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Follow the [U
 
 For manual analysis in the simulator choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
-For **Foam at Home**, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
+With the deprecated translation models installed, **Foam at Home** shows **Legacy carry**. To inspect a projection, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
 
-**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The separate regulation projection estimates its own spin, with or without that input.
+**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. Legacy regulation projections estimate their own spin. Club review no longer displays separate Fusion carry estimates.
 
 ## Enable inference
 
@@ -91,12 +91,10 @@ python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
 python -m vision.ios_export private/matrix/shots.pt iOS/Fixtures
 ```
 
-The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. For foam projection, train the paired model with either the default flight coefficients below or your own calibrated coefficients by appending `--flight private/model.json`.
+The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. The [deprecated foam models](../vision/models/README.md#deprecated-foam-translation) remain optional for legacy scoring.
 
 ```sh
 python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/SpinModels.json
-python -m vision.foam iOS/Fixtures/FoamModel.json private/foam-report.json
-python -m vision.foam --extended iOS/Fixtures/FoamExtended.json private/foam-extended-report.json
 ```
 
 Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
@@ -113,7 +111,7 @@ done
 (cd iOS/Fixtures && shasum -a 256 -c ../../examples/trajectory/ios-SHA256SUMS)
 ```
 
-DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. The existing foam conversion still needs its own weights. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
+DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. Only legacy foam scoring needs translation weights. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
 
 BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
 

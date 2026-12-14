@@ -432,7 +432,7 @@ final class Session: ObservableObject {
         }
         shot.analysis = analysis
         if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
-          shot.rangeFlight = FoamModel.flight(
+          shot.rangeFlight = RegulationFlight.flight(
             .init(
               mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
             optical: analysis.spin?.source == .optical)

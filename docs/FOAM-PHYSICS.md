@@ -37,7 +37,7 @@ The [Swift fit](../iOS/Core/Launch.swift) projects the evolving trajectory into 
 
 With valid optical spin the refit uses measured rpm and tilt. Otherwise it tries 0, 4,000 and 8,000 rpm backspin. It withholds the alternate reading if any fit fails or the spread exceeds 6 mph or 3° on either angle. These bounds are twice the benchmark tolerance. The middle scenario is an assumption. The three scenarios do not establish confidence intervals or cover all spin axes.
 
-[Club replay](../iOS/App/Experimental/ClubLab.swift) retains the independent pre-impact delivery estimate. It requires speed uncertainty at most 8 mph, timing agreement within one frame, and a valid fusion model domain. The alternate carry is suppressed when foam speed exceeds `2 × (head speed + 2 × estimated speed error)`. This is a consistency check. No expected club yardage enters the fit. The fusion network receives the reconstructed launch, ball settings, available optical spin, club speed, path, attack and their estimated errors. The experiment never writes back to the shot.
+[Club replay](../iOS/App/Experimental/ClubLab.swift) retains the independent pre-impact delivery estimate. The foam speed refit requires an estimated club speed error of at most 8 mph and timing agreement within one frame. It never writes back to the shot. The [deprecated Fusion model](../vision/models/README.md#deprecated-foam-translation) no longer runs during replay.
 
 ## Development system comparison
 

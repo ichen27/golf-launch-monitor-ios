@@ -458,7 +458,7 @@ enum Analyzer {
       launch: result, foam: calibration.foam, windows: votes, models: models)
     var projection: RegulationProjection?
     if let foam = calibration.foam, let result {
-      projection = FoamModel.current?.project(foam, launch: result, spin: spin)
+      projection = LegacyFoamTranslation.standard?.project(foam, launch: result, spin: spin)
     }
     return Analysis(
       times: times, track: tracker.best, launch: result, status: reason, spin: spin,

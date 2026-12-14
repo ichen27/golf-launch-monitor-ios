@@ -23,7 +23,7 @@ from vision.curriculum import (
     verify_row,
     video_split,
 )
-from vision.models.active import foam
+from vision.models.deprecated import foam
 from vision.paired_impact import generate, pairs
 from vision.shot_matrix import MatrixSwing, training_plan
 

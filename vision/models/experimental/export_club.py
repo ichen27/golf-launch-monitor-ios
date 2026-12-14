@@ -6,8 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from vision.models.experimental.club_study import data
-from vision.models.experimental.fusion import load_club
+from vision.models.experimental.club_study import data, load_club
 
 
 def export(out):

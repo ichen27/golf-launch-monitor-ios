@@ -1,4 +1,4 @@
-"""Compare delivery heads on identical pre-impact tracks. Fit fusion on separate swings."""
+"""Compare delivery heads on identical pre-impact tracks."""
 
 import argparse
 import json
@@ -9,9 +9,21 @@ import torch
 from torch import nn
 
 from vision.curriculum import MIN_PAIRS, PAIRS, VERSION, require_count
-from vision.models.active import foam
 from vision.models.experimental.delivery import CENTER, SCALE, DeliveryNet, tracks
+from vision.paired_contact import direction
 from vision.paired_impact import generate, pairs
+
+
+def load_club(folder):
+    study = json.loads((folder / "club.json").read_text())
+    if study.get("curriculum") != VERSION:
+        raise ValueError(
+            "Retrain the delivery model on the current club coverage first"
+        )
+    kind = study["selected"]
+    net = DeliveryNet(kind)
+    net.load_state_dict(torch.load(folder / f"{kind}.pt", weights_only=True))
+    return net.eval()
 
 
 def data(n, seed):
@@ -72,7 +84,7 @@ def constant_direction_score(d):
     h = np.cross([0, 0, 1], view)
     h /= np.linalg.norm(h, axis=1, keepdims=True)
     v = np.cross(view, h)
-    axis = foam.direction(np.array([0.0]), np.array([-3.0]))[0]
+    axis = direction(np.array([0.0]), np.array([-3.0]))[0]
     projected = np.column_stack([h @ axis, v @ axis])
     speed = (
         (velocity * projected).sum(1) / (projected**2).sum(1).clip(min=1e-6) / 0.44704

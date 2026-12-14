@@ -12,32 +12,26 @@ struct RegulationProjection: Codable {
   let points: [V3]
   let stepSeconds: Double
   let modelVersion: Int
+  var usesLegacyTranslation: Bool { modelVersion == 1 || modelVersion == 2 }
 }
 
-struct FoamModel: Decodable {
+/// Deprecated foam translation, retained for scoring compatibility with existing installs.
+struct LegacyFoamTranslation: Decodable {
   let version: Int
   let materials: [String]
   let layers: [SpinModels.Layer]
   let coefficients, mean, scale, outputMean, outputScale, lower, upper: [Double]
-  // Use one aerodynamic profile for all captured launches, independent of
-  // the network that supplied launch conditions. Keep private fits on device.
-  static let defaults = [0.21, 0.18, 0.1, 1.6, 3.0]
-  static let flightProfile = current?.coefficients ?? defaults
-  static func validProfile(_ values: [Double]) -> Bool {
-    let bounds = [0.12...0.38, 0.0...0.55, 0.0...0.35, 0.4...3.0, 0.25...10.0]
-    return values.count == bounds.count && zip(bounds, values).allSatisfy { $0.contains($1) }
-  }
-  static let current = load("FoamModel.json", version: 1)
+  static let standard = load("FoamModel.json", version: 1)
   private static let extended = load("FoamExtended.json", version: 2)
 
-  private static func load(_ file: String, version: Int) -> FoamModel? {
+  private static func load(_ file: String, version: Int) -> LegacyFoamTranslation? {
     guard let data = try? Data(contentsOf: Assets.file(file)),
-      let model = try? JSONDecoder().decode(FoamModel.self, from: data),
+      let model = try? JSONDecoder().decode(LegacyFoamTranslation.self, from: data),
       model.version == version, model.materials.count == 4, model.mean.count == 12,
       model.scale.count == 12,
       model.outputScale.count == 5, model.outputMean.count == 5, model.lower.count == 3,
       model.upper.count == 3,
-      validProfile(model.coefficients), model.layers.count == 3
+      RegulationFlight.validProfile(model.coefficients), model.layers.count == 3
     else { return nil }
     return model
   }
@@ -70,7 +64,33 @@ struct FoamModel: Decodable {
     else { return nil }
     let estimate = RegulationProjection.LaunchState(
       mph: y[0], elevation: y[1], direction: y[2], rpm: y[3], axis: y[4])
-    return Self.flight(estimate, optical: optical, version: version)
+    return RegulationFlight.flight(estimate, optical: optical, version: version)
+  }
+}
+
+enum RegulationFlight {
+  // Use one aerodynamic profile for all captured launches, independent of
+  // the network that supplied launch conditions. Keep private fits on device.
+  static let defaults = [0.21, 0.18, 0.1, 1.6, 3.0]
+  static let flightProfile = loadProfile() ?? defaults
+
+  // Existing packages store the five flight coefficients alongside legacy weights.
+  // Decode the profile alone so regulation play never needs a translation network.
+  private static func loadProfile() -> [Double]? {
+    struct Profile: Decodable {
+      let version: Int
+      let coefficients: [Double]
+    }
+    guard let data = try? Data(contentsOf: Assets.file("FoamModel.json")),
+      let profile = try? JSONDecoder().decode(Profile.self, from: data),
+      profile.version == 1, validProfile(profile.coefficients)
+    else { return nil }
+    return profile.coefficients
+  }
+
+  static func validProfile(_ values: [Double]) -> Bool {
+    let bounds = [0.12...0.38, 0.0...0.55, 0.0...0.35, 0.4...3.0, 0.25...10.0]
+    return values.count == bounds.count && zip(bounds, values).allSatisfy { $0.contains($1) }
   }
 
   // Same still-air integrator and fitted drag/lift terms as flight.py.

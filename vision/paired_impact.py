@@ -48,7 +48,7 @@ def generate(
     rebound_shift=0.0,
     strict=True,
 ):
-    from vision.models.active.foam import REBOUND, direction, impact, launch_values
+    from vision.paired_contact import REBOUND, direction, impact, launch_values
 
     a = assignments(n, seed, images=images, misses=misses)
     rng = np.random.default_rng([seed, 197])
