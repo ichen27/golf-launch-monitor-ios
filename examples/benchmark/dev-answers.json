@@ -1,0 +1,7442 @@
+{
+  "0061c78bbff340167ca6da91": {
+    "angle": 14,
+    "club": "GW",
+    "cm": 91,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "cool",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "010cba355b42131d47df0f59": {
+    "angle": 7,
+    "club": "Driver",
+    "cm": 68,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "warm",
+    "reference": [
+      119.25067557646344,
+      4.446526968884811,
+      -9.88162977870452
+    ],
+    "stratum": "driver"
+  },
+  "02bdbd43cf2776fc06ca5272": {
+    "angle": 64,
+    "club": "Putter",
+    "cm": 34,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8056562443091203,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "cool",
+    "reference": [
+      17.17145077517413,
+      2.7132379663849013,
+      -0.7084882630915447
+    ],
+    "stratum": "slow"
+  },
+  "02fa029e45108d8284dac1c7": {
+    "angle": 1,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.4424015395353176,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "shade",
+    "reference": [
+      201.94557393863164,
+      15.343198314314575,
+      -1.2831129242667398
+    ],
+    "stratum": "fast"
+  },
+  "0314bf5b1fdc351b0c3a9635": {
+    "angle": 7,
+    "club": "3i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.664544135445439,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      94.25424551473836,
+      15.095347828635026,
+      7.9145781620373485
+    ],
+    "stratum": "long-iron"
+  },
+  "03cd46d0bde609825455c2c9": {
+    "angle": 10,
+    "club": "7i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.22284374915560073,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      94.40280249692722,
+      21.821987895488032,
+      5.6144350626990915
+    ],
+    "stratum": "iron"
+  },
+  "054744ab93e56b38445eb0ff": {
+    "angle": 8,
+    "club": "9i",
+    "cm": 82,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8265934367327088,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "cool",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "05559e91e9d4cf1bb80b2289": {
+    "angle": 43,
+    "club": "7i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 1.3327611808349673,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "bright",
+    "reference": [
+      46.38376898819078,
+      27.23453192518875,
+      10.821579727740412
+    ],
+    "stratum": "short-iron"
+  },
+  "074321a78f0654ce62db1fa1": {
+    "angle": 2,
+    "club": "Driver",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.6657272275528774,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "sky",
+    "light": "bright",
+    "reference": [
+      58.93151323710902,
+      50.94454187640429,
+      8.584447921091595
+    ],
+    "stratum": "contact"
+  },
+  "074da614685d36014a3e2ed9": {
+    "angle": 34,
+    "club": "9i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5091032509094285,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "cool",
+    "reference": [
+      44.58797174458325,
+      14.54836279066498,
+      47.945709381576975
+    ],
+    "stratum": "wide"
+  },
+  "07fd76c987e1a228d9ed0a89": {
+    "angle": 12,
+    "club": "7H",
+    "cm": 57,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3985280211488757,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "dim",
+    "reference": [
+      92.95313028688878,
+      29.4675783887887,
+      0.18724747585388055
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "0933267755c3029f0d7e292a": {
+    "angle": 2,
+    "club": "54\u00b0",
+    "cm": 79,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      56.40466237898025,
+      43.6665630177493,
+      -12.167298645856233
+    ],
+    "stratum": "wedge"
+  },
+  "09c9a2f790bbcec97f360d77": {
+    "angle": 30,
+    "club": "Driver",
+    "cm": 58,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 1.1527973089923722,
+    "frames": 31,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "cool",
+    "reference": [
+      58.10635073574824,
+      2.623328313782462,
+      -10.449165174014698
+    ],
+    "stratum": "driver"
+  },
+  "0ad190a343718169cdd3370c": {
+    "angle": 2,
+    "club": "Driver",
+    "cm": 51,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.20176357410040358,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "low-face",
+    "light": "warm",
+    "reference": [
+      141.93057088223506,
+      7.855329827424382,
+      4.504400629920035
+    ],
+    "stratum": "contact"
+  },
+  "0b40583f0136385690b3ffbd": {
+    "angle": 20,
+    "club": "58\u00b0",
+    "cm": 104,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 1.161004096867288,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "day",
+    "reference": [
+      30.78297272896503,
+      45.1160841758006,
+      6.042926777899895
+    ],
+    "stratum": "partial"
+  },
+  "0e62c7f7a319bd73ef11c9ac": {
+    "angle": 3,
+    "club": "9i",
+    "cm": 67,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0717686732773977,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "dim",
+    "reference": [
+      69.44632143052046,
+      25.59957239766614,
+      -0.8039149012637822
+    ],
+    "stratum": "iron"
+  },
+  "0e68027d58aaaea39d60d394": {
+    "angle": 23,
+    "club": "4i",
+    "cm": 75,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0917770112341416,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "top",
+    "light": "shade",
+    "reference": [
+      62.773673937831006,
+      2.094832062748244,
+      -2.3772880195399724
+    ],
+    "stratum": "low"
+  },
+  "0ef66b0ed666cc586dd5e05c": {
+    "angle": 7,
+    "club": "4i",
+    "cm": 102,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.4333222220179079,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "warm",
+    "reference": [
+      104.06290731904582,
+      19.074695336134578,
+      -3.8996751261059175
+    ],
+    "stratum": "long-iron"
+  },
+  "0fb748075045dca880a475df": {
+    "angle": 11,
+    "club": "8i",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 1.4338295128901237,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "cool",
+    "reference": [
+      53.19095187700507,
+      24.07344553230986,
+      -7.530112301559836
+    ],
+    "stratum": "short-iron"
+  },
+  "0feee8b075f840a8169a3dd0": {
+    "angle": 13,
+    "club": "PW",
+    "cm": 87,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.3296813571535531,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "shade",
+    "reference": [
+      27.2565053698073,
+      55.0828273335077,
+      2.8914714882536705
+    ],
+    "stratum": "high"
+  },
+  "105350b70c5417a2a74d206b": {
+    "angle": 14,
+    "club": "SW",
+    "cm": 84,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 2.288704598268847,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "cool",
+    "reference": [
+      31.19650808106804,
+      43.143806620892704,
+      2.444562515723774
+    ],
+    "stratum": "wedge"
+  },
+  "10a52513efdc5f7c118e0899": {
+    "angle": 6,
+    "club": "8i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.4518305777568992,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "shade",
+    "reference": [
+      78.6689397420314,
+      2.399110390459541,
+      6.454933243340783
+    ],
+    "stratum": "iron"
+  },
+  "10dd7ac562ba7273b716ff18": {
+    "angle": 5,
+    "club": "48\u00b0",
+    "cm": 95,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "cool",
+    "reference": [
+      39.07145636872216,
+      4.866774374363876,
+      49.03513265838113
+    ],
+    "stratum": "wide"
+  },
+  "110dbd65b9a1c6288b6c7213": {
+    "angle": 34,
+    "club": "54\u00b0",
+    "cm": 55,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9619469941996558,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bunker",
+    "light": "warm",
+    "reference": [
+      9.09495713500835,
+      52.40989080205461,
+      0.3008240588628732
+    ],
+    "stratum": "high"
+  },
+  "1172886cb831a597b4d21e52": {
+    "angle": 43,
+    "club": "3i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "day",
+    "reference": [
+      93.9725879997917,
+      12.67702612900043,
+      4.518285254798117
+    ],
+    "stratum": "long-iron"
+  },
+  "1182ae57bdd8214ae692aaba": {
+    "angle": 11,
+    "club": "4i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.764618732624577,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      111.58615183723069,
+      13.9667616387443,
+      -7.196216430331487
+    ],
+    "stratum": "long-iron"
+  },
+  "11932f314f14872bd01371c5": {
+    "angle": 7,
+    "club": "Driver",
+    "cm": 63,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.5964956755696416,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "cool",
+    "reference": [
+      112.65471834286816,
+      10.772446759572977,
+      -1.355346744891493
+    ],
+    "stratum": "driver"
+  },
+  "1212520f3025f32e422b8d37": {
+    "angle": 46,
+    "club": "5i",
+    "cm": 35,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "top",
+    "light": "cool",
+    "reference": [
+      33.131250530576835,
+      2.0615368535161847,
+      -7.064770685118039
+    ],
+    "stratum": "low"
+  },
+  "124f375705584b47881dd673": {
+    "angle": 10,
+    "club": "Driver",
+    "cm": 89,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 3.6193105557627154,
+    "frames": 31,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "sky",
+    "light": "bright",
+    "reference": [
+      91.48820520015055,
+      52.838509086514975,
+      8.745305994889046
+    ],
+    "stratum": "contact"
+  },
+  "131e277d38f9f8baa7c5f391": {
+    "angle": 19,
+    "club": "9i",
+    "cm": 101,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.2614115982594916,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      72.60085877694851,
+      26.645843785154863,
+      -2.2953776174405145
+    ],
+    "stratum": "iron"
+  },
+  "13b4edff59d844ad72f273c4": {
+    "angle": 3,
+    "club": "Driver",
+    "cm": 59,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.5470474896152865,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "400-yard",
+    "light": "warm",
+    "reference": [
+      225.87513969180372,
+      17.185224152433104,
+      -0.39434065040427374
+    ],
+    "stratum": "fast"
+  },
+  "13d17d5ccd9afa60728b9bcd": {
+    "angle": 64,
+    "club": "Driver",
+    "cm": 39,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.931558395688523,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "day",
+    "reference": [
+      211.51700791694242,
+      12.517604938440867,
+      -1.3568375528802794
+    ],
+    "stratum": "fast"
+  },
+  "14b9fe0522073534b0d58783": {
+    "angle": 10,
+    "club": "8i",
+    "cm": 75,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.53604959728388,
+    "frames": 26,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      93.01729655570036,
+      23.435726854520084,
+      -7.919997885803111
+    ],
+    "stratum": "iron"
+  },
+  "14cd7b69649ed045126191a8": {
+    "angle": 1,
+    "club": "3i",
+    "cm": 82,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      133.31996833170442,
+      9.366873460763811,
+      1.337806239996575
+    ],
+    "stratum": "long-iron"
+  },
+  "14e49dc33f47bc0e8411cded": {
+    "angle": 8,
+    "club": "8i",
+    "cm": 62,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 3.318386536658299,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      97.64670482000271,
+      31.24877570092095,
+      1.38785378930365
+    ],
+    "stratum": "short-iron"
+  },
+  "15895d84e006fcea3eedc0dd": {
+    "angle": 6,
+    "club": "4H",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0197573642164697,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "day",
+    "reference": [
+      104.4980261974369,
+      17.9404371769648,
+      -1.8058623730441037
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "15cd6c8b55a4883b5e2614f9": {
+    "angle": 12,
+    "club": "2i",
+    "cm": 52,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.281993198858123,
+    "frames": 32,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "cool",
+    "reference": [
+      53.934580607871204,
+      9.462451911619471,
+      8.148716115287522
+    ],
+    "stratum": "long-iron"
+  },
+  "163d19a4861301a6d851aff7": {
+    "angle": 12,
+    "club": "7i",
+    "cm": 70,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.23058775762350917,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      108.02312410570815,
+      30.510871543868255,
+      8.002470813529902
+    ],
+    "stratum": "short-iron"
+  },
+  "16ac17af9601449bf4c4157e": {
+    "angle": 39,
+    "club": "2i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.40141216257630097,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "dim",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "16d4e760dfeb7e264016c960": {
+    "angle": 15,
+    "club": "3i",
+    "cm": 80,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5457528755609774,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "16e10b7d50b3aab7b5f13747": {
+    "angle": 5,
+    "club": "7i",
+    "cm": 89,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 2.5346208344800476,
+    "frames": 23,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      90.71548306611527,
+      22.373435144382945,
+      -0.5900611993437035
+    ],
+    "stratum": "iron"
+  },
+  "17d0034042d5616fcac50dec": {
+    "angle": 52,
+    "club": "PW",
+    "cm": 27,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 0.9424892061924629,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bunker",
+    "light": "shade",
+    "reference": [
+      19.95088005952965,
+      48.29145480773146,
+      0.22018413198511871
+    ],
+    "stratum": "high"
+  },
+  "192982d81095ce1ac8efb1fb": {
+    "angle": 5,
+    "club": "2i",
+    "cm": 101,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.5200402496895755,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "shade",
+    "reference": [
+      105.48019235201532,
+      6.506884815190469,
+      11.636540799690415
+    ],
+    "stratum": "long-iron"
+  },
+  "194dc02c341f003aafee6f7d": {
+    "angle": 14,
+    "club": "Driver",
+    "cm": 79,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.9749636403200375,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "pop-up",
+    "light": "bright",
+    "reference": [
+      68.57320894755962,
+      50.7523398472805,
+      2.4399351050909166
+    ],
+    "stratum": "contact"
+  },
+  "199a5f82e25d023eb1c69c77": {
+    "angle": 11,
+    "club": "5W",
+    "cm": 65,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7470456460045632,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "shade",
+    "reference": [
+      70.0861898561612,
+      7.786725559561058,
+      12.348290621239055
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "19ae88b0f71fc842140d42e0": {
+    "angle": 10,
+    "club": "Driver",
+    "cm": 76,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.2201130692479826,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "dim",
+    "reference": [
+      105.00487640141218,
+      8.16499352569674,
+      -0.8444418292851691
+    ],
+    "stratum": "driver"
+  },
+  "19f2f836611ad06c3247c825": {
+    "angle": 21,
+    "club": "SW",
+    "cm": 71,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "warm",
+    "reference": [
+      9.739306891653081,
+      41.792938435880565,
+      6.148178452414515
+    ],
+    "stratum": "wedge"
+  },
+  "1aee772cda7130a6d1107a9b": {
+    "angle": 1,
+    "club": "2H",
+    "cm": 96,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5294706790487512,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      129.56542867744108,
+      8.489016285943825,
+      -4.161550136210605
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "1b2d51d72a3e61bc8897421b": {
+    "angle": 1,
+    "club": "SW",
+    "cm": 92,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "shade",
+    "reference": [
+      21.829327276406435,
+      40.41329044684222,
+      -3.4244121200798725
+    ],
+    "stratum": "wedge"
+  },
+  "1d754dd04bbd5d05cb9d36fe": {
+    "angle": 9,
+    "club": "Driver",
+    "cm": 73,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      116.80583078377492,
+      4.207360188854388,
+      -1.2179462030271309
+    ],
+    "stratum": "driver"
+  },
+  "1d9b3a8d819995931e2b7be1": {
+    "angle": 0,
+    "club": "3W",
+    "cm": 82,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      97.49484499128089,
+      15.27734989143133,
+      4.859762333610464
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "1e087842aba8eb1d6c185970": {
+    "angle": 11,
+    "club": "PW",
+    "cm": 96,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9429559867369367,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      78.75382689163443,
+      33.21604621746417,
+      8.329859265655422
+    ],
+    "stratum": "wedge"
+  },
+  "1e194f28ec69bbf17ffd5678": {
+    "angle": 7,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.7648747683988301,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "bright",
+    "reference": [
+      37.13120962892922,
+      6.791484120065329,
+      -6.452767522782125
+    ],
+    "stratum": "wedge"
+  },
+  "21c4cc504759fc39b34535b8": {
+    "angle": 11,
+    "club": "7i",
+    "cm": 105,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.6550896919075737,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "bright",
+    "reference": [
+      59.86010968414516,
+      6.290554233568235,
+      69.54880829370319
+    ],
+    "stratum": "wide"
+  },
+  "221997ef41e7db167febf900": {
+    "angle": 13,
+    "club": "Driver",
+    "cm": 72,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.5521529614764895,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "cool",
+    "reference": [
+      117.30727900245624,
+      5.866677679433716,
+      3.34709215977511
+    ],
+    "stratum": "driver"
+  },
+  "2280b581b1c6ff42be346f29": {
+    "angle": 7,
+    "club": "54\u00b0",
+    "cm": 69,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.9409913901305637,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "shade",
+    "reference": [
+      76.79934152819982,
+      39.41638133112648,
+      -1.281859410287744
+    ],
+    "stratum": "wedge"
+  },
+  "22d8ddba8089a05289ec974d": {
+    "angle": 14,
+    "club": "7i",
+    "cm": 95,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0798097070522443,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "shade",
+    "reference": [
+      22.322500481633487,
+      23.7797239080707,
+      2.0077254235406388
+    ],
+    "stratum": "bag"
+  },
+  "2433f74c407a5efa0f481b51": {
+    "angle": 3,
+    "club": "62\u00b0",
+    "cm": 62,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.4330555928090561,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      56.08181916402971,
+      50.57361953407063,
+      9.109295441717046
+    ],
+    "stratum": "wedge"
+  },
+  "243f104ee86dcd452895878c": {
+    "angle": 6,
+    "club": "Driver",
+    "cm": 104,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.18531685257814737,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      114.73153778482971,
+      10.871572181547055,
+      6.561645627538724
+    ],
+    "stratum": "driver"
+  },
+  "24d0dbfed1369a709d7248f6": {
+    "angle": 10,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.2501505684605975,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      165.32718033446136,
+      6.704735713252271,
+      -6.475575879975338
+    ],
+    "stratum": "driver"
+  },
+  "26255565033305c13c7ce84f": {
+    "angle": 6,
+    "club": "9i",
+    "cm": 51,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8950728393213236,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "dim",
+    "reference": [
+      80.4127201921101,
+      30.28576690256074,
+      -2.4849714700662826
+    ],
+    "stratum": "short-iron"
+  },
+  "26ea05abfa655e69bf0da38b": {
+    "angle": 40,
+    "club": "9i",
+    "cm": 93,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.765999559017883,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "27986f2a24e614c2b4d75d9a": {
+    "angle": 33,
+    "club": "44\u00b0",
+    "cm": 90,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 0.6164328303448395,
+    "frames": 29,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "shade",
+    "reference": [
+      77.1330695621087,
+      32.26163489865205,
+      2.9275218606449007
+    ],
+    "stratum": "wedge"
+  },
+  "281d4fea1ef64521e129d84b": {
+    "angle": 2,
+    "club": "7H",
+    "cm": 57,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.17260574000699622,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "shade",
+    "reference": [
+      82.69330878001446,
+      28.236366872792296,
+      -0.803499800041036
+    ],
+    "stratum": "bag"
+  },
+  "28c9d3f212b6d0ec71dbe2d4": {
+    "angle": 4,
+    "club": "SW",
+    "cm": 57,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.43723191947844403,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "cool",
+    "reference": [
+      61.01881499753801,
+      38.802346547097905,
+      -0.48629427814124276
+    ],
+    "stratum": "wedge"
+  },
+  "29075668945eb44197786fbb": {
+    "angle": 5,
+    "club": "Driver",
+    "cm": 97,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.38645323275017407,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "low-drive",
+    "light": "dim",
+    "reference": [
+      83.8465593403085,
+      9.04919135303499,
+      -9.740200643897579
+    ],
+    "stratum": "contact"
+  },
+  "29ecfa0001bc1eec4a21e0fc": {
+    "angle": 8,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.49964135674321886,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "warm",
+    "reference": [
+      37.2313351253583,
+      31.584118946379956,
+      0.22506297682484722
+    ],
+    "stratum": "partial"
+  },
+  "2a83871134d436d6ff29c098": {
+    "angle": 18,
+    "club": "7i",
+    "cm": 54,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      98.15447713557276,
+      23.214538478228707,
+      7.270365073821425
+    ],
+    "stratum": "short-iron"
+  },
+  "2aa32510adfd41c25a020717": {
+    "angle": 11,
+    "club": "9i",
+    "cm": 58,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.5780668887253833,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "dim",
+    "reference": [
+      18.134622495433018,
+      29.62814690452951,
+      0.9621612367153389
+    ],
+    "stratum": "short-iron"
+  },
+  "2aada82f4e41e54ee5444049": {
+    "angle": 0,
+    "club": "7i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.6692905646936698,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "dim",
+    "reference": [
+      79.32957146450298,
+      30.32895918330388,
+      -14.206506148111442
+    ],
+    "stratum": "short-iron"
+  },
+  "2b778f377a358c5c6cff7a73": {
+    "angle": 5,
+    "club": "Driver",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.578565482728908,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "shade",
+    "reference": [
+      116.55880812267925,
+      3.7046179543041777,
+      0.9248720554330917
+    ],
+    "stratum": "driver"
+  },
+  "2d0ed5d2dbbd2bff66ef297a": {
+    "angle": 3,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.6410333602718652,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "35%",
+    "light": "bright",
+    "reference": [
+      18.84008202151645,
+      45.910754264359774,
+      -5.902385511790574
+    ],
+    "stratum": "partial"
+  },
+  "2d54a9de97d1271597e8a44c": {
+    "angle": 11,
+    "club": "48\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.6968157234514836,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chip",
+    "light": "warm",
+    "reference": [
+      16.693086394364915,
+      22.453386364973227,
+      -1.7573027537765178
+    ],
+    "stratum": "partial"
+  },
+  "2de23ebbfbe32d8ad1e7b4e3": {
+    "angle": 8,
+    "club": "2W",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.57736858433663,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "2e5db8eaea097220332b6069": {
+    "angle": 10,
+    "club": "48\u00b0",
+    "cm": 89,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.754757475020925,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "2eda153cdc93e15109bc7263": {
+    "angle": 2,
+    "club": "Driver",
+    "cm": 84,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 2.0941020191764514,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "pop-up",
+    "light": "warm",
+    "reference": [
+      86.05851548415818,
+      55.59174633904783,
+      6.883903172850653
+    ],
+    "stratum": "contact"
+  },
+  "2ff93b28ce80a369138827f7": {
+    "angle": 11,
+    "club": "48\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.7563697124730575,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "warm",
+    "reference": [
+      49.5774182048347,
+      3.752905857378531,
+      62.86954417117188
+    ],
+    "stratum": "wide"
+  },
+  "3060a30b29fca0805993c3f4": {
+    "angle": 27,
+    "club": "5H",
+    "cm": 78,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "dim",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "30f938e7e7c401cfc82bd269": {
+    "angle": 15,
+    "club": "6i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 25,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      79.52391683205055,
+      20.170186035002963,
+      5.351130807499673
+    ],
+    "stratum": "short-iron"
+  },
+  "3103520c2b7b1b8d7be05997": {
+    "angle": 13,
+    "club": "7W",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.981342599185617,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "dim",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "31a02c8960c768cf33638688": {
+    "angle": 0,
+    "club": "4i",
+    "cm": 91,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      51.726975482528424,
+      16.63257846446154,
+      -7.368164068138004
+    ],
+    "stratum": "long-iron"
+  },
+  "321f1d00d67dacc4801a061b": {
+    "angle": 42,
+    "club": "5W",
+    "cm": 60,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.27110650999613733,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "bright",
+    "reference": [
+      112.30111655470424,
+      13.355041169824103,
+      12.324132714107856
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "323f1d86dd5a5edd0fa74a90": {
+    "angle": 3,
+    "club": "9i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.40176259884603,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "32661be3920c306b196ce196": {
+    "angle": 7,
+    "club": "Driver",
+    "cm": 104,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.42018487306135294,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "shade",
+    "reference": [
+      168.24027592975148,
+      5.487112552576446,
+      16.339783925963946
+    ],
+    "stratum": "driver"
+  },
+  "328ec583e29c383139f8ffe8": {
+    "angle": 50,
+    "club": "Putter",
+    "cm": 48,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.47583413296177757,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "day",
+    "reference": [
+      19.89206663032908,
+      2.754888441779228,
+      0.24640017970017244
+    ],
+    "stratum": "slow"
+  },
+  "339aeb5e0a61650afc3c2e92": {
+    "angle": 40,
+    "club": "SW",
+    "cm": 64,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0106440336872857,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "day",
+    "reference": [
+      64.4186090970567,
+      3.1852877461977345,
+      8.200331613134734
+    ],
+    "stratum": "wedge"
+  },
+  "349a3df6ae7065ec63fc7dde": {
+    "angle": 15,
+    "club": "44\u00b0",
+    "cm": 92,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 3.242355215965069,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chip",
+    "light": "shade",
+    "reference": [
+      23.043943160666995,
+      26.771453008154545,
+      -7.661548633662006
+    ],
+    "stratum": "partial"
+  },
+  "34f8c9711502e4251e6559ae": {
+    "angle": 2,
+    "club": "6H",
+    "cm": 50,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0552175393206853,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "34fe6a87d3beb4d56a58500d": {
+    "angle": 9,
+    "club": "44\u00b0",
+    "cm": 76,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5434912788578933,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "day",
+    "reference": [
+      23.526110212708573,
+      36.033371610226276,
+      -0.097483606008039
+    ],
+    "stratum": "wedge"
+  },
+  "350d3f614546f3a2bfa92f58": {
+    "angle": 11,
+    "club": "48\u00b0",
+    "cm": 74,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.2817265138260804,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      42.814273160268115,
+      34.18313806043621,
+      5.5917496680231435
+    ],
+    "stratum": "partial"
+  },
+  "3513a91d0692d341523377e2": {
+    "angle": 7,
+    "club": "PW",
+    "cm": 66,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 3.604113508453095,
+    "frames": 30,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "day",
+    "reference": [
+      77.30133924889161,
+      35.925918349914085,
+      6.050611121109693
+    ],
+    "stratum": "wedge"
+  },
+  "351fb35b48d36e2b07cfbf33": {
+    "angle": 33,
+    "club": "9i",
+    "cm": 76,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      72.28087995864432,
+      34.599850117035956,
+      7.741709524670508
+    ],
+    "stratum": "short-iron"
+  },
+  "368d001c6711fcd0b6e153d7": {
+    "angle": 12,
+    "club": "2i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.37961499323969067,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "bright",
+    "reference": [
+      122.36695730360967,
+      15.973875491056921,
+      3.9039896770170226
+    ],
+    "stratum": "long-iron"
+  },
+  "38b04f9d977ff59348a1ddce": {
+    "angle": 10,
+    "club": "9i",
+    "cm": 60,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.4261967016718928,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "cool",
+    "reference": [
+      16.56772336492406,
+      38.061679219564255,
+      -1.754937430090614
+    ],
+    "stratum": "iron"
+  },
+  "393f6578cb75cccd958f428d": {
+    "angle": 10,
+    "club": "8i",
+    "cm": 105,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.3842828298073195,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "day",
+    "reference": [
+      70.24184952420457,
+      2.924107761227575,
+      -0.4643099457385398
+    ],
+    "stratum": "short-iron"
+  },
+  "3acc6936838fec6ca3087130": {
+    "angle": 36,
+    "club": "PW",
+    "cm": 68,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 2.8553521167982625,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "dim",
+    "reference": [
+      24.141910649740602,
+      31.414638949839492,
+      10.257317572345626
+    ],
+    "stratum": "partial"
+  },
+  "3aee7e5d580fc5fe71964e1b": {
+    "angle": 1,
+    "club": "Driver",
+    "cm": 91,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 1.3152017554409934,
+    "frames": 15,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "dim",
+    "reference": [
+      200.7540842403839,
+      16.597966724614572,
+      -1.862641540822622
+    ],
+    "stratum": "fast"
+  },
+  "3b6176c5539a3448364f777a": {
+    "angle": 20,
+    "club": "9W",
+    "cm": 92,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.2690162923534566,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "shade",
+    "reference": [
+      46.70106563912611,
+      13.845537374023378,
+      -6.8137251176664035
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "3b6c736107c4f2b13c61cedc": {
+    "angle": 6,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "shade",
+    "reference": [
+      155.62690414774954,
+      10.674966348145194,
+      -5.403235710454069
+    ],
+    "stratum": "driver"
+  },
+  "3b7340ef95f08a24123949b8": {
+    "angle": 5,
+    "club": "8i",
+    "cm": 105,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.5630143516793364,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "shade",
+    "reference": [
+      63.66686065905352,
+      31.506604357658773,
+      -9.16125567494529
+    ],
+    "stratum": "iron"
+  },
+  "3b737af9e6733c690ce50527": {
+    "angle": 11,
+    "club": "7W",
+    "cm": 92,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.2889259510020272,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "day",
+    "reference": [
+      89.20446732170177,
+      10.818914625139286,
+      -0.5937500887141923
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "3ce70f8ccce94650a1438c08": {
+    "angle": 1,
+    "club": "PW",
+    "cm": 50,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.2143922427093879,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "shade",
+    "reference": [
+      63.39307304584471,
+      31.23313157698504,
+      5.357423437445907
+    ],
+    "stratum": "wedge"
+  },
+  "3d00432914f3ab9e2cd29c41": {
+    "angle": 11,
+    "club": "52\u00b0",
+    "cm": 84,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.629088982485604,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "warm",
+    "reference": [
+      31.186127051532733,
+      17.221212187295993,
+      39.22802318529542
+    ],
+    "stratum": "wide"
+  },
+  "3d4214805376c02229327053": {
+    "angle": 17,
+    "club": "54\u00b0",
+    "cm": 74,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3208845289809123,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      62.85483653991589,
+      38.960436811892556,
+      -4.39880530085969
+    ],
+    "stratum": "wedge"
+  },
+  "3d47521aa67a60bcd3785669": {
+    "angle": 15,
+    "club": "8i",
+    "cm": 105,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.7572696775903537,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "warm",
+    "reference": [
+      63.06096533598672,
+      30.530026237038722,
+      -4.937663654805286
+    ],
+    "stratum": "short-iron"
+  },
+  "3f8124ff47a6f1bf72ebbe88": {
+    "angle": 8,
+    "club": "52\u00b0",
+    "cm": 79,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.37737576565503256,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "3fc46dbf6e0bc06c52b6a42e": {
+    "angle": 1,
+    "club": "PW",
+    "cm": 81,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.53457016013525,
+    "frames": 27,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      84.6819986158319,
+      32.83907259732431,
+      -6.328226019948047
+    ],
+    "stratum": "wedge"
+  },
+  "422729e9d944f42361cd6a71": {
+    "angle": 6,
+    "club": "Driver",
+    "cm": 91,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7134204828508066,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      54.25426305552041,
+      5.877978806222258,
+      2.208360339367577
+    ],
+    "stratum": "driver"
+  },
+  "425723fcd326e768ed9fe1b5": {
+    "angle": 11,
+    "club": "Driver",
+    "cm": 57,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.44778074360139875,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      113.2595096895208,
+      3.141988223360969,
+      2.4584801809557457
+    ],
+    "stratum": "driver"
+  },
+  "42727377f879f255aec5f0ae": {
+    "angle": 9,
+    "club": "48\u00b0",
+    "cm": 54,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8348568308501539,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "shade",
+    "reference": [
+      63.14497026973169,
+      39.50559333618178,
+      11.508543814932784
+    ],
+    "stratum": "wedge"
+  },
+  "428fbe4bed794c8b93e5d956": {
+    "angle": 4,
+    "club": "LW",
+    "cm": 56,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.259287509991114,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "dim",
+    "reference": [
+      41.094629000095615,
+      3.9758350037753623,
+      48.85599532628056
+    ],
+    "stratum": "wide"
+  },
+  "42c089289069325892039982": {
+    "angle": 8,
+    "club": "7i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.39447435376551104,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      103.48262990227316,
+      23.179990704135555,
+      0.181792724144996
+    ],
+    "stratum": "iron"
+  },
+  "4676fe1e5a00c2fad9647c51": {
+    "angle": 58,
+    "club": "Putter",
+    "cm": 48,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "bright",
+    "reference": [
+      12.882836094060096,
+      2.6830244918742325,
+      2.0852126516506266
+    ],
+    "stratum": "slow"
+  },
+  "467821774f0c4aafb08e62d6": {
+    "angle": 6,
+    "club": "Driver",
+    "cm": 51,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.8814553492970542,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "warm",
+    "reference": [
+      103.6850076101054,
+      8.213476563121823,
+      3.5087128562579144
+    ],
+    "stratum": "driver"
+  },
+  "46c74c8fe1fa1c37d5ba86c2": {
+    "angle": 4,
+    "club": "Driver",
+    "cm": 105,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.541922434006008,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      173.84977024967722,
+      3.9147574776138176,
+      2.2142218323551464
+    ],
+    "stratum": "driver"
+  },
+  "47536e1b945dc9858c45f7b3": {
+    "angle": 7,
+    "club": "GW",
+    "cm": 73,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.7320224763574725,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "bump-run",
+    "light": "bright",
+    "reference": [
+      18.924551101630534,
+      10.57653363471036,
+      7.719243236121913
+    ],
+    "stratum": "partial"
+  },
+  "49a63556753162c582363a37": {
+    "angle": 6,
+    "club": "54\u00b0",
+    "cm": 56,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.7011054080308057,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "35%",
+    "light": "day",
+    "reference": [
+      24.906418104322356,
+      38.16082521369095,
+      3.0241988712398364
+    ],
+    "stratum": "partial"
+  },
+  "49ae071b944c47a25a7742ae": {
+    "angle": 11,
+    "club": "LW",
+    "cm": 56,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5173967525961348,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "day",
+    "reference": [
+      55.87153784513391,
+      45.10798035531739,
+      0.6855157931467739
+    ],
+    "stratum": "wedge"
+  },
+  "49fcb976de87615cf98e0180": {
+    "angle": 11,
+    "club": "48\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      78.77674760770391,
+      36.389687682937165,
+      -6.479500774551516
+    ],
+    "stratum": "wedge"
+  },
+  "4a6deb4e16f32497e377399c": {
+    "angle": 4,
+    "club": "2i",
+    "cm": 81,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.37261038652508166,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      102.23233405596336,
+      13.777424642836953,
+      7.612347655865563
+    ],
+    "stratum": "long-iron"
+  },
+  "4b4724424b09650bf44fce6b": {
+    "angle": 2,
+    "club": "58\u00b0",
+    "cm": 83,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "35%",
+    "light": "warm",
+    "reference": [
+      18.821520029715305,
+      38.875288957347514,
+      5.772951684203461
+    ],
+    "stratum": "partial"
+  },
+  "4ce6ca02c2210e185d2dbd0c": {
+    "angle": 9,
+    "club": "GW",
+    "cm": 54,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 0.23966489156273152,
+    "frames": 32,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "shade",
+    "reference": [
+      62.34153729570281,
+      3.861191073447901,
+      5.1268641569405355
+    ],
+    "stratum": "wedge"
+  },
+  "4d6bd7ad9b19ab9e471483db": {
+    "angle": 36,
+    "club": "2W",
+    "cm": 90,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.4292807127883291,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "warm",
+    "reference": [
+      141.7832368263524,
+      4.244576358497152,
+      -4.044847728480536
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "4e6043443521da60faf81443": {
+    "angle": 1,
+    "club": "5i",
+    "cm": 74,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.5828208025261074,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "day",
+    "reference": [
+      95.16119606093459,
+      23.5411535414322,
+      4.616658963214716
+    ],
+    "stratum": "long-iron"
+  },
+  "4e62204fe96229d05ef6dcc1": {
+    "angle": 5,
+    "club": "6i",
+    "cm": 69,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      114.85446615326013,
+      20.273344817573623,
+      9.730461614317315
+    ],
+    "stratum": "short-iron"
+  },
+  "4ed7fde30b359d2e734dce78": {
+    "angle": 4,
+    "club": "48\u00b0",
+    "cm": 102,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 32,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "dim",
+    "reference": [
+      61.15082145240248,
+      4.817009201335418,
+      -5.190570022040317
+    ],
+    "stratum": "wedge"
+  },
+  "4ff2bd4fc98127736b3216b3": {
+    "angle": 9,
+    "club": "3i",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "dim",
+    "reference": [
+      131.0415076941504,
+      15.099842902949431,
+      -14.082038719018229
+    ],
+    "stratum": "long-iron"
+  },
+  "5095f8f26ea7b41eaf991e86": {
+    "angle": 1,
+    "club": "4W",
+    "cm": 97,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.8756476675892081,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "warm",
+    "reference": [
+      44.362746893884164,
+      9.03087908187058,
+      -7.785561105985385
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "51d2f2a8117b8532841d4ff9": {
+    "angle": 4,
+    "club": "2W",
+    "cm": 50,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "day",
+    "reference": [
+      28.917276384433634,
+      6.820477159491692,
+      6.295802503802098
+    ],
+    "stratum": "bag"
+  },
+  "5205201b949d2c7b1eb72623": {
+    "angle": 4,
+    "club": "7H",
+    "cm": 74,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      103.0524350627251,
+      24.08762613333358,
+      -2.736592628169326
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "52954fd741368b905371d961": {
+    "angle": 20,
+    "club": "6i",
+    "cm": 87,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.253245663284675,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "top",
+    "light": "bright",
+    "reference": [
+      30.09489216145766,
+      2.356439690321199,
+      -4.594170937607091
+    ],
+    "stratum": "low"
+  },
+  "52ce0dd9a119de85559e6cc2": {
+    "angle": 5,
+    "club": "2W",
+    "cm": 71,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.31955888079393774,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "55e9f89affa61b87df48ca33": {
+    "angle": 9,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0161647464481298,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      152.56626154679395,
+      3.0744696657899713,
+      -6.465115965930581
+    ],
+    "stratum": "driver"
+  },
+  "56201a9eebf769ecde62f63e": {
+    "angle": 14,
+    "club": "4W",
+    "cm": 73,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.2645868010220889,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "shade",
+    "reference": [
+      95.25986733767712,
+      13.47051282090767,
+      -1.8538078516589171
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "57f3216472f8aceed2432045": {
+    "angle": 15,
+    "club": "Driver",
+    "cm": 50,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.37782287556990085,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "day",
+    "reference": [
+      168.1961174618642,
+      11.36587923899739,
+      -1.4232164084385448
+    ],
+    "stratum": "driver"
+  },
+  "5954c1b32c7971c9d5dcaef8": {
+    "angle": 15,
+    "club": "9i",
+    "cm": 97,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9549376771868076,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bump-run",
+    "light": "dim",
+    "reference": [
+      35.444051266896075,
+      8.85228153392207,
+      1.1742473681930201
+    ],
+    "stratum": "low"
+  },
+  "59eea23e8b2c3c3d167ad3af": {
+    "angle": 58,
+    "club": "3i",
+    "cm": 24,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 1.6893577388319425,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "dim",
+    "reference": [
+      59.862767592084815,
+      14.470969879426905,
+      51.46863601574366
+    ],
+    "stratum": "wide"
+  },
+  "5b15a22c2c11a0514d6d3148": {
+    "angle": 4,
+    "club": "5i",
+    "cm": 59,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9329779608239276,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "dim",
+    "reference": [
+      109.82122330235194,
+      16.236383973610373,
+      -0.563868317856822
+    ],
+    "stratum": "long-iron"
+  },
+  "5c007bfc2f2e253bf3019949": {
+    "angle": 1,
+    "club": "64\u00b0",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.40058502749044383,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "warm",
+    "reference": [
+      43.62713310809886,
+      6.288727754512321,
+      3.4989683175102537
+    ],
+    "stratum": "bag"
+  },
+  "5c60f22399234d5e79fdf8eb": {
+    "angle": 22,
+    "club": "9W",
+    "cm": 97,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9024325277911251,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      76.14312677084642,
+      14.514391670477924,
+      3.850540531401116
+    ],
+    "stratum": "bag"
+  },
+  "5c884d2e6263fcf32371197f": {
+    "angle": 10,
+    "club": "3W",
+    "cm": 72,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.5092551204015929,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "bright",
+    "reference": [
+      66.06226068642184,
+      14.51777187625631,
+      -10.289549764650177
+    ],
+    "stratum": "bag"
+  },
+  "5cc593fcb81f65340f07ccb5": {
+    "angle": 0,
+    "club": "64\u00b0",
+    "cm": 92,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.0961968291857507,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      18.293611057199897,
+      48.597051515683994,
+      10.21270115685585
+    ],
+    "stratum": "wedge"
+  },
+  "5cf3268c4c5ee3b2fd668ae1": {
+    "angle": 11,
+    "club": "4i",
+    "cm": 78,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.42102353177337126,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "stinger",
+    "light": "shade",
+    "reference": [
+      102.98519256767757,
+      6.793149689190368,
+      9.222703517040628
+    ],
+    "stratum": "low"
+  },
+  "5d632e10b0871fbffd729367": {
+    "angle": 0,
+    "club": "54\u00b0",
+    "cm": 73,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3482645114615138,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "dim",
+    "reference": [
+      63.59637659281064,
+      41.99063098503234,
+      1.2789219919419608
+    ],
+    "stratum": "wedge"
+  },
+  "60ee69e7484c7c037d240ace": {
+    "angle": 47,
+    "club": "Putter",
+    "cm": 27,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "shade",
+    "reference": [
+      15.013534692601265,
+      2.6862700139347946,
+      -0.6154176792259918
+    ],
+    "stratum": "slow"
+  },
+  "60f75dba65d042f80769f399": {
+    "angle": 42,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "warm",
+    "reference": [
+      39.63810675479537,
+      42.928101838796934,
+      2.217662228984378
+    ],
+    "stratum": "partial"
+  },
+  "610d6d32147e56ba897596db": {
+    "angle": 44,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3805865894798999,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "bright",
+    "reference": [
+      49.190736102840376,
+      2.662273321310429,
+      8.193006425195257
+    ],
+    "stratum": "driver"
+  },
+  "624b5708dad22228326c7ac7": {
+    "angle": 4,
+    "club": "3i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.62126551134732,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "bright",
+    "reference": [
+      103.71781688263982,
+      9.769890633139342,
+      5.8590734660466275
+    ],
+    "stratum": "long-iron"
+  },
+  "625cbd6e92014d4b7b4cba94": {
+    "angle": 20,
+    "club": "LW",
+    "cm": 84,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bunker",
+    "light": "warm",
+    "reference": [
+      10.069867279501985,
+      44.58138048386088,
+      4.405974129242498
+    ],
+    "stratum": "high"
+  },
+  "62e8f9acd3a350391db37677": {
+    "angle": 6,
+    "club": "7i",
+    "cm": 66,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.1573943114475913,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "dim",
+    "reference": [
+      115.05698566342326,
+      23.64909275501585,
+      0.9986880442293568
+    ],
+    "stratum": "short-iron"
+  },
+  "639824da8a5875e7848eb87a": {
+    "angle": 5,
+    "club": "3i",
+    "cm": 59,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 16,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "cool",
+    "reference": [
+      131.80260253115782,
+      11.829501134237667,
+      -2.117814972994923
+    ],
+    "stratum": "long-iron"
+  },
+  "64bb324de945ca01eddd23e6": {
+    "angle": 42,
+    "club": "9i",
+    "cm": 58,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.39982391385454846,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      86.03657413724407,
+      28.750509362563676,
+      0.915708192730715
+    ],
+    "stratum": "short-iron"
+  },
+  "64f8faed43238685d06b5223": {
+    "angle": 25,
+    "club": "44\u00b0",
+    "cm": 73,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 30,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "cool",
+    "reference": [
+      69.7939300061741,
+      32.90379805084377,
+      -5.451468858330019
+    ],
+    "stratum": "partial"
+  },
+  "65365b476f395baf49fc570b": {
+    "angle": 11,
+    "club": "2W",
+    "cm": 72,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 1.084276275452637,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "dim",
+    "reference": [
+      143.6338458216722,
+      6.811111439227781,
+      -11.025270141441604
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "65521bd5924fea208e30c4ed": {
+    "angle": 5,
+    "club": "44\u00b0",
+    "cm": 68,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "bump-run",
+    "light": "warm",
+    "reference": [
+      42.446076265814185,
+      10.122346788916945,
+      5.5345370337352735
+    ],
+    "stratum": "partial"
+  },
+  "65843fd8d413c492aff3359d": {
+    "angle": 13,
+    "club": "SW",
+    "cm": 93,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.7038041941109284,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "warm",
+    "reference": [
+      32.52318785761614,
+      48.360754200355096,
+      2.2017700974865337
+    ],
+    "stratum": "wedge"
+  },
+  "659d99b5768b1de6b4e6d0eb": {
+    "angle": 4,
+    "club": "Driver",
+    "cm": 83,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.8887341859974384,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "high-face",
+    "light": "shade",
+    "reference": [
+      164.64994801997335,
+      10.470567603941028,
+      5.848612749478594
+    ],
+    "stratum": "contact"
+  },
+  "6617580e8dc103f88b7a3fb4": {
+    "angle": 11,
+    "club": "5i",
+    "cm": 93,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.5745766782442434,
+    "frames": 25,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      84.89826264061293,
+      20.088473872494784,
+      1.3101793437091056
+    ],
+    "stratum": "long-iron"
+  },
+  "66dfb8e65e88eaeeb4580c4e": {
+    "angle": 15,
+    "club": "7i",
+    "cm": 57,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3388870518205404,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "shade",
+    "reference": [
+      50.736720058159996,
+      20.106907687470397,
+      -2.4711780210802226
+    ],
+    "stratum": "iron"
+  },
+  "6891cc62c5248af3cde85d39": {
+    "angle": 27,
+    "club": "5H",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.5012984695862959,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "warm",
+    "reference": [
+      137.2185395370048,
+      19.755516686288754,
+      -1.4383829936210824
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "68c92a2234067415988b2f89": {
+    "angle": 41,
+    "club": "6H",
+    "cm": 63,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "bright",
+    "reference": [
+      100.57182108669357,
+      22.00990308972864,
+      15.51326311443395
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "6906cc63ba421a2c89a449fa": {
+    "angle": 15,
+    "club": "7i",
+    "cm": 56,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 23,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "bright",
+    "reference": [
+      95.1755013777088,
+      24.335164787967443,
+      -0.24825856227976278
+    ],
+    "stratum": "iron"
+  },
+  "6afc83bcc1710274600f03bb": {
+    "angle": 3,
+    "club": "Driver",
+    "cm": 95,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.516028737827074,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      113.85780971007628,
+      5.347999900001432,
+      2.6480761111727973
+    ],
+    "stratum": "driver"
+  },
+  "6b4b7074ee00635b2e206765": {
+    "angle": 5,
+    "club": "LW",
+    "cm": 55,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8750913883250184,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "cool",
+    "reference": [
+      23.967054407227828,
+      38.04352945286907,
+      -9.509187194168161
+    ],
+    "stratum": "partial"
+  },
+  "6e2fac13afa54ac49e62113f": {
+    "angle": 0,
+    "club": "8i",
+    "cm": 59,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.26341762981326394,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      92.237405775939,
+      24.72102056638157,
+      2.4851329372361293
+    ],
+    "stratum": "short-iron"
+  },
+  "6e3ba76fa2509c3cd22575d4": {
+    "angle": 25,
+    "club": "5H",
+    "cm": 81,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "warm",
+    "reference": [
+      95.65164022087723,
+      24.426608595399244,
+      10.022306202369284
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "6e5ea621429852e0f5ff897b": {
+    "angle": 2,
+    "club": "7H",
+    "cm": 100,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.3318994140295911,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "70111f0b4417388fe6c571c9": {
+    "angle": 12,
+    "club": "9W",
+    "cm": 73,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "day",
+    "reference": [
+      113.46765050139537,
+      19.944128981877746,
+      -12.372731183175643
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "7030e358bc0712a906495a79": {
+    "angle": 5,
+    "club": "44\u00b0",
+    "cm": 87,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3871866783464809,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "bright",
+    "reference": [
+      67.23363338323865,
+      33.05714267290301,
+      -0.38461599553558956
+    ],
+    "stratum": "wedge"
+  },
+  "707ba2c8b6d61d3ab60b1d37": {
+    "angle": 15,
+    "club": "Putter",
+    "cm": 54,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.9854615785324138,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "warm",
+    "reference": [
+      10.617170319579532,
+      2.7173897300153818,
+      2.5414557106790547
+    ],
+    "stratum": "slow"
+  },
+  "721595aa9ff6782aa55eb72e": {
+    "angle": 8,
+    "club": "7i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 24,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      107.62977470106928,
+      28.795325805452862,
+      8.616880584331724
+    ],
+    "stratum": "short-iron"
+  },
+  "7283e204c89412ef2dc8b2e6": {
+    "angle": 11,
+    "club": "Driver",
+    "cm": 77,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0509432042035176,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "cool",
+    "reference": [
+      160.08596695668146,
+      6.295711998525389,
+      -16.321215618347914
+    ],
+    "stratum": "driver"
+  },
+  "733b68b41f3991b880b10b58": {
+    "angle": 28,
+    "club": "Driver",
+    "cm": 101,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 3.320298276726991,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "low-drive",
+    "light": "dim",
+    "reference": [
+      109.1987138813465,
+      6.827607406408852,
+      -0.3659179123217998
+    ],
+    "stratum": "contact"
+  },
+  "73855298957ef49f3b99aeb7": {
+    "angle": 7,
+    "club": "4W",
+    "cm": 61,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.424359143551944,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "shade",
+    "reference": [
+      148.2847779211194,
+      4.824795920489954,
+      -1.8887968295143853
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "739ab2d5c400d812aced0ad6": {
+    "angle": 26,
+    "club": "62\u00b0",
+    "cm": 57,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.2316364799698793,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "bright",
+    "reference": [
+      15.728632262426926,
+      47.628874263451976,
+      5.385147654845044
+    ],
+    "stratum": "partial"
+  },
+  "73b49ca25dacdba946c1a2d3": {
+    "angle": 39,
+    "club": "8i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0155833630564872,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "shade",
+    "reference": [
+      82.31096833616361,
+      6.777205943763062,
+      7.341669990281791
+    ],
+    "stratum": "short-iron"
+  },
+  "7516494cbb4a1293feb4007f": {
+    "angle": 2,
+    "club": "7H",
+    "cm": 90,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 2.6893604061625016,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "7740a60db193f4ba7e092960": {
+    "angle": 11,
+    "club": "44\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0143313676226406,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "shade",
+    "reference": [
+      34.1126866087452,
+      34.46802867028871,
+      -3.9451500448784316
+    ],
+    "stratum": "partial"
+  },
+  "77426a2559927a7a33731c4f": {
+    "angle": 6,
+    "club": "44\u00b0",
+    "cm": 54,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 3.430824891078089,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "25%",
+    "light": "shade",
+    "reference": [
+      25.20392555660504,
+      32.90333558861238,
+      3.975661230501953
+    ],
+    "stratum": "partial"
+  },
+  "776f7fb17ebdb386ecb7f844": {
+    "angle": 9,
+    "club": "62\u00b0",
+    "cm": 98,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      34.32142011449981,
+      50.18018570740626,
+      10.04999947115349
+    ],
+    "stratum": "wedge"
+  },
+  "77a86e8891cf12357d3d9384": {
+    "angle": 2,
+    "club": "LW",
+    "cm": 99,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      43.20402515954758,
+      36.51545231392227,
+      -1.5535600138081327
+    ],
+    "stratum": "bag"
+  },
+  "77b30825033addf75ca90ce0": {
+    "angle": 10,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 1.0738993143012963,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "shade",
+    "reference": [
+      28.903635536317932,
+      40.96599687416014,
+      0.22382586950156538
+    ],
+    "stratum": "partial"
+  },
+  "7854f5d0040cc861d3dd7f78": {
+    "angle": 10,
+    "club": "5H",
+    "cm": 97,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 0.376629218275315,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "shade",
+    "reference": [
+      92.5864226841125,
+      20.27854084585137,
+      -3.1428145223858963
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "797a6f9b27971043974815e9": {
+    "angle": 8,
+    "club": "7H",
+    "cm": 84,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.5665641647338912,
+    "frames": 32,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      75.12582286479469,
+      25.515415341989957,
+      -5.452444567566476
+    ],
+    "stratum": "bag"
+  },
+  "79a62e4995e736a06b3f1579": {
+    "angle": 9,
+    "club": "2i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8021642861334729,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      119.16397868535823,
+      10.336079718578684,
+      3.4682445296316695
+    ],
+    "stratum": "long-iron"
+  },
+  "79ad7d39cb1a002a02cb34cd": {
+    "angle": 64,
+    "club": "Driver",
+    "cm": 45,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.5544559724423587,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "day",
+    "reference": [
+      184.76533074428613,
+      17.229507034657626,
+      -2.0346488638067037
+    ],
+    "stratum": "fast"
+  },
+  "79e574b1b4fb5cc794286372": {
+    "angle": 16,
+    "club": "GW",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.209170367327209,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "warm",
+    "reference": [
+      57.301674895218795,
+      42.79870133635178,
+      -0.8099321878289735
+    ],
+    "stratum": "wedge"
+  },
+  "7a31284a3c632cb49b5c96de": {
+    "angle": 1,
+    "club": "LW",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "day",
+    "reference": [
+      15.189557953896198,
+      55.22018429732174,
+      -2.9442072328502316
+    ],
+    "stratum": "high"
+  },
+  "7a3dc2ca95890a56966f6ebe": {
+    "angle": 1,
+    "club": "SW",
+    "cm": 56,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 3.0898966988731393,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      30.963250071883394,
+      43.83255430916818,
+      -5.030864193280959
+    ],
+    "stratum": "wedge"
+  },
+  "7abaabdfa561f21607da3726": {
+    "angle": 39,
+    "club": "9i",
+    "cm": 76,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 0.7811526120771803,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "7ae2f2b0bc123bc71e37441a": {
+    "angle": 8,
+    "club": "7i",
+    "cm": 51,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.6705360142638663,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "shade",
+    "reference": [
+      53.8274942924685,
+      27.217174436680075,
+      -8.455467330427318
+    ],
+    "stratum": "short-iron"
+  },
+  "7afc162b7c635c82dd908d10": {
+    "angle": 5,
+    "club": "2i",
+    "cm": 103,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 0.9183160042316192,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "7b0c1b72194b13b9a28b0918": {
+    "angle": 22,
+    "club": "Driver",
+    "cm": 84,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5534789893518528,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "warm",
+    "reference": [
+      120.96246040576675,
+      4.388061127270499,
+      0.3432244474888431
+    ],
+    "stratum": "driver"
+  },
+  "7b7d5adcb61bc91d89cca77c": {
+    "angle": 10,
+    "club": "3W",
+    "cm": 96,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.7978248275894249,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "7bc3852c7098f6bac6bde844": {
+    "angle": 7,
+    "club": "8i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.9065758599044698,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      55.22589261300677,
+      30.026066818918967,
+      4.541348078669414
+    ],
+    "stratum": "iron"
+  },
+  "7ca56d8de8f989747a165aa6": {
+    "angle": 8,
+    "club": "44\u00b0",
+    "cm": 98,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "warm",
+    "reference": [
+      55.89005991914652,
+      32.023933172038646,
+      -6.445370850682546
+    ],
+    "stratum": "partial"
+  },
+  "7d5bc15577d615c4bdaf432b": {
+    "angle": 11,
+    "club": "GW",
+    "cm": 50,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.930233341154053,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      63.502141615803794,
+      38.21844224658774,
+      3.8434984265513044
+    ],
+    "stratum": "wedge"
+  },
+  "7e1cd3e1633887b3ba2ef408": {
+    "angle": 34,
+    "club": "2H",
+    "cm": 65,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.470552331689046,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "warm",
+    "reference": [
+      108.62067205048372,
+      5.289430922264637,
+      4.813718129009308
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "7e2c6ae462c7f030836da35d": {
+    "angle": 13,
+    "club": "5i",
+    "cm": 64,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.6559925935765492,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "dim",
+    "reference": [
+      80.90361947872277,
+      7.49527152946819,
+      -8.370980038154542
+    ],
+    "stratum": "long-iron"
+  },
+  "7fa4da06015779795e796da9": {
+    "angle": 2,
+    "club": "LW",
+    "cm": 82,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.27215962631187063,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "day",
+    "reference": [
+      17.865127751070023,
+      50.405543310585514,
+      -3.3407320490984165
+    ],
+    "stratum": "high"
+  },
+  "820bc605f69a22af9aec6197": {
+    "angle": 8,
+    "club": "LW",
+    "cm": 60,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 1.9086693616111474,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "831b320f4416690f86a909ee": {
+    "angle": 1,
+    "club": "Driver",
+    "cm": 88,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 0.5045708471235288,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "day",
+    "reference": [
+      126.07221644448221,
+      9.47645313698345,
+      -7.282835709586654
+    ],
+    "stratum": "driver"
+  },
+  "8367bb828d8d7b6e8c64a9db": {
+    "angle": 3,
+    "club": "LW",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.7521934796403456,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "bright",
+    "reference": [
+      54.313734687866614,
+      41.158366281864325,
+      1.1273105189681496
+    ],
+    "stratum": "wedge"
+  },
+  "83b1c8f3656ff36e17635d46": {
+    "angle": 35,
+    "club": "Driver",
+    "cm": 57,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7305721043798606,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "shade",
+    "reference": [
+      158.05675844856415,
+      7.015528007481948,
+      1.62634376629837
+    ],
+    "stratum": "driver"
+  },
+  "8459d988940ee400bdb2dfde": {
+    "angle": 13,
+    "club": "6i",
+    "cm": 90,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 1.0944370591132655,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "dim",
+    "reference": [
+      95.61640795483977,
+      26.65571456946926,
+      -0.9584191565192891
+    ],
+    "stratum": "short-iron"
+  },
+  "8482048d16b6ff5c66ff4608": {
+    "angle": 12,
+    "club": "7W",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.4470844970898494,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "cool",
+    "reference": [
+      84.90741657901773,
+      7.639133694727264,
+      -6.10366571218176
+    ],
+    "stratum": "bag"
+  },
+  "8503a5f16b3d19d40d39c62a": {
+    "angle": 5,
+    "club": "7i",
+    "cm": 58,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "8548fa5562af5c014d18b2a1": {
+    "angle": 2,
+    "club": "7H",
+    "cm": 70,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.6347234240675226,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "warm",
+    "reference": [
+      89.05353026451593,
+      21.10643147624198,
+      0.08091759128612529
+    ],
+    "stratum": "bag"
+  },
+  "85baaed9b1669e062d686d0e": {
+    "angle": 11,
+    "club": "3i",
+    "cm": 103,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7354867028218801,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "85d182ec0f303b8a916546c2": {
+    "angle": 6,
+    "club": "8i",
+    "cm": 102,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.43475584753723934,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      95.30351773603566,
+      30.457569432827373,
+      5.766701553591811
+    ],
+    "stratum": "short-iron"
+  },
+  "85d2554b1f49f012973bdebf": {
+    "angle": 1,
+    "club": "52\u00b0",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0668615242001798,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "878815e95329af948edbda75": {
+    "angle": 28,
+    "club": "Driver",
+    "cm": 83,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8828532472472235,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      123.47127007893235,
+      10.93855701703592,
+      7.804661130303805
+    ],
+    "stratum": "driver"
+  },
+  "8936ec4211a87a62db7e9480": {
+    "angle": 9,
+    "club": "5H",
+    "cm": 79,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5221567445512605,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "warm",
+    "reference": [
+      80.77326398749511,
+      24.83927288438702,
+      -12.846238255190972
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "89516c84955eb851b110c3d0": {
+    "angle": 15,
+    "club": "8i",
+    "cm": 54,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.9154305722538789,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "bright",
+    "reference": [
+      60.50954915184241,
+      25.53317011210009,
+      2.2365916684611413
+    ],
+    "stratum": "short-iron"
+  },
+  "8a82bddc7070efdbf76339fc": {
+    "angle": 0,
+    "club": "6i",
+    "cm": 93,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.15548106589292326,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      110.5237035111528,
+      19.807065787102882,
+      -7.521770726380696
+    ],
+    "stratum": "short-iron"
+  },
+  "8b283036b0d386c2038e5a86": {
+    "angle": 31,
+    "club": "6H",
+    "cm": 56,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5258646104045666,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      85.33758371169479,
+      25.102488934820915,
+      -7.7273686643387975
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "8b98d8cb8cc0ec2e4ef3b4e1": {
+    "angle": 7,
+    "club": "5i",
+    "cm": 56,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.37236077043894994,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "8bbaa1bd7bb7272d518e8654": {
+    "angle": 14,
+    "club": "Driver",
+    "cm": 90,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 20,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      113.1171014683581,
+      7.5758230070017,
+      7.787985405986758
+    ],
+    "stratum": "driver"
+  },
+  "8c1d90b0c956f7e6f2091e0c": {
+    "angle": 35,
+    "club": "4W",
+    "cm": 100,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.6883393403660946,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "day",
+    "reference": [
+      105.84212070940083,
+      11.109161255746471,
+      7.159979076810383
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "8e8d58ba05e06b43a49e7651": {
+    "angle": 5,
+    "club": "3i",
+    "cm": 59,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.6183970481775292,
+    "frames": 20,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "shade",
+    "reference": [
+      131.7273730836172,
+      13.617798760553725,
+      11.72046248649864
+    ],
+    "stratum": "long-iron"
+  },
+  "8f336bff83712990e0ce5678": {
+    "angle": 26,
+    "club": "GW",
+    "cm": 83,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "dim",
+    "reference": [
+      59.84013010984427,
+      35.88227864296231,
+      0.3079131651838228
+    ],
+    "stratum": "wedge"
+  },
+  "8f851c9ab598ab75cd55010f": {
+    "angle": 7,
+    "club": "9i",
+    "cm": 103,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9834895041661127,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "8fb47a93cc39f00dff1d7616": {
+    "angle": 18,
+    "club": "5i",
+    "cm": 72,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.9159665175175374,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "cool",
+    "reference": [
+      109.13140929300856,
+      16.512210768649272,
+      0.3877681968042458
+    ],
+    "stratum": "long-iron"
+  },
+  "903604ab39ed241611d5ab38": {
+    "angle": 3,
+    "club": "2H",
+    "cm": 92,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.1701072564314565,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "911d4588fe7546a09eaff45d": {
+    "angle": 2,
+    "club": "Driver",
+    "cm": 57,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.563654108420923,
+    "frames": 18,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      126.20740919894841,
+      8.989517940465113,
+      0.09314738558433641
+    ],
+    "stratum": "driver"
+  },
+  "92d4b611c4cf68976b18e57a": {
+    "angle": 3,
+    "club": "4H",
+    "cm": 61,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.27499923807443494,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      82.98040113401441,
+      21.50104315448357,
+      2.617412589720984
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "93c3f7bb0ed69a62256cb87f": {
+    "angle": 37,
+    "club": "3H",
+    "cm": 61,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 1.1922134294966964,
+    "frames": 23,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "day",
+    "reference": [
+      117.74188769997822,
+      18.864630119177008,
+      1.6573156969598504
+    ],
+    "stratum": "bag"
+  },
+  "943658f1843f9101e5de2bc9": {
+    "angle": 1,
+    "club": "62\u00b0",
+    "cm": 80,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.18863393048155777,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "9518fc0cfd9e670984f3d339": {
+    "angle": 13,
+    "club": "GW",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9487781006584898,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      74.34681488933087,
+      41.69052184154071,
+      8.289398238373266
+    ],
+    "stratum": "wedge"
+  },
+  "951c8a0004a7953425a68217": {
+    "angle": 3,
+    "club": "Putter",
+    "cm": 51,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "tap-in",
+    "light": "cool",
+    "reference": [
+      4.570876151238024,
+      2.7163940368834147,
+      -0.9207244878614977
+    ],
+    "stratum": "slow"
+  },
+  "96755f06cd1beadbefc5768d": {
+    "angle": 13,
+    "club": "SW",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9917835750062297,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      71.28385702792058,
+      40.29196582681191,
+      3.196648721536632
+    ],
+    "stratum": "wedge"
+  },
+  "96f1d0eada9c420a78b531e1": {
+    "angle": 5,
+    "club": "44\u00b0",
+    "cm": 70,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.6273419207609577,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "dim",
+    "reference": [
+      60.534323009510075,
+      34.75625545210362,
+      -5.621460755496881
+    ],
+    "stratum": "partial"
+  },
+  "97ca220cc976313dd1004a3f": {
+    "angle": 29,
+    "club": "4i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 1.0796352644833835,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      111.84836836797146,
+      15.042927270232777,
+      -7.902410858194468
+    ],
+    "stratum": "long-iron"
+  },
+  "988e8950effb34c13da6a1d6": {
+    "angle": 12,
+    "club": "Driver",
+    "cm": 78,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.9128744318345148,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "400-yard",
+    "light": "day",
+    "reference": [
+      225.65937350819982,
+      17.120188751202893,
+      -0.32532561795135345
+    ],
+    "stratum": "fast"
+  },
+  "9903c1f8262117588aeb555c": {
+    "angle": 13,
+    "club": "6H",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.7146740251331167,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "998ba2a21e5a37c22615c680": {
+    "angle": 5,
+    "club": "7i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5854196612197671,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "cool",
+    "reference": [
+      99.59371747309149,
+      27.67676902356862,
+      -1.607877247954861
+    ],
+    "stratum": "short-iron"
+  },
+  "9a7ac554fae1d4d998310607": {
+    "angle": 36,
+    "club": "6H",
+    "cm": 55,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "9aab6b46863b9636a7bdb390": {
+    "angle": 10,
+    "club": "7H",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.9906762776827195,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      114.56223940473151,
+      25.267467356238303,
+      -7.664692677561406
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "9c01aceee00721f80f829916": {
+    "angle": 11,
+    "club": "64\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.6212740360980419,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "warm",
+    "reference": [
+      20.092058196821814,
+      34.26990274090344,
+      6.939945800186042
+    ],
+    "stratum": "partial"
+  },
+  "9c5e05013d753a174235e779": {
+    "angle": 2,
+    "club": "7i",
+    "cm": 101,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.0170165867635053,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "dim",
+    "reference": [
+      84.73522559128385,
+      27.275701484633764,
+      -1.67718169526623
+    ],
+    "stratum": "short-iron"
+  },
+  "9c877e2741984d33a51b7410": {
+    "angle": 22,
+    "club": "LW",
+    "cm": 60,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.2992774228223937,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      53.90918181092318,
+      41.9341170928704,
+      -2.8115206249046314
+    ],
+    "stratum": "bag"
+  },
+  "9cb78dee597f04fe97ee2389": {
+    "angle": 5,
+    "club": "3H",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 20,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "cool",
+    "reference": [
+      127.27506541057248,
+      13.800077131330939,
+      -1.1875240614125606
+    ],
+    "stratum": "bag"
+  },
+  "9e47fb4a10c3bf1d461efcba": {
+    "angle": 55,
+    "club": "Putter",
+    "cm": 46,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "tap-in",
+    "light": "dim",
+    "reference": [
+      4.485303794102986,
+      2.7086291424740185,
+      1.5356137943544574
+    ],
+    "stratum": "slow"
+  },
+  "9f3885a5b4ca9fac668287c5": {
+    "angle": 9,
+    "club": "48\u00b0",
+    "cm": 102,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "warm",
+    "reference": [
+      42.72071103056959,
+      39.825776483893705,
+      7.810977632693723
+    ],
+    "stratum": "wedge"
+  },
+  "9f662f73c7040126974eeebf": {
+    "angle": 10,
+    "club": "Driver",
+    "cm": 83,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0831558239611612,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "shade",
+    "reference": [
+      119.25861315379765,
+      4.315441147927997,
+      17.558350578791075
+    ],
+    "stratum": "driver"
+  },
+  "a10608a3ed3b9548f3e1d5b5": {
+    "angle": 35,
+    "club": "LW",
+    "cm": 103,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "dim",
+    "reference": [
+      32.730222649810955,
+      42.214184877925135,
+      -8.487557634606087
+    ],
+    "stratum": "partial"
+  },
+  "a165ad967bbec1c679b1d866": {
+    "angle": 7,
+    "club": "44\u00b0",
+    "cm": 50,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.980383077627119,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chip",
+    "light": "bright",
+    "reference": [
+      22.45953667390992,
+      30.48459998958411,
+      -5.915848550329747
+    ],
+    "stratum": "partial"
+  },
+  "a1c3382147881f9c455fdea2": {
+    "angle": 16,
+    "club": "3W",
+    "cm": 55,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5951233705655813,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "day",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "a22d0f0f58d2ab76cabb6911": {
+    "angle": 4,
+    "club": "SW",
+    "cm": 56,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 0.6701044235504822,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "day",
+    "reference": [
+      70.52451221028741,
+      42.739214155971816,
+      -2.38724636389518
+    ],
+    "stratum": "wedge"
+  },
+  "a285f0103491431ea7f951fc": {
+    "angle": 4,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.4615441362195248,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "bright",
+    "reference": [
+      39.26726318762725,
+      42.462628284356455,
+      3.880707591164468
+    ],
+    "stratum": "partial"
+  },
+  "a2b4c3f8608b076ba2867b3d": {
+    "angle": 61,
+    "club": "3i",
+    "cm": 36,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.35686620708926164,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "top",
+    "light": "cool",
+    "reference": [
+      42.57879371777357,
+      1.9600322753256612,
+      1.9283425655684374
+    ],
+    "stratum": "low"
+  },
+  "a340f1350b2cb53e7ba620f0": {
+    "angle": 5,
+    "club": "8i",
+    "cm": 75,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.0670975822468116,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "day",
+    "reference": [
+      87.61352892566862,
+      28.779243394210688,
+      0.6144852073896931
+    ],
+    "stratum": "short-iron"
+  },
+  "a37c7fdee5df8099de36367c": {
+    "angle": 44,
+    "club": "GW",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.4116354177671502,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "shade",
+    "reference": [
+      15.05574474680361,
+      39.02923960816043,
+      -1.8296926292510907
+    ],
+    "stratum": "wedge"
+  },
+  "a39de3ffb8c7b2972a252d55": {
+    "angle": 15,
+    "club": "44\u00b0",
+    "cm": 63,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.32335867151624,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "a3dfbf82157b2e2a28381181": {
+    "angle": 9,
+    "club": "7i",
+    "cm": 70,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.25102042110574396,
+    "frames": 25,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "stinger",
+    "light": "shade",
+    "reference": [
+      91.34089058965293,
+      9.295756506975026,
+      8.788214709808885
+    ],
+    "stratum": "low"
+  },
+  "a59efac6140a05bec627d9fc": {
+    "angle": 9,
+    "club": "GW",
+    "cm": 63,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.6765718308340394,
+    "frames": 29,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      79.69770798405617,
+      35.409393724001596,
+      -6.973263986219386
+    ],
+    "stratum": "wedge"
+  },
+  "a5be903916a9644a77f19a11": {
+    "angle": 14,
+    "club": "5H",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "bright",
+    "reference": [
+      52.79861011389315,
+      15.079401106918743,
+      11.386590045026246
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "a5e7723f6f77c6a44045a41b": {
+    "angle": 18,
+    "club": "8i",
+    "cm": 104,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.743092244793397,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      57.911653559828686,
+      31.51326171199123,
+      -9.277000831707722
+    ],
+    "stratum": "short-iron"
+  },
+  "a63a9d1917760153a4b622d1": {
+    "angle": 23,
+    "club": "PW",
+    "cm": 57,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 1.0589352084736283,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "fade",
+    "light": "bright",
+    "reference": [
+      78.73279577122457,
+      38.5455411080798,
+      -1.4153325888581014
+    ],
+    "stratum": "wedge"
+  },
+  "a67657bbace28c3f4ac8a64c": {
+    "angle": 14,
+    "club": "9i",
+    "cm": 90,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 1.018343862483119,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "toe",
+    "light": "dim",
+    "reference": [
+      79.95245918894283,
+      27.011398420904662,
+      10.754607416939375
+    ],
+    "stratum": "short-iron"
+  },
+  "a8db228e7868842d96d54cf2": {
+    "angle": 6,
+    "club": "44\u00b0",
+    "cm": 78,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5018541162044902,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      64.8782506107185,
+      32.09478442970202,
+      -5.362777287725407
+    ],
+    "stratum": "bag"
+  },
+  "aa88b12cac302a17f89e309c": {
+    "angle": 1,
+    "club": "Driver",
+    "cm": 52,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.566898528769973,
+    "frames": 14,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "cool",
+    "reference": [
+      181.65126479932633,
+      14.200377454990402,
+      0.3147302779873764
+    ],
+    "stratum": "fast"
+  },
+  "ab92734786a747f931cf8437": {
+    "angle": 13,
+    "club": "3i",
+    "cm": 62,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.1981982985788087,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      107.62114157990759,
+      16.329329935939068,
+      6.094647150405798
+    ],
+    "stratum": "long-iron"
+  },
+  "abfdc4aec81120dcc1c0f2fe": {
+    "angle": 13,
+    "club": "PW",
+    "cm": 93,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 1.0774876588740019,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      39.125362147687746,
+      33.923294516862896,
+      -7.942011596974977
+    ],
+    "stratum": "wedge"
+  },
+  "ad08992d598e2b100b4fe752": {
+    "angle": 6,
+    "club": "7i",
+    "cm": 77,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.4191942499099601,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "cool",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "ae18856ea68cf3e5ec7d52b1": {
+    "angle": 13,
+    "club": "7i",
+    "cm": 55,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.418703308540258,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bump-run",
+    "light": "warm",
+    "reference": [
+      40.31530942524431,
+      7.944491683603038,
+      0.002836952392967264
+    ],
+    "stratum": "low"
+  },
+  "aee6d76a41f760cb7a909cd0": {
+    "angle": 13,
+    "club": "LW",
+    "cm": 86,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 3.0464877764655522,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "day",
+    "reference": [
+      31.428452377532714,
+      3.052200414683089,
+      41.987142678125835
+    ],
+    "stratum": "wide"
+  },
+  "b0289abdee0f0aa68f80956b": {
+    "angle": 2,
+    "club": "64\u00b0",
+    "cm": 93,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.3901335414780913,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      17.842589669506758,
+      51.34227429680821,
+      3.2033957075400266
+    ],
+    "stratum": "wedge"
+  },
+  "b098e3cebf380394c825c3ab": {
+    "angle": 12,
+    "club": "PW",
+    "cm": 65,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7427255510511782,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "b0b8c689a0753c2c5ef40970": {
+    "angle": 3,
+    "club": "5i",
+    "cm": 65,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 1.1202558562166278,
+    "frames": 27,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "day",
+    "reference": [
+      78.1466697391314,
+      20.569001042374516,
+      5.607940466806882
+    ],
+    "stratum": "long-iron"
+  },
+  "b103e6c86f122569d7243d5c": {
+    "angle": 8,
+    "club": "3i",
+    "cm": 89,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 0.6639599186136352,
+    "frames": 28,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "day",
+    "reference": [
+      83.63897840057649,
+      11.238707100136986,
+      11.708567685155703
+    ],
+    "stratum": "long-iron"
+  },
+  "b1969eed4d6ec05613884f88": {
+    "angle": 4,
+    "club": "SW",
+    "cm": 73,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 1.6735871615291789,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "dim",
+    "reference": [
+      58.855464986403675,
+      47.822837162187554,
+      4.381518827766463
+    ],
+    "stratum": "partial"
+  },
+  "b2830c5d00a55cb986960e16": {
+    "angle": 12,
+    "club": "3W",
+    "cm": 95,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.5763900633956585,
+    "frames": 16,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      148.58534673194634,
+      13.231954404884819,
+      -1.9773659764047207
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "b3cb7c3553f6987cdd8834e1": {
+    "angle": 8,
+    "club": "PW",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 2.0039514124198305,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      61.1598417699317,
+      31.95600723179277,
+      -1.9725509852977376
+    ],
+    "stratum": "bag"
+  },
+  "b3fea8bc7d0521a71065631c": {
+    "angle": 41,
+    "club": "8i",
+    "cm": 96,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 1.2269269232026643,
+    "frames": 29,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      78.42254870989369,
+      27.830329349953608,
+      11.053178055647475
+    ],
+    "stratum": "short-iron"
+  },
+  "b4751ef8173812dc148f047f": {
+    "angle": 3,
+    "club": "9i",
+    "cm": 63,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0029124768686937,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "cool",
+    "reference": [
+      62.049249408933676,
+      28.029804808147794,
+      0.0012096299451483244
+    ],
+    "stratum": "iron"
+  },
+  "b5c457eda82f718d73ce1678": {
+    "angle": 13,
+    "club": "GW",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 1.0625496190868928,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "bright",
+    "reference": [
+      66.75629103157155,
+      35.9791529280466,
+      -9.147120127726296
+    ],
+    "stratum": "wedge"
+  },
+  "b60e0aa7c49eaf3d3049c4bd": {
+    "angle": 4,
+    "club": "4i",
+    "cm": 64,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      130.13809149322805,
+      14.442576617996421,
+      8.968702929170203
+    ],
+    "stratum": "long-iron"
+  },
+  "b6ae7ced7ed35bf43f062698": {
+    "angle": 0,
+    "club": "3W",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 1.1770143868225713,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "cool",
+    "reference": [
+      134.57105522624954,
+      7.186968855301437,
+      -0.5622867769923314
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "b6d06edca58650a06102b1a1": {
+    "angle": 6,
+    "club": "Driver",
+    "cm": 94,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9216558615280639,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      113.9979316760241,
+      9.171296187855573,
+      -3.798477034630526
+    ],
+    "stratum": "driver"
+  },
+  "b86ef7221399d1dc13cc3f8f": {
+    "angle": 7,
+    "club": "Driver",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.3785603916903309,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "day",
+    "reference": [
+      203.73780990922467,
+      14.161616422656415,
+      -2.150886942351445
+    ],
+    "stratum": "fast"
+  },
+  "b9188d44d579554716399bef": {
+    "angle": 2,
+    "club": "5H",
+    "cm": 66,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 3.0530419655948995,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "shade",
+    "reference": [
+      86.21324271565797,
+      18.23876858602554,
+      -2.31459155939637
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "b929e3fd04aabafab8b17626": {
+    "angle": 7,
+    "club": "4i",
+    "cm": 97,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.7023735732620172,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "warm",
+    "reference": [
+      86.13771111174005,
+      14.685078293078693,
+      0.9989371596887987
+    ],
+    "stratum": "long-iron"
+  },
+  "b95984a36e4b0a017c52d095": {
+    "angle": 40,
+    "club": "64\u00b0",
+    "cm": 63,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 1.3826722874894657,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "cool",
+    "reference": [
+      32.81217142494855,
+      46.45444647026801,
+      -1.4970304241736738
+    ],
+    "stratum": "wedge"
+  },
+  "b9832ed4c52211c7619fdfea": {
+    "angle": 9,
+    "club": "PW",
+    "cm": 50,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.6030282236474798,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      82.66715998199082,
+      33.257920694943,
+      1.1970155770121533
+    ],
+    "stratum": "wedge"
+  },
+  "b9c2e65a5238f8770ff78f9c": {
+    "angle": 13,
+    "club": "3W",
+    "cm": 92,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 2.017919658729087,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "warm",
+    "reference": [
+      103.04750443912616,
+      11.087123083679012,
+      -0.5050314103239746
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "ba7edbb640478ea07e2f933e": {
+    "angle": 10,
+    "club": "54\u00b0",
+    "cm": 67,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.102707105227266,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "60%",
+    "light": "bright",
+    "reference": [
+      43.567111049305815,
+      40.702204706494115,
+      11.258577762786999
+    ],
+    "stratum": "partial"
+  },
+  "baf0732269336428f0e31fdb": {
+    "angle": 48,
+    "club": "Putter",
+    "cm": 30,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.7838606776590774,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "tap-in",
+    "light": "warm",
+    "reference": [
+      3.486737607018092,
+      2.7750076873150458,
+      -0.5249818179937897
+    ],
+    "stratum": "slow"
+  },
+  "bbb7ee7ab1d20538a2f9fdc1": {
+    "angle": 32,
+    "club": "9i",
+    "cm": 94,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8625436181544417,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "bright",
+    "reference": [
+      93.41749944165858,
+      31.539961828711814,
+      -0.7157776447094725
+    ],
+    "stratum": "short-iron"
+  },
+  "bbc98b69e9008dc832f80246": {
+    "angle": 58,
+    "club": "Putter",
+    "cm": 32,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.666937174700038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "lag",
+    "light": "warm",
+    "reference": [
+      12.042902054738313,
+      2.7044392051995776,
+      2.5126548526859085
+    ],
+    "stratum": "slow"
+  },
+  "bc2b70a2c42bd6f5a0188d18": {
+    "angle": 9,
+    "club": "SW",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 1.0482705629243043,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "dim",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "bcfd8dad55776a3ee8bfeaec": {
+    "angle": 15,
+    "club": "5i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "bde19aad23770b7d41290fb8": {
+    "angle": 36,
+    "club": "Driver",
+    "cm": 58,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 2.278243547965773,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "cool",
+    "reference": [
+      102.0449590826731,
+      3.2003892610695948,
+      -5.217368940872886
+    ],
+    "stratum": "driver"
+  },
+  "be469ea3814f7ae9517bee68": {
+    "angle": 0,
+    "club": "58\u00b0",
+    "cm": 90,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 1.576265905284625,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "25%",
+    "light": "warm",
+    "reference": [
+      9.919460080980553,
+      49.388921195476044,
+      7.447788078811869
+    ],
+    "stratum": "partial"
+  },
+  "be72f7ab88443808aeab476d": {
+    "angle": 4,
+    "club": "6i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.008484370011822,
+    "frames": 24,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "day",
+    "reference": [
+      89.42626471302147,
+      21.158762853863127,
+      7.896294167025057
+    ],
+    "stratum": "short-iron"
+  },
+  "beb47573d52981567c51ff24": {
+    "angle": 4,
+    "club": "5i",
+    "cm": 79,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 2.6251111402741354,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      79.84112980259472,
+      23.18278118287672,
+      4.7840564506114935
+    ],
+    "stratum": "long-iron"
+  },
+  "bf355ae0c77898d1e5914417": {
+    "angle": 5,
+    "club": "44\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.0862237326696516,
+    "frames": 30,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      73.24433569078998,
+      33.53935341060064,
+      -4.614257788859206
+    ],
+    "stratum": "wedge"
+  },
+  "c00012adfaccc7f5aac6ef55": {
+    "angle": 40,
+    "club": "8i",
+    "cm": 95,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 26,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      88.97269977778501,
+      29.74471042000421,
+      -3.7528906530329555
+    ],
+    "stratum": "iron"
+  },
+  "c018e147a990e41ccc72e1d3": {
+    "angle": 15,
+    "club": "9i",
+    "cm": 90,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 1.0558602566926505,
+    "frames": 27,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "thin",
+    "light": "warm",
+    "reference": [
+      70.11198808636718,
+      2.428620871954641,
+      -1.9764244625878287
+    ],
+    "stratum": "iron"
+  },
+  "c1cb8b5b1caccaa4cfa211c9": {
+    "angle": 63,
+    "club": "Driver",
+    "cm": 24,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.8363640661158114,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "bright",
+    "reference": [
+      191.15943294394472,
+      15.724873470162883,
+      -1.9250705326295359
+    ],
+    "stratum": "fast"
+  },
+  "c2109edf401f7d27bc961532": {
+    "angle": 0,
+    "club": "8i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.8862897559499702,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      50.94566701236065,
+      26.273258418279248,
+      11.054587360333965
+    ],
+    "stratum": "short-iron"
+  },
+  "c265e2506ac2253132686c8a": {
+    "angle": 1,
+    "club": "7i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 30,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "shade",
+    "reference": [
+      76.87574910904414,
+      25.906284935505006,
+      7.268066333261461
+    ],
+    "stratum": "bag"
+  },
+  "c2d834006bc1c72dc8fbe87b": {
+    "angle": 12,
+    "club": "64\u00b0",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "cool",
+    "reference": [
+      37.74975204556045,
+      39.082010576514314,
+      -7.893755037382449
+    ],
+    "stratum": "partial"
+  },
+  "c4014cdff57af3acaadbc983": {
+    "angle": 21,
+    "club": "9W",
+    "cm": 90,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.15086948495858432,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      113.79722099779,
+      19.152216658654588,
+      3.0394323369984195
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "c4250a8c04acfb47127e370f": {
+    "angle": 37,
+    "club": "6i",
+    "cm": 50,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.43442526377359697,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "warm",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "c496a429c89d5628aa595662": {
+    "angle": 12,
+    "club": "9i",
+    "cm": 92,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.4320313961818187,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "bright",
+    "reference": [
+      58.87679089350203,
+      29.737512700996394,
+      -2.0937646800054712
+    ],
+    "stratum": "short-iron"
+  },
+  "c5b3c9c283b16091372b2b33": {
+    "angle": 1,
+    "club": "Driver",
+    "cm": 88,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 18,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "low-face",
+    "light": "bright",
+    "reference": [
+      124.33933393475668,
+      10.696379256910282,
+      2.3147381588487845
+    ],
+    "stratum": "contact"
+  },
+  "c5fd8ac42ee78abbde2f027d": {
+    "angle": 8,
+    "club": "62\u00b0",
+    "cm": 87,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.5162139336558185,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "cool",
+    "reference": [
+      61.35586158765618,
+      44.389953659106204,
+      -8.071973405103124
+    ],
+    "stratum": "wedge"
+  },
+  "c64451767577c0ddf38a24e0": {
+    "angle": 18,
+    "club": "3i",
+    "cm": 76,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 24,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      92.3879022107328,
+      14.847026415364219,
+      -5.054456875793078
+    ],
+    "stratum": "long-iron"
+  },
+  "c6d583b7d66a325544645f3b": {
+    "angle": 8,
+    "club": "Driver",
+    "cm": 80,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 2.487691599751635,
+    "frames": 18,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      140.93292140557983,
+      9.616363399779956,
+      2.221981087309411
+    ],
+    "stratum": "driver"
+  },
+  "c7de605c5c914638f7553c58": {
+    "angle": 39,
+    "club": "7W",
+    "cm": 105,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.3317663923062927,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      138.11872059939162,
+      13.395470912878919,
+      11.116251493498742
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "c7f4f6118b1ed911123043cd": {
+    "angle": 14,
+    "club": "SW",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5212069360584726,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "bright",
+    "reference": [
+      16.621084774165283,
+      60.03147670736617,
+      1.091038393918612
+    ],
+    "stratum": "high"
+  },
+  "c88fbc50c41dbe4a0c47037d": {
+    "angle": 15,
+    "club": "54\u00b0",
+    "cm": 88,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.9012175227167334,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chip",
+    "light": "dim",
+    "reference": [
+      9.430658920516972,
+      31.098302861818848,
+      4.381251488295835
+    ],
+    "stratum": "partial"
+  },
+  "c938614a8297a18e8b668c9e": {
+    "angle": 2,
+    "club": "GW",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9113850473979146,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "shade",
+    "reference": [
+      55.77740136742273,
+      35.98771840267758,
+      8.251854422153357
+    ],
+    "stratum": "wedge"
+  },
+  "ca626007a75fc87c44268fb6": {
+    "angle": 6,
+    "club": "3i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.6029835168307862,
+    "frames": 19,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "shade",
+    "reference": [
+      130.69571963962255,
+      9.894001461639116,
+      1.588654292037741
+    ],
+    "stratum": "long-iron"
+  },
+  "cb03692a86a62b621b1975c5": {
+    "angle": 45,
+    "club": "PW",
+    "cm": 105,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 2.897362497473124,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "bright",
+    "reference": [
+      52.99296053083846,
+      39.6613336902057,
+      -2.4779165137818753
+    ],
+    "stratum": "wedge"
+  },
+  "cb6841be1ef513034028b18e": {
+    "angle": 12,
+    "club": "7i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.2676401966151837,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      85.72498004496306,
+      23.607604730166077,
+      2.7071152136161736
+    ],
+    "stratum": "short-iron"
+  },
+  "cbc4d2f11538b4132763d61f": {
+    "angle": 14,
+    "club": "9i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.6241791265181467,
+    "frames": 33,
+    "grams": 13.0,
+    "group": "foam",
+    "kind": "25%",
+    "light": "warm",
+    "reference": [
+      16.88436893676837,
+      30.650752628743128,
+      5.436575886863116
+    ],
+    "stratum": "iron"
+  },
+  "cbed85bb4d3382983de8f5c3": {
+    "angle": 3,
+    "club": "9W",
+    "cm": 72,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.280167475395997,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "dim",
+    "reference": [
+      37.16934689379876,
+      21.040148863720642,
+      -1.1434206317524758
+    ],
+    "stratum": "bag"
+  },
+  "cca16123452e7ffa347c834a": {
+    "angle": 9,
+    "club": "SW",
+    "cm": 82,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "cool",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "cccdc35028d46e584ccd7e75": {
+    "angle": 15,
+    "club": "4i",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.6902103901379799,
+    "frames": 18,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "dim",
+    "reference": [
+      124.42056970008709,
+      3.559512483610076,
+      4.769521013466148
+    ],
+    "stratum": "long-iron"
+  },
+  "cd6e2ad723637f7feb3a29dc": {
+    "angle": 3,
+    "club": "5i",
+    "cm": 66,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.3380247042226744,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      88.35959293149885,
+      16.969905004633468,
+      1.5548871547024579
+    ],
+    "stratum": "long-iron"
+  },
+  "cd8d55a6cdb07629f808053c": {
+    "angle": 2,
+    "club": "5i",
+    "cm": 85,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.5439838069683722,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      108.82722203328424,
+      21.377922085264515,
+      5.890175750012048
+    ],
+    "stratum": "long-iron"
+  },
+  "ce4bc88ea7046492584106e9": {
+    "angle": 15,
+    "club": "52\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.3740723642570101,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "bright",
+    "reference": [
+      53.277738726244074,
+      37.21248628496226,
+      8.202461695493856
+    ],
+    "stratum": "wedge"
+  },
+  "cf01dc9ddc9eb6e586d36b37": {
+    "angle": 4,
+    "club": "Driver",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "shade",
+    "reference": [
+      73.20544316695056,
+      3.1422093658128487,
+      -1.7759785379848436
+    ],
+    "stratum": "driver"
+  },
+  "cff3c5c3fce37b129cd9e1b1": {
+    "angle": 39,
+    "club": "Driver",
+    "cm": 87,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.9868447510698317,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "shade",
+    "reference": [
+      121.54931936031764,
+      10.023938071688445,
+      0.04719230209698231
+    ],
+    "stratum": "driver"
+  },
+  "d05745df86c74649452165e6": {
+    "angle": 7,
+    "club": "48\u00b0",
+    "cm": 91,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.9076732730293932,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "60%",
+    "light": "day",
+    "reference": [
+      43.69915792545274,
+      34.47743177270333,
+      3.5926587225934097
+    ],
+    "stratum": "partial"
+  },
+  "d06f51400425869dfc77df58": {
+    "angle": 4,
+    "club": "SW",
+    "cm": 50,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.8101276791751215,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pitch",
+    "light": "shade",
+    "reference": [
+      37.83630538606564,
+      36.785090376545654,
+      -11.74478416793289
+    ],
+    "stratum": "partial"
+  },
+  "d0aab241fc7cb140ecb5d34d": {
+    "angle": 0,
+    "club": "54\u00b0",
+    "cm": 62,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.635040990499096,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "25%",
+    "light": "shade",
+    "reference": [
+      13.646333571326814,
+      38.204106560934555,
+      -9.091873547934062
+    ],
+    "stratum": "partial"
+  },
+  "d299744ade72992a5cc2ce04": {
+    "angle": 46,
+    "club": "2i",
+    "cm": 44,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "punch",
+    "light": "cool",
+    "reference": [
+      121.2911541989102,
+      4.537471987014534,
+      10.346545699021382
+    ],
+    "stratum": "low"
+  },
+  "d2ed02144f91a75d35cc505d": {
+    "angle": 6,
+    "club": "64\u00b0",
+    "cm": 74,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 2.9511053389709265,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "bright",
+    "reference": [
+      27.23104574186802,
+      47.16061211560547,
+      -2.8875361638550756
+    ],
+    "stratum": "partial"
+  },
+  "d2f70463acc32baab68a590b": {
+    "angle": 14,
+    "club": "5H",
+    "cm": 89,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 1.026004556822496,
+    "frames": 22,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      131.69946958693714,
+      15.575801522357501,
+      -7.272584032222607
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "d317694cea1ad8575c63f145": {
+    "angle": 12,
+    "club": "SW",
+    "cm": 90,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 0.8269444873584041,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      57.27951590093537,
+      44.81932466856855,
+      -9.096639816805498
+    ],
+    "stratum": "wedge"
+  },
+  "d41eab007b12d7b16542d7cd": {
+    "angle": 22,
+    "club": "Driver",
+    "cm": 55,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5484679052089817,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "dim",
+    "reference": [
+      116.64787850091047,
+      5.2151619513845215,
+      -9.249424602585233
+    ],
+    "stratum": "driver"
+  },
+  "d5947d317442daf11cae2af9": {
+    "angle": 28,
+    "club": "7i",
+    "cm": 90,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.9709689087978232,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "d681bdc3a412e09fa99b632a": {
+    "angle": 9,
+    "club": "4i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.5755916430224679,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "bright",
+    "reference": [
+      52.61207675406153,
+      13.82327192391487,
+      1.0114510884337193
+    ],
+    "stratum": "long-iron"
+  },
+  "d688e595a6f2f6e799984d60": {
+    "angle": 8,
+    "club": "9i",
+    "cm": 90,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.22531387239174178,
+    "frames": 32,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "draw",
+    "light": "bright",
+    "reference": [
+      72.84236488092691,
+      31.81107367137285,
+      1.078161190621465
+    ],
+    "stratum": "iron"
+  },
+  "d7d1247fe2a41f0e2a12022c": {
+    "angle": 13,
+    "club": "52\u00b0",
+    "cm": 68,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.9212013926640259,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "bright",
+    "reference": [
+      51.73255126657762,
+      37.808300652839975,
+      -8.285673140320666
+    ],
+    "stratum": "wedge"
+  },
+  "d83128320f294ebfcf52903c": {
+    "angle": 51,
+    "club": "Driver",
+    "cm": 40,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.705433947145462,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "high-face",
+    "light": "cool",
+    "reference": [
+      120.97975609167241,
+      5.032748663548208,
+      -5.051283133544144
+    ],
+    "stratum": "contact"
+  },
+  "d86bb0a6a10c21cd4ad5ae14": {
+    "angle": 47,
+    "club": "PW",
+    "cm": 47,
+    "color": "lime",
+    "environment": "indoor",
+    "exposure_ms": 0.4113096371282126,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "dim",
+    "reference": [
+      20.267654865384092,
+      62.48641726923572,
+      3.154354337985488
+    ],
+    "stratum": "high"
+  },
+  "d86fc3d15612a4f3190bb4af": {
+    "angle": 9,
+    "club": "9i",
+    "cm": 103,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 3.0799253767684394,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "50%",
+    "light": "cool",
+    "reference": [
+      29.67684623332105,
+      27.681259066916365,
+      4.347903502719237
+    ],
+    "stratum": "iron"
+  },
+  "dc26ce898c63fcb9ef12c820": {
+    "angle": 7,
+    "club": "48\u00b0",
+    "cm": 69,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.3606735366745166,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "shade",
+    "reference": [
+      13.142645384471848,
+      35.67897400304823,
+      2.785546906586858
+    ],
+    "stratum": "wedge"
+  },
+  "dcb57f0c063f6f63a93514ac": {
+    "angle": 2,
+    "club": "3i",
+    "cm": 92,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.22044210116177818,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      90.87061423667856,
+      12.925034084926919,
+      -11.244967276623397
+    ],
+    "stratum": "long-iron"
+  },
+  "dcfddd8d45edf1ae0aa212db": {
+    "angle": 0,
+    "club": "62\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 0.954725559110321,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "shade",
+    "reference": [
+      41.49968032781673,
+      40.745347215333034,
+      11.27295073053903
+    ],
+    "stratum": "partial"
+  },
+  "dd2ced2bae817d659bd241d5": {
+    "angle": 8,
+    "club": "5H",
+    "cm": 56,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.47311504715046204,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "shade",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "dd4b4b6a2a3cb838fdee13f1": {
+    "angle": 7,
+    "club": "Driver",
+    "cm": 89,
+    "color": "red",
+    "environment": "indoor",
+    "exposure_ms": 1.1551069119927009,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      109.98753105685718,
+      4.44543033468785,
+      -1.4456649571828413
+    ],
+    "stratum": "driver"
+  },
+  "df27cf76fcdfe8440c3c9b5d": {
+    "angle": 9,
+    "club": "Driver",
+    "cm": 80,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.678047671061571,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "cool",
+    "reference": [
+      144.7763173546283,
+      7.170557873219825,
+      -4.487388063936546
+    ],
+    "stratum": "driver"
+  },
+  "df2eecd58652b7f42d29ad64": {
+    "angle": 1,
+    "club": "5W",
+    "cm": 50,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.2795756672352834,
+    "frames": 20,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "bright",
+    "reference": [
+      145.41430561784432,
+      12.356527302576298,
+      7.249810555804373
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "df38d51e6f3379b76a694881": {
+    "angle": 9,
+    "club": "4i",
+    "cm": 62,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.9722544013061223,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "bright",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "e02908f905da0b4178130fae": {
+    "angle": 17,
+    "club": "SW",
+    "cm": 64,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.963660359884732,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      49.38675921801066,
+      42.569029762506624,
+      2.4609940746966936
+    ],
+    "stratum": "wedge"
+  },
+  "e0890e5810206f2b46103a2c": {
+    "angle": 0,
+    "club": "62\u00b0",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.24373639998334248,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "35%",
+    "light": "bright",
+    "reference": [
+      12.072119516787556,
+      47.25498056183635,
+      -3.6802573332803177
+    ],
+    "stratum": "partial"
+  },
+  "e0e1d5ba3f6ee0ac95465967": {
+    "angle": 14,
+    "club": "62\u00b0",
+    "cm": 79,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.20691677753787213,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      44.71268324237691,
+      52.15235321946614,
+      0.6264763756130537
+    ],
+    "stratum": "wedge"
+  },
+  "e0fa68d5b899d6cbed6c0d6a": {
+    "angle": 9,
+    "club": "4i",
+    "cm": 97,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.4787432803791353,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "chunk",
+    "light": "day",
+    "reference": [
+      36.46570807473535,
+      14.435707058357421,
+      -4.14254973787079
+    ],
+    "stratum": "long-iron"
+  },
+  "e13e44dbe8aa7a335580a272": {
+    "angle": 1,
+    "club": "GW",
+    "cm": 86,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 2.5286766676628822,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      67.16709249807222,
+      36.92871630433225,
+      -3.400152224956957
+    ],
+    "stratum": "wedge"
+  },
+  "e1ce1b16b16ae4d4e8e3f52c": {
+    "angle": 2,
+    "club": "52\u00b0",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.9106470964124803,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "cool",
+    "reference": [
+      38.992147882420184,
+      42.61236203446533,
+      2.503948741752076
+    ],
+    "stratum": "bag"
+  },
+  "e22703dd59a5ebf52aab2404": {
+    "angle": 2,
+    "club": "3i",
+    "cm": 59,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.5860567737910727,
+    "frames": 24,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "day",
+    "reference": [
+      92.47432591166088,
+      18.90242160405458,
+      0.5895652408355117
+    ],
+    "stratum": "long-iron"
+  },
+  "e2ba73accd5cc176d3f84f0b": {
+    "angle": 7,
+    "club": "GW",
+    "cm": 72,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.5359969702631437,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      56.94075244001983,
+      34.03555766859636,
+      6.942430865634369
+    ],
+    "stratum": "wedge"
+  },
+  "e389323b3e79196714a07806": {
+    "angle": 18,
+    "club": "SW",
+    "cm": 104,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.6167412660876821,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "bunker",
+    "light": "bright",
+    "reference": [
+      22.338111852992522,
+      38.89333745453929,
+      -5.011630598198994
+    ],
+    "stratum": "high"
+  },
+  "e49cfb0d4f1716cde7b8a2fa": {
+    "angle": 16,
+    "club": "58\u00b0",
+    "cm": 59,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "60%",
+    "light": "dim",
+    "reference": [
+      33.20636717270653,
+      43.933312800465366,
+      -4.935416156018921
+    ],
+    "stratum": "partial"
+  },
+  "e564ff73ce21b9f375f2db44": {
+    "angle": 15,
+    "club": "7i",
+    "cm": 83,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.1757992885604944,
+    "frames": 29,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "cool",
+    "reference": [
+      77.4594851687056,
+      26.306885869648617,
+      -2.0022022964041897
+    ],
+    "stratum": "short-iron"
+  },
+  "e679e576fc239adde0a95bb1": {
+    "angle": 2,
+    "club": "4i",
+    "cm": 52,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.30935532300448154,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "slice",
+    "light": "day",
+    "reference": [
+      105.88924643269637,
+      16.692878098853743,
+      -2.360274229647771
+    ],
+    "stratum": "long-iron"
+  },
+  "e6e780dadd1eca9fdaa8acb8": {
+    "angle": 44,
+    "club": "7i",
+    "cm": 79,
+    "color": "red",
+    "environment": "outdoor",
+    "exposure_ms": 0.22558141375196547,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "cool",
+    "reference": [
+      118.57582436276645,
+      24.04392762333262,
+      -7.8214801678105825
+    ],
+    "stratum": "short-iron"
+  },
+  "e73dad22c8ed0ec610e606b7": {
+    "angle": 6,
+    "club": "GW",
+    "cm": 53,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.2580667513341771,
+    "frames": 33,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      50.889364261268604,
+      39.59463460675433,
+      -0.12281333820467505
+    ],
+    "stratum": "wedge"
+  },
+  "e7abb70e27b47be1fb8113c4": {
+    "angle": 3,
+    "club": "58\u00b0",
+    "cm": 50,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.8053406344271088,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "25%",
+    "light": "cool",
+    "reference": [
+      11.660382750469902,
+      41.404223862417254,
+      -3.258374525948891
+    ],
+    "stratum": "partial"
+  },
+  "e80a63aab74716e9b2cd78b4": {
+    "angle": 8,
+    "club": "3H",
+    "cm": 105,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 0.42436408594651226,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      113.44422111303462,
+      19.806244234178312,
+      4.694989225986796
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "e86ab27c2691bdcc4bfec989": {
+    "angle": 4,
+    "club": "7H",
+    "cm": 67,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.49837599819971407,
+    "frames": 23,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      98.10634400783462,
+      21.591519553068725,
+      -1.0931554464669555
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "ebf1014945ae8ebcf8c2ebd3": {
+    "angle": 14,
+    "club": "7i",
+    "cm": 90,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.4047369776009103,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "50%",
+    "light": "warm",
+    "reference": [
+      48.86377062868931,
+      25.381124217698968,
+      -3.9906171044531424
+    ],
+    "stratum": "short-iron"
+  },
+  "ec2ffddd9b7f61a2c460ace7": {
+    "angle": 22,
+    "club": "4i",
+    "cm": 90,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.7716830541060041,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "bright",
+    "reference": [
+      134.68464987886216,
+      11.715394189900056,
+      -0.7552127625902912
+    ],
+    "stratum": "long-iron"
+  },
+  "ecc0d4bd315c049e123603bd": {
+    "angle": 2,
+    "club": "3W",
+    "cm": 90,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 24,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      107.20696388085372,
+      13.700352366062738,
+      3.124381300910362
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "ee80909099c6e3ff3bd058d0": {
+    "angle": 6,
+    "club": "9i",
+    "cm": 81,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.4554833494872654,
+    "frames": 27,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "dim",
+    "reference": [
+      93.61185917403708,
+      34.68579540434501,
+      10.760889806593864
+    ],
+    "stratum": "short-iron"
+  },
+  "efe6b8acd47cc600b3fcc793": {
+    "angle": 14,
+    "club": "2W",
+    "cm": 90,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 1.0261186672710945,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      116.55857673749489,
+      7.102916754229072,
+      8.693246116096208
+    ],
+    "stratum": "bag"
+  },
+  "f1301b068369fb978bfca328": {
+    "angle": 14,
+    "club": "LW",
+    "cm": 77,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 1.5172173915566327,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "heel",
+    "light": "cool",
+    "reference": [
+      48.22405154898842,
+      54.239062656336905,
+      -5.959073585650958
+    ],
+    "stratum": "wedge"
+  },
+  "f158d0b16c5e63a2b111fe86": {
+    "angle": 11,
+    "club": "Driver",
+    "cm": 91,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.4516039359564821,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "fade",
+    "light": "day",
+    "reference": [
+      136.29782109507977,
+      4.46236407206538,
+      -0.008281233953525846
+    ],
+    "stratum": "driver"
+  },
+  "f1e456125832c51a5435a64f": {
+    "angle": 2,
+    "club": "9W",
+    "cm": 90,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.6218333920444974,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "75%",
+    "light": "bright",
+    "reference": [
+      66.62920051221407,
+      17.35423917246752,
+      9.172081592396564
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "f2d96fe86638a8bc348133b3": {
+    "angle": 4,
+    "club": "Driver",
+    "cm": 59,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 1.3148849302885963,
+    "frames": 21,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      137.85444373536833,
+      5.206368108193197,
+      6.1662940763652285
+    ],
+    "stratum": "driver"
+  },
+  "f3cb243c916cf9328b2daa5c": {
+    "angle": 54,
+    "club": "Driver",
+    "cm": 43,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 1.1809066977919984,
+    "frames": 15,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "long-drive",
+    "light": "shade",
+    "reference": [
+      192.45189649340523,
+      12.715994791925489,
+      0.8367387499168113
+    ],
+    "stratum": "fast"
+  },
+  "f42ba9794c64e2a021108562": {
+    "angle": 3,
+    "club": "2H",
+    "cm": 101,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 2.525159562356921,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "control",
+    "kind": "whiff",
+    "light": "dim",
+    "reference": null,
+    "stratum": "whiff"
+  },
+  "f4640115fee4058da7f362fb": {
+    "angle": 51,
+    "club": "6i",
+    "cm": 39,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.6541546918086424,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "warm",
+    "reference": [
+      51.13125376980983,
+      18.3122988584642,
+      37.899692780053684
+    ],
+    "stratum": "wide"
+  },
+  "f4b7b2b1087c371144c2eb8f": {
+    "angle": 8,
+    "club": "7i",
+    "cm": 57,
+    "color": "orange",
+    "environment": "indoor",
+    "exposure_ms": 0.34475605131569736,
+    "frames": 27,
+    "grams": 4.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "shade",
+    "reference": [
+      83.71639580356741,
+      23.87915546416737,
+      -5.869190809815717
+    ],
+    "stratum": "iron"
+  },
+  "f52b82ec39db3e3e0311e365": {
+    "angle": 15,
+    "club": "Driver",
+    "cm": 86,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 15,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "thin",
+    "light": "cool",
+    "reference": [
+      152.87030408849546,
+      4.135450003072716,
+      0.08192086677450985
+    ],
+    "stratum": "driver"
+  },
+  "f57878fecef94e3ab680d3ef": {
+    "angle": 49,
+    "club": "6i",
+    "cm": 33,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.32265024156999966,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "punch",
+    "light": "shade",
+    "reference": [
+      79.46149779842756,
+      6.206860844827956,
+      -8.258441387618616
+    ],
+    "stratum": "low"
+  },
+  "f587ced4c9b816b1447d5a05": {
+    "angle": 0,
+    "club": "5i",
+    "cm": 66,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 26,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      79.07565440755884,
+      22.52136812673508,
+      -1.9244094778855445
+    ],
+    "stratum": "long-iron"
+  },
+  "f5e17e46a4a4b70c30d29743": {
+    "angle": 31,
+    "club": "8i",
+    "cm": 57,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.07363573019736,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "push",
+    "light": "cool",
+    "reference": [
+      94.91194177051436,
+      23.27928820846658,
+      14.466670898402201
+    ],
+    "stratum": "short-iron"
+  },
+  "f6470f0768f02ffa409546dc": {
+    "angle": 14,
+    "club": "48\u00b0",
+    "cm": 79,
+    "color": "pink",
+    "environment": "outdoor",
+    "exposure_ms": 0.8221007768118558,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "bump-run",
+    "light": "day",
+    "reference": [
+      25.138731953994114,
+      9.47516998991067,
+      -6.095323577744948
+    ],
+    "stratum": "partial"
+  },
+  "f6533d05491d352ff4a0cb14": {
+    "angle": 7,
+    "club": "54\u00b0",
+    "cm": 63,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.414627639348442,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "60%",
+    "light": "shade",
+    "reference": [
+      23.874850973267886,
+      47.68678451241155,
+      -8.525189141095105
+    ],
+    "stratum": "partial"
+  },
+  "f65acaecfe7740e28f0b95a4": {
+    "angle": 13,
+    "club": "Driver",
+    "cm": 59,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 17,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "bright",
+    "reference": [
+      172.18964109109714,
+      8.859699237770375,
+      0.7347556505755694
+    ],
+    "stratum": "driver"
+  },
+  "f6ad40ee4ce10bf10c3766b8": {
+    "angle": 0,
+    "club": "5i",
+    "cm": 61,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 1.0976282622614453,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "warm",
+    "reference": [
+      83.12919301426038,
+      22.146510055689674,
+      -9.273326440720338
+    ],
+    "stratum": "long-iron"
+  },
+  "f6b23af0dc85dd2992527f54": {
+    "angle": 38,
+    "club": "58\u00b0",
+    "cm": 86,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.9759555080574381,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "pull",
+    "light": "day",
+    "reference": [
+      60.308544997984505,
+      39.104265079083355,
+      -16.9196504079459
+    ],
+    "stratum": "wedge"
+  },
+  "f740b9654372284b8e16d2ab": {
+    "angle": 4,
+    "club": "6i",
+    "cm": 54,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.3986569889164526,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "draw",
+    "light": "dim",
+    "reference": [
+      95.86521029133159,
+      25.751718282263987,
+      0.7686690875823889
+    ],
+    "stratum": "short-iron"
+  },
+  "f8b51f2d33f8af65d8a04235": {
+    "angle": 9,
+    "club": "Putter",
+    "cm": 79,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 0.15778237211304677,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "tap-in",
+    "light": "cool",
+    "reference": [
+      6.28189854518012,
+      2.7382093848213005,
+      -1.3341189005250051
+    ],
+    "stratum": "slow"
+  },
+  "fa4705dc68c8d12e60ac9168": {
+    "angle": 14,
+    "club": "GW",
+    "cm": 61,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 4.038,
+    "frames": 33,
+    "grams": 7.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "dim",
+    "reference": [
+      62.418033712665945,
+      35.05877067733098,
+      -4.735783248260881
+    ],
+    "stratum": "wedge"
+  },
+  "fa4d18836f001fcf4d6c8f6e": {
+    "angle": 0,
+    "club": "44\u00b0",
+    "cm": 57,
+    "color": "white",
+    "environment": "indoor",
+    "exposure_ms": 3.761449128493916,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "flop",
+    "light": "cool",
+    "reference": [
+      20.760142412326598,
+      49.13035324836953,
+      -10.293075949021963
+    ],
+    "stratum": "high"
+  },
+  "fa5578ebf230a86683184d7c": {
+    "angle": 3,
+    "club": "Driver",
+    "cm": 90,
+    "color": "lime",
+    "environment": "outdoor",
+    "exposure_ms": 1.0604749835840344,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "day",
+    "reference": [
+      158.16714999958836,
+      10.192799152689254,
+      2.763054547237665
+    ],
+    "stratum": "driver"
+  },
+  "fac2e4741bc3fc3127cbde9f": {
+    "angle": 0,
+    "club": "PW",
+    "cm": 93,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 2.3202197446898576,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      60.94409910197882,
+      33.59479082341071,
+      -0.8277002384253987
+    ],
+    "stratum": "wedge"
+  },
+  "fb72fee521a328572fd1a743": {
+    "angle": 41,
+    "club": "PW",
+    "cm": 85,
+    "color": "yellow",
+    "environment": "outdoor",
+    "exposure_ms": 0.5209269913013084,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "75%",
+    "light": "dim",
+    "reference": [
+      49.8264587394913,
+      33.60290884840858,
+      -8.124172166248494
+    ],
+    "stratum": "bag"
+  },
+  "fb9293ee87a57895ec7bc799": {
+    "angle": 14,
+    "club": "7i",
+    "cm": 104,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.8078622271004084,
+    "frames": 33,
+    "grams": 9.0,
+    "group": "foam",
+    "kind": "full",
+    "light": "warm",
+    "reference": [
+      79.77323486321039,
+      26.356705300646812,
+      0.5682357755017028
+    ],
+    "stratum": "iron"
+  },
+  "fc5c6f9d80d83cdd1b15c745": {
+    "angle": 7,
+    "club": "4H",
+    "cm": 59,
+    "color": "orange",
+    "environment": "outdoor",
+    "exposure_ms": 0.9118709317298471,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "hook",
+    "light": "warm",
+    "reference": [
+      97.95391321373953,
+      14.272170549155847,
+      1.5960280386596433
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "fd01b892a5dbb3200369e6bc": {
+    "angle": 11,
+    "club": "7H",
+    "cm": 85,
+    "color": "white",
+    "environment": "outdoor",
+    "exposure_ms": 1.0786423588952532,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "choke-down",
+    "light": "cool",
+    "reference": [
+      65.09092965499698,
+      22.352303275702795,
+      9.033513875962585
+    ],
+    "stratum": "wood-hybrid"
+  },
+  "fdfce6793905c82e22f868ec": {
+    "angle": 0,
+    "club": "54\u00b0",
+    "cm": 92,
+    "color": "pink",
+    "environment": "indoor",
+    "exposure_ms": 3.4417705041050657,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "stress",
+    "kind": "shank",
+    "light": "dim",
+    "reference": [
+      51.631249457391945,
+      7.177332162874741,
+      50.705353431986964
+    ],
+    "stratum": "wide"
+  },
+  "fe2ee1169f814cade9170ab0": {
+    "angle": 41,
+    "club": "52\u00b0",
+    "cm": 98,
+    "color": "yellow",
+    "environment": "indoor",
+    "exposure_ms": 2.6749225261238108,
+    "frames": 33,
+    "grams": 45.93,
+    "group": "core",
+    "kind": "bump-run",
+    "light": "warm",
+    "reference": [
+      33.12254252586296,
+      7.837312032395557,
+      -5.582477843756099
+    ],
+    "stratum": "partial"
+  }
+}

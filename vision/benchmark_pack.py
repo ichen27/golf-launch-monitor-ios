@@ -60,7 +60,10 @@ def unpack(path, t):
     np.savez(buffer, images=images, sizes=sizes)
     data = buffer.getvalue()
     public = dict(
-        camera=info["camera"],
+        camera={
+            k: info["camera"][k]
+            for k in ("eye", "aim", "width", "height", "focal", "k1", "readout")
+        },
         tee_m=info["tee"],
         grams=info["grams"],
         diameter_mm=42.6 if info["foam"] else 42.67,
