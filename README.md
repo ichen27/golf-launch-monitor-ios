@@ -30,6 +30,8 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 **[Launch benchmark v1](docs/LAUNCH-BENCHMARK.md)** · Compare models on the same 400 development and 2,000 held-out synthetic clips. Score regulation launches, difficult shots, foam and false launches separately.
 
+**[Temporal launch models](docs/TEMPORAL.md)** · Compare 22 trained checkpoints across six architectures, two seeds and up to 96,000 synthetic training clips. [Download weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1)
+
 **[Try the two-stage launch estimator](docs/TRAJECTORY.md)** on a calibrated burst. Download the two models and replay the synthetic evaluation, including missed shots and calibration sensitivity. Real phone accuracy remains unverified.
 
 [Compare eight trained models and an ensemble](docs/SCALING.md) on synthetic shots. Download the checkpoints and replay the same comparisons, including no-reads and large speed errors.

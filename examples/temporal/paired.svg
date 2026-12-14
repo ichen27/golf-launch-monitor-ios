@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 518" role="img">
+<title>96k transformer minus each comparison model, percentage points</title>
+<rect width="1000" height="518" fill="#f7f9fa"/>
+<g font-family="Helvetica, Arial, sans-serif" fill="#142d3b">
+<text x="28" y="39" text-anchor="start" font-size="26" font-weight="700">Does the 96k transformer pass more shots?</text>
+<text x="28" y="69" text-anchor="start" font-size="18" font-weight="400">Difference in pass rate on the same 1,200 synthetic regulation launches, in percentage points.</text>
+<text x="28" y="112" text-anchor="start" font-size="16" font-weight="700">Comparison model</text>
+<text x="263" y="112" text-anchor="middle" font-size="16" font-weight="700">Seed</text>
+<text x="880" y="112" text-anchor="middle" font-size="16" font-weight="700">Change  [95% interval]</text>
+<rect x="16" y="130" width="968" height="80" fill="#eaf0f3"/>
+<rect x="16" y="290" width="968" height="80" fill="#eaf0f3"/>
+<path d="M340.0 125v328" stroke="#ccd8dc" stroke-width="1"/>
+<text x="340.0" y="112" text-anchor="middle" font-size="16" font-weight="400">-2</text>
+<path d="M445.0 125v328" stroke="#ccd8dc" stroke-width="1"/>
+<text x="445.0" y="112" text-anchor="middle" font-size="16" font-weight="400">-1</text>
+<path d="M550.0 125v328" stroke="#526b76" stroke-width="2"/>
+<text x="550.0" y="112" text-anchor="middle" font-size="16" font-weight="400">0</text>
+<path d="M655.0 125v328" stroke="#ccd8dc" stroke-width="1"/>
+<text x="655.0" y="112" text-anchor="middle" font-size="16" font-weight="400">+1</text>
+<path d="M760.0 125v328" stroke="#ccd8dc" stroke-width="1"/>
+<text x="760.0" y="112" text-anchor="middle" font-size="16" font-weight="400">+2</text>
+<text x="28" y="176" text-anchor="start" font-size="18" font-weight="600">Transformer · 4k</text>
+<text x="263" y="158" text-anchor="middle" font-size="17" font-weight="400">417</text>
+<path d="M523.75 152H681.25" stroke="#007965" stroke-width="4" stroke-linecap="round"/>
+<circle cx="602.5" cy="152" r="7" fill="#007965" stroke="white" stroke-width="1.5"/>
+<text x="880" y="158" text-anchor="middle" font-size="17" font-weight="400">+0.50  [-0.25, +1.25]</text>
+<text x="263" y="194" text-anchor="middle" font-size="17" font-weight="400">819</text>
+<path d="M515.0 188H707.5" stroke="#4056ad" stroke-width="4" stroke-linecap="round"/>
+<circle cx="611.25" cy="188" r="7" fill="#4056ad" stroke="white" stroke-width="1.5"/>
+<text x="880" y="194" text-anchor="middle" font-size="17" font-weight="400">+0.58  [-0.33, +1.50]</text>
+<text x="28" y="256" text-anchor="start" font-size="18" font-weight="600">CNN baseline</text>
+<text x="263" y="238" text-anchor="middle" font-size="17" font-weight="400">417</text>
+<path d="M550.0 232H733.75" stroke="#007965" stroke-width="4" stroke-linecap="round"/>
+<circle cx="637.5" cy="232" r="7" fill="#007965" stroke="white" stroke-width="1.5"/>
+<text x="880" y="238" text-anchor="middle" font-size="17" font-weight="400">+0.83  [+0.00, +1.75]</text>
+<text x="263" y="274" text-anchor="middle" font-size="17" font-weight="400">819</text>
+<path d="M523.75 268H725.0" stroke="#4056ad" stroke-width="4" stroke-linecap="round"/>
+<circle cx="620.0" cy="268" r="7" fill="#4056ad" stroke="white" stroke-width="1.5"/>
+<text x="880" y="274" text-anchor="middle" font-size="17" font-weight="400">+0.67  [-0.25, +1.67]</text>
+<text x="28" y="336" text-anchor="start" font-size="18" font-weight="600">TCN · 96k</text>
+<text x="263" y="318" text-anchor="middle" font-size="17" font-weight="400">417</text>
+<path d="M506.25 312H663.75" stroke="#007965" stroke-width="4" stroke-linecap="round"/>
+<circle cx="585.0" cy="312" r="7" fill="#007965" stroke="white" stroke-width="1.5"/>
+<text x="880" y="318" text-anchor="middle" font-size="17" font-weight="400">+0.33  [-0.42, +1.08]</text>
+<text x="263" y="354" text-anchor="middle" font-size="17" font-weight="400">819</text>
+<path d="M558.75 348H742.5" stroke="#4056ad" stroke-width="4" stroke-linecap="round"/>
+<circle cx="646.25" cy="348" r="7" fill="#4056ad" stroke="white" stroke-width="1.5"/>
+<text x="880" y="354" text-anchor="middle" font-size="17" font-weight="400">+0.92  [+0.08, +1.83]</text>
+<text x="28" y="416" text-anchor="start" font-size="18" font-weight="600">Hybrid · 96k</text>
+<text x="263" y="398" text-anchor="middle" font-size="17" font-weight="400">417</text>
+<path d="M462.5 392H602.5" stroke="#007965" stroke-width="4" stroke-linecap="round"/>
+<circle cx="532.5" cy="392" r="7" fill="#007965" stroke="white" stroke-width="1.5"/>
+<text x="880" y="398" text-anchor="middle" font-size="17" font-weight="400">-0.17  [-0.83, +0.50]</text>
+<text x="263" y="434" text-anchor="middle" font-size="17" font-weight="400">819</text>
+<path d="M541.25 428H707.5" stroke="#4056ad" stroke-width="4" stroke-linecap="round"/>
+<circle cx="620.0" cy="428" r="7" fill="#4056ad" stroke="white" stroke-width="1.5"/>
+<text x="880" y="434" text-anchor="middle" font-size="17" font-weight="400">+0.67  [-0.08, +1.50]</text>
+<text x="28" y="492" text-anchor="start" font-size="16" font-weight="400">Right of zero favors the 96k transformer. Intervals use 10,000 paired draws within shot and setting groups.</text>
+</g></svg>

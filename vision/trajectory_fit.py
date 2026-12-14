@@ -70,7 +70,10 @@ def moving_points(cam, detections):
     return origin, best
 
 
-def fit(cam, origin, track):
+def fit(cam, origin, track, *, foam_grams=None):
+    if foam_grams is not None and not 3 <= foam_grams <= 14:
+        raise ValueError("Expected a configured foam mass in grams")
+
     idx, u, v, d, confidence, *unc = np.array(track).T
     idx = idx + cam.readout * FPS * ((v + 0.5) / cam.height - 0.5)
     obs = np.stack([u, v, d], 1)
@@ -104,6 +107,12 @@ def fit(cam, origin, track):
         acceleration = FORCE_SCALE * speed * (lift * normal - drag * velocity)
         acceleration[2] -= 9.80665
         pos = t[:, None] * (velocity + 0.5 * t[:, None] * acceleration)
+        if foam_grams is not None:
+            # Same short-flight approximation as PracticeBall.travelTime on iOS.
+            rate = 0.5 * 1.184 * 0.35 * np.pi * 0.0213**2 * 1000 / foam_grams * speed
+            travel_time = np.log1p(rate * t) / max(rate, 1e-12)
+            pos = travel_time[:, None] * velocity
+            pos[:, 2] -= 4.903325 * t**2
         pos[:, 2] += q[4]
         if rolling and acceleration[2] < 0:
             # Intersect the low arc with the ground. Approximate the simulator's
@@ -148,7 +157,7 @@ def fit(cam, origin, track):
         x_scale=[30, 20, 20, 2, 0.01],
     )
     result = least_squares(errors, init, **settings)
-    if result.x[2] < 0.9:
+    if foam_grams is None and result.x[2] < 0.9:
         # Try a second physical hypothesis only for low trajectories.
         guess = result.x.copy()
         guess[2] = np.clip(guess[2], 0.08, 0.4)
