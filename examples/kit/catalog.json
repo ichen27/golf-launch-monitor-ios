@@ -104,7 +104,7 @@
     {
       "name": "Pearl Ball",
       "category": "Equipment",
-      "description": "362 modeled dimples · 42.67 mm at native scale. The game enlarges it for visibility.",
+      "description": "362 modeled dimples · 42.67 mm across from address through rollout.",
       "use": "Set the centre 0.02333 yards above level turf. Scale the parent by 0.9144 in metre scenes.",
       "builder": "Ball"
     }
@@ -253,7 +253,7 @@
       "category": "Equipment",
       "source": "GolfTurf.cs",
       "description": "Curved mesh with animated folds for pins and range targets.",
-      "use": "Create the mesh with FlagCloth.Create. Apply the finish shader in flag mode and attach the cloth to a pole.",
+      "use": "Create the mesh with FlagCloth.Create. Use GolfScale for the flag and pole dimensions. Apply the finish shader in flag mode.",
       "views": [
         "range/unity/pin-green.png",
         "pebble/unity/green.png"
@@ -302,8 +302,8 @@
       "description": "A cached view of the playable terrain, water and trees, with separate aiming and shot overlays.",
       "use": "Call Update from LateUpdate with a new key when the layout or light changes. Match the display rectangle to the render aspect. Use Plot and Point for markers and aiming. Release the texture on teardown.",
       "views": [
-        "pebble/unity/pebble.png",
-        "range/unity/pin.png"
+        "ios/unity/course-flight.jpg",
+        "ios/unity/closest-tee.jpg"
       ],
       "related": [
         "GolfTurf.cs",

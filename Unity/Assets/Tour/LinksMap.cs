@@ -26,7 +26,7 @@ namespace SwingScope
         }
 
         public void Update(Transform owner, int key, Vector3 origin, Vector3 direction, float height,
-                           bool practice = false)
+                           bool practice = false, bool embeddedCourse = false)
         {
             if (!camera)
             {
@@ -40,24 +40,26 @@ namespace SwingScope
                 camera.farClipPlane = 330;
             }
             camera.enabled = false;
-            if (key == lastKey && Ready)
+            // Match the host canvas so the same distance spans the same pixels on both axes.
+            int width = embeddedCourse ? 408 : practice ? 500 : 450;
+            int pixelsHigh = embeddedCourse ? 700 : 900;
+            if (key == lastKey && Ready && image.width == width)
                 return;
             lastKey = key;
             centre = origin;
             forward = direction;
             right = Vector3.Cross(Vector3.up, forward);
             span = height;
-            int width = practice ? 500 : 450;
             if (!image || image.width != width)
             {
                 Release();
-                image = new RenderTexture(width, 900, 24, RenderTextureFormat.ARGB32);
+                image = new RenderTexture(width, pixelsHigh, 24, RenderTextureFormat.ARGB32);
                 image.name = "Course overhead";
                 image.wrapMode = TextureWrapMode.Clamp;
                 image.useMipMap = image.autoGenerateMips = true;
                 camera.targetTexture = image;
             }
-            camera.aspect = width / 900f;
+            camera.aspect = (float)width / pixelsHigh;
             camera.orthographicSize = span * .5f;
             camera.transform.SetPositionAndRotation(centre + Vector3.up * 186,
                                                     Quaternion.LookRotation(Vector3.down, forward));

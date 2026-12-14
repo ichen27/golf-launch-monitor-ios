@@ -4,7 +4,8 @@ import { courseCameraTravel, playback } from "./playback.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { angle, makeCourse, bag, blue, pars, simulate } from "./physics.js";
+import * as scale from "./scale.js";
+import { angle, dist, inside, move, makeCourse, bag, blue, pars, simulate } from "./physics.js";
 
 const read = (name) => readFileSync(new URL(name, import.meta.url));
 const resource = (name) => read("../Unity/Assets/Resources/" + name);
@@ -72,6 +73,82 @@ function contours(name, width, height, scale) {
   };
 }
 
+test("the same equipment dimensions reach Unity, the native tracker and the course", () => {
+  const unity = read("../Unity/Assets/GolfFlight.cs").toString();
+  const prefab = read("../Unity/Assets/CoastalKit/Generated/Prefabs/Pearl Ball.prefab").toString();
+  const native = read("../iOS/Core/Calibration.swift").toString();
+  const root = prefab.split("m_Father: {fileID: 0}")[0].split("m_LocalScale: ").at(-1);
+  const axes = root.match(/[xyz]: ([\d.]+)/g).map(s => Number(s.slice(3)));
+  assert.equal(axes.length, 3);
+  for (const axis of axes) assert.ok(Math.abs(axis * scale.yard - scale.ballDiameter) < 1e-7);
+  assert.equal(scale.ballDiameter, .04267);
+  assert.equal(scale.cupRadius * 2, .108);
+  assert.equal(Number(native.match(/let radius = ([\d.]+)/)[1]), scale.ballRadius);
+  for (const name of ["ballDiameter", "cupRadius", "poleHeight", "poleDiameter",
+    "flagWidth", "flagHeight", "markerDiameter"]) {
+    const field = name[0].toUpperCase() + name.slice(1);
+    assert.equal(Number(unity.match(new RegExp(field + " = ([0-9.]+)f"))[1]), scale[name], name);
+  }
+  // A second scale assignment in a playback path previously undid the authored dimensions.
+  for (const path of ["SwingScopePlayer", "CoveRange", "PebblePlay", "PebbleWorld", "Tour/TourWorld"])
+    assert.doesNotMatch(read("../Unity/Assets/" + path + ".cs").toString(), /ball\.localScale\s*=/);
+  for (const path of ["scene.js", "range/play.js", "tracer.js"])
+    assert.doesNotMatch(read(path).toString(), /ball\.scale\b/);
+});
+
+test("mapped fairways, greens and bunkers preserve real-world dimensions", () => {
+  const { paths, layers } = layout;
+  function area(ring) {
+    return Math.abs(ring.reduce((sum, [x, y], i) => {
+      const [a, b] = ring[(i + 1) % ring.length];
+      return sum + x * b - y * a;
+    }, 0)) / 2;
+  }
+  const greens = paths.map(path => layers.green.find(([ring]) => inside(path.at(-1), ring)));
+  const squareFeet = greens.map(([outer, ...holes]) =>
+    (area(outer) - holes.reduce((sum, ring) => sum + area(ring), 0)) / scale.foot ** 2);
+  // Published approximate dimensions and measurement conventions in docs/GOLF-SCALE.md.
+  const mean = squareFeet.reduce((sum, size) => sum + size, 0) / greens.length;
+  assert.ok(Math.abs(mean - 3500) < 350);
+  const pin = paths[17].at(-1);
+  const nearby = layers.bunker.filter(([ring]) => ring.some(p => dist(p, pin) < 30));
+  const span = Math.max(...nearby.map(([ring]) =>
+    Math.max(...ring.map(p => Math.max(...ring.map(q => dist(p, q))))))) / scale.yard;
+  assert.ok(Math.abs(span - 140) < 7);
+
+  // Cross-sections perpendicular to the route, 250 yd from each par 4 and 5 tee.
+  const cut = contours("Course", player.width, player.height, 1);
+  const widths = [];
+  for (const [i, path] of paths.entries()) {
+    if (pars[i] === 3) continue;
+    let remaining = 250 * scale.yard, j = 1;
+    while (dist(path[j - 1], path[j]) < remaining) {
+      remaining -= dist(path[j - 1], path[j]);
+      j++;
+    }
+    const bearing = angle(path[j - 1], path[j]);
+    const centre = move(path[j - 1], bearing, remaining);
+    const [ring] = layers.fairway.find(([r]) => inside(centre, r));
+    function width(onFairway) {
+      let yards = 0;
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 1000; k++) {
+          const p = move(centre, bearing + side * Math.PI / 2, k * scale.yard / 10);
+          if (!onFairway(p)) break;
+          yards += .1;
+        }
+      }
+      return yards;
+    }
+    const model = width(p => inside(p, ring));
+    const rendered = width(([x, y]) => cut(x, y, 2) < 0);
+    assert.ok(Math.abs(model - rendered) < 2, `Hole ${i + 1}: ${model} vs ${rendered}`);
+    widths.push(model);
+  }
+  assert.equal(widths.length, 14);
+  assert.ok(Math.abs(widths.reduce((a, b) => a + b) / widths.length - 43) < 5);
+});
+
 test("Tour contours use the same course coordinates as the lie model", () => {
   const cut = contours("Course", player.width, player.height, 1);
   for (const hole of player.holes) {
@@ -115,12 +192,16 @@ test("native overhead markers and tap coordinates match the Unity camera on all 
     const {point, back} = courseProjection(tee, pin);
     const span = Math.max(154, Math.hypot(pin[0]-tee[0], pin[1]-tee[1]) * 1.25);
     const h = angle(tee, pin);
+    for (const direction of [h, h + Math.PI / 2]) {
+      const pixels = dist(point(tee), point(move(tee, direction, 20)));
+      assert.ok(Math.abs(pixels - 20 * 700 / span) < 1e-7);
+    }
     for (const {x, y} of route) {
       const [px, py] = point([x, y]);
       const [east, south] = back(px, py);
       assert.ok(Math.hypot(east-x, south-y) < 1e-7);
       const dx = x - (tee[0]+pin[0])/2, dy = y - (tee[1]+pin[1])/2;
-      assert.ok(Math.abs(px/408 - (.5 + 2*(dy*Math.cos(h)-dx*Math.sin(h))/span)) < 1e-7);
+      assert.ok(Math.abs(px/408 - (.5 + (700/408)*(dy*Math.cos(h)-dx*Math.sin(h))/span)) < 1e-7);
       assert.ok(Math.abs(py/700 - (.5 - (dx*Math.cos(h)+dy*Math.sin(h))/span)) < 1e-7);
     }
     assert.ok(point(pin)[1] < point(tee)[1]);

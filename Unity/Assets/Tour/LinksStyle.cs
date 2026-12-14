@@ -24,6 +24,9 @@ namespace SwingScope
         {
             var land = new Material(surface);
             land.SetFloat("_Layout", (int)layout);
+            // Links.shader measures offsets from the pin in yards in every scene.
+            land.SetVector("_PinSize", new Vector4(GolfScale.PoleHeight, GolfScale.FlagWidth,
+                                                  GolfScale.FlagHeight, GolfScale.CupRadius) / PebbleCourse.Yard);
             land.SetTexture("_Grass", grass);
             land.SetTexture("_GreenCut", library.green);
             land.SetTexture("_FairwayCut", library.fairway);

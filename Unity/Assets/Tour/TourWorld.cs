@@ -59,16 +59,17 @@ namespace SwingScope
             Landscape();
             var blue = Paint(8, Hex("346598"), 2250);
             var softShadow = Paint(2, Color.white, 2980);
+            float marker = GolfScale.MarkerDiameter / Yard;
             foreach (float x in new[] { -1.94f, 1.94f })
             {
-                Part(null, PrimitiveType.Sphere, new Vector3(x, .074f, .12f), Vector3.one * .17f, blue);
+                Part(null, PrimitiveType.Sphere, new Vector3(x, marker / 2, .12f), Vector3.one * marker, blue);
                 Part(null, PrimitiveType.Quad, new Vector3(x + .069f, .004f, .09f), new Vector3(.38f, .23f, 1),
                      softShadow)
                     .rotation = Quaternion.Euler(90, 0, 0);
             }
             ball = Instantiate(library.ball).transform;
-            shadow = Part(null, PrimitiveType.Quad, new Vector3(.038f, .003f, -.01f),
-                          new Vector3(.19f, .115f, 1), softShadow);
+            shadow = Part(null, PrimitiveType.Quad, new Vector3(.02f, .003f, -.01f),
+                          new Vector3(.10f, .061f, 1), softShadow);
             shadow.rotation = Quaternion.Euler(90, 0, 0);
             trail = new GameObject("Flight tracer").AddComponent<LineRenderer>();
             trail.sharedMaterial = Paint(4, Color.white, 3040);
@@ -86,16 +87,18 @@ namespace SwingScope
             var red = Paint(3, Hex("E95A3D"), 2210);
             var pole = Paint(5, new Color(1, .985f, .89f), 2200);
             var cloth = Keep(FlagCloth.Create());
-            void Place(Transform parent, Vector3 pos, float height)
+            void Place(Transform parent, Vector3 pos)
             {
+                const float height = GolfScale.PoleHeight / Yard, diameter = GolfScale.PoleDiameter / Yard;
+                const float clothHeight = GolfScale.FlagHeight / Yard;
                 Part(parent, PrimitiveType.Cylinder, pos + Vector3.up * (height * .5f),
-                     new Vector3(height * .025f, height * .5f, height * .025f), pole);
-                var flag = Part(parent, PrimitiveType.Quad, pos + Vector3.up * (height * .69f),
-                                new Vector3(height * .47f, height * .31f, 1), red);
+                     new Vector3(diameter, height * .5f, diameter), pole);
+                var flag = Part(parent, PrimitiveType.Quad, pos + Vector3.up * (height - clothHeight),
+                                new Vector3(GolfScale.FlagWidth / Yard, clothHeight, 1), red);
                 flag.GetComponent<MeshFilter>().sharedMesh = cloth;
             }
             foreach (var g in greens)
-                Place(null, PinAt(g), 3.55f);
+                Place(null, PinAt(g));
         }
 
         Vector2 Project(Vector3 world)
@@ -143,8 +146,7 @@ namespace SwingScope
             chase = 0;
             TeeCamera();
             shadow.gameObject.SetActive(true);
-            ball.localScale = Vector3.one * .088f;
-            ball.position = Vector3.up * .044f;
+            GolfScale.PlaceBall(ball, Vector3.zero, Yard);
             ball.localRotation = Quaternion.identity;
             trail.positionCount = 0;
             land.SetVector("_Shadow", Vector4.zero);
@@ -177,16 +179,14 @@ namespace SwingScope
                 Quaternion.LookRotation(look) * Quaternion.Euler(-Mathf.Lerp(2, 3, descent) * progress, 0, 0);
             eye.transform.SetPositionAndRotation(cameraPos, rotation);
             eye.fieldOfView = 37 + progress * (5 - 6 * descent);
-            float diameter = Mathf.Clamp(gap * .0088f, .088f, .58f);
-            ball.position = current + Vector3.up * (diameter * .5f - .0233f);
-            ball.localScale = Vector3.one * diameter;
+            ball.position = current;
             ball.Rotate(Vector3.right, 720 * Time.deltaTime);
             float clearance = Mathf.Max(0, current.y - Ground(current.x, current.z));
-            land.SetVector("_Shadow", new Vector4(current.x + .04f, current.z, 1 / (1 + clearance * .45f), 0));
+            land.SetVector("_Shadow", new Vector4(current.x + GolfScale.BallRadius / Yard, current.z, 1 / (1 + clearance * .45f), 0));
             int first = Mathf.Max(0, sample - 48);
             trail.positionCount = sample - first + 2;
             trail.startWidth = .008f;
-            trail.endWidth = diameter * .32f;
+            trail.endWidth = Mathf.Clamp(gap * .0028f, .015f, .18f);
             trail.startColor = new Color(.77f, .89f, .95f, 0);
             trail.endColor = new Color(1, 1, .96f, .78f * (1 - roll));
             for (int i = first; i <= sample; i++)

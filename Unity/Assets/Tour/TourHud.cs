@@ -196,7 +196,7 @@ namespace SwingScope
             {
                 var g = greens[i];
                 var at = Project(PinAt(g));
-                var top = Project(PinAt(g) + Vector3.up * 3.55f);
+                var top = Project(PinAt(g) + Vector3.up * (GolfScale.PoleHeight / PebbleCourse.Yard));
                 var pick = new Rect(at.x - 36, top.y - 15, 72, at.y - top.y + 30);
                 if (live)
                     continue;

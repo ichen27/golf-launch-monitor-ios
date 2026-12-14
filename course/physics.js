@@ -1,7 +1,7 @@
 // Map coordinates are east and south in metres. Flight coordinates are forward, right, up.
-export const yard = 0.9144,
-  foot = 0.3048,
-  rad = Math.PI / 180;
+import { ballRadius, cupRadius, yard, foot } from "./scale.js";
+export { yard, foot };
+export const rad = Math.PI / 180;
 export const pars = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
 export const blue = [
   378, 509, 397, 333, 189, 498, 107, 416, 483, 444, 370, 202, 401, 559, 393,
@@ -71,7 +71,7 @@ export function makeCourse(data, grid) {
   return { height, surface, paths, layers, w, h, grid };
 }
 export function autoPutts(metres) {
-  return metres < 0.054
+  return metres < cupRadius
     ? 0
     : metres < 10 * foot
       ? 1
@@ -129,7 +129,7 @@ export function simulate(
     ss = Math.sin(axis * rad);
   let wx = wind * 0.44704 * Math.cos(bearing - h),
     wy = wind * 0.44704 * Math.sin(bearing - h);
-  let p = [0, 0, course.height(start) + 0.021335],
+  let p = [0, 0, course.height(start) + ballRadius],
     v = [speed * 0.44704 * ca, 0, speed * 0.44704 * sa],
     t = 0,
     dt = 0.01;
@@ -140,7 +140,7 @@ export function simulate(
   const record = () => trace.push([t, ...world(), p[2]]);
   record();
   // SwingScope flight.py. Wind changes air-relative velocity.
-  const k = (0.5 * 1.184 * Math.PI * 0.021335 ** 2) / 0.04593;
+  const k = (0.5 * 1.184 * Math.PI * ballRadius ** 2) / 0.04593;
   let a = -ss * sa,
     b = -cs,
     c = ss * ca;
@@ -150,7 +150,7 @@ export function simulate(
       u = Math.max(1e-7, Math.hypot(x, y, z)),
       r = Math.min(
         0.6,
-        (((spin * Math.PI) / 30) * 0.021335 * Math.exp(-0.04 * time)) / u,
+        (((spin * Math.PI) / 30) * ballRadius * Math.exp(-0.04 * time)) / u,
       );
     let drag = aero[0] + aero[1] * r + aero[2] / (1 + (u / 28) ** 6),
       lift = (aero[3] * r) / (1 + aero[4] * r);
@@ -161,7 +161,7 @@ export function simulate(
     ];
   }
   const add = (a, b, s) => a.map((x, i) => x + b[i] * s);
-  const gap = () => p[2] - course.height(world()) - 0.021335;
+  const gap = () => p[2] - course.height(world()) - ballRadius;
   for (let i = 0; i < 2000; i++) {
     let old = p,
       above = gap(),
@@ -225,7 +225,7 @@ export function simulate(
     } else v[2] -= 9.81 * step;
     p = add(p, v, step);
     t += step;
-    let floor = course.height(world()) + 0.021335;
+    let floor = course.height(world()) + ballRadius;
     p[2] = rolling ? floor : Math.max(p[2], floor);
     if (i % 2 === 0) record();
   }

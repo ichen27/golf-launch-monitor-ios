@@ -99,7 +99,7 @@ namespace SwingScope
                 return;
             trace.positionCount = count;
             trace.sharedMaterial = Surface("#ff512e");
-            trace.widthMultiplier = f.preview ? .047f : .082f;
+            trace.widthMultiplier = f.preview ? .024f : .038f;
             var ground = course ? fairways : practice ? practiceGround : pinGround;
             var current = Vector3.zero;
             var landing = new Vector2(f.lateral, f.downrange) / PebbleCourse.Yard;
@@ -112,8 +112,7 @@ namespace SwingScope
                 float floor = Mathf.Max(ground.water, ground.At(current.x, current.z).y);
                 if (course)
                 {
-                    float gap = h - coast.Elevation(new Vector2(a, b));
-                    current.y += (floor - h + gap) * Mathf.Clamp01(1 - gap / 2);
+                    current.y = GolfScale.CourseHeight(h, coast.Elevation(new Vector2(a, b)), floor);
                 }
                 else
                 {
@@ -121,8 +120,8 @@ namespace SwingScope
                     // Following every fold in the valley would bend the airborne arc.
                     float fraction = new Vector2(current.x, current.z).magnitude / carry;
                     current.y += fraction < 1 ? lift * fraction : floor;
+                    current.y = Mathf.Max(current.y, floor + GolfScale.BallRadius / PebbleCourse.Yard);
                 }
-                current.y = Mathf.Max(current.y, floor) + .047f;
                 trace.SetPosition(i, current);
             }
             if (f.preview)
@@ -135,7 +134,6 @@ namespace SwingScope
                 return;
             }
 
-            ball.localScale = Vector3.one * Mathf.Lerp(.104f, .48f, Mathf.Sin(t * Mathf.PI));
             var forward = course ? Horizontal(heading) :
                 new Vector3(Mathf.Sin(f.aim), 0, Mathf.Cos(f.aim));
             var chase = current - forward * Mathf.Lerp(11, 5, t) + Vector3.up * (3 + 4 * t);
@@ -164,10 +162,9 @@ namespace SwingScope
             eye.transform.position = seat;
             eye.fieldOfView = Mathf.Lerp(39, 51, wide);
 
-            // Keep the ball and path legible at distance without enlarging the ball at the apex.
+            // Only the tracer needs a screen-space width at distance.
             float span = 2 * toBall.magnitude * Mathf.Tan(eye.fieldOfView * Mathf.Deg2Rad * .5f);
-            ball.localScale = Vector3.one * Mathf.Max(.104f, span * .017f);
-            trace.widthMultiplier = Mathf.Max(.055f, span * .005f);
+            trace.widthMultiplier = Mathf.Max(.024f, span * .0035f);
         }
 
         static Rect Pixels(Rect box) => new Rect(box.x * Screen.width, box.y * Screen.height,

@@ -1,3 +1,4 @@
+import { ballRadius } from "../scale.js";
 import { bag, simulate, yard } from "../physics.js";
 
 // Coordinates in yards from the tee. Positive x is right, z is downrange.
@@ -45,7 +46,7 @@ export function shots() {
         y: y / yard,
       }));
       const carry = flight.carry / yard;
-      points.push({ t: flight.hang, z: carry, y: 0.021335 / yard });
+      points.push({ t: flight.hang, z: carry, y: ballRadius / yard });
       result.push({
         club,
         power,

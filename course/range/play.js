@@ -1,3 +1,4 @@
+import { ballRadius, poleHeight, poleDiameter, flagHeight, flagWidth, markerDiameter } from "../scale.js";
 import { player, present } from "../display.js";
 import { mountLab } from "./lab.js";
 import { createTracer } from "../tracer.js";
@@ -20,6 +21,7 @@ const { pins, trees, shots, heights, spots, woods } = JSON.parse(
   $("model").textContent,
 );
 const clubs = [...new Set(shots.map((s) => s.club))];
+const radiusYards = ballRadius / yard, poleYards = poleHeight / yard;
 const point = (x, y, z) => new T.Vector3(x, y, -z);
 let range = true,
   pin,
@@ -116,64 +118,38 @@ async function webScene() {
     tree.scale.set(w * 3, h, 1);
     edge.add(tree);
   });
-  const pennant = new T.BufferGeometry();
-  pennant.setAttribute(
-    "position",
-    new T.Float32BufferAttribute([0, 0, 0, 1.85, -0.57, 0, 0, -1.14, 0], 3),
-  );
-  const red = flat("#ff512e");
-  red.side = T.DoubleSide;
-  for (const { x, y, z } of spots) {
-    edge.add(
-      object(
-        new T.CylinderGeometry(0.06, 0.075, 4.4, 6),
-        flat("#fffeed"),
-        x,
-        y + 1.6,
-        z,
-      ),
-      object(pennant, red, x, y + 3.8, z),
+  const pole = new T.CylinderGeometry(poleDiameter / (2 * yard), poleDiameter / (2 * yard), poleYards, 8);
+  const cloth = new T.PlaneGeometry(flagWidth / yard, flagHeight / yard);
+  function flag(group, { x, y = 0, z, color = "#ff512e" }) {
+    const paint = flat(color);
+    paint.side = T.DoubleSide;
+    group.add(
+      object(pole, flat("#fffeed"), x, y + poleYards / 2, z),
+      object(cloth, paint, x + flagWidth / (2 * yard), y + poleYards - flagHeight / (2 * yard), z),
     );
   }
-  for (const p of pins) {
-    const pole = object(
-      new T.CylinderGeometry(0.084, 0.095, 4, 8),
-      flat("#fffce9"),
-      p.x,
-      2,
-      p.z,
-    );
-    const flag = object(
-      new T.BoxGeometry(2.25, 1.28, 0.09),
-      flat(p.color),
-      p.x + 1.1,
-      3.4,
-      p.z,
-    );
-    flag.rotation.y = 0.17;
-    targets.add(pole, flag);
-  }
-  for (const x of [-3.4, 3.4]) {
-    object(new T.BoxGeometry(0.51, 0.24, 0.34), flat("#153432"), x, 0.12, 0);
-    object(new T.BoxGeometry(0.52, 0.045, 0.35), flat("#c2fa76"), x, 0.2, 0);
-  }
+  for (const spot of spots) flag(edge, spot);
+  for (const pin of pins) flag(targets, pin);
+  const markerRadius = markerDiameter / (2 * yard);
+  for (const x of [-1.6, 1.6])
+    object(new T.SphereGeometry(markerRadius, 16, 10), flat("#24549c"), x, markerRadius, .12);
   scene.add(new T.HemisphereLight(0xfff9e8, 0x798253, 1.65));
   const sun = new T.DirectionalLight(0xffeed8, 2.1);
   sun.position.set(90, 75, -105);
   scene.add(sun);
   const ball = object(
-    new T.SphereGeometry(0.133, 28, 20),
+    new T.SphereGeometry(radiusYards, 28, 20),
     new T.MeshStandardMaterial(),
     0,
-    0.135,
+    radiusYards,
     0,
   );
   const shadow = object(
-    new T.CircleGeometry(0.16, 24),
+    new T.CircleGeometry(radiusYards * 1.2, 24),
     flat("#345423"),
-    -0.06,
-    0.009,
-    -0.05,
+    0,
+    0.003,
+    0,
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.material.transparent = true;
@@ -183,7 +159,7 @@ async function webScene() {
   );
   scene.add(line);
 
-  const tracer = createTracer(scene, ball, camera, toWorld);
+  const tracer = createTracer(scene, ball, toWorld);
   return {scene, camera, renderer, tex, surround, field, banks, level, turf,
     edge, targets, ball, shadow, line, tracer};
 }
@@ -214,7 +190,7 @@ function world(z, y) {
   return point(Math.sin(angle()) * z, y, Math.cos(angle()) * z);
 }
 function draw() {
-  const a = point(pin.x, 4, pin.z).project(camera);
+  const a = point(pin.x, poleYards, pin.z).project(camera);
   $("pin").style.left = 50 + a.x * 50 + "%";
   $("pin").style.top = "calc(" + (50 - a.y * 50) + "% - 18px)";
   renderer.render(scene, camera);
@@ -230,10 +206,9 @@ function tee(preview) {
   );
   camera.lookAt(range ? point(0, 6, teeCamera.look) : world(24, 2));
   camera.updateMatrixWorld();
-  ball.position.copy(point(0, 0.135, 0));
-  ball.scale.setScalar(1);
+  ball.position.copy(point(0, radiusYards, 0));
   tracer(null);
-  shadow.position.set(-.06, .009, .05);
+  shadow.position.set(0, .003, 0);
   shadow.scale.setScalar(1);
   shadow.material.opacity = 1;
   distance.hidden = true;
@@ -245,7 +220,6 @@ function tee(preview) {
   line.visible = !range || aim !== 0;
   if (preview) {
     tracer(preview, playback(preview, preview.time));
-    ball.scale.setScalar(1);
   }
   draw();
 }
@@ -409,7 +383,7 @@ function showFlight(flight, finish) {
   const look = origin?.clone().addScaledVector(direction, 32);
   clearMap(route);
   chart(flight.club);
-  const landing = point(flight.first[1] / yard, 0.021335 / yard, flight.first[0] / yard);
+  const landing = point(flight.first[1] / yard, radiusYards, flight.first[0] / yard);
   if (!player) line.visible = false;
   distance.hidden = false;
   function render(seconds) {
@@ -439,7 +413,7 @@ function showFlight(flight, finish) {
     tracer(flight, sample);
     const ground = range ? height(pos.x, -pos.z) : 0;
     const gap = Math.max(0, pos.y - ground);
-    shadow.position.set(pos.x, ground + .035, pos.z);
+    shadow.position.set(pos.x, ground + .003, pos.z);
     shadow.scale.setScalar(1 + Math.min(4, gap * .3));
     shadow.material.opacity = .64 / (1 + gap * .075);
     clearMap(route);

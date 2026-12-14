@@ -39,7 +39,7 @@ Shader "SwingScope/TourLinks"
             SAMPLER(sampler_Grass);
             float4 _Green[5], _Sand[7];
             float _Layout, _Dusk, _LinksWarmth;
-            float4 _GolfBall, _Tee, _Pin;
+            float4 _GolfBall, _Tee, _Pin, _PinSize;
             float4 _Shadow;
             struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;float4 cuts:TEXCOORD4;};
             Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 n:NORMAL,float2 cover:TEXCOORD1,float4 cuts:TEXCOORD2)
@@ -219,19 +219,21 @@ Shader "SwingScope/TourLinks"
                 // Pin practice rotates the mat with every aim change. Its markers
                 // use their own real-time shadows instead of a fixed contact patch.
                 if (_Layout != 2) col*=1-.67*exp(-dot(marker,marker)*92);
-                float2 lean=-3.55*sun.direction.xz/max(.1,sun.direction.y);
+                float2 lean=-_PinSize.x*sun.direction.xz/max(.1,sun.direction.y);
                 float t=saturate(dot(delta,lean)/dot(lean,lean));
                 float post=length(delta-t*lean);
                 float2 flag=delta-lean;
                 float flutter=(sin(flag.x*6-_Time.y*4)+1)*.023*flag.x;
-                float width=flag.x+2.14*flag.y;
-                float shade=(1-smoothstep(.035,.11+dist*.0021,post))*.38;
-                shade=max(shade,.48*(1-smoothstep(.65,.78,abs(width-.56)))*
-                    (1-smoothstep(.27,.37,abs(flag.y-.29+flutter))));
+                float2 drop=-lean*(_PinSize.z/_PinSize.x);
+                float down=(flag.y+flutter)*sign(drop.y)/max(.001,abs(drop.y));
+                float width=(flag.x-drop.x*down)/_PinSize.y;
+                float shade=(1-smoothstep(.006,.014+dist*.001,post))*.38;
+                shade=max(shade,.48*(1-smoothstep(.45,.55,abs(width-.5)))*
+                    (1-smoothstep(.43,.57,abs(down-.5))));
                 col*=1-shade;
-                col*=.24+.76*smoothstep(.08,.11,length(delta));
+                col*=.24+.76*smoothstep(.95,1.05,length(delta)/_PinSize.w);
                 float2 s=p-_Shadow.xy;
-                col*=1-.54*exp(-dot(s,s)*122)*_Shadow.z;
+                col*=1-.54*exp(-dot(s,s)*900)*_Shadow.z;
                 if(mapped)
                 {
                     float3 contact=i.world-_GolfBall.xyz;

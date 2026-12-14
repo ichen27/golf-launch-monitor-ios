@@ -33,12 +33,13 @@ namespace SwingScope
             flag = new GameObject("Hole").transform;
             flag.SetParent(group, false);
             group = flag;
-            Flag(Vector3.zero, 2.92f, "#ff512e");
+            Flag(Vector3.zero, 1, "#ff512e");
             teeMarkers = new GameObject("Blue tees").transform;
             teeMarkers.SetParent(coastline.transform, false);
             group = teeMarkers;
             foreach (int side in new[] { -1, 1 })
-                Shape(PrimitiveType.Sphere, new Vector3(side * 1.78f, .08f, .11f), Vector3.one * .16f,
+                Shape(PrimitiveType.Sphere, new Vector3(side * 1.78f, 0, .11f),
+                      Vector3.one * GolfScale.MarkerDiameter,
                       "#24549c");
             group = null;
         }
@@ -102,7 +103,7 @@ namespace SwingScope
             foreach (Transform marker in teeMarkers)
             {
                 var point = marker.position;
-                point.y = fairways.At(point.x, point.z).y + .08f;
+                point.y = fairways.At(point.x, point.z).y + GolfScale.MarkerDiameter / 2;
                 marker.position = point;
             }
         }
@@ -113,10 +114,9 @@ namespace SwingScope
         {
             var origin = fairways.At(round.pos);
             var forward = Horizontal(heading);
-            ball.position = origin + Vector3.up * .047f;
-            ball.localScale = Vector3.one * .094f;
+            GolfScale.PlaceBall(ball, origin, 1);
             trace.positionCount = 0;
-            trace.widthMultiplier = .105f;
+            trace.widthMultiplier = .038f;
             flag.rotation = Quaternion.LookRotation(forward);
             eye.fieldOfView = aerial ? 51 : 39;
             eye.transform.position =

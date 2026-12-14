@@ -1,3 +1,4 @@
+import { ballRadius, poleHeight, poleDiameter, flagHeight, flagWidth, markerDiameter } from "./scale.js";
 import { createTracer } from "./tracer.js";
 import * as T from "three";
 import { frameBall } from "./playback.js";
@@ -410,30 +411,30 @@ export function createScene(canvas, c) {
   scene.add(sun);
   let pin = new T.Group(),
     ball = mesh(
-      new T.SphereGeometry(0.042, 24, 16),
+      new T.SphereGeometry(ballRadius, 24, 16),
       new T.MeshStandardMaterial({ color: 0xffffff }),
     );
-  const pole = mesh(new T.CylinderGeometry(0.022, 0.022, 2.45), flat(0xffffff));
-  pole.position.y = 1.225;
-  const cloth = new T.PlaneGeometry(0.86, 0.51, 14, 4);
+  const pole = mesh(new T.CylinderGeometry(poleDiameter / 2, poleDiameter / 2, poleHeight), flat(0xffffff));
+  pole.position.y = poleHeight / 2;
+  const cloth = new T.PlaneGeometry(flagWidth, flagHeight, 14, 4);
   const flag = mesh(
     cloth,
     new T.MeshBasicMaterial({ color: 0xff4521, side: T.DoubleSide }),
   );
   const fabric = cloth.attributes.position;
-  flag.position.set(0.42, 2.2, 0);
+  flag.position.set(flagWidth / 2, poleHeight - flagHeight / 2, 0);
   pin.add(pole, flag);
   scene.add(pin, ball);
-  const tracer = createTracer(scene, ball, camera, ([, x, z, y]) => V(x, y, z));
+  const tracer = createTracer(scene, ball, ([, x, z, y]) => V(x, y, z));
   const markers = [-1, 1].map(() =>
     mesh(
-      new T.SphereGeometry(0.105, 16, 10),
+      new T.SphereGeometry(markerDiameter / 2, 16, 10),
       new T.MeshStandardMaterial({ color: 0x1755a9 }),
     ),
   );
   scene.add(...markers);
   let shadow = mesh(
-    new T.CircleGeometry(0.071, 24),
+    new T.CircleGeometry(ballRadius * 1.2, 24),
     new T.MeshBasicMaterial({
       color: 0x172412,
       opacity: 0.65,
@@ -470,15 +471,14 @@ export function createScene(canvas, c) {
     pin.position.copy(world(target));
     pin.rotation.y = -aim - Math.PI / 2;
     for (let i = 0; i < fabric.count; i++) {
-      let u = fabric.getX(i) + 0.43;
+      let u = fabric.getX(i) + flagWidth / 2;
       fabric.setZ(
         i,
         0.12 * u * Math.sin(10 * u - 4.1 * clock + 1.5 * fabric.getY(i)),
       );
       fabric.setY(
         i,
-        0.255 -
-          0.1275 * Math.floor(i / 15) +
+        flagHeight * (0.5 - Math.floor(i / 15) / 4) +
           0.043 * u * Math.sin(7 * u - 3 * clock) -
           0.045 * u,
       );
@@ -496,18 +496,18 @@ export function createScene(canvas, c) {
       // Keep the ball above the control bar on both uphill and downhill lies.
       let fraction = innerHeight < 560 ? 0.19 : 0.225;
       let pitch =
-        Math.atan2(from.y - h - 0.055, 7.4) -
+        Math.atan2(from.y - h - ballRadius, 7.4) -
         Math.atan(fraction * 2 * Math.tan((camera.fov * Math.PI) / 360));
       focus.y = from.y - 37.4 * Math.tan(pitch);
     }
     markers.forEach((m, i) => {
       m.visible = teeLine != null;
       if (m.visible) {
-        let point = move(pos, teeLine + Math.PI / 2, i ? 1.72 : -1.72);
-        m.position.copy(world(point, c.height(point) + 0.055));
+        let point = move(pos, teeLine + Math.PI / 2, i ? 1.78 : -1.78);
+        m.position.copy(world(point, c.height(point) + markerDiameter / 2));
       }
     });
-    let current = world(pos, h + 0.055);
+    let current = world(pos, h + ballRadius);
     if (frame) {
       let [, x, z, y] = frame;
       current = V(x, y, z);
@@ -521,14 +521,13 @@ export function createScene(canvas, c) {
     if (frame) frameBall(camera, focus, current);
     else camera.lookAt(focus);
     ball.position.copy(current);
-    ball.scale.setScalar(1);
     tracer(flight, sample);
     const gap = Math.max(0, current.y - c.height([current.x, current.z]));
-    shadow.scale.setScalar(frame ? 2 + Math.min(6, gap * .4) : 1);
+    shadow.scale.setScalar(1 + Math.min(2, gap * .2));
     shadow.material.opacity = .65 / (1 + .075 * gap);
     shadow.position.set(
       current.x,
-      c.height([current.x, current.z]) + 0.018,
+      c.height([current.x, current.z]) + 0.003,
       current.z,
     );
     for (let tree of trees)

@@ -142,7 +142,7 @@ namespace SwingScope
                 Debug.Log(
                     $"Target {Pin.yards} yd: {bag[club].name}, {power}% carry {shot.carry:F2}, miss {shot.miss:F2}");
                 ok &= shot.hit && Mathf.Abs(shot.flight.path[shot.flight.impact].y -
-                                            Elevation(shot.flight.first) - .021335f) < .002f;
+                                            Elevation(shot.flight.first) - GolfScale.BallRadius) < .002f;
             }
             Choose(2);
             float carry = Strike().carry;
