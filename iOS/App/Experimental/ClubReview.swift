@@ -12,14 +12,18 @@ struct ClubReplay {
   static func load(_ shot: Shot, launch: Launch) async -> Self {
     var samples = [ClubTrack.Sample]()
     do {
-      samples = try await ClubTrack.decode(
+      let window = try await ClubTrack.decode(
         shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
+      samples =
+        (try? await ClubTrack.expanded(
+          window, url: shot.movie, ball: shot.calibration.ball,
+          flight: shot.analysis?.track ?? [])) ?? window.delivery
       try Task.checkCancellation()
       guard ClubLab.available else {
         return Self(samples: samples, reading: nil, failure: "Club speed model unavailable.")
       }
       let reading = try await ClubLab.estimate(
-        samples, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin)
+        window.delivery, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin)
       return Self(samples: samples, reading: reading, failure: nil)
     } catch {
       return Self(samples: samples, reading: nil, failure: error.localizedDescription)
@@ -51,7 +55,7 @@ struct ClubReview: View {
           }
           Text(
             String(
-              format: "%d frames · Model-estimated speed error %.1f mph",
+              format: "%d pre-impact model frames · Estimated speed error %.1f mph",
               reading.count, reading.speedError)
           ).font(.footnote)
           if let projection = reading.projection {
@@ -63,6 +67,9 @@ struct ClubReview: View {
           Text(failure).foregroundStyle(.secondary)
         }
         if !result.samples.isEmpty {
+          Text(
+            "\(result.samples.filter { !$0.interpolated }.count) tracked frames · \(result.samples.filter(\.interpolated).count) interpolated"
+          ).font(.footnote)
           Text(
             "Open Replay swing and tap Club for a close-up. The line marks a visible edge in the image. Face angle to target is unknown."
           )
@@ -81,7 +88,7 @@ struct ClubReview: View {
   }
 }
 
-/// Scrub the actual pre-impact frames, with a fixed scale and the head centered.
+/// Scrub the tracked swing frames, with a fixed scale and the head centered.
 struct ClubZoom: View {
   let shot: Shot
   let club: ClubReplay
@@ -97,8 +104,8 @@ struct ClubZoom: View {
     self.club = club
     self.launch = launch
     _index = State(
-      initialValue: club.samples.lastIndex { $0.edge != nil }
-        ?? max(0, club.samples.count - 1))
+      initialValue: club.samples.firstIndex { $0.time >= launch.impactSeconds && $0.edge != nil }
+        ?? club.samples.lastIndex { $0.time <= launch.impactSeconds } ?? 0)
   }
 
   var body: some View {
@@ -107,8 +114,12 @@ struct ClubZoom: View {
         Text("Club delivery").bold()
         Text("Experimental").font(.caption.bold()).foregroundStyle(clubColor)
         Spacer()
-        Button { dismiss() } label: { Text("Done").frame(minWidth: 60, minHeight: 44) }
-          .accessibilityIdentifier("closeClub")
+        Button {
+          dismiss()
+        } label: {
+          Text("Done").frame(minWidth: 60, minHeight: 44)
+        }
+        .accessibilityIdentifier("closeClub")
       }
       if club.samples.isEmpty {
         ContentUnavailableView(
@@ -140,7 +151,8 @@ struct ClubZoom: View {
               } else {
                 ProgressView()
               }
-            }.background(.black).clipShape(RoundedRectangle(cornerRadius: 14)).allowsHitTesting(false)
+            }.background(.black).clipShape(RoundedRectangle(cornerRadius: 14)).allowsHitTesting(
+              false)
             HStack {
               Button {
                 index -= 1
@@ -163,10 +175,23 @@ struct ClubZoom: View {
             VStack(alignment: .leading, spacing: 10) {
               Text(
                 String(
-                  format: "Frame %d/%d · %.1f ms before impact", index + 1,
-                  club.samples.count, 1000 * (launch.impactSeconds - sample.time))
+                  format: "Frame %d/%d · %.1f ms %@", index + 1,
+                  club.samples.count, 1000 * abs(launch.impactSeconds - sample.time),
+                  sample.time < launch.impactSeconds ? "before impact" : "after impact")
               )
               .font(.caption).foregroundStyle(quiet)
+              HStack {
+                Button("Takeaway") { index = 0 }.disabled(club.samples.first?.takeaway != true)
+                Spacer()
+                Button("Impact") {
+                  index = club.samples.lastIndex { $0.time <= launch.impactSeconds } ?? 0
+                }
+                Spacer()
+                Button("Finish") { index = club.samples.count - 1 }
+              }.font(.caption.bold()).buttonStyle(.bordered)
+              if sample.interpolated {
+                Text("Interpolated position · edge unavailable").foregroundStyle(clubColor)
+              }
               if let reading = club.reading {
                 LabeledContent("Club speed", value: String(format: "%.1f mph", reading.speed))
                 LabeledContent("Club path", value: String(format: "%+.1f°", reading.path))
@@ -179,7 +204,9 @@ struct ClubZoom: View {
               Divider()
               Toggle("Edge line", isOn: $showEdge).disabled(sample.edge == nil)
               Text(
-                sample.edge.map { String(format: "Image tilt %+.0f°", $0.tilt) }
+                sample.edge.map {
+                  $0.tilt.rounded() == 0 ? "Image tilt 0°" : String(format: "Image tilt %+.0f°", $0.tilt)
+                }
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)
               Text(
@@ -204,6 +231,7 @@ struct ClubZoom: View {
           }
         }
       }
-    }.padding(.horizontal).padding(.vertical, 6).foregroundStyle(.white).tint(clubColor).background(backdrop)
+    }.padding(.horizontal).padding(.vertical, 6).foregroundStyle(.white).tint(clubColor).background(
+      backdrop)
   }
 }

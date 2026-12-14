@@ -102,15 +102,39 @@ struct TrackingOverlay: View {
         ctx.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
       }
       if let club {
-        let visible = club.samples.prefix { $0.time <= time + 0.000001 }
-        var path = Path()
-        path.addLines(visible.map { screen($0.point) })
-        line(path, color: clubColor, width: 2.5)
-        if let head = visible.last, time - head.time < 1.0 / 240,
-          time < (trace?.impact ?? .infinity)
-        {
+        // The dim preview remains visible during the lead-in and between
+        // observed sections. Never draw a chord across a long occlusion.
+        var preview = Path()
+        var solid = Path()
+        var filled = Path()
+        var head: ClubTrack.Sample?
+        for (i, sample) in club.samples.enumerated() {
+          let elapsed = sample.time <= time + 0.000001
+          if elapsed { head = sample }
+          guard i > 0 else { continue }
+          let previous = club.samples[i - 1]
+          guard sample.time - previous.time < 0.005, previous.takeaway == sample.takeaway else {
+            continue
+          }
+          let ends = [screen(previous.point), screen(sample.point)]
+          if previous.interpolated || sample.interpolated {
+            if elapsed { filled.addLines(ends) }
+          } else if elapsed {
+            solid.addLines(ends)
+          } else {
+            preview.addLines(ends)
+          }
+        }
+        ctx.stroke(preview, with: .color(clubColor.opacity(0.48)), lineWidth: 2)
+        line(solid, color: clubColor, width: 2.5)
+        ctx.stroke(filled, with: .color(clubColor), style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+        if let head, time - head.time < 0.0043 {
           let p = screen(head.point)
-          badge(club.speed.map { "Club ≈ " + $0 } ?? "Club", at: p, color: clubColor, left: true)
+          let label =
+            head.interpolated
+            ? "Estimated position"
+            : (head.takeaway ? "Takeaway" : club.speed.map { "Club at strike ≈ " + $0 } ?? "Club")
+          badge(label, at: p, color: clubColor, left: true)
           if let edge = head.edge {
             line(edge.line(center: screen(edge.center), halfWidth: 15), color: .white, width: 2)
           } else {
@@ -120,7 +144,10 @@ struct TrackingOverlay: View {
           }
         }
       }
-      if let trace, let head = trace.visible(at: time).last {
+      if let trace {
+        ctx.stroke(
+          trace.path(at: .infinity, size: size), with: .color(accent.opacity(0.42)), lineWidth: 2)
+        guard let head = trace.visible(at: time).last else { return }
         line(trace.path(at: time, size: size), color: accent, width: 3)
         let p = screen(head.point)
         if let speed = trace.speed {
@@ -168,8 +195,33 @@ private final class ReplayTransport: ObservableObject {
   @Published var speed: Float = 0.125
   @Published var failed = false
   private(set) var request = 0
+  @Published private(set) var position = 0.0
+  private var observer: Any?
+  private var seeking = false
 
-  func load(_ url: URL, start: Double) async {
+  // A player time observer also fires during ordinary playback, independent
+  // of animation cadence, SwiftUI invalidations and slider gestures.
+  func observe() {
+    guard observer == nil else { return }
+    observer = player.addPeriodicTimeObserver(
+      forInterval: CMTime(value: 1, timescale: 240),
+      queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, !self.seeking else { return }
+        let now = self.player.currentTime().seconds
+        if now.isFinite { self.position = now }
+      }
+    }
+  }
+
+  func stop() {
+    pause()
+    if let observer { player.removeTimeObserver(observer) }
+    observer = nil
+  }
+
+  func load(_ url: URL, start: Double, autoplay: Bool) async {
     do {
       let asset = AVURLAsset(url: url)
       let length = try await asset.load(.duration).seconds
@@ -177,22 +229,35 @@ private final class ReplayTransport: ObservableObject {
       guard !Task.isCancelled else { return }
       duration = length
       player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
-      seek(start, play: true)
+      seek(start, play: autoplay)
     } catch { failed = true }
+  }
+
+  func resume() {
+    request += 1
+    seeking = false
+    player.playImmediately(atRate: speed)
   }
 
   func pause() {
     request += 1
+    seeking = false
     player.pause()
+    let now = player.currentTime().seconds
+    if now.isFinite { position = now }
   }
 
   func seek(_ seconds: Double, play: Bool = false) {
     pause()
     let token = request
     let target = CMTime(seconds: min(duration, max(0, seconds)), preferredTimescale: 60000)
+    seeking = true
+    position = target.seconds
     player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] done in
       Task { @MainActor in
-        guard let self, done, play, token == self.request else { return }
+        guard let self, token == self.request else { return }
+        self.seeking = false
+        guard done, play else { return }
         self.player.playImmediately(atRate: self.speed)
       }
     }
@@ -214,7 +279,6 @@ struct ShotReplay: View {
   private let clubEligible: Bool
   @State private var showFlight = false
   @State private var showCourse = false
-  @State private var scrub: Double?
 
   init(shot: Shot) {
     self.shot = shot
@@ -225,7 +289,7 @@ struct ShotReplay: View {
     _projection = State(initialValue: shot.analysis?.regulationProjection ?? shot.rangeFlight)
   }
 
-  private var start: Double { max(0, (trace?.impact ?? 0) - 0.30) }
+  private var start: Double { max(0, (trace?.impact ?? 0) - 0.15) }
   private var title: String {
     let number = shot.sequence.map { "Shot #\($0)" } ?? "Swing"
     return [number, shot.capture.demo ? "Example" : shot.reference.club].filter { !$0.isEmpty }
@@ -238,146 +302,158 @@ struct ShotReplay: View {
     } else if shot.virtual {
       PlayerView(url: shot.movie, rate: 1)
     } else {
-      TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
-        let position = transport.player.currentTime().seconds
-        let time = scrub ?? (position.isFinite ? position : 0)
-        VStack(spacing: 0) {
-          HStack(spacing: 4) {
-            VStack(spacing: 16) {
-              Text(title).multilineTextAlignment(.center).font(.subheadline.bold())
-                .lineLimit(3).minimumScaleFactor(0.75)
-              Spacer()
-              if let trace, showTracer {
-                if let speed = trace.speed {
-                  VStack(spacing: 3) {
-                    Text("Ball launch").font(.caption2)
-                    Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
-                  }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
-                }
-                if clubEligible {
-                  Button {
-                    transport.pause()
-                    showClub = true
-                  } label: {
-                    VStack(spacing: 4) {
-                      Label("Club", systemImage: "scope")
-                      Text(
-                        club?.speed
-                          ?? (club == nil
-                            ? "Tracking…"
-                            : (club?.samples.isEmpty == true ? "No track" : "View track"))
-                      )
-                      .font(.caption2.monospacedDigit())
-                    }
-                  }.foregroundStyle(clubColor).disabled(club == nil)
-                    .accessibilityIdentifier("clubZoom")
-                }
+      let time = transport.position
+      VStack(spacing: 0) {
+        HStack(spacing: 4) {
+          VStack(spacing: 16) {
+            Text(title).multilineTextAlignment(.center).font(.subheadline.bold())
+              .lineLimit(3).minimumScaleFactor(0.75)
+            Spacer()
+            if let trace, showTracer {
+              if let speed = trace.speed {
+                VStack(spacing: 3) {
+                  Text("Ball launch").font(.caption2)
+                  Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
+                }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
               }
-              if trace != nil {
-                Button {
-                  showTracer.toggle()
-                } label: {
-                  VStack(spacing: 6) {
-                    Image(
-                      systemName: showTracer
-                        ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "eye.slash")
-                    Text("Tracer")
-                  }
-                }.foregroundStyle(showTracer ? accent : .white)
-                  .accessibilityIdentifier("toggleTracer")
-                  .accessibilityValue(showTracer ? "On" : "Off")
-              }
-            }.frame(width: 78)
-            ZStack(alignment: .bottom) {
-              if transport.failed || transport.player.currentItem?.status == .failed {
-                Label("Video unavailable", systemImage: "video.slash")
-              } else {
-                Color.black.aspectRatio(16 / 9.0, contentMode: .fit)
-                  .overlay { MovieSurface(player: transport.player) }
-                  .overlay {
-                    if showTracer, let trace {
-                      TrackingOverlay(trace: trace, club: club, time: time)
-                    }
-                  }
-                if trace == nil {
-                  Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
-                    .font(.caption.bold()).padding(9).background(ink.opacity(0.9), in: Capsule())
-                    .padding(.bottom, 8)
-                }
-              }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            VStack {
-              Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
-              Spacer()
-              if shot.game != nil && GolfRuntime.available() {
+              if clubEligible {
                 Button {
                   transport.pause()
-                  showCourse = true
+                  showClub = true
                 } label: {
                   VStack(spacing: 4) {
-                    Image(systemName: "flag.checkered")
-                    Text("Course\nreplay").multilineTextAlignment(.center)
+                    Label("Club", systemImage: "scope")
+                    Text(
+                      club?.speed
+                        ?? (club == nil
+                          ? "Tracking…"
+                          : (club?.samples.isEmpty == true ? "No track" : "View track"))
+                    )
+                    .font(.caption2.monospacedDigit())
                   }
-                }.foregroundStyle(accent).accessibilityIdentifier("videoCourseReplay")
+                }.foregroundStyle(clubColor).disabled(club == nil)
+                  .accessibilityIdentifier("clubZoom")
               }
-              if projection != nil {
-                Button {
-                  transport.pause()
-                  showFlight = true
-                } label: {
-                  VStack(spacing: 6) {
-                    Image(systemName: "chart.xyaxis.line")
-                    Text("Simulated\nflight").multilineTextAlignment(.center)
-                  }
-                }.accessibilityIdentifier("replayFlight")
-              }
-            }.frame(width: 78)
-          }.padding(.vertical, 10).buttonStyle(ReplayButton())
-          controls(time).padding(.horizontal, 14).frame(height: 50).surface()
-            .padding(.bottom, 6)
-        }
-      }.foregroundStyle(.white).background(backdrop)
-        .statusBarHidden().persistentSystemOverlays(.hidden)
-        .task {
-          guard transport.duration == 0 else { return }
-          await transport.load(shot.movie, start: start)
-          guard trace == nil, shot.analysis?.status == "No reliable flight", shot.error == nil,
-            !shot.capture.demo, Assets.hasDetector, !Task.isCancelled
-          else { return }
-          // Recover an older miss for viewing only. Scores, metadata and the
-          // camera file remain untouched.
-          let initialPlayback = transport.request
-          checking = true
-          defer { checking = false }
-          if let analysis = try? await Analyzer.analyze(
-            shot.movie, calibration: shot.calibration,
-            impactWindow: shot.roundID != nil && transport.duration < 2.5),
-            let recovered = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps),
-            !Task.isCancelled
-          {
-            trace = recovered
-            launch = analysis.launch
-            projection = analysis.regulationProjection
-            if transport.request == initialPlayback {
-              transport.seek(max(0, recovered.impact - 0.30), play: true)
             }
-          }
-        }
-        .task(id: launch?.impactSeconds) {
-          guard clubEligible, trace != nil, let launch, club == nil else { return }
+            if trace != nil {
+              Button {
+                showTracer.toggle()
+              } label: {
+                VStack(spacing: 6) {
+                  Image(
+                    systemName: showTracer
+                      ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "eye.slash")
+                  Text("Tracer")
+                }
+              }.foregroundStyle(showTracer ? accent : .white)
+                .accessibilityIdentifier("toggleTracer")
+                .accessibilityValue(showTracer ? "On" : "Off")
+            }
+          }.frame(width: 78)
+          ZStack(alignment: .bottom) {
+            if transport.failed || transport.player.currentItem?.status == .failed {
+              Label("Video unavailable", systemImage: "video.slash")
+            } else {
+              Color.black.aspectRatio(16 / 9.0, contentMode: .fit)
+                .overlay { MovieSurface(player: transport.player) }
+                .overlay {
+                  if showTracer, let trace {
+                    TrackingOverlay(trace: trace, club: club, time: time)
+                  }
+                }
+              if transport.duration == 0 {
+                ProgressView("Preparing replay…").tint(accent).padding(.bottom, 28)
+              } else if trace == nil {
+                Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
+                  .font(.caption.bold()).padding(9).background(ink.opacity(0.9), in: Capsule())
+                  .padding(.bottom, 8)
+              }
+            }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+          VStack {
+            Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
+            Spacer()
+            if shot.game != nil && GolfRuntime.available() {
+              Button {
+                transport.pause()
+                showCourse = true
+              } label: {
+                VStack(spacing: 4) {
+                  Image(systemName: "flag.checkered")
+                  Text("Course\nreplay").multilineTextAlignment(.center)
+                }
+              }.foregroundStyle(accent).accessibilityIdentifier("videoCourseReplay")
+            }
+            if projection != nil {
+              Button {
+                transport.pause()
+                showFlight = true
+              } label: {
+                VStack(spacing: 6) {
+                  Image(systemName: "chart.xyaxis.line")
+                  Text("Simulated\nflight").multilineTextAlignment(.center)
+                }
+              }.accessibilityIdentifier("replayFlight")
+            }
+          }.frame(width: 78)
+        }.padding(.vertical, 10).buttonStyle(ReplayButton())
+        controls(time).padding(.horizontal, 14).frame(height: 50).surface()
+          .padding(.bottom, 6)
+      }
+      .foregroundStyle(.white).background(backdrop)
+      .statusBarHidden().persistentSystemOverlays(.hidden)
+      .task {
+        guard transport.duration == 0 else { return }
+        let prepareClub = clubEligible && trace != nil && launch != nil
+        await transport.load(shot.movie, start: start, autoplay: !prepareClub)
+        if prepareClub, let launch, !Task.isCancelled, !transport.failed {
+          // Show the initial video frame immediately. A user seek, play or
+          // pause during analysis takes precedence over automatic playback.
+          let initial = transport.request
           let result = await ClubReplay.load(shot, launch: launch)
-          if !Task.isCancelled { club = result }
+          guard !Task.isCancelled else { return }
+          club = result
+          if initial == transport.request { transport.seek(start, play: true) }
         }
-        .onDisappear { transport.pause() }
-        .fullScreenCover(isPresented: $showClub) {
-          if let club, let launch { ClubZoom(shot: shot, club: club, launch: launch) }
-        }
-        .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
-        .sheet(isPresented: $showFlight) {
-          if let projection {
-            FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true)
+        guard trace == nil, shot.analysis?.status == "No reliable flight", shot.error == nil,
+          !shot.capture.demo, Assets.hasDetector, !Task.isCancelled
+        else { return }
+        // Recover an older miss for viewing only. Scores, metadata and the
+        // camera file remain untouched.
+        let initialPlayback = transport.request
+        checking = true
+        defer { checking = false }
+        if let analysis = try? await Analyzer.analyze(
+          shot.movie, calibration: shot.calibration,
+          impactWindow: shot.roundID != nil && transport.duration < 2.5),
+          let recovered = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps),
+          !Task.isCancelled
+        {
+          trace = recovered
+          launch = analysis.launch
+          projection = analysis.regulationProjection
+          if transport.request == initialPlayback {
+            transport.seek(start, play: true)
           }
         }
+      }
+      .task(id: launch?.impactSeconds) {
+        guard shot.analysis?.launch == nil, clubEligible, trace != nil, let launch, club == nil
+        else { return }
+        let result = await ClubReplay.load(shot, launch: launch)
+        if !Task.isCancelled { club = result }
+      }
+      .onAppear { transport.observe() }
+      .onDisappear { transport.stop() }
+      .fullScreenCover(isPresented: $showClub) {
+        if let club, let launch { ClubZoom(shot: shot, club: club, launch: launch) }
+      }
+      .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
+      .sheet(isPresented: $showFlight) {
+        if let projection {
+          FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true)
+        }
+      }
     }
   }
 
@@ -410,7 +486,7 @@ struct ShotReplay: View {
           } else if time >= end - 0.002 {
             transport.seek(start, play: true)
           } else {
-            transport.player.playImmediately(atRate: transport.speed)
+            transport.resume()
           }
         } label: {
           Image(systemName: running ? "pause.fill" : "play.fill").frame(width: 32, height: 44)
@@ -425,14 +501,14 @@ struct ShotReplay: View {
           value: Binding(
             get: { min(end, max(0, time)) },
             set: {
-              scrub = $0
               transport.seek($0)
             }), in: 0...end,
           onEditingChanged: { editing in
-            if editing { transport.pause() } else { scrub = nil }
+            if editing { transport.pause() }
           }
         ).tint(accent).accessibilityLabel("Replay time")
         Text(String(format: "%.2f s", time)).font(.caption.monospacedDigit())
+          .accessibilityIdentifier("replayClock")
         if trace != nil {
           Button("Impact") { transport.seek(start, play: true) }.accessibilityIdentifier(
             "impactReplay")

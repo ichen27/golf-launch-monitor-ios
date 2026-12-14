@@ -597,6 +597,10 @@ extension RecorderTests {
     app.buttons["1/32×"].tap()
     XCTAssertEqual(app.buttons["replaySpeed"].value as? String, "1/32×")
     app.buttons["impactReplay"].tap()
+    let clock = app.staticTexts["replayClock"]
+    let initialTime = clock.label
+    let advancing = expectation(for: NSPredicate(format: "label != %@", initialTime), evaluatedWith: clock)
+    wait(for: [advancing], timeout: 4)
     app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.99)
     let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     image.name = "Tracer replay"

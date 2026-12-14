@@ -1,6 +1,7 @@
 import AVFoundation
+import Accelerate
 
-/// Pre-impact only. Work in a 4-pixel grid around the calibrated ball, away from live capture.
+/// The delivery model uses only the original pre-impact window. Replay extends it independently.
 enum ClubTrack {
   static let width = 120
   static let height = 72
@@ -22,9 +23,16 @@ enum ClubTrack {
     let point: Pixel
     let time: Double
     var edge: Edge?
+    var interpolated = false
+    var takeaway = false
   }
 
-  static func decode(_ url: URL, ball: Pixel, impact: Double) async throws -> [Sample] {
+  struct Window {
+    let delivery: [Sample]
+    let background: [UInt8]
+  }
+
+  static func decode(_ url: URL, ball: Pixel, impact: Double) async throws -> Window {
     let asset = AVURLAsset(url: url)
     guard impact.isFinite, impact > 0.01, ball.x.isFinite, ball.y.isFinite,
       (0...960).contains(ball.x), (0...540).contains(ball.y),
@@ -102,7 +110,7 @@ enum ClubTrack {
     for (i, luma) in zip(samples.indices.suffix(count), closeups.suffix(count)) {
       samples[i].edge = edge(near: samples[i].point, luma: luma, background: background)
     }
-    return consistentEdges(samples)
+    return Window(delivery: consistentEdges(samples), background: background)
   }
 
   // Ignore isolated glints and edges that disagree with the motion of the head.
@@ -112,6 +120,7 @@ enum ClubTrack {
       guard let edge = sample.edge else { continue }
       let match = [i - 1, i + 1].contains { j in
         guard samples.indices.contains(j), let other = samples[j].edge else { return false }
+        guard abs(samples[j].time - sample.time) < 0.005 else { return false }
         let dx = other.center.x - edge.center.x
         let dy = other.center.y - edge.center.y
         return abs(edge.tilt - other.tilt) < 12 && hypot(dx, dy) > 3
@@ -249,5 +258,263 @@ enum ClubTrack {
     }
     guard let best else { return nil }
     return best.points.reversed()
+  }
+}
+
+// A second, luminance-only pass follows the head outside the model window.
+// Stop at an occlusion instead of attaching the trail to a shoe, ball or shaft.
+extension ClubTrack {
+  struct Follower {
+    var path: [Sample]
+    var velocity: SIMD2<Double>
+    var misses = [Double]()
+    private var interrupted = false
+    var lost: Bool { interrupted || misses.count > 2 }
+
+    init(_ seed: [Sample]) {
+      path = seed
+      let first = seed[max(0, seed.count - 3)].point
+      let last = seed[seed.count - 1].point
+      velocity = SIMD2(last.x - first.x, last.y - first.y) / Double(max(1, min(2, seed.count - 1)))
+    }
+
+    mutating func advance(
+      _ luma: [UInt8], background: [UInt8], time: Double,
+      avoid: Pixel?, slow: Bool = false
+    ) {
+      guard let last = path.last, !lost else { return }
+      let dt = abs(time - last.time) * 240
+      guard dt > 0.5, dt <= 3.3 else {
+        interrupted = true
+        return
+      }
+      let predicted = Pixel(last.point.x + velocity.x * dt, last.point.y + velocity.y * dt)
+      let radius = slow ? 9 : 14
+      guard
+        let point = ClubTrack.movingHead(
+          near: predicted, search: radius,
+          luma: luma, background: background, avoid: avoid),
+        slow || point.distance(last.point) >= 3 * dt
+      else {
+        misses.append(time)
+        return
+      }
+      let step = SIMD2(point.x - last.point.x, point.y - last.point.y) / dt
+      if !slow && simd_dot(velocity, step) <= 0 {
+        misses.append(time)
+        return
+      }
+      let next = Sample(
+        point: point, time: time,
+        edge: slow ? nil : ClubTrack.movingEdge(near: point, luma: luma, background: background),
+        takeaway: slow)
+      path += ClubTrack.bridge(last, next, times: misses)
+      path.append(next)
+      velocity = velocity * 0.4 + step * 0.6
+      misses.removeAll()
+    }
+  }
+
+  static func bridge(_ a: Sample, _ b: Sample, times: [Double]) -> [Sample] {
+    let span = b.time - a.time
+    guard !a.interpolated, !b.interpolated, times.count <= 2, abs(span) > 0, abs(span) < 3.3 / 240,
+      a.takeaway == b.takeaway
+    else { return [] }
+    return times.compactMap { t in
+      let f = (t - a.time) / span
+      guard f > 0 && f < 1 else { return nil }
+      return Sample(
+        point: Pixel(
+          a.point.x + f * (b.point.x - a.point.x),
+          a.point.y + f * (b.point.y - a.point.y)),
+        time: t, interpolated: true, takeaway: a.takeaway)
+    }
+  }
+
+  // Favor a compact moving surface near the predicted position. Exclude the
+  // independently detected ball, especially when it crosses the head at launch.
+  static func movingHead(
+    near point: Pixel, search: Int, luma: [UInt8], background: [UInt8],
+    avoid: Pixel?
+  ) -> Pixel? {
+    let px = Int(point.x.rounded())
+    let py = Int(point.y.rounded())
+    let left = max(13, px - search)
+    let right = min(946, px + search)
+    let top = max(13, py - search)
+    let bottom = min(526, py + search)
+    guard left <= right, top <= bottom else { return nil }
+    var best = 8.0
+    var center: Pixel?
+    for y in stride(from: top, through: bottom, by: 2) {
+      for x in stride(from: left, through: right, by: 2) {
+        var total = 0
+        var count = 0
+        for j in stride(from: y - 6, through: y + 6, by: 2) {
+          for i in stride(from: x - 8, through: x + 8, by: 2) {
+            if let avoid {
+              let dx = Double(i) - avoid.x
+              let dy = Double(j) - avoid.y
+              if dx * dx + dy * dy < 64 { continue }
+            }
+            let k = j * 960 + i
+            let change = abs(Int(luma[k]) - Int(background[k]))
+            if change > 21 {
+              count += 1
+              total += min(110, change)
+            }
+          }
+        }
+        let score = Double(total) / 63 - 0.083 * Double((x - px) * (x - px) + (y - py) * (y - py))
+        if count >= 10, score > best {
+          // Broad changes (clothing, a shifting mat) are not isolated heads.
+          var outer = 0
+          for dy in [-12, 12] {
+            for dx in stride(from: -12, through: 12, by: 4) {
+              let k = (y + dy) * 960 + x + dx
+              if abs(Int(luma[k]) - Int(background[k])) > 24 { outer += 1 }
+            }
+          }
+          guard outer < 8 else { continue }
+          center = Pixel(Double(x), Double(y))
+          best = score
+        }
+      }
+    }
+    return center
+  }
+
+  // The rim can change from bright on the mat to dark against a light floor.
+  static func movingEdge(near point: Pixel, luma: [UInt8], background: [UInt8]) -> Edge? {
+    guard (18..<942).contains(point.x), (22..<518).contains(point.y) else { return nil }
+    var best: Edge?
+    var bestScore = 29
+    for rise in -14...14 {
+      let slope = Double(rise) / 16
+      let offsets = (-8...8).map { $0 + Int((Double($0) * slope).rounded()) * 960 }
+      for y in (Int(point.y) - 7)...(Int(point.y) + 7) {
+        for x in (Int(point.x) - 6)...(Int(point.x) + 6) {
+          var score = 0
+          var support = 0
+          for offset in offsets {
+            let i = y * 960 + x + offset
+            let v = Int(luma[i])
+            let high = Int(max(luma[i - 4800], luma[i + 4800], background[i]))
+            let low = Int(min(luma[i - 4800], luma[i + 4800], background[i]))
+            let contrast = max(v - high, low - v)
+            if contrast > 20 { support += 1 }
+            score += min(120, max(0, contrast))
+          }
+          score /= offsets.count
+          if support >= 12,
+            score > bestScore || (score == bestScore && abs(slope) < abs(best?.slope ?? 0))
+          {
+            bestScore = score
+            best = Edge(center: Pixel(Double(x), Double(y)), slope: slope)
+          }
+        }
+      }
+    }
+    return best
+  }
+
+  private static func grayscale(_ pixel: CVPixelBuffer) throws -> [UInt8] {
+    guard CVPixelBufferGetPlaneCount(pixel) >= 1,
+      CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess
+    else {
+      throw Issue("Club frame unavailable.")
+    }
+    defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
+    var src = vImage_Buffer(
+      data: CVPixelBufferGetBaseAddressOfPlane(pixel, 0),
+      height: vImagePixelCount(CVPixelBufferGetHeightOfPlane(pixel, 0)),
+      width: vImagePixelCount(CVPixelBufferGetWidthOfPlane(pixel, 0)),
+      rowBytes: CVPixelBufferGetBytesPerRowOfPlane(pixel, 0))
+    var luma = [UInt8](repeating: 0, count: 960 * 540)
+    let code = luma.withUnsafeMutableBytes { bytes in
+      var dst = vImage_Buffer(data: bytes.baseAddress, height: 540, width: 960, rowBytes: 960)
+      return vImageScale_Planar8(&src, &dst, nil, vImage_Flags(kvImageNoFlags))
+    }
+    guard code == kvImageNoError else { throw Issue("Club frame unavailable.") }
+    return luma
+  }
+
+  static func expanded(_ window: Window, url: URL, ball: Pixel, flight: [Detection]) async throws
+    -> [Sample]
+  {
+    let seed = window.delivery
+    guard let first = seed.first, let last = seed.last else { return [] }
+    let asset = AVURLAsset(url: url)
+    guard let video = try await asset.loadTracks(withMediaType: .video).first else { return seed }
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(
+      track: video,
+      outputSettings: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+      ])
+    guard reader.canAdd(output) else { return seed }
+    reader.add(output)
+    guard reader.startReading() else { return seed }
+    defer { reader.cancelReading() }
+    var after = Follower(seed)
+    var before = Follower(Array(seed.reversed()))
+    // Buffer just the approach to search backwards from the known delivery.
+    var earlier = [(Double, [UInt8])]()
+    var away: Follower?
+    var takeaway = [Sample]()
+    while let buffer = output.copyNextSampleBuffer() {
+      try Task.checkCancellation()
+      let t = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
+      guard let pixel = CMSampleBufferGetImageBuffer(buffer) else { continue }
+      if t < first.time - 0.15 {
+        if !takeaway.isEmpty { continue }
+        let luma = try grayscale(pixel)
+        if away == nil {
+          let address = Pixel(ball.x, ball.y + 12)
+          if let p = movingHead(
+            near: address, search: 12, luma: luma, background: window.background, avoid: ball)
+          {
+            away = Follower([Sample(point: p, time: t, takeaway: true)])
+          }
+        } else {
+          away?.advance(luma, background: window.background, time: t, avoid: ball, slow: true)
+          if let track = away, track.lost {
+            if track.path.count >= 12, let end = track.path.last, end.point.distance(ball) > 75 {
+              takeaway = track.path
+            }
+            away = nil
+          }
+        }
+      } else if t < first.time - 0.0001 {
+        if earlier.count >= 38 { earlier.removeFirst() }
+        earlier.append((t, try grayscale(pixel)))
+      } else if t > last.time + 0.0001 {
+        if after.lost { break }
+        let avoid = flight.first { abs($0.time - t) < 0.0021 }?.pixel
+        after.advance(try grayscale(pixel), background: window.background, time: t, avoid: avoid)
+      }
+    }
+    if reader.status == .failed { return seed }
+    for (t, luma) in earlier.reversed() {
+      if before.lost { break }
+      before.advance(luma, background: window.background, time: t, avoid: nil)
+    }
+    if let start = takeaway.lastIndex(where: { $0.point.distance(ball) < 20 }) {
+      takeaway = Array(takeaway[start...])
+    }
+    let swing = Array(before.path.dropFirst(seed.count).reversed()) + after.path
+    // Do not let a moving arm or shirt prolong the trail after the head
+    // disappears. Require repeated edge support within each short run.
+    return takeaway + supported(swing, through: last.time)
+  }
+
+  static func supported(_ swing: [Sample], through lastDelivery: Double) -> [Sample] {
+    let checked = consistentEdges(swing)
+    var end = lastDelivery
+    for sample in checked where sample.time > lastDelivery {
+      if sample.time - end > 6.5 / 240 { break }
+      if sample.edge != nil { end = sample.time }
+    }
+    return Array(checked.prefix { $0.time <= end })
   }
 }
