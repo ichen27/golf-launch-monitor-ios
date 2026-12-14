@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "dc1f8dd35777",
+    "revision": "eb1851dfcc96",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   }
 ];
