@@ -727,6 +727,7 @@ extension FlightTests {
     var analysis = Analysis(
       times: times, track: track, launch: launch, status: "Experimental estimate")
     let trace = try XCTUnwrap(CameraTrace(analysis, setup: setup, fps: 100))
+    XCTAssertEqual(trace.speed, launch.mph)
     XCTAssertTrue(trace.visible(at: 0.06).isEmpty)
     XCTAssertEqual(trace.visible(at: 0.10).last?.point, setup.ball)
     XCTAssertEqual(trace.visible(at: 0.20).last?.point, track.last?.pixel)

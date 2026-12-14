@@ -4,6 +4,57 @@ import XCTest
 @testable import SwingScope
 
 final class ClubTests: XCTestCase {
+  func testVisibleEdgeNeedsMotionAndConsecutiveFrames() throws {
+    let background = [UInt8](repeating: 20, count: 960 * 540)
+    var frame = background
+    for x in -10...10 {
+      let row = 380 - Int((Double(x) / 4).rounded())
+      frame[row * 960 + 490 + x] = 210
+    }
+    let head = Pixel(490, 386)
+    XCTAssertNil(ClubTrack.edge(near: head, luma: frame, background: frame))
+    XCTAssertNil(ClubTrack.edge(near: Pixel(5, 8), luma: frame, background: background))
+    let edge = try XCTUnwrap(ClubTrack.edge(near: head, luma: frame, background: background))
+    XCTAssertEqual(edge.tilt, 14, accuracy: 1)
+    let a = ClubTrack.Sample(point: head, time: 0.1, edge: edge)
+    var b = ClubTrack.Sample(point: Pixel(500, 380), time: 0.104, edge: edge)
+    XCTAssertNil(ClubTrack.consistentEdges([a]).first?.edge)
+    XCTAssertNil(ClubTrack.consistentEdges([a, b]).last?.edge)
+    b.edge = ClubTrack.Edge(center: Pixel(500, 374), slope: edge.slope)
+    XCTAssertTrue(ClubTrack.consistentEdges([a, b]).allSatisfy { $0.edge != nil })
+    b.edge = ClubTrack.Edge(center: Pixel(500, 374), slope: -edge.slope)
+    XCTAssertNil(ClubTrack.consistentEdges([a, b]).last?.edge)
+  }
+
+  func testLocalPeakSurvivesStrongerBackgroundMotion() {
+    var frames = Array(
+      repeating: [Int](repeating: 0, count: ClubTrack.width * ClubTrack.height),
+      count: 24)
+    for row in 5...60 {
+      for col in 5...40 { frames[23][row * ClubTrack.width + col] = 200 }
+    }
+    for row in 40...44 {
+      for col in 78...82 { frames[23][row * ClubTrack.width + col] = 40 }
+    }
+    let ball = Pixel(320, 168)
+    let peaks = ClubTrack.candidates(frames, x0: 0, y0: 0, ball: ball)
+    XCTAssertTrue(peaks.last?.contains { $0.point.distance(ball) < 5 } == true)
+    XCTAssertNil(ClubTrack.bestPath(peaks, ball: ball))
+  }
+
+  func testSpeedLabelsStayInsideVideo() {
+    let size = CGSize(width: 460, height: 259)
+    let bounds = CGRect(origin: .zero, size: size)
+    for anchor in [CGPoint.zero, CGPoint(x: 460, y: 259), CGPoint(x: 230, y: 130)] {
+      for left in [true, false] {
+        let rect = TrackingOverlay.labelRect(
+          anchor: anchor,
+          text: CGSize(width: 124, height: 16), size: size, left: left)
+        XCTAssertTrue(bounds.contains(rect))
+      }
+    }
+  }
+
   func testTrackRejectsStationaryAndDistractors() throws {
     let ball = Pixel(480, 380)
     let stationary = ClubTrack.Candidate(point: Pixel(475, 390), strength: 120)

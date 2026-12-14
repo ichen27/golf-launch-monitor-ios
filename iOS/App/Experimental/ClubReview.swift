@@ -1,55 +1,209 @@
+import AVFoundation
 import SwiftUI
+
+let clubColor = Color(red: 1, green: 0.76, blue: 0.32)
+
+/// View-only analysis. A good track remains useful even without a delivery model.
+struct ClubReplay {
+  let samples: [ClubTrack.Sample]
+  let reading: ClubLab.Reading?
+  let failure: String?
+
+  static func load(_ shot: Shot, launch: Launch) async -> Self {
+    var samples = [ClubTrack.Sample]()
+    do {
+      samples = try await ClubTrack.decode(
+        shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
+      try Task.checkCancellation()
+      guard ClubLab.available else {
+        return Self(samples: samples, reading: nil, failure: "Club speed model unavailable.")
+      }
+      let reading = try await ClubLab.estimate(
+        samples, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin)
+      return Self(samples: samples, reading: reading, failure: nil)
+    } catch {
+      return Self(samples: samples, reading: nil, failure: error.localizedDescription)
+    }
+  }
+
+  var speed: String? { reading.map { String(format: "%.1f mph", $0.speed) } }
+}
+
+extension Shot {
+  var supportsClubReplay: Bool {
+    !virtual && !capture.demo && capture.fps == 240 && hasMovie
+  }
+}
 
 struct ClubReview: View {
   let shot: Shot
   let launch: Launch
-  @State private var running = false
-  @State private var result: ClubLab.Reading?
-  @State private var failure: String?
+  @State private var result: ClubReplay?
 
   var body: some View {
     Section("Experimental · Club delivery") {
-      if let reading = result {
-        HStack {
-          Reading(label: "Club speed", value: String(format: "%.1f", reading.speed), unit: "mph")
-          Reading(label: "Club path", value: String(format: "%+.1f", reading.path), unit: "°")
-          Reading(label: "Attack", value: String(format: "%+.1f", reading.attack), unit: "°")
+      if let result {
+        if let reading = result.reading {
+          HStack {
+            Reading(label: "Club speed", value: String(format: "%.1f", reading.speed), unit: "mph")
+            Reading(label: "Club path", value: String(format: "%+.1f", reading.path), unit: "°")
+            Reading(label: "Attack", value: String(format: "%+.1f", reading.attack), unit: "°")
+          }
+          Text(
+            String(
+              format: "%d frames · Model-estimated speed error %.1f mph",
+              reading.count, reading.speedError)
+          ).font(.footnote)
+          if let projection = reading.projection {
+            LabeledContent(
+              "Experimental regulation carry",
+              value: String(format: "%.1f yd", projection.carryYards))
+          }
+        } else if let failure = result.failure {
+          Text(failure).foregroundStyle(.secondary)
         }
-        Text(
-          String(
-            format: "%d frames · Model-estimated speed error %.1f mph", reading.count,
-            reading.speedError)
-        )
-        .font(.footnote)
-        if let projection = reading.projection {
-          LabeledContent(
-            "Experimental regulation carry", value: String(format: "%.1f yd", projection.carryYards)
+        if !result.samples.isEmpty {
+          Text(
+            "Open Replay swing and tap Club for a close-up. The line marks a visible edge in the image. Face angle to target is unknown."
           )
-        } else if shot.calibration.foam != nil {
-          Text("No reliable experimental carry for this strike.").font(.footnote)
+          .font(.footnote)
         }
-      } else if running {
-        ProgressView("Tracking the clubhead…")
-      } else if let failure {
-        Text(failure).foregroundStyle(.secondary)
+        Text("Experimental estimates from simulated training. Carry and scoring are unchanged.")
+          .font(.caption).foregroundStyle(.secondary)
       } else {
-        Button("Analyze club") { running = true }.accessibilityIdentifier("analyzeClub")
+        ProgressView("Tracking the clubhead…")
       }
-      Text(
-        "Trained on simulated swings. Estimates can be wrong. This review leaves carry and scoring unchanged."
-      )
-      .font(.caption).foregroundStyle(.secondary)
-    }.listRowBackground(panel).task(id: running) {
-      guard running else { return }
-      do {
-        result = try await ClubLab.analyze(
-          shot.movie, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin)
-      } catch is CancellationError {
-        return
-      } catch {
-        failure = error.localizedDescription
-      }
-      running = false
+    }.listRowBackground(panel).task {
+      guard result == nil else { return }
+      let replay = await ClubReplay.load(shot, launch: launch)
+      if !Task.isCancelled { result = replay }
     }
+  }
+}
+
+/// Scrub the actual pre-impact frames, with a fixed scale and the head centered.
+struct ClubZoom: View {
+  let shot: Shot
+  let club: ClubReplay
+  let launch: Launch
+  @Environment(\.dismiss) private var dismiss
+  @State private var index: Int
+  @State private var frame: CGImage?
+  @State private var failed = false
+  @State private var showEdge = true
+
+  init(shot: Shot, club: ClubReplay, launch: Launch) {
+    self.shot = shot
+    self.club = club
+    self.launch = launch
+    _index = State(
+      initialValue: club.samples.lastIndex { $0.edge != nil }
+        ?? max(0, club.samples.count - 1))
+  }
+
+  var body: some View {
+    VStack(spacing: 4) {
+      HStack {
+        Text("Club delivery").bold()
+        Text("Experimental").font(.caption.bold()).foregroundStyle(clubColor)
+        Spacer()
+        Button { dismiss() } label: { Text("Done").frame(minWidth: 60, minHeight: 44) }
+          .accessibilityIdentifier("closeClub")
+      }
+      if club.samples.isEmpty {
+        ContentUnavailableView(
+          "No reliable club track", systemImage: "scope",
+          description: Text(club.failure ?? "Clubhead unavailable"))
+      } else {
+        let sample = club.samples[index]
+        HStack(spacing: 16) {
+          VStack {
+            GeometryReader { geo in
+              if let frame {
+                let scale = min(geo.size.width / 108, geo.size.height / 72)
+                let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+                Image(decorative: frame, scale: 1).resizable()
+                  .frame(width: 960 * scale, height: 540 * scale)
+                  .position(
+                    x: center.x + (479.5 - sample.point.x) * scale,
+                    y: center.y + (269.5 - sample.point.y) * scale)
+                if let edge = sample.edge, showEdge {
+                  let p = CGPoint(
+                    x: center.x + (edge.center.x - sample.point.x) * scale,
+                    y: center.y + (edge.center.y - sample.point.y) * scale)
+                  let line = edge.line(center: p, halfWidth: 17 * scale)
+                  line.stroke(.black.opacity(0.8), lineWidth: 5)
+                  line.stroke(clubColor, lineWidth: 2)
+                }
+              } else if failed {
+                Text("Frame unavailable")
+              } else {
+                ProgressView()
+              }
+            }.background(.black).clipShape(RoundedRectangle(cornerRadius: 14)).allowsHitTesting(false)
+            HStack {
+              Button {
+                index -= 1
+              } label: {
+                Image(systemName: "backward.frame.fill")
+              }
+              .disabled(index == 0).accessibilityLabel("Previous club frame")
+              Slider(
+                value: Binding(get: { Double(index) }, set: { index = Int($0) }),
+                in: 0...Double(club.samples.count - 1), step: 1)
+              Button {
+                index += 1
+              } label: {
+                Image(systemName: "forward.frame.fill")
+              }
+              .disabled(index == club.samples.count - 1).accessibilityLabel("Next club frame")
+            }.padding(.horizontal, 10).frame(height: 44).surface()
+          }
+          ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+              Text(
+                String(
+                  format: "Frame %d/%d · %.1f ms before impact", index + 1,
+                  club.samples.count, 1000 * (launch.impactSeconds - sample.time))
+              )
+              .font(.caption).foregroundStyle(quiet)
+              if let reading = club.reading {
+                LabeledContent("Club speed", value: String(format: "%.1f mph", reading.speed))
+                LabeledContent("Club path", value: String(format: "%+.1f°", reading.path))
+                LabeledContent("Attack angle", value: String(format: "%+.1f°", reading.attack))
+                Text("Estimates for the strike, shared across frames.").font(.caption)
+                  .foregroundStyle(quiet)
+              } else if let failure = club.failure {
+                Text(failure).font(.footnote)
+              }
+              Divider()
+              Toggle("Edge line", isOn: $showEdge).disabled(sample.edge == nil)
+              Text(
+                sample.edge.map { String(format: "Image tilt %+.0f°", $0.tilt) }
+                  ?? "No clear edge in this frame"
+              ).foregroundStyle(clubColor)
+              Text(
+                "The line follows a visible clubhead edge. Tilt is relative to screen horizontal. Face angle to target is unknown."
+              )
+              .font(.caption).foregroundStyle(quiet)
+            }.font(.subheadline.bold()).monospacedDigit()
+          }.frame(width: 245)
+        }
+        .task(id: index) {
+          frame = nil
+          failed = false
+          let generator = AVAssetImageGenerator(asset: AVURLAsset(url: shot.movie))
+          generator.requestedTimeToleranceBefore = .zero
+          generator.requestedTimeToleranceAfter = .zero
+          do {
+            let output = try await generator.image(
+              at: CMTime(seconds: sample.time, preferredTimescale: 60000))
+            if !Task.isCancelled { frame = output.image }
+          } catch {
+            if !Task.isCancelled { failed = true }
+          }
+        }
+      }
+    }.padding(.horizontal).padding(.vertical, 6).foregroundStyle(.white).tint(clubColor).background(backdrop)
   }
 }

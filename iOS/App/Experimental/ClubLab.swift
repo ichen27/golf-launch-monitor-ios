@@ -54,11 +54,13 @@ enum ClubLab {
     return flat
   }
 
-  static func analyze(_ url: URL, setup: Calibration, launch: Launch, spin: SpinReading?)
+  static func estimate(
+    _ samples: [ClubTrack.Sample], setup: Calibration, launch: Launch, spin: SpinReading?
+  )
     async throws -> Reading
   {
-    let (points, times) = try await ClubTrack.decode(
-      url, ball: setup.ball, impact: launch.impactSeconds)
+    let points = samples.map(\.point)
+    let times = samples.map { $0.time - launch.impactSeconds }
     let input = try features(points, times: times, setup: setup)
     guard let model else { throw Issue("Experimental club model unavailable.") }
     let data = try MLMultiArray(shape: [1, 12, 9], dataType: .float32)

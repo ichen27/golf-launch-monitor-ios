@@ -2,7 +2,7 @@
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
-[Active models and optional club review](../vision/models/README.md) · The standard build uses the original capture pipeline. Set `SWINGSCOPE_EXPERIMENTS=YES` with locally trained exports to enable **Analyze club** in recorded shot details.
+[Active models and optional club review](../vision/models/README.md) · The standard build uses the original capture pipeline. Set `SWINGSCOPE_EXPERIMENTS=YES` with locally trained exports to enable club speed, path and attack estimates in recorded shot details and video replay.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
@@ -51,6 +51,10 @@ For a comparison, keep the lighting, ball, club and camera position fixed. Alter
 The iPhone simulator uses synthetic video. Select **Play example swing** to exercise the analyzer and game together. **Next example** repeats the clip. With no local model, choose **Preview controls** (under **…** on the live camera screen) for presets, course data entry and the manual recorder. A clean checkout excludes private weights.
 
 The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
+
+**Video tracking** — Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the mint ball path and the gold clubhead approach. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
+
+For a real 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up of the final tracked frames before contact. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. Face angle to the target remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
 In live camera setup, tap **Club** or the selected club. Choose **Wedge loft → SW 56°** for a 56° sand wedge. During automatic play the same picker is available at the lower left while placing the ball or waiting to swing. It remembers your last choice across sessions. Use **Clear club** to leave the label blank. The label is saved with each new recording, including a no-read. The club's static loft does not override measured launch angle, speed or spin.
 
