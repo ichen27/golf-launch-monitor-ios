@@ -330,9 +330,7 @@ extension FlightTests {
       let c = try Assets.replay(prefix)
       let a = try await Analyzer.analyze(Assets.file(prefix + "Replay.mov"), calibration: c)
       let reading = try XCTUnwrap(a.spin)
-      XCTAssertEqual(
-        a.regulationProjection != nil,
-        c.foam != nil && Assets.hasDetector && LegacyFoamTranslation.standard != nil)
+      XCTAssertNil(a.regulationProjection)
       print("Spin replay", prefix, a.track.count, String(describing: a.launch), reading)
       if Assets.hasDetector {
         let launch = try XCTUnwrap(a.launch)
@@ -393,34 +391,17 @@ extension FlightTests {
     var bad = sample
     bad.foam?.grams = 0
     XCTAssertThrowsError(try bad.solve())
-    if let model = LegacyFoamTranslation.standard {
-      let shot = Launch(
-        mph: 70.94, elevation: 15.32, direction: -6.24, impactSeconds: 0, medianPixelError: 0)
-      let p = try XCTUnwrap(model.project(ball, launch: shot, spin: nil))
-      XCTAssertEqual(p.launch.mph, 78.777, accuracy: 0.01)
-      XCTAssertEqual(p.carryYards, 86.863, accuracy: 0.01)
-      XCTAssertEqual(p.sideYards, -10.448, accuracy: 0.01)
-      XCTAssertEqual(p.peakFeet, 23.019, accuracy: 0.01)
-      XCTAssertEqual(p.points.last?.z, 0)
-      XCTAssertFalse(p.usedOpticalSpin)
-      let data = try JSONEncoder().encode(p)
+    for version in [1, 2] {
+      let projection = try XCTUnwrap(RegulationFlight.flight(
+        .init(mph: 80, elevation: 20, direction: 2, rpm: 4000, axis: 1),
+        optical: false, version: version))
+      let data = try JSONEncoder().encode(projection)
       let decoded = try JSONDecoder().decode(RegulationProjection.self, from: data)
-      XCTAssertEqual(decoded.points, p.points)
       XCTAssertTrue(decoded.usesLegacyTranslation)
-      let optical = SpinReading(source: .optical, rpm: 3800, axisDegrees: 6, reason: "Test")
-      let dotted = try XCTUnwrap(
-        model.project(
-          ball,
-          launch: Launch(
-            mph: 71.406, elevation: 15.168, direction: -6.497, impactSeconds: 0, medianPixelError: 0
-          ), spin: optical))
-      XCTAssertTrue(dotted.usedOpticalSpin)
-      XCTAssertEqual(dotted.carryYards, 93.652, accuracy: 0.02)
-      XCTAssertNil(
-        model.project(
-          ball,
-          launch: Launch(
-            mph: 1, elevation: 12, direction: 0, impactSeconds: 0, medianPixelError: 0), spin: nil))
+      XCTAssertEqual(decoded.points, projection.points)
+      var shot = Shot(calibration: sample, capture: FlightMovie.format, reference: Reference())
+      shot.analysis = Analysis(times: [], track: [], status: "Archived", regulationProjection: decoded)
+      XCTAssertNil(shot.launchForPlay)
     }
   }
 }
@@ -479,7 +460,7 @@ extension FlightTests {
       let a = try await Analyzer.analyze(movie, calibration: c)
       let launch = try XCTUnwrap(a.launch, prefix)
       XCTAssertEqual(launch.mph, 70.88, accuracy: 3, prefix)
-      if LegacyFoamTranslation.standard != nil { XCTAssertNotNil(a.regulationProjection, prefix) }
+      XCTAssertNil(a.regulationProjection, prefix)
 
       let asset = AVURLAsset(url: movie)
       let track = try await asset.loadTracks(withMediaType: .video)
@@ -655,22 +636,10 @@ extension FlightTests {
     XCTAssertEqual(Session.liveProfile(defaults: defaults, preset: file), custom)
   }
 
-  func testExtendedFoamProjectionLimits() throws {
-    guard let model = LegacyFoamTranslation.standard,
-      FileManager.default.fileExists(atPath: Assets.file("FoamExtended.json").path)
-    else { throw XCTSkip("Needs both foam models") }
-    func project(_ loft: Double, _ direction: Double) -> RegulationProjection? {
-      model.project(
-        PracticeBall(),
-        launch: Launch(
-          mph: 45, elevation: loft, direction: direction, impactSeconds: 0.2, medianPixelError: 1),
-        spin: nil)
+  func testNoTranslationModelsInBundle() {
+    for name in ["FoamModel.json", "FoamExtended.json"] {
+      XCTAssertFalse(FileManager.default.fileExists(atPath: Assets.file(name).path))
     }
-    XCTAssertEqual(project(18, 0)?.modelVersion, 1)
-    XCTAssertEqual(project(3, -7)?.modelVersion, 2)
-    XCTAssertEqual(project(3, -7)?.usesLegacyTranslation, true)
-    XCTAssertEqual(project(34, -17)?.modelVersion, 2)
-    XCTAssertNil(project(34, 29))
   }
 }
 
@@ -765,13 +734,7 @@ extension FlightTests {
     XCTAssertEqual(shot.sideYards, 9.01611, accuracy: 0.002)
     XCTAssertNil(RegulationFlight.flight(launch, optical: true, coefficients: []))
     XCTAssertFalse(RegulationFlight.validProfile([0.2, 0.25, 0.05, 2, .nan]))
-    if let model = LegacyFoamTranslation.standard, let extended = model.project(
-      PracticeBall(), launch: Launch(mph: 45, elevation: 3, direction: -7,
-      impactSeconds: 0.2, medianPixelError: 1), spin: nil) {
-      let check = try XCTUnwrap(RegulationFlight.flight(
-        extended.launch, optical: false, coefficients: model.coefficients))
-      XCTAssertEqual(extended.carryYards, check.carryYards, accuracy: 0.001)
-    }
+
   }
 
   func testExposureLimitsRespectFormatAndFrameInterval() {

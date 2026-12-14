@@ -2,7 +2,19 @@
 
 The camera sees the first few metres of a practice shot. **Foam carry** ends where that ball first reaches level ground. **Regulation carry** estimates where a different ball would land under the same club delivery. A short foam flight alone cannot determine that second distance.
 
-The training and evaluation generator now uses `bag-v3`. The app retains its saved measurements, primary estimator and scoring. Builds with [club experiments](../vision/models/README.md) enabled can show a second comparison under **Experimental · Club delivery** on eligible 240 fps recordings. The comparison uses existing model weights. No physical calibration or new training is implied by this change.
+## Club-based scoring
+
+Version 3 estimates a regulation launch from the foam ball’s elevation and direction, the selected club’s effective head mass, and pre-impact club speed, path and attack. The original foam speed and spin stay in the recording. Neither is an input to [the impact solver](../iOS/Core/FoamFlight.swift). The camera fit still uses the configured foam dimensions and short-flight assumptions to reconstruct the launch.
+
+The solver adjusts face orientation until the two simulated foam angles agree with the observed angles within 0.001° in at most 14 iterations. This numerical tolerance says nothing about measurement accuracy. The inverse calculation uses the study’s fixed 7 g, 42.6 mm EVA response for every profile. The solver then applies the same contact orientation to a regulation ball and computes speed, spin and axis with an assumed restitution of 0.755, friction of 0.2 and centered contact. It retains the two observed angles for flight. Different foam products, glancing blows and off-center contact can produce substantial errors.
+
+[Club estimation](../iOS/App/Experimental/ClubLab.swift) requires a 240 fps clip and the optional delivery model. The app checks the club label, 5–12 pre-impact positions, existing model bounds, estimated speed error at most 8 mph, numerical convergence and valid launch ranges. Missing or uncertain results preserve the recording without changing the lie or adding a stroke. Saved versions 1 and 2 remain available for historical review only. No model weights were retrained.
+
+For a reproducible check, run `GameTests.testFoamImpactUsesAnglesAndDeliveryOnly` and `GameTests.testFoamScoringRequiresReliableDelivery`. These test one paired simulator fixture, the score boundary and independence from measured foam speed and spin. Paired real strikes with reference readings are still needed.
+
+## Simulation inputs
+
+The training and evaluation generator uses `bag-v3`. Club review also retains an independent short-flight refit for inspection.
 
 ## Try a foam flight
 
@@ -22,7 +34,7 @@ python -m vision.coverage_report private/foam-schedule
 python -m unittest discover -s tests -p 'test_foam*.py'
 ```
 
-Compare the [training examples](../examples/coverage/bag-v3/foam-train.csv) and [evaluation examples](../examples/coverage/bag-v3/foam-eval.csv). Each contains the first 435 matched deliveries of its split. The two still-air carry columns use the same tee height, no net and the illustrative regulation coefficients. These are labels for inspection. The transfer model still takes noisy launch features. It never receives landing distance, simulated material response or the hidden wind.
+Compare the [training examples](../examples/coverage/bag-v3/foam-train.csv) and [evaluation examples](../examples/coverage/bag-v3/foam-eval.csv). Each contains the first 435 matched deliveries of its split. The two still-air carry columns use the same tee height, no net and the illustrative regulation coefficients. These are labels for inspection. The retired transfer model took noisy launch features. It never received landing distance, simulated material response or the hidden wind.
 
 ## How the simulator works
 

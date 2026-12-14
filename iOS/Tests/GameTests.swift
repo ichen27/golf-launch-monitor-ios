@@ -291,3 +291,76 @@ extension GameTests {
     XCTAssertEqual(ClubBag.current(defaults: defaults, preset: file), "")
   }
 }
+
+extension GameTests {
+  func testFoamImpactUsesAnglesAndDeliveryOnly() throws {
+    // Paired simulator fixture, 84 mph 6i, path +2, attack -4, 28.5° loft, square face.
+    let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)
+    let shot = try XCTUnwrap(ClubImpact.launch(
+      club: "6 iron", delivery: delivery, elevation: 22.654, direction: 0.410))
+    XCTAssertEqual(shot.mph, 106.252, accuracy: 0.02)
+    XCTAssertEqual(shot.rpm, 6149, accuracy: 2)
+    XCTAssertEqual(shot.axis, -3.512, accuracy: 0.02)
+    XCTAssertEqual(shot.elevation, 22.654)
+    XCTAssertEqual(shot.direction, 0.410)
+    for club in ClubBag.groups.flatMap(\.clubs) {
+      XCTAssertNotNil(ClubImpact.headMass(club), club)
+    }
+    XCTAssertNil(ClubImpact.launch(club: "", delivery: delivery, elevation: 20, direction: 0))
+    XCTAssertNil(ClubImpact.launch(club: "PW", delivery: delivery, elevation: .nan, direction: 0))
+    XCTAssertNil(ClubImpact.launch(club: "PW", delivery: delivery, elevation: 25, direction: 30))
+  }
+
+  @MainActor func testFoamScoringRequiresReliableDelivery() async throws {
+    let state = Session()
+    state.begin(.range)
+    let room = try XCTUnwrap(state.round)
+    var shot = Shot(calibration: try Assets.replay("Foam/"), capture: FlightMovie.format,
+                    reference: Reference(club: "6 iron"))
+    defer {
+      try? FileManager.default.removeItem(at: shot.folder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(room.id.uuidString + ".json"))
+    }
+    try state.link(&shot)
+    func analyze(_ speed: Double, error: Double) -> Analysis {
+      let launch = Launch(mph: speed, elevation: 22.654, direction: 0.410,
+                          impactSeconds: 0.12, medianPixelError: 0.4)
+      let result = Analysis(times: [], track: [], launch: launch, status: "Test",
+        spin: SpinReading(source: .optical, rpm: speed * 45, axisDegrees: 2, reason: "Test"))
+      return ClubLab.project(result, club: "6 iron",
+        delivery: .init(speed: 84, path: 2, attack: -4, speedError: error, count: 10))
+    }
+    shot.analysis = analyze(30, error: 4)
+    let launch = try XCTUnwrap(shot.launchForPlay)
+    shot.analysis = analyze(90, error: 4)
+    XCTAssertEqual(shot.launchForPlay, launch)
+    let stroke = GameStroke(
+      id: shot.id, source: .capture, hole: 1, stroke: 1, club: "6 iron", launch: launch,
+      aim: 0, wind: 0, bearing: 0, start: [0, 0], first: [130, 0], end: [135, 0],
+      lie: "fairway", land: "fairway", penalty: false, putts: nil, picked: false, remaining: 10,
+      carry: 130, total: 135, peak: 29, hang: 6, time: 7, trace: [[0, 0, 0, 0], [7, 135, 0, 0]])
+    let checkpoint = GameCheckpoint(number: 1, strokes: 0, scores: [], pos: [0, 0],
+                                    aim: 0, wind: 0, bearing: 0)
+    let event = GameEvent(action: .shot, state: checkpoint, shot: stroke)
+    shot.analysis = analyze(90, error: 8.1)
+    XCTAssertNil(shot.launchForPlay)
+    XCTAssertNil(shot.carry)
+    XCTAssertEqual(shot.analysis?.launch?.mph, 90)
+    state.replace(shot)
+    do {
+      try await state.accept(event, in: room.id)
+      XCTFail("Uncertain delivery scored")
+    } catch {}
+    XCTAssertNil(state.round?.checkpoint)
+    XCTAssertNil(state.currentShots.first?.game)
+    shot.analysis = analyze(90, error: 8)
+    state.replace(shot)
+    try await state.accept(event, in: room.id)
+    let saved = try XCTUnwrap(Store.list().first { $0.id == shot.id })
+    XCTAssertEqual(saved.game?.launch, launch)
+    XCTAssertEqual(saved.analysis?.projectionClub, "6 iron")
+    XCTAssertEqual(saved.analysis?.clubDelivery?.speed, 84)
+    XCTAssertEqual(saved.analysis?.regulationProjection?.modelVersion, 3)
+  }
+}

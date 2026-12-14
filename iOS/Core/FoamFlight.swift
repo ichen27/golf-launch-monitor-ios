@@ -15,56 +15,99 @@ struct RegulationProjection: Codable {
   var usesLegacyTranslation: Bool { modelVersion == 1 || modelVersion == 2 }
 }
 
-/// Deprecated foam translation, retained for scoring compatibility with existing installs.
-struct LegacyFoamTranslation: Decodable {
-  let version: Int
-  let materials: [String]
-  let layers: [SpinModels.Layer]
-  let coefficients, mean, scale, outputMean, outputScale, lower, upper: [Double]
-  static let standard = load("FoamModel.json", version: 1)
-  private static let extended = load("FoamExtended.json", version: 2)
+/// Version 3 uses tracked delivery and two launch angles. Foam speed and spin
+/// are intentionally absent. Earlier versions are read-only historical data.
+enum ClubImpact {
+  static let version = 3
+  private static let rad = Double.pi / 180
 
-  private static func load(_ file: String, version: Int) -> LegacyFoamTranslation? {
-    guard let data = try? Data(contentsOf: Assets.file(file)),
-      let model = try? JSONDecoder().decode(LegacyFoamTranslation.self, from: data),
-      model.version == version, model.materials.count == 4, model.mean.count == 12,
-      model.scale.count == 12,
-      model.outputScale.count == 5, model.outputMean.count == 5, model.lower.count == 3,
-      model.upper.count == 3,
-      RegulationFlight.validProfile(model.coefficients), model.layers.count == 3
-    else { return nil }
-    return model
+  struct Delivery: Codable {
+    let speed, path, attack, speedError: Double
+    let count: Int
   }
 
-  func project(_ ball: PracticeBall, launch: Launch, spin: SpinReading?) -> RegulationProjection? {
-    let actual = [launch.mph, launch.elevation, launch.direction]
-    guard ball.isValid, materials.contains(ball.material.rawValue) else { return nil }
-    guard actual.indices.allSatisfy({ actual[$0] >= lower[$0] && actual[$0] <= upper[$0] }) else {
-      // Keep existing in-domain predictions unchanged. Never clip a measured
-      // angle to the training bounds or extrapolate beyond both datasets.
-      guard version == 1 else { return nil }
-      return Self.extended?.project(ball, launch: launch, spin: spin)
+  // Effective head masses in kg from vision.curriculum.BAG. Use the same
+  // family equations for the extra irons and wedge labels in the picker.
+  static func headMass(_ club: String) -> Double? {
+    if club == "Driver" { return 0.203 }
+    let parts = club.split(separator: " ")
+    guard let first = parts.first else { return nil }
+    if ["PW", "GW", "SW", "LW"].contains(first) { return 0.291 }
+    guard parts.count == 2, let n = Int(first) else { return nil }
+    switch parts[1] {
+    case "iron" where (2...9).contains(n): return 0.217 + 0.007 * Double(n)
+    case "hybrid" where (2...9).contains(n): return 0.225 + 0.004 * Double(n)
+    case "wood" where (3...9).contains(n): return 0.207 + 0.003 * Double(n - 3)
+    default: return nil
     }
-    var input = actual + [ball.grams, ball.diameterMM]
-    input += materials.map { $0 == ball.material.rawValue ? 1.0 : 0 }
-    let rate = spin?.rpm ?? 0
-    let tilt = spin?.axisDegrees ?? 0
-    let optical = spin?.source == .optical && (600...10000).contains(rate) && abs(tilt) <= 45
-    input += optical ? [1, rate, tilt] : [0, 0, 0]
-    var z = input.indices.map { (input[$0] - mean[$0]) / scale[$0] }
-    for (i, layer) in layers.enumerated() {
-      z = layer.run(z, activate: i < 2)
-      if z.isEmpty { return nil }
+  }
+
+  private static func direction(_ yaw: Double, _ pitch: Double) -> V3 {
+    let y = yaw * rad
+    let p = pitch * rad
+    return V3(cos(y) * cos(p), sin(y) * cos(p), sin(p))
+  }
+
+  // Same impulse and slip cap as vision.paired_contact. The foam response is
+  // the fixed 7 g EVA scenario used to infer orientation in the paired study.
+  private static func strike(_ velocity: V3, _ normal: V3, _ head: Double, foam: Bool)
+    -> (velocity: V3, rotation: V3)?
+  {
+    let closing = simd_dot(velocity, normal)
+    guard closing > 0 else { return nil }
+    let mass = foam ? 0.007 : 0.04593
+    let inverse = 1 / head + 1 / mass
+    var rebound = 0.755
+    if foam {
+      let load = closing * closing / (inverse * 22000 * 0.0426 * 0.0426)
+      let strain = sqrt(2 * load / (1 + sqrt(1 + 32 * load)))
+      guard strain < 1 else { return nil }
+      rebound = 0.495 * exp(-0.65 * strain)
     }
-    guard z.count == 5 else { return nil }
-    var y = z.indices.map { z[$0] * outputScale[$0] + outputMean[$0] }
-    for i in 0...2 { y[i] += actual[i] }
-    guard (10...210).contains(y[0]), (0.1...65).contains(y[1]), abs(y[2]) <= 45,
-      (100...16000).contains(y[3]), abs(y[4]) <= 65
+    let impulse = (1 + rebound) * closing / inverse
+    var tangent = (velocity - normal * closing) * ((foam ? 0.775 : 1) / (inverse + 2.5 / mass))
+    tangent *= min(1, 0.2 * impulse / max(1e-10, simd_length(tangent)))
+    let rotation = simd_cross(-normal, tangent) * (2.5 / ((foam ? 0.0213 : radius) * mass))
+    return ((normal * impulse + tangent) / mass, rotation)
+  }
+
+  static func launch(
+    club: String, delivery: Delivery, elevation: Double, direction yaw: Double
+  ) -> RegulationProjection.LaunchState? {
+    guard let head = headMass(club), (5...12).contains(delivery.count),
+      (18...117).contains(delivery.speed), abs(delivery.path) <= 19,
+      (-10...7).contains(delivery.attack), delivery.speedError > 0, delivery.speedError <= 8,
+      (0.1...60).contains(elevation), abs(yaw) < 30
     else { return nil }
-    let estimate = RegulationProjection.LaunchState(
-      mph: y[0], elevation: y[1], direction: y[2], rpm: y[3], axis: y[4])
-    return RegulationFlight.flight(estimate, optical: optical, version: version)
+    let velocity = direction(delivery.path, delivery.attack) * (delivery.speed * 0.44704)
+    var loft = elevation
+    var face = yaw
+    for _ in 0..<14 {
+      let normal = direction(face, loft)
+      guard let foam = strike(velocity, normal, head, foam: true) else { return nil }
+      let v = foam.velocity
+      let dy = yaw - atan2(v.y, v.x) / rad
+      let dp = elevation - atan2(v.z, hypot(v.x, v.y)) / rad
+      if max(abs(dy), abs(dp)) < 0.001 {
+        guard (0...80).contains(loft), abs(face) < 45,
+          let regular = strike(velocity, normal, head, foam: false)
+        else { return nil }
+        let forward = simd_normalize(regular.velocity)
+        let right = simd_normalize(simd_cross(V3(0, 0, 1), forward))
+        let up = simd_cross(forward, right)
+        let w = regular.rotation
+        let rpm = simd_length(w) * 30 / Double.pi
+        let axis = atan2(simd_dot(w, up), -simd_dot(w, right)) / rad
+        let mph = simd_length(regular.velocity) / 0.44704
+        guard (1...230).contains(mph), (0...16000).contains(rpm), abs(axis) <= 90 else {
+          return nil
+        }
+        return .init(mph: mph, elevation: elevation, direction: yaw, rpm: rpm, axis: axis)
+      }
+      face += dy
+      loft += dp
+    }
+    return nil
   }
 }
 
@@ -74,18 +117,12 @@ enum RegulationFlight {
   static let defaults = [0.21, 0.18, 0.1, 1.6, 3.0]
   static let flightProfile = loadProfile() ?? defaults
 
-  // Existing packages store the five flight coefficients alongside legacy weights.
-  // Decode the profile alone so regulation play never needs a translation network.
   private static func loadProfile() -> [Double]? {
-    struct Profile: Decodable {
-      let version: Int
-      let coefficients: [Double]
-    }
-    guard let data = try? Data(contentsOf: Assets.file("FoamModel.json")),
-      let profile = try? JSONDecoder().decode(Profile.self, from: data),
-      profile.version == 1, validProfile(profile.coefficients)
+    guard let data = try? Data(contentsOf: Assets.file("FlightProfile.json")),
+      let coefficients = try? JSONDecoder().decode([Double].self, from: data),
+      validProfile(coefficients)
     else { return nil }
-    return profile.coefficients
+    return coefficients
   }
 
   static func validProfile(_ values: [Double]) -> Bool {

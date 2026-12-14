@@ -131,7 +131,7 @@ enum AutomaticSpin {
     guard let launch else { return .none("No reliable launch.") }
     if let match = optical(windows) { return match }
     if foam != nil {
-      return .none("Foam rotation was unclear. Any regulation spin shown is simulated.")
+      return .none("Foam rotation was unclear.")
     }
     guard let models else { return .none("Spin models are unavailable.") }
     return models.estimate(launch)

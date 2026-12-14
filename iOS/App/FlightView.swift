@@ -144,7 +144,12 @@ struct FlightView: View {
             row("Landing", "%.1f°", projection.landingAngle)
           }.font(.subheadline.monospacedDigit()).frame(width: 180).padding(14).surface()
         }
-        if foam {
+        if foam && projection.modelVersion == ClubImpact.version {
+          Text("Experimental club simulation · Tracked launch angles and estimated club motion")
+            .font(.footnote).foregroundStyle(quiet)
+          Text("Assumes centered contact. Speed, spin and carry are simulated.")
+            .font(.footnote).foregroundStyle(.orange)
+        } else if foam {
           Text(
             projection.usedOpticalSpin
               ? "Foam launch and optical spin informed this simulation."

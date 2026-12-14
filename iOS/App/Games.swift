@@ -197,7 +197,10 @@ extension Shot {
   var virtual: Bool { game.map { $0.source != .capture } ?? false }
   var launchForPlay: GameLaunch? {
     if calibration.foam != nil {
-      guard let l = analysis?.regulationProjection?.launch else { return nil }
+      // Saved legacy projections remain viewable, never playable.
+      guard let projection = analysis?.regulationProjection,
+        projection.modelVersion == ClubImpact.version else { return nil }
+      let l = projection.launch
       return GameLaunch(
         speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
     }

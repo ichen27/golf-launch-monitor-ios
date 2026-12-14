@@ -172,10 +172,13 @@ struct ShotEditor: View {
         if let projected = shot.analysis?.regulationProjection {
           Section("Foam at Home · Simulated regulation ball") {
             ProjectionCard(projection: projected) { flight = true }
-            Text(
-              "Deprecated foam conversion. Carry can vary by tens of yards with ball rebound."
-            )
-            .font(.caption).foregroundStyle(.secondary)
+            if projected.usesLegacyTranslation {
+              Text("Archived foam conversion · excluded from new scores.")
+                .font(.caption).foregroundStyle(.secondary)
+            } else {
+              Text("Experimental · \(shot.analysis?.projectionClub ?? shot.reference.club) · Tracked angles and simulated impact. Assumes centered contact.")
+                .font(.caption).foregroundStyle(.secondary)
+            }
           }.listRowBackground(panel)
         }
         if !shot.virtual {
@@ -214,7 +217,7 @@ struct ShotEditor: View {
           Section("Foam practice") {
             Text(foam.summary)
             if shot.analysis?.regulationProjection == nil {
-              Text("Projection unavailable. Check the model, launch and camera alignment.").font(
+              Text("Launch only. No regulation carry or score for this shot.").font(
                 .footnote)
             }
           }.listRowBackground(panel)
@@ -481,12 +484,12 @@ struct BallSettings: View {
         Section(useFoam ? "Foam at Home" : "Automatic spin") {
           Text(
             useFoam
-              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. The app still uses a deprecated conversion model for regulation carry and scoring."
+              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. Select your club and record at 240 fps for experimental game scoring."
               : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
           )
           if useFoam {
             Text(
-              "Foam launch readings remain available without conversion. Treat projected distances as approximate."
+              "Tracked angles and club motion drive the simulation. Centered contact is assumed. Uncertain shots are saved without a score."
             ).font(.footnote)
           }
         }.listRowBackground(panel)

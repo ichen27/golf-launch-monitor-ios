@@ -62,9 +62,9 @@ The app starts on hole 1 and accepts recorded shots with complete launch data. T
 
 Download the self-contained impact report and open it locally to step through actual rendered frames. The app checks for visible rotation and labels spin as optical, estimated or unavailable. Clubhead speed remains a Python experiment.
 
-[Foam physics](docs/FOAM-PHYSICS.md) covers matched impact scenarios, full practice-ball trajectories and the experimental replay fit. [Foam at Home](docs/FOAM.md) simulates a regulation shot from a tracked foam strike. The app keeps the original foam reading and a separate projected flight. The [deprecated transfer models](vision/models/README.md#deprecated-foam-translation) still provide legacy scoring when installed. Real carry error is unknown.
+[Foam physics](docs/FOAM-PHYSICS.md) covers matched impact scenarios, practice-ball trajectories and the experimental club-based simulation. With the club estimator installed, new foam shots can score using the selected club, pre-impact motion and two tracked launch angles. Shots without reliable inputs stay unscored. [Earlier translation models](docs/FOAM.md) are retired. Real carry error remains unknown.
 
-![Simulated regulation flight from a synthetic foam strike](examples/ios/foam-flight.png)
+[Archived flight screenshot from the retired estimator](examples/ios/foam-flight.png)
 
 [Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
 
