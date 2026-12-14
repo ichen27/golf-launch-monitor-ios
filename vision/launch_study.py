@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 import torch
 
+from vision.curriculum import VERSION, require_count, verify_row, video_split
 from vision.dataset import read
 from vision.detect import detect, load
 from vision.launch_model import adjust, features, fit
@@ -41,7 +42,9 @@ def extract(path):
     result.update(
         {k: info[k] for k in ("seed", "cm", "angle", "inside", "miss", "empirical")}
     )
-    result["target"] = info["shot"][:3]
+    verify_row(info, video_split(info["seed"]), info["seed"])
+    result["curriculum"] = info["curriculum"]
+    result["target"] = info["shot"][:3] if not info["miss"] else None
     return result
 
 
@@ -81,8 +84,18 @@ def validate(rows, split):
         raise ValueError("Incomplete split")
 
 
+def require_coverage(rows, split):
+    validate(rows, split)
+    ids = set(r["seed"] for r in rows)
+    require_count(len(ids), images=True, misses=True)
+    if ids != set(range(SEEDS[split], SEEDS[split] + len(ids))) or any(
+        r.get("curriculum") != VERSION for r in rows
+    ):
+        raise ValueError("Incomplete or legacy launch study")
+
+
 def train(rows):
-    validate(rows, "residual")
+    require_coverage(rows, "residual")
     inputs = []
     targets = []
     for row in rows:
@@ -128,7 +141,7 @@ def metrics(rows, model, mode, offset):
 
 
 def evaluate(rows, model, offset):
-    validate(rows, "audit")
+    require_coverage(rows, "audit")
     groups = {
         "all": rows,
         "indoor": [r for r in rows if r["inside"]],

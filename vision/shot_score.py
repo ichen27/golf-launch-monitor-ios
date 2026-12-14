@@ -10,9 +10,10 @@ import cv2
 import numpy as np
 import torch
 
+from vision.curriculum import VIDEO, verify_row
 from vision.dataset import read
 from vision.detect import detect, load
-from vision.shot_matrix import plan
+from vision.shot_matrix import training_plan as plan
 from vision.track import associate, measure
 
 
@@ -25,6 +26,8 @@ def initialize(weights):
 
 def score(path):
     frames, cam, truth, s = read(path)
+    if VIDEO["shots-test"] <= int(path.stem) < VIDEO["shots-test"] + 100000:
+        verify_row(s, "shots-test", int(path.stem))
     found = detect(net, frames)
     if s["foam"]:
         _, track = associate(cam, found, wide=True)

@@ -7,7 +7,9 @@ import numpy as np
 import torch
 from torch import nn
 
+from vision.curriculum import VERSION
 from vision.models.active.optical import ranker
+from vision.motion_data import checked_bursts
 from vision.spin import evidence, extract
 
 
@@ -17,7 +19,7 @@ def train(folder, out):
     rows = []
     labels = []
     all_goals = []
-    for f in sorted(folder.glob("spin-*.npz")):
+    for f in checked_bursts(folder, "spin", training=True):
         result = extract(f)
         with np.load(f) as d:
             goal = d["goal"]
@@ -45,6 +47,7 @@ def train(folder, out):
             opt.step()
     torch.save(
         dict(
+            curriculum=VERSION,
             rank=model.state_dict(),
             mean=torch.from_numpy(mean),
             scale=torch.from_numpy(scale),

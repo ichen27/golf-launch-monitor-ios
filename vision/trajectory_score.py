@@ -8,8 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
+from vision.curriculum import verify_row
 from vision.scene import Camera
-from vision.trajectory_fit import measure
+from vision.trajectory_fit import fit, moving_points
 
 LIMITS = (3, 1.5, 1.5)
 
@@ -29,6 +30,7 @@ def score(item):
     with np.load(source, allow_pickle=False) as data:
         m = json.loads(str(data["info"]))
         count = len(data["sizes"])
+    verify_row(m, source.parent.name, int(source.stem))
     det = json.loads(file.read_text())
     if (
         not source.stem == file.stem == str(m["seed"])
@@ -42,20 +44,41 @@ def score(item):
     cam["focal"] *= focal_scale
     cam["eye"] = np.array(cam["eye"])
     cam["aim"] = np.array(cam["aim"])
-    track, est = measure(Camera(**cam), det[:frame_limit])
+    camera = Camera(**cam)
+    origin, track = moving_points(camera, det[:frame_limit])
+    # One fixed setup for every foam trial. Never supply the simulator's true mass.
+    est = (
+        fit(camera, origin, track, foam_grams=7.0 if m["foam"] else None)
+        if track
+        else None
+    )
     kind = "control" if m["miss"] else "foam" if m["foam"] else "regulation"
     row = dict(
         seed=m["seed"],
         kind=kind,
+        club=m["club"],
+        venue=m["venue"],
+        net=m["net"],
+        ground=m["ground"],
+        light=m["light"],
+        color=m["color"],
+        clutter=m["clutter"],
+        tempo=m["tempo"],
         shot_type=m["kind"],
         frames=len(det[:frame_limit]),
         long=m["exposure"] > 0.00135,
         points=len(track),
     )
-    if kind == "foam":
-        return row
     row["estimate"] = est[:3] if est is not None else None
-    if kind == "regulation":
+    if kind == "foam":
+        row["mass_group"] = (
+            "under_6g"
+            if m["grams"] < 6
+            else "6_to_under_8g"
+            if m["grams"] < 8
+            else "8g_and_up"
+        )
+    if kind != "control":
         row["reference"] = m["shot"][:3]
         row["error"] = (
             np.abs(np.subtract(est[:3], row["reference"])).tolist()
@@ -87,7 +110,7 @@ def summarize(rows):
     reg = [r for r in rows if r["kind"] == "regulation"]
     controls = [r for r in rows if r["kind"] == "control"]
     foam = [r for r in rows if r["kind"] == "foam"]
-    return dict(
+    stats = dict(
         all=group(reg),
         long=group([r for r in reg if r["long"]]),
         short=group([r for r in reg if not r["long"]]),
@@ -96,6 +119,30 @@ def summarize(rows):
         foam=len(foam),
         foam_tracks=sum(r["points"] >= 4 for r in foam),
     )
+
+    if rows and all("club" in r for r in rows):
+        for kind in ("regulation", "foam"):
+            subset = [r for r in rows if r["kind"] == kind]
+            stats[kind + "_launch"] = dict(all=group(subset))
+            fields = (
+                "club",
+                "shot_type",
+                "venue",
+                "net",
+                "ground",
+                "light",
+                "color",
+                "clutter",
+                "tempo",
+            )
+            if kind == "foam":
+                fields += ("mass_group",)
+            for field in fields:
+                stats[kind + "_launch"][field] = {
+                    str(k): group([r for r in subset if r[field] == k])
+                    for k in sorted({r[field] for r in subset})
+                }
+    return stats
 
 
 if __name__ == "__main__":
@@ -124,10 +171,11 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(a.workers) as pool:
         rows = list(pool.map(score, jobs, chunksize=8))
     stats = summarize(rows)
-    print(stats)
+    print(stats["all"], stats["foam_launch"]["all"])
     report = dict(
         split=a.split,
         synthetic=True,
+        foam_setup_grams=7.0,
         focal_scale=a.focal_scale,
         frame_limit=a.frame_limit,
         limits=LIMITS,

@@ -7,12 +7,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from vision.impact import Delivery
+from vision.curriculum import VIDEO, require_count, scenario
 from vision.motion_data import camera
 from vision.scene import Renderer
+from vision.scene_coverage import configure, cutoff
+from vision.shot_matrix import MatrixSwing
 
 
 def render(root, count, dev=False, confirm=False, stress=False):
+    require_count(count, images=True, misses=True)
+    split = "frames-" + (
+        "stress" if stress else "confirm" if confirm else "dev" if dev else "test"
+    )
     if not 1 <= count <= 1000:
         raise ValueError("Invalid count")
     root.mkdir(parents=True, exist_ok=False)
@@ -20,11 +26,12 @@ def render(root, count, dev=False, confirm=False, stress=False):
     cv2.setNumThreads(2)
     labels = {}
     for i in range(count):
-        seed = (
-            970000 if stress else 860000 if confirm else 640000 if dev else 750000
-        ) + i
-        swing = Delivery(seed)
-        idle = i % 20 in (9, 18)
+        seed = VIDEO[split] + i
+        row = scenario(split, seed)
+        configure(renderer, row, np.random.default_rng(seed + 300))
+        swing = MatrixSwing(row)
+        indoor = row["inside"]
+        idle = row["miss"]
         settings = np.random.default_rng(seed + 20000 if stress else seed)
         phase = settings.uniform(0, 1)
         if stress:
@@ -54,15 +61,15 @@ def render(root, count, dev=False, confirm=False, stress=False):
                 t = (k - 8 - phase) / 240
                 if idle:
                     t = -0.04
-                if i % 2 and swing.pose(t + 0.0012)[0][0] > 2.47:
+                if swing.pose(t + 0.0012)[0][0] + swing.radius >= cutoff(swing, indoor):
                     break
                 frame, _ = renderer.frame(
-                    cam, swing, t, bool(i % 2), seed, 0.0002, 5, marking=3
+                    cam, swing, t, indoor, seed, 0.0002, 5, marking=3
                 )
                 frame = cv2.GaussianBlur(frame, (5, 5), 0.78)
                 noise = np.empty(frame.shape[:2], np.uint8)
                 cv2.setRNGSeed(int(rng.integers(1, 2**30)))
-                cv2.randn(noise, 128, 4 if i % 2 else 2)
+                cv2.randn(noise, 128, 4 if indoor else 2)
                 bgr = cv2.addWeighted(
                     cv2.cvtColor(frame, cv2.COLOR_RGB2BGR),
                     1,
@@ -75,7 +82,9 @@ def render(root, count, dev=False, confirm=False, stress=False):
                 ):
                     raise IOError("Frame write failed")
             labels[name] = dict(
-                indoor=bool(i % 2),
+                indoor=indoor,
+                seed=seed,
+                split=split,
                 idle=idle,
                 club=swing.metrics,
                 spin=swing.spin,

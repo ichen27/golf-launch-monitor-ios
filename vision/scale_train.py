@@ -11,6 +11,7 @@ import numpy as np
 import torch
 from torch.nn.functional import smooth_l1_loss
 
+from vision.curriculum import VERSION
 from vision.scale_data import BASE, SPLITS
 from vision.scale_models import NAMES, Refiner
 
@@ -21,6 +22,8 @@ def read_batches(root, split):
     next_seed = offset + start
     for file in sorted((root / split).glob("[0-9][0-9][0-9][0-9][0-9].npz")):
         with np.load(file, allow_pickle=False) as batch:
+            if str(batch.get("curriculum")) != VERSION:
+                raise ValueError("Stale scaling cache or mixed split")
             seeds, counts = batch["seeds"], batch["counts"]
             x, rows = batch["x"], batch["rows"]
             meta = json.loads(str(batch["meta"]))

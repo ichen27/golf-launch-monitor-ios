@@ -6,16 +6,17 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import Ridge
 
+from vision.curriculum import with_panel
 from vision.dataset import read
 from vision.detect import detect, load
 from vision.track import descriptors, measure
 
 
-def calibrate(folder, weights, output):
+def calibrate(folder, weights, output, *, coverage):
     net = load(weights)
     features = []
     errors = []
-    for path in sorted(folder.glob("*.npz")):
+    for path in with_panel(folder, coverage, "train"):
         frames, cam, _, info = read(path)
         if info["miss"]:
             continue
@@ -38,7 +39,10 @@ def calibrate(folder, weights, output):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("train", type=Path)
+    p.add_argument(
+        "--coverage", type=Path, required=True, help="Full-frame field panel root"
+    )
     p.add_argument("weights", type=Path)
     p.add_argument("output", type=Path)
     a = p.parse_args()
-    calibrate(a.train, a.weights, a.output)
+    calibrate(a.train, a.weights, a.output, coverage=a.coverage)

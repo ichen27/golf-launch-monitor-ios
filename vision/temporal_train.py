@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from vision.curriculum import VERSION
 from vision.temporal_data import SHARD, START, TOTAL, TRAIN
 from vision.temporal_models import SIZES, Head, batch, objective
 
@@ -24,6 +25,8 @@ def load(root, start, count):
     xs, ys = [], []
     for first in range(start, start + count, SHARD):
         with np.load(root / f"{first:06}.npz", allow_pickle=False) as d:
+            if str(d.get("curriculum")) != VERSION:
+                raise ValueError("Stale temporal cache")
             if not np.array_equal(
                 d["seeds"], np.arange(START + first, START + first + SHARD)
             ):

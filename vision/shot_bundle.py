@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.shot_matrix import plan
+from vision.shot_matrix import training_plan as plan
 
 
 def validate(data, expected):

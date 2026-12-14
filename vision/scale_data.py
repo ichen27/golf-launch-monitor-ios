@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 import torch
 
+from vision.curriculum import VERSION, verify_row
 from vision.dataset import read
 from vision.detect import detect, load, patch
 from vision.field_render import BASE
@@ -18,10 +19,10 @@ from vision.field_render import BASE
 DETECTOR_SHA256 = "a78921cdc6b1117add05167b349249f4c475750e91a0bbe441bb29a2647efcef"
 
 SPLITS = {
-    "train": ("train", 0, 12000),
-    "dev": ("train", 12000, 12600),
-    "regression": ("test", 0, 240),
-    "fresh": ("test", 240, 480),
+    "train": ("train", 0, 12064),
+    "dev": ("train", 12064, 13920),
+    "regression": ("test", 0, 928),
+    "fresh": ("test", 928, 1856),
 }
 
 
@@ -48,6 +49,7 @@ def extract(job):
     path, training = job
     frames, _, truth, info = read(path)
     seed = int(path.stem)
+    verify_row(info, "field-" + path.parent.name, seed)
     if info["seed"] != seed or info["empirical"] or info.get("private_plate"):
         raise ValueError("Unexpected source clip")
     found = detect(detector, frames)
@@ -100,7 +102,15 @@ def prepare(root, weights, out, split, workers):
             counts = np.array([len(items) for _, items, _ in batch])
             meta = json.dumps([m for _, _, m in batch] if not training else [])
             tmp = path.with_suffix(".tmp.npz")
-            np.savez(tmp, x=x, rows=rows, counts=counts, seeds=seeds, meta=meta)
+            np.savez(
+                tmp,
+                curriculum=VERSION,
+                x=x,
+                rows=rows,
+                counts=counts,
+                seeds=seeds,
+                meta=meta,
+            )
             tmp.replace(path)
             print(split, first, len(x), round(time.monotonic() - begin, 1), flush=True)
 

@@ -15,6 +15,9 @@ mat3 face,turn;
 uniform float seed,f,tee;
 uniform int club;
 uniform bool indoor;
+// Zero values keep the published benchmark renderer unchanged.
+uniform int venue, surfaceKind, clutterMode;
+uniform float netDistance;
 uniform bool usePlate;
 uniform sampler2D plate;
 // Unset uniforms preserve the original white-ball scenes.
@@ -82,6 +85,10 @@ vec3 turf(vec2 p){
     float g=hash(floor(p*560.)),n=noise(p*80.);
     float shade=.83+.28*g+.16*n+.12*noise(p*2.);
     vec3 grass=mix(vec3(.11,.32,.20),vec3(.31,.49,.16),hash(vec2(seed,.8)));
+    if(surfaceKind==2) return grass*shade*(.94+.06*sign(sin(p.x*1.4)));
+    if(surfaceKind==3) return vec3(.18,.33,.09)*shade*(.7+.55*noise(p*190.));
+    if(surfaceKind==4) return vec3(.81,.68,.46)*shade*(.92+.08*noise(p*15.));
+    if(surfaceKind==5) return vec3(.34,.32,.31)*(.85+.25*g+.1*line(p.y*210.,.4));
     if(abs(p.y)<1.34&&abs(p.x)<.92){
         vec3 c=grass*shade;
         if(abs(p.x)>.895||abs(p.y)>1.31)c=vec3(.09,.15,.14);
@@ -97,7 +104,7 @@ vec3 backdrop(vec3 d,inout float t){
     float a=hash(vec2(seed,12.));
     vec3 c;
     if(indoor){
-        float end=2.5,wall=3.45;
+        float end=venue==0?2.5:5.1,wall=3.45;
         float tx=((d.x>0.?end:-4.0)-eye.x)/d.x;
         float ty=(sign(d.y)*wall-eye.y)/d.y;
         float tz=(3.6-eye.z)/d.z;
@@ -114,6 +121,17 @@ vec3 backdrop(vec3 d,inout float t){
             c+=.038*grid+.03*seam;
             c=mix(c,vec3(.72,.76,.70),.75*ring);
             if(length(uv)<.055)c=vec3(.87,.48,.24);
+            if(venue==1){
+                c=vec3(.49,.45,.40)*(.95+.07*noise(uv*13.));
+                if(p.z<.18)c*=.42;
+                if(p.z>1.2 && p.z<2.6 && abs(p.y-1.3)<.65)
+                    c=mix(vec3(.8,.92,.99),vec3(.3),line(p.y*2.,.045));
+            }
+            if(venue==2){
+                float horizon=1.51+.09*sin(4.*p.y);
+                c=p.z>horizon?vec3(.55,.74,.84):mix(vec3(.15,.34,.14),vec3(.36,.6,.22),smoothstep(0.,.5,1.-abs(p.y)));
+                c*=.95+.09*noise(uv*30.);
+            }
             if(abs(p.y)>1.95||p.z<.09||p.z>3.25)c=vec3(.065,.088,.10);
         }else{
             vec2 uv=vec2(p.x,p.z);
@@ -144,6 +162,7 @@ vec3 backdrop(vec3 d,inout float t){
         c*=1.-.36*exp(-sq((p.y+.64)*3.)-sq((abs(p.x)-.26)*7.));
         // Diffuse occlusion under spare balls and directional cast shadows.
         for(int i=0;i<3;i++){
+            if(clutterMode==1)break;
             vec2 q=p.xy-vec2(.32*hash(vec2(seed,i)),.56+.065*float(i));
             c*=1.-.48*exp(-dot(q,q)/.00058);
         }
@@ -155,7 +174,12 @@ vec3 backdrop(vec3 d,inout float t){
         c*=1.-.46*exp(-dot(v,v)/.003-5.*head.z);
         if(!indoor){
             c=mix(c,vec3(.55,.70,.55),smoothstep(5.,100.,t)*.63);
-            if(t>15.&&d.z>-.18){
+            if(venue==3 && t>4.){
+                float bend=p.y-3.*sin(p.x*.08);
+                if(abs(bend)>5.)c*=.72;
+                if(length((p.xy-vec2(19.,-4.))/vec2(3.,1.8))<1.) c=vec3(.81,.74,.56);
+            }
+            if(venue!=3 && t>15.&&d.z>-.18){
                 for(int i=0;i<3;i++){
                     vec2 v=p.xy-vec2(29.+float(i)*14.,(float(i)-1.)*8.);
                     float circle=length(v);
@@ -171,7 +195,7 @@ vec4 trace(vec3 d){
     float t=1e4;
     vec3 c=backdrop(d,t);
     vec3 light=normalize(vec3(-.36,-.28,1.));
-    if(!indoor && d.x>0.1){
+    if(!indoor && venue!=3 && d.x>0.1){
         for(int i=0;i<3;i++){
             vec3 pole=vec3(29.+float(i)*14.,(float(i)-1.)*8.,0.);
             vec2 q=(eye+d*(pole.x-eye.x)/d.x-pole).yz;
@@ -179,6 +203,15 @@ vec4 trace(vec3 d){
                 if(abs(q.x)<.030)c=vec3(.9,.88,.8);
                 if(q.x>0.&&q.x<.82&&q.y>1.81+.27*q.x)c=vec3(.89,.24,.11);
             }
+        }
+    }
+    if(netDistance>0. && d.x>.01){
+        float dist=(netDistance-eye.x)/d.x;
+        vec2 q=(eye+dist*d).yz;
+        if(dist<t && abs(q.x)<3.3 && q.y<3.45 && q.y>0.){
+            float mesh=max(line(q.x*16.,.11),line(q.y*16.,.11));
+            if(abs(q.x)>3.26 || q.y>3.41)mesh=1.;
+            c=mix(c,vec3(.035,.054,.05),mesh*.8);
         }
     }
     if(usePlate){
@@ -272,8 +305,18 @@ vec4 trace(vec3 d){
     }
     s=tube(eye,d,vec3(0),vec3(0,0,1),tee,.0035);
     if(s<t){t=s;c=vec3(.89,.73,.45);}
+    if(clutterMode==2){
+        // A ball basket and alignment rods on the far side of the hitting area.
+        s=oval(d,vec3(.53,.62,.18),vec3(.16,.16,.22));
+        if(s<t){t=s;c=vec3(.17,.21,.23)+.23*line((eye+s*d).z*27.,.25);}
+        for(int i=0;i<3;i++){
+            s=tube(eye,d,vec3(.55,.62,.08),normalize(vec3(float(i)*.12-.12,.07,.9)),1.2,.012);
+            if(s<t){t=s;c=vec3(.9,.52,.09);}
+        }
+    }
     // Spare balls in the scene are distractors, never positive labels.
     for(int i=0;i<3;i++){
+        if(clutterMode==1)break;
         vec3 extra=vec3(.32*hash(vec2(seed,i)),.56+.065*float(i),R);
         s=sphere(eye,d,extra,R);
         if(s<t){

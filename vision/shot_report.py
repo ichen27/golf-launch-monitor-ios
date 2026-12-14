@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.shot_matrix import CLUBS, plan
+from vision.curriculum import BAG
+from vision.shot_matrix import CLUBS
+from vision.shot_matrix import training_plan as plan
 
 
 def build(root):
@@ -49,7 +51,7 @@ def build(root):
                 },
             )
         )
-    return dict(clubs=list(CLUBS), training=training, tests=tests)
+    return dict(clubs=sorted(set(CLUBS) | set(BAG)), training=training, tests=tests)
 
 
 if __name__ == "__main__":
