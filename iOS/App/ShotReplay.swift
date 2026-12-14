@@ -10,6 +10,7 @@ struct CameraTrace {
   }
   let samples: [Sample]
   let frame: Double
+  let speed: Double?
 
   init?(_ analysis: Analysis?, setup: Calibration, fps: Int) {
     guard let analysis, let launch = analysis.launch, fps > 0,
@@ -22,6 +23,7 @@ struct CameraTrace {
           && (0..<540).contains($0.pixel.y)
       })
     else { return nil }
+    speed = launch.mph.isFinite && launch.mph > 0 ? launch.mph : nil
     frame = 1 / Double(fps)
     // Analysis offsets each detection by the sensor row readout. Undo that
     // correction so the line advances on the actual frame presentation time.
@@ -60,26 +62,84 @@ struct CameraTrace {
   }
 }
 
-private struct Tracer: View {
-  let trace: CameraTrace
+/// Screen-space drawing shared by the player, frame inspector and club close-up.
+struct TrackingOverlay: View {
+  let trace: CameraTrace?
+  let club: ClubReplay?
   let time: Double
+
+  static func labelRect(anchor: CGPoint, text: CGSize, size: CGSize, left: Bool) -> CGRect {
+    let w = min(text.width + 18, size.width)
+    let h = min(text.height + 10, size.height)
+    let x = left ? anchor.x - 20 - w : anchor.x + 20
+    let y = anchor.y > h + 24 ? anchor.y - h - 16 : anchor.y + 16
+    return CGRect(
+      x: min(max(0, x), size.width - w), y: min(max(0, y), size.height - h),
+      width: w, height: h)
+  }
+
   var body: some View {
     Canvas { ctx, size in
-      guard let head = trace.visible(at: time).last else { return }
-      let path = trace.path(at: time, size: size)
-      for (width, color) in [
-        (6.0, Color.black.opacity(0.50)), (3.6, accent), (1.0, Color.white.opacity(0.8)),
-      ] {
-        ctx.stroke(
-          path, with: .color(color),
-          style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+      func screen(_ p: Pixel) -> CGPoint {
+        CGPoint(x: (p.x + 0.5) * size.width / 960, y: (p.y + 0.5) * size.height / 540)
       }
-      let end = CGPoint(
-        x: (head.point.x + 0.5) * size.width / 960, y: (head.point.y + 0.5) * size.height / 540)
-      let ring = Path(ellipseIn: CGRect(x: end.x - 7, y: end.y - 7, width: 14, height: 14))
-      ctx.stroke(ring, with: .color(.black.opacity(0.7)), lineWidth: 4)
-      ctx.stroke(ring, with: .color(.white), lineWidth: 2)
+      func line(_ path: Path, color: Color, width: CGFloat) {
+        for (w, c) in [(width + 2, Color.black.opacity(0.65)), (width, color)] {
+          ctx.stroke(
+            path, with: .color(c),
+            style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+        }
+      }
+      func badge(_ title: String, at p: CGPoint, color: Color, left: Bool) {
+        let text = ctx.resolve(
+          Text(title).font(.caption.bold().monospacedDigit()).foregroundColor(color))
+        let rect = Self.labelRect(anchor: p, text: text.measure(in: size), size: size, left: left)
+        var leader = Path()
+        leader.move(to: p)
+        leader.addLine(to: CGPoint(x: rect.midX, y: rect.midY))
+        ctx.stroke(leader, with: .color(color), lineWidth: 1)
+        ctx.fill(Path(roundedRect: rect, cornerRadius: 7), with: .color(ink.opacity(0.94)))
+        ctx.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
+      }
+      if let club {
+        let visible = club.samples.prefix { $0.time <= time + 0.000001 }
+        var path = Path()
+        path.addLines(visible.map { screen($0.point) })
+        line(path, color: clubColor, width: 2.5)
+        if let head = visible.last, time - head.time < 1.0 / 240,
+          time < (trace?.impact ?? .infinity)
+        {
+          let p = screen(head.point)
+          badge(club.speed.map { "Club ≈ " + $0 } ?? "Club", at: p, color: clubColor, left: true)
+          if let edge = head.edge {
+            line(edge.line(center: screen(edge.center), halfWidth: 15), color: .white, width: 2)
+          } else {
+            line(
+              Path(ellipseIn: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16)),
+              color: clubColor, width: 2)
+          }
+        }
+      }
+      if let trace, let head = trace.visible(at: time).last {
+        line(trace.path(at: time, size: size), color: accent, width: 3)
+        let p = screen(head.point)
+        if let speed = trace.speed {
+          badge(String(format: "Ball launch %.1f mph", speed), at: p, color: accent, left: false)
+        }
+        line(
+          Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)),
+          color: accent, width: 2)
+      }
     }.allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+extension ClubTrack.Edge {
+  func line(center: CGPoint, halfWidth w: CGFloat) -> Path {
+    var path = Path()
+    path.move(to: CGPoint(x: center.x - w, y: center.y - slope * w))
+    path.addLine(to: CGPoint(x: center.x + w, y: center.y + slope * w))
+    return path
   }
 }
 
@@ -147,12 +207,18 @@ struct ShotReplay: View {
   @State private var projection: RegulationProjection?
   @State private var checking = false
   @State private var showTracer = true
+  @State private var club: ClubReplay?
+  @State private var showClub = false
+  @State private var launch: Launch?
+  private let clubEligible: Bool
   @State private var showFlight = false
   @State private var showCourse = false
   @State private var scrub: Double?
 
   init(shot: Shot) {
     self.shot = shot
+    clubEligible = shot.supportsClubReplay
+    _launch = State(initialValue: shot.analysis?.launch)
     _trace = State(
       initialValue: CameraTrace(shot.analysis, setup: shot.calibration, fps: shot.capture.fps))
     _projection = State(initialValue: shot.analysis?.regulationProjection ?? shot.rangeFlight)
@@ -180,6 +246,32 @@ struct ShotReplay: View {
               Text(title).multilineTextAlignment(.center).font(.subheadline.bold())
                 .lineLimit(3).minimumScaleFactor(0.75)
               Spacer()
+              if let trace, showTracer {
+                if let speed = trace.speed {
+                  VStack(spacing: 3) {
+                    Text("Ball launch").font(.caption2)
+                    Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
+                  }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
+                }
+                if clubEligible {
+                  Button {
+                    transport.pause()
+                    showClub = true
+                  } label: {
+                    VStack(spacing: 4) {
+                      Label("Club", systemImage: "scope")
+                      Text(
+                        club?.speed
+                          ?? (club == nil
+                            ? "Tracking…"
+                            : (club?.samples.isEmpty == true ? "No track" : "View track"))
+                      )
+                      .font(.caption2.monospacedDigit())
+                    }
+                  }.foregroundStyle(clubColor).disabled(club == nil)
+                    .accessibilityIdentifier("clubZoom")
+                }
+              }
               if trace != nil {
                 Button {
                   showTracer.toggle()
@@ -202,7 +294,9 @@ struct ShotReplay: View {
                 Color.black.aspectRatio(16 / 9.0, contentMode: .fit)
                   .overlay { MovieSurface(player: transport.player) }
                   .overlay {
-                    if showTracer, let trace { Tracer(trace: trace, time: time) }
+                    if showTracer, let trace {
+                      TrackingOverlay(trace: trace, club: club, time: time)
+                    }
                   }
                 if trace == nil {
                   Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
@@ -261,13 +355,22 @@ struct ShotReplay: View {
             !Task.isCancelled
           {
             trace = recovered
+            launch = analysis.launch
             projection = analysis.regulationProjection
             if transport.request == initialPlayback {
               transport.seek(max(0, recovered.impact - 0.30), play: true)
             }
           }
         }
+        .task(id: launch?.impactSeconds) {
+          guard clubEligible, trace != nil, let launch, club == nil else { return }
+          let result = await ClubReplay.load(shot, launch: launch)
+          if !Task.isCancelled { club = result }
+        }
         .onDisappear { transport.pause() }
+        .fullScreenCover(isPresented: $showClub) {
+          if let club, let launch { ClubZoom(shot: shot, club: club, launch: launch) }
+        }
         .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
         .sheet(isPresented: $showFlight) {
           if let projection {
@@ -315,7 +418,7 @@ struct ShotReplay: View {
           "impactReplay")
       }
       Menu {
-        ForEach([Float(0.125), 0.25, 0.5, 1], id: \.self) { rate in
+        ForEach([Float(0.03125), 0.0625, 0.125, 0.25, 0.5, 1], id: \.self) { rate in
           Button(speedLabel(rate)) {
             transport.speed = rate
             if transport.player.rate > 0 { transport.player.rate = rate }

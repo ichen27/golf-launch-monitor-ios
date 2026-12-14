@@ -11,7 +11,20 @@ enum ClubTrack {
     let strength: Double
   }
 
-  static func decode(_ url: URL, ball: Pixel, impact: Double) async throws -> ([Pixel], [Double]) {
+  struct Edge {
+    let center: Pixel
+    let slope: Double
+    // Positive rises to the right in the camera view. This is not face-to-target.
+    var tilt: Double { -atan(slope) * 180 / .pi }
+  }
+
+  struct Sample {
+    let point: Pixel
+    let time: Double
+    var edge: Edge?
+  }
+
+  static func decode(_ url: URL, ball: Pixel, impact: Double) async throws -> [Sample] {
     let asset = AVURLAsset(url: url)
     guard impact.isFinite, impact > 0.01, ball.x.isFinite, ball.y.isFinite,
       (0...960).contains(ball.x), (0...540).contains(ball.y),
@@ -38,6 +51,8 @@ enum ClubTrack {
     var image = [UInt8](repeating: 0, count: 960 * 540 * 4)
     var frames = [[Int]]()
     var times = [Double]()
+    var background = [UInt8]()
+    var closeups = [[UInt8]]()
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
       let t = CMSampleBufferGetPresentationTimeStamp(sample).seconds
@@ -45,6 +60,15 @@ enum ClubTrack {
         continue
       }
       try Detector.resize(buffer, into: &image)
+      // Keep the bright rim at full analysis resolution for the last few frames.
+      if background.isEmpty || t >= end - 0.015 {
+        var luma = [UInt8](repeating: 0, count: 960 * 540)
+        for i in luma.indices {
+          let k = i * 4
+          luma[i] = UInt8((Int(image[k]) + 2 * Int(image[k + 1]) + Int(image[k + 2])) / 4)
+        }
+        if background.isEmpty { background = luma } else { closeups.append(luma) }
+      }
       var frame = [Int](repeating: 0, count: width * height)
       for j in 0..<height {
         for i in 0..<width {
@@ -67,14 +91,72 @@ enum ClubTrack {
         (0.0035...0.0049).contains($1 - $0)
       })
     else { throw Issue("Too few consecutive frames before impact.") }
-    let peaks = candidates(frames, x0: x0, y0: y0)
+    let peaks = candidates(frames, x0: x0, y0: y0, ball: ball)
     guard let path = bestPath(peaks, ball: ball) else {
       throw Issue("No clear clubhead path. Try brighter lighting or a clearer view of the club.")
     }
-    return (path, Array(times.suffix(path.count)))
+    var samples = zip(path, times.suffix(path.count)).map {
+      Sample(point: $0.0, time: impact + $0.1)
+    }
+    let count = min(closeups.count, samples.count)
+    for (i, luma) in zip(samples.indices.suffix(count), closeups.suffix(count)) {
+      samples[i].edge = edge(near: samples[i].point, luma: luma, background: background)
+    }
+    return consistentEdges(samples)
   }
 
-  static func candidates(_ frames: [[Int]], x0: Int, y0: Int) -> [[Candidate]] {
+  // Ignore isolated glints and edges that disagree with the motion of the head.
+  static func consistentEdges(_ samples: [Sample]) -> [Sample] {
+    var result = samples
+    for (i, sample) in samples.enumerated() {
+      guard let edge = sample.edge else { continue }
+      let match = [i - 1, i + 1].contains { j in
+        guard samples.indices.contains(j), let other = samples[j].edge else { return false }
+        let dx = other.center.x - edge.center.x
+        let dy = other.center.y - edge.center.y
+        return abs(edge.tilt - other.tilt) < 12 && hypot(dx, dy) > 3
+          && hypot(
+            dx - samples[j].point.x + sample.point.x,
+            dy - samples[j].point.y + sample.point.y) < 13
+      }
+      if !match { result[i].edge = nil }
+    }
+    return result
+  }
+
+  // Search for a moving, bright, near-horizontal ridge on a dark clubhead.
+  // A projected edge is a visual guide only. Never feed it to the delivery model.
+  static func edge(near point: Pixel, luma: [UInt8], background: [UInt8]) -> Edge? {
+    guard luma.count == 960 * 540, background.count == luma.count,
+      (18..<942).contains(point.x), (24..<516).contains(point.y)
+    else { return nil }
+    var best: Edge?
+    var bestScore = 42
+    for rise in -8...8 {
+      let slope = Double(rise) / 16
+      let offsets = (-8...8).map { $0 + Int((Double($0) * slope).rounded()) * 960 }
+      for y in (Int(point.y) - 13)...(Int(point.y) + 8) {
+        for x in (Int(point.x) - 7)...(Int(point.x) + 7) {
+          var score = 0
+          var support = 0
+          for offset in offsets {
+            let i = y * 960 + x + offset
+            let ridge = Int(luma[i]) - Int(max(luma[i - 3840], luma[i + 3840], background[i]))
+            if ridge > 25 { support += 1 }
+            score += min(140, max(0, ridge))
+          }
+          score = score / offsets.count
+          if support >= 13, score > bestScore {
+            bestScore = score
+            best = Edge(center: Pixel(Double(x), Double(y)), slope: slope)
+          }
+        }
+      }
+    }
+    return best
+  }
+
+  static func candidates(_ frames: [[Int]], x0: Int, y0: Int, ball: Pixel) -> [[Candidate]] {
     let recent = frames.suffix(steps)
     let n = width * height
     var contrast = Array(repeating: [Double](repeating: 0, count: n), count: steps)
@@ -86,7 +168,7 @@ enum ClubTrack {
       }
     }
     // Box-filter moving regions. Keep alternate peaks for reflections and shaft crossings.
-    return contrast.map { values in
+    return contrast.enumerated().map { t, values in
       var scores = [Double](repeating: 0, count: n)
       for y in 2..<(height - 2) {
         for x in 2..<(width - 2) {
@@ -111,6 +193,16 @@ enum ClubTrack {
         for row in max(0, y - 3)...min(height - 1, y + 3) {
           for col in max(0, x - 3)...min(width - 1, x + 3) { scores[row * width + col] = 0 }
         }
+      }
+      // A moving leg can occupy all twelve global peaks just before contact.
+      // Preserve the strongest remaining local candidate without relaxing the path checks.
+      if t >= steps - 3, !peaks.contains(where: { $0.point.distance(ball) < 50 }) {
+        var local: Candidate?
+        for j in scores.indices where scores[j] >= 10 && scores[j] > (local?.strength ?? 0) {
+          let point = Pixel(Double(x0 + 4 * (j % width)) + 1.5, Double(y0 + 4 * (j / width)) + 1.5)
+          if point.distance(ball) < 50 { local = Candidate(point: point, strength: scores[j]) }
+        }
+        if let local { peaks.append(local) }
       }
       return peaks
     }

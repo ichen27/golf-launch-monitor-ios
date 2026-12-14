@@ -160,6 +160,9 @@ struct ShotEditor: View {
           }
           if !shot.hasMovie { Text("Video unavailable").foregroundStyle(.orange) }
         }.listRowBackground(panel)
+        if shot.supportsClubReplay, let launch = shot.analysis?.launch {
+          ClubReview(shot: shot, launch: launch).id(shot.id)
+        }
         if let game = shot.game { GameMetrics(stroke: game) }
         if let projected = shot.rangeFlight, shot.game == nil {
           Section("Still-air estimate") {
@@ -206,10 +209,6 @@ struct ShotEditor: View {
             }
 
           }.listRowBackground(panel)
-        }
-        if ClubLab.available, !shot.virtual, !shot.capture.demo, shot.hasMovie, shot.capture.fps == 240,
-          let launch = shot.analysis?.launch {
-          ClubReview(shot: shot, launch: launch).id(shot.id)
         }
         if let foam = shot.calibration.foam {
           Section("Foam practice") {
@@ -340,6 +339,8 @@ struct Inspection: View {
   let shot: Shot
   let analysis: Analysis
   @State var index = 0.0
+  @State private var club: ClubReplay?
+  @State private var displayedTime: Double?
   @State var frame: CGImage?
   @State var failed = false
   @Environment(\.dismiss) var dismiss
@@ -359,15 +360,20 @@ struct Inspection: View {
         ZStack {
           if let frame {
             Image(decorative: frame, scale: 1).resizable()
-            Canvas { ctx, _ in
-              for d in analysis.track where d.time <= time + 0.5 / Double(shot.capture.fps) {
-                let current = abs(d.time - time) < 0.5 / Double(shot.capture.fps)
-                let r = current ? max(6, (d.diameter / 2 + 4) * scale) : 2.0
-                let rect = CGRect(
-                  x: (d.pixel.x + 0.5) * scale - r, y: (d.pixel.y + 0.5) * scale - r, width: 2 * r,
-                  height: 2 * r)
-                ctx.stroke(Path(ellipseIn: rect), with: .color(.black), lineWidth: 4)
-                ctx.stroke(Path(ellipseIn: rect), with: .color(accent), lineWidth: 2)
+            if let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps) {
+              TrackingOverlay(trace: trace, club: club, time: displayedTime ?? time)
+            } else {
+              Canvas { ctx, _ in
+                for d in analysis.track where d.time <= time + 0.5 / Double(shot.capture.fps) {
+                  let current = abs(d.time - time) < 0.5 / Double(shot.capture.fps)
+                  let r = current ? max(6, (d.diameter / 2 + 4) * scale) : 2.0
+                  let rect = CGRect(
+                    x: (d.pixel.x + 0.5) * scale - r, y: (d.pixel.y + 0.5) * scale - r,
+                    width: 2 * r,
+                    height: 2 * r)
+                  ctx.stroke(Path(ellipseIn: rect), with: .color(.black), lineWidth: 4)
+                  ctx.stroke(Path(ellipseIn: rect), with: .color(accent), lineWidth: 2)
+                }
               }
             }
           } else if failed {
@@ -399,6 +405,11 @@ struct Inspection: View {
           index = Double(min(start + 4, analysis.times.count - 1))
         }
       }
+      .task {
+        guard shot.supportsClubReplay, let launch = analysis.launch else { return }
+        let result = await ClubReplay.load(shot, launch: launch)
+        if !Task.isCancelled { club = result }
+      }
       .task(id: i) {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: shot.movie))
         generator.requestedTimeToleranceAfter = .zero
@@ -408,6 +419,7 @@ struct Inspection: View {
           let output = try await generator.image(
             at: CMTime(seconds: time, preferredTimescale: 60000))
           if !Task.isCancelled {
+            displayedTime = output.actualTime.seconds
             frame = output.image
             failed = false
           }
