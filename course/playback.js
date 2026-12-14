@@ -14,6 +14,25 @@ export function playback(shot, seconds) {
   return {frame, index: lo, done: t >= time};
 }
 
+// The iPhone camera follows an earlier point on the actual arc. Evaluate from
+// the shot clock every time so dropped frames and replay seeks give the same view.
+export function courseCameraTravel(shot, seconds) {
+  if (!(shot.hang > 0)) return [0, 0, 0];
+  const lag = Math.min(1, shot.hang * .28);
+  const ramp = lag * .6;
+  const time = Math.min(seconds, shot.hang);
+  const moving = Math.max(0, time - lag + ramp / 2);
+  // Integrate a linear speed ramp out of the tee and into a hold at contact.
+  // During bounce and roll the camera pans from that last airborne viewpoint.
+  const braking = Math.max(0, time - (shot.hang - ramp));
+  const elapsed = moving < ramp
+    ? moving * moving / (2 * ramp)
+    : time - lag - braking * braking / (2 * ramp);
+  const start = shot.trace[0];
+  const {frame} = playback(shot, elapsed);
+  return [frame[1] - start[1], frame[2] - start[2], frame[3] - start[3]];
+}
+
 function smoothstep(t, start, end) {
   const u = Math.min(1, Math.max(0, (t - start) / (end - start)));
   return u * u * (3 - 2 * u);

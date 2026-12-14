@@ -1,7 +1,7 @@
 import { player, present, courseProjection } from "./display.js";
 import { legend, plotFlight, plotMarks } from "./shotMap.js";
 import { mountReplay } from "./replay.js";
-import { courseCamera, playback, swingInput } from "./playback.js";
+import { courseCamera, courseCameraTravel, playback, swingInput } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
 import {
@@ -791,7 +791,8 @@ function draw(clock, savedTime) {
     if (!archived && sample.done && playing) finish();
   }
   if (player) {
-    present({mode: 2, hole: number, east: pos[0], south: pos[1], aim, high, evening},
+    const cameraTravel = sample ? courseCameraTravel(result, frame[0]) : undefined;
+    present({mode: 2, hole: number, east: pos[0], south: pos[1], aim, high, evening, cameraTravel},
       $("world"), map, result, sample);
   } else scene.draw({
     pos,
