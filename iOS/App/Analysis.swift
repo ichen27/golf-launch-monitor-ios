@@ -206,9 +206,54 @@ final class Detector {
     return disks
   }
 
+  // On bright mats the absolute white mask can join the ball to the floor.
+  // Reuse the 29 px means from candidates() to isolate neutral highlights
+  // during placement, without changing the flight detector.
+  private func whiteTeeDisks() -> [Pixel] {
+    for i in bright.indices {
+      let j = i * 4
+      let low = min(image[j], image[j + 1], image[j + 2])
+      let high = max(image[j], image[j + 1], image[j + 2])
+      let floor = min(localMean[j], localMean[j + 1], localMean[j + 2])
+      bright[i] = low >= 155 && high - low <= 45 && Int(low) - Int(floor) >= 28 ? 1 : 0
+    }
+    var disks = [Pixel]()
+    components { center, w, h, count in
+      let size = max(w, h)
+      guard (7...28).contains(size), min(w, h) * 4 >= size * 3,
+        (0.56...0.9).contains(Double(count) / Double(w * h)),
+        center.x >= Double(size), center.x < 959 - Double(size),
+        center.y >= Double(size), center.y < 539 - Double(size)
+      else { return }
+
+      // Reject hollow markings and highlights along a stripe. Check the
+      // interior against the surrounding mat around the whole circumference.
+      var contrast = 0
+      for i in 0..<16 {
+        let angle = Double(i) * .pi / 8
+        let dx = cos(angle) * Double(w)
+        let dy = sin(angle) * Double(h)
+        func whiteness(_ radius: Double) -> Int {
+          let x = Int((center.x + dx * radius).rounded())
+          let y = Int((center.y + dy * radius).rounded())
+          let j = (y * 960 + x) * 4
+          return Int(min(image[j], image[j + 1], image[j + 2]))
+        }
+        let inside = whiteness(0.25)
+        if inside >= 155 && inside - whiteness(0.8) >= 38 { contrast += 1 }
+      }
+      if contrast >= 13 { disks.append(center) }
+    }
+    return disks
+  }
+
   func teeCandidates(_ pixel: CVPixelBuffer) throws -> [Pixel] {
     let neural = try detections(pixel, at: 0, readout: 0)
-    return coloredDisks().map(\.pixel) + neural.map(\.pixel)
+    let points = coloredDisks().map(\.pixel) + neural.map(\.pixel)
+    // Preserve the existing center when both detectors see the same ball.
+    return points + whiteTeeDisks().filter { disk in
+      !BallAlignment.verified(points, at: disk)
+    }
   }
 
   // Only extend a flight with disks matching a ball actually seen at rest.

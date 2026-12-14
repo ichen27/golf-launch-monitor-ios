@@ -47,6 +47,44 @@ final class FlightTests: XCTestCase {
     return frame
   }
 
+  func testWhiteBallOnBrightMat() async throws {
+    let detector = try Detector()
+    let center = Pixel(544, 334)
+    let state = Session()
+    state.demo = false
+    state.calibration = try Assets.replay("OrangeFoam/")
+    state.calibration.foam = nil
+    state.markBall(Pixel(548, 355))
+    let white: [UInt8] = [248, 243, 237]
+    let ball = try floorFrame(center: center, rgb: white, radius: 8)
+    let first = try detector.teeCandidates(ball)
+    let second = try detector.teeCandidates(ball)
+    state.updateBall(first)
+    XCTAssertFalse(state.canStartTracking)
+    state.updateBall(second)
+    XCTAssertTrue(state.canStartTracking)
+    XCTAssertLessThan(state.calibration.ball.distance(center), 2)
+
+    // Playing reacquires the ball independently of the setup ring.
+    var tracker = PlacementTracker(zone: state.zone, setup: state.calibration)
+    tracker.scan(first, at: 0)
+    XCTAssertNil(tracker.placement)
+    tracker.scan(second, at: 0.1)
+    for i in 0..<48 { _ = tracker.observe(ball, at: 0.1 + Double(i) / 240) }
+    XCTAssertEqual(tracker.observe(ball, at: 0.3), .armed)
+
+    let empty = try floorFrame(center: nil)
+    state.updateBall(try detector.teeCandidates(empty))
+    XCTAssertFalse(state.canStartTracking)
+    for frame in [
+      empty, try floorFrame(center: center, rgb: white, square: true),
+      try floorFrame(center: center, rgb: white, stretch: 3),
+      try floorFrame(center: center, rgb: [238, 228, 209]),
+    ] {
+      XCTAssertTrue(try detector.teeCandidates(frame).isEmpty)
+    }
+  }
+
   func testOrangeOnBrightFloor() async throws {
     let detector = try Detector()
     let center = Pixel(490, 406)
