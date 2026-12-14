@@ -65,6 +65,20 @@ def csv_value(value):
 
 
 def examples(a):
+    from flight import FoamAir, simulate
+
+    # Project the same delivery in still air without a net. Keep landing
+    # labels separate from the noisy launch features used for training.
+    block = slice(MIN_PAIRS)
+    foam = FoamAir(
+        a["grams"][block],
+        a["diameter"][block],
+        a["texture"][block],
+        decay=a["decay"][block],
+    )
+    tee = a["tee"][block]
+    practice = simulate(a["practice"][block], foam, dt=1 / 240, tee_m=tee)
+    regulation = simulate(a["regulation"][block], dt=1 / 240, tee_m=tee)
     for i in range(MIN_PAIRS):
         row = {
             key: csv_value(a[key][i].item())
@@ -84,7 +98,17 @@ def examples(a):
                 "material",
                 "grams",
                 "diameter",
+                "tee",
                 "rebound",
+                "stiffness",
+                "recovery",
+                "damping",
+                "strain",
+                "absorbed_j",
+                "texture",
+                "decay",
+                "air_forward",
+                "air_right",
             )
         }
         for key in ("observation", "practice", "regulation"):
@@ -92,6 +116,8 @@ def examples(a):
                 ("mph", "launch", "azimuth", "rpm", "tilt"), a[key][i], strict=True
             ):
                 row[key + "_" + name] = round(float(value), 6)
+        row["practice_still_yd"] = round(float(practice[i, 0]), 4)
+        row["regulation_still_yd"] = round(float(regulation[i, 0]), 4)
         yield row
 
 

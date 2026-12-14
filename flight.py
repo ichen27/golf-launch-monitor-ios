@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -45,10 +46,73 @@ def launch(shots):
     return forward * (speed * 0.44704), axis, rpm * (2 * np.pi / 60) * RADIUS
 
 
+@dataclass(frozen=True)
+class FoamAir:
+    """Uncalibrated practice-ball priors. Wind is forward/right m/s.
+
+    Surface spans smooth (0) to textured (1), independently of polymer.
+    Scalar settings broadcast over a batch. Each row can also have its own.
+    """
+
+    grams: float
+    diameter_mm: float
+    surface: float = 0.5
+    wind_forward: float = 0.0
+    wind_right: float = 0.0
+    decay: float = 0.24
+
+    def prepare(self, n):
+        def field(value, lo, hi):
+            a = np.broadcast_to(np.asarray(value, float), (n,))
+            if not np.all((a >= lo) & (a <= hi)):
+                raise ValueError("Invalid practice ball or weather")
+            return a
+
+        radius = field(self.diameter_mm, 40, 45) / 2000
+        mass = field(self.grams, 3, 14) / 1000
+        wind = np.array(
+            [
+                field(self.wind_forward, -20, 20),
+                field(self.wind_right, -20, 20),
+                np.zeros(n),
+            ]
+        )
+        return _FoamForces(
+            radius,
+            0.5 * 1.184 * np.pi * radius**2 / mass,
+            field(self.surface, 0, 1),
+            wind,
+            field(self.decay, 0, 2),
+        )
+
+
+@dataclass(frozen=True)
+class _FoamForces:
+    radius: np.ndarray
+    scale: np.ndarray
+    texture: np.ndarray
+    wind: np.ndarray
+    decay: np.ndarray
+
+
 def acceleration(v, t, axis, surface_speed, params):
+    foam = isinstance(params, _FoamForces)
+    if foam:
+        v = v - params.wind
     u = np.sqrt((v * v).sum(axis=0)).clip(min=1e-7)
-    ratio = (surface_speed * np.exp(-0.04 * t) / u).clip(max=0.6)
-    if callable(params):
+    decay = params.decay if foam else 0.04
+    ratio = (surface_speed * np.exp(-decay * t) / u).clip(max=0.6)
+    scale = FORCE_SCALE
+    if foam:
+        # Smooth transition with Reynolds number. Values are scenario
+        # parameters, not a wind-tunnel fit. See docs/FOAM-PHYSICS.md.
+        re = u * 2 * params.radius / 1.5e-5
+        transition = 140000 - 85000 * params.texture
+        drag = 0.48 - (0.10 + 0.16 * params.texture) / (1 + (transition / re) ** 4)
+        drag += 0.08 * ratio
+        lift = (0.6 + 0.6 * params.texture) * ratio / (1 + 3 * ratio)
+        scale = params.scale
+    elif callable(params):
         drag, lift = params(u, ratio)
     else:
         base, spin_drag, slow_drag, slope, saturation = params
@@ -57,7 +121,7 @@ def acceleration(v, t, axis, surface_speed, params):
     a, b, c = axis
     x, y, z = v
     cross = np.array([b * z - c * y, c * x - a * z, a * y - b * x])
-    acc = FORCE_SCALE * u * (lift * cross - drag * v)
+    acc = scale * u * (lift * cross - drag * v)
     acc[2] -= 9.80665
     return acc
 
@@ -67,22 +131,30 @@ def step(p, v, t, dt, axis, surface, params):
     return p + dt * mid, v + dt * acceleration(mid, t + 0.5 * dt, axis, surface, params)
 
 
-def simulate(shots, params=INITIAL, dt=0.01, trajectory=None):
+def simulate(shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0):
     """Midpoint integration with interpolated first landing. Optional one-shot trace."""
     v, axis, surface = launch(shots)
-    if not callable(params):
+    if isinstance(params, FoamAir):
+        params = params.prepare(v.shape[1])
+        surface = surface * params.radius / RADIUS
+        if dt > 0.01:
+            raise ValueError("Foam requires a step of at most 10 ms")
+    elif not callable(params):
         params = np.asarray(params, float)
         if params.shape != (5,) or not np.all((params >= LOW) & (params <= HIGH)):
             raise ValueError("Invalid aerodynamic coefficients")
     if not 0.0001 <= dt <= 0.1 or (trajectory is not None and v.shape[1] != 1):
         raise ValueError("Check integration step or single-shot trace request")
     p = np.zeros_like(v)
+    p[2] = tee_m
+    if not np.all((p[2] >= 0) & (p[2] <= 0.09)):
+        raise ValueError("Invalid height above level landing surface")
     n = v.shape[1]
     result = np.zeros((n, 5))
-    peak = np.zeros(n)
+    peak = p[2].copy()
     active = np.ones(n, bool)
     if trajectory is not None:
-        trajectory.append([0.0, 0.0, 0.0, 0.0])
+        trajectory.append([0.0, 0.0, 0.0, float(p[2, 0])])
     for i in range(math.ceil(20 / dt)):
         t = i * dt
         q, w = step(p, v, t, dt, axis, surface, params)

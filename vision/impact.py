@@ -105,7 +105,11 @@ class Delivery:
         j = np.clip(t * FPS * 4, 0, len(self.samples) - 1.0001)
         i = int(j)
         pos = self.samples[i] + (j - i) * (self.samples[i + 1] - self.samples[i])
-        spin = rotation(self.axis, max(0, t) * self.omega) @ self.texture
+        elapsed = max(0, t)
+        decay = getattr(self, "decay", 0)
+        if decay:
+            elapsed = -np.expm1(-decay * elapsed) / decay
+        spin = rotation(self.axis, elapsed * self.omega) @ self.texture
         return pos, spin, center - basis @ self.local_center, basis, r @ self.shaft
 
 

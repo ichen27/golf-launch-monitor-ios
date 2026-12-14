@@ -14,6 +14,30 @@ PROFILES = (
 )
 
 
+def compression(closing, head_kg, ball_kg, diameter_m, stiffness, recovery, damping):
+    """Reduced-mass normal contact with a hardening loading curve.
+
+    Integrate F = k*x*(1 + 16*(x/D)^2) to peak crush. The unloading
+    energy fraction falls with strain. These are scenario priors in SI.
+    """
+    if not all(
+        np.all(np.isfinite(x) & (np.asarray(x) > 0))
+        for x in (closing, head_kg, ball_kg, diameter_m, stiffness)
+    ):
+        raise ValueError("Invalid contact")
+    if not np.all(
+        (recovery >= 0) & (recovery <= 1) & (damping >= 0) & np.isfinite(damping)
+    ):
+        raise ValueError("Invalid unloading curve")
+    energy = 0.5 * closing**2 / (1 / head_kg + 1 / ball_kg)
+    load = 2 * energy / (stiffness * diameter_m**2)
+    strain = np.sqrt(2 * load / (1 + np.sqrt(1 + 32 * load)))
+    if np.any(strain >= 1):
+        raise ValueError("Compression outside model range")
+    returned = energy * recovery * np.exp(-damping * strain)
+    return strain, np.sqrt(returned / energy), energy - returned
+
+
 def generate(
     n,
     seed,
@@ -120,14 +144,20 @@ def generate(
     closing = (velocity * normal).sum(1)
     if np.any(closing <= 0):
         raise ValueError("Non-approaching contact")
-    rebound = np.clip(
-        REBOUND[material]
-        + u(-0.19, 0.16)
-        - u(0, 0.003) * (closing - 25)
-        + rebound_shift,
-        0.03,
-        0.89,
+    # Preserve the same random draws for regulation delivery and labels.
+    # Draw physical nuisance parameters separately from observation noise.
+    response = REBOUND[material] + u(-0.19, 0.16) + rebound_shift
+    damping = u(0.5, 2.1)
+    physics = np.random.default_rng([seed, 198])
+    stiffness = np.array([12000, 22000, 28000, 45000])[material] * physics.uniform(
+        0.65, 1.45, n
     )
+    recovery = np.clip(response + 0.075, 0.03, 0.98) ** 2
+    strain, rebound, absorbed = compression(
+        closing, mass, grams / 1000, mm / 1000, stiffness, recovery, damping
+    )
+    outside = np.isin(a["venue"], ["range", "course"])
+    weather = physics.uniform(-4, 4, (2, n)) * outside
     regular_cor = u(0.68, 0.83)
     grip = u(0.55, 1.0)
 
@@ -174,6 +204,15 @@ def generate(
         grams=grams,
         diameter=mm,
         rebound=rebound,
+        stiffness=stiffness,
+        strain=strain,
+        recovery=recovery,
+        damping=damping,
+        absorbed_j=absorbed,
+        texture=physics.uniform(0, 1, n),
+        decay=physics.uniform(0.10, 0.45, n),
+        air_forward=weather[0],
+        air_right=weather[1],
         practice=practice,
         regulation=reg,
         observation=obs,
