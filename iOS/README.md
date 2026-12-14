@@ -12,6 +12,8 @@ After a swing, the left panel shows carry, total distance, lateral offset and ba
 
 ## Unity graphics in SwingScope
 
+> **Deprecated for simulator previews** — older WebGL-only SwingScope builds and installations with an outdated Unity player. The same app icon can open different builds on different simulators. Verify the installed player before capturing gameplay.
+
 Build the **SwingScope** scheme to use the Unity courses in the same app as the camera and session library. The standalone Unity player has its own menus and simulated shots. Installing it separately does not update SwingScope.
 
 From the repository root, use Xcode with the iOS SDK and a licensed Unity 6000.3.12f1 editor with iOS Build Support.
@@ -24,7 +26,7 @@ open iOS/SwingScope.xcodeproj
 
 Select your signing team and run SwingScope on an iPhone. The build embeds the signed Unity framework and matching course data from `Unity/Builds/Player`. Rerun the script after changing the Unity scenes or scripts. For another build location, set the Xcode build setting `GOLF_PLAYER_DIR` to a directory containing both `UnityFramework.framework` and `Data`. Use matching bundles, including both scenes and the SwingScope display bridge. The older standalone 0.6.0 export lacks the bridge.
 
-For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` once, then run the usual simulator scheme. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the player cannot start, the app shows **Unity player unavailable** before opening any game controls. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
+For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the player cannot start, the app shows **Unity player unavailable** before opening any game controls. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
 
 - **Range, Closest to the Pin and Play a Course** keep the recorder, preview controls and saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
 - **Shot Lab** previews the simulated path on the same Unity practice field. It never writes a shot to the current session.
