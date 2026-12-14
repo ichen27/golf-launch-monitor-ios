@@ -49,7 +49,7 @@ namespace SwingScope
                 if (mode == Mode.Pebble)
                     yardage.Update(world, 2 * round.number + (daylight ? 0 : 1),
                                    Horizontal((Hole.Tee + Hole.Pin) * .5f), Horizontal(Hole.Direction),
-                                   Hole.MapSize);
+                                   Hole.MapSize, embeddedCourse: display != null);
                 else
                     yardage.Update(world, practice ? 40 : 41, new Vector3(0, 0, 160), Vector3.forward, 360,
                                    true);
@@ -92,6 +92,8 @@ namespace SwingScope
         // Place the same Tour clumps and shelves along each map's own contours.
         void DressMap(LinksTerrain map, Mesh terrainMesh, Transform parent, Vector3 tee, Vector3 forward)
         {
+            // The kit and its procedural planting sizes are authored in yards.
+            float yard = map.Course ? PebbleCourse.Yard : 1;
             var meshes = map.Course ? holeMeshes : fieldDetails;
             if (map.Course)
             {
@@ -114,7 +116,7 @@ namespace SwingScope
             {
                 var prefab = i % 5 == 0 ? library.lupine : i % 4 == 0 ? library.broom : library.fescue;
                 var item = Instantiate(prefab, p, Quaternion.Euler(0, R(0, 360), 0), parent);
-                item.transform.localScale *= size;
+                item.transform.localScale *= size * yard;
             }
             // Group trees off the shoulders of the tee. Preserve unwooded
             // coastal holes and keep crowns clear of the line to each target.
@@ -129,7 +131,7 @@ namespace SwingScope
                     return;
                 var item =
                     Instantiate(library.cypress, p - Vector3.up * .12f, Quaternion.Euler(0, yaw, 0), parent);
-                item.transform.localScale *= scale;
+                item.transform.localScale *= scale * yard;
             }
             if (!map.Course)
             {
@@ -167,7 +169,7 @@ namespace SwingScope
                         continue;
                     var pine = Instantiate(library.pine, p - Vector3.up * .23f, Quaternion.Euler(0, i * 137, 0),
                                            parent);
-                    pine.transform.localScale *= R(.71f, 1.26f);
+                    pine.transform.localScale *= R(.71f, 1.26f) * yard;
                 }
             // Staggered understory gives depth to the tee without crossing the shot corridor.
             for (int i = 0; i < 18; i++)
@@ -182,7 +184,7 @@ namespace SwingScope
                     var cut = map.Cuts(root.x, root.z);
                     if (root.y < map.water + .58f || cut.y < .38f || cut.x < 1 || (map.Course && cut.w < .65f))
                         continue;
-                    planting.Heath(brush, root, R(.52f, 1.16f));
+                    planting.Heath(brush, root, yard * R(.52f, 1.16f));
                     if (j == 0)
                         Plant(root, i, R(.86f, 1.47f));
                 }
@@ -203,7 +205,7 @@ namespace SwingScope
                     Plant(p, i, R(.55f, 1.07f));
                 float length = edge ? R(.13f, .82f) * patch * Mathf.InverseLerp(1.99f, 2.77f, Mathf.Abs(x))
                                     : R(.021f, .036f);
-                planting.Tuft(p, length,
+                planting.Tuft(p, yard * length,
                               edge ? Color.Lerp(olive, oat, patch * R(.48f, 1.5f))
                                    : Color.Lerp(shortGrass, olive, R(0, .46f)));
             }
@@ -221,8 +223,8 @@ namespace SwingScope
                 if (map.Course && normals[j].y < .84f && cut.x > 1 && cut.y > 1 && cut.z > 1 && p.y > 2 &&
                     p.y < 22 && shelves < 900 && R(0, 1) < .20f)
                 {
-                    float width = R(.6f, 1.8f);
-                    planting.Outcrop(p - Vector3.up * .52f, new Vector3(width, R(.71f, 1.8f), width * 1.11f));
+                    float width = yard * R(.6f, 1.8f);
+                    planting.Outcrop(p - Vector3.up * .52f, new Vector3(width, yard * R(.71f, 1.8f), width * 1.11f));
                     shelves++;
                     continue;
                 }
@@ -239,7 +241,7 @@ namespace SwingScope
                 }
                 if (coast && shelves < 900 && R(0, 1) < (map.Course ? .15f : .13f))
                 {
-                    float size = R(.36f, map.Course || map.pins ? 1.54f : .86f);
+                    float size = yard * R(.36f, map.Course || map.pins ? 1.54f : .86f);
                     p.y = Mathf.Max(map.water - .26f, p.y - .19f);
                     planting.Outcrop(p, new Vector3(size, size * R(.44f, 1.08f), size * 1.27f));
                     shelves++;
@@ -257,7 +259,7 @@ namespace SwingScope
                 if (wild && !collar && noise > .61f && heath < 620 && cut.x > 2.4f &&
                     (map.Course || Mathf.Abs(p.x) > 24) && R(0, 1) < .18f)
                 {
-                    planting.Heath(brush, p, R(.48f, 1.17f));
+                    planting.Heath(brush, p, yard * R(.48f, 1.17f));
                     heath++;
                 }
                 if (noise < .33f || R(0, 1) > (collar ? .68f : .095f))
@@ -267,7 +269,7 @@ namespace SwingScope
                     for (int k = 0; k < 8; k++)
                     {
                         var root = map.At(p.x + R(-.18f, .18f), p.z + R(-.18f, .18f));
-                        planting.Tuft(root, R(.08f, .27f), Color.Lerp(olive, oat, R(.26f, .90f)));
+                        planting.Tuft(root, yard * R(.08f, .27f), Color.Lerp(olive, oat, R(.26f, .90f)));
                     }
                 }
                 if (clumps < 6400)
@@ -275,7 +277,7 @@ namespace SwingScope
                     for (int k = 0; k < 4; k++)
                     {
                         var root = map.At(p.x + R(-.28f, .28f), p.z + R(-.28f, .28f));
-                        planting.Tuft(root, R(.08f, collar ? .22f : .53f) * noise,
+                        planting.Tuft(root, yard * R(.08f, collar ? .22f : .53f) * noise,
                                       Color.Lerp(olive, oat, R(.13f, .93f)));
                     }
                     clumps++;

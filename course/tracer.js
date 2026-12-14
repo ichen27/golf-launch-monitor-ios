@@ -36,7 +36,7 @@ function tube(points, trace) {
   return geometry;
 }
 
-export function createTracer(scene, ball, camera, toWorld) {
+export function createTracer(scene, ball, toWorld) {
   const uniforms = {
     tip: {value: new T.Vector3()}, now: {value: 0}, contact: {value: 0},
   };
@@ -57,7 +57,7 @@ export function createTracer(scene, ball, camera, toWorld) {
         float width = mix(.48, 1., air) * mix(1., .42, smoothstep(.14, 2.2, age));
         width *= mix(.55, 1., smoothstep(.0, .08, age));
         // Retain some perspective at distance while keeping the line readable.
-        float radius = min(.085 + .0036 * distanceToEye, .008 * distanceToEye) * width;
+        float radius = min(.012 + .002 * distanceToEye, .003 * distanceToEye) * width;
         float facing = max(dot(normal, normalize(view)), 0.);
         vec3 rim = mix(vec3(.84, .20, .065), vec3(1., .69, .14), exp(-age * 3.));
         vec3 core = mix(vec3(1., .44, .09), vec3(1., .91, .56), exp(-age * 2.8));
@@ -86,8 +86,5 @@ export function createTracer(scene, ball, camera, toWorld) {
     mesh.geometry.setDrawRange(0, rings * sides * 6);
     uniforms.tip.value.copy(ball.position);
     uniforms.now.value = sample.frame[0];
-    // A lit sphere with a minimum angular size instead of a screen-space dot.
-    const radius = Math.max(.1, camera.position.distanceTo(ball.position) * .0135);
-    ball.scale.setScalar(radius / ball.geometry.parameters.radius);
   };
 }

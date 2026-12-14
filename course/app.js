@@ -363,17 +363,17 @@ function paintMap() {
   }
   dot(target, "white", 14);
   dot(target, "#ff512b", 10);
-  dot(pos, "#153333", 15);
-  dot(pos, "white", 11);
+  dot(pos, "#153333", 10);
+  dot(pos, "white", 7);
   const previous = marks.filter(m => m.hole === number);
-  plotMarks(g, previous, point, 17);
+  plotMarks(g, previous, point, 11);
   legend($("clubKey"), previous, result?.club);
   g.restore();
   if (result) {
     mapPoint = point;
     baseMap.getContext("2d").clearRect(0, 0, 408, 700);
     baseMap.getContext("2d").drawImage(map, 0, 0);
-    if (!playing) plotFlight(g, result, playback(result, result.time), point, 17);
+    if (!playing) plotFlight(g, result, playback(result, result.time), point, 11);
   }
   $("maptext").textContent = result
     ? "HOLE " + number
@@ -806,7 +806,7 @@ function draw(clock, savedTime) {
   if (result && playing) {
     g.clearRect(0, 0, 408, 700);
     g.drawImage(baseMap, 0, 0);
-    plotFlight(g, result, sample, mapPoint, 17);
+    plotFlight(g, result, sample, mapPoint, 11);
     label(yd(dist(pos, frame.slice(1, 3))) + " yd", Math.max(80, w * 0.14), archived ? 30 : h - 55);
   } else if (!result && !player) {
     const [x, y, ok] = scene.project(target, c.height(target) + 2.65);

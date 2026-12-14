@@ -222,7 +222,7 @@ namespace SwingScope
                 if (!flying)
                 {
                     var pin = pinGround.At(target.x, target.z);
-                    var pt = eye.WorldToViewportPoint(pin + Vector3.up * 4.5f);
+                    var pt = eye.WorldToViewportPoint(pin + Vector3.up * (GolfScale.PoleHeight / PebbleCourse.Yard));
                     float xTag = Mathf.Clamp(pt.x * view - 30, 5, view - 65);
                     var tag = new Rect(xTag, Mathf.Max(98, (1 - pt.y) * height - 22), 60, 21);
                     Fill(tag, Ink, 5);

@@ -846,7 +846,14 @@ html {
   font-size:clamp(9px, 1.8dvh, 13px);
 }
 
-#map { border-radius: 10px; }
+/* Match the intrinsic canvas and native overhead camera even in narrow windows. */
+#map {
+  width: auto;
+  max-width: none;
+  max-height: calc(20vw * 700 / 408);
+  aspect-ratio: 408 / 700;
+  border-radius: 10px;
+}
 #maptext { letter-spacing: .7px; margin-top: 4px; }
 #metrics > div + div { border-left: 1px solid var(--edge); padding-left: 16px; }
 #metrics > div:first-child b { color: var(--mint); }

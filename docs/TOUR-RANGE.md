@@ -27,7 +27,7 @@ Open the gallery and filter by **Trees**. Select a tree and click **Show origina
 
 Import the complete package into a Unity 6000.3.12f1 URP 17.3.0 project. Drag a prefab from `Assets/CoastalKit/Generated/Prefabs` into a scene. For a quick check, place a Fairway at the origin, put the Pearl Ball at Y = 0.02333, add a directional light and frame the ball. Use Gamma color space to match the player. The package has no dependency on the golf game. The full project already includes the kit.
 
-* One unit is a yard. For a metre-based scene, put the models under a parent scaled uniformly to 0.9144. The ball is 42.67 mm across at the authored scale. Tour Range enlarges it to help track shots.
+* One unit is a yard. For a metre-based scene, put the models under a parent scaled uniformly to 0.9144. The ball is 42.67 mm across at the authored scale. Tour Range keeps that diameter throughout flight. See the [scale guide](GOLF-SCALE.md).
 * Each ground tile covers one square yard. The four repeating 1024 × 1024 color maps are in `Generated/Textures`. The range combines them with terrain shading and its existing relief maps.
 * Bunkers are visual inserts. Cut a corresponding terrain opening and fit the lip to the grade. The playable range keeps its terrain-shaped bunkers and uses the shared sand texture so the ball still lands on the simulated height. Add colliders and gameplay rules separately in new scenes.
 * Put the sky at the camera's local origin with far clip above 1,500 units. Set the water plane at sea level. The range enables a separate shore foam option that follows its coastline.

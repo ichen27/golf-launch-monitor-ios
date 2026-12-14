@@ -348,7 +348,7 @@ const pieces = [
   {
     "name": "Pearl Ball",
     "category": "Equipment",
-    "description": "362 modeled dimples · 42.67 mm at native scale. The game enlarges it for visibility.",
+    "description": "362 modeled dimples · 42.67 mm across from address through rollout.",
     "use": "Set the centre 0.02333 yards above level turf. Scale the parent by 0.9144 in metre scenes.",
     "kind": "Prefab",
     "source": "CoastalKit/Generated/Prefabs/Pearl Ball.prefab",
@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "787f9e44aa72",
+    "revision": "69825d240be4",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "a212b5a995f1",
+    "revision": "85844b9b6234",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "9cf27da03d67",
+    "revision": "2f20edf3f198",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "714e5377e3cc",
+    "revision": "8d56e6f64eaf",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,7 +470,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "508938e1679c",
+    "revision": "e19cc1ad279f",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "22c8b60cdd40",
+    "revision": "9fba06f6b693",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "d19f85fc4b2e",
+    "revision": "8e02ffef0741",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -534,7 +534,7 @@ const pieces = [
     "category": "Equipment",
     "source": "GolfTurf.cs",
     "description": "Curved mesh with animated folds for pins and range targets.",
-    "use": "Create the mesh with FlagCloth.Create. Apply the finish shader in flag mode and attach the cloth to a pole.",
+    "use": "Create the mesh with FlagCloth.Create. Use GolfScale for the flag and pole dimensions. Apply the finish shader in flag mode.",
     "views": [
       "range/unity/pin-green.png",
       "pebble/unity/green.png"
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "62506b097f88",
+    "revision": "6cce9073eee8",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "3d0199c0c1ca",
+    "revision": "7316ea879324",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -582,7 +582,7 @@ const pieces = [
       "PebblePlay.cs"
     ],
     "kind": "Component",
-    "revision": "598b6e8ae537",
+    "revision": "8123b34c1a86",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
   },
   {
@@ -592,8 +592,8 @@ const pieces = [
     "description": "A cached view of the playable terrain, water and trees, with separate aiming and shot overlays.",
     "use": "Call Update from LateUpdate with a new key when the layout or light changes. Match the display rectangle to the render aspect. Use Plot and Point for markers and aiming. Release the texture on teardown.",
     "views": [
-      "pebble/unity/pebble.png",
-      "range/unity/pin.png"
+      "ios/unity/course-flight.jpg",
+      "ios/unity/closest-tee.jpg"
     ],
     "related": [
       "GolfTurf.cs",
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "7574676fff27",
+    "revision": "9ce5b256c199",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -623,7 +623,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "ef32691b0443",
+    "revision": "b07f70ca467b",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "f398cb2acfc2",
+    "revision": "a39086b9105c",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   }
 ];

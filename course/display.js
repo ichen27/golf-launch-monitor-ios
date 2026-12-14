@@ -8,14 +8,14 @@ export function courseProjection(start, end) {
   const cx = start[0] + dx / 2, cy = start[1] + dy / 2;
   const u = dx / length, v = dy / length;
   const span = Math.max(length * 1.25, 154);
-  // LinksMap uses a 1:2 texture stretched to the existing 408 x 700 overlay.
+  const pixelsPerMetre = 700 / span;
   return {
     point: ([x, y]) => [
-      204 + ((y - cy) * u - (x - cx) * v) * 816 / span,
-      350 - ((x - cx) * u + (y - cy) * v) * 700 / span,
+      204 + ((y - cy) * u - (x - cx) * v) * pixelsPerMetre,
+      350 - ((x - cx) * u + (y - cy) * v) * pixelsPerMetre,
     ],
     back: (x, y) => {
-      const right = (x - 204) * span / 816, ahead = (350 - y) * span / 700;
+      const right = (x - 204) / pixelsPerMetre, ahead = (350 - y) / pixelsPerMetre;
       return [cx + ahead * u - right * v, cy + ahead * v + right * u];
     },
   };

@@ -3,6 +3,28 @@ using UnityEngine;
 
 namespace SwingScope
 {
+    // Metres, mirrored in course/scale.js. Range scenes use yards.
+    internal static class GolfScale
+    {
+        public const float BallDiameter = .04267f, BallRadius = BallDiameter / 2;
+        public const float CupRadius = .054f, MarkerDiameter = .127f;
+        public const float PoleHeight = 2.286f, PoleDiameter = .0127f;
+        public const float FlagWidth = .508f, FlagHeight = .3556f;
+
+        public static void PlaceBall(Transform ball, Vector3 ground, float metresPerUnit)
+        {
+            ball.localScale = Vector3.one * (BallDiameter / metresPerUnit);
+            ball.position = ground + Vector3.up * (BallRadius / metresPerUnit);
+        }
+
+        // Flight samples already include the radius above the physics surface.
+        public static float CourseHeight(float centre, float elevation, float surface)
+        {
+            float gap = centre - elevation - BallRadius;
+            return Mathf.Max(surface + BallRadius, centre + (surface - elevation) * Mathf.Clamp01(1 - gap / 2));
+        }
+    }
+
     // Port of course/physics.js. Local flight coordinates are forward, right and up.
     sealed class GolfFlight
     {
@@ -12,7 +34,7 @@ namespace SwingScope
         public int impact;
         public string lie;
         public bool Penalty => lie == "water" || lie == "out";
-        public static int Putts(float metres) => metres < .054f                     ? 0
+        public static int Putts(float metres) => metres < GolfScale.CupRadius       ? 0
                                                  : metres < 10 * PebbleCourse.Foot  ? 1
                                                  : metres <= 65 * PebbleCourse.Foot ? 2
                                                                                     : 3;
@@ -33,7 +55,7 @@ namespace SwingScope
                     : (pinRadius > 0 && (at - new Vector2(pinEast, pinDistance)).magnitude <= pinRadius
                            ? "green"
                            : "fairway");
-            const float radius = .021335f, dt = .01f;
+            const float radius = GolfScale.BallRadius, dt = .01f;
             float baseY = Height(start) + radius, time = 0;
             var p = new Vector3(0, 0, baseY);
             var v = new Vector3(Mathf.Cos(loft * Mathf.Deg2Rad), 0, Mathf.Sin(loft * Mathf.Deg2Rad));

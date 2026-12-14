@@ -87,7 +87,7 @@ namespace SwingScope
             trace = new GameObject("Shot path").AddComponent<LineRenderer>();
             trace.transform.SetParent(world, false);
             trace.sharedMaterial = Surface("#fffeed");
-            trace.widthMultiplier = .19f;
+            trace.widthMultiplier = .038f;
             trace.positionCount = 0;
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             testPlayer = Environment.GetCommandLineArgs().Contains("-rangeSmoke");
@@ -130,14 +130,17 @@ namespace SwingScope
         }
 
         Mesh flagMesh;
-        void Flag(Vector3 foot, float height, string color)
+        void Flag(Vector3 foot, float metresPerUnit, string color)
         {
+            float height = GolfScale.PoleHeight / metresPerUnit;
+            float diameter = GolfScale.PoleDiameter / metresPerUnit;
+            float clothHeight = GolfScale.FlagHeight / metresPerUnit;
             Shape(PrimitiveType.Cylinder, foot + Vector3.up * height * .5f,
-                  new Vector3(.09f, height * .5f, .09f), "#fffeed");
+                  new Vector3(diameter, height * .5f, diameter), "#fffeed");
             var cloth = new GameObject("Flag");
             cloth.transform.SetParent(group, false);
-            cloth.transform.localPosition = foot + Vector3.up * (height * .69f);
-            cloth.transform.localScale = new Vector3(height * .48f, height * .31f, 1);
+            cloth.transform.localPosition = foot + Vector3.up * (height - clothHeight);
+            cloth.transform.localScale = new Vector3(GolfScale.FlagWidth / metresPerUnit, clothHeight, 1);
             cloth.AddComponent<MeshFilter>().sharedMesh = flagMesh;
             string key = "Flag " + color;
             if (!colors.TryGetValue(key, out var paint))
@@ -157,15 +160,16 @@ namespace SwingScope
             range = Ground("Lanes", practiceGround, model.woods);
             lanes.SetVector("_Pin", new Vector4(model.spots[0].x, model.spots[0].z, 0, 0));
             foreach (var spot in model.spots)
-                Flag(practiceGround.At(spot.x, spot.z), 3.85f, "#ed4226");
+                Flag(practiceGround.At(spot.x, spot.z), PebbleCourse.Yard, "#ed4226");
             challenge = Ground("Field", pinGround, model.trees);
             foreach (var p in model.pins)
-                Flag(pinGround.At(p.x, p.z), 4, p.color);
+                Flag(pinGround.At(p.x, p.z), PebbleCourse.Yard, p.color);
             mat = new GameObject("Hitting mat");
             mat.transform.SetParent(world, false);
             group = mat.transform;
+            float marker = GolfScale.MarkerDiameter / PebbleCourse.Yard;
             foreach (int side in new[] { -1, 1 })
-                Shape(PrimitiveType.Sphere, new Vector3(side * 1.6f, .085f, .12f), Vector3.one * .17f,
+                Shape(PrimitiveType.Sphere, new Vector3(side * 1.6f, marker / 2, .12f), Vector3.one * marker,
                       "#24549c");
             group = null;
         }
@@ -201,8 +205,7 @@ namespace SwingScope
         {
             result = "";
             trace.positionCount = 0;
-            ball.position = Vector3.up * .047f;
-            ball.localScale = Vector3.one * .094f;
+            GolfScale.PlaceBall(ball, Vector3.zero, PebbleCourse.Yard);
             var facing = Quaternion.LookRotation(practice ? Vector3.forward : Direction);
             eye.fieldOfView = 40;
             mat.transform.rotation = facing;
@@ -236,9 +239,9 @@ namespace SwingScope
                     float f = Mathf.Clamp01((Time.time - start) / 2.8f);
                     var sample = Shot.Position(dir, f);
                     float floor = Mathf.Max(practiceGround.water, practiceGround.At(sample.x, sample.z).y);
-                    sample.y = Mathf.Max(floor, sample.y + f * finishHeight);
-                    ball.position = sample + Vector3.up * .047f;
-                    ball.localScale = Vector3.one * Mathf.Lerp(.094f, .55f, Mathf.Sin(Mathf.PI * f));
+                    sample.y = Mathf.Max(floor + GolfScale.BallRadius / PebbleCourse.Yard,
+                                         sample.y + f * finishHeight);
+                    ball.position = sample;
                     trace.positionCount++;
                     trace.SetPosition(trace.positionCount - 1, ball.position);
                     eye.transform.position = startView + dir * (Mathf.Max(0, f - .14f) * Shot.carry * .94f) +

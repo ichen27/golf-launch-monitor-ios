@@ -1,3 +1,4 @@
+import { ballRadius } from "../scale.js";
 // Deterministic regulation-ball version of vision/foam.py and vision/shot_matrix.py.
 // Mass in kg, offsets in mm. The defaults describe delivery, not static club loft.
 import { rad } from "../physics.js";
@@ -74,7 +75,7 @@ export function strike(input) {
   const vn = dot(velocity, normal);
   if (vn <= 0) throw Error("No forward contact. Reduce loft or steepness.");
   const head = mass / (1 + (side / 50)**2 + (height / 38)**2);
-  const ball = .04593, radius = .021335;
+  const ball = .04593, radius = ballRadius;
   const inv = 1 / ball + 1 / head;
   const jn = 1.8 * vn / inv;
   const tangent = velocity.map((v,i) => (v - vn * normal[i]) * .78 / (inv + 2.5 / ball));

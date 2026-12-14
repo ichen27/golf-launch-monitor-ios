@@ -83,7 +83,7 @@ namespace SwingScope
             eye.fieldOfView = 41;
             if (!course)
             {
-                trace.widthMultiplier = .19f;
+                trace.widthMultiplier = .038f;
                 SetMode(next == Mode.Range);
                 return;
             }
@@ -240,15 +240,15 @@ namespace SwingScope
                     float ground = pinGround.At(p.x, p.z).y;
                     float lift = pinGround.At(touch.x, touch.z).y;
                     p.y += i >= shot.impact ? ground : lift * i / shot.impact;
-                    p.y = Mathf.Max(p.y, Mathf.Max(ground, pinGround.water));
+                    p.y = Mathf.Max(p.y, Mathf.Max(ground, pinGround.water) + GolfScale.BallRadius * scale);
                 }
                 else
                 {
                     float elevation = coast.Elevation(new Vector2(p.x, -p.z));
-                    p.y = Mathf.Max(1, p.y + (fairways.At(p.x, p.z).y - elevation) *
-                                                 Mathf.Clamp01(1 - (p.y - elevation) / 2));
+                    float surface = Mathf.Max(fairways.water, fairways.At(p.x, p.z).y);
+                    p.y = GolfScale.CourseHeight(p.y, elevation, surface);
                 }
-                return p + Vector3.up * .047f;
+                return p;
             }
             trace.positionCount = 0;
             int last = 0;
@@ -259,7 +259,6 @@ namespace SwingScope
                 float sample = f * shot.impact + roll * (path.Count - 1 - shot.impact);
                 int i = Mathf.Min((int)sample, path.Count - 1);
                 ball.position = Vector3.Lerp(At(i), At(Math.Min(i + 1, path.Count - 1)), sample - i);
-                ball.localScale = Vector3.one * Mathf.Lerp(.094f, .55f, Mathf.Sin(f * Mathf.PI));
                 trace.positionCount = i + 1;
                 while (last <= i)
                 {
