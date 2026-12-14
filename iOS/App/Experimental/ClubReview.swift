@@ -204,7 +204,9 @@ struct ClubZoom: View {
               Divider()
               Toggle("Edge line", isOn: $showEdge).disabled(sample.edge == nil)
               Text(
-                sample.edge.map { String(format: "Image tilt %+.0f°", $0.tilt) }
+                sample.edge.map {
+                  $0.tilt.rounded() == 0 ? "Image tilt 0°" : String(format: "Image tilt %+.0f°", $0.tilt)
+                }
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)
               Text(
