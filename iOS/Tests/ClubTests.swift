@@ -177,10 +177,7 @@ final class ClubTests: XCTestCase {
     XCTAssertEqual(
       net.modelDescription.inputDescriptionsByName["track"]?.multiArrayConstraint?.shape,
       [1, 12, 9])
-    let fusion = try JSONDecoder().decode(
-      Fusion.self, from: Data(contentsOf: ClubLab.resource("Fusion.json")))
-    XCTAssertNil(fusion.predict([]))
-    XCTAssertNil(fusion.predict(Array(repeating: Double.nan, count: 18)))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: ClubLab.resource("Fusion.json").path))
     let setup = try Assets.replay("Foam/")
     let points = (1...8).map { Pixel(260 + Double($0) * 25, 400 - Double($0) * 5) }
     let features = try ClubLab.features(
@@ -193,9 +190,6 @@ final class ClubTests: XCTestCase {
     XCTAssertEqual(values.count, 6)
     XCTAssertTrue((0..<6).allSatisfy { values[$0].doubleValue.isFinite })
     XCTAssertTrue((3..<6).allSatisfy { values[$0].doubleValue > 0 })
-    let estimate = try XCTUnwrap(
-      fusion.predict([65, 26, 8, 7, 42.6, 0, 1, 0, 0, 0, 0, 0, 62, 7, -3, 5, 4, 2]))
-    XCTAssertTrue((10...210).contains(estimate.mph))
   }
 
   func testShortDemoAbstainsBeforeInference() async throws {
@@ -241,14 +235,13 @@ extension ClubTests {
     let refit = try XCTUnwrap(
       ClubLab.refit(
         track, setup: setup, original: launch, spin: spin,
-        delivery: delivery, model: nil))
+        delivery: delivery))
     XCTAssertTrue(refit.optical)
-    XCTAssertNil(refit.projection)
     let short = Array(track.prefix(12))
     let assumed = try XCTUnwrap(
       ClubLab.refit(
         short, setup: setup, original: launch,
-        spin: nil, delivery: delivery, model: nil))
+        spin: nil, delivery: delivery))
     XCTAssertFalse(assumed.optical)
     var light = setup
     light.foam?.grams = 3
@@ -266,13 +259,13 @@ extension ClubTests {
     XCTAssertNil(
       ClubLab.refit(
         track, setup: setup, original: launch, spin: nil,
-        delivery: [80, 2, -3, 9, 2, 2], model: nil))
+        delivery: [80, 2, -3, 9, 2, 2]))
     let other = Launch(
       mph: 90, elevation: 23, direction: 5, impactSeconds: 0.15, medianPixelError: 0)
     XCTAssertNil(
       ClubLab.refit(
         track, setup: setup, original: other, spin: spin,
-        delivery: delivery, model: nil))
+        delivery: delivery))
     XCTAssertNil(Estimator.fitFoam(track, setup, rpm: .nan, tilt: 15))
     XCTAssertNil(Estimator.fitFoam(track, setup, rpm: 4000, tilt: .infinity))
     setup.foam = nil

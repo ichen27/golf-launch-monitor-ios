@@ -12,15 +12,15 @@ while IFS= read -r -d '' path; do
 done < <(find "$SRCROOT/Fixtures" -type f -print0)
 target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Experimental"
 source_dir="${CLUB_MODEL_DIR:-$SRCROOT/../private/club-lab}"
-for asset in Delivery.bin Fusion.json; do
-  if [[ "${SWINGSCOPE_EXPERIMENTS:-NO}" == YES ]]; then
-    if [[ ! -s "$source_dir/$asset" ]]; then
-      echo "error: Missing $asset. Follow the club study instructions in vision/models/README.md."
-      exit 1
-    fi
-    mkdir -p "$target"
-    cp "$source_dir/$asset" "$target/$asset"
-  else
-    rm -f "$target/$asset"
+# Never carry the deprecated fusion network into an incremental build.
+rm -f "$target/Fusion.json"
+if [[ "${SWINGSCOPE_EXPERIMENTS:-NO}" == YES ]]; then
+  if [[ ! -s "$source_dir/Delivery.bin" ]]; then
+    echo "error: Missing Delivery.bin. Follow the club study instructions in vision/models/README.md."
+    exit 1
   fi
-done
+  mkdir -p "$target"
+  cp "$source_dir/Delivery.bin" "$target/Delivery.bin"
+else
+  rm -f "$target/Delivery.bin"
+fi

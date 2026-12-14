@@ -1,5 +1,7 @@
 # Foam at Home
 
+> **Deprecated conversion models.** This page documents the original translation study. Existing installations can still use the standard and extended estimates for scoring. Replay no longer runs Fusion. See the [model inventory](../vision/models/README.md#deprecated-foam-translation) for deployment status. Foam detection, tracking and flight simulation remain supported.
+
 See [foam impact, aerodynamics and experimental replay](FOAM-PHYSICS.md) for the current physics and comparison. See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 What would a regulation ball have done under the same club delivery? SwingScope tracks the foam ball on camera and uses a separate model to estimate that counterfactual. The projection is experimental. Two balls of the same size and weight can rebound differently enough to imply different swings from the same observed launch.

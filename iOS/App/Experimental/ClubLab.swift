@@ -6,23 +6,21 @@ enum ClubLab {
   struct Reading {
     let speed, path, attack, speedError: Double
     let count: Int
-    let projection: RegulationProjection?
     let refit: FoamRefit?
   }
 
   struct FoamRefit {
     let launch: Launch
     let optical: Bool
-    let projection: RegulationProjection?
   }
 
   // A timing shift larger than one frame invalidates the club window.
   // Keep the original analysis intact if this experiment cannot be run.
   static func refit(
     _ points: [Detection], setup: Calibration, original: Launch,
-    spin: SpinReading?, delivery: [Double], model: Fusion?
+    spin: SpinReading?, delivery: [Double]
   ) -> FoamRefit? {
-    guard let ball = setup.foam, delivery.count == 6, delivery.allSatisfy({ $0.isFinite }),
+    guard setup.foam != nil, delivery.count == 6, delivery.allSatisfy({ $0.isFinite }),
       delivery[0] > 0, delivery[3] > 0, delivery[3] <= 8
     else { return nil }
     let optical = spin?.source == .optical
@@ -38,14 +36,7 @@ enum ClubLab {
     guard let candidate = fit,
       abs(candidate.impactSeconds - original.impactSeconds) <= 1.0 / 240
     else { return nil }
-    // Reject implausible pairings even at the upper end of club speed
-    // uncertainty. Do not force agreement by rescaling the observed speed.
-    let ceiling = 2 * (delivery[0] + 2 * delivery[3])
-    let combined =
-      candidate.mph <= ceiling
-      ? model?.project(ball, launch: candidate, spin: optical ? spin : nil, delivery: delivery)
-      : nil
-    return FoamRefit(launch: candidate, optical: optical, projection: combined)
+    return FoamRefit(launch: candidate, optical: optical)
   }
 
   static func resource(_ name: String) -> URL {
@@ -56,8 +47,6 @@ enum ClubLab {
     FileManager.default.fileExists(atPath: resource("Delivery.bin").path)
   }
   private static let model = try? Assets.loadNetwork(at: resource("Delivery.bin"), units: .cpuOnly)
-  private static let fusion = try? JSONDecoder().decode(
-    Fusion.self, from: Data(contentsOf: resource("Fusion.json")))
 
   static func features(_ points: [Pixel], times: [Double], setup: Calibration) throws -> [Double] {
     let pose = try setup.solve()
@@ -117,58 +106,10 @@ enum ClubLab {
       (-10...7).contains(delivery[2]), delivery[3...].allSatisfy({ $0 > 0 }),
       delivery[3] <= 15
     else { throw Issue("Club estimate too uncertain. Keep the original reading.") }
-    var projection: RegulationProjection?
-    if let ball = setup.foam, let fusion, delivery[3] <= 8 {
-      projection = fusion.project(ball, launch: launch, spin: spin, delivery: delivery)
-    }
     return Reading(
       speed: delivery[0], path: delivery[1], attack: delivery[2], speedError: delivery[3],
-      count: points.count, projection: projection,
+      count: points.count,
       refit: refit(
-        track, setup: setup, original: launch, spin: spin, delivery: delivery, model: fusion))
-  }
-}
-
-struct Fusion: Decodable {
-  let version: Int
-  let materials: [String]
-  let mean, scale, outputScale, lower, upper: [Double]
-  let layers: [SpinModels.Layer]
-
-  func project(_ ball: PracticeBall, launch: Launch, spin: SpinReading?, delivery: [Double])
-    -> RegulationProjection?
-  {
-    guard ball.isValid, materials == PracticeBall.Material.allCases.map(\.rawValue) else {
-      return nil
-    }
-    var input = [launch.mph, launch.elevation, launch.direction, ball.grams, ball.diameterMM]
-    input += materials.map { $0 == ball.material.rawValue ? 1 : 0 }
-    let optical = spin?.source == .optical
-    input += optical ? [1, spin?.rpm ?? 0, spin?.axisDegrees ?? 0] : [0, 0, 0]
-    guard let shot = predict(input + delivery) else { return nil }
-    return FoamModel.flight(shot, optical: optical)
-  }
-
-  func predict(_ input: [Double]) -> RegulationProjection.LaunchState? {
-    guard version == 1, input.count == 18,
-      [mean, scale, lower, upper].allSatisfy({ $0.count == 18 }),
-      outputScale.count == 5, layers.count == 3,
-      input.indices.allSatisfy({ scale[$0] > 0 && input[$0] >= lower[$0] && input[$0] <= upper[$0] }
-      )
-    else { return nil }
-    var z = input.indices.map { (input[$0] - mean[$0]) / scale[$0] }
-    for (i, layer) in layers.enumerated() {
-      z = layer.run(z, activate: i < 2)
-      if z.isEmpty { return nil }
-    }
-    guard z.count == 5 else { return nil }
-    let angle = (input[1] - input[14]) * Double.pi / 180
-    let speed = input[12] * cos(angle) * 1.755 / (1 + 0.04593 / 0.26)
-    let base = [speed, input[1], input[2], 5000, 0]
-    let y = z.indices.map { base[$0] + z[$0] * outputScale[$0] }
-    guard (10...210).contains(y[0]), (0.1...65).contains(y[1]), abs(y[2]) <= 45,
-      (100...16000).contains(y[3]), abs(y[4]) <= 65
-    else { return nil }
-    return .init(mph: y[0], elevation: y[1], direction: y[2], rpm: y[3], axis: y[4])
+        track, setup: setup, original: launch, spin: spin, delivery: delivery))
   }
 }

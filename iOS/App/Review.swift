@@ -173,7 +173,7 @@ struct ShotEditor: View {
           Section("Foam at Home · Simulated regulation ball") {
             ProjectionCard(projection: projected) { flight = true }
             Text(
-              "Estimated from a foam strike. Rebound varies by ball and can change carry by tens of yards."
+              "Deprecated foam conversion. Carry can vary by tens of yards with ball rebound."
             )
             .font(.caption).foregroundStyle(.secondary)
           }.listRowBackground(panel)
@@ -481,12 +481,12 @@ struct BallSettings: View {
         Section(useFoam ? "Foam at Home" : "Automatic spin") {
           Text(
             useFoam
-              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. A separate model estimates regulation flight even when foam spin is unavailable."
+              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. The app still uses a deprecated conversion model for regulation carry and scoring."
               : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
           )
           if useFoam {
             Text(
-              "This model learned from virtual swings. Foam rebound varies, so treat distances as approximate."
+              "Foam launch readings remain available without conversion. Treat projected distances as approximate."
             ).font(.footnote)
           }
         }.listRowBackground(panel)

@@ -1,4 +1,4 @@
-"""Foam-to-regulation fusion using predicted delivery on separate synthetic swings."""
+"""Deprecated. Foam-to-regulation fusion using predicted delivery on separate synthetic swings."""
 
 import argparse
 import json
@@ -9,23 +9,11 @@ import torch
 from torch import nn
 
 from vision.curriculum import PAIRS, VERSION
-from vision.models.active import foam
-from vision.models.experimental.club_study import data, fit, predict
-from vision.models.experimental.delivery import CENTER, SCALE, DeliveryNet
+from vision.models.deprecated import foam
+from vision.models.experimental.club_study import data, fit, load_club, predict
+from vision.models.experimental.delivery import CENTER, SCALE
 
 OUTPUT = np.array([20, 8, 6, 3500, 20])
-
-
-def load_club(folder):
-    study = json.loads((folder / "club.json").read_text())
-    if study.get("curriculum") != VERSION:
-        raise ValueError(
-            "Retrain the delivery model on the current club coverage first"
-        )
-    kind = study["selected"]
-    net = DeliveryNet(kind)
-    net.load_state_dict(torch.load(folder / f"{kind}.pt", weights_only=True))
-    return net.eval()
 
 
 def sample(club, n, seed):

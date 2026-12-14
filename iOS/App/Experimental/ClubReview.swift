@@ -59,22 +59,13 @@ struct ClubReview: View {
               format: "%d pre-impact model frames · Estimated speed error %.1f mph",
               reading.count, reading.speedError)
           ).font(.footnote)
-          if let projection = reading.projection {
-            LabeledContent(
-              "Club + original launch · carry",
-              value: String(format: "%.1f yd", projection.carryYards))
-          }
           if let refit = reading.refit {
             LabeledContent(
               "Refitted foam speed", value: String(format: "%.1f mph", refit.launch.mph))
-            LabeledContent(
-              "Club + refitted launch · carry",
-              value: refit.projection.map { String(format: "%.1f yd", $0.carryYards) }
-                ?? "Unavailable")
             Text(
               refit.optical
-                ? "Uses optical spin and assumes still air. Both carries estimate a regulation ball."
-                : "Assumes 4,000 rpm backspin and still air. Both carries estimate a regulation ball."
+                ? "Uses optical spin and assumes still air."
+                : "Assumes 4,000 rpm backspin and still air."
             )
             .font(.caption).foregroundStyle(.secondary)
           } else if shot.calibration.foam != nil {
@@ -95,7 +86,7 @@ struct ClubReview: View {
           )
           .font(.footnote)
         }
-        Text("Experimental estimates from simulated training. Carry and scoring are unchanged.")
+        Text("Club estimates use simulated training data.")
           .font(.caption).foregroundStyle(.secondary)
       } else {
         ProgressView("Tracking the clubhead…")

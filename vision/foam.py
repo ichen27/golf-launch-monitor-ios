@@ -1,19 +1,21 @@
-"""Compatibility imports for vision.models.active.foam."""
+"""Compatibility imports for vision.models.deprecated.foam."""
 
-from vision.models.active.foam import (
-    MATERIALS,
-    REBOUND,
-    WEIGHT,
+from vision.models.deprecated.foam import (
     audit,
     decode,
-    direction,
     features,
-    impact,
-    launch_values,
     main,
     pairs,
     predict,
     train,
+)
+from vision.paired_contact import (
+    MATERIALS,
+    REBOUND,
+    WEIGHT,
+    direction,
+    impact,
+    launch_values,
     unit,
 )
 

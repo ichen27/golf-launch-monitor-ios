@@ -10,8 +10,8 @@ import numpy as np
 
 from flight import INITIAL, RADIUS, FoamAir, step
 from vision.curriculum import Club
-from vision.foam import impact, launch_values
 from vision.impact import Delivery, direction, unit
+from vision.paired_contact import impact, launch_values
 
 CLUBS = {"Driver": Club("driver", 10.5, 106, 1.135, 0.203)}
 for number, loft in zip((2, 3, 4, 5, 7, 9), (13, 15, 17, 19, 22, 25)):

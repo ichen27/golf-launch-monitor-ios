@@ -226,7 +226,7 @@ def rendered(field=None, trajectory=None, motion=None):
 def compare_transfer(paths):
     """Use one unseen delivery panel, one flight model and no optical spin."""
     from flight import INITIAL, simulate
-    from vision.models.active.foam import estimate
+    from vision.models.deprecated.foam import estimate
 
     n, seed, extended = PAIRS["transfer-test"]
     a = generate(n, seed, extended=extended)

@@ -7,7 +7,8 @@ struct ProjectionCard: View {
     Button(action: show) {
       HStack(spacing: 16) {
         VStack(alignment: .leading, spacing: 3) {
-          Text("ESTIMATED CARRY").font(.caption2.bold()).foregroundStyle(quiet)
+          Text(projection.usesLegacyTranslation ? "LEGACY CARRY" : "ESTIMATED CARRY")
+            .font(.caption2.bold()).foregroundStyle(quiet)
           Text(String(format: "%.0f yd", projection.carryYards)).font(
             .system(size: 30, weight: .bold)
           ).monospacedDigit().foregroundStyle(accent)
@@ -150,7 +151,7 @@ struct FlightView: View {
               : "This simulation estimates spin from your foam launch and ball profile."
           ).font(.footnote).foregroundStyle(quiet)
           Text(
-            "Experimental · trained on simulated swings. Foam rebound can change carry by tens of yards."
+            "Deprecated foam conversion. Trained on simulated swings only."
           ).font(.footnote).foregroundStyle(.orange)
         } else {
           Text(

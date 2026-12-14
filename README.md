@@ -62,7 +62,7 @@ The app starts on hole 1 and accepts recorded shots with complete launch data. T
 
 Download the self-contained impact report and open it locally to step through actual rendered frames. The app checks for visible rotation and labels spin as optical, estimated or unavailable. Clubhead speed remains a Python experiment.
 
-[Foam physics](docs/FOAM-PHYSICS.md) covers matched impact scenarios, full practice-ball trajectories and the experimental replay fit. [Foam at Home](docs/FOAM.md) simulates a regulation shot from a tracked foam strike. The app keeps the original foam reading and a separate projected flight. The transfer model has only seen simulated pairs. Real carry error is unknown.
+[Foam physics](docs/FOAM-PHYSICS.md) covers matched impact scenarios, full practice-ball trajectories and the experimental replay fit. [Foam at Home](docs/FOAM.md) simulates a regulation shot from a tracked foam strike. The app keeps the original foam reading and a separate projected flight. The [deprecated transfer models](vision/models/README.md#deprecated-foam-translation) still provide legacy scoring when installed. Real carry error is unknown.
 
 ![Simulated regulation flight from a synthetic foam strike](examples/ios/foam-flight.png)
 

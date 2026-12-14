@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 
 from vision import foam
-from vision.models.active import foam as active
+from vision.models.deprecated import foam as deprecated
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ModelBoundary(unittest.TestCase):
     def test_legacy_foam_pairs_unchanged(self):
-        self.assertIs(foam.pairs, active.pairs)
+        self.assertIs(foam.pairs, deprecated.pairs)
         original = foam.pairs(64, 71234, extended=True)
         labeled = foam.pairs(64, 71234, extended=True, return_delivery=True)
         self.assertEqual(len(original), 5)
@@ -46,10 +46,12 @@ class ModelBoundary(unittest.TestCase):
                 )
 
             target = root / "App/Experimental"
+            target.mkdir(parents=True)
+            (target / "Fusion.json").write_text("stale")
             self.assertEqual(run("YES").returncode, 0)
-            self.assertEqual(
-                {p.name for p in target.iterdir()}, {"Delivery.bin", "Fusion.json"}
-            )
+            (root / "Fusion.json").unlink()
+            self.assertEqual(run("YES").returncode, 0)
+            self.assertEqual({p.name for p in target.iterdir()}, {"Delivery.bin"})
             self.assertEqual(run("NO").returncode, 0)
             self.assertEqual(list(target.iterdir()), [])
             (fixtures / "experiment.pt").touch()
