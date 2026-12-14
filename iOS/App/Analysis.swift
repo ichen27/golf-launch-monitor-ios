@@ -8,9 +8,12 @@ enum Assets {
   }
   static var hasDetector: Bool { FileManager.default.fileExists(atPath: file("BallNet.bin").path) }
   static func loadNetwork(_ name: String, units: MLComputeUnits) throws -> MLModel {
+    try loadNetwork(at: file(name), units: units)
+  }
+  static func loadNetwork(at url: URL, units: MLComputeUnits) throws -> MLModel {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(
       UUID().uuidString + ".mlmodel")
-    try FileManager.default.copyItem(at: file(name), to: temp)
+    try FileManager.default.copyItem(at: url, to: temp)
     defer { try? FileManager.default.removeItem(at: temp) }
     let compiled = try MLModel.compileModel(at: temp)
     defer { try? FileManager.default.removeItem(at: compiled) }

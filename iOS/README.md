@@ -2,6 +2,8 @@
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
+[Active models and optional club review](../vision/models/README.md) · The standard build uses the original capture pipeline. Set `SWINGSCOPE_EXPERIMENTS=YES` with locally trained exports to enable **Analyze club** in recorded shot details.
+
 [Browse the simulator screenshots](../examples/ios/README.md)
 
 ## Read your range session
