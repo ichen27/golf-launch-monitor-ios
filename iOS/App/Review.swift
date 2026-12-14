@@ -108,7 +108,7 @@ struct ShotEditor: View {
             } label: {
               Label(shot.virtual ? "Watch flight" : "Replay swing", systemImage: "play.fill")
             }.disabled(!shot.hasMovie).accessibilityIdentifier("watchVideo")
-            if shot.game != nil {
+            if shot.game != nil && GolfRuntime.available() {
               Button {
                 courseReplay = true
               } label: {

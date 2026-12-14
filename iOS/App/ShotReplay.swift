@@ -214,7 +214,7 @@ struct ShotReplay: View {
             VStack {
               Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
               Spacer()
-              if shot.game != nil {
+              if shot.game != nil && GolfRuntime.available() {
                 Button {
                   transport.pause()
                   showCourse = true

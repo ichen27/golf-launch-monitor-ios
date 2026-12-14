@@ -6,10 +6,12 @@ framework="$app/Frameworks/UnityFramework.framework"
 case "$PLATFORM_NAME" in
   iphonesimulator)
     source_dir="${GOLF_SIMULATOR_DIR:-$SRCROOT/../Unity/Builds/SimulatorPlayer}"
-    target=sim ;;
+    target=sim
+    platform=IOSSIMULATOR ;;
   iphoneos)
     source_dir="${GOLF_PLAYER_DIR:-$SRCROOT/../Unity/Builds/Player}"
-    target=ios ;;
+    target=ios
+    platform=IOS ;;
   macosx)
     # Catalyst supports the recorder and archive only.
     exit 0 ;;
@@ -17,8 +19,14 @@ case "$PLATFORM_NAME" in
 esac
 
 if [[ ! -x "$source_dir/UnityFramework.framework/UnityFramework" ||
-      ! -s "$source_dir/Data/globalgamemanagers" ]]; then
+      ! -s "$source_dir/Data/globalgamemanagers" ||
+      ! -s "$source_dir/Data/level0" || ! -s "$source_dir/Data/level1" ]]; then
   echo "error: SwingScope requires Unity for $PLATFORM_NAME. Run bash iOS/Tools/build-golf.sh $target from the repository root." >&2
+  exit 1
+fi
+if ! xcrun vtool -show-build "$source_dir/UnityFramework.framework/UnityFramework" |
+    grep -Eq "^[[:space:]]*platform[[:space:]]+$platform$"; then
+  echo "error: UnityFramework does not match $PLATFORM_NAME. Run bash iOS/Tools/build-golf.sh $target." >&2
   exit 1
 fi
 mkdir -p "$framework" "$app/Data"
