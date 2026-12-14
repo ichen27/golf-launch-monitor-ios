@@ -1,9 +1,41 @@
 import CoreML
+import SwiftUI
 import XCTest
 
 @testable import SwingScope
 
 final class ClubTests: XCTestCase {
+  @MainActor
+  func testReplayHidesFutureTrailsOnPlayAndRewind() throws {
+    let times = [0.11, 0.12, 0.13, 0.14, 0.15]
+    let track = times.enumerated().map { i, t in
+      Detection(pixel: Pixel(480, 300 - Double(i) * 40), diameter: 10, time: t, probability: 1)
+    }
+    let launch = Launch(
+      mph: 45, elevation: 30, direction: 2, impactSeconds: 0.1, medianPixelError: 0.7)
+    let analysis = Analysis(times: times, track: track, launch: launch, status: "Test")
+    let trace = try XCTUnwrap(CameraTrace(analysis, setup: .initial, fps: 100))
+    let samples = [
+      ClubTrack.Sample(point: Pixel(300, 360), time: 0.08),
+      ClubTrack.Sample(point: Pixel(320, 360), time: 0.084),
+    ]
+    let club = ClubReplay(samples: samples, reading: nil, failure: nil)
+
+    func render(_ time: Double, ball: CameraTrace?, club: ClubReplay?) throws -> Data {
+      let overlay = TrackingOverlay(trace: ball, club: club, time: time)
+        .frame(width: 480, height: 270).background(Color.black)
+      return try XCTUnwrap(ImageRenderer(content: overlay).uiImage?.pngData())
+    }
+
+    let blank = try render(0, ball: nil, club: nil)
+    XCTAssertEqual(try render(0, ball: trace, club: club), blank)
+    let beforeImpact = try render(0.095, ball: trace, club: club)
+    XCTAssertNotEqual(beforeImpact, blank)
+    XCTAssertEqual(beforeImpact, try render(0.095, ball: nil, club: club))
+    XCTAssertNotEqual(try render(0.12, ball: trace, club: club), beforeImpact)
+    XCTAssertEqual(try render(0.07, ball: trace, club: club), blank)
+  }
+
   func testGapFillRequiresTwoRealEndpointsAndShortSpan() throws {
     let edge = ClubTrack.Edge(center: Pixel(10, 20), slope: 0.2)
     let a = ClubTrack.Sample(point: Pixel(10, 20), time: 1, edge: edge)
