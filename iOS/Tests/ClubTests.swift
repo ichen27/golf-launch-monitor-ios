@@ -4,6 +4,62 @@ import XCTest
 @testable import SwingScope
 
 final class ClubTests: XCTestCase {
+  func testGapFillRequiresTwoRealEndpointsAndShortSpan() throws {
+    let edge = ClubTrack.Edge(center: Pixel(10, 20), slope: 0.2)
+    let a = ClubTrack.Sample(point: Pixel(10, 20), time: 1, edge: edge)
+    let b = ClubTrack.Sample(point: Pixel(40, 80), time: 1.012, edge: edge)
+    let gap = ClubTrack.bridge(a, b, times: [1.004, 1.008])
+    XCTAssertEqual(gap.count, 2)
+    XCTAssertEqual(gap[0].point.x, 20, accuracy: 0.001)
+    XCTAssertEqual(gap[1].point.y, 60, accuracy: 0.001)
+    XCTAssertTrue(gap.allSatisfy { $0.interpolated && $0.edge == nil })
+    XCTAssertTrue(ClubTrack.bridge(a, b, times: [1.02]).isEmpty)
+    XCTAssertTrue(ClubTrack.bridge(a, b, times: [1.003, 1.006, 1.009]).isEmpty)
+    let late = ClubTrack.Sample(point: b.point, time: 1.05)
+    XCTAssertTrue(ClubTrack.bridge(a, late, times: [1.004]).isEmpty)
+    let away = ClubTrack.Sample(point: b.point, time: 1.01, takeaway: true)
+    XCTAssertTrue(ClubTrack.bridge(a, away, times: [1.004]).isEmpty)
+  }
+
+  func testFollowThroughRequiresCorroborationAndStopsAtOcclusion() {
+    let samples = (0..<15).map { i in
+      let point = Pixel(500 + Double(i) * 4, 390 - Double(i) * 10)
+      let visible = i < 5 || i > 12
+      let edge = visible ? ClubTrack.Edge(center: point, slope: -0.25) : nil
+      return ClubTrack.Sample(point: point, time: Double(i) / 240, edge: edge)
+    }
+    let result = ClubTrack.supported(samples, through: samples[1].time)
+    XCTAssertEqual(result.count, 5)
+    XCTAssertEqual(result.last?.time, samples[4].time)
+  }
+
+  func testDarkHeadAgainstBrightFloorAndBallExclusion() throws {
+    let background = [UInt8](repeating: 180, count: 960 * 540)
+    var frame = background
+    let point = Pixel(500, 340)
+    for y in 338...342 {
+      for x in 490...510 { frame[y * 960 + x] = 30 }
+    }
+    let head = ClubTrack.movingHead(
+      near: point, search: 6, luma: frame,
+      background: background, avoid: nil)
+    XCTAssertNotNil(head)
+    let edge = try XCTUnwrap(ClubTrack.movingEdge(near: point, luma: frame, background: background))
+    XCTAssertEqual(edge.tilt, 0, accuracy: 7.2)
+    XCTAssertNil(
+      ClubTrack.movingHead(
+        near: point, search: 6, luma: background,
+        background: background, avoid: nil))
+    frame = background
+    for y in 335...345 {
+      for x in 495...505 { frame[y * 960 + x] = 20 }
+    }
+    XCTAssertNil(
+      ClubTrack.movingHead(
+        near: point, search: 6, luma: frame,
+        background: background, avoid: point))
+  }
+
   func testVisibleEdgeNeedsMotionAndConsecutiveFrames() throws {
     let background = [UInt8](repeating: 20, count: 960 * 540)
     var frame = background
