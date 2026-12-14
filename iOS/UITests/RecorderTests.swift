@@ -214,6 +214,9 @@ final class RecorderTests: XCTestCase {
     tee.lifetime = .keepAlways
     add(tee)
     hit.tap()
+    // Keep an in-flight frame alongside the tee and landing for camera review.
+    sleep(2)
+    capture("Pebble flight")
     XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 20))
     let landing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     landing.name = "Pebble landing"

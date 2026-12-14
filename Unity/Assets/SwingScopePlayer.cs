@@ -131,10 +131,14 @@ namespace SwingScope
             ball.localScale = Vector3.one * Mathf.Lerp(.104f, .48f, Mathf.Sin(t * Mathf.PI));
             var forward = course ? Horizontal(heading) :
                 new Vector3(Mathf.Sin(f.aim), 0, Mathf.Cos(f.aim));
-            var chase = current - forward * Mathf.Lerp(11, 5, t) + Vector3.up * (3 + 4 * t);
+            // Ease the extra course distance in from the original tee view.
+            // Scale the look-ahead too, keeping the ball clear of the controls.
+            float follow = Mathf.SmoothStep(0, 1, t * 2.5f);
+            float scale = course ? Mathf.Lerp(1, 1.45f, follow) : 1;
+            var chase = current + (Vector3.up * (3 + 4 * t) - forward * Mathf.Lerp(11, 5, t)) * scale;
             chase.y = Mathf.Max(chase.y, ground.At(chase.x, chase.z).y + 2);
-            eye.transform.position = Vector3.Lerp(eye.transform.position, chase, Mathf.SmoothStep(0, 1, t * 2.5f));
-            eye.transform.LookAt(current + forward * Mathf.Lerp(6, 1.8f, t));
+            eye.transform.position = Vector3.Lerp(eye.transform.position, chase, follow);
+            eye.transform.LookAt(current + forward * (Mathf.Lerp(6, 1.8f, t) * scale));
         }
 
         static Rect Pixels(Rect box) => new Rect(box.x * Screen.width, box.y * Screen.height,
