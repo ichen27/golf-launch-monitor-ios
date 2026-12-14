@@ -6,6 +6,12 @@ Run bash ci/run.sh before opening or updating a PR. Use topic branches, review t
 
 Do not infer player identity from sessions, selected club or handedness. Report synthetic tests separately from device validation. Include no-reads in coverage and keep source measurements separate from normalized outputs.
 
+## iOS simulator previews
+
+**Deprecated for current previews** — WebGL-only iOS builds, builds with an older Unity player and the historical `private/tour/source` checkout. Use these only for an explicitly requested historical comparison and label the result **Deprecated**.
+
+Use the [SwingScope build guide](iOS/README.md#unity-graphics-in-swingscope) from the intended revision. Rebuild the simulator player if the graphics changed or its origin is uncertain. Install the regular SwingScope scheme on the selected simulator and verify the installed Unity framework UUID and scene data against the export. Check a rendered frame in the requested mode before sharing a preview. Identify the simulator and revision used.
+
 ## Launch model evaluation
 
 Use docs/LAUNCH-BENCHMARK.md for all post-shot launch model comparisons. Reserve v1 development and test seeds from training. Select candidates on development, freeze them before test scoring and keep the held-out answer key separate from inference. Report all four panels, include no-reads, and label any change to the tracker or solver as a system comparison.
