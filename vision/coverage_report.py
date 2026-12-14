@@ -58,10 +58,16 @@ def write_rows(path, rows):
         writer.writerows(rows)
 
 
+def csv_value(value):
+    # Different CPU math libraries can round a sample differently at the
+    # last bit. Only the published examples use this display precision.
+    return round(value, 6) if isinstance(value, float) else value
+
+
 def examples(a):
     for i in range(MIN_PAIRS):
         row = {
-            key: a[key][i].item()
+            key: csv_value(a[key][i].item())
             for key in (
                 "club",
                 "kind",
@@ -93,7 +99,7 @@ def scene_rows(split):
     for seed in range(VIDEO[split], VIDEO[split] + MIN_VIDEO):
         r = scenario(split, seed)
         yield {
-            k: r[k]
+            k: csv_value(r[k])
             for k in (
                 "seed",
                 "club",
