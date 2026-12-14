@@ -22,7 +22,7 @@ open iOS/SwingScope.xcodeproj
 
 Select your signing team and run SwingScope on an iPhone. The build embeds the signed Unity framework and matching course data from `Unity/Builds/Player`. Rerun the script after changing the Unity scenes or scripts. For another build location, set the Xcode build setting `GOLF_PLAYER_DIR` to a directory containing both `UnityFramework.framework` and `Data`. Use matching bundles, including both scenes and the SwingScope display bridge. The older standalone 0.6.0 export lacks the bridge.
 
-For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` once, then run the usual simulator scheme. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Simulator builds without a player, Catalyst and the offline HTML files use WebGL. For a deliberate lightweight iPhone build set `SWINGSCOPE_WEB_ONLY=YES`. A normal device build fails with a setup reminder if the Unity player is missing.
+For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` once, then run the usual simulator scheme. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the player cannot start, the app shows **Unity player unavailable** before opening any game controls. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
 
 - **Range, Closest to the Pin and Play a Course** keep the recorder, preview controls and saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
 - **Shot Lab** previews the simulated path on the same Unity practice field. It never writes a shot to the current session.
@@ -62,9 +62,9 @@ Tap **Replay last** between swings, or open **Sessions**, choose a session and t
 
 ## Try it
 
-Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Choose the SwingScope scheme and an iPhone simulator or My Mac (Mac Catalyst) and run. The checked-in project needs no generator or package downloads. For live recording on an iPhone, follow the [Unity setup](#unity-graphics-in-swingscope) first.
+Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Follow the [Unity setup](#unity-graphics-in-swingscope) for your iPhone or simulator, then run the SwingScope scheme. For clip analysis alone, choose My Mac (Mac Catalyst) and open Recorder.
 
-For the manual analysis workflow choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
+For manual analysis in the simulator choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
 For **Foam at Home**, replay **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam** and tap **Flight** to inspect the simulated regulation shot. Switch between side and top views and scrub to first landing. Scroll down in results for the original foam launch. In live mode tap **Regulation** beside Align shot, select **Foam**, enter the material, mass and diameter and tap **Apply**. The app remembers this live profile. The replay clips use a fixed 9 g EVA ball. [Assumptions, errors and training](../docs/FOAM.md).
 
@@ -119,7 +119,7 @@ BallNet handles setup, manual clips and 120 fps shots. It also retries an automa
 
 The solver uses gravity, field of view and entered heights to intersect rays with a level plane. It fits launch speed in mph, elevation and signed direction in degrees (positive right) from detected ball positions, apparent size and sample times. The experimental learned correction is disabled. Manual reference fields remain independent of automatic readings. A weak track, high aim sensitivity or detected tilt change can suppress a reading. Yaw and translation can go unnoticed. Live lens distortion and sensor readout are assumed zero. Check timing gaps, exposure and device orientation on hardware before using any result.
 
-Run from this directory using an installed simulator name. To regenerate project files after changing project.yml, use XcodeGen.
+First build the simulator player as described above. Run from this directory using an installed simulator name. To regenerate project files after changing project.yml, use XcodeGen.
 
 ```sh
 xcodebuild -project SwingScope.xcodeproj -scheme SwingScope \

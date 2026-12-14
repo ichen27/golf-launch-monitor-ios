@@ -7,7 +7,12 @@ struct GameHost: View {
       if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
-        case .web(let resource): CourseView(state: state, resource: resource).id(round.id)
+        case .web(let resource):
+          #if targetEnvironment(macCatalyst)
+            RecorderView(state: state)
+          #else
+            CourseView(state: state, resource: resource).id(round.id)
+          #endif
         }
       } else {
         PlayHome(state: state)
@@ -30,18 +35,20 @@ struct PlayHome: View {
         Image(systemName: "scope").font(.title.weight(.medium)).foregroundStyle(accent)
         Text("SwingScope").font(.system(size: 25, weight: .bold)).tracking(-1)
         Spacer()
-        if GolfRuntime.available() {
+        #if !targetEnvironment(macCatalyst)
+          if GolfRuntime.available() {
+            Button {
+              tour = true
+            } label: {
+              Label("Tour Range", systemImage: "mountain.2")
+            }.accessibilityIdentifier("tourRange")
+          }
           Button {
-            tour = true
+            lab = true
           } label: {
-            Label("Tour Range", systemImage: "mountain.2")
-          }.accessibilityIdentifier("tourRange")
-        }
-        Button {
-          lab = true
-        } label: {
-          Label("Shot Lab", systemImage: "slider.horizontal.3")
-        }.accessibilityIdentifier("shotLab")
+            Label("Shot Lab", systemImage: "slider.horizontal.3")
+          }.accessibilityIdentifier("shotLab")
+        #endif
         Button {
           history = true
         } label: {
@@ -49,24 +56,30 @@ struct PlayHome: View {
         }.accessibilityIdentifier("sessions")
       }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.76)
       HStack(spacing: 12) {
-        card(mode: .range, title: "Range", note: "Open practice", id: "range") {
-          state.begin(.range)
-        }
-        card(
-          mode: .course, title: "Play a Course",
-          note: GameMap.courses.first?.name ?? "Choose a course", id: "course"
-        ) {
-          if GameMap.courses.count == 1, let first = GameMap.courses.first {
-            state.begin(first)
-          } else {
-            courses = true
+        #if targetEnvironment(macCatalyst)
+          card(mode: .range, title: "Recorder", note: "Analyze example clips", id: "range") {
+            state.begin(.range)
           }
-        }
-        card(
-          mode: .closest, title: GameMap.closest.name, note: "Precision challenge", id: "closest"
-        ) {
-          state.begin(.closest)
-        }
+        #else
+          card(mode: .range, title: "Range", note: "Open practice", id: "range") {
+            state.begin(.range)
+          }
+          card(
+            mode: .course, title: "Play a Course",
+            note: GameMap.courses.first?.name ?? "Choose a course", id: "course"
+          ) {
+            if GameMap.courses.count == 1, let first = GameMap.courses.first {
+              state.begin(first)
+            } else {
+              courses = true
+            }
+          }
+          card(
+            mode: .closest, title: GameMap.closest.name, note: "Precision challenge", id: "closest"
+          ) {
+            state.begin(.closest)
+          }
+        #endif
       }.frame(maxHeight: 380)
       if let last = state.rounds.first {
         Button {

@@ -15,8 +15,7 @@ final class RecorderTests: XCTestCase {
       let app = XCUIApplication()
       app.launch()
       let tour = app.buttons["tourRange"]
-      try XCTSkipUnless(
-        tour.waitForExistence(timeout: 10), "Build the simulator Unity player first")
+      XCTAssertTrue(tour.waitForExistence(timeout: 10), "The simulator must include Unity")
       capture("Unified home")
       tour.tap()
       let done = app.buttons["closeTour"]
@@ -646,6 +645,7 @@ extension RecorderTests {
       capture("Shot countdown")
       play.tap()
       XCTAssertTrue(play.waitForNonExistence(timeout: 3))
+      capture("Automatic flight")
       XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 30))
       app.buttons["roundMenu"].tap()
       app.buttons["Shot delay · 15 s"].tap()

@@ -43,6 +43,7 @@ struct CourseReplay: View {
   @Environment(\.dismiss) private var dismiss
   @State private var ready = false
   @State private var failed = false
+  @State private var playerFailed = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -64,18 +65,23 @@ struct CourseReplay: View {
           .accessibilityIdentifier("closeCourseReplay")
       }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
         .padding(.horizontal, 14).background(ink)
-      if let play, !failed {
-        IsolatedPage(file: play.file, script: play.script, ready: $ready, failed: $failed)
-          .overlay {
-            if !ready {
-              ProgressView("Loading course replay").tint(accent)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(ink)
-            }
+      if playerFailed {
+        PlayerUnavailable()
+      } else if let play, !failed {
+        IsolatedPage(
+          file: play.file, script: play.script, ready: $ready, failed: $failed,
+          playerFailed: $playerFailed
+        )
+        .overlay {
+          if !ready {
+            ProgressView("Loading course replay").tint(accent)
+              .frame(maxWidth: .infinity, maxHeight: .infinity).background(ink)
           }
-          .task {
-            try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled && !ready { failed = true }
-          }
+        }
+        .task {
+          try? await Task.sleep(for: .seconds(20))
+          if !Task.isCancelled && !ready { failed = true }
+        }
       } else {
         ContentUnavailableView {
           Label("Course replay unavailable", systemImage: "flag.slash")
@@ -101,6 +107,7 @@ private struct IsolatedPage: UIViewRepresentable {
   let script: String
   @Binding var ready: Bool
   @Binding var failed: Bool
+  @Binding var playerFailed: Bool
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     let parent: IsolatedPage
@@ -138,9 +145,7 @@ private struct IsolatedPage: UIViewRepresentable {
     page.scrollView.isScrollEnabled = false
     page.scrollView.contentInsetAdjustmentBehavior = .never
     page.navigationDelegate = context.coordinator
-    let surface = GolfSurface(page: page, file: file)
-    page.loadFileURL(file, allowingReadAccessTo: file)
-    return surface
+    return GolfSurface(page: page, file: file) { playerFailed = true }
   }
   func updateUIView(_ page: GolfSurface, context: Context) {}
   static func dismantleUIView(_ surface: GolfSurface, coordinator: Coordinator) {
@@ -154,6 +159,7 @@ struct ShotLab: View {
   @Environment(\.dismiss) private var dismiss
   @State private var ready = false
   @State private var failed = false
+  @State private var playerFailed = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -165,9 +171,12 @@ struct ShotLab: View {
           .accessibilityIdentifier("closeLab")
       }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
         .padding(.horizontal, 14).background(ink)
-      if let file = Bundle.main.url(forResource: "range", withExtension: "html"), !failed {
+      if playerFailed {
+        PlayerUnavailable()
+      } else if let file = Bundle.main.url(forResource: "range", withExtension: "html"), !failed {
         IsolatedPage(
-          file: file, script: "window.swingScopeLab = true;", ready: $ready, failed: $failed
+          file: file, script: "window.swingScopeLab = true;", ready: $ready, failed: $failed,
+          playerFailed: $playerFailed
         )
         .overlay {
           if !ready {

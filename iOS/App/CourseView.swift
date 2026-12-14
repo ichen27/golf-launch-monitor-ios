@@ -85,6 +85,7 @@ private struct CoursePage: UIViewRepresentable {
   let watch: (@escaping GameReply) -> Void
   @Binding var loading: Bool
   @Binding var failed: Bool
+  @Binding var playerFailed: Bool
   @Binding var saving: Bool
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
@@ -180,16 +181,14 @@ private struct CoursePage: UIViewRepresentable {
         failed = true
         state.notice = error.localizedDescription
       }
-      return GolfSurface(page: WKWebView(frame: .zero))
+      return GolfSurface(startPlayer: { _ in nil }) { failed = true }
     }
     let page = WKWebView(frame: .zero, configuration: configuration)
     page.navigationDelegate = context.coordinator
     page.scrollView.contentInsetAdjustmentBehavior = .never
     page.scrollView.bounces = false
     page.isOpaque = false
-    let surface = GolfSurface(page: page, file: file)
-    page.loadFileURL(file, allowingReadAccessTo: file)
-    return surface
+    return GolfSurface(page: page, file: file) { playerFailed = true }
   }
   static func dismantleUIView(_ surface: GolfSurface, coordinator: Coordinator) {
     coordinator.active = false
@@ -212,6 +211,7 @@ struct CourseView: View {
   @State private var editingDelay = false
   @State private var loading = true
   @State private var failed = false
+  @State private var playerFailed = false
   @State private var saving = false
   @State private var menu = false
   @State private var library = false
@@ -260,7 +260,9 @@ struct CourseView: View {
   private var game: some View {
     ZStack(alignment: .topTrailing) {
       ink.ignoresSafeArea()
-      if let room = state.round,
+      if playerFailed {
+        PlayerUnavailable()
+      } else if let room = state.round,
         let file = Bundle.main.url(forResource: resource, withExtension: "html"), !failed
       {
         CoursePage(
@@ -277,7 +279,7 @@ struct CourseView: View {
             }
             pendingWatch = callback
             if !state.demo || !samplePlayed { listen() }
-          }, loading: $loading, failed: $failed, saving: $saving
+          }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving
         ).ignoresSafeArea()
           .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
           .accessibilityHidden(state.showDetection || countdown.remaining > 0)
@@ -287,7 +289,7 @@ struct CourseView: View {
           if failed { Button("Try again") { failed = false } }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      if loading && !failed {
+      if loading && !failed && !playerFailed {
         ProgressView("Preparing \(state.round?.title ?? "game")")
           .tint(accent).foregroundStyle(.white)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -382,6 +384,13 @@ struct CourseView: View {
       guard automatic, pendingWatch != nil, !state.busy else { return }
       if paused { state.disarm() } else if !state.demo { listen() }
     }
+    .onChange(of: playerFailed) { _, lost in
+      if lost {
+        cancelWatch()
+        state.leave()
+        UIApplication.shared.isIdleTimerDisabled = false
+      }
+    }
     .onChange(of: failed) { _, lost in
       if lost { cancelWatch() }
     }
@@ -439,6 +448,7 @@ struct CourseView: View {
     state.leave()
     state.phase = .setup
     failed = false
+    playerFailed = false
     started = false
     hint = ""
   }
