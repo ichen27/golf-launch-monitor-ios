@@ -11,6 +11,7 @@ import numpy as np
 import torch
 
 from vision.color_candidates import candidates
+from vision.curriculum import full_panel
 from vision.dataset import read
 from vision.detect import detect, load
 from vision.track import associate, measure
@@ -54,7 +55,11 @@ def predict(path):
     )
     return dict(
         seed=info["seed"],
-        group=path.parent.name if "color" in info else "original",
+        group=("bag-foam" if foam else "bag-regulation")
+        if "curriculum" in info
+        else path.parent.name
+        if "color" in info
+        else "original",
         color=info.get("color", "white"),
         light=info.get("light", "original"),
         indoor=info["inside"],
@@ -98,6 +103,7 @@ if __name__ == "__main__":
     p.add_argument("root", type=Path)
     p.add_argument("weights", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--coverage", type=Path, required=True)
     p.add_argument("--legacy-mask", action="store_true")
     p.add_argument(
         "--original", type=Path, help="Original placement confirmation folder"
@@ -110,7 +116,7 @@ if __name__ == "__main__":
     )
     p.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
-    files = []
+    files = full_panel(args.coverage, "test")
     for split in args.splits:
         paths = sorted((args.root / split).glob("*.npz"))
         if not paths:

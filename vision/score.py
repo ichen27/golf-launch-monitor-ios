@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from vision.curriculum import with_panel
 from vision.dataset import read
 from vision.detect import detect, load
 from vision.track import corrected, measure
@@ -33,11 +34,11 @@ def summarize(rows):
     }
 
 
-def score(folder, weights, output, correction=None):
+def score(folder, weights, output, correction=None, *, coverage):
     net = load(weights)
     model = dict(np.load(correction, allow_pickle=False)) if correction else None
     rows = []
-    for path in sorted(folder.glob("*.npz")):
+    for path in with_panel(folder, coverage, "test"):
         frames, cam, truth, info = read(path)
         tracks, estimate = measure(cam, detect(net, frames))
         base = estimate
@@ -51,7 +52,7 @@ def score(folder, weights, output, correction=None):
                 if i in ids and np.hypot(ids[i][0] - x, ids[i][1] - y) <= 3:
                     correct += 1
         event = -info["start"] - info["offset"]
-        actual = info["shot"][:3] + [event]
+        actual = info["shot"][:3] + [event] if not info["miss"] else None
         error = (
             None
             if estimate is None or info["miss"]
@@ -88,8 +89,11 @@ def score(folder, weights, output, correction=None):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("test", type=Path)
+    p.add_argument(
+        "--coverage", type=Path, required=True, help="Full-frame field panel root"
+    )
     p.add_argument("weights", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--correction", type=Path)
     a = p.parse_args()
-    score(a.test, a.weights, a.output, a.correction)
+    score(a.test, a.weights, a.output, a.correction, coverage=a.coverage)

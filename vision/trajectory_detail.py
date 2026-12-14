@@ -7,6 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from vision.curriculum import VERSION, check_cache, verify_row
 from vision.dataset import read
 from vision.trajectory_data import paths
 
@@ -22,6 +23,7 @@ def crop(frame, reference, point):
 def examples(path):
     cv2.setNumThreads(1)
     frames, _, truth, info = read(path)
+    verify_row(info, path.parent.name, int(path.stem))
     if info["seed"] != int(path.stem) or info.get("private_plate") or info["empirical"]:
         raise ValueError("Source mismatch")
     rng = np.random.default_rng(info["seed"] + 70)
@@ -47,16 +49,15 @@ def prepare(root, workers):
                 batch = files[i : i + 240]
                 out = cache / f"{batch[0].stem}.npz"
                 if out.exists():
+                    with np.load(out) as cache_data:
+                        check_cache(cache_data)
                     continue
-                x, y = zip(
-                    *(
-                        row
-                        for rows in pool.map(examples, batch, chunksize=6)
-                        for row in rows
-                    )
-                )
+                samples = list(pool.map(examples, batch, chunksize=6))
+                x, y = zip(*(row for rows in samples for row in rows))
                 np.savez(
                     out,
+                    curriculum=VERSION,
+                    counts=list(map(len, samples)),
                     x=np.stack(x),
                     y=np.array(y, np.float32),
                     seeds=[int(f.stem) for f in batch],

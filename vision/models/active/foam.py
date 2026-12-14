@@ -6,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from flight import INITIAL, RADIUS, simulate
+from flight import INITIAL, simulate
+from vision.curriculum import PAIRS, VERSION, require_count
 
 MATERIALS = ("Soft sponge", "EVA", "Polyurethane", "Compressed foam")
 # Scenario assumptions. Rebound and compliance need physical validation by ball.
@@ -52,66 +53,21 @@ def launch_values(v, w):
 
 
 def pairs(n, seed, rebound_shift=0.0, *, extended=False, return_delivery=False):
-    rng = np.random.default_rng(seed)
-    club = rng.integers(0, 3, n)
+    from vision.curriculum import MIN_PAIRS
+    from vision.paired_impact import generate
+    from vision.paired_impact import pairs as unpack
 
-    def choice(a):
-        return np.array(a)[club]
-
-    def spread(lo, hi):
-        return rng.uniform(choice(lo), choice(hi))
-
-    mph = spread([70, 50, 35], [117, 100, 83])
-    path = rng.uniform(-9, 9, n)
-    attack = spread([-3, -8, -10], [7, 2, 0])
-    face = path + rng.uniform(-6, 6, n)
-    loft = spread([11, 19, 33], [19, 32, 51])
-    if extended:
-        # Include partial deliveries, delofted irons and wider aim errors.
-        mph = spread([35, 20, 18], [117, 100, 83])
-        path = rng.uniform(-19, 19, n)
-        face = path + rng.uniform(-6, 6, n)
-        loft = spread([5, 4, 24], [19, 34, 55])
-        attack = np.minimum(attack, loft - 2)
-    velocity = direction(path, attack) * (0.44704 * mph[:, None])
-    normal = direction(face, loft)
-    head_mass = choice([0.203, 0.26, 0.295])
-    regulation = launch_values(
-        *impact(
-            velocity,
-            normal,
-            head_mass,
-            np.full(n, 0.04593),
-            RADIUS,
-            rng.uniform(0.68, 0.83, n),
-            rng.uniform(0.09, 0.30, n),
-            np.ones(n),
-        )
+    # Small samples are allowed only for standalone physics probes.
+    return unpack(
+        generate(
+            n,
+            seed,
+            extended=extended,
+            rebound_shift=rebound_shift,
+            strict=n >= MIN_PAIRS,
+        ),
+        return_delivery,
     )
-    material = rng.integers(0, len(MATERIALS), n)
-    grams = np.clip(WEIGHT[material] + rng.normal(0, 1.25, n), 3, 14)
-    mm = np.clip(rng.normal(42.6, 0.48, n), 40, 45)
-    cor = np.clip(
-        REBOUND[material] + rng.normal(0, 0.072, n) + rebound_shift, 0.05, 0.84
-    )
-    foam = launch_values(
-        *impact(
-            velocity,
-            normal,
-            head_mass,
-            grams / 1000,
-            mm / 2000,
-            cor,
-            rng.uniform(0.06, 0.32, n),
-            rng.uniform(0.60, 1.0, n),
-        )
-    )
-    # Camera errors are perturbations, not measurements of real hardware.
-    observation = foam + rng.normal(0, [1.5, 0.75, 0.65, 150, 3], (n, 5))
-    result = observation, regulation, grams, mm, material
-    if return_delivery:
-        return *result, np.column_stack([mph, path, attack])
-    return result
 
 
 def features(foam, grams, diameter, material, visible):
@@ -143,12 +99,15 @@ def predict(payload, x):
 
 
 def train(n, coefficients, *, extended=False):
+    require_count(n)
     import torch
     from torch import nn
 
     torch.manual_seed(2026)
     torch.set_num_threads(2)
-    foam, real, g, mm, m = pairs(n, 412, extended=extended)
+    foam, real, g, mm, m = pairs(
+        n, PAIRS["extended-train" if extended else "foam-train"][1], extended=extended
+    )
     visible = np.random.default_rng(54).random(n) < 0.5
     x = features(foam, g, mm, m, visible)
     y = real.copy()
@@ -177,6 +136,7 @@ def train(n, coefficients, *, extended=False):
         for i in (0, 2, 4)
     ]
     return dict(
+        curriculum=VERSION,
         version=2 if extended else 1,
         layers=layers,
         materials=MATERIALS,
@@ -190,29 +150,35 @@ def train(n, coefficients, *, extended=False):
     )
 
 
-def audit(payload, n=4000):
+def estimate(payload, foam, g, mm, m, optical):
+    """Return predictions and the usual acceptance mask, including no-reads."""
+    x = features(foam, g, mm, m, np.full(len(foam), optical))
+    est = predict(payload, x)
+    valid = np.all(
+        (x[:, :3] >= payload["lower"]) & (x[:, :3] <= payload["upper"]), axis=1
+    )
+    valid &= np.all(
+        (est >= [10, 0.1, -45, 100, -65]) & (est <= [210, 65, 45, 16000, 65]),
+        axis=1,
+    )
+    if optical:
+        valid &= (foam[:, 3] >= 600) & (foam[:, 3] <= 10000) & (abs(foam[:, 4]) <= 45)
+    return est, valid
+
+
+def audit(payload, n=PAIRS["foam-eval"][0]):
+    require_count(n)
     report = {}
     for shift in [0, 0.15]:
         foam, y, g, mm, m = pairs(
-            n, 805, rebound_shift=shift, extended=payload["version"] == 2
+            n,
+            PAIRS["extended-eval" if payload["version"] == 2 else "foam-eval"][1],
+            rebound_shift=shift,
+            extended=payload["version"] == 2,
         )
         real = simulate(y, payload["coefficients"], dt=0.025)
         for optical in [False, True]:
-            x = features(foam, g, mm, m, np.full(n, optical))
-            est = predict(payload, x)
-            valid = np.all(
-                (x[:, :3] >= payload["lower"]) & (x[:, :3] <= payload["upper"]), axis=1
-            )
-            valid &= np.all(
-                (est >= [10, 0.1, -45, 100, -65]) & (est <= [210, 65, 45, 16000, 65]),
-                axis=1,
-            )
-            if optical:
-                valid &= (
-                    (foam[:, 3] >= 600)
-                    & (foam[:, 3] <= 10000)
-                    & (abs(foam[:, 4]) <= 45)
-                )
+            est, valid = estimate(payload, foam, g, mm, m, optical)
             flight = simulate(est[valid], payload["coefficients"], dt=0.025)
             errors = abs(
                 np.column_stack(
@@ -246,12 +212,12 @@ def main():
         "--pairs", type=int, help="Override training size for learning curves"
     )
     args = p.parse_args()
-    if args.pairs is not None and args.pairs < 100:
-        p.error("Use at least 100 training pairs")
+    if args.pairs is not None:
+        require_count(args.pairs)
     coef = (
         json.loads(args.flight.read_text())["coefficients"] if args.flight else INITIAL
     )
-    count = args.pairs or (72000 if args.extended else 36000)
+    count = args.pairs or PAIRS["extended-train" if args.extended else "foam-train"][0]
     payload = train(count, coef, extended=args.extended)
     result = dict(
         training_pairs=count,

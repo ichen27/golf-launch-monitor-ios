@@ -96,6 +96,15 @@ def render(
 
 def trial(folder, split, i, grid, params, launches):
     global renderer
+    if split in ("residual", "audit"):
+        from vision.field_render import render_job
+
+        for h, a in grid:
+            render_job(
+                (folder / f"{i:04d}-{h:02d}-{a:02d}.npz", SEEDS[split] + i, True, None),
+                pose=(h, a),
+            )
+        return len(grid)
     if renderer is None:
         cv2.setNumThreads(1)
         renderer = Renderer(detailed=True)
@@ -153,6 +162,10 @@ renderer = None
 
 
 def generate(folder, split, n, workers, source, grid):
+    if split in ("residual", "audit"):
+        from vision.curriculum import require_count
+
+        require_count(n, images=True, misses=True)
     allowed = AUDIT if split == "audit" else GRID
     if not grid or len(set(grid)) != len(grid) or any(p not in allowed for p in grid):
         raise ValueError("Specify distinct poses from the selected split")

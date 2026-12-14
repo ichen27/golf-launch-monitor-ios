@@ -63,6 +63,9 @@ def prepare(folder, workers, practice=None):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folder", type=Path)
+    p.add_argument(
+        "--coverage", type=Path, required=True, help="Full-frame field panel root"
+    )
     p.add_argument("white", type=Path, help="Original placement training clips")
     p.add_argument("original", type=Path, help="Original placement checkpoint")
     p.add_argument("output", type=Path)
@@ -87,7 +90,7 @@ if __name__ == "__main__":
     net = load(args.original).train()
     if bool(args.practice) != net.color:
         p.error("Start from placement weights, then use --practice with color weights")
-    x0, y0 = white_examples(args.white)
+    x0, y0 = white_examples(args.white, args.coverage)
     print("Original crops", len(x0), flush=True)
     x, y = prepare(args.folder, args.workers, args.practice)
     print("New crops", len(x), "positive", int(y[:, 0].sum()), flush=True)

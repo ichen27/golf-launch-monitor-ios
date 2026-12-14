@@ -12,7 +12,8 @@ from vision.color_scenes import COLORS, LIGHT, appearance
 from vision.dataset import encode
 from vision.placement import camera, render
 from vision.scene import Renderer
-from vision.shot_matrix import CLUBS, START, MatrixSwing, plan, sample
+from vision.shot_matrix import CLUBS, START, MatrixSwing, sample
+from vision.shot_matrix import training_plan as plan
 
 _renderer = None
 
@@ -20,6 +21,12 @@ _renderer = None
 def trial(args, *, demo=False):
     global _renderer
     folder, (seed, club, kind, foam) = args
+    from vision.curriculum import VIDEO
+
+    if not demo and seed >= VIDEO["shots-train"]:
+        from vision.field_render import render_job
+
+        return render_job((folder / f"{seed}.npz", seed, True, None))
     if _renderer is None:
         cv2.setNumThreads(1)
         _renderer = Renderer(detailed=True)

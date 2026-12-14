@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from vision.motion_data import camera
+from vision.motion_data import camera, checked_bursts
 
 CENTER = np.array([75.0, 0.0, -3.0])
 SPREAD = np.array([20.0, 6.0, 5.0])
@@ -94,7 +94,7 @@ def training_data(folder):
     inputs_all = []
     centers = []
     records = []
-    for path in sorted(folder.glob("club-*.npz")):
+    for path in checked_bursts(folder, "club", training=True):
         with np.load(path) as d:
             inputs_all.append(inputs(d["images"]))
             centers.append(d["center"])

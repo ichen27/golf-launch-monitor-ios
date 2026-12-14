@@ -1,5 +1,7 @@
 # Foam at Home
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 What would a regulation ball have done under the same club delivery? SwingScope tracks the foam ball on camera and uses a separate model to estimate that counterfactual. The projection is experimental. Two balls of the same size and weight can rebound differently enough to imply different swings from the same observed launch.
 
 [Try a replay](../iOS/README.md) · [Inspect the results](../examples/motion/foam.json) · [View the flight screen](../examples/ios/foam-flight.png)

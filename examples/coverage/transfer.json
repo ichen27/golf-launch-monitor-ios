@@ -1,0 +1,1712 @@
+{
+  "seed": 75101,
+  "synthetic": true,
+  "optical": false,
+  "flight": "INITIAL",
+  "results": [
+    {
+      "model": "FoamModel",
+      "curriculum": "legacy",
+      "all": {
+        "attempts": 43500,
+        "returned": 31372,
+        "within_10yd": 15819,
+        "mae_yd": 12.7
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 841,
+          "within_10yd": 178,
+          "mae_yd": 24.36
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 939,
+          "within_10yd": 303,
+          "mae_yd": 17.18
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1027,
+          "within_10yd": 317,
+          "mae_yd": 17.47
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1119,
+          "within_10yd": 343,
+          "mae_yd": 16.62
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1156,
+          "within_10yd": 396,
+          "mae_yd": 15.95
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1175,
+          "within_10yd": 420,
+          "mae_yd": 16.07
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1167,
+          "within_10yd": 450,
+          "mae_yd": 15.28
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1188,
+          "within_10yd": 474,
+          "mae_yd": 14.47
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1057,
+          "within_10yd": 355,
+          "mae_yd": 16.47
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1172,
+          "within_10yd": 405,
+          "mae_yd": 15.86
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1194,
+          "within_10yd": 435,
+          "mae_yd": 15.24
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1219,
+          "within_10yd": 545,
+          "mae_yd": 13.78
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1186,
+          "within_10yd": 594,
+          "mae_yd": 12.4
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1170,
+          "within_10yd": 667,
+          "mae_yd": 11.36
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1162,
+          "within_10yd": 707,
+          "mae_yd": 10.26
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1158,
+          "within_10yd": 765,
+          "mae_yd": 8.83
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1182,
+          "within_10yd": 448,
+          "mae_yd": 15.02
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1203,
+          "within_10yd": 522,
+          "mae_yd": 13.37
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1174,
+          "within_10yd": 573,
+          "mae_yd": 12.15
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1158,
+          "within_10yd": 637,
+          "mae_yd": 10.94
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1171,
+          "within_10yd": 765,
+          "mae_yd": 8.99
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1143,
+          "within_10yd": 790,
+          "mae_yd": 8.8
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1079,
+          "within_10yd": 777,
+          "mae_yd": 7.86
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1073,
+          "within_10yd": 753,
+          "mae_yd": 8.26
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1018,
+          "within_10yd": 743,
+          "mae_yd": 8.06
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 970,
+          "within_10yd": 721,
+          "mae_yd": 7.89
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 885,
+          "within_10yd": 694,
+          "mae_yd": 7.04
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 785,
+          "within_10yd": 594,
+          "mae_yd": 7.78
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 601,
+          "within_10yd": 448,
+          "mae_yd": 7.94
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2442,
+          "within_10yd": 1229,
+          "mae_yd": 13.33
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2387,
+          "within_10yd": 1468,
+          "mae_yd": 9.26
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2448,
+          "within_10yd": 1380,
+          "mae_yd": 11.04
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2263,
+          "within_10yd": 1241,
+          "mae_yd": 11.06
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2091,
+          "within_10yd": 708,
+          "mae_yd": 18.97
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2780,
+          "within_10yd": 1404,
+          "mae_yd": 13.24
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2755,
+          "within_10yd": 1373,
+          "mae_yd": 13.23
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2756,
+          "within_10yd": 1372,
+          "mae_yd": 13.23
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2748,
+          "within_10yd": 1430,
+          "mae_yd": 12.65
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 1567,
+          "within_10yd": 315,
+          "mae_yd": 22.51
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 1959,
+          "within_10yd": 1031,
+          "mae_yd": 9.97
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 1,
+          "within_10yd": 0,
+          "mae_yd": 18.45
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 1401,
+          "within_10yd": 653,
+          "mae_yd": 10.24
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 1518,
+          "within_10yd": 838,
+          "mae_yd": 11.24
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2256,
+          "within_10yd": 1377,
+          "mae_yd": 9.4
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 59,
+        "within_10yd": 42,
+        "mae_yd": 7.46
+      }
+    },
+    {
+      "model": "FoamExtended",
+      "curriculum": "legacy",
+      "all": {
+        "attempts": 43500,
+        "returned": 39381,
+        "within_10yd": 23699,
+        "mae_yd": 11.18
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 635,
+          "mae_yd": 17.71
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 1384,
+          "within_10yd": 701,
+          "mae_yd": 15.12
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1388,
+          "within_10yd": 680,
+          "mae_yd": 15.14
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1395,
+          "within_10yd": 692,
+          "mae_yd": 14.52
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1390,
+          "within_10yd": 674,
+          "mae_yd": 14.11
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1392,
+          "within_10yd": 693,
+          "mae_yd": 13.93
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1384,
+          "within_10yd": 708,
+          "mae_yd": 13.51
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1383,
+          "within_10yd": 743,
+          "mae_yd": 12.5
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1385,
+          "within_10yd": 685,
+          "mae_yd": 14.4
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1395,
+          "within_10yd": 674,
+          "mae_yd": 14.03
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1381,
+          "within_10yd": 685,
+          "mae_yd": 13.53
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1388,
+          "within_10yd": 738,
+          "mae_yd": 12.52
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 802,
+          "mae_yd": 11.1
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1386,
+          "within_10yd": 859,
+          "mae_yd": 10.22
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1385,
+          "within_10yd": 887,
+          "mae_yd": 9.37
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1389,
+          "within_10yd": 960,
+          "mae_yd": 8.11
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1387,
+          "within_10yd": 683,
+          "mae_yd": 13.84
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 716,
+          "mae_yd": 12.42
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1390,
+          "within_10yd": 789,
+          "mae_yd": 10.98
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1386,
+          "within_10yd": 829,
+          "mae_yd": 9.9
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1389,
+          "within_10yd": 948,
+          "mae_yd": 8.34
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1387,
+          "within_10yd": 984,
+          "mae_yd": 7.91
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1374,
+          "within_10yd": 1042,
+          "mae_yd": 7.09
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1351,
+          "within_10yd": 995,
+          "mae_yd": 7.52
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1346,
+          "within_10yd": 1031,
+          "mae_yd": 7.19
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 1317,
+          "within_10yd": 1039,
+          "mae_yd": 6.9
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 1258,
+          "within_10yd": 1035,
+          "mae_yd": 6.19
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 1183,
+          "within_10yd": 959,
+          "mae_yd": 6.77
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 1015,
+          "within_10yd": 833,
+          "mae_yd": 6.36
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2876,
+          "within_10yd": 1414,
+          "mae_yd": 13.7
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2874,
+          "within_10yd": 2314,
+          "mae_yd": 6.08
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2873,
+          "within_10yd": 1747,
+          "mae_yd": 10.6
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2677,
+          "within_10yd": 1500,
+          "mae_yd": 10.82
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1061,
+          "mae_yd": 20.96
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2882,
+          "within_10yd": 1427,
+          "mae_yd": 13.57
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2879,
+          "within_10yd": 1427,
+          "mae_yd": 13.47
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2873,
+          "within_10yd": 1429,
+          "mae_yd": 13.19
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2871,
+          "within_10yd": 1463,
+          "mae_yd": 12.77
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1388,
+          "mae_yd": 14.86
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 2840,
+          "within_10yd": 2641,
+          "mae_yd": 3.71
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 100,
+          "within_10yd": 58,
+          "mae_yd": 11.18
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 2788,
+          "within_10yd": 2779,
+          "mae_yd": 1.93
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 2354,
+          "within_10yd": 1341,
+          "mae_yd": 10.96
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2694,
+          "within_10yd": 1710,
+          "mae_yd": 9.16
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 71,
+        "within_10yd": 52,
+        "mae_yd": 7.37
+      }
+    },
+    {
+      "model": "FoamModel",
+      "curriculum": "bag-v2",
+      "all": {
+        "attempts": 43500,
+        "returned": 38946,
+        "within_10yd": 23484,
+        "mae_yd": 11.12
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 1325,
+          "within_10yd": 509,
+          "mae_yd": 21.0
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 1335,
+          "within_10yd": 625,
+          "mae_yd": 15.93
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1343,
+          "within_10yd": 618,
+          "mae_yd": 15.79
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1358,
+          "within_10yd": 661,
+          "mae_yd": 14.5
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1350,
+          "within_10yd": 647,
+          "mae_yd": 14.37
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1343,
+          "within_10yd": 651,
+          "mae_yd": 14.15
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1339,
+          "within_10yd": 665,
+          "mae_yd": 13.65
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1342,
+          "within_10yd": 714,
+          "mae_yd": 12.55
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1339,
+          "within_10yd": 624,
+          "mae_yd": 14.83
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1345,
+          "within_10yd": 655,
+          "mae_yd": 13.98
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1339,
+          "within_10yd": 651,
+          "mae_yd": 13.46
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1349,
+          "within_10yd": 711,
+          "mae_yd": 12.31
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1359,
+          "within_10yd": 762,
+          "mae_yd": 11.13
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1349,
+          "within_10yd": 838,
+          "mae_yd": 10.24
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1352,
+          "within_10yd": 861,
+          "mae_yd": 9.43
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1351,
+          "within_10yd": 951,
+          "mae_yd": 8.02
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1348,
+          "within_10yd": 678,
+          "mae_yd": 13.14
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1358,
+          "within_10yd": 730,
+          "mae_yd": 11.88
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1335,
+          "within_10yd": 759,
+          "mae_yd": 10.79
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1353,
+          "within_10yd": 811,
+          "mae_yd": 9.81
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1360,
+          "within_10yd": 945,
+          "mae_yd": 8.24
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1331,
+          "within_10yd": 945,
+          "mae_yd": 8.09
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1347,
+          "within_10yd": 1015,
+          "mae_yd": 7.06
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1337,
+          "within_10yd": 1011,
+          "mae_yd": 7.35
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1343,
+          "within_10yd": 1042,
+          "mae_yd": 6.97
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 1339,
+          "within_10yd": 1056,
+          "mae_yd": 6.5
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 1343,
+          "within_10yd": 1113,
+          "mae_yd": 5.93
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 1322,
+          "within_10yd": 1099,
+          "mae_yd": 6.09
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 1312,
+          "within_10yd": 1137,
+          "mae_yd": 5.11
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2687,
+          "within_10yd": 1345,
+          "mae_yd": 13.42
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2689,
+          "within_10yd": 2101,
+          "mae_yd": 6.71
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2687,
+          "within_10yd": 1622,
+          "mae_yd": 10.61
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2690,
+          "within_10yd": 1593,
+          "mae_yd": 10.46
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2703,
+          "within_10yd": 1060,
+          "mae_yd": 18.39
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2899,
+          "within_10yd": 1454,
+          "mae_yd": 13.14
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2896,
+          "within_10yd": 1464,
+          "mae_yd": 13.03
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2898,
+          "within_10yd": 1475,
+          "mae_yd": 12.98
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1553,
+          "mae_yd": 12.49
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 2711,
+          "within_10yd": 1040,
+          "mae_yd": 18.76
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 2651,
+          "within_10yd": 2429,
+          "mae_yd": 3.85
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 340,
+          "within_10yd": 234,
+          "mae_yd": 8.54
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 2599,
+          "within_10yd": 2587,
+          "mae_yd": 1.79
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 2890,
+          "within_10yd": 1726,
+          "mae_yd": 10.67
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2706,
+          "within_10yd": 1801,
+          "mae_yd": 8.67
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 65,
+        "within_10yd": 45,
+        "mae_yd": 7.62
+      }
+    },
+    {
+      "model": "FoamExtended",
+      "curriculum": "bag-v2",
+      "all": {
+        "attempts": 43500,
+        "returned": 40599,
+        "within_10yd": 24740,
+        "mae_yd": 10.96
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 1409,
+          "within_10yd": 555,
+          "mae_yd": 21.35
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 1404,
+          "within_10yd": 662,
+          "mae_yd": 15.41
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1404,
+          "within_10yd": 646,
+          "mae_yd": 15.33
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1411,
+          "within_10yd": 682,
+          "mae_yd": 14.4
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1403,
+          "within_10yd": 694,
+          "mae_yd": 13.88
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1404,
+          "within_10yd": 711,
+          "mae_yd": 13.63
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1406,
+          "within_10yd": 714,
+          "mae_yd": 13.29
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1404,
+          "within_10yd": 753,
+          "mae_yd": 12.33
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1405,
+          "within_10yd": 659,
+          "mae_yd": 14.49
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1405,
+          "within_10yd": 683,
+          "mae_yd": 13.8
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1405,
+          "within_10yd": 697,
+          "mae_yd": 13.23
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1403,
+          "within_10yd": 747,
+          "mae_yd": 12.14
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1407,
+          "within_10yd": 822,
+          "mae_yd": 10.91
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1405,
+          "within_10yd": 881,
+          "mae_yd": 10.04
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1402,
+          "within_10yd": 901,
+          "mae_yd": 9.44
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1401,
+          "within_10yd": 994,
+          "mae_yd": 8.05
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1402,
+          "within_10yd": 713,
+          "mae_yd": 12.98
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1403,
+          "within_10yd": 757,
+          "mae_yd": 11.84
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 790,
+          "mae_yd": 10.67
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1405,
+          "within_10yd": 857,
+          "mae_yd": 9.65
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1401,
+          "within_10yd": 983,
+          "mae_yd": 8.25
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1399,
+          "within_10yd": 1008,
+          "mae_yd": 8.0
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1402,
+          "within_10yd": 1065,
+          "mae_yd": 6.87
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1396,
+          "within_10yd": 1042,
+          "mae_yd": 7.36
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1397,
+          "within_10yd": 1099,
+          "mae_yd": 6.8
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 1394,
+          "within_10yd": 1118,
+          "mae_yd": 6.49
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 1393,
+          "within_10yd": 1173,
+          "mae_yd": 5.75
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 1374,
+          "within_10yd": 1160,
+          "mae_yd": 5.91
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 1347,
+          "within_10yd": 1174,
+          "mae_yd": 5.07
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1455,
+          "mae_yd": 13.15
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2899,
+          "within_10yd": 2337,
+          "mae_yd": 6.19
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1767,
+          "mae_yd": 10.4
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2898,
+          "within_10yd": 1753,
+          "mae_yd": 10.22
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1173,
+          "mae_yd": 17.96
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1462,
+          "mae_yd": 13.05
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1452,
+          "mae_yd": 13.07
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1473,
+          "mae_yd": 12.97
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1521,
+          "mae_yd": 12.75
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1152,
+          "mae_yd": 19.07
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 2856,
+          "within_10yd": 2645,
+          "mae_yd": 3.66
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 167,
+          "within_10yd": 101,
+          "mae_yd": 10.68
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 2799,
+          "within_10yd": 2786,
+          "mae_yd": 1.81
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 2884,
+          "within_10yd": 1725,
+          "mae_yd": 10.26
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2896,
+          "within_10yd": 1938,
+          "mae_yd": 8.47
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 71,
+        "within_10yd": 50,
+        "mae_yd": 7.49
+      }
+    },
+    {
+      "model": "standard_with_fallback",
+      "curriculum": "legacy",
+      "all": {
+        "attempts": 43500,
+        "returned": 39381,
+        "within_10yd": 21398,
+        "mae_yd": 12.11
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 491,
+          "mae_yd": 20.61
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 1384,
+          "within_10yd": 533,
+          "mae_yd": 17.0
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1388,
+          "within_10yd": 510,
+          "mae_yd": 17.1
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1395,
+          "within_10yd": 485,
+          "mae_yd": 16.67
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1390,
+          "within_10yd": 506,
+          "mae_yd": 15.88
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1392,
+          "within_10yd": 549,
+          "mae_yd": 15.47
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1384,
+          "within_10yd": 582,
+          "mae_yd": 14.77
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1383,
+          "within_10yd": 604,
+          "mae_yd": 13.8
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1385,
+          "within_10yd": 534,
+          "mae_yd": 16.11
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1395,
+          "within_10yd": 527,
+          "mae_yd": 15.58
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1381,
+          "within_10yd": 534,
+          "mae_yd": 14.92
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1388,
+          "within_10yd": 652,
+          "mae_yd": 13.33
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 734,
+          "mae_yd": 11.82
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1386,
+          "within_10yd": 830,
+          "mae_yd": 10.79
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1385,
+          "within_10yd": 872,
+          "mae_yd": 9.78
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1389,
+          "within_10yd": 954,
+          "mae_yd": 8.32
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1387,
+          "within_10yd": 574,
+          "mae_yd": 14.7
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1391,
+          "within_10yd": 637,
+          "mae_yd": 13.09
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1390,
+          "within_10yd": 721,
+          "mae_yd": 11.64
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1386,
+          "within_10yd": 798,
+          "mae_yd": 10.4
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1389,
+          "within_10yd": 940,
+          "mae_yd": 8.5
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1387,
+          "within_10yd": 987,
+          "mae_yd": 8.29
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1374,
+          "within_10yd": 1029,
+          "mae_yd": 7.27
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1351,
+          "within_10yd": 985,
+          "mae_yd": 7.63
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1346,
+          "within_10yd": 1032,
+          "mae_yd": 7.26
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 1317,
+          "within_10yd": 1030,
+          "mae_yd": 7.11
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 1258,
+          "within_10yd": 1023,
+          "mae_yd": 6.33
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 1183,
+          "within_10yd": 936,
+          "mae_yd": 6.91
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 1015,
+          "within_10yd": 809,
+          "mae_yd": 6.68
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2876,
+          "within_10yd": 1456,
+          "mae_yd": 13.61
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2874,
+          "within_10yd": 1887,
+          "mae_yd": 8.56
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2873,
+          "within_10yd": 1659,
+          "mae_yd": 10.9
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2677,
+          "within_10yd": 1519,
+          "mae_yd": 10.72
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 975,
+          "mae_yd": 20.6
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2882,
+          "within_10yd": 1456,
+          "mae_yd": 13.38
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2879,
+          "within_10yd": 1451,
+          "mae_yd": 13.27
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2873,
+          "within_10yd": 1441,
+          "mae_yd": 13.29
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2871,
+          "within_10yd": 1496,
+          "mae_yd": 12.74
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1022,
+          "mae_yd": 18.2
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 2840,
+          "within_10yd": 1889,
+          "mae_yd": 7.62
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 100,
+          "within_10yd": 57,
+          "mae_yd": 11.34
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 2788,
+          "within_10yd": 2039,
+          "mae_yd": 5.84
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 2354,
+          "within_10yd": 1345,
+          "mae_yd": 10.86
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2694,
+          "within_10yd": 1706,
+          "mae_yd": 9.09
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 71,
+        "within_10yd": 51,
+        "mae_yd": 7.37
+      }
+    },
+    {
+      "model": "standard_with_fallback",
+      "curriculum": "bag-v2",
+      "all": {
+        "attempts": 43500,
+        "returned": 40765,
+        "within_10yd": 24693,
+        "mae_yd": 11.08
+      },
+      "club": {
+        "Driver": {
+          "attempts": 1500,
+          "returned": 1401,
+          "within_10yd": 543,
+          "mae_yd": 21.03
+        },
+        "3W": {
+          "attempts": 1500,
+          "returned": 1399,
+          "within_10yd": 658,
+          "mae_yd": 15.85
+        },
+        "4W": {
+          "attempts": 1500,
+          "returned": 1407,
+          "within_10yd": 655,
+          "mae_yd": 15.62
+        },
+        "5W": {
+          "attempts": 1500,
+          "returned": 1416,
+          "within_10yd": 692,
+          "mae_yd": 14.54
+        },
+        "6W": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 681,
+          "mae_yd": 14.21
+        },
+        "7W": {
+          "attempts": 1500,
+          "returned": 1409,
+          "within_10yd": 695,
+          "mae_yd": 13.99
+        },
+        "8W": {
+          "attempts": 1500,
+          "returned": 1411,
+          "within_10yd": 710,
+          "mae_yd": 13.5
+        },
+        "9W": {
+          "attempts": 1500,
+          "returned": 1412,
+          "within_10yd": 759,
+          "mae_yd": 12.43
+        },
+        "2H": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 662,
+          "mae_yd": 14.66
+        },
+        "3H": {
+          "attempts": 1500,
+          "returned": 1406,
+          "within_10yd": 693,
+          "mae_yd": 13.91
+        },
+        "4H": {
+          "attempts": 1500,
+          "returned": 1410,
+          "within_10yd": 690,
+          "mae_yd": 13.43
+        },
+        "5H": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 746,
+          "mae_yd": 12.25
+        },
+        "6H": {
+          "attempts": 1500,
+          "returned": 1416,
+          "within_10yd": 801,
+          "mae_yd": 11.03
+        },
+        "7H": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 876,
+          "mae_yd": 10.24
+        },
+        "8H": {
+          "attempts": 1500,
+          "returned": 1411,
+          "within_10yd": 901,
+          "mae_yd": 9.42
+        },
+        "9H": {
+          "attempts": 1500,
+          "returned": 1412,
+          "within_10yd": 997,
+          "mae_yd": 8.0
+        },
+        "4i": {
+          "attempts": 1500,
+          "returned": 1407,
+          "within_10yd": 711,
+          "mae_yd": 13.21
+        },
+        "5i": {
+          "attempts": 1500,
+          "returned": 1409,
+          "within_10yd": 760,
+          "mae_yd": 11.86
+        },
+        "6i": {
+          "attempts": 1500,
+          "returned": 1415,
+          "within_10yd": 807,
+          "mae_yd": 10.7
+        },
+        "7i": {
+          "attempts": 1500,
+          "returned": 1416,
+          "within_10yd": 855,
+          "mae_yd": 9.76
+        },
+        "8i": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 980,
+          "mae_yd": 8.23
+        },
+        "9i": {
+          "attempts": 1500,
+          "returned": 1403,
+          "within_10yd": 1001,
+          "mae_yd": 8.07
+        },
+        "PW": {
+          "attempts": 1500,
+          "returned": 1408,
+          "within_10yd": 1062,
+          "mae_yd": 7.05
+        },
+        "48°": {
+          "attempts": 1500,
+          "returned": 1402,
+          "within_10yd": 1061,
+          "mae_yd": 7.38
+        },
+        "50°": {
+          "attempts": 1500,
+          "returned": 1402,
+          "within_10yd": 1093,
+          "mae_yd": 6.93
+        },
+        "52°": {
+          "attempts": 1500,
+          "returned": 1400,
+          "within_10yd": 1106,
+          "mae_yd": 6.59
+        },
+        "54°": {
+          "attempts": 1500,
+          "returned": 1404,
+          "within_10yd": 1168,
+          "mae_yd": 5.92
+        },
+        "56°": {
+          "attempts": 1500,
+          "returned": 1384,
+          "within_10yd": 1153,
+          "mae_yd": 6.06
+        },
+        "60°": {
+          "attempts": 1500,
+          "returned": 1365,
+          "within_10yd": 1177,
+          "mae_yd": 5.22
+        }
+      },
+      "shot": {
+        "full": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1449,
+          "mae_yd": 13.43
+        },
+        "half": {
+          "attempts": 2900,
+          "returned": 2899,
+          "within_10yd": 2279,
+          "mae_yd": 6.67
+        },
+        "three-quarter": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1756,
+          "mae_yd": 10.54
+        },
+        "high": {
+          "attempts": 2900,
+          "returned": 2898,
+          "within_10yd": 1728,
+          "mae_yd": 10.42
+        },
+        "stinger": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1131,
+          "mae_yd": 18.43
+        },
+        "draw": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1454,
+          "mae_yd": 13.15
+        },
+        "fade": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1464,
+          "mae_yd": 13.07
+        },
+        "slice": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1475,
+          "mae_yd": 13.03
+        },
+        "hook": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1553,
+          "mae_yd": 12.49
+        },
+        "thin": {
+          "attempts": 2900,
+          "returned": 2900,
+          "within_10yd": 1115,
+          "mae_yd": 18.78
+        },
+        "chunk": {
+          "attempts": 2900,
+          "returned": 2858,
+          "within_10yd": 2626,
+          "mae_yd": 3.79
+        },
+        "shank": {
+          "attempts": 2900,
+          "returned": 340,
+          "within_10yd": 234,
+          "mae_yd": 8.54
+        },
+        "chip": {
+          "attempts": 2900,
+          "returned": 2782,
+          "within_10yd": 2769,
+          "mae_yd": 1.8
+        },
+        "open-face": {
+          "attempts": 2900,
+          "returned": 2890,
+          "within_10yd": 1726,
+          "mae_yd": 10.67
+        },
+        "soft-high": {
+          "attempts": 2900,
+          "returned": 2898,
+          "within_10yd": 1934,
+          "mae_yd": 8.66
+        }
+      },
+      "soft_EVA_7i": {
+        "attempts": 71,
+        "returned": 71,
+        "within_10yd": 50,
+        "mae_yd": 7.51
+      }
+    }
+  ]
+}

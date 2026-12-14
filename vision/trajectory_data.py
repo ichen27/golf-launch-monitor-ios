@@ -8,25 +8,26 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from vision.curriculum import VERSION, VIDEO, check_cache, require_count, verify_row
 from vision.dataset import read
 from vision.field_render import render_job
 
 RANGES = {
-    "crop": (6120000, 6240),
-    "training": (6260000, 2400),
-    "development": (6400000, 480),
-    "holdout": (6500000, 1000),
+    s: (VIDEO[s], n)
+    for s, n in dict(crop=6240, training=2400, development=960, holdout=1000).items()
 }
 
 
 def paths(root, split):
     start, count = RANGES[split]
+    require_count(count, images=True, misses=True)
     return [root / split / f"{seed}.npz" for seed in range(start, start + count)]
 
 
 def training_examples(path):
     cv2.setNumThreads(1)
     frames, _, truth, s = read(path)
+    verify_row(s, path.parent.name, int(path.stem))
     rng = np.random.default_rng(s["seed"])
     if s["seed"] != int(path.stem) or s.get("private_plate") or s["empirical"]:
         raise ValueError("Require the synthetic training source")
@@ -94,11 +95,15 @@ def prepare(root, workers):
                 batch = files[i : i + 240]
                 out = cache / f"{batch[0].stem}.npz"
                 if out.exists():
+                    with np.load(out) as cache_data:
+                        check_cache(cache_data)
                     continue
-                samples = pool.map(training_examples, batch, chunksize=8)
+                samples = list(pool.map(training_examples, batch, chunksize=8))
                 x, y = zip(*(p for group in samples for p in group))
                 np.savez(
                     out,
+                    curriculum=VERSION,
+                    counts=list(map(len, samples)),
                     x=np.stack(x),
                     y=np.asarray(y, np.float32),
                     seeds=[int(p.stem) for p in batch],

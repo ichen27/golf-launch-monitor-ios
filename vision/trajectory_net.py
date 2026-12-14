@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from vision.curriculum import check_cache
 from vision.models.active.ball import DenseBall
 from vision.models.active.ball import block as block
 from vision.trajectory_data import RANGES
@@ -39,6 +40,7 @@ def samples(root):
     images, targets, seeds = [], [], []
     for path in sorted((root / "patches").glob("*.npz")):
         with np.load(path, allow_pickle=False) as z:
+            check_cache(z)
             images.append(z["x"])
             targets.append(z["y"])
             seeds.extend(z["seeds"])

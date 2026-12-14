@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from vision.curriculum import VERSION, verify_row
 from vision.dataset import read
 from vision.trajectory_detail import crop
 
@@ -24,6 +25,7 @@ def extract(path):
     cv2.setNumThreads(1)
     frames, cam, truth, info = read(path)
     seed = info["seed"]
+    verify_row(info, "field-train", int(path.stem))
     if (
         not START <= seed < START + TOTAL
         or path.stem != str(seed)
@@ -108,6 +110,7 @@ def prepare(source, weights, out, device, workers):
             tmp = path.with_suffix(".part.npz")
             np.savez(
                 tmp,
+                curriculum=VERSION,
                 seeds=seeds,
                 lengths=lengths,
                 features=np.float32(features),

@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from vision.clubnet import ClubNet
-from vision.motion_data import MODES, POSES, RATES
+from vision.motion_data import MODES, POSES, RATES, checked_bursts
 from vision.spinnet import SpinNet
 
 CLUB_KEYS = ("images", "times", "ball", "origin", "pose", "rate")
@@ -42,7 +42,7 @@ def metrics(rows, baseline, limit):
 
 def evaluate(folder, model, club):
     results = []
-    for path in sorted(folder.glob(("club" if club else "spin") + "-*.npz")):
+    for path in checked_bursts(folder, "club" if club else "spin", training=False):
         with np.load(path) as d:
             args = [d[k] for k in (CLUB_KEYS if club else SPIN_KEYS)]
             row = dict(
@@ -99,6 +99,7 @@ def report(rows, model, club):
             result.get("raw_passed", ""),
         )
 
+    group("all", rows)
     primary = [r for r in rows if r["pose"] == list(POSES[2]) and r["us"] == 200]
     for rate in RATES:
         matched = [r for r in primary if r["rate"] == rate]

@@ -5,23 +5,13 @@ model supplies the base launch. Exceptional contacts have explicit overrides.
 """
 
 from collections import defaultdict
-from dataclasses import dataclass
 
 import numpy as np
 
 from flight import INITIAL, RADIUS, step
+from vision.curriculum import Club
 from vision.foam import impact, launch_values
 from vision.impact import Delivery, direction, unit
-
-
-@dataclass(frozen=True)
-class Club:
-    family: str
-    loft: float
-    speed: float
-    length: float
-    mass: float
-
 
 CLUBS = {"Driver": Club("driver", 10.5, 106, 1.135, 0.203)}
 for number, loft in zip((2, 3, 4, 5, 7, 9), (13, 15, 17, 19, 22, 25)):
@@ -129,6 +119,19 @@ def plan(split):
         # Every training combination includes regulation and, when applicable, foam.
         foam = rep % 4 == 3 if split == "train" else j % 4 == 3
         yield seed, club, kind, foam
+
+
+def training_plan(split):
+    """Keep historical specialties (including putts), then add the full bag."""
+    from vision.curriculum import MIN_VIDEO, VIDEO, scenario
+
+    if split not in START:
+        raise ValueError("Unknown shot split")
+    yield from plan(split)
+    key = "shots-" + split
+    for seed in range(VIDEO[key], VIDEO[key] + MIN_VIDEO):
+        row = scenario(key, seed)
+        yield seed, row["club"], row["kind"], row["foam"]
 
 
 def sample(name, kind, seed, foam=False, *, foam_grams=None):
@@ -312,7 +315,13 @@ class MatrixSwing(Delivery):
     """Use the delivery arc and shaft, with explicit impact location and launch."""
 
     def __init__(self, s):
-        c = CLUBS[s["club"]]
+        from vision.curriculum import BAG
+
+        c = (BAG if "curriculum" in s else CLUBS)[s["club"]]
+        self.net = s.get("net")
+        self.downswing = s.get("downswing")
+        self.metrics = [s["speed"] * s["loss"], s["path"], s["attack"]]
+        self.spin = s["shot"][3:]
         self.club = (
             0
             if c.family in ("driver", "wood", "hybrid")
@@ -320,7 +329,7 @@ class MatrixSwing(Delivery):
             if c.family == "wedge"
             else 1
         )
-        self.radius = 0.0213 if s["foam"] else RADIUS
+        self.radius = s.get("diameter", 42.6) / 2000 if s["foam"] else RADIUS
         self.origin = np.array([0.0, 0.0, self.radius + s["tee"]])
         self.velocity = (
             direction(s["path"], s["attack"]) * s["speed"] * 0.44704 * s["loss"]
@@ -336,6 +345,18 @@ class MatrixSwing(Delivery):
             - normal * self.radius
             - self.basis @ np.array([0, s["side"], s["height"]]) / 1000
         )
+        if s.get("contact") == "hosel":
+            # Align the rendered hosel tube with the sampled contact normal.
+            shaft = direction(s["path"] - 90, 57 + 10 * (1.15 - s["length"]))
+            hosel_axis = self.origin - np.array(s["normal"]) * (self.radius + 0.0074)
+            self.contact = (
+                hosel_axis
+                + lateral * (0.046 if self.club == 0 else 0.041)
+                + normal * 0.011
+                - shaft * 0.022
+            )
+        elif s.get("contact") == "leading-edge":
+            self.contact += (normal - np.array(s["normal"])) * self.radius
         if s["miss"]:
             self.contact += np.array([0, 0.16, 0.055])
         self.center = self.contact + self.basis @ self.local_center
@@ -389,6 +410,13 @@ class MatrixSwing(Delivery):
                 ground = True
             self.samples.append(pos)
         self.samples = np.array(self.samples)
+
+    def head(self, t):
+        if self.downswing is None or t >= 0:
+            return super().head(t)
+        # Local acceleration over the pre-impact window; endpoint speed
+        # and position at contact stay fixed as downswing duration varies.
+        return super().head(t + 0.25 * t * t / self.downswing)
 
 
 def rotation_texture(seed):

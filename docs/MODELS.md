@@ -1,5 +1,7 @@
 # SwingScope model design
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 The subsequent [ClubNet and SpinNet experiment](MOTION.md) tests an independent impact simulation and spinning ball textures. The original launch workflow below remains the reference for the iPhone prototype.
 
 The first product question is whether one phone can consistently measure initial ball speed, vertical launch angle and horizontal direction. Those three numbers are the first release target. Keep a direct rear view in the experiment and weight indoor and outdoor use equally. The current implementation is a Python research prototype with simulated images and supplied camera calibration.
@@ -85,8 +87,8 @@ The stress test scales camera position and aim together while holding pixels fix
 Follow [the placement setup](PLACEMENT.md) to install dependencies and train the multi-view detector. Use fresh folders for rendering. Allow approximately 4 GB for additional clips. Use the same optional authorized source flag on both rendering commands to reproduce flight coefficient fitting. The recorded run used that flag. Both splits sample synthetic launches regardless of the flag.
 
 ```sh
-python -m vision.placement private/launch/residual residual 900
-python -m vision.placement private/launch/audit audit 100
+python -m vision.placement private/launch/residual residual 928
+python -m vision.placement private/launch/audit audit 928
 python -m vision.launch_study private/launch private/rig/ball.pt
 python -m vision.infer private/burst private/rig/ball.pt --launch-model private/launch/study.npz
 bash ci/run.sh

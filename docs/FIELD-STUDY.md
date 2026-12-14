@@ -1,5 +1,7 @@
 # Testing the camera and flight models
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 **Status** · Development experiments. Independent iPhone accuracy remains unknown. The app retains its original detector and foam conversion weights. New captured swings use the same aerodynamic coefficients in the native chart and in the game. Course wind, terrain and rollout can still change the result. Saved game trajectories keep their original samples.
 
 ## Capture a calibration clip
@@ -47,12 +49,12 @@ Proposed targets are 98% read coverage, mean absolute errors of 2 mph speed, 1°
 
 ## Reproduce the synthetic experiments
 
-Use Python 3.13 with requirements-vision.txt, FFmpeg with libx264 and an OpenGL 3.3 context for rendering. Use a fresh private folder. Get shots.pt from the [BallNet release](BALLNET.md) as private/shots.pt. Use the archived tensors and evaluation videos or render both splits. Allow about 12 GB for a full render and cache. Replace mps with cpu on other hardware.
+Use Python 3.13 with requirements-vision.txt, FFmpeg with libx264 and an OpenGL 3.3 context for rendering. Use a fresh private folder. Get shots.pt from the [BallNet release](BALLNET.md) as private/shots.pt. Render both splits. Allow about 12 GB for a full render and cache. Replace mps with cpu on other hardware.
 
 ```sh
 mkdir -p private/study
 python -m vision.field_render private/study train 100000
-python -m vision.field_render private/study test 240
+python -m vision.field_render private/study test 928
 python -m vision.field_train private/study private/shots.pt private/comparison.json --device mps
 python -m vision.field_train private/study private/shots.pt private/smaller.json --device mps --count 10000
 python -m vision.field_timing private/study/test private/shots.pt

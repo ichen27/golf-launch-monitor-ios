@@ -87,15 +87,49 @@ def score(key, pred):
     return summary
 
 
+def checked_key(path):
+    from vision.curriculum import VIDEO, require_count, scenario
+
+    labels = json.loads(path.read_text())
+    splits = {y.get("split") for y in labels.values()}
+    if len(splits) != 1 or next(iter(splits)) not in {
+        k for k in VIDEO if k.startswith("frames-")
+    }:
+        raise ValueError("Expected a single full-frame evaluation split")
+    split = splits.pop()
+    views = {"varied"} if split == "frames-stress" else {"30", "45"}
+    if split == "frames-confirm":
+        views.add("45-high")
+    count = len(labels) // len(views)
+    require_count(count, images=True, misses=True)
+    if len(labels) != count * len(views):
+        raise ValueError("Incomplete views")
+    for i in range(count):
+        seed = VIDEO[split] + i
+        row = scenario(split, seed)
+        for view in views:
+            y = labels.get(f"{i:03}-{view}")
+            if (
+                not y
+                or y["seed"] != seed
+                or y["idle"] != row["miss"]
+                or y["indoor"] != row["inside"]
+                or not np.allclose(
+                    y["club"], [row["speed"] * row["loss"], row["path"], row["attack"]]
+                )
+                or not np.allclose(y["spin"], row["shot"][3:])
+            ):
+                raise ValueError("Incorrect full-frame evaluation key")
+    return labels
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("labels", type=Path)
     p.add_argument("predictions", type=Path)
     p.add_argument("report", type=Path)
     a = p.parse_args()
-    result = score(
-        json.loads(a.labels.read_text()), json.loads(a.predictions.read_text())
-    )
+    result = score(checked_key(a.labels), json.loads(a.predictions.read_text()))
     a.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     for k, r in result.items():
         print(

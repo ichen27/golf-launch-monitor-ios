@@ -1,5 +1,7 @@
 # Ball color and lighting
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 SwingScope looks for white highlights and local color contrast. No color selection is required. On Mac choose **Range → Outdoor iron → Orange foam** or **Yellow foam** and then **Play example swing**. These clips share the same synthetic 9 g EVA iron delivery and alignment with the white foam replay. Orange uses warm light and yellow uses cool light. Both are 1080p clips at 240 fps.
 
 ## How well did it track?
@@ -35,11 +37,11 @@ Use the [vision dependencies](VISION.md) and [placement training and confirmatio
 root=private/colors
 rig=private/rig
 python -m vision.color_scenes "$root/data"
-python -m vision.color_train "$root/data/train" "$rig/train" "$rig/ball.pt" "$root/color.pt" --device mps
-python -m vision.color_train "$root/data/train" "$rig/train" "$root/color.pt" "$root/foam.pt" --practice "$root/data/practice" --epochs 8 --device mps
-python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/baseline.json" --legacy-mask --original "$rig/confirm"
-python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/filter.json" --original "$rig/confirm"
-python -m vision.color_score "$root/data" "$root/foam.pt" "$root/score.json" --original "$rig/confirm"
+python -m vision.color_train "$root/data/train" "$rig/train" "$rig/ball.pt" "$root/color.pt" --device mps --coverage private/panels
+python -m vision.color_train "$root/data/train" "$rig/train" "$root/color.pt" "$root/foam.pt" --practice "$root/data/practice" --epochs 8 --device mps --coverage private/panels
+python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/baseline.json" --legacy-mask --original "$rig/confirm" --coverage private/panels
+python -m vision.color_score "$root/data" "$rig/ball.pt" "$root/filter.json" --original "$rig/confirm" --coverage private/panels
+python -m vision.color_score "$root/data" "$root/foam.pt" "$root/score.json" --original "$rig/confirm" --coverage private/panels
 python -m vision.color_report "$root/data" "$root/score.json" "$root/foam.png"
 python -m unittest discover -s tests -p test_color.py -v
 ```

@@ -9,7 +9,7 @@ CENTER = [70, 0, -3]
 SCALE = [25, 9, 5]
 
 
-def tracks(delivery, seed):
+def tracks(delivery, seed, *, batch=None):
     """Perspective projection into the tangent plane at the resting ball.
 
     Coordinates are forward, right and up. The phone supplies the corresponding
@@ -36,12 +36,17 @@ def tracks(delivery, seed):
     side = np.column_stack([-np.sin(b), np.cos(b), np.zeros(n)])
     arm = rise * np.cos(tilt[:, None]) - side * np.sin(tilt[:, None])
     radius = rng.uniform(1.1, 1.75, (n, 1))
+    accel = rng.uniform(-60, 60, (n, 1))
+    if batch is not None:
+        radius = (batch["length"] + rng.uniform(0.37, 0.53, n))[:, None]
+        accel *= 0.27 / batch["downswing"][:, None]
     t = (np.arange(1 - STEPS, 1) - rng.uniform(0.5, 1.5, (n, 1))) / 240
     actual = t + rng.normal(0, 0.0009, (n, 1))
-    angle = (
-        speed[:, None] * 0.44704 * actual + rng.uniform(-60, 60, (n, 1)) * actual**2 / 2
-    ) / radius
+    angle = (speed[:, None] * 0.44704 * actual + accel * actual**2 / 2) / radius
     offset = rng.uniform([-0.07, -0.016, -0.012], [-0.018, 0.016, 0.018], (n, 3))
+    if batch is not None:
+        offset[:, 1] -= batch["side"] / 1000
+        offset[:, 2] -= batch["height"] / 1000
     xyz = (
         offset[:, None, :]
         + (radius * np.sin(angle))[:, :, None] * travel[:, None, :]
@@ -58,9 +63,12 @@ def tracks(delivery, seed):
     )
     # Approximate the effects of localization error, camera scale and missing early frames.
     xy *= rng.normal(1, 0.025, (n, 1, 1))
-    xy += rng.normal(0, 0.009, (n, 1, 2)) + rng.normal(size=xy.shape) * rng.uniform(
-        0.003, 0.022, (n, 1, 1)
-    )
+    sigma = rng.uniform(0.003, 0.022, (n, 1, 1))
+    if batch is not None:
+        sigma *= (1 + 0.45 * (batch["light"] == "dim") + 0.25 * batch["clutter"])[
+            :, None, None
+        ]
+    xy += rng.normal(0, 0.009, (n, 1, 2)) + rng.normal(size=xy.shape) * sigma
     valid = np.arange(STEPS) >= rng.integers(0, 8, (n, 1))
     delta = np.diff(xy, axis=1, prepend=xy[:, :1]) * 10
     delta[:, 1:] *= valid[:, :-1, None]

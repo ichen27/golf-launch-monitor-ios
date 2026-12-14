@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 import torch
 
+from vision.curriculum import check_cache
 from vision.models.active.ball import PrecisionNet
 from vision.trajectory_data import paths
 from vision.trajectory_detail import crop
@@ -21,6 +22,7 @@ def train(root, device, epochs):
     inputs, targets, seeds = [], [], []
     for path in sorted((root / "detail").glob("*.npz")):
         with np.load(path, allow_pickle=False) as data:
+            check_cache(data)
             seeds.extend(data["seeds"])
             inputs.append(data["x"])
             targets.append(data["y"])

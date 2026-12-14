@@ -9,8 +9,9 @@ import cv2
 import numpy as np
 
 from vision.color_train import examples
+from vision.curriculum import VIDEO, verify_row
 from vision.dataset import read
-from vision.shot_matrix import plan
+from vision.shot_matrix import training_plan as plan
 
 
 def extract(path):
@@ -19,11 +20,17 @@ def extract(path):
     # Include true flight patches even when the filter missed their centers.
     # Labels feed training only. At inference the mask must find its own regions.
     frames, _, truth, info = decoded
+    if int(path.stem) >= VIDEO["shots-train"]:
+        verify_row(info, "shots-train", int(path.stem))
     rng = np.random.default_rng(info["seed"] + 332)
     extras = []
     for i, (u, v, d, seen, t) in enumerate(truth):
         if t > 0 and seen >= 0.72 and 16 <= u < 944 and 16 <= v < 524:
             extras.append(i)
+    if not extras and "curriculum" in info:
+        extras = list(np.flatnonzero(truth[:, 3] >= 0.72))
+        if not extras:
+            raise ValueError(f"No visible training target for {path.name}")
     if not extras:
         return x, y
     crops = []
@@ -88,6 +95,11 @@ def train(cache, prior, output, device, epochs):
             chunks.append((d["x"], d["y"]))
     if seeds != [seed for seed, *_ in plan("train")]:
         raise ValueError("Incomplete or mixed-split training cache")
+    if any(
+        seed >= VIDEO["shots-train"] and n <= 0
+        for seed, n in zip(seeds, positives, strict=True)
+    ):
+        raise ValueError("Missing bag training positives")
     x, y = (torch.from_numpy(np.concatenate(data)) for data in zip(*chunks))
     del chunks
     print(

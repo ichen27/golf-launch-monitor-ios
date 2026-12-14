@@ -10,6 +10,14 @@ import cv2
 import numpy as np
 
 from vision.color_candidates import candidates
+from vision.curriculum import (
+    MIN_VIDEO,
+    VERSION,
+    check_cache,
+    require_count,
+    verify_clip,
+    verify_row,
+)
 from vision.dataset import read
 from vision.field_render import BASE, profile
 
@@ -18,6 +26,7 @@ def patches(path):
     cv2.setNumThreads(1)
     frames, _, truth, s = read(path)
     seed = s["seed"]
+    verify_row(s, "field-train", int(path.stem))
     if not BASE["train"] <= seed < BASE["train"] + 100000 or path.stem != str(seed):
         raise ValueError("Unexpected training seed")
     rng = np.random.default_rng(seed + 2)
@@ -28,16 +37,23 @@ def patches(path):
         if f > 0.7 and t > 0 and 19 <= u < 205 and 19 <= v < 125
     ]
     rows = []
-    if valid:
-        i = rng.choice(valid)
-        x, y, d = truth[i, :3]
-        center = np.floor([x, y]) + rng.integers(-2, 3, 2) + 0.5
-        rows.append(
-            (
-                cv2.getRectSubPix(frames[i], (32, 32), tuple(center)),
-                [1, (x - center[0]) / 4, (y - center[1]) / 4, (d - 11) / 6],
-            )
+    if not valid:
+        valid = [
+            i
+            for i, (u, v, d, f, t) in enumerate(truth)
+            if f > 0.7 and 19 <= u < 205 and 19 <= v < 125
+        ]
+    if not valid:
+        raise ValueError(f"No visible training target for {path.name}")
+    i = rng.choice(valid)
+    x, y, d = truth[i, :3]
+    center = np.floor([x, y]) + rng.integers(-2, 3, 2) + 0.5
+    rows.append(
+        (
+            cv2.getRectSubPix(frames[i], (32, 32), tuple(center)),
+            [1, (x - center[0]) / 4, (y - center[1]) / 4, (d - 11) / 6],
         )
+    )
     for i in rng.permutation(len(frames))[:4]:
         x, y, d = truth[i, :3]
         # Avoid labeling the ends of long streaks as background.
@@ -56,6 +72,7 @@ def patches(path):
 
 
 def collect(root, count, workers):
+    require_count(count, images=True, misses=True)
     dest = root / "crops"
     dest.mkdir(exist_ok=True)
     with ProcessPoolExecutor(workers) as pool:
@@ -66,6 +83,7 @@ def collect(root, count, workers):
             cache = dest / f"{start}.npz"
             if cache.exists():
                 with np.load(cache) as d:
+                    check_cache(d)
                     if not np.array_equal(d["seeds"], list(seeds)):
                         raise ValueError("Inconsistent cache")
                 continue
@@ -80,6 +98,7 @@ def collect(root, count, workers):
             tmp = cache.with_suffix(".tmp.npz")
             np.savez(
                 tmp,
+                curriculum=VERSION,
                 x=np.array(x),
                 y=np.array(y, np.float32),
                 seeds=list(seeds),
@@ -95,12 +114,14 @@ def train(root, count, prior, target, device):
 
     from vision.detect import load, optimize
 
+    require_count(count, images=True, misses=True)
     if target.exists():
         raise FileExistsError(target)
     chunks = []
     seeds = []
     for start in range(0, count, 500):
         with np.load(root / "crops" / f"{start}.npz") as d:
+            check_cache(d)
             chunks.append((d["x"], d["y"]))
             seeds.extend(d["seeds"])
     if seeds != list(range(BASE["train"], BASE["train"] + count)):
@@ -116,7 +137,10 @@ def train(root, count, prior, target, device):
 def evaluate(root, weights, count, workers):
     from vision.shot_score import initialize, score, summarize
 
+    require_count(count, images=True, misses=True)
     files = [root / "test" / f"{BASE['test'] + i}.npz" for i in range(count)]
+    for file in files:
+        verify_clip(file, "field-test", full=True)
     with ProcessPoolExecutor(
         workers, initializer=initialize, initargs=(weights,)
     ) as pool:
@@ -141,12 +165,13 @@ if __name__ == "__main__":
     p.add_argument("prior", type=Path)
     p.add_argument("report", type=Path)
     p.add_argument("--count", type=int, default=100000)
-    p.add_argument("--test", type=int, default=240)
+    p.add_argument("--test", type=int, default=MIN_VIDEO)
     p.add_argument("--workers", type=int, default=3)
     p.add_argument("--device", default="cpu")
     a = p.parse_args()
     if not 1 <= a.count <= 100000 or not 1 <= a.test <= 100000:
         p.error("Check split sizes")
+    require_count(a.test, images=True, misses=True)
     target = a.root / f"field-{a.count}.pt"
     collect(a.root, a.count, a.workers)
     train(a.root, a.count, a.prior, target, a.device)

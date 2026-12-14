@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from vision.color_candidates import candidates as color_candidates
+from vision.curriculum import with_panel
 from vision.dataset import read
 from vision.models.active.ball import BallNet
 
@@ -46,12 +47,23 @@ def patch(rgb, xy):
     return cv2.getRectSubPix(rgb, (SIZE, SIZE), tuple(map(float, xy)))
 
 
-def prepare(folder):
+def prepare(folder, coverage):
     rng = np.random.default_rng(145)
     patches = []
     labels = []
-    for path in sorted(folder.glob("*.npz")):
-        frames, _, truth, _ = read(path)
+    for path in with_panel(folder, coverage, "train"):
+        frames, _, truth, info = read(path)
+        # A bright-object proposal can miss an entire colored-ball strike.
+        # Supervise one visible position in every mandatory training clip.
+        if info.get("curriculum"):
+            visible = np.flatnonzero(truth[:, 3] > 0.72)
+            if not len(visible):
+                raise ValueError(f"No visible training target for {path.name}")
+            index = rng.choice(visible)
+            x, y, d = truth[index, :3]
+            center = np.array([x, y]) + rng.uniform(-2, 2, 2)
+            patches.append(patch(frames[index], center))
+            labels.append([1, (x - center[0]) / 4, (y - center[1]) / 4, (d - 11) / 6])
         for frame, (x, y, d, visibility, _) in zip(frames, truth):
             points = proposals(frame)
             negatives = 0
@@ -73,9 +85,9 @@ def prepare(folder):
     return torch.tensor(np.array(patches)), torch.tensor(labels, dtype=torch.float32)
 
 
-def train(folder, path, epochs=18, device="cpu"):
+def train(folder, path, epochs=18, device="cpu", *, coverage):
     torch.manual_seed(19)
-    samples, labels = prepare(folder)
+    samples, labels = prepare(folder, coverage)
     net = BallNet()
     optimize(net, samples, labels, epochs, device)
     # Preserve legacy checkpoint format.
@@ -138,8 +150,11 @@ def detect(net, frames, *, propose=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--coverage", type=Path, required=True, help="Full-frame field panel root"
+    )
     parser.add_argument("weights", type=Path)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--epochs", type=int, default=18)
     args = parser.parse_args()
-    train(args.folder, args.weights, args.epochs, args.device)
+    train(args.folder, args.weights, args.epochs, args.device, coverage=args.coverage)

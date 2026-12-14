@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import json
 import time
 from itertools import product
 from pathlib import Path
@@ -9,12 +10,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from vision.impact import Delivery
+from vision.curriculum import VIDEO, require_count, scenario, verify_row
 from vision.scene import Camera, Renderer
+from vision.scene_coverage import configure
+from vision.shot_matrix import MatrixSwing
 
 RATES = (120, 240, 480, 960)
 MODES = ("standard", "stripe", "dots")
-START = {"train": 310000, "dev": 420000, "test": 530000}
+START = {s: VIDEO["motion-" + s] for s in ("train", "dev", "test")}
 POSES = (
     (0, 0.3, 2.5),
     (30, 0.3, 2.5),
@@ -106,13 +109,24 @@ def spin_burst(renderer, swing, seed, pose, rate, indoor, shutter, rng, scale, m
     tracks = []
     times = []
     first = rng.uniform(0.003, 0.005)
+    net = getattr(swing, "net", None)
+    cutoff = (
+        (net or (5.1 if indoor else float("inf")))
+        if net is not None
+        else (2.5 if indoor else float("inf"))
+    )
     for j in range(7):
         t = first + j / rate
         if t + 0.5 * (cam.readout + shutter) > 0.057:
             break
-        if indoor and swing.pose(t + (cam.readout + shutter) / 2)[0][0] > 2.47:
+        if (
+            swing.pose(t + (cam.readout + shutter) / 2)[0][0]
+            + getattr(swing, "radius", 0.03)
+            >= cutoff
+        ):
             break
         u, v, d, now = observe(cam, t, lambda s: swing.pose(s)[0])
+        d *= getattr(swing, "radius", 0.021335) / 0.021335
         if min(u, v, cam.width - u, cam.height - v) < 0.55 * d:
             break
         # Conditional optical experiment. Simulate imperfect localization and
@@ -157,7 +171,69 @@ def configs(index, split):
                 yield pose, 240, 2, 3, shutter
 
 
-def generate(folder, split, count):
+def configurations(i, split, matched):
+    options = list(configs(i, split))
+    for j, config in enumerate(options):
+        if matched or j == i % len(options):
+            yield j, config
+
+
+def checked_bursts(folder, prefix, *, training):
+    """Account for every source swing and camera, even on an optical no-read."""
+    with (folder / "coverage.json").open() as file:
+        manifest = json.load(file)
+    split = manifest["split"]
+    count = manifest["count"]
+    require_count(count, images=True)
+    if split not in (("train",) if training else ("dev", "test")):
+        raise ValueError("Motion split mismatch")
+    if prefix not in ("club", "spin") or count > 10000:
+        raise ValueError("Invalid motion manifest")
+    paths = []
+    for i in range(count):
+        seed = START[split] + i
+        done = set()
+        row = scenario("motion-" + split, seed)
+        goal = (
+            [row["speed"] * row["loss"], row["path"], row["attack"]]
+            if prefix == "club"
+            else row["shot"][3:]
+        )
+        for j, (pose, rate, scale, mode, shutter) in configurations(
+            i, split, manifest["matched"]
+        ):
+            key = (pose, rate, shutter)
+            if prefix == "club" and key in done:
+                continue
+            done.add(key)
+            path = folder / f"{prefix}-{i:04}-{j:02}.npz"
+            if not path.is_file():
+                raise ValueError(f"Incomplete motion split: missing {path.name}")
+            with np.load(path, allow_pickle=False) as z:
+                verify_row(json.loads(str(z["scenario"])), "motion-" + split, seed)
+                if (
+                    int(z["seed"]) != seed
+                    or not np.allclose(z["goal"], goal)
+                    or not np.allclose(z["pose"], pose)
+                    or int(z["rate"]) != rate
+                    or float(z["shutter"]) != shutter
+                    or bool(z["indoor"]) != row["inside"]
+                    or len(z["images"]) != len(z["times"])
+                    or not len(z["times"])
+                    or (
+                        prefix == "spin"
+                        and (int(z["scale"]) != scale or int(z["mode"]) != mode)
+                    )
+                ):
+                    raise ValueError(f"Incorrect camera or target for {path.name}")
+            paths.append(path)
+    if set(paths) != set(folder.glob(prefix + "-*.npz")):
+        raise ValueError("Unexpected motion files")
+    return paths
+
+
+def generate(folder, split, count, *, matched=False):
+    require_count(count, images=True)
     if not 1 <= count <= 10000:
         raise ValueError("Invalid strike count")
     folder.mkdir(parents=True, exist_ok=False)
@@ -171,11 +247,20 @@ def generate(folder, split, count):
     start = time.time()
     for i in range(count):
         seed = START[split] + i
-        indoor = bool(i % 2)
-        swing = Delivery(seed)
+        row = scenario("motion-" + split, seed)
+        configure(club, row, np.random.default_rng(seed + 300))
+        indoor = row["inside"]
+        swing = MatrixSwing(row)
         done = set()
-        for j, (pose, rate, scale, mode, shutter) in enumerate(configs(i, split)):
-            meta = dict(seed=seed, indoor=indoor, pose=pose, rate=rate, shutter=shutter)
+        for j, (pose, rate, scale, mode, shutter) in configurations(i, split, matched):
+            meta = dict(
+                seed=seed,
+                indoor=indoor,
+                pose=pose,
+                rate=rate,
+                shutter=shutter,
+                scenario=json.dumps(row),
+            )
             key = (pose, rate, shutter)
             if key not in done:
                 done.add(key)
@@ -204,11 +289,20 @@ def generate(folder, split, count):
         if i % 10 == 0 or i == count - 1:
             print(split, i + 1, round(time.time() - start, 1), flush=True)
 
+    (folder / "coverage.json").write_text(
+        json.dumps(dict(split=split, count=count, matched=matched))
+    )
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folder", type=Path)
     p.add_argument("split", choices=START)
     p.add_argument("count", type=int)
+    p.add_argument(
+        "--matched",
+        action="store_true",
+        help="Cross every evaluation strike with every camera setting",
+    )
     a = p.parse_args()
-    generate(a.folder, a.split, a.count)
+    generate(a.folder, a.split, a.count, matched=a.matched)

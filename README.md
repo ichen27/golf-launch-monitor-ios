@@ -2,6 +2,8 @@
 
 SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
 
+[Training and evaluation coverage](docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
+
 [Active and experimental models](vision/models/README.md) · See which models ship, how to reproduce the club study and how to try experimental shot review.
 
 [Research and third-party sources](#research-and-third-party-sources)
