@@ -1,4 +1,4 @@
-# SwingScope on iPhone
+# Dimple on iPhone
 
 These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
 

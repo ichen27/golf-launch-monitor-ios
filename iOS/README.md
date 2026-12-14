@@ -1,5 +1,7 @@
 # SwingScope recorder
 
+The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
+
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
@@ -41,7 +43,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 ## Play a swing
 
 1. **Camera** — Mount the phone behind the ball on a stationary support outside the swing and ball path. Turn the top edge to the left and allow camera access. The app selects a compatible 240 or 120 fps rear camera format. Check **Lens / tee** against the measured heights above the mat. Check **Exposure limit** below, then tap **Locate ball**.
-2. **Ball** — Tap the ball to move the square or drag the square over it. Keep one ball inside, clear of orange stripes. The mint dots assume level ground. Choose **Ball type** for regulation or foam. Check the green ring, then tap **Set direction**.
+2. **Ball** — Tap the ball to move the square or drag the square over it. Keep one ball inside, clear of yellow stripes. The pale dots assume level ground. Choose **Ball type** for regulation or foam. Check the orange ring, then tap **Set direction**.
 3. **Aim** — Tap a visible point on the ground beyond the ball along the intended line. Drag the arrow or use the fine controls to adjust. This defines straight ahead. Map aim rotates that line in the simulation. Tap **Start playing**, keep the phone fixed and wait for **Ready · swing now**. The app records automatically. Regulation shots require launch and spin. Foam shots require launch angles and a reliable club estimate.
 4. **Shot delay** — On the Aim screen or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.
 5. On the range or pin challenge, put the next ball anywhere in the usable part of the square. While the app looks for the ball, the game fades behind the live camera. The game returns to full view at **Ready**. Tap the camera button to inspect placement again. On the course, accept the result to move to the next lie or take a mulligan. Use **… → Camera setup** if the phone or hitting spot moves. Recheck alignment after any change in camera orientation, even if the app does not warn you.
@@ -58,7 +60,7 @@ The iPhone simulator uses synthetic video. Select **Play example swing** to exer
 
 The **…** menu lets you review shots, save and exit, or finish. Open **Sessions** to resume unfinished games, see a scorecard or range summary and watch or export a shot. Live shots keep the original video. Presets and manual launches get a labeled simulated flight movie. See [how to connect a new map and how shots are stored](../docs/GAME-SESSIONS.md).
 
-**Video tracking** — Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the mint ball path and the gold clubhead trail. Each trail grows as the video reaches its tracked positions. Rewinding removes later segments. Tap the rewind icon for the full recording, including any visible takeaway. A dashed gold segment bridges one or two uncertain frames. Longer gaps stay open. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
+**Video tracking** — Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the orange ball path and the pale blue clubhead trail. Each trail grows as the video reaches its tracked positions. Rewinding removes later segments. Tap the rewind icon for the full recording, including any visible takeaway. A dashed pale blue segment bridges one or two uncertain frames. Longer gaps stay open. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
 
 For a real 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. Face angle to the target remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
@@ -66,7 +68,7 @@ In live camera setup, tap **Club** or the selected club. Tap **Irons** to see 2�
 
 For a foam practice ball, open **Ball → Ball type** and select **Foam**. Check the mass and diameter. The optional per-install preset in the app container at `Library/Application Support/DefaultPracticeBall.json` uses the same JSON as a saved practice ball (for example `{"material":"EVA","grams":9,"diameterMM":42.6}`). An explicit profile selection takes precedence, including switching back to Regulation.
 
-The detector checks local color contrast automatically. If the screen stays on **Finding ball…**, keep the whole ball visible and use a plain contrasting mat. An orange outline highlights a nearby candidate. Move it inside the square or use **… → Camera setup** to realign. Orange stripes indicate positions outside the calibrated range or aim limits. Color alone cannot identify the material. For a synthetic trial in the simulator choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Keep spare balls outside the square. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
+The detector checks local color contrast automatically. If the screen stays on **Finding ball…**, keep the whole ball visible and use a plain contrasting mat. A yellow outline highlights a nearby candidate. Move it inside the square or use **… → Camera setup** to realign. Yellow stripes indicate positions outside the calibrated range or aim limits. Color alone cannot identify the material. For a synthetic trial in the simulator choose **Range → Outdoor iron → Orange foam** or **Yellow foam**, then **Play example swing**. The two clips use the same 9 g foam delivery in different lighting. Keep spare balls outside the square. A ball that blends into the background can still fail to register. See the [color and lighting tests](../docs/COLOR.md).
 
 The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitching-wedge chip. In the simulator choose **Range → Outdoor iron → 50% 6 iron** or **PW chip**, then **Play example swing**. These are fixed synthetic videos. The app measures the moving ball. Club, strike location and swing path are simulation inputs only.
 
@@ -75,6 +77,24 @@ The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitchi
 Use **Sessions → select a session → Course replay** to watch a saved shot on the original 3D map. The orange tracer follows the simulated ball through flight, bounce and roll. Jump to **Landing**, drag the timeline, pause or restart. The same button is in the camera player for shots that reached the game. The app stores the game path with each shot and plays it offline without affecting the round.
 
 Tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
+
+## Brand
+
+The app is named Dimple. Its mark is an orange ball with seven dimples, and the wordmark is set in lowercase.
+
+- **Color** — Warm black `#0F0C0A`, linen text `#F4ECDD` and one orange `#FF8A1F` for the mark, every control and a confirmed ball. Yellow marks a caution, red marks recording and pale blue draws the clubhead trail, so none of them reads as the brand orange. The values live in [Theme.swift](App/Theme.swift) for the native screens and in [interface.css](../course/interface.css) for the bundled course pages.
+- **Type** — Headlines and large numbers use Fraunces Soft. Controls and body text use the iPhone system font, so they follow the text size chosen in Settings.
+- **Controls** — Controls over the camera or the course are frosted pills that let the scene show through. One orange button on a screen marks the next thing to do.
+
+To regenerate the bundled fonts, wordmark and mark, download the Fraunces, Fraunces Italic and Bricolage Grotesque variable fonts and install `fonttools`, `brotli` and `uharfbuzz`. Then run the generator and redraw the icon.
+
+```sh
+python iOS/Tools/brand.py Fraunces.ttf Fraunces-Italic.ttf BricolageGrotesque.ttf
+(cd iOS && swift Tools/Icon.swift)
+(cd course && npm ci && npm run build && npm run range)
+```
+
+The Unity Tour Range screen draws its own controls and still uses its earlier colors.
 
 ## Try it
 
