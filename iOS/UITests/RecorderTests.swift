@@ -610,3 +610,55 @@ extension RecorderTests {
     XCTAssertTrue(tracer.waitForExistence(timeout: 6))
   }
 }
+
+extension RecorderTests {
+  func testGuidedSetupAndShotDelay() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launch()
+      app.buttons["range"].tap()
+      let next = app.buttons["primary"]
+      XCTAssertTrue(next.waitForExistence(timeout: 8))
+      app.segmentedControls.buttons["Camera"].tap()
+      XCTAssertTrue(app.staticTexts["Position your phone"].exists)
+      capture("Camera step")
+      next.tap()
+      XCTAssertTrue(app.buttons["ballProfile"].exists)
+      capture("Ball step")
+      next.tap()
+      let delay = app.buttons["shotDelay"]
+      XCTAssertTrue(delay.waitForExistence(timeout: 4))
+      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        throw XCTSkip("Requires the local camera model.")
+      }
+      delay.tap()
+      app.buttons["15 seconds"].tap()
+      capture("Aim and delay")
+      app.terminate()
+      app.launch()
+      app.buttons["range"].tap()
+      XCTAssertTrue(delay.waitForExistence(timeout: 5))
+      XCTAssertEqual(delay.value as? String, "15 s")
+      next.tap()
+      let play = app.buttons["playNow"]
+      XCTAssertTrue(play.waitForExistence(timeout: 35))
+      XCTAssertFalse(app.buttons["nextExample"].exists)
+      capture("Shot countdown")
+      play.tap()
+      XCTAssertTrue(play.waitForNonExistence(timeout: 3))
+      XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 30))
+      app.buttons["roundMenu"].tap()
+      app.buttons["Shot delay · 15 s"].tap()
+      app.buttons["Instant"].tap()
+      XCTAssertTrue(app.buttons["Instant"].waitForNonExistence(timeout: 4))
+      let menu = app.buttons["roundMenu"]
+      let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: menu)
+      wait(for: [ready], timeout: 5)
+      menu.tap()
+      XCTAssertTrue(app.buttons["Shot delay · Instant"].waitForExistence(timeout: 5))
+      app.buttons["Review shots"].tap()
+      XCTAssertTrue(app.buttons["sessionShot"].waitForExistence(timeout: 5))
+      XCTAssertEqual(app.buttons.matching(identifier: "sessionShot").count, 1)
+    #endif
+  }
+}

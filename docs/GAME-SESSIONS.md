@@ -13,7 +13,7 @@ Only the existing session and camera handlers can persist a score or request a c
 ## Play and review
 
 1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Follow [camera setup](../iOS/README.md#play-a-swing). Lock once, then wait for Ready and swing. The game plays automatically from the analyzed clip. The Mac and simulator offer a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
+2. Follow [camera setup](../iOS/README.md#play-a-swing). Set the target line, tap **Start playing**, then wait for Ready and swing. The game plays automatically from the analyzed clip. The Mac and simulator offer a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
@@ -50,7 +50,7 @@ The phone checks for a stationary ball inside the square and at least 250 ms of 
 
 The map accepts the saved speed, elevation, direction, spin and axis. For foam it uses the projected regulation launch. Launch and spin errors affect the entire simulated flight. A single rear camera cannot independently verify the landing from an indoor net. The game interpolates the timestamped physics trace at normal speed. The tracer ends at the current ball position. On the course, the view turns toward the launch and moves behind the airborne ball. On the range and pin challenge, it rises and travels downrange with the shot. The camera follows through bounce and roll in live play and saved replays. Range markers show first impact. Total distance includes bounce and roll.
 
-When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
+When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Await the shot acknowledgement before starting the animation. The app saves the stroke first and holds the reply for the chosen display delay. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
 
 ## What gets saved
 

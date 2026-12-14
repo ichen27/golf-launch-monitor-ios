@@ -849,3 +849,34 @@ extension FlightTests {
     XCTAssertEqual(launch.direction, 5.46, accuracy: 1.5)
   }
 }
+
+extension FlightTests {
+  @MainActor func testFlightCountdownResolvesOnce() async throws {
+    let countdown = FlightCountdown()
+    var results = [Bool]()
+    for delay in [0, -1, 900] {
+      countdown.begin(seconds: delay) { results.append($0) }
+    }
+    XCTAssertEqual(results, [true, true, true])
+    results.removeAll()
+    countdown.begin(seconds: 5) { results.append($0) }
+    XCTAssertEqual(countdown.remaining, 5)
+    XCTAssertTrue(results.isEmpty)
+    countdown.finish(play: true)
+    countdown.finish(play: false)
+    XCTAssertEqual(results, [true])
+    XCTAssertEqual(countdown.remaining, 0)
+    countdown.begin(seconds: 3) { results.append($0) }
+    countdown.begin(seconds: 3) { results.append($0) }
+    XCTAssertEqual(results, [true, false])
+    let elapsed = expectation(description: "Playback after countdown")
+    countdown.finish(play: false)
+    countdown.begin(seconds: 3) { play in
+      results.append(play)
+      elapsed.fulfill()
+    }
+    await fulfillment(of: [elapsed], timeout: 6)
+    XCTAssertEqual(results, [true, false, false, true])
+    XCTAssertEqual(countdown.remaining, 0)
+  }
+}

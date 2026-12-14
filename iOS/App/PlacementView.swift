@@ -5,6 +5,7 @@ struct PlacementOverlay: View {
   @ObservedObject var state: Session
   let scale: CGFloat
   let interactive: Bool
+  var draggable = true
   @State private var dragStart: Pixel?
 
   private var tint: Color { state.ballConfirmed ? accent : .white }
@@ -109,7 +110,7 @@ struct PlacementOverlay: View {
       .padding(.horizontal, 8).padding(.vertical, 4)
       .foregroundStyle(tint).background(ink.opacity(0.9), in: Capsule())
       .position(x: center.x, y: center.y - side / 2 - 15).allowsHitTesting(false)
-      if interactive {
+      if interactive && draggable {
         Color.clear.frame(width: side, height: side).contentShape(Rectangle())
           .gesture(
             DragGesture(minimumDistance: 2, coordinateSpace: .named("viewfinder")).onChanged {
@@ -122,6 +123,11 @@ struct PlacementOverlay: View {
                   start.y + gesture.translation.height / scale))
             }.onEnded { _ in dragStart = nil }
           )
+          .onTapGesture(coordinateSpace: .named("viewfinder")) { location in
+            if state.phase == .setup {
+              state.markBall(Pixel(location.x / scale - 0.5, location.y / scale - 0.5))
+            }
+          }
           .accessibilityElement().accessibilityLabel("Ball placement square")
           .position(center)
       }

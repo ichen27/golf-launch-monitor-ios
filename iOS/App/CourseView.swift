@@ -3,6 +3,77 @@ import WebKit
 
 private typealias GameReply = (Any?, String?) -> Void
 
+enum ShotDelay {
+  static let key = "SwingScope.shotDisplayDelay"
+  static let options = [0, 3, 5, 10, 15, 20]
+
+  static func label(_ seconds: Int) -> String {
+    seconds == 0 ? "Instant" : "\(seconds) s"
+  }
+}
+
+struct ShotDelayMenu: View {
+  @AppStorage(ShotDelay.key) private var delay = 0
+  var body: some View {
+    Menu {
+      Picker("Shot display delay", selection: $delay) {
+        ForEach(ShotDelay.options, id: \.self) { seconds in
+          Text(seconds == 0 ? "Instant" : "\(seconds) seconds").tag(seconds)
+        }
+      }
+    } label: {
+      HStack {
+        Label("Shot delay", systemImage: "timer")
+        Spacer()
+        Text(ShotDelay.label(delay)).monospacedDigit().foregroundStyle(accent)
+        Image(systemName: "chevron.up.chevron.down").font(.caption2)
+      }.font(.subheadline.weight(.medium)).padding(.horizontal, 12)
+        .frame(minHeight: 44).surface(radius: 12)
+    }.buttonStyle(.plain).accessibilityIdentifier("shotDelay")
+      .accessibilityLabel("Shot display delay").accessibilityValue(ShotDelay.label(delay))
+  }
+}
+
+/// Both renderers wait for the saved stroke acknowledgement before starting their flight clock.
+@MainActor final class FlightCountdown: ObservableObject {
+  @Published private(set) var remaining = 0
+  private var timer: Task<Void, Never>?
+  private var completion: ((Bool) -> Void)?
+
+  func begin(seconds: Int, completion: @escaping (Bool) -> Void) {
+    finish(play: false)
+    guard ShotDelay.options.contains(seconds), seconds > 0 else {
+      completion(true)
+      return
+    }
+    self.completion = completion
+    remaining = seconds
+    let start = ContinuousClock.now
+    timer = Task { [weak self] in
+      for elapsed in 1...seconds {
+        do { try await Task.sleep(until: start + .seconds(elapsed), clock: .continuous) } catch {
+          return
+        }
+        guard !Task.isCancelled else { return }
+        if elapsed == seconds {
+          self?.finish(play: true)
+        } else {
+          self?.remaining = seconds - elapsed
+        }
+      }
+    }
+  }
+
+  func finish(play: Bool) {
+    timer?.cancel()
+    timer = nil
+    let callback = completion
+    completion = nil
+    remaining = 0
+    callback?(play)
+  }
+}
+
 /// The bridge accepts messages only from the bundled top-level page.
 private struct CoursePage: UIViewRepresentable {
   let file: URL
@@ -10,6 +81,7 @@ private struct CoursePage: UIViewRepresentable {
   let state: Session
   let record: (@escaping GameReply) -> Void
   let automatic: Bool
+  let countdown: FlightCountdown
   let watch: (@escaping GameReply) -> Void
   @Binding var loading: Bool
   @Binding var failed: Bool
@@ -17,6 +89,7 @@ private struct CoursePage: UIViewRepresentable {
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     let parent: CoursePage
+    var active = true
     init(_ parent: CoursePage) { self.parent = parent }
 
     func webView(
@@ -68,6 +141,15 @@ private struct CoursePage: UIViewRepresentable {
           try await parent.state.accept(event, in: parent.room.id)
           if event.action == .record {
             parent.record(replyHandler)
+          } else if parent.automatic && event.action == .shot && active {
+            let delay = UserDefaults.standard.integer(forKey: ShotDelay.key)
+            parent.countdown.begin(seconds: delay) { play in
+              if play {
+                replyHandler(true, nil)
+              } else {
+                replyHandler(nil, "Shot saved. Playback interrupted.")
+              }
+            }
           } else {
             replyHandler(true, nil)
           }
@@ -110,6 +192,8 @@ private struct CoursePage: UIViewRepresentable {
     return surface
   }
   static func dismantleUIView(_ surface: GolfSurface, coordinator: Coordinator) {
+    coordinator.active = false
+    coordinator.parent.countdown.finish(play: false)
     surface.stop()
     guard let view = surface.page else { return }
     view.configuration.userContentController.removeScriptMessageHandler(
@@ -123,6 +207,9 @@ private struct CoursePage: UIViewRepresentable {
 struct CourseView: View {
   @ObservedObject var state: Session
   let resource: String
+  @StateObject private var countdown = FlightCountdown()
+  @AppStorage(ShotDelay.key) private var delay = 0
+  @State private var editingDelay = false
   @State private var loading = true
   @State private var failed = false
   @State private var saving = false
@@ -182,7 +269,7 @@ struct CourseView: View {
             reply = callback
             captured = nil
             recording = true
-          }, automatic: automatic,
+          }, automatic: automatic, countdown: countdown,
           watch: { callback in
             guard pendingWatch == nil else {
               callback(nil, "Already watching.")
@@ -192,8 +279,8 @@ struct CourseView: View {
             if !state.demo || !samplePlayed { listen() }
           }, loading: $loading, failed: $failed, saving: $saving
         ).ignoresSafeArea()
-          .allowsHitTesting(!state.showDetection)
-          .accessibilityHidden(state.showDetection)
+          .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
+          .accessibilityHidden(state.showDetection || countdown.remaining > 0)
       } else {
         VStack(spacing: 14) {
           Text("The map could not load.")
@@ -264,19 +351,34 @@ struct CourseView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
           .padding(.trailing, 12).padding(.bottom, 10)
       }
-      Button {
-        menu = true
-      } label: {
-        Group {
-          if saving { ProgressView() } else { Image(systemName: "ellipsis").font(.headline) }
-        }.frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
-      }.disabled(saving || state.busy).foregroundStyle(.white).accessibilityLabel("Round menu")
-        .accessibilityIdentifier("roundMenu")
-        .padding(.top, 8).padding(.trailing, 8)
+      if countdown.remaining > 0 {
+        HStack(spacing: 18) {
+          Label("Shot saved", systemImage: "checkmark.circle.fill")
+            .foregroundStyle(accent)
+          Text("Playing in \(countdown.remaining) s").monospacedDigit()
+          Button("Play now") { countdown.finish(play: true) }
+            .foregroundStyle(ink).padding(.horizontal, 18).frame(minHeight: 46)
+            .background(accent, in: Capsule()).accessibilityIdentifier("playNow")
+        }.font(.headline).padding(12).padding(.leading, 6).surface(
+          radius: 32, fill: ink.opacity(0.95)
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, 16)
+      } else {
+        Button {
+          menu = true
+        } label: {
+          Group {
+            if saving { ProgressView() } else { Image(systemName: "ellipsis").font(.headline) }
+          }.frame(width: 44, height: 44).surface(fill: ink.opacity(0.93))
+        }.disabled(saving || state.busy).foregroundStyle(.white).accessibilityLabel("Round menu")
+          .accessibilityIdentifier("roundMenu")
+          .padding(.top, 8).padding(.trailing, 8)
+      }
     }
     .animation(.easeInOut(duration: 0.28), value: state.showDetection)
     .statusBarHidden().persistentSystemOverlays(.hidden)
-    .onChange(of: menu || library || replay != nil) { _, paused in
+    .onChange(of: menu || editingDelay || library || replay != nil) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }
       if paused { state.disarm() } else if !state.demo { listen() }
     }
@@ -284,6 +386,9 @@ struct CourseView: View {
       if lost { cancelWatch() }
     }
     .confirmationDialog("Round", isPresented: $menu) {
+      if automatic {
+        Button("Shot delay · " + ShotDelay.label(delay)) { editingDelay = true }
+      }
       Button("Camera setup") { resetCamera() }
       if let last = state.currentShots.first, last.hasMovie || last.game != nil {
         Button("Replay last shot") { replay = last }
@@ -292,6 +397,13 @@ struct CourseView: View {
       Button("Save & exit") { state.closeGame(finish: false) }
       Button(state.round?.mode == .course ? "Finish round" : "Finish session") {
         state.closeGame(finish: true)
+      }
+    }
+    .confirmationDialog(
+      "Play after the shot is saved", isPresented: $editingDelay, titleVisibility: .visible
+    ) {
+      ForEach(ShotDelay.options, id: \.self) { seconds in
+        Button(seconds == 0 ? "Instant" : "\(seconds) seconds") { delay = seconds }
       }
     }
     .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
@@ -317,6 +429,7 @@ struct CourseView: View {
     }
   }
   private func cancelWatch() {
+    countdown.finish(play: false)
     state.disarm()
     pendingWatch?(NSNull(), nil)
     pendingWatch = nil
@@ -330,7 +443,8 @@ struct CourseView: View {
     hint = ""
   }
   private func listen() {
-    guard started, automatic, pendingWatch != nil, !menu, !library, replay == nil, !state.busy
+    guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, replay == nil,
+      !state.busy
     else { return }
     hint = ""
     state.watchSwing { shot in
