@@ -589,6 +589,7 @@ extension RecorderTests {
     XCTAssertFalse(app.buttons["clubZoom"].exists, "Demo footage has no measured club")
     app.buttons["replaySpeed"].tap()
     app.buttons["1/32×"].tap()
+    XCTAssertEqual(app.buttons["replaySpeed"].value as? String, "1/32×")
     app.buttons["impactReplay"].tap()
     app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.99)
     let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

@@ -209,6 +209,7 @@ struct ShotReplay: View {
   @State private var showTracer = true
   @State private var club: ClubReplay?
   @State private var showClub = false
+  @State private var choosingSpeed = false
   @State private var launch: Launch?
   private let clubEligible: Bool
   @State private var showFlight = false
@@ -384,49 +385,65 @@ struct ShotReplay: View {
     let running = transport.player.rate > 0
     let end = max(0.001, transport.duration)
     return HStack(spacing: 12) {
-      Button {
-        if running {
-          transport.pause()
-        } else if time >= end - 0.002 {
-          transport.seek(start, play: true)
-        } else {
-          transport.player.playImmediately(atRate: transport.speed)
-        }
-      } label: {
-        Image(systemName: running ? "pause.fill" : "play.fill").frame(width: 32, height: 44)
-      }
-      .accessibilityLabel(running ? "Pause" : "Play").accessibilityIdentifier("replayPlay")
-      Button {
-        transport.seek(0, play: true)
-      } label: {
-        Image(systemName: "backward.end.fill").frame(width: 30, height: 44)
-      }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
-      Slider(
-        value: Binding(
-          get: { min(end, max(0, time)) },
-          set: {
-            scrub = $0
-            transport.seek($0)
-          }), in: 0...end,
-        onEditingChanged: { editing in
-          if editing { transport.pause() } else { scrub = nil }
-        }
-      ).tint(accent).accessibilityLabel("Replay time")
-      Text(String(format: "%.2f s", time)).font(.caption.monospacedDigit())
-      if trace != nil {
-        Button("Impact") { transport.seek(start, play: true) }.accessibilityIdentifier(
-          "impactReplay")
-      }
-      Menu {
+      if choosingSpeed {
         ForEach([Float(0.03125), 0.0625, 0.125, 0.25, 0.5, 1], id: \.self) { rate in
-          Button(speedLabel(rate)) {
+          Button {
             transport.speed = rate
             if transport.player.rate > 0 { transport.player.rate = rate }
+            choosingSpeed = false
+          } label: {
+            Text(speedLabel(rate)).frame(maxWidth: .infinity, minHeight: 40)
+              .background(
+                transport.speed == rate ? accent.opacity(0.20) : .clear,
+                in: RoundedRectangle(cornerRadius: 10))
           }
         }
-      } label: {
-        Text(speedLabel(transport.speed)).frame(minWidth: 40)
-      }.accessibilityLabel("Playback speed").accessibilityIdentifier("replaySpeed")
+        Button {
+          choosingSpeed = false
+        } label: {
+          Image(systemName: "xmark").frame(width: 44, height: 44)
+        }.accessibilityLabel("Close playback speeds")
+      } else {
+        Button {
+          if running {
+            transport.pause()
+          } else if time >= end - 0.002 {
+            transport.seek(start, play: true)
+          } else {
+            transport.player.playImmediately(atRate: transport.speed)
+          }
+        } label: {
+          Image(systemName: running ? "pause.fill" : "play.fill").frame(width: 32, height: 44)
+        }
+        .accessibilityLabel(running ? "Pause" : "Play").accessibilityIdentifier("replayPlay")
+        Button {
+          transport.seek(0, play: true)
+        } label: {
+          Image(systemName: "backward.end.fill").frame(width: 30, height: 44)
+        }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
+        Slider(
+          value: Binding(
+            get: { min(end, max(0, time)) },
+            set: {
+              scrub = $0
+              transport.seek($0)
+            }), in: 0...end,
+          onEditingChanged: { editing in
+            if editing { transport.pause() } else { scrub = nil }
+          }
+        ).tint(accent).accessibilityLabel("Replay time")
+        Text(String(format: "%.2f s", time)).font(.caption.monospacedDigit())
+        if trace != nil {
+          Button("Impact") { transport.seek(start, play: true) }.accessibilityIdentifier(
+            "impactReplay")
+        }
+        Button {
+          choosingSpeed = true
+        } label: {
+          Text(speedLabel(transport.speed)).frame(minWidth: 44, minHeight: 44)
+        }.accessibilityLabel("Playback speed").accessibilityValue(speedLabel(transport.speed))
+          .accessibilityIdentifier("replaySpeed")
+      }
     }.font(.subheadline.bold()).tint(accent).disabled(transport.duration <= 0)
   }
 
