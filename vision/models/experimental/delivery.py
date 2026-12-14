@@ -22,6 +22,8 @@ def tracks(delivery, seed, *, batch=None):
     az = np.deg2rad(rng.uniform(-55, 55, n))
     distance = rng.uniform(1.4, 3.8, n)
     height = rng.uniform(0.28, 1.25, n)
+    if batch is not None:
+        height -= batch["tee"] + batch["diameter"] / 2000
     eye = np.column_stack([-distance * np.cos(az), distance * np.sin(az), height])
 
     def unit(x):
@@ -40,6 +42,8 @@ def tracks(delivery, seed, *, batch=None):
     if batch is not None:
         radius = (batch["length"] + rng.uniform(0.37, 0.53, n))[:, None]
         accel *= 0.27 / batch["downswing"][:, None]
+        # Avoid reversing the head during the last 50 ms of a gentle chip.
+        accel *= np.minimum(1.0, speed[:, None] / 18)
     t = (np.arange(1 - STEPS, 1) - rng.uniform(0.5, 1.5, (n, 1))) / 240
     actual = t + rng.normal(0, 0.0009, (n, 1))
     angle = (speed[:, None] * 0.44704 * actual + accel * actual**2 / 2) / radius

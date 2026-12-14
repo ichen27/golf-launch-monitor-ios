@@ -219,6 +219,12 @@ enum ClubTrack {
 
   // Search backward from impact, preserving several possible paths until motion separates them.
   static func bestPath(_ frames: [[Candidate]], ball: Pixel) -> [Pixel]? {
+    search(frames, ball: ball, slow: false) ?? search(frames, ball: ball, slow: true)
+  }
+
+  // At 240 fps a chip can occupy the same 4-pixel cell twice. Allow
+  // repeated cells only in a longer track with sustained approach.
+  private static func search(_ frames: [[Candidate]], ball: Pixel, slow: Bool) -> [Pixel]? {
     struct Path {
       var points: [Pixel]
       var score: Double
@@ -235,22 +241,30 @@ enum ClubTrack {
         for candidate in frame {
           let b = candidate.point
           let d = a.distance(b)
-          guard d >= 4, d < 68 else { continue }
+          guard slow ? d <= 12 : (d >= 4 && d < 68) else { continue }
           var penalty = 0.0
           if p.points.count >= 2 {
             let prev = p.points[p.points.count - 2]
             let change = hypot(prev.x + b.x - 2 * a.x, prev.y + b.y - 2 * a.y)
-            guard change < 22 else { continue }
+            guard change < (slow ? 10 : 22) else { continue }
             penalty = change * change / 180
           }
           let path = Path(
             points: p.points + [b], score: p.score + log(candidate.strength / 12) - penalty)
           next.append(path)
-          if path.points.count >= 5, b.distance(ball) - path.points[0].distance(ball) > 20,
-            path.score > (best?.score ?? 0)
-          {
-            best = path
+          let approach = b.distance(ball) - path.points[0].distance(ball)
+          guard path.points.count >= (slow ? 8 : 5), approach > (slow ? 14 : 20),
+            path.score > (best?.score ?? 0) else { continue }
+          if slow {
+            let middle = path.points[path.points.count / 2].distance(ball)
+            let travel = zip(path.points, path.points.dropFirst()).reduce(0.0) {
+              $0 + $1.0.distance($1.1)
+            }
+            guard path.points[0].distance(ball) < 30, travel < approach * 1.6,
+              middle - path.points[0].distance(ball) >= 5, b.distance(ball) - middle >= 5
+            else { continue }
           }
+          best = path
         }
       }
       paths = Array(next.sorted { $0.score > $1.score }.prefix(32))

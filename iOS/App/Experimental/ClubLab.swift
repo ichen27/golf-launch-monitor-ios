@@ -149,7 +149,7 @@ enum ClubLab {
     let scale = [25.0, 9, 5, 25, 9, 5]
     let center = [70.0, 0, -3, 0, 0, 0]
     let delivery = (0..<6).map { values[$0].doubleValue * scale[$0] + center[$0] }
-    guard delivery.allSatisfy({ $0.isFinite }), (18...117).contains(delivery[0]),
+    guard delivery.allSatisfy({ $0.isFinite }), (3...117).contains(delivery[0]),
       abs(delivery[1]) <= 19,
       (-10...7).contains(delivery[2]), delivery[3...].allSatisfy({ $0 > 0 }),
       delivery[3] <= 15

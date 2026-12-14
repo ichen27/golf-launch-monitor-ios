@@ -71,7 +71,7 @@ PAIRS = {
     "foam-eval": (4000, 805, False),
     "extended-train": (72000, 412, True),
     "extended-eval": (4000, 805, True),
-    "delivery-train": (32768, 72101, True),
+    "delivery-train": (65536, 72101, True),
     "delivery-dev": (4096, 72102, True),
     "delivery-test": (8192, 72103, True),
     "fusion-train": (49152, 73201, True),

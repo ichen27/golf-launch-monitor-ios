@@ -147,7 +147,9 @@ def report(out):
     out.mkdir(exist_ok=True, parents=True)
     numeric = {}
     for split, (n, seed, extended) in PAIRS.items():
-        a = generate(n, seed, extended=extended)
+        a = generate(
+            n, seed, extended=extended, short_game=split.startswith("delivery-")
+        )
         numeric[split] = dict(seed=seed, extended=extended, **counts(a, False))
         if split in ("foam-train", "foam-eval"):
             write_rows(out / (split + ".csv"), list(examples(a)))

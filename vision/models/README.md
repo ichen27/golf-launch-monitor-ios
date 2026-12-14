@@ -67,3 +67,41 @@ Build with `SWINGSCOPE_EXPERIMENTS=YES` and follow the [iOS build instructions](
 The [club scorecard](../../examples/club-lab/club.json) uses 32,768 training, 4,096 development and 8,192 test deliveries. The two networks use identical simulated tracks and 30 epochs each. The track generator varies projection, timing, swing geometry, localization noise and track length. It bypasses image detection. A convolutional network with dilated temporal filters achieved 4.82 mph test mean absolute speed error versus 4.85 mph for one with self-attention. Selection used development speed error. Both were within 3 mph on about 41% of test swings. This small difference does not establish superiority. The fixed-direction control uses a linear fit over the last five positions and assumes a straight path with −3° attack.
 
 The archived [fusion scorecard](../../examples/club-lab/fusion-report.json) uses a separate 49,152 synthetic training pairs and 8,192 evaluation pairs. Metrics are mean absolute errors in regulation speed (mph), elevation and direction (degrees), spin (rpm) and axis (degrees). Each input uses a noisy foam observation with optional spin. The learned and hybrid variants also receive predicted club delivery and predicted errors. The hybrid starts from a centered iron impulse approximation, then learns residual corrections. Speed errors were 3.87 mph for the new ball-only control, 3.51 mph for direct fusion and 3.50 mph for hybrid fusion. The impulse approximation alone gave 8.08 mph. These are conversion experiments before app rejection thresholds. They do not compare against the installed foam models or validate carry. Material response remains an assumption. Paired real strikes with independent reference measurements are needed.
+
+### Short game and tee height study
+
+The [new delivery run](../../examples/club-lab/short-game.json) trained both temporal models for 30 epochs on 65,536 synthetic coordinate tracks, including 4,372 chips at 3–40 mph club speed. Each split covers the 29 clubs and 15 shot types. Driver clearance spans 0–70 mm. Every wood from 3W through 9W has ground and teed shots up to 35 mm. Clearance changes the simulated camera geometry. This study does not retrain the image detectors or teach the club network to detect a tee.
+
+Selection used the 4,096-track development split. The temporal convolution model averaged 4.56 mph absolute error against 4.57 for attention. Their 8,192-track test errors were 4.69 and 4.69 mph. Model rankings this close are inconclusive. For game scoring the estimated error must be at most 8 mph and at most a quarter of the estimate. Under 18 mph, at least eight observations are required and the error limit drops to at most 3 mph.
+
+The [paired audit](../../examples/club-lab/delivery-audit.json) compares the selected model with the earlier temporal convolution weights and scoring rules on the same 43,500 tracks. Both receive identical synthetic pre-impact coordinates. The native impact solver gets the resulting club estimate and exact simulated foam launch angles. The audit bypasses the camera, trigger, ball-speed floor, and spin inference. Both carries use the public still-air flight defaults from level ground. Use this as an impact and delivery diagnostic only.
+
+| Group | Attempts | Previous club speed MAE (mph) | New MAE (mph) | New unscored | Previous launch passes | New launch passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | 43,500 | 5.16 | 4.63 | 6,656 | 7,425 | 7,730 |
+| Driver | 1,500 | 6.70 | 6.12 | 269 | 249 | 299 |
+| Woods from ground | 5,250 | 5.60 | 4.74 | 739 | 1,078 | 1,223 |
+| Woods from tee | 5,250 | 5.46 | 4.75 | 763 | 1,125 | 1,225 |
+| Chip | 2,900 | 8.02 | 4.81 | 1,219 | 413 | 451 |
+| Chip near 5 yd | 610 | 8.86 | 5.07 | 341 | 43 | 70 |
+| Chip near 10 yd | 460 | 5.16 | 4.59 | 132 | 94 | 95 |
+| Chip near 15 yd | 351 | 4.13 | 4.64 | 86 | 84 | 76 |
+| Chip near 20 yd | 297 | 4.28 | 4.71 | 44 | 64 | 57 |
+| Chip near 30 yd | 147 | 4.33 | 5.29 | 12 | 40 | 30 |
+| Chip near 40 yd | 37 | 2.93 | 3.65 | 2 | 14 | 13 |
+
+Each chip band uses simulated reference carry within 2.5 yards of the listed distance. No yardage is a model input. Launch passes require regulation speed within 3 mph and both angles within 1.5° on one attempt. Unscored attempts count as failures. No group in the table reaches 90%. The 15–40 yard groups regressed. On all chips, the number within 3 yards changed from 809 to 811, while those within 10 yards fell from 2,101 to 1,464. The new rules reject many more uncertain estimates. Ground-level driver has one observation, so use the height bands for comparisons.
+
+Run this on macOS after the study above. Optional arguments `--incumbent` and `--incumbent-solver` take the previous temporal convolution checkpoint and a second audit executable built with the previous FoamFlight.swift (31cbe33).
+
+```sh
+xcrun swiftc -O -parse-as-library iOS/Core/{Ball,Calibration,FoamFlight}.swift \
+  iOS/Tools/DeliveryAudit.swift -o "$D/audit"
+python -m vision.models.experimental.delivery_audit "$D" "$D/audit" > "$D/delivery-audit.json"
+```
+
+### Camera checks
+
+In a separate development system comparison with cached two-stage image detections, the Swift launch fit now accepts 3–15 mph only with at least ten observations, 35 ms of motion, 22 pixels of displacement, upward travel and tighter residuals. The [benchmark](../../docs/LAUNCH-BENCHMARK.md) core rose from 200 to 204 passes in 240 attempts (two no-reads, four gains and zero losses, paired 95% interval +0.42 to +3.33 percentage points). Stress stayed at 27/60 with 19 no-reads, foam rose from 58 to 59/60 with zero no-reads (one gain, paired interval 0 to +5 points), and all 40 whiffs stayed quiet. This is a development replay of the solver with fixed candidate detections. It excludes live capture and is separate from the regulation projection audit.
+
+An independent trigger check on the same short clips repeated the first frame to arm and extended the final observation to cover the recording window. The trigger completed 234/240 core, 57/60 stress and 58/60 foam attempts and 0/40 whiffs. Of the eleven missing strikes, five never armed and three never showed a departure. The obstruction check rejected a long drive, a tap-in and a partial wedge. These artificial timing checks cannot quantify physical walk-throughs, held-out accuracy or iPhone latency.
