@@ -294,9 +294,9 @@ struct RecorderView: View {
             if !ready {
               Text(state.preview == nil ? "Starting camera…" : "Level the phone in landscape.")
                 .foregroundStyle(.orange).font(.footnote)
-            } else if state.format?.slowShutter == true {
-              Label("Add light to reduce blur", systemImage: "sun.max").foregroundStyle(.orange)
-                .font(.footnote)
+            }
+            if let info = state.format, !info.demo {
+              ExposureControl(state: state, info: info)
             }
           case .ball:
             Text(state.demo ? "Check the ball" : found ? "Ball found" : "Place one ball").font(

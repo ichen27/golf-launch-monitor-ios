@@ -1,6 +1,33 @@
 import AVKit
 import SwiftUI
 
+struct ExposureControl: View {
+  @ObservedObject var state: Session
+  let info: CaptureInfo
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Exposure limit").font(.footnote.bold())
+      Picker("Exposure limit", selection: $state.exposureLimit) {
+        ForEach(ExposureLimit.allCases, id: \.self) { limit in
+          Text(limit.label).tag(limit)
+        }
+      }.pickerStyle(.segmented).disabled(state.phase != .setup)
+      Text(info.exposureSummary).monospacedDigit()
+      if let applied = info.exposureLimit, applied != state.exposureLimit {
+        Text("Limit unavailable. Camera is using \(applied.label).").foregroundStyle(.orange)
+      } else if info.lightWarning {
+        Text(state.exposureLimit == .auto ? "Too dark. Add light around the ball."
+          : "Too dark. Add light or switch to Auto.").foregroundStyle(.orange)
+      } else if info.slowShutter && state.exposureLimit == .auto {
+        Text("Try 2 ms to reduce blur, or 1 ms in bright light.").foregroundStyle(.orange)
+      } else {
+        Text("If the ball looks dark, add light or switch to Auto.")
+      }
+    }.font(.footnote)
+  }
+}
+
 struct Heights: View {
   @ObservedObject var state: Session
   @Environment(\.dismiss) var dismiss
@@ -21,11 +48,7 @@ struct Heights: View {
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           Section("Sensor timing") {
-            Text(String(format: "%d fps · %.3f ms exposure", info.fps, info.exposure * 1000))
-            if info.slowShutter {
-              Text("Long exposure can hide fast shots. Add light and check the exposure again.")
-                .foregroundStyle(.orange)
-            }
+            ExposureControl(state: state, info: info)
             Stepper(
               String(format: "Row readout   %+.2f ms", state.calibration.readout * 1000),
               value: $state.calibration.readout, in: -info.readoutLimit...info.readoutLimit,
@@ -199,10 +222,14 @@ struct ShotEditor: View {
         }
         if !shot.capture.demo {
           Section("Capture conditions") {
-            Text(
-              String(
-                format: "%.3f ms exposure · %+.2f ms row readout",
-                shot.capture.exposure * 1000, shot.calibration.readout * 1000))
+            Text(shot.capture.exposureSummary)
+            if let limit = shot.capture.exposureLimit {
+              Text("Exposure limit · \(limit.label)")
+            }
+            Text(String(format: "%+.2f ms row readout", shot.calibration.readout * 1000))
+            if shot.capture.lightWarning {
+              Text("Low light. Check that the ball is visible.").foregroundStyle(.orange)
+            }
             if shot.capture.slowShutter {
               Text("Long exposure. Review the ball streak before relying on this shot.")
                 .foregroundStyle(.orange)

@@ -3,6 +3,18 @@ import CoreMotion
 import UIKit
 import simd
 
+extension ExposureLimit {
+  // Invalid resets the camera default. Never ask AVFoundation for an unsupported duration.
+  func duration(minimum: CMTime, maximum: CMTime, frame: CMTime) -> CMTime {
+    guard let milliseconds, minimum.isNumeric, maximum.isNumeric, frame.isNumeric,
+      minimum > .zero, minimum <= maximum, minimum <= frame
+    else { return .invalid }
+    let requested = CMTime(value: Int64(milliseconds), timescale: 1000)
+    guard minimum <= requested else { return .invalid }
+    return min(requested, maximum, frame)
+  }
+}
+
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let session = AVCaptureSession()
   private let motion = CMMotionManager()
@@ -11,23 +23,26 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let context = CIContext()
   private var finder: Detector?
   private var device: AVCaptureDevice?
+  private var exposureLimit = ExposureLimit.auto
   private var rate = 0
   private var previewing = false
   private var lastPreview = -1.0
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var watch: Watch?
+  typealias Swing = (frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?)
   private final class Watch {
+    var impactInfo: CaptureInfo?
     var tracker: PlacementTracker
     let up: V3
     let buffer: ImpactBuffer
     let status: (SwingTrigger.Event) -> Void
-    let done: (Result<([CMSampleBuffer], Calibration), Error>) -> Void
+    let done: (Result<Swing, Error>) -> Void
     var event = SwingTrigger.Event.waiting
     init(
       setup: Calibration, zone: PlacementZone, buffer: ImpactBuffer,
       status: @escaping (SwingTrigger.Event) -> Void,
-      done: @escaping (Result<([CMSampleBuffer], Calibration), Error>) -> Void
+      done: @escaping (Result<Swing, Error>) -> Void
     ) {
       self.tracker = PlacementTracker(zone: zone, setup: setup)
       self.up = setup.up
@@ -39,7 +54,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   func monitor(
     _ setup: Calibration, zone: PlacementZone, status: @escaping (SwingTrigger.Event) -> Void,
-    done: @escaping (Result<([CMSampleBuffer], Calibration), Error>) -> Void
+    done: @escaping (Result<Swing, Error>) -> Void
   ) {
     queue.async {
       do {
@@ -65,8 +80,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if event == .complete, let placement = watch.tracker.placement {
         let frames = try watch.buffer.drain()
         self.watch = nil
-        DispatchQueue.main.async { watch.done(.success((frames, placement))) }
+        let capture = watch.impactInfo ?? config
+        DispatchQueue.main.async { watch.done(.success((frames, placement, capture))) }
       } else if event != watch.event {
+        if event == .impact { watch.impactInfo = config }
         watch.event = event
         DispatchQueue.main.async { watch.status(event) }
       }
@@ -81,9 +98,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
     let size = CMVideoFormatDescriptionGetDimensions(d.activeFormat.formatDescription)
+    let offset = Double(d.exposureTargetOffset)
     return CaptureInfo(
       fps: rate, width: Int(size.width), height: Int(size.height),
-      exposure: d.exposureDuration.seconds, iso: Double(d.iso), camera: d.localizedName, demo: false
+      exposure: d.exposureDuration.seconds, iso: Double(d.iso), camera: d.localizedName, demo: false,
+      exposureLimit: exposureLimit, exposureOffset: offset.isFinite ? offset : nil
     )
   }
   final class Recording {
@@ -112,7 +131,27 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
+  func setExposureLimit(_ limit: ExposureLimit) {
+    queue.async {
+      guard self.watch == nil, self.recording == nil else { return }
+      self.applyExposureLimit(limit)
+    }
+  }
+
+  private func applyExposureLimit(_ limit: ExposureLimit) {
+    guard let d = device, d.isExposureModeSupported(.continuousAutoExposure) else { return }
+    do { try d.lockForConfiguration() } catch { return }
+    defer { d.unlockForConfiguration() }
+    let duration = limit.duration(
+      minimum: d.activeFormat.minExposureDuration, maximum: d.activeFormat.maxExposureDuration,
+      frame: d.activeVideoMaxFrameDuration)
+    d.exposureMode = .continuousAutoExposure
+    d.activeMaxExposureDuration = duration
+    exposureLimit = duration.isValid ? limit : .auto
+  }
+
   func start(
+    exposureLimit: ExposureLimit,
     preview: @escaping (CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
@@ -121,6 +160,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.failure = failed
       do {
         if self.device == nil { try self.configure() }
+        // Format and preset changes reset the auto-exposure ceiling.
+        self.applyExposureLimit(exposureLimit)
         guard self.motion.isDeviceMotionAvailable else {
           throw Issue("Motion sensors unavailable.")
         }

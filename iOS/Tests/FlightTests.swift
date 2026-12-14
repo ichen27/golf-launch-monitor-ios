@@ -770,6 +770,51 @@ extension FlightTests {
     }
   }
 
+  func testExposureLimitsRespectFormatAndFrameInterval() {
+    let one = CMTime(value: 1, timescale: 1000)
+    let two = CMTime(value: 2, timescale: 1000)
+    func duration(_ limit: ExposureLimit, minimum: CMTime = CMTime(value: 1, timescale: 10000),
+      maximum: CMTime = CMTime(value: 1, timescale: 30),
+      frame: CMTime = CMTime(value: 1, timescale: 240)) -> CMTime {
+      limit.duration(minimum: minimum, maximum: maximum, frame: frame)
+    }
+    XCTAssertFalse(duration(.auto).isValid)
+    XCTAssertEqual(duration(.oneMS), one)
+    XCTAssertEqual(duration(.twoMS, frame: CMTime(value: 1, timescale: 120)), two)
+    XCTAssertEqual(duration(.twoMS, maximum: one), one)
+    XCTAssertEqual(duration(.twoMS, frame: one), one)
+    XCTAssertFalse(duration(.oneMS, minimum: two).isValid)
+    XCTAssertFalse(duration(.oneMS, frame: .invalid).isValid)
+    XCTAssertFalse(duration(.twoMS, maximum: .indefinite).isValid)
+    XCTAssertFalse(duration(.twoMS, minimum: two, maximum: one).isValid)
+  }
+
+  func testExposurePreferenceAndLegacyRecordings() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    XCTAssertEqual(ExposureLimit.saved(defaults), .auto)
+    defaults.set(ExposureLimit.oneMS.rawValue, forKey: ExposureLimit.key)
+    XCTAssertEqual(ExposureLimit.saved(defaults), .oneMS)
+    defaults.set("unknown", forKey: ExposureLimit.key)
+    XCTAssertEqual(ExposureLimit.saved(defaults), .auto)
+    let old = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.004038,
+      iso: 2000, camera: "wide", demo: false)
+    func roundTrip(_ info: CaptureInfo) throws -> CaptureInfo {
+      try JSONDecoder().decode(CaptureInfo.self, from: JSONEncoder().encode(info))
+    }
+    var info = try roundTrip(old)
+    XCTAssertNil(info.exposureLimit)
+    XCTAssertFalse(info.lightWarning)
+    info.exposureLimit = .twoMS
+    info.exposureOffset = -1.1
+    let shot = try roundTrip(info)
+    XCTAssertEqual(shot.exposureLimit, .twoMS)
+    XCTAssertTrue(shot.lightWarning)
+    XCTAssertEqual(shot.timingKey, old.timingKey)
+    XCTAssertEqual(shot.exposure, old.exposure)
+  }
+
   func testSensorTimingIsFormatSpecific() throws {
     let name = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
