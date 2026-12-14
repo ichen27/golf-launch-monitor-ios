@@ -1,0 +1,338 @@
+{
+  "curriculum": "bag-v3",
+  "lofts": {
+    "Driver": 10.5,
+    "3W": 15,
+    "4W": 16.5,
+    "5W": 18,
+    "6W": 19.5,
+    "7W": 21,
+    "8W": 22.5,
+    "9W": 24,
+    "2H": 17.5,
+    "3H": 20,
+    "4H": 22.5,
+    "5H": 25.5,
+    "6H": 29,
+    "7H": 33,
+    "8H": 37,
+    "9H": 41,
+    "4i": 22,
+    "5i": 25,
+    "6i": 28.5,
+    "7i": 32.5,
+    "8i": 37,
+    "9i": 41.5,
+    "PW": 46,
+    "48°": 48,
+    "50°": 50,
+    "52°": 52,
+    "54°": 54,
+    "56°": 56,
+    "60°": 60
+  },
+  "shots": [
+    "full",
+    "half",
+    "three-quarter",
+    "high",
+    "stinger",
+    "draw",
+    "fade",
+    "slice",
+    "hook",
+    "thin",
+    "chunk",
+    "shank",
+    "chip",
+    "open-face",
+    "soft-high"
+  ],
+  "paired_sets": {
+    "foam-train": {
+      "seed": 412,
+      "extended": false,
+      "rows": 36000,
+      "cells": 435,
+      "minimum_per_cell": 82,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 2,
+        "6i": 26,
+        "7i": 59,
+        "8i": 45,
+        "9i": 14
+      }
+    },
+    "foam-eval": {
+      "seed": 805,
+      "extended": false,
+      "rows": 4000,
+      "cells": 435,
+      "minimum_per_cell": 9,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 1,
+        "6i": 1,
+        "7i": 6,
+        "8i": 11,
+        "9i": 3
+      }
+    },
+    "extended-train": {
+      "seed": 412,
+      "extended": true,
+      "rows": 72000,
+      "cells": 435,
+      "minimum_per_cell": 165,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 8,
+        "6i": 45,
+        "7i": 115,
+        "8i": 90,
+        "9i": 34
+      }
+    },
+    "extended-eval": {
+      "seed": 805,
+      "extended": true,
+      "rows": 4000,
+      "cells": 435,
+      "minimum_per_cell": 9,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 1,
+        "6i": 1,
+        "7i": 6,
+        "8i": 10,
+        "9i": 3
+      }
+    },
+    "delivery-train": {
+      "seed": 72101,
+      "extended": true,
+      "rows": 32768,
+      "cells": 435,
+      "minimum_per_cell": 75,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 4,
+        "6i": 22,
+        "7i": 57,
+        "8i": 33,
+        "9i": 12
+      }
+    },
+    "delivery-dev": {
+      "seed": 72102,
+      "extended": true,
+      "rows": 4096,
+      "cells": 435,
+      "minimum_per_cell": 9,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 0,
+        "6i": 2,
+        "7i": 7,
+        "8i": 4,
+        "9i": 3
+      }
+    },
+    "delivery-test": {
+      "seed": 72103,
+      "extended": true,
+      "rows": 8192,
+      "cells": 435,
+      "minimum_per_cell": 18,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 1,
+        "6i": 7,
+        "7i": 14,
+        "8i": 10,
+        "9i": 4
+      }
+    },
+    "fusion-train": {
+      "seed": 73201,
+      "extended": true,
+      "rows": 49152,
+      "cells": 435,
+      "minimum_per_cell": 112,
+      "soft_iron_EVA": {
+        "4i": 1,
+        "5i": 3,
+        "6i": 41,
+        "7i": 69,
+        "8i": 62,
+        "9i": 17
+      }
+    },
+    "fusion-test": {
+      "seed": 73202,
+      "extended": true,
+      "rows": 8192,
+      "cells": 435,
+      "minimum_per_cell": 18,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 1,
+        "6i": 3,
+        "7i": 13,
+        "8i": 8,
+        "9i": 4
+      }
+    },
+    "transfer-test": {
+      "seed": 75101,
+      "extended": true,
+      "rows": 43500,
+      "cells": 435,
+      "minimum_per_cell": 100,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 3,
+        "6i": 39,
+        "7i": 76,
+        "8i": 65,
+        "9i": 25
+      }
+    },
+    "spin-prior-train": {
+      "seed": 74101,
+      "extended": true,
+      "rows": 1740,
+      "cells": 435,
+      "minimum_per_cell": 4,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 0,
+        "6i": 0,
+        "7i": 1,
+        "8i": 0,
+        "9i": 0
+      }
+    },
+    "spin-prior-eval": {
+      "seed": 74102,
+      "extended": true,
+      "rows": 870,
+      "cells": 435,
+      "minimum_per_cell": 2,
+      "soft_iron_EVA": {
+        "4i": 0,
+        "5i": 0,
+        "6i": 0,
+        "7i": 1,
+        "8i": 1,
+        "9i": 0
+      }
+    }
+  },
+  "first_camera_blocks": {
+    "frames-dev": {
+      "start": 7000000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "frames-test": {
+      "start": 7100000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "frames-confirm": {
+      "start": 7200000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "frames-stress": {
+      "start": 7300000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "shots-train": {
+      "start": 4400000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "shots-test": {
+      "start": 4500000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "residual": {
+      "start": 1100000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "audit": {
+      "start": 1200000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "field-train": {
+      "start": 6100000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "field-test": {
+      "start": 6600000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "crop": {
+      "start": 6200000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "training": {
+      "start": 6260000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "development": {
+      "start": 6400000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "holdout": {
+      "start": 6500000,
+      "rows": 928,
+      "cells": 928,
+      "minimum_per_cell": 1
+    },
+    "motion-train": {
+      "start": 310000,
+      "rows": 870,
+      "cells": 870,
+      "minimum_per_cell": 1
+    },
+    "motion-dev": {
+      "start": 420000,
+      "rows": 870,
+      "cells": 870,
+      "minimum_per_cell": 1
+    },
+    "motion-test": {
+      "start": 530000,
+      "rows": 870,
+      "cells": 870,
+      "minimum_per_cell": 1
+    }
+  },
+  "verified_files": {}
+}

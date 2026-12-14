@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.coverage_report import counts, scene_rows
+from vision.coverage_report import counts, examples, scene_rows
 from vision.curriculum import (
     BAG,
     KINDS,
@@ -170,6 +170,19 @@ class CoverageTests(unittest.TestCase):
 
     def test_published_schedules(self):
         root = Path(__file__).resolve().parents[1] / "examples/coverage"
+        root = root / VERSION
+        for split in ("foam-train", "foam-eval"):
+            n, seed, extended = PAIRS[split]
+            a = generate(n, seed, extended=extended)
+            with (root / (split + ".csv")).open() as f:
+                rows = list(csv.DictReader(f))
+            for row, expected in zip(rows, examples(a), strict=True):
+                self.assertEqual(row.keys(), expected.keys())
+                for k, value in expected.items():
+                    if isinstance(value, float):
+                        self.assertAlmostEqual(float(row[k]), value, delta=1.1e-4)
+                    else:
+                        self.assertEqual(row[k], str(value))
         for split in ("field-train", "field-test"):
             with (root / (split + ".csv")).open() as f:
                 rows = list(csv.DictReader(f))
@@ -207,10 +220,12 @@ class CoverageTests(unittest.TestCase):
         n, seed, extended = PAIRS["transfer-test"]
         self.assertEqual(transfer["seed"], seed)
         self.assertEqual(
-            {r["curriculum"] for r in transfer["results"]}, {"legacy", VERSION}
+            {r["curriculum"] for r in transfer["results"]}, {"legacy", "bag-v2"}
         )
-        a = generate(n, seed, extended=extended)
-        actual = counts(a, False)
+        # Compare archived predictions to their own published input panel.
+        frozen = json.loads((root / "coverage.json").read_text())
+        self.assertEqual(frozen["curriculum"], "bag-v2")
+        actual = frozen["paired_sets"]["transfer-test"]
         for row in transfer["results"]:
             self.assertEqual(row["all"]["attempts"], n)
             self.assertEqual(

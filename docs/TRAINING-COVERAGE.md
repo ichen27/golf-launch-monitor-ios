@@ -1,6 +1,6 @@
 # Club, shot and scene coverage
 
-The `bag-v2` schedule is shared by new SwingScope training runs and their independent synthetic evaluations. [Inspect the coverage report](../examples/coverage/coverage.json), [the training scenes](../examples/coverage/field-train.csv) and [the evaluation scenes](../examples/coverage/field-test.csv). See the [model inventory](../vision/models/README.md) for deployment status. A training run leaves the installed iPhone models untouched.
+The `bag-v3` schedule uses the [new foam impact and flight equations](FOAM-PHYSICS.md). See the [current assignments and example pairs](../examples/coverage/bag-v3). Generate fresh caches before training. The following published results and rendered-file counts belong to `bag-v2`. [Inspect the coverage report](../examples/coverage/coverage.json), [the training scenes](../examples/coverage/field-train.csv) and [the evaluation scenes](../examples/coverage/field-test.csv). See the [model inventory](../vision/models/README.md) for deployment status. A training run leaves the installed iPhone models untouched.
 
 ## Offline results
 
@@ -87,7 +87,7 @@ python -m unittest discover -s tests -p test_curriculum.py
 For actual image data install the [vision dependencies](VISION.md) and use a machine with OpenGL. Allow room for about 15 GB of outputs plus 25 GiB of free working space. The following run also validates the saved metadata, seed order and per-clip crop counts.
 
 ```sh
-D=private/bag-v2
+D=private/bag-v3
 python -m vision.field_render "$D/video" train 928
 python -m vision.field_render "$D/video" test 928
 python -m vision.field_train "$D/video" private/shots.pt "$D/field.json" --count 928 --test 928

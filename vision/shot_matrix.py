@@ -8,7 +8,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from flight import INITIAL, RADIUS, step
+from flight import INITIAL, RADIUS, FoamAir, step
 from vision.curriculum import Club
 from vision.foam import impact, launch_values
 from vision.impact import Delivery, direction, unit
@@ -379,6 +379,19 @@ class MatrixSwing(Delivery):
         self.samples = [self.origin]
         drag = 0.5 * 1.184 * np.pi * self.radius**2 * 0.35 / mass
         wind = np.array([s["wind"] * 0.44704, 0.0, 0.0])
+        # Keep the published benchmark and historical matrix on their
+        # frozen equations. Current curriculum rows supply the air profile.
+        air = None
+        if s["foam"] and "curriculum" in s:
+            air = FoamAir(
+                s["grams"],
+                self.radius * 2000,
+                s["texture"],
+                s["air_forward"],
+                s["air_right"],
+                s["decay"],
+            ).prepare(1)
+            self.decay = s["decay"]
         dt = 1 / 960
         ground = False
         for i in range(108):
@@ -388,6 +401,17 @@ class MatrixSwing(Delivery):
             elif ground:
                 pos = last + v * dt
                 v *= 0.997
+            elif air is not None:
+                pos, v = step(
+                    last[:, None],
+                    v[:, None],
+                    i * dt,
+                    dt,
+                    self.axis[:, None],
+                    np.array([self.omega * self.radius]),
+                    air,
+                )
+                pos, v = pos[:, 0], v[:, 0]
             elif s["foam"]:
                 a = -drag * np.linalg.norm(v) * v - [0, 0, 9.80665]
                 pos = last + v * dt + 0.5 * a * dt * dt

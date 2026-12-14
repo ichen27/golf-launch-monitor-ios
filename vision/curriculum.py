@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import numpy as np
 
-VERSION = "bag-v2"
+VERSION = "bag-v3"
 
 
 @dataclass(frozen=True)
