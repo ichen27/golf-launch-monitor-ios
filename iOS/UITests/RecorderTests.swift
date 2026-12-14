@@ -214,7 +214,10 @@ final class RecorderTests: XCTestCase {
     tee.lifetime = .keepAlways
     add(tee)
     hit.tap()
-    // Keep an in-flight frame alongside the tee and landing for camera review.
+    // A preset writes its replay movie before the flight clock starts.
+    let movieSaved = expectation(
+      for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["roundMenu"])
+    wait(for: [movieSaved], timeout: 60)
     sleep(2)
     capture("Pebble flight")
     XCTAssertTrue(web.buttons["Mulligan"].waitForExistence(timeout: 20))
