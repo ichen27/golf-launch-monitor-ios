@@ -8,6 +8,35 @@ final class RecorderTests: XCTestCase {
     add(image)
   }
 
+  #if targetEnvironment(simulator)
+    func testLandscapeClubSelection() {
+      let app = XCUIApplication()
+      app.launchArguments.append("-testClubSelection")
+      app.launch()
+      let picker = app.buttons["liveClub"]
+      XCTAssertTrue(picker.waitForExistence(timeout: 8))
+      XCTAssertGreaterThan(app.frame.width, app.frame.height)
+      for name in ["9 iron", "8 iron", "7 iron"] {
+        picker.tap()
+        let irons = app.segmentedControls.buttons["Irons"]
+        XCTAssertTrue(irons.waitForExistence(timeout: 3))
+        irons.tap()
+        for number in 2...9 {
+          let option = app.buttons["\(number) iron"]
+          XCTAssertTrue(option.waitForExistence(timeout: 2))
+          XCTAssertTrue(option.isHittable)
+        }
+        app.buttons[name].tap()
+        XCTAssertTrue(irons.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(picker.value as? String, name)
+      }
+      picker.tap()
+      app.buttons["Clear club"].tap()
+      XCTAssertTrue(app.buttons["Clear club"].waitForNonExistence(timeout: 3))
+      XCTAssertEqual(picker.value as? String, "No club")
+    }
+  #endif
+
   // Walk through the same Metal view as it moves from Tour to the lab and live game.
   // Opt in only with the simulator engine installed, never write test rounds to a phone.
   func testEmbeddedDisplay() throws {
