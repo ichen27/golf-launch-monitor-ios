@@ -42,3 +42,4 @@ iOS/Fixtures/FoamExtended.json
 # On-device trajectory release weights
 iOS/Fixtures/DenseBall.bin
 iOS/Fixtures/PrecisionNet.bin
+!examples/coverage/*.csv

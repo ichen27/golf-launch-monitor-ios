@@ -1,5 +1,7 @@
 # Measuring club delivery and spin from a rear camera
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 [Open the offline report](../examples/motion/index.html) by downloading it and opening it in a browser. Pick a swing, change the camera and step through the frames. Blue points follow the head before impact. Green points follow the ball after launch. The replay uses compressed previews. The magnified details use crops from the original 1080p frames.
 
 This is a Python experiment on synthetic swings. The camera geometry is known, the clips are short and the dotted texture is custom. The iPhone prototype has no validated club or spin readings. Use the results to plan a physical test.
@@ -55,13 +57,13 @@ cp private/rig/ball.pt private/motion/ball.pt
 python -m vision.motion_data private/motion/train train 2200
 python -m vision.clubnet private/motion/train private/motion/club.pt --device mps
 python -m vision.spinnet private/motion/train private/motion/spin.pt
-python -m vision.motion_data private/motion/test test 60
+python -m vision.motion_data private/motion/test test 870
 mkdir -p private/motion/report
 python -m vision.motion_study private/motion/test private/motion private/motion/report/optics.json
-python -m vision.motion_frames private/motion/confirm 60 --confirm
+python -m vision.motion_frames private/motion/confirm 928 --confirm
 python -m vision.motion_infer private/motion/confirm private/motion --batch private/motion/final.json
 python -m vision.motion_score private/motion/confirm/labels.json private/motion/final.json private/motion/report/results.json
-python -m vision.motion_frames private/motion/stress 100 --stress
+python -m vision.motion_frames private/motion/stress 928 --stress
 python -m vision.motion_infer private/motion/stress private/motion --batch private/motion/stress.json
 python -m vision.motion_score private/motion/stress/labels.json private/motion/stress.json private/motion/report/varied.json
 python -m vision.motion_report private/motion private/motion/report

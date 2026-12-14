@@ -1,5 +1,7 @@
 # Learning from rendered golf swings
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 [Watch five examples](../examples/tracking.mp4). The left panel is the actual 960 × 540 rear view with detections drawn after inference. The right panel shows a separate side camera for inspection and a magnified crop from the rear camera. It includes a practice swing and a failed driver reading. Slow motion holds camera frames while the side view advances between exposures. Times on the side view are relative to simulated contact or closest approach. Measurements appear after processing the burst.
 
 For the current app detector and the six-color training recipe see [color and lighting](COLOR.md). For the later multi-angle experiment with rolling shutter, see the [camera placement study](PLACEMENT.md). The original rear-only experiment below uses its own camera and calibration.
@@ -18,11 +20,13 @@ Use Python 3.13 in the virtual environment from the README and a machine with Op
 python -m pip install -r requirements-vision.txt
 mkdir -p private
 python -m vision.dataset private/clips --train 180 --test 80
-python -m vision.detect private/clips/train private/ball.pt --epochs 18
-python -m vision.score private/clips/test private/ball.pt private/initial.json
-python -m vision.calibrate private/clips/train private/ball.pt private/correction.npz
+python -m vision.field_render private/panels train 928 --full
+python -m vision.field_render private/panels test 928
+python -m vision.detect private/clips/train private/ball.pt --epochs 18 --coverage private/panels
+python -m vision.score private/clips/test private/ball.pt private/initial.json --coverage private/panels
+python -m vision.calibrate private/clips/train private/ball.pt private/correction.npz --coverage private/panels
 python -m vision.dataset private/clips --benchmark --test 120
-python -m vision.score private/clips/benchmark private/ball.pt private/results.json --correction private/correction.npz
+python -m vision.score private/clips/benchmark private/ball.pt private/results.json --correction private/correction.npz --coverage private/panels
 python -m vision.replay private/clips/benchmark private/ball.pt private/correction.npz private/demo.mp4 0 3 10 19 24
 bash ci/run.sh
 ```

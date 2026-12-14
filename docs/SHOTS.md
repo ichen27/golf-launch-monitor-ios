@@ -1,5 +1,7 @@
 # SwingScope shot library
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 Download and open the [interactive report](../examples/shots/trials.html) in a browser. It works offline. Pick a club, shot and training clip to inspect the simulated delivery and flight. Switch the results table between clubs and shot types. The [trial data](../examples/shots/trials.json) contains the training inputs, positive crop counts and paired test outcomes. The [half-speed 6 iron](../iOS/Fixtures/HalfIron/Replay.mov) and [pitching-wedge chip](../iOS/Fixtures/Chip/Replay.mov) use separate demonstration seeds. In the Mac app choose **Range → Outdoor iron**, select either example and press **Play example swing**.
 
 ## What was trained
@@ -50,7 +52,7 @@ python -m vision.shot_scenes "$root/data" --workers 5
 python -m vision.shot_train "$root/data" "$prior" "$root/shots.pt" --device mps
 python -m vision.shot_score "$root/data/test" "$prior" "$root/prior.json"
 python -m vision.shot_score "$root/data/test" "$root/shots.pt" "$root/final.json"
-python -m vision.color_score private/colors/data "$root/shots.pt" "$root/regress.json" --splits confirm --original private/rig/confirm
+python -m vision.color_score private/colors/data "$root/shots.pt" "$root/regress.json" --splits confirm --original private/rig/confirm --coverage private/panels
 python -m vision.shot_report "$root" "$root/trials.json"
 python -m vision.shot_replays "$root/demo" "$root/fixtures"
 python -m unittest discover -s tests -p test_shot_matrix.py -v

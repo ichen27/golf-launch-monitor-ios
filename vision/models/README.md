@@ -2,6 +2,8 @@
 
 [Active definitions](active/) feed the standard iPhone analysis. [Experimental definitions](experimental/) support offline studies and optional, read-only club review. The original Python imports and training commands remain available. This separation describes deployment status. Real-world accuracy still needs validation.
 
+[Training and evaluation coverage](../../docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
+
 ## Active models
 
 The [iOS setup guide](../../iOS/README.md) explains how to install the local exports in `iOS/Fixtures`. A checkout without BallNet supports collection and replay.

@@ -1,5 +1,7 @@
 # Choosing a camera position
 
+See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
+
 [Download the interactive study](../examples/placement.html) and open it locally in a browser. Pick any cell and play the indoor driver or outdoor iron. The [four-camera video](../examples/placement.mp4) shows six strikes and one practice swing at 40× slow motion, using the native 960 × 540 image in each quadrant. Gold marks show tracked centers, and the estimates appear after the burst. These examples come from the initial grid. Each camera processes its own images independently.
 
 ## Decision for phone testing
@@ -45,7 +47,9 @@ Use the environment in [the vision guide](VISION.md). Install FFmpeg with libx26
 
 ```sh
 python -m vision.placement private/rig/train train 432
-python -m vision.detect private/rig/train private/rig/ball.pt --epochs 22
+python -m vision.field_render private/panels train 928 --full
+python -m vision.field_render private/panels test 928
+python -m vision.detect private/rig/train private/rig/ball.pt --epochs 22 --coverage private/panels
 python -m vision.placement private/rig/grid grid 60
 python -m vision.compare private/rig/grid private/rig/ball.pt private/rig/grid.json
 python -m vision.placement private/rig/confirm confirm 140 --poses $(python -m vision.shortlist private/rig/grid.summary.json)
