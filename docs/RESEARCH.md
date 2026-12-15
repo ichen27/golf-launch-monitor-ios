@@ -78,3 +78,5 @@ Use `--reference private/reference.npz` for an eight-input check or `--motion pr
 - The historical model uses 20 perturbed copies per training row. The mixed model repeats historical data to approximately match the synthetic count before perturbation. The exploratory split combines historical rate and mixed axis. Choose a model before collecting a new confirmation session.
 
 Each pair in `mae` and `p90` gives the rate error and shortest angular error, in that order. The `both` count requires strictly below 100 rpm and 1° on the same shot. Keep no-reads and fallback results separate when comparing coverage.
+
+See [calibrated short-flight replay](BURST-REPLAY.md) for screen alignment, motion tracking, sensor timing, spin and flight comparisons.
