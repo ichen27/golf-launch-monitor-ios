@@ -8,6 +8,8 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 
 [Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin. The optional [Unity replay](docs/ARC-LAB.md#unity-replay) draws both paths on a level version of the Dimple range.
 
+[Check automatic screen alignment and sensor timing](docs/SCREEN-CHECK.md), [test spin rate and axis separately](docs/DELIVERY-CALIBRATION.md) and [compare flight calibrations](docs/FLIGHT-CALIBRATION.md) on matched replays. These studies run offline.
+
 [Test spin from club delivery and strike location](docs/SPIN-EVIDENCE.md) on a [balanced physics pilot](docs/SPIN-PILOT.md) and paired phone replays.
 
 [Physics Lab](docs/ENGINE.md) · Test swing torque, shaft flex, club contact, air and ground in Dimple and Arc Lab. [Generate camera clips](docs/ENGINE-VIDEO.md) for blind replay.
