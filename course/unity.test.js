@@ -351,3 +351,29 @@ test("Arc Lab uses the existing range in a dedicated Web player with level, host
   assert.match(replay, /shell\.position = ReplayPoint\(path, path\.Length - 3\)/);
   assert.doesNotMatch(replay, /\.localScale\s*=|ground\.At\(|\.Simulate\(/);
 });
+
+test("Arc Lab's static finish has a human-scale ground contact and valid geometry, Web builds only", () => {
+  const bake = read("../Unity/Assets/Editor/FinishBuild.cs").toString();
+  assert.match(bake, /report.summary.platform != BuildTarget.WebGL/);
+  assert.match(bake, /Vector3.one \/ PebbleCourse.Yard/);
+  const data = read("../Unity/Assets/Editor/Finish.bytes");
+  assert.equal(data.toString("ascii", 0, 4), "ARC1");
+  let offset = 4, low = Infinity, high = -Infinity, total = 0;
+  while (offset < data.length) {
+    const vertices = data.readUInt16LE(offset + 4);
+    const indices = data.readUInt32LE(offset + 6);
+    assert.ok(vertices > 2 && indices > 2 && indices % 3 === 0);
+    offset += 10;
+    for (let i = 0; i < vertices; i++, offset += 9) {
+      const y = data.readInt16LE(offset + 2) / 10000;
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    for (let i = 0; i < indices; i++, offset += 2) assert.ok(data.readUInt16LE(offset) < vertices);
+    total += indices / 3;
+  }
+  assert.equal(offset, data.length);
+  assert.ok(total > 10000);
+  assert.equal(low, 0);
+  assert.ok(Math.abs(high - 2.0905) < 0.001);
+});

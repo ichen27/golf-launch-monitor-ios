@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "4de37353fe40",
+    "revision": "da4e0f6fc304",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -668,7 +668,27 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "88c74812cdd7",
+    "revision": "19f5ac21ef12",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
+  },
+  {
+    "name": "2019 held finish",
+    "category": "Rendering",
+    "source": "Editor/FinishBuild.cs",
+    "description": "Static Tiger Woods portrait for the Arc Lab Web range. The camera can orbit the fixed figure.",
+    "use": "Build the Web range and select Woods ’19 in Arc Lab. The scene processor reads the unrigged mesh in tenths of a millimetre and converts once from metres to yards. This component is specific to the Web build.",
+    "views": [
+      "range/unity/finish.png",
+      "range/unity/finish-rear.png"
+    ],
+    "related": [
+      "Editor/Finish.bytes",
+      "ArcReplay.cs",
+      "Editor/CoveBuild.cs",
+      "Resources/CoveLit.mat"
+    ],
+    "kind": "Component",
+    "revision": "5a4d4fa10fc8",
+    "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];
