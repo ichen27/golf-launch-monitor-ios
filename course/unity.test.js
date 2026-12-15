@@ -335,3 +335,19 @@ test("short chips shorten the camera delay and never track ahead of the ball", (
     }
   }
 });
+
+test("Arc Lab uses the existing range in a dedicated Web player with level, host-supplied positions", () => {
+  const source = (file) => read("../Unity/Assets/" + file + ".cs").toString();
+  const replay = source("ArcReplay");
+  assert.match(replay, /^#if UNITY_WEBGL && !UNITY_EDITOR/);
+  assert.match(source("ArcGolfer"), /^#if UNITY_WEBGL && !UNITY_EDITOR/);
+  assert.match(source("CoveRange"), /#if UNITY_WEBGL && !UNITY_EDITOR\s+PrepareArcReplay\(\);\s+#else\s+Switch\(Mode\.Pebble\)/);
+  assert.match(source("Editor/CoveBuild"), /Build\(BuildTarget\.WebGL, "Builds\/range"\)/);
+  assert.match(source("Tour/LinksTerrain"), /if \(layout == LinksStyle\.Layout\.Range\)\s+return 0;/);
+  assert.match(replay, /gameObject\.name = "ArcReplay"/);
+  assert.match(replay, /public void ShowFrame\(string json\)/);
+  assert.match(replay, /new Vector3\(xyz\[i \+ 1\], xyz\[i \+ 2\], xyz\[i\]\) \/ PebbleCourse\.Yard/);
+  assert.match(replay, /GolfScale\.PlaceBall\(pinnedBall, Vector3\.zero, PebbleCourse\.Yard\)/);
+  assert.match(replay, /shell\.position = ReplayPoint\(path, path\.Length - 3\)/);
+  assert.doesNotMatch(replay, /\.localScale\s*=|ground\.At\(|\.Simulate\(/);
+});

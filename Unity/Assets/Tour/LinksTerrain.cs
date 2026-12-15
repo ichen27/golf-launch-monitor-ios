@@ -67,6 +67,11 @@ namespace SwingScope
         public Vector3 At(Vector2 point) => At(point.x, -point.y);
         public float Height(float x, float z, Vector4 cut)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Arc Lab's supplied range traces use a level plane, even on a mismatched landing lie.
+            if (layout == LinksStyle.Layout.Range)
+                return 0;
+#endif
             float turf = Blend(0, 3.8f, cut.x);
             float sand = LinksStyle.Bunker(1 + cut.y * .22f, x, z) * Blend(-.3f, .55f, cut.x);
             float folds = .49f * Mathf.Sin(.19f * x + .057f * z) + .38f * Mathf.Sin(.22f * z - .068f * x);

@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "69825d240be4",
+    "revision": "e273dba45719",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "85844b9b6234",
+    "revision": "e3f53c0fc908",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "2f20edf3f198",
+    "revision": "db2f9c593478",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "8d56e6f64eaf",
+    "revision": "e10b3d2538bc",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,7 +470,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "e19cc1ad279f",
+    "revision": "73630a713acc",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "9fba06f6b693",
+    "revision": "8cd0b14ba284",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "8e02ffef0741",
+    "revision": "f2c7c5fcd8c3",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "6cce9073eee8",
+    "revision": "a92505536b78",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "7316ea879324",
+    "revision": "f4b841de7258",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "9ce5b256c199",
+    "revision": "5c6df3ddec03",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -623,7 +623,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "b07f70ca467b",
+    "revision": "bc8806663056",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -644,7 +644,31 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "a39086b9105c",
+    "revision": "4de37353fe40",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
+  },
+  {
+    "name": "Arc Lab range replay",
+    "category": "Rendering",
+    "source": "ArcReplay.cs",
+    "description": "Synchronized shot comparisons and an illustrative golfer in the Web build of the Dimple practice range.",
+    "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock.",
+    "views": [
+      "range/unity/arc-address.png",
+      "range/unity/arc-flight.png"
+    ],
+    "related": [
+      "ArcGolfer.cs",
+      "CoveRange.cs",
+      "CoveControls.cs",
+      "GolfTurf.cs",
+      "Tour/LinksTerrain.cs",
+      "Tour/Links.shader",
+      "Editor/CoveBuild.cs",
+      "GolfFlight.cs"
+    ],
+    "kind": "Component",
+    "revision": "88c74812cdd7",
+    "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   }
 ];
