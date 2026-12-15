@@ -1,0 +1,65 @@
+{
+  "source": "synthetic grip",
+  "calibrated": false,
+  "cases": {
+    "Driver": {
+      "assumed_club": {
+        "length_m": 1.05,
+        "head_kg": 0.203,
+        "loft_deg": 15,
+        "frequency_hz": 6,
+        "damping_ratio": 0.1
+      },
+      "end_time_s": 0.22,
+      "max_bend_deg": 16.25092442053941,
+      "final_offset_mm": 28.39179365738252,
+      "peak_strain_j": 12.708793376346922,
+      "rigid": {
+        "speed_m_s": 47.32900564514424,
+        "path_deg": -0.4954830931791194,
+        "attack_deg": 1.7746128683420708,
+        "face_deg": -0.0,
+        "dynamic_loft_deg": 16.999999999999993
+      },
+      "flexible": {
+        "speed_m_s": 48.607070467139025,
+        "path_deg": -0.4505059090504131,
+        "attack_deg": 3.1590993834513172,
+        "face_deg": -0.016635154741153766,
+        "dynamic_loft_deg": 18.548218896629958
+      }
+    },
+    "7 Iron": {
+      "assumed_club": {
+        "length_m": 0.85,
+        "head_kg": 0.266,
+        "loft_deg": 25,
+        "frequency_hz": 7.5,
+        "damping_ratio": 0.12
+      },
+      "end_time_s": 0.22,
+      "max_bend_deg": 8.7832087299199,
+      "final_offset_mm": 27.87562968635419,
+      "peak_strain_j": 5.004748424670655,
+      "rigid": {
+        "speed_m_s": 37.354676161063466,
+        "path_deg": -0.628633545138827,
+        "attack_deg": -3.4577917513361283,
+        "face_deg": -0.0,
+        "dynamic_loft_deg": 20.999999999999993
+      },
+      "flexible": {
+        "speed_m_s": 37.62976866232981,
+        "path_deg": -0.6150930520909648,
+        "attack_deg": -5.087575414287654,
+        "face_deg": -0.030510073181531382,
+        "dynamic_loft_deg": 19.12222056499244
+      }
+    }
+  },
+  "summary": {
+    "paths": 2,
+    "mean_offset_mm": 28.133711671868355,
+    "mean_speed_delta_m_s": 0.7765786616305626
+  }
+}
