@@ -1138,3 +1138,91 @@ extension FlightTests {
     }, c))
   }
 }
+
+extension FlightTests {
+  func testArmedGapAtImpact() {
+    for dropped in [0, 9, 12, 60] {
+      var gate = SwingTrigger()
+      for i in 0..<100 {
+        _ = gate.observe(.init(repeating: 190), at: Double(i)/240, verified: true)
+      }
+      var complete = false
+      for i in (100+dropped)..<240 {
+        let event = gate.observe(.init(repeating: 70), at: Double(i)/240, verified: false)
+        if event == .complete { complete = true; break }
+      }
+      XCTAssertEqual(complete, dropped < 60, "Missing \(dropped) frames")
+    }
+  }
+}
+
+extension FlightTests {
+  func testMotionAndMicrophoneAgreement() {
+    func candidate(fps: Int, area: Int, sound: Double?, background: Int = 20) -> CaptureSource? {
+      var detector = ImpactPulse()
+      var source: CaptureSource?
+      for i in 0..<fps {
+        if let result = detector.push(area: i == fps / 2 ? area : background,
+          time: Double(i)/Double(fps), fps: fps, sound: sound) { source = result.1 }
+      }
+      return source
+    }
+    for fps in [120, 240] {
+      XCTAssertEqual(candidate(fps: fps, area: 300, sound: nil), .motion)
+      XCTAssertNil(candidate(fps: fps, area: 300, sound: 0.5, background: 160))
+      XCTAssertNil(candidate(fps: fps, area: 20, sound: 0.5))
+      XCTAssertNil(candidate(fps: fps, area: 160, sound: 0.1))
+      XCTAssertNil(candidate(fps: fps, area: 160, sound: nil))
+      XCTAssertEqual(candidate(fps: fps, area: 160, sound: 0.52), .assisted)
+    }
+  }
+
+  func testRecoverySurvivesLostLockAndMergesSameContact() {
+    var recovery = ImpactRecovery()
+    let setup = Calibration.initial
+    XCTAssertNil(recovery.position(at: 0))
+    recovery.confirm(setup, at: 1)
+    XCTAssertEqual(recovery.position(at: 1.8)?.ball, setup.ball)
+    let candidate = ImpactCandidate(time: 1.8, placement: setup, source: .motion)
+    recovery.propose(candidate)
+    XCTAssertNil(recovery.take(at: 2.0, primary: nil, checking: false))
+    XCTAssertNil(recovery.take(at: 2.04, primary: nil, checking: true))
+    let primary = ImpactCandidate(time: 1.825, placement: setup, source: .departure)
+    XCTAssertEqual(recovery.take(at: 2.05, primary: primary, checking: false)?.source, .departure)
+    recovery.propose(candidate)
+    XCTAssertNil(recovery.take(at: 2.2, primary: nil, checking: false))
+    recovery.propose(.init(time: 2.4, placement: setup, source: .motion))
+    XCTAssertNil(recovery.position(at: 2.6))
+    XCTAssertEqual(recovery.take(at: 2.65, primary: nil, checking: false)?.time, 2.4)
+    XCTAssertNil(recovery.take(at: 2.7, primary: nil, checking: false))
+  }
+
+  func testRecoveryHistoryAndLateEventWindow() async throws {
+    let format = CaptureInfo(fps: 120, width: 960, height: 540, exposure: 0,
+      iso: 0, camera: "test", demo: true)
+    let buffer = try ImpactBuffer(format: format)
+    let frame = try floorFrame(center: nil)
+    for i in 0..<810 {
+      try buffer.append(frame, time: CMTime(value: Int64(i), timescale: 120))
+      try await Task.sleep(for: .milliseconds(3))
+    }
+    let all = try buffer.drain(fullHistory: true)
+    let late = try buffer.drain(endingAt: 4.5)
+    XCTAssertGreaterThan(all.count, 600)
+    XCTAssertLessThanOrEqual(all.count, 720)
+    XCTAssertLessThanOrEqual(late.count, 240)
+    XCTAssertEqual(try XCTUnwrap(late.last).presentationTimeStamp.seconds, 4.5, accuracy: 0.025)
+    XCTAssertThrowsError(try buffer.drain(endingAt: 0.25))
+    let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try await ImpactBuffer.write(all, to: url)
+    let duration = try await AVURLAsset(url: url).load(.duration).seconds
+    XCTAssertTrue((5.5...6.1).contains(duration))
+    var shot = Shot(calibration: .initial, capture: format, reference: Reference())
+    shot.sourceSignal = .manual
+    let decoded = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(shot))
+    XCTAssertEqual(decoded.sourceSignal, .manual)
+    XCTAssertNil(decoded.launchForPlay)
+    XCTAssertTrue(decoded.status.contains("review only"))
+  }
+}

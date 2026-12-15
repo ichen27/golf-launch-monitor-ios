@@ -55,6 +55,13 @@ struct Heights: View {
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           if state.phase == .setup {
+            Section("Automatic capture") {
+              Toggle("Sound assist · experimental", isOn: Binding(
+                get: { state.soundAssist }, set: { state.setSoundAssist($0) }))
+              Text("Use a sharp sound with movement near the ball. No audio is saved.").font(.footnote)
+              Toggle("Capture diagnostics", isOn: $state.diagnostics)
+              Text("Save timing, frame gaps and trigger events in Files → Dimple → Dimple-capture.jsonl.").font(.footnote)
+            }.listRowBackground(panel)
             if state.calibration.foam == nil, info.width == 1920, info.height == 1080 {
               Section("Check height from ball size") {
                 Text("Set tee height first. Leave a white regulation ball still in the zone. Confirm the estimate against a ruler before use.").font(.footnote)
@@ -289,6 +296,7 @@ struct ShotEditor: View {
         }
         if !shot.capture.demo {
           Section("Capture conditions") {
+            if let source = shot.sourceSignal { Text(source.rawValue) }
             Text(shot.capture.exposureSummary)
             if let limit = shot.capture.exposureLimit {
               Text("Exposure limit · \(limit.label)")

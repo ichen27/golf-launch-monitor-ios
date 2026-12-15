@@ -690,6 +690,7 @@ extension RecorderTests {
       next.tap()
       XCTAssertTrue(app.staticTexts["Place the ball inside the square"].waitForExistence(timeout: 30))
       XCTAssertFalse(app.staticTexts["Ready · swing now"].exists)
+      XCTAssertTrue(app.buttons["saveLastSwing"].isHittable)
       capture("Waiting for first ball")
     #endif
   }

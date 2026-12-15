@@ -38,9 +38,22 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let result, let report { DispatchQueue.main.async { report(result) } }
     }
   }
-  typealias Swing = (frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?)
+  typealias Swing = (
+    frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?, source: CaptureSource
+  )
   private final class Watch {
     var impactInfo: CaptureInfo?
+    var pulse = ImpactPulse()
+    var recovery = ImpactRecovery()
+    var sound: ImpactSound?
+    var soundTime: Double?
+    var log: CaptureLog?
+    var lastFrame: Double?
+    var lastReport = -Double.infinity
+    var late = 0
+    var gaps = 0
+    var maxGap = 0.0
+    deinit { log?.record("watch stopped", frame: lastFrame) }
     var lastReset = -Double.infinity
     var tracker: PlacementTracker
     let up: V3
@@ -62,7 +75,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func monitor(
-    _ setup: Calibration, zone: PlacementZone, status: @escaping (SwingTrigger.Event) -> Void,
+    _ setup: Calibration, zone: PlacementZone, sound: Bool, log: CaptureLog?,
+    soundFailed: @escaping () -> Void, status: @escaping (SwingTrigger.Event) -> Void,
     done: @escaping (Result<Swing, Error>) -> Void
   ) {
     queue.async {
@@ -70,13 +84,57 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard self.session.isRunning, let format = self.config, self.recording == nil else {
           throw Issue("Camera interrupted. Check setup.")
         }
-        self.watch = Watch(
+        let watch = Watch(
           setup: setup, zone: zone, buffer: try ImpactBuffer(format: format),
           status: status, done: done)
+        self.watch = watch
+        watch.log = log
+        log?.record("watch started", value: Double(format.fps))
+        if sound {
+          do {
+            let mic = ImpactSound()
+            let cameraQueue = self.queue
+            try mic.start { [weak camera = self, weak watch] stamp in
+              cameraQueue.async { [weak camera, weak watch] in
+                guard let self = camera, let watch, self.watch === watch,
+                  let clock = self.session.synchronizationClock
+                else { return }
+                let time = CMClockGetHostTimeClock().convertTime(stamp, to: clock).seconds
+                watch.soundTime = time
+                log?.record("sound", frame: time)
+              }
+            }
+            watch.sound = mic
+          } catch {
+            log?.record("sound unavailable")
+            DispatchQueue.main.async { soundFailed() }
+          }
+        }
       } catch { DispatchQueue.main.async { done(.failure(error)) } }
     }
   }
   func pauseMonitoring() { queue.async { self.watch = nil } }
+
+  func saveHistory(_ done: @escaping (Result<Swing, Error>) -> Void) {
+    queue.async {
+      let result = Result<Swing, Error> {
+        guard let watch = self.watch else { throw Issue("No active video history.") }
+        return (
+          try watch.buffer.drain(fullHistory: true),
+          watch.recovery.anchor ?? watch.tracker.placement ?? watch.tracker.setup,
+          self.config, .manual
+        )
+      }
+      DispatchQueue.main.async { done(result) }
+    }
+  }
+
+  func captureOutput(
+    _ output: AVCaptureOutput, didDrop sample: CMSampleBuffer,
+    from connection: AVCaptureConnection
+  ) {
+    watch?.late += 1
+  }
 
   private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3) {
     guard let watch else { return }
@@ -85,26 +143,77 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         throw Issue("Phone moved. Realign the ball and target.")
       }
       try watch.buffer.append(pixel, time: pts)
-      let event = watch.tracker.observe(pixel, at: pts.seconds)
-      if event == .complete, let placement = watch.tracker.placement {
-        let frames = try watch.buffer.drain()
+      let time = pts.seconds
+      if let log = watch.log {
+        if let last = watch.lastFrame, time - last > 1.5 / Double(rate) {
+          watch.gaps += 1
+          watch.maxGap = max(watch.maxGap, time - last)
+          if time - last > 0.04 { log.record("stall", frame: time, value: time - last) }
+        }
+        watch.lastFrame = time
+        if time - watch.lastReport >= 5 {
+          watch.lastReport = time
+          log.record("camera drops", frame: time, value: Double(watch.late))
+          log.record("encoder drops", frame: time, value: Double(watch.buffer.droppedFrames))
+          log.record("frame gaps", frame: time, value: Double(watch.gaps))
+          log.record("largest gap", frame: time, value: watch.maxGap)
+          log.record(
+            "thermal", frame: time, value: Double(ProcessInfo.processInfo.thermalState.rawValue))
+        }
+      }
+      let event = watch.tracker.observe(pixel, at: time)
+      if event == .armed, let placement = watch.tracker.placement {
+        watch.recovery.confirm(placement, at: time)
+      }
+      if let anchor = watch.recovery.position(at: time),
+        let (peak, source) = watch.pulse.observe(
+          pixel, at: anchor.ball, time: time, fps: rate, sound: watch.soundTime)
+      {
+        watch.recovery.propose(.init(time: peak, placement: anchor, source: source))
+      }
+      var primary: ImpactCandidate?
+      if event == .complete, let placement = watch.tracker.placement,
+        let departure = watch.tracker.departure
+      {
+        primary = .init(time: departure, placement: placement, source: .departure)
+      }
+      let selected = watch.recovery.take(at: time, primary: primary, checking: event == .impact)
+      if let selected {
+        let end = selected.time + (selected.source == .departure ? 0.22 : 0.23)
+        let frames = try watch.buffer.drain(endingAt: end)
+        watch.log?.record(
+          selected.source.rawValue, frame: selected.time, value: Double(frames.count))
+        let capture = watch.impactInfo ?? config
+        DispatchQueue.main.async {
+          watch.done(.success((frames, selected.placement, capture, selected.source)))
+        }
+      }
+      // A backup clip may be a waggle. Never cancel the original departure
+      // detector just because we decided to inspect an extra window.
+      if event == .complete {
         // Keep the encoder/GOP history alive while the preceding clip is analyzed.
         // A fresh tracker must verify a stationary ball before another departure.
-        let capture = watch.impactInfo ?? config
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.log?.record("reacquiring placement", frame: time)
         watch.event = .waiting
         watch.impactInfo = nil
         watch.lastReset = pts.seconds
         DispatchQueue.main.async {
-          watch.done(.success((frames, placement, capture)))
           watch.status(.waiting)
         }
       } else if event != watch.event {
-        if event == .impact { watch.impactInfo = config }
+        if event == .waiting {
+          watch.log?.record(
+            watch.event == .impact ? "impact rejected" : "placement lost", frame: time)
+        } else {
+          watch.log?.record(String(describing: event), frame: time)
+        }
+        watch.impactInfo = event == .impact ? config : nil
         watch.event = event
         DispatchQueue.main.async { watch.status(event) }
       }
     } catch {
+      watch.log?.record("capture error", frame: pts.seconds)
       self.watch = nil
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
@@ -118,7 +227,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let offset = Double(d.exposureTargetOffset)
     return CaptureInfo(
       fps: rate, width: Int(size.width), height: Int(size.height),
-      exposure: d.exposureDuration.seconds, iso: Double(d.iso), camera: d.localizedName, demo: false,
+      exposure: d.exposureDuration.seconds, iso: Double(d.iso), camera: d.localizedName,
+      demo: false,
       exposureLimit: exposureLimit, exposureOffset: offset.isFinite ? offset : nil
     )
   }

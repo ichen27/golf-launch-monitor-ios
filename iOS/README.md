@@ -58,7 +58,18 @@ You can start a live game with an empty mat.
 
 **Tee height** is the clearance under the ball. Use zero on the ground. In **Lens / tee**, choose **Mark ball on mat** with the ball directly on the hitting surface. Tee it up at the same spot, then tap **Use estimate** and check the millimeters. Even a small movement toward or away from the lens can look like a change in height. The stepper accepts a measured value. Use **Reset to ground** before returning to the mat. Selecting a club does not change this setting.
 
-**Automatic capture** checks for a departing ball before saving. A person walking across the mark can briefly show **Checking ball**. If the view is blocked and no departure is evident, the camera keeps watching without exporting a movie. Wait for **Ready** after the view clears. Automatic recording keeps the rolling video history while each clip is analyzed. A new ball must be detected at rest again. Up to three clips can be waiting or processing. A full queue pauses capture with a warning. Only the first playable result advances the current turn. Wait for **Ready** before the next intended shot.
+### Capture and recovery
+
+Wait for **Ready · swing now** before each swing. During automatic play Dimple watches for ball departure and checks for a brief burst of motion around the most recent confirmed position. A short obstruction can trigger an extra video. Only a valid flight can advance the game. The first playable result ends the turn. Wait for Ready again before the next intended shot.
+
+**Save last swing** keeps up to six seconds of recent silent video for review while the live camera is watching. Tap it promptly if the automatic trigger missed a shot. A manual save cannot score or change your lie. Open **Review shots** to play the video. Pausing for a menu, leaving the game or finishing the turn discards unsaved history.
+
+Automatic clips use up to two seconds around the event. Saving a clip starts immediately while analysis runs in order. With three analyses outstanding, further clips are saved for review only. Two review writes may be active at once. If both are busy and the analysis queue is full, an automatic capture pauses with an error. Resume through camera setup.
+
+Two optional controls in **Zone → Lens / tee → Automatic capture** start off when the app opens.
+
+- **Sound assist** asks for microphone access. A sharp sound can support weaker tee movement. Nearby bays may cause extra clips. A sound alone cannot trigger a recording. No audio is written to disk. A permission denial leaves visual capture available.
+- **Capture diagnostics** records local timing, frame gaps, drop counts, trigger changes, thermal state, queue activity and results in **Files → On My iPhone → Dimple → Dimple-capture.jsonl**. One previous file is retained on rotation at about 2 MB. Logs include timestamps and shot identifiers. Keep them private. See [capture evaluation](../docs/CAPTURE.md).
 
 **Exposure limit** controls how long the camera gathers light for each frame. Start with **Auto** (the default), then try **2 ms** for a shorter streak or **1 ms** in bright light. The iPhone still adjusts ISO and can expose for less than the selected limit. The app remembers your choice. Check the live exposure and ISO after the preview settles. If the ball looks dark or noisy, add light or return to Auto. Changing the limit leaves the frame rate and row readout calibration alone. Open **Lens / tee** to change this setting.
 
