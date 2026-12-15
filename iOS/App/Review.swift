@@ -266,6 +266,15 @@ struct ShotEditor: View {
               if let name = a.detectorName {
                 Text("Analysis · \(name)").font(.footnote)
               }
+              if a.specializedTrack == false {
+                Text("Angled network requested · standard tracking or driver recovery used.").font(.footnote)
+              }
+              if a.priorSpin != nil {
+                Text("Experimental club-based spin estimate").font(.footnote)
+              }
+              if shot.rangeFlight?.modelVersion == StudyFlight.version {
+                Text("Experimental virtual range flight profile").font(.footnote)
+              }
               if a.driverRecovery == true, a.launch != nil {
                 if let first = a.originalDriverLaunch {
                   Text(String(format: "Initial fit · %.1f mph · replaced after tracking the ball streak",
@@ -521,12 +530,14 @@ struct BallSettings: View {
   @ObservedObject var state: Session
   @State private var useFoam: Bool
   @State private var opticalOnly: Bool
+  @State private var study: StudyOptions
   @State private var profile: PracticeBall
   @Environment(\.dismiss) var dismiss
 
   init(state: Session) {
     self.state = state
     _useFoam = State(initialValue: state.calibration.foam != nil)
+    _study = State(initialValue: state.calibration.study ?? StudyOptions())
     _opticalOnly = State(initialValue: state.calibration.opticalOnly == true)
     _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
   }
@@ -580,6 +591,14 @@ struct BallSettings: View {
             ).font(.footnote)
           }
         }.listRowBackground(panel)
+        if !state.demo && !useFoam && StudyPipeline.available {
+          Section("Experimental · Automatic capture") {
+            Toggle("Angled camera networks", isOn: $study.detector)
+            Toggle("Club-based spin · right-handed", isOn: $study.spin).disabled(opticalOnly)
+            Toggle("Virtual range flight profile", isOn: $study.flight)
+            Text("For regulation shots at 240 fps in landscape. These tests can change scores. A missed track or uncertain delivery falls back to standard analysis. Marked balls still require optical spin.").font(.footnote)
+          }.listRowBackground(panel)
+        }
       }
       .reviewSurface().navigationTitle(state.demo ? "Replay ball" : "Practice ball")
       .navigationBarTitleDisplayMode(
@@ -591,6 +610,8 @@ struct BallSettings: View {
           Button("Apply") {
             state.selectBall(useFoam ? profile : nil)
             state.setOpticalOnly(!useFoam && opticalOnly)
+            if opticalOnly { study.spin = false }
+            state.setStudy(study)
             dismiss()
           }.accessibilityIdentifier("applyProfile")
         }

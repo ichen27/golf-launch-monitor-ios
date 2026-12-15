@@ -177,6 +177,8 @@ BallNet handles setup, manual clips and 120 fps shots. It also retries an automa
 4. Verify the player code and actual club for each swing, particularly when players share a session. Pair by monitor shot ID. Record the environment, outcome, source of spin and normalization status. Leave unavailable readings blank. Save practice swings, failed tracks and monitor misses so coverage can be evaluated.
 5. Use **Export shot** to share the silent movie and metadata. Each recording is stored locally in Documents/SwingScope under a unique ID. The movie is swing.mov. The shot.json file stores setup, requested capture format, initial exposure and ISO, available timestamps, tracking results, reference fields and errors. Use only footage you have permission to collect.
 
+See the [optional camera, spin and flight comparison](../docs/IOS-STUDY.md) for private build settings, native replay and benchmark results.
+
 ## Interpretation and tests
 
 The solver uses gravity, field of view and entered heights to intersect rays with a level plane. It fits launch speed in mph, elevation and signed direction in degrees (positive right) from detected ball positions, apparent size and sample times. The experimental learned correction is disabled. Manual reference fields remain independent of automatic readings. A weak track, high aim sensitivity or detected tilt change can suppress a reading. Yaw and translation can go unnoticed. Live lens distortion defaults to zero. Sensor readout defaults to zero until measured for this camera and format. Check timing gaps, exposure and device orientation on hardware before using any result.

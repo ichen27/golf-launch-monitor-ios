@@ -75,10 +75,22 @@ final class Session: ObservableObject {
   }
   private static let profileKey = "SwingScope.practiceBall"
   private static let opticalKey = "SwingScope.opticalOnly"
+  private static let studyKey = "Dimple.regulationStudy.v1"
+  func setStudy(_ options: StudyOptions, defaults: UserDefaults = .standard) {
+    guard !demo, phase == .setup else { return }
+    let choice = calibration.foam == nil && options.enabled && StudyPipeline.available
+      ? options : nil
+    calibration.study = choice
+    defaults.set(choice.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.studyKey)
+  }
+
   static func liveSetup(defaults: UserDefaults = .standard) -> Calibration {
     var setup = Calibration.initial
     setup.foam = liveProfile(defaults: defaults)
     setup.opticalOnly = setup.foam == nil && defaults.bool(forKey: opticalKey)
+    if setup.foam == nil, let data = defaults.data(forKey: studyKey), StudyPipeline.available {
+      setup.study = try? JSONDecoder().decode(StudyOptions.self, from: data)
+    }
     return setup
   }
 
@@ -667,8 +679,11 @@ final class Session: ObservableObject {
         if let error { throw Issue(error) }
         try await writer?.value
         log?.record("analysis started", shot: item.id)
-        var analysis = try await Analyzer.analyze(
-          item.movie, calibration: item.calibration, impactWindow: writer != nil,
+        let impactWindow = writer != nil
+        let study = StudyPipeline.options(
+          item.calibration, fps: item.capture.fps, automatic: impactWindow)
+        var analysis = try await StudyPipeline.detect(
+          item.movie, setup: item.calibration, fps: item.capture.fps, automatic: impactWindow,
           driver: item.reference.club == "Driver")
         // Backup windows can include another motion. Only play a fit at the
         // proposed event, never a stray trajectory from the surrounding history.
@@ -691,17 +706,18 @@ final class Session: ObservableObject {
           analysis = await ClubLab.projectFoam(
             analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
             fps: item.capture.fps)
-        } else if item.reference.club == "Driver", item.capture.fps == 240,
-          let launch = analysis.launch, ClubLab.available
-        {
+        } else if (study.spin || item.reference.club == "Driver"), analysis.launch != nil {
           do {
-            let (_, reading) = try await ClubLab.measure(
-              item.movie, setup: item.calibration, launch: launch, club: item.reference.club)
-            analysis.clubDelivery = reading.delivery
-            log?.record("driver club speed", value: reading.speed, shot: item.id)
+            analysis = try await StudyPipeline.refine(
+              analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
+              fps: item.capture.fps, automatic: impactWindow)
+            if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
+              log?.record("driver club speed", value: delivery.speed, shot: item.id)
+            }
           } catch {
             // Losing the club never invalidates a measured ball launch.
-            log?.record("driver club unavailable", shot: item.id, reason: error.localizedDescription)
+            log?.record(item.reference.club == "Driver" ? "driver club unavailable" : "club unavailable",
+              shot: item.id, reason: error.localizedDescription)
           }
         }
         if analysis.driverRecovery == true, let launch = analysis.launch {
@@ -710,10 +726,10 @@ final class Session: ObservableObject {
         }
         shot.analysis = analysis
         if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
-          shot.rangeFlight = RegulationFlight.flight(
+          shot.rangeFlight = StudyPipeline.project(
             .init(
               mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
-            optical: analysis.spin?.source == .optical)
+            optical: analysis.spin?.source == .optical, study: study.flight)
         }
       } catch { shot.error = error.localizedDescription }
       do {
