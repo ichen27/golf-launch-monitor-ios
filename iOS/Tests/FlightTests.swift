@@ -165,6 +165,69 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(PlacementZone(Pixel(-50, 800)).center, Pixel(110, 429))
   }
 
+  func testEmptyZoneLocksMatButOnlyAPlacedBallArms() throws {
+    let state = Session()
+    state.loadReplay()
+    state.demo = false
+    state.findBall()
+    state.lockForPlay()
+    XCTAssertEqual(state.phase, .setup, "A live game still requires mat alignment")
+    state.notice = nil
+    state.calibration.matStart = Pixel(384, 510)
+    state.calibration.target = Pixel(610, 403)
+    XCTAssertFalse(state.hasBall)
+    XCTAssertFalse(state.canStartTracking)
+    state.lockForPlay()
+    XCTAssertNil(state.notice)
+    XCTAssertEqual(state.phase, .ready)
+    XCTAssertFalse(state.hasBall)
+    XCTAssertFalse(state.readyToSwing)
+    let setup = state.calibration
+    XCTAssertEqual(setup.ball, state.zone.center)
+
+    var tracker = PlacementTracker(zone: state.zone, setup: setup)
+    let empty = try floorFrame(center: nil)
+    for i in 0...120 {
+      let t = Double(i) / 240
+      tracker.scan([], at: t)
+      XCTAssertEqual(tracker.observe(empty, at: t), .waiting)
+    }
+    XCTAssertNil(tracker.placement)
+    let actual = Pixel(535, 422)
+    let frame = try floorFrame(center: actual)
+    tracker.scan([actual], at: 0.6)
+    XCTAssertNil(tracker.placement)
+    tracker.scan([actual], at: 0.7)
+    for i in 0...65 { _ = tracker.observe(frame, at: 0.7 + Double(i) / 240) }
+    XCTAssertEqual(tracker.observe(frame, at: 0.98), .armed)
+    let placed = try XCTUnwrap(tracker.placement)
+    XCTAssertEqual(placed.ball, actual)
+    XCTAssertEqual(placed.matStart, setup.matStart)
+    XCTAssertEqual(placed.target, setup.target)
+  }
+
+  func testZonePreviewIgnoresDetectionsAndFindsUsableGround() throws {
+    let state = Session()
+    state.demo = false
+    state.calibration = try Assets.replay()
+    let point = Pixel(535, 422)
+    state.updateBall([point])
+    state.updateBall([point])
+    XCTAssertEqual(state.calibration.ball, point)
+    XCTAssertEqual(state.gameSetup?.ball, state.zone.center)
+    state.updateBall([])
+    XCTAssertEqual(state.gameSetup?.ball, state.zone.center)
+
+    state.setZone(Pixel(480, 280))
+    XCTAssertFalse(state.hasBall)
+    XCTAssertFalse(state.calibration.inRange(state.zone.center))
+    let anchor = try XCTUnwrap(state.gameSetup?.ball)
+    XCTAssertTrue(state.zone.contains(anchor))
+    XCTAssertTrue(state.calibration.inRange(anchor))
+    state.setZone(Pixel(480, 130))
+    XCTAssertNil(state.gameSetup)
+  }
+
   func testZoneReacquiresAndFreezesPlacementThroughImpact() throws {
     let c = try Assets.replay()
     let zone = PlacementZone()

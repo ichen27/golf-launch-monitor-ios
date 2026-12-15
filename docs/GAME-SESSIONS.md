@@ -13,7 +13,7 @@ Only the existing session and camera handlers can persist a score or request a c
 ## Play and review
 
 1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Follow [camera setup](../iOS/README.md#play-a-swing). Set the target line, tap **Start playing**, then wait for Ready and swing. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
+2. Follow [camera setup](../iOS/README.md#play-a-swing). Enter the lens height, confirm the zone and set the target line. Tap **Start playing**, place one ball in the zone, then wait for Ready and swing. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
 5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
@@ -36,7 +36,7 @@ When an older camera recording has no reliable flight, replay can retry analysis
 
 ## Automatic capture and playback
 
-Drag the 200 × 200 placement square in the 960 × 540 live analysis view. **Reset ball zone** restores its default position. Two scans must agree within three pixels before a ball is confirmed. Keep only one ball in the square. Yellow stripes mark areas outside the working range or locked aim tolerance. Tap two points on a straight mat edge parallel to your intended shot line, near end first. The dashed line previews the resulting direction through the ball.
+Drag the 200 × 200 placement square in the 960 × 540 live analysis view. **Reset** in Zone restores its default position. You can leave the square empty during setup. Yellow stripes mark areas outside the working range or locked aim tolerance. Tap two points on a straight mat edge parallel to your intended shot line, near end first. The dashed line previews the direction through the zone center or the nearest usable grid sample. This point never arms the camera. After **Start playing**, place one ball in the square. Two scans must agree within three pixels before a ball is confirmed.
 
 Pale dots show a visual estimate of a level surface. The phone samples color and brightness below the center of the square, follows similar neighboring patches and projects a 15 cm grid using gravity, field of view and lens height. Shadows, uneven lighting and objects that match the mat can mislead it. The overlay does not measure elevation, slope or obstacles and does not alter flight physics.
 

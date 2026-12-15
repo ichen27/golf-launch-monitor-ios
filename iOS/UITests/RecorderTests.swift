@@ -650,6 +650,50 @@ extension RecorderTests {
 }
 
 extension RecorderTests {
+  func testStartWithEmptyZone() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launchArguments.append("-testEmptyZone")
+      app.launch()
+      app.buttons["range"].tap()
+      let next = app.buttons["primary"]
+      XCTAssertTrue(next.waitForExistence(timeout: 8))
+      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        throw XCTSkip("Requires the local camera model.")
+      }
+      XCTAssertFalse(app.buttons["Zone"].isEnabled)
+      XCTAssertFalse(app.buttons["Aim"].isEnabled)
+      capture("Live camera setup")
+      next.tap()
+      let height = app.alerts.textFields.firstMatch
+      XCTAssertTrue(height.waitForExistence(timeout: 3))
+      let confirm = app.alerts.buttons["Set ball zone"]
+      XCTAssertFalse(confirm.isEnabled)
+      height.typeText("6")
+      XCTAssertFalse(confirm.isEnabled)
+      height.typeText("5")
+      XCTAssertTrue(confirm.isEnabled)
+      confirm.tap()
+      let frame = app.otherElements["setupFrame"]
+      XCTAssertTrue(frame.waitForExistence(timeout: 4))
+      frame.coordinate(withNormalizedOffset: CGVector(dx: 0.81, dy: 0.79)).tap()
+      XCTAssertFalse(app.buttons["Aim"].isEnabled)
+      XCTAssertTrue(next.isEnabled)
+      capture("Empty zone")
+      next.tap()
+      XCTAssertFalse(next.isEnabled)
+      frame.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.945)).tap()
+      XCTAssertFalse(next.isEnabled)
+      frame.coordinate(withNormalizedOffset: CGVector(dx: 0.665, dy: 0.715)).tap()
+      XCTAssertTrue(next.isEnabled)
+      capture("Aim without detection")
+      next.tap()
+      XCTAssertTrue(app.staticTexts["Place the ball inside the square"].waitForExistence(timeout: 30))
+      XCTAssertFalse(app.staticTexts["Ready · swing now"].exists)
+      capture("Waiting for first ball")
+    #endif
+  }
+
   func testTwoPointMatAim() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()

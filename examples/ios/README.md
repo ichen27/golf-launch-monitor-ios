@@ -10,11 +10,11 @@ Tap an illustration to start a session. Use **Resume** to return to an unfinishe
 
 ## Set up and swing
 
-The three setup screens below use a fixed synthetic camera frame with a simulated ball detection. Check the [phone position and heights](camera-step.jpg), then tap the ball to position the square.
+These screens use a fixed synthetic camera frame with no detections. Check the [phone position](camera-step.jpg), enter the lens height and tap the hitting spot to position the square. You can leave the zone empty.
 
-![Ball placement with a confirmed ball in a test frame](ball-step.jpg)
+![Setting the detection zone before placing a ball](ball-step.jpg)
 
-In **Aim**, tap a near point and a far point along the same mat edge. Choose an edge parallel to the target line. Drag either marker to adjust. The dashed line shows the resulting aim through the ball. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
+In **Aim**, tap a near point and a far point along the same mat edge. Choose an edge parallel to the target line. Drag either marker to adjust. The dashed line previews your aim in the zone. Tap **Start playing**, [place a ball in the square](first-ball.jpg) and wait for **Ready** before swinging. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
 
 ![Two numbered points aligned with the simulated mat and the shot delay control](aim-and-delay.jpg)
 
