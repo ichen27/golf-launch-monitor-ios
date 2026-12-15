@@ -17,7 +17,10 @@ from vision.engine_video import (
     native_club,
     read_events,
     read_profile,
+    scan_projection,
     synthetic_profile,
+    treatment,
+    visible_fraction,
 )
 from vision.engine_video_score import score
 
@@ -135,6 +138,69 @@ class EngineVideoTests(unittest.TestCase):
             end = (ticks[-1] + 250) / 60000
             self.assertLess(end - 64.5 / 240, t)
             self.assertGreater(end - 31.5 / 240, t)
+
+    def test_treatments_are_repeatable_and_independent_of_scan_experiment(self):
+        cameras = [synthetic_profile(), replace(synthetic_profile(), source="other")]
+        rows = []
+        for i in range(128):
+            camera, recorded = treatment(str(i), cameras)
+            other, simulated = treatment(str(i), cameras, [-4.17], "dots")
+            self.assertIs(camera, other)
+            self.assertEqual(camera.calibration["readout"], 0)
+            self.assertEqual(recorded["readoutSource"], "configured")
+            self.assertEqual(
+                simulated,
+                dict(
+                    recorded,
+                    readoutSource="simulated",
+                    readoutSeconds=-0.00417,
+                    marking="dots",
+                ),
+            )
+            rows.append((camera.source, recorded))
+        self.assertEqual(
+            len({(source, r["marking"], r["inside"]) for source, r in rows}), 8
+        )
+        self.assertEqual(len({r["color"] for _, r in rows}), 6)
+        self.assertEqual(len({r["light"] for _, r in rows}), 6)
+        for invalid in ([], [float("nan")], [5.0]):
+            with self.assertRaises(ValueError):
+                treatment("x", cameras, invalid)
+
+    def test_signed_row_time_in_projection(self):
+        cam = Sensor(synthetic_profile().calibration)
+        swing = EngineSwing(self.event, 42, 0)
+        t = 0.003
+        global_center = cam.project(swing.pose(t)[0])
+        np.testing.assert_allclose(scan_projection(cam, swing, t), global_center)
+        for readout in (-0.00417, 0.00417):
+            cam.readout = readout
+            p = scan_projection(cam, swing, t)
+            self.assertGreater(np.linalg.norm(p - global_center), 0.1)
+            delta = ((p[1] + 0.5) / cam.height - 0.5) * readout
+            np.testing.assert_allclose(
+                p, cam.project(swing.pose(t + delta)[0]), atol=1e-5
+            )
+
+    def test_markings_follow_right_handed_launch_axes_and_stop_for_whiffs(self):
+        for axis, point, expected in [
+            (0, [0, 0, 1], [-1, 0, 0]),
+            (90, [1, 0, 0], [0, 1, 0]),
+        ]:
+            self.event["launch"].update(direction=0, loft=0, spin=3000, axis=axis)
+            swing = EngineSwing(self.event, 42, 0)
+            # A quarter revolution at 3,000 rpm takes 5 ms. Undo initial texture.
+            turn = swing.pose(0.005)[1] @ swing.pose(0)[1].T
+            np.testing.assert_allclose(turn @ point, expected, atol=1e-9)
+            whiff = EngineSwing(self.event, 42, 0, miss=True)
+            np.testing.assert_allclose(whiff.pose(0.005)[1], whiff.pose(0)[1])
+
+    def test_fraction_weights_exposure_instead_of_counting_blur_trail(self):
+        hard = np.array([255, 0, 0, 0, 0], dtype=np.uint8)
+        blur = np.full(5, 51, dtype=np.uint8)
+        self.assertAlmostEqual(visible_fraction(hard, 2), 1 / np.pi)
+        self.assertEqual(visible_fraction(hard, 2), visible_fraction(blur, 2))
+        self.assertEqual(visible_fraction(hard, 0), 0)
 
     def test_native_spelling(self):
         self.assertEqual(native_club("3 Wood"), "3 wood")

@@ -52,3 +52,26 @@ done
 Each video folder contains swing.mp4 and setup.json. Each evaluator row links the opaque video ID to the engine event ID, camera fingerprint, capture profile, appearance, impact time, delivered club and true launch. Frame entries hold clock ticks, center x/y, projected diameter in full resolution pixels and count of pixels touched by the visible ball during exposure. Coordinates may leave the image. No inference process needs that file.
 
 The scorer rejects missing or extra prediction files. An explicit no-read contributes to the attempt count and cannot pass. The launch gate requires speed within 3 mph and both angles within 1.5°. Errors include sample counts, median and worst absolute differences among returned values. Optical and estimated spin stay separate. Whiffs measure false launches. Tune on development only and reserve the test results for the frozen model.
+
+## Experimental training video
+
+Use `--training` to opt into `engine-video-v2`. Existing examples and the default renderer keep their v1 IDs, timing, appearance and answer format. The flag creates synthetic video and labels only. It leaves all model weights and live scoring unchanged.
+
+For a small run using the [spin pilot](SPIN-PILOT.md), start with a few training events. This example uses the illustrative camera. For private phone-profile runs also pass `--phone-dir "$PHONE_EXPORT" --sequences ...` with explicitly reserved training recordings.
+
+```sh
+head -n 5 private/spin-pilot-v1/train.jsonl > private/example-train.jsonl
+python -m vision.engine_video private/example-train.jsonl private/v2-train \
+  --training --readout-ms 0 2.5 4.17 --marking mixed --controls
+python -m vision.engine_training private/v2-train private/v2-crops
+python -m unittest discover -s tests -p 'test_engine*.py'
+```
+
+- A separate deterministic draw selects each camera, light, scene, ball color, surface, clutter setting and marking from the choices supported by that setting. A small sample can repeat a treatment. With the same event, view and recording pool, separate runs with `--marking dots` or `--marking plain` hold other factors fixed. Treat these as paired observations of the same shot. The camera allocation check applies within one invocation. Across separate runs, reserve distinct recording lists and compare camera fingerprints before training. Keep all versions of each family in one split.
+- The dimpled ball can have a 34-dot pattern or no ink. The shader rotates it from a random starting orientation at the engine's launch rpm and axis during each exposure. Positive tilt bends toward the player's right. The near-impact texture uses a constant rate. Long-flight spin decay, actual ball artwork, club flex and detailed clubface shape are outside this video model. The club mesh uses the delivered center-face angles and offsets. Where supplied, the local contact angles including bulge and roll remain separate evaluator labels.
+- Without an override the renderer uses the configured readout, which can be zero when unknown. Each `--readout-ms` value is a **simulation hypothesis**. Positive values expose lower rows later. The ±4.17 ms range approximates one 240 fps frame interval. It does not establish the phone's sensor timing. A single value fixes that factor for an entire run. The original setup stays unchanged in blind inputs. Only the answers give `readoutSeconds` and `readoutSource` (`configured` or `simulated`).
+- The five existing frame columns stay in place. Centers now use the exposure midpoint of the projected sensor row. The parallel `visibility` list sums per-pixel ball coverage over five shutter samples, divides by the projected disk area and caps at one. This approximates visible area before codec and lens effects. A long blur streak can touch many pixels without providing a usable detection.
+
+The crop adapter reads only `answers/train.jsonl` and matching training movies, rejects v1 and other splits, verifies timestamps, then decodes a 30-frame contact window at 960 × 540. It uses the color detector's proposal and jitter rules plus up to three visible airborne patches per strike. A stationary ball in a whiff is still a positive for ball detection. No target data enters inference.
+
+Each private NPZ contains `x` (uint8 RGB, N × 32 × 32 × 3) and `y` (float32, N × 4) for [BallNet](../vision/detect.py). Targets give presence, center offsets divided by four and diameter normalized as (d − 11) / 6. Require a completed `summary.json` before consuming the directory. These are supplemental examples for an experimental training recipe. Keep the required [coverage panels](TRAINING-COVERAGE.md) and independent evaluation intact. Synthetic crop counts do not measure real detection accuracy.

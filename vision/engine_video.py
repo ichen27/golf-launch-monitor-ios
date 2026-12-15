@@ -371,7 +371,69 @@ def impact_time(ticks, phase):
     return (ticks[k] + phase * (ticks[k + 1] - ticks[k])) / CLOCK
 
 
-def render(renderer, folder, event, profile, seed, condition, full=False, miss=False):
+def treatment(code, cameras, readout_ms=None, marking="mixed"):
+    """Hash factors separately so that club order cannot determine a camera or scene."""
+
+    def pick(name, values):
+        return values[int(digest(code, name)[:16], 16) % len(values)]
+
+    profile = pick("camera", cameras)
+    inside = pick("inside", (False, True))
+    if readout_ms is None:
+        scan, source = profile.calibration["readout"], "configured"
+    else:
+        if not readout_ms or not all(
+            math.isfinite(x) and abs(x) <= 4.17 for x in readout_ms
+        ):
+            raise ValueError("Use finite readout hypotheses within ±4.17 ms")
+        scan, source = pick("scan", readout_ms) / 1000, "simulated"
+    if marking == "mixed":
+        marking = pick("marking", ("plain", "dots"))
+    if marking not in ("plain", "dots"):
+        raise ValueError("Unknown ball marking")
+    return profile, dict(
+        light=pick("light", ("day", "warm", "cool", "dim", "bright", "shade")),
+        color=pick("color", ("white", "yellow", "orange", "pink", "red", "lime")),
+        inside=inside,
+        venue=pick("venue", (0, 1, 2) if inside else (0, 3)),
+        surface=0 if inside else pick("surface", (0, 2, 3)),
+        clutter=pick("clutter", (0, 1, 2)),
+        marking=marking,
+        readoutSeconds=scan,
+        readoutSource=source,
+    )
+
+
+def scan_projection(cam, swing, t):
+    """Center at the exposure midpoint of its own sensor row (optics.frag)."""
+    center = cam.project(swing.pose(t)[0])
+    if cam.readout:
+        for _ in range(5):
+            row = np.clip((center[1] + 0.5) / cam.height, 0, 1)
+            center = cam.project(swing.pose(t + cam.readout * (row - 0.5))[0])
+    return center
+
+
+def visible_fraction(mask, diameter):
+    # Each alpha value is the fraction of exposure samples in which the ball
+    # was visible here. A blurred trail can touch many more pixels than a disk.
+    if diameter <= 0:
+        return 0.0
+    return min(1.0, float(mask.sum()) / (255 * math.pi * (diameter / 2) ** 2))
+
+
+def render(
+    renderer,
+    folder,
+    event,
+    profile,
+    seed,
+    condition,
+    full=False,
+    miss=False,
+    *,
+    scene=None,
+):
     import cv2
 
     from vision.color_scenes import appearance
@@ -386,6 +448,13 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
         (condition + condition // 6) % 6
     ]
     inside = (condition + condition // 6) % 2 == 1
+    marking = 0
+    if scene:
+        cam.readout = scene["readoutSeconds"]
+        light, color, inside = scene["light"], scene["color"], scene["inside"]
+        # The custom cap shader with no caps retains dimples without printed ink.
+        marking = 3 if scene["marking"] == "dots" else 4
+        renderer.program["markerCount"].value = 0
     mat = appearance(renderer, color, light, rng)
     program = renderer.program
     program["shaftLength"].value = club.length
@@ -393,19 +462,22 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
     program["clutterMode"].value = condition % 3
     program["venue"].value = (condition // 2) % 3
     program["surfaceKind"].value = 0 if inside else (0, 2, 3)[(condition // 2) % 3]
+    if scene:
+        program["clutterMode"].value = scene["clutter"]
+        program["venue"].value = scene["venue"]
+        program["surfaceKind"].value = scene["surface"]
     cv2.setRNGSeed(seed)
     grain = np.empty((HEIGHT, WIDTH), np.uint8)
     noise = 3 * math.sqrt(cap["iso"] / 3200) * (1.45 if light == "dim" else 1)
     ticks = profile.ticks if full else profile.ticks[-120:]
     ticks = [t - ticks[0] for t in ticks]
     # The blind input has no explicit impact label or sub-frame phase.
-    impact = impact_time(ticks, rng.random())
-    if (
-        not miss
-        and swing.route[-1, 0] < ticks[-1] / CLOCK - impact + cap["exposure"] / 2
-    ):
+    phase = np.random.default_rng(seed + 1).random() if scene else rng.random()
+    impact = impact_time(ticks, phase)
+    margin = (cap["exposure"] + (abs(cam.readout) if scene else 0)) / 2
+    if not miss and swing.route[-1, 0] < ticks[-1] / CLOCK - impact + margin:
         raise ValueError("Trajectory too short for requested recording")
-    truth = []
+    truth, visibility = [], []
 
     def frames():
         cached = None
@@ -415,7 +487,7 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
                 rgb, mask = cached
             else:
                 rgb, mask = renderer.frame(
-                    cam, swing, t, inside, seed, cap["exposure"], 5, marking=0
+                    cam, swing, t, inside, seed, cap["exposure"], 5, marking=marking
                 )
                 cv2.GaussianBlur(rgb, (5, 5), 1.0, dst=rgb)
                 if t < -swing.limit - 0.01:
@@ -424,10 +496,12 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
             frame = cv2.addWeighted(
                 rgb, 1, cv2.cvtColor(grain, cv2.COLOR_GRAY2RGB), 1, -128
             )
-            center = swing.pose(t)[0]
-            truth.append(
-                [tick, *cam.project(center).tolist(), int(np.count_nonzero(mask))]
-            )
+            if scene:
+                center = scan_projection(cam, swing, t)
+                visibility.append(visible_fraction(mask, center[2]))
+            else:
+                center = cam.project(swing.pose(t)[0])
+            truth.append([tick, *center.tolist(), int(np.count_nonzero(mask))])
             yield frame
 
     folder.mkdir(parents=True, exist_ok=False)
@@ -437,7 +511,7 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
             dict(calibration=cal, club=native_club(event["club"])), allow_nan=False
         )
     )
-    return dict(
+    answer = dict(
         id=folder.name,
         event=event["id"],
         club=event["club"],
@@ -455,6 +529,18 @@ def render(renderer, folder, event, profile, seed, condition, full=False, miss=F
         mat=mat,
         frames=truth,
     )
+    if scene:
+        answer.update(
+            scene,
+            variant="engine-video-v2",
+            split=event["split"],
+            family=event.get("family", event["id"]),
+            sourceVersion=event.get("version"),
+            contact=event.get("contact") if not miss else None,
+            visibility=visibility,
+            exposureSamples=5,
+        )
+    return answer
 
 
 def main():
@@ -472,11 +558,31 @@ def main():
     parser.add_argument(
         "--controls", action="store_true", help="Add an independent whiff per shot"
     )
+    parser.add_argument(
+        "--training",
+        action="store_true",
+        help="Use the experimental v2 scene and visibility labels",
+    )
+    parser.add_argument(
+        "--readout-ms",
+        type=float,
+        nargs="+",
+        help="Signed simulated sensor scan times for v2, in milliseconds",
+    )
+    parser.add_argument(
+        "--marking", choices=("mixed", "dots", "plain"), default="mixed"
+    )
     args = parser.parse_args()
+    if not args.training and (args.readout_ms is not None or args.marking != "mixed"):
+        parser.error("Readout and marking experiments require --training")
     if args.views < 1:
         parser.error("Need at least one view")
     events = read_events(args.events)
     cameras = allocate(profiles(args.phone_dir, args.sequences), events)
+    if args.training:
+        treatment(
+            "preflight", cameras[events[0]["split"]], args.readout_ms, args.marking
+        )
     import cv2
 
     cv2.setNumThreads(1)
@@ -488,7 +594,8 @@ def main():
         split = event["split"]
         for view in range(args.views + int(args.controls)):
             miss = view == args.views
-            code = digest("engine-video-v1", event["id"], view, miss)[:20]
+            version = "engine-video-v2" if args.training else "engine-video-v1"
+            code = digest(version, event["id"], view, miss)[:20]
             seed = 12_000_000 + int(code, 16) % 4_000_000
             while seed in seeds:
                 seed = 12_000_000 + (seed + 1) % 4_000_000
@@ -496,8 +603,21 @@ def main():
             folder = args.output / "inputs" / split / code
             condition = i + view
             profile = cameras[split][condition % len(cameras[split])]
+            scene = None
+            if args.training:
+                profile, scene = treatment(
+                    code, cameras[split], args.readout_ms, args.marking
+                )
             row = render(
-                renderer, folder, event, profile, seed, condition, args.full, miss
+                renderer,
+                folder,
+                event,
+                profile,
+                seed,
+                condition,
+                args.full,
+                miss,
+                scene=scene,
             )
             with (args.output / "answers" / f"{split}.jsonl").open("a") as f:
                 print(json.dumps(row, allow_nan=False), file=f)
