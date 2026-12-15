@@ -347,6 +347,27 @@
         "Tour/LinksMap.cs",
         "Editor/CoveBuild.cs"
       ]
+    },
+    {
+      "name": "Arc Lab range replay",
+      "category": "Rendering",
+      "source": "ArcReplay.cs",
+      "description": "Synchronized shot comparisons and an illustrative golfer in the Web build of the Dimple practice range.",
+      "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock.",
+      "views": [
+        "range/unity/arc-address.png",
+        "range/unity/arc-flight.png"
+      ],
+      "related": [
+        "ArcGolfer.cs",
+        "CoveRange.cs",
+        "CoveControls.cs",
+        "GolfTurf.cs",
+        "Tour/LinksTerrain.cs",
+        "Tour/Links.shader",
+        "Editor/CoveBuild.cs",
+        "GolfFlight.cs"
+      ]
     }
   ]
 }

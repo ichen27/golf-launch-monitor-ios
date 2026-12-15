@@ -40,7 +40,13 @@ namespace SwingScope
         GameObject Shape(PrimitiveType type, Vector3 center, Vector3 size, string hex)
         {
             var obj = GameObject.CreatePrimitive(type);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The Web linker needs concrete references for flagpoles and tee markers.
+            if (type == PrimitiveType.Cylinder) Destroy(obj.GetComponent<CapsuleCollider>());
+            else Destroy(obj.GetComponent<SphereCollider>());
+#else
             Destroy(obj.GetComponent<Collider>());
+#endif
             obj.transform.SetParent(group ? group : transform, false);
             obj.transform.localPosition = center;
             obj.transform.localScale = size;
@@ -92,7 +98,11 @@ namespace SwingScope
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             testPlayer = Environment.GetCommandLineArgs().Contains("-rangeSmoke");
 #endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PrepareArcReplay();
+#else
             Switch(Mode.Pebble);
+#endif
         }
 
         GameObject Ground(string key, LinksTerrain map, CoveModel.Tree[] trees)
@@ -105,10 +115,23 @@ namespace SwingScope
             var waves = Layer("Shore", practiceSea);
             var xs = new List<float>();
             var ys = new List<float>();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Continue the flat test ground beyond the authored map for long shots.
+            // A yard grid retains the mapped cuts without a second full-resolution practice field.
+            xs.Add(-1400);
+            for (int x = -100; x <= 100; x++)
+                xs.Add(x);
+            xs.Add(1400);
+            ys.Add(-1400);
+            for (int y = -340; y <= 20; y++)
+                ys.Add(y);
+            ys.Add(1400);
+#else
             for (int x = -200; x <= 200; x++)
                 xs.Add(x * .5f);
             for (int y = -680; y <= 40; y++)
                 ys.Add(y * .5f);
+#endif
             map.Build(bed, waves, xs, ys, trees, style.DaylightRay);
             var grove = Grove(trees, map);
             DressMap(map, bed, group, Vector3.zero, Vector3.forward);
@@ -161,9 +184,11 @@ namespace SwingScope
             lanes.SetVector("_Pin", new Vector4(model.spots[0].x, model.spots[0].z, 0, 0));
             foreach (var spot in model.spots)
                 Flag(practiceGround.At(spot.x, spot.z), PebbleCourse.Yard, "#ed4226");
+#if !UNITY_WEBGL || UNITY_EDITOR
             challenge = Ground("Field", pinGround, model.trees);
             foreach (var p in model.pins)
                 Flag(pinGround.At(p.x, p.z), PebbleCourse.Yard, p.color);
+#endif
             mat = new GameObject("Hitting mat");
             mat.transform.SetParent(world, false);
             group = mat.transform;

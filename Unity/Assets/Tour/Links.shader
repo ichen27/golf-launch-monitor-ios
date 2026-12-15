@@ -38,7 +38,7 @@ Shader "SwingScope/TourLinks"
             TEXTURE2D(_Grass);
             SAMPLER(sampler_Grass);
             float4 _Green[5], _Sand[7];
-            float _Layout, _Dusk, _LinksWarmth;
+            float _Layout, _Dusk, _LinksWarmth, _ArcRange;
             float4 _GolfBall, _Tee, _Pin, _PinSize;
             float4 _Shadow;
             struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;float4 cuts:TEXCOORD4;};
@@ -274,6 +274,13 @@ Shader "SwingScope/TourLinks"
                     float3 haze=lerp(float3(.61,.78,.90),float3(.96,.68,.49),_Dusk);
                     haze+=_LinksWarmth*float3(.12,-.035,-.184);
                     col=lerp(col,haze,1-exp(-dist*(.00089-.00019*_LinksWarmth)));
+                    // Soften repeating turf beyond the tree line of the extended Web range.
+                    if (_ArcRange > .5)
+                    {
+                        float beyond=max(abs(i.world.x)-82, max(i.world.z-310,-i.world.z-22));
+                        float3 coast=lerp(float3(.32,.42,.29),float3(.60,.71,.74),smoothstep(130,580,dist));
+                        col=lerp(col,coast,smoothstep(0,105,beyond)*smoothstep(15,170,dist)*.96);
+                    }
                 }
                 else
                 {

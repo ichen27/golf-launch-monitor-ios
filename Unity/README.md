@@ -6,6 +6,10 @@ Play Pebble Beach, Closest to Pin, Range and Tour Range in a single offline Unit
 
 For the camera, saved sessions and Shot Lab, [build the SwingScope iPhone app](../iOS/README.md#unity-graphics-in-swingscope). The downloads below are standalone games.
 
+## Arc Lab web replay
+
+[View the setup and flight](../docs/ARC-LAB.md#unity-replay) or [download the web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v1). The Web build draws two supplied trajectories on a level version of the practice range. It has no standalone game controls. Use the separate [Arc Lab](https://github.com/ichen27/arc-lab) interface to load the player, play the swing or move the camera.
+
 ## Downloads
 
 [Version 0.6.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.6.0) includes the following files.

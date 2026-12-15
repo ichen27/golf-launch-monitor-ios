@@ -41,3 +41,28 @@ python arc_export.py paired \
 The separate ledger counts original launch and spin availability, original no-reads and unmatched attempts. The error summaries cover only matched replays. Reference forward distance is the positive square root of carry squared minus offline distance squared. Landing miss is the distance between first-contact points in this plane. Carry and offline errors are signed prediction minus reference, in yards. The two mean absolute errors summarize those components separately.
 
 Treat the comparison as a development diagnostic. It uses reference spin as an input, so an improvement measures sensitivity to better spin information. It cannot establish that a phone could recover those values or that a learned model would improve by the same amount on independent sessions. TrackMan virtual landing is itself a modeled reference. Keep future evaluation sessions separate from development.
+
+## Unity replay
+
+![A seven iron at address in the web version of the range](../examples/range/unity/arc-address.png)
+![Comparing two paths on the same clock](../examples/range/unity/arc-flight.png)
+
+Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v1) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
+
+```sh
+bash Unity/build.sh web
+node --test course/unity.test.js
+```
+
+Set `ARC_UNITY_DIR` in the [Arc Lab server](https://github.com/ichen27/arc-lab) to the absolute path of `Unity/Builds/range/Build`. Open the site with `#unity`. Try **Tests → Examples → 7 iron · Opposite curves, same landing**. Pause at Apex, drag backward, and toggle Unity to compare the same instant. The static HTML file keeps its independent renderer.
+
+### How the display works
+
+The browser sends one frame to `ArcReplay.ShowFrame` through Unity's [JavaScript interface](https://docs.unity3d.com/6000.3/Documentation/Manual/web-interacting-browser-unity-to-js.html). The [Web display](../Unity/Assets/ArcReplay.cs) uses the same Cypress Cove scene, Coastal Kit, regulation ball and practice assets as the iPhone project. Its camera, clock and shot geometry come from the browser. It never advances a shot, modifies the source trace or posts a score.
+
+- Each path is an array of up to 201 triplets in forward, right and up order, in metres. The host adds one ball radius to ground-relative height. The range swaps axes to right, up, forward and divides once by 0.9144. Visual trails are sampled for display. Their tips use the interpolated position at the playhead.
+- A missing pin or landing reference has an empty array. A blue ring identifies the second ball at distance. The amber diamond indicates the virtual landing reference on the ground. A bunker, tree or patch of grass in the scene cannot change the replay. Both paths use their stored bounce and roll.
+- The 24-value pose describes grip, head, hosel, shaft axis, face normal and face-up direction, followed by hip and torso turns, shift, rise, a wood flag and time. The [golfer](../Unity/Assets/ArcGolfer.cs) places its limbs procedurally. Even for a saved real shot, the swing is illustrative. This display contains no measured body landmarks or shaft bending history.
+- Switching away sends `Suspend` to turn off the range camera. Native iOS and Mac builds retain their existing controls, terrain behavior and scoring.
+
+The compiled player is a separate distribution. See [data and license limitations](../Unity/README.md#data-and-limits), [third-party texture sources](TOUR-RANGE.md#third-party-assets) and the [scale guide](GOLF-SCALE.md).

@@ -147,6 +147,7 @@ namespace SwingScope
             eye.pixelRect = safe;
         }
 
+#if !UNITY_WEBGL || UNITY_EDITOR
         void OnGUI()
         {
             if (!eye || changingScene)
@@ -212,6 +213,7 @@ namespace SwingScope
                 Dialog(width, height);
             GUI.matrix = Matrix4x4.identity;
         }
+#endif
 
         void PracticeHUD(float view, float height, float mapWidth, float mapHeight)
         {

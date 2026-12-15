@@ -53,6 +53,15 @@ namespace SwingScope
                 asset.maxTextureSize = 4096;
                 asset.wrapMode = TextureWrapMode.Clamp;
                 asset.anisoLevel = 8;
+                if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL)
+                {
+                    // The range uses the Links surface shader. Legacy overhead map
+                    // textures in Resources would otherwise ship even without a map.
+                    var web = asset.GetPlatformTextureSettings("WebGL");
+                    web.overridden = true;
+                    web.maxTextureSize = 32;
+                    asset.SetPlatformTextureSettings(web);
+                }
                 if (AssetDatabase.WriteImportSettingsIfDirty(asset.assetPath))
                     AssetDatabase.ImportAsset(asset.assetPath, ImportAssetOptions.ForceUpdate);
             }
@@ -95,6 +104,29 @@ namespace SwingScope
         [MenuItem("SwingScope/Build Tour Range sample for Mac")]
         public static void Tour() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/Tour Range.app", true);
 
+        [MenuItem("SwingScope/Build Arc Lab web replay")]
+        public static void Web()
+        {
+            var compression = PlayerSettings.WebGL.compressionFormat;
+            var caching = PlayerSettings.WebGL.dataCaching;
+            var hash = PlayerSettings.WebGL.nameFilesAsHashes;
+            try
+            {
+                // Arc Lab negotiates HTTP compression and gives the complete set
+                // of player files one content-addressed URL.
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                PlayerSettings.WebGL.dataCaching = false;
+                PlayerSettings.WebGL.nameFilesAsHashes = false;
+                Build(BuildTarget.WebGL, "Builds/range");
+            }
+            finally
+            {
+                PlayerSettings.WebGL.compressionFormat = compression;
+                PlayerSettings.WebGL.dataCaching = caching;
+                PlayerSettings.WebGL.nameFilesAsHashes = hash;
+            }
+        }
+
         static void Build(BuildTarget target, string path, bool tour = false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != target)
@@ -104,7 +136,8 @@ namespace SwingScope
             if (EditorSceneManager.GetActiveScene().path != ScenePath)
                 throw new InvalidOperationException("Range preparation cancelled.");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var scenes = tour ? new[]{TourPath} : new[]{ScenePath,TourPath};
+            var scenes = target == BuildTarget.WebGL ? new[]{ScenePath} :
+                tour ? new[]{TourPath} : new[]{ScenePath,TourPath};
             string id = PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone);
             string product = PlayerSettings.productName;
             int height = PlayerSettings.defaultScreenHeight;

@@ -45,6 +45,7 @@ namespace SwingScope
         {
             if (!changingScene)
             {
+#if !UNITY_WEBGL || UNITY_EDITOR
                 FitView();
                 if (mode == Mode.Pebble)
                     yardage.Update(world, 2 * round.number + (daylight ? 0 : 1),
@@ -53,6 +54,7 @@ namespace SwingScope
                 else
                     yardage.Update(world, practice ? 40 : 41, new Vector3(0, 0, 160), Vector3.forward, 360,
                                    true);
+#endif
                 var p = ball.position;
                 Shader.SetGlobalVector("_GolfBall", new Vector4(p.x, p.y, p.z, ball.localScale.x * .56f));
             }
@@ -74,7 +76,9 @@ namespace SwingScope
             bluffMaterial = Dressing(4, style.cliff);
             practiceSea = style.Sea(false);
             practiceGround = new LinksTerrain(LinksStyle.Layout.Range, null, model);
+#if !UNITY_WEBGL || UNITY_EDITOR
             pinGround = new LinksTerrain(LinksStyle.Layout.Pins);
+#endif
         }
 
         void ClearHoleDetails()
