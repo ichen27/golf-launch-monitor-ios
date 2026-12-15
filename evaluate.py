@@ -52,11 +52,13 @@ def read_records(path):
     return np.array(dates), data[:, :5], data[:, 5:]
 
 
-def fit(x, y):
+def fit(x, y, *, landing_only=False):
     # Relative influence of yards, feet, seconds and degrees in the robust loss.
     def residual(params):
-        error = simulate(x, params, dt=0.05) - y
-        return (error / [3, 3, 4, 0.2, 3]).ravel()
+        predicted = simulate(x, params, dt=0.05)
+        if landing_only:
+            return ((predicted[:, :2] - y) / 3).ravel()
+        return ((predicted - y) / [3, 3, 4, 0.2, 3]).ravel()
 
     opt = least_squares(
         residual, INITIAL, bounds=(LOW, HIGH), loss="soft_l1", max_nfev=45
@@ -152,7 +154,7 @@ CONTACT_FIELDS = (
 )
 
 
-def contact_history(path, before):
+def contact_history(path, before, *, require_measurement=False):
     """Return unflagged complete contacts strictly before an evaluation day."""
     from datetime import date
 
@@ -169,6 +171,10 @@ def contact_history(path, before):
                 day >= cutoff
                 or row["reduced_accuracy"] not in ("", "[]")
                 or row["player_dexterity"] not in ("", "Right")
+                or (
+                    require_measurement
+                    and row.get("measurement_kind", "Measurement") != "Measurement"
+                )
                 or not all(row[f] for f in CONTACT_FIELDS)
             ):
                 continue
@@ -186,6 +192,73 @@ def contact_history(path, before):
     ):
         raise ValueError("Need complete physical measurements across multiple dates")
     return np.array(dates), data[:, :10], data[:, 10:]
+
+
+def primary_flight_history(path, before):
+    """Earlier unflagged virtual-range flights, using primary measurements only."""
+    from datetime import date
+
+    cutoff = date.fromisoformat(before)
+    fields = INPUTS + OUTPUTS
+    keys, measurements = set(), set()
+    dates, values = [], []
+    with path.open(encoding="utf-8-sig", newline="") as src:
+        reader = csv.DictReader(src)
+        required = set(fields).union(
+            {
+                "shot_key",
+                "activity_date_et",
+                "activity",
+                "player_dexterity",
+                "reduced_accuracy",
+            }
+        )
+        if missing := required.difference(reader.fieldnames or []):
+            raise ValueError(f"Missing primary flight columns: {sorted(missing)}")
+        for row in reader:
+            key = row["shot_key"].strip()
+            if not key or key in keys:
+                raise ValueError("Blank or duplicate shot key")
+            keys.add(key)
+            day = date.fromisoformat(row["activity_date_et"])
+            if (
+                day >= cutoff
+                or row["activity"] != "Virtual range"
+                or row["player_dexterity"] != "Right"
+                or row["reduced_accuracy"] not in ("", "[]")
+                or row.get("measurement_kind", "Measurement") != "Measurement"
+                or not all(row[f] and row[f].strip() for f in fields)
+            ):
+                continue
+            mid = row.get("measurement_id", "").strip()
+            if mid and mid in measurements:
+                raise ValueError("Repeated primary measurement")
+            measurements.add(mid)
+            dates.append(day.isoformat())
+            values.append([float(row[f]) for f in fields])
+    data = np.asarray(values)
+    if len(set(dates)) < 3 or not np.isfinite(data).all():
+        raise ValueError(
+            "Need finite primary records across at least three earlier dates"
+        )
+    launch(data[:, :5])
+    carry, right, peak, hang, angle = data[:, 5:].T
+    if (
+        (carry <= 0).any()
+        or (abs(right) > carry).any()
+        or (peak < 0).any()
+        or (hang <= 0).any()
+        or ((angle < 0) | (angle > 90)).any()
+    ):
+        raise ValueError("Invalid primary flight")
+    return np.array(dates), data[:, :5], data[:, 5:]
+
+
+def flight_date_folds(dates):
+    """Each historical day is evaluated using only the other days."""
+    for day in np.unique(dates):
+        test = dates == day
+        yield str(day), ~test, test
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ class SpinStudy(unittest.TestCase):
                 reduced_accuracy="",
                 activity_date_et="2025-01-01",
                 shot_key="a",
+                measurement_kind="Measurement",
             )
             with path.open("w") as f:
                 w = csv.DictWriter(f, fieldnames=list(row))
@@ -44,6 +45,14 @@ class SpinStudy(unittest.TestCase):
                 w.writerow(dict(row, shot_key="e", reduced_accuracy="SpinRate"))
                 w.writerow(dict(row, shot_key="f", impact_height_mm=""))
             days, x, y = contact_history(path, "2025-01-03")
+            self.assertEqual(days.tolist(), ["2025-01-01", "2025-01-02"])
+            self.assertEqual(x.shape, (2, 10))
+            self.assertEqual(y.shape, (2, 2))
+            with path.open("a") as f:
+                w = csv.DictWriter(f, fieldnames=list(row))
+                w.writerow(dict(row, shot_key="g", measurement_kind="Prediction"))
+                w.writerow(dict(row, shot_key="h", measurement_kind=""))
+            days, x, y = contact_history(path, "2025-01-03", require_measurement=True)
             self.assertEqual(days.tolist(), ["2025-01-01", "2025-01-02"])
             self.assertEqual(x.shape, (2, 10))
             self.assertEqual(y.shape, (2, 2))

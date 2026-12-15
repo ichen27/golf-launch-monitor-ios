@@ -131,8 +131,10 @@ def step(p, v, t, dt, axis, surface, params):
     return p + dt * mid, v + dt * acceleration(mid, t + 0.5 * dt, axis, surface, params)
 
 
-def simulate(shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0):
-    """Midpoint integration with interpolated first landing. Optional one-shot trace."""
+def simulate(
+    shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0, include_forward=False
+):
+    """Return OUTPUTS at first landing, optionally appending signed forward yards."""
     v, axis, surface = launch(shots)
     if isinstance(params, FoamAir):
         params = params.prepare(v.shape[1])
@@ -150,7 +152,7 @@ def simulate(shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0):
     if not np.all((p[2] >= 0) & (p[2] <= 0.09)):
         raise ValueError("Invalid height above level landing surface")
     n = v.shape[1]
-    result = np.zeros((n, 5))
+    result = np.zeros((n, 6 if include_forward else 5))
     peak = p[2].copy()
     active = np.ones(n, bool)
     if trajectory is not None:
@@ -173,7 +175,7 @@ def simulate(shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0):
             end = p[:, hit] + h * (v[:, hit] + 0.5 * (h / dt) * (w[:, hit] - v[:, hit]))
             speed = v[:, hit] + (h / dt) * (w[:, hit] - v[:, hit])
             horizontal = np.hypot(speed[0], speed[1])
-            result[hit] = np.column_stack(
+            result[hit, :5] = np.column_stack(
                 (
                     np.hypot(end[0], end[1]) / 0.9144,
                     end[1] / 0.9144,
@@ -182,6 +184,9 @@ def simulate(shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0):
                     np.rad2deg(np.arctan2(-speed[2], horizontal)),
                 )
             )
+            if include_forward:
+                # A forward launch can still curve behind the starting line.
+                result[hit, 5] = end[0] / 0.9144
             active[hit] = False
             if trajectory is not None:
                 trajectory.append(
