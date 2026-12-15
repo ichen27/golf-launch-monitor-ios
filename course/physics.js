@@ -118,6 +118,7 @@ export function simulate(
   start,
   aim,
   { speed, loft, direction, spin, axis, wind = 0, bearing = 0, aero = [0.21, 0.18, 0.1, 1.6, 3] },
+  observeSpeed,
 ) {
   // Captures carry the local profile from Swift. Do not persist the private
   // fit in shared course assets or in shot records.
@@ -156,7 +157,11 @@ export function simulate(
   const trace = [],
     base = p[2];
   let highest = base;
-  const record = () => trace.push([t, ...world(), p[2]]);
+  const record = () => {
+    trace.push([t, ...world(), p[2]]);
+    // Keep the four-column game trace compatible with existing iOS saves.
+    observeSpeed?.(Math.hypot(...v));
+  };
   record();
   // SwingScope flight.py. Wind changes air-relative velocity.
   const k = (0.5 * 1.184 * Math.PI * ballRadius ** 2) / 0.04593;
