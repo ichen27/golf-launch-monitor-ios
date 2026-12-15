@@ -1,0 +1,5940 @@
+[
+  {
+    "truth": {
+      "attack": 2.073512587521048,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0003998059004182441,
+      "face": 7.833768862273622,
+      "foam": false,
+      "grams": 45.93,
+      "height": -9.22751678142303,
+      "impact": 0.14241269779379084,
+      "length": 1.135,
+      "loft": 17.76610754591257,
+      "loss": 1.0,
+      "miss": false,
+      "path": 3.929688054813577,
+      "seed": 14261052,
+      "shot": [
+        131.23306249502218,
+        14.110350696923598,
+        6.705476367128165,
+        4365.80001300892,
+        16.377467420694067
+      ],
+      "side": -5.971996259717839,
+      "speed": 95.50310051032106,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 6.412927031517029,
+          "count": 5,
+          "path": 4.006951779127121,
+          "speed": 100.6120216846466,
+          "speedError": 4.958455637097359
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0003998059004182441,
+        "launch": {
+          "direction": 6.91604674430837,
+          "elevation": 14.585318118311589,
+          "impactSeconds": 0.14241130006051214,
+          "medianPixelError": 0.0661087456564567,
+          "mph": 129.4548584840137
+        },
+        "motion": [
+          -7.066886507514968,
+          6.105874304721954,
+          16.342723672058106,
+          0.7385258968630499
+        ],
+        "orientation": [
+          16.49263515098759,
+          3.616633885916909
+        ],
+        "pose_mm": [
+          -9.157259418121669,
+          -2.8075556143043245
+        ],
+        "spin": {
+          "axisDegrees": 16.982049074490305,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3729.2428557885482,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 6.277285933494568,
+          "count": 5,
+          "path": 3.999506503343582,
+          "speed": 98.77029776573181,
+          "speedError": 4.769805073738098
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0003998059004182441,
+        "launch": {
+          "direction": 6.952824904318826,
+          "elevation": 14.572238183590729,
+          "impactSeconds": 0.14240000784556608,
+          "medianPixelError": 0.07569716382259606,
+          "mph": 129.4942154391577
+        },
+        "motion": [
+          -6.635237204413556,
+          6.833258317266282,
+          14.11673036939148,
+          2.771088146939576
+        ],
+        "orientation": [
+          16.508925054596872,
+          3.6722370307473877
+        ],
+        "pose_mm": [
+          -9.347945311620226,
+          -3.8728719988176556
+        ],
+        "spin": {
+          "axisDegrees": 16.982049074490305,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3729.2428557885482,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 6.31052029132843,
+          "count": 5,
+          "path": 3.625452071428299,
+          "speed": 98.78844141960144,
+          "speedError": 4.857519641518593
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.0023595341610037858,
+        "launch": {
+          "direction": 6.748919043572122,
+          "elevation": 14.251741023941056,
+          "impactSeconds": 0.14245993218670197,
+          "medianPixelError": 0.10549523602783609,
+          "mph": 131.48826850328143
+        },
+        "motion": [
+          -14.286083498065777,
+          6.101623740708185,
+          20.685628439556123,
+          3.3752767762205775
+        ],
+        "orientation": [
+          16.10353147909516,
+          3.881307040456198
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 17.231480791086142,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3715.159715816034,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -6.044603710268578,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0003967953706891982,
+      "face": -6.469127687056474,
+      "foam": false,
+      "grams": 45.93,
+      "height": 4.051228597729056,
+      "impact": 0.14567420616418797,
+      "length": 0.917,
+      "loft": 29.437071879801383,
+      "loss": 1.0,
+      "miss": false,
+      "path": -4.86051492679881,
+      "seed": 14261053,
+      "shot": [
+        79.94079311402068,
+        21.19570462838543,
+        -5.601446465052834,
+        5757.718838785069,
+        -5.255356205490289
+      ],
+      "side": 16.67375065618411,
+      "speed": 68.43013612490871,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -5.878265082836151,
+          "count": 8,
+          "path": -2.6245857775211334,
+          "speed": 65.27162089943886,
+          "speedError": 4.046093299984932
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 7,
+        "exposure": 0.0003967953706891982,
+        "launch": {
+          "direction": -5.5565045016119745,
+          "elevation": 21.930440550435716,
+          "impactSeconds": 0.1456548853049725,
+          "medianPixelError": 0.11431651477578068,
+          "mph": 78.5623737374128
+        },
+        "motion": [
+          -16.08522628700498,
+          1.4225280261810735,
+          -11.00748377861644,
+          -13.781096051878922
+        ],
+        "orientation": [
+          29.22295935023085,
+          -3.8419462622521614
+        ],
+        "pose_mm": [
+          20.076460864309823,
+          -7.660663632905903
+        ],
+        "spin": {
+          "axisDegrees": 2.843469641154446,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4189.21726863385,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -4.718197166919708,
+          "count": 7,
+          "path": -1.9832223951816559,
+          "speed": 60.86860418319702,
+          "speedError": 4.754017665982246
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0003967953706891982,
+        "launch": {
+          "direction": -5.509571009568428,
+          "elevation": 21.87323227648263,
+          "impactSeconds": 0.14566003634997648,
+          "medianPixelError": 0.1361648404154894,
+          "mph": 78.73240433184526
+        },
+        "motion": [
+          -11.99164808388389,
+          2.229452922284709,
+          -8.476197214274803,
+          -13.671452670490936
+        ],
+        "orientation": [
+          28.734576807938303,
+          -4.597490102024418
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.815900692680579,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4204.071122097974,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": -5.248803973197937,
+          "count": 9,
+          "path": -0.9365455806255341,
+          "speed": 70.32771173864603,
+          "speedError": 3.9221782237291336
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0023523088896540757,
+        "launch": {
+          "direction": -5.475021179334288,
+          "elevation": 22.02520374914614,
+          "impactSeconds": 0.14559830674331398,
+          "medianPixelError": 0.15858758343878296,
+          "mph": 78.18245683864131
+        },
+        "motion": [
+          -15.926363056907539,
+          -12.23428314472117,
+          -2.6489711544062917,
+          -21.96655736186589
+        ],
+        "orientation": [
+          29.13477345859493,
+          -5.9391104578070335
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.8870586766537056,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4221.511472177014,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.8697468382982687,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.002709803161050902,
+      "face": 6.648120303693143,
+      "foam": false,
+      "grams": 45.93,
+      "height": 4.799225405873098,
+      "impact": 0.1429410419371548,
+      "length": 1.135,
+      "loft": 17.56868272040177,
+      "loss": 1.0,
+      "miss": false,
+      "path": 4.370074020759118,
+      "seed": 14261054,
+      "shot": [
+        129.03225163380552,
+        14.354301298773166,
+        5.958160073964805,
+        3695.340249419497,
+        11.567293704401338
+      ],
+      "side": -3.6332381636281386,
+      "speed": 97.73933542999441,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002709803161050902,
+        "launch": {
+          "direction": 6.070274550093825,
+          "elevation": 14.667226353457405,
+          "impactSeconds": 0.14300916957298596,
+          "medianPixelError": 0.1683446781953821,
+          "mph": 128.4683645003148
+        },
+        "motion": [
+          -3.5635072701325883,
+          15.550411533567539,
+          16.166371094776682,
+          8.38869622982298
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 16.772890907551457,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3642.3793681669354,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002709803161050902,
+        "launch": {
+          "direction": 6.172364099218181,
+          "elevation": 14.791335254403487,
+          "impactSeconds": 0.14295782839937202,
+          "medianPixelError": 0.18315544738491352,
+          "mph": 127.48051356930974
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 16.753805670154513,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3651.6453751603053,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0005457513171045424,
+        "launch": {
+          "direction": 6.164265279275737,
+          "elevation": 14.782345593988849,
+          "impactSeconds": 0.14292695986840742,
+          "medianPixelError": 0.09493624102248921,
+          "mph": 127.42772124603812
+        },
+        "motion": [
+          -3.7191197090840213,
+          14.394669540449446,
+          15.791972172022934,
+          16.024546024125296
+        ],
+        "pose_mm": [
+          -12.977839995370969,
+          2.688235193783823
+        ],
+        "spin": {
+          "axisDegrees": 16.94919155590762,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3657.0718193884572,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -6.569819034554056,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.002169143864113688,
+      "face": -7.048899519915513,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.35982297427553367,
+      "impact": 0.14472033216481697,
+      "length": 0.917,
+      "loft": 30.03631092848314,
+      "loss": 1.0,
+      "miss": false,
+      "path": -4.662432854225454,
+      "seed": 14261055,
+      "shot": [
+        74.04819588162657,
+        21.053482283346508,
+        -6.022594816444526,
+        5813.77178430406,
+        -5.669637927768529
+      ],
+      "side": 15.109609584912146,
+      "speed": 65.43146392150115,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -5.6958900690078735,
+          "count": 7,
+          "path": -3.0445349514484406,
+          "speed": 65.1121911406517,
+          "speedError": 4.741360247135162
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002169143864113688,
+        "launch": {
+          "direction": -5.9995650228396835,
+          "elevation": 21.83785095282501,
+          "impactSeconds": 0.14472348431155482,
+          "medianPixelError": 0.1338671839571885,
+          "mph": 72.65704412291097
+        },
+        "motion": [
+          -8.446845495814246,
+          11.119026989152745,
+          -14.539718118151539,
+          -8.491594822734434
+        ],
+        "orientation": [
+          29.030499323746863,
+          -3.8666670616599843
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.3665892634830255,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4075.23378151722,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -5.399991154670715,
+          "count": 6,
+          "path": -3.2806406915187836,
+          "speed": 63.30274909734726,
+          "speedError": 5.83440363407135
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002169143864113688,
+        "launch": {
+          "direction": -5.926843302591789,
+          "elevation": 21.807605274913776,
+          "impactSeconds": 0.14472826522307117,
+          "medianPixelError": 0.20492637291034216,
+          "mph": 72.74842826721174
+        },
+        "motion": [
+          -8.95304831192681,
+          11.565867063171028,
+          -1.2974730733650977,
+          -22.194278128685905
+        ],
+        "orientation": [
+          28.881577713310733,
+          -3.457137316734422
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.3665892634830255,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4075.23378151722,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": -5.802205383777618,
+          "count": 7,
+          "path": -3.822104126214981,
+          "speed": 62.57538840174675,
+          "speedError": 4.786187410354614
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00032047661004737,
+        "launch": {
+          "direction": -5.934140919200735,
+          "elevation": 21.773377619925892,
+          "impactSeconds": 0.14471219023562085,
+          "medianPixelError": 0.1478468439694429,
+          "mph": 72.82264463209812
+        },
+        "motion": [
+          -9.797690102854496,
+          8.116020685002846,
+          -2.36915656167775,
+          -16.482624029560576
+        ],
+        "orientation": [
+          28.977223107565802,
+          -2.762928472287375
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.447569073401683,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4086.1867069350633,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.7787440372038246,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0008744180337412403,
+      "face": 3.4280466686883457,
+      "foam": false,
+      "grams": 45.93,
+      "height": 9.28442300133948,
+      "impact": 0.142812019056791,
+      "length": 1.135,
+      "loft": 11.515945974058791,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.6918502801337523,
+      "seed": 14261056,
+      "shot": [
+        140.16271866412217,
+        10.768449696857603,
+        3.7157289992312292,
+        977.7192296811878,
+        -20.6592553884296
+      ],
+      "side": 12.544184252117692,
+      "speed": 99.34169386920566,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0008744180337412403,
+        "launch": {
+          "direction": 3.7397980297470728,
+          "elevation": 10.902057871739528,
+          "impactSeconds": 0.1428155953097404,
+          "medianPixelError": 0.08131678189406338,
+          "mph": 139.63877190175447
+        },
+        "motion": null,
+        "pose_mm": [
+          12.415459265067422,
+          2.059901316687727
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 6.729858040809631,
+          "count": 5,
+          "path": -0.34095731377601624,
+          "speed": 101.88586831092834,
+          "speedError": 4.781017079949379
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0008744180337412403,
+        "launch": {
+          "direction": 3.7844775393396604,
+          "elevation": 10.949543095073974,
+          "impactSeconds": 0.14280289474758395,
+          "medianPixelError": 0.06357594417374662,
+          "mph": 139.25080618118952
+        },
+        "motion": null,
+        "orientation": [
+          11.9220848004215,
+          5.098496993212061
+        ],
+        "pose_mm": [
+          11.370327270893869,
+          -0.7041479297218547
+        ],
+        "spin": {
+          "axisDegrees": 17.575963624600746,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3624.0306115474054,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.003498603280978977,
+        "launch": {
+          "direction": 3.5218210606615443,
+          "elevation": 10.525304317781952,
+          "impactSeconds": 0.14289466422732305,
+          "medianPixelError": 0.13754454024489013,
+          "mph": 142.5462443344435
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -4.059003053335682,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0002983266115902069,
+      "face": -5.150774456098697,
+      "foam": false,
+      "grams": 45.93,
+      "height": 3.801397174505005,
+      "impact": 0.14190335143356422,
+      "length": 0.917,
+      "loft": 31.56326535454077,
+      "loss": 1.0,
+      "miss": false,
+      "path": -1.8959928380414302,
+      "seed": 14261057,
+      "shot": [
+        79.13766276210576,
+        23.015972139164393,
+        -3.8999302911464104,
+        5932.60248563225,
+        -7.129592623737902
+      ],
+      "side": 14.073258009395001,
+      "speed": 70.03686682137317,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -2.8536837846040726,
+          "count": 9,
+          "path": 7.222829461097717,
+          "speed": 70.8894158527255,
+          "speedError": 3.536498174071312
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0002983266115902069,
+        "launch": {
+          "direction": -3.850313751974368,
+          "elevation": 23.789335492380868,
+          "impactSeconds": 0.1418663533986841,
+          "medianPixelError": 0.14247775897853845,
+          "mph": 77.70851470201245
+        },
+        "motion": [
+          -7.888400819427685,
+          6.0307053560722474,
+          1.703796121395843,
+          -13.70865830798236
+        ],
+        "orientation": [
+          30.746004119674627,
+          -14.60663976318588
+        ],
+        "pose_mm": [
+          12.935047637355137,
+          -7.998383468465455
+        ],
+        "spin": {
+          "axisDegrees": 2.8377117753034296,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4948.369579965914,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -2.6688339859247208,
+          "count": 8,
+          "path": 12.337513446807861,
+          "speed": 58.85473906993866,
+          "speedError": 3.332032635807991
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0002983266115902069,
+        "launch": {
+          "direction": -3.792727507815658,
+          "elevation": 23.762750375148944,
+          "impactSeconds": 0.14186649935453322,
+          "medianPixelError": 0.17055859585216923,
+          "mph": 77.76574775744668
+        },
+        "motion": [
+          -2.8226283833319004,
+          10.810841927389973,
+          3.195143170974382,
+          -9.071085573024568
+        ],
+        "orientation": [
+          30.75063340500558,
+          -21.445132109423724
+        ],
+        "pose_mm": [
+          13.590334808739552,
+          -7.898151907641293
+        ],
+        "spin": {
+          "axisDegrees": 2.836912824169651,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4934.001976577582,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0021159838678164967,
+        "launch": {
+          "direction": -3.815266009237903,
+          "elevation": 23.69402719546628,
+          "impactSeconds": 0.14188311514742152,
+          "medianPixelError": 0.18307023126961242,
+          "mph": 77.93302104340842
+        },
+        "motion": [
+          -0.9147210111953075,
+          8.89412997242254,
+          8.021990608673816,
+          -22.129478666549367
+        ],
+        "pose_mm": [
+          10.792514019138606,
+          -0.9730231404749327
+        ],
+        "spin": {
+          "axisDegrees": 2.9589908916821708,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4931.3717363173555,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.9014944891655823,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.002632159886787773,
+      "face": 4.488057644577119,
+      "foam": false,
+      "grams": 45.93,
+      "height": 4.622498244895645,
+      "impact": 0.14392016389410603,
+      "length": 1.135,
+      "loft": 14.650861856866374,
+      "loss": 1.0,
+      "miss": false,
+      "path": 4.1624366900493825,
+      "seed": 14261058,
+      "shot": [
+        149.02491339819682,
+        12.923132713429325,
+        3.462280623792303,
+        2594.264533201307,
+        29.847456839337934
+      ],
+      "side": -15.124913416211708,
+      "speed": 107.11246135386884,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002632159886787773,
+        "launch": {
+          "direction": 3.3711693049448215,
+          "elevation": 12.67333124435285,
+          "impactSeconds": 0.14407499538717006,
+          "medianPixelError": 0.21846756537532006,
+          "mph": 152.41118496427188
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002632159886787773,
+        "launch": {
+          "direction": 3.4360566206913807,
+          "elevation": 12.87008800886426,
+          "impactSeconds": 0.14399146615455521,
+          "medianPixelError": 0.2744004641012272,
+          "mph": 150.30244856311487
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0005133999528282387,
+        "launch": {
+          "direction": 3.63650311525623,
+          "elevation": 13.225586776035646,
+          "impactSeconds": 0.1439202688117793,
+          "medianPixelError": 0.09850209816375101,
+          "mph": 147.65097610271314
+        },
+        "motion": null,
+        "pose_mm": [
+          -5.978209078256743,
+          3.816655429970225
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -5.732978790787875,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.003796489684776005,
+      "face": -6.949004963623475,
+      "foam": false,
+      "grams": 45.93,
+      "height": -2.7899555805058727,
+      "impact": 0.14216164132139666,
+      "length": 0.917,
+      "loft": 23.82239562899166,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.400548483701412,
+      "seed": 14261059,
+      "shot": [
+        106.986182490167,
+        16.379024332421523,
+        -6.349306843896072,
+        6952.607038933871,
+        -4.226597472216512
+      ],
+      "side": 11.162523364511657,
+      "speed": 89.50409148291193,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003796489684776005,
+        "launch": {
+          "direction": -6.369779993359176,
+          "elevation": 16.626849886289026,
+          "impactSeconds": 0.1423658317195326,
+          "medianPixelError": 0.18236985931065053,
+          "mph": 107.55150942779409
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.664829550287828,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3044.2361355245125,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003796489684776005,
+        "launch": {
+          "direction": -6.099727029180916,
+          "elevation": 17.53527438448356,
+          "impactSeconds": 0.1419806130002333,
+          "medianPixelError": 0.3134224155644429,
+          "mph": 102.33798858972443
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.451155289963911,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3283.717133492781,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0009985373686566689,
+        "launch": {
+          "direction": -6.2513957960657915,
+          "elevation": 17.07360262937259,
+          "impactSeconds": 0.14215778255634973,
+          "medianPixelError": 0.15637222439538948,
+          "mph": 105.04983137537079
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.685510643681781,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3141.037503082631,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 0.5802788731444408,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0007515585593374445,
+      "face": -2.6738035932465865,
+      "foam": false,
+      "grams": 45.93,
+      "height": -5.636908165226508,
+      "impact": 0.14398953210412407,
+      "length": 1.135,
+      "loft": 13.43452027563649,
+      "loss": 1.0,
+      "miss": false,
+      "path": -3.8663570428550673,
+      "seed": 14261060,
+      "shot": [
+        134.88735991758162,
+        10.631666734562838,
+        -1.8901859860755588,
+        3420.4377364618,
+        -15.212849285297034
+      ],
+      "side": 16.216869955796323,
+      "speed": 96.09147985200366,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 5.552419543266296,
+          "count": 6,
+          "path": 6.598953008651733,
+          "speed": 75.08724749088287,
+          "speedError": 3.6364037543535233
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 7,
+        "exposure": 0.0007515585593374445,
+        "launch": {
+          "direction": -1.909675277428178,
+          "elevation": 10.841278543010473,
+          "impactSeconds": 0.14401110792940452,
+          "medianPixelError": 0.15163387757734786,
+          "mph": 134.442708662058
+        },
+        "motion": [
+          -1.6755837826167619,
+          3.787075079987509,
+          -0.0674001783036155,
+          8.951751594115239
+        ],
+        "orientation": [
+          12.053960512979751,
+          -10.54621089271128
+        ],
+        "pose_mm": [
+          20.18705584711923,
+          -2.571465648174238
+        ],
+        "spin": {
+          "axisDegrees": 6.5383907494157425,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2568.05210631725,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 4.156234383583069,
+          "count": 6,
+          "path": -0.16436846740543842,
+          "speed": 89.5479765534401,
+          "speedError": 4.6570636332035065
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0007515585593374445,
+        "launch": {
+          "direction": -1.8938173452517924,
+          "elevation": 10.85696446969793,
+          "impactSeconds": 0.14399131854771335,
+          "medianPixelError": 0.15782286815775792,
+          "mph": 134.23018183999517
+        },
+        "motion": [
+          -6.274940447362052,
+          3.9733396634877107,
+          -1.2085846345588263,
+          5.238565576961368
+        ],
+        "orientation": [
+          12.415519054722923,
+          -2.141436762513493
+        ],
+        "pose_mm": [
+          20.502254247970168,
+          -2.239646338664698
+        ],
+        "spin": {
+          "axisDegrees": 6.667923132015102,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2570.0476547219087,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 2.5923670530319214,
+          "count": 5,
+          "path": -3.303603619337082,
+          "speed": 92.21388816833496,
+          "speedError": 6.231541186571121
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0032037405424098666,
+        "launch": {
+          "direction": -1.9765837516064513,
+          "elevation": 10.649400021179952,
+          "impactSeconds": 0.14402452168033958,
+          "medianPixelError": 0.22379610885059315,
+          "mph": 135.4343584976902
+        },
+        "motion": [
+          -8.527986949880077,
+          4.858967162211658,
+          5.868821668087411,
+          0.5951905125020488
+        ],
+        "orientation": [
+          12.53077059374044,
+          1.6452043765682323
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.076924728095802,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2564.6939346853774,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.2815149067186977,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.000313370410667901,
+      "face": 5.124591808848413,
+      "foam": false,
+      "grams": 45.93,
+      "height": -1.4435097922757367,
+      "impact": 0.14475494450054596,
+      "length": 0.917,
+      "loft": 28.801623154865794,
+      "loss": 1.0,
+      "miss": false,
+      "path": 3.5280331685517003,
+      "seed": 14261061,
+      "shot": [
+        101.86780716837521,
+        21.44165630648124,
+        4.690490902326979,
+        6536.930203204181,
+        2.966594565110082
+      ],
+      "side": -3.487782048947655,
+      "speed": 84.40452662063821,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.000313370410667901,
+        "launch": {
+          "direction": 4.836115292591229,
+          "elevation": 22.007947091338004,
+          "impactSeconds": 0.14475588151365898,
+          "medianPixelError": 0.1358586746844939,
+          "mph": 100.69905133658871
+        },
+        "motion": [
+          -6.6999642465893325,
+          -7.539124042259522,
+          -1.320260921469232,
+          6.924560899629777
+        ],
+        "pose_mm": [
+          3.0853819766157975,
+          -9.181250578481595
+        ],
+        "spin": {
+          "axisDegrees": 9.569852481444197,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4922.50593061182,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -1.283374309539795,
+          "count": 6,
+          "path": 11.040283441543579,
+          "speed": 77.91682153940201,
+          "speedError": 4.535293951630592
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.000313370410667901,
+        "launch": {
+          "direction": 4.8697007431453665,
+          "elevation": 21.984411265695982,
+          "impactSeconds": 0.14475618320930086,
+          "medianPixelError": 0.15545496263807726,
+          "mph": 100.79423699964562
+        },
+        "motion": [
+          -5.990945761551884,
+          -7.6905815157397805,
+          0.004458474548423372,
+          7.27863115158918
+        ],
+        "orientation": [
+          27.76682517216622,
+          -7.957761743387581
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 9.61253913672949,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4888.156095932738,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0021520889856029624,
+        "launch": {
+          "direction": 4.853127708360845,
+          "elevation": 21.941638330522306,
+          "impactSeconds": 0.14478852860486832,
+          "medianPixelError": 0.2524647255274085,
+          "mph": 100.98689770785225
+        },
+        "motion": [
+          -9.081748965223762,
+          -14.162635792655982,
+          1.192796655561588,
+          9.190301822563583
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 9.632118950380798,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4839.932711882624,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.6903791568647053,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0036234757119838865,
+      "face": -6.617550547440752,
+      "foam": false,
+      "grams": 45.93,
+      "height": 5.453463646172166,
+      "impact": 0.14196011345074694,
+      "length": 1.135,
+      "loft": 11.672588482952838,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.197398139325758,
+      "seed": 14261062,
+      "shot": [
+        119.17249211063682,
+        10.555781710126231,
+        -6.741512953263772,
+        1168.770938393641,
+        6.204044439754712
+      ],
+      "side": -14.863182033325657,
+      "speed": 83.71009418653291,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 3.8687647581100464,
+          "count": 6,
+          "path": -6.096579551696777,
+          "speed": 84.99077826738358,
+          "speedError": 4.7455474734306335
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0036234757119838865,
+        "launch": {
+          "direction": -6.799613301440629,
+          "elevation": 10.252907286911325,
+          "impactSeconds": 0.1421453483379657,
+          "medianPixelError": 0.16879171773624624,
+          "mph": 121.98496471581431
+        },
+        "motion": [
+          16.200822717382756,
+          2.6705407373343526,
+          31.293607749561215,
+          -0.971521254051028
+        ],
+        "orientation": [
+          11.736963596333005,
+          -0.8699091195988711
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": -3.18707825267434,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2062.1760795426576,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 4.451418042182922,
+          "count": 6,
+          "path": -6.164051592350006,
+          "speed": 85.61566442251205,
+          "speedError": 4.400191828608513
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0036234757119838865,
+        "launch": {
+          "direction": -6.708847664335578,
+          "elevation": 10.703167454389213,
+          "impactSeconds": 0.14202096722300356,
+          "medianPixelError": 0.0829174795274863,
+          "mph": 118.86146199753682
+        },
+        "motion": [
+          16.363954647834326,
+          7.088538969250505,
+          35.48595367674639,
+          2.5836549510025826
+        ],
+        "orientation": [
+          12.156010046725948,
+          -0.6741607142924924
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 0.20089252177815145,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2324.20940040975,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 4.5410544872283936,
+          "count": 6,
+          "path": -5.873082876205444,
+          "speed": 85.01502841711044,
+          "speedError": 4.518384858965874
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.0009264482133266194,
+        "launch": {
+          "direction": -6.703839625103627,
+          "elevation": 10.745299071315639,
+          "impactSeconds": 0.14197077645782036,
+          "medianPixelError": 0.07195076713506098,
+          "mph": 118.53395219923515
+        },
+        "motion": [
+          13.327107623300883,
+          6.941778726540627,
+          26.66525824818539,
+          4.001320191251131
+        ],
+        "orientation": [
+          12.18688888502702,
+          -1.0280097714287857
+        ],
+        "pose_mm": [
+          -9.28229459264588,
+          1.8773934766832272
+        ],
+        "spin": {
+          "axisDegrees": 0.22149196096912951,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2330.9460881204964,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -5.802357719524396,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.002073978423552982,
+      "face": 2.1001255738787874,
+      "foam": false,
+      "grams": 45.93,
+      "height": -5.708720083513784,
+      "impact": 0.14486526468972252,
+      "length": 0.917,
+      "loft": 31.959434436528888,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.83174799783608,
+      "seed": 14261063,
+      "shot": [
+        73.5342386824352,
+        21.63137246260252,
+        1.9282094156382996,
+        6595.437796446287,
+        0.8134937207810127
+      ],
+      "side": 3.8634882296192607,
+      "speed": 70.93345534507736,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002073978423552982,
+        "launch": {
+          "direction": 2.0610706020508767,
+          "elevation": 22.33703536696073,
+          "impactSeconds": 0.144865382827407,
+          "medianPixelError": 0.18576749009659854,
+          "mph": 72.39323357827668
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.375007708115612,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5780.37677625333,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002073978423552982,
+        "launch": {
+          "direction": 2.10732028135228,
+          "elevation": 22.29871929648151,
+          "impactSeconds": 0.14487833309373113,
+          "medianPixelError": 0.23559838599444413,
+          "mph": 72.4922347120924
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.589401870741117,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5751.2724807542,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.0002808243431470759,
+        "launch": {
+          "direction": 2.094919766550125,
+          "elevation": 22.29673086740565,
+          "impactSeconds": 0.14485346210696542,
+          "medianPixelError": 0.25318758666420255,
+          "mph": 72.50616884108811
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.589401870741117,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5751.2724807542,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 4.766510929804531,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0009947289426486816,
+      "face": 3.325483192800213,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.9920703472564663,
+      "impact": 0.14349480213733118,
+      "length": 1.135,
+      "loft": 14.89059441151805,
+      "loss": 1.0,
+      "miss": false,
+      "path": -1.3133240236059458,
+      "seed": 14261064,
+      "shot": [
+        116.80376550302846,
+        13.125647552662505,
+        3.379928111558513,
+        1800.3487815900253,
+        -1.7078591854831264
+      ],
+      "side": 14.72252959330756,
+      "speed": 84.55762473103543,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 4.8091514110565186,
+          "count": 5,
+          "path": -5.659537196159363,
+          "speed": 91.03789448738098,
+          "speedError": 5.593057721853256
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0009947289426486816,
+        "launch": {
+          "direction": 3.4471647027884886,
+          "elevation": 13.379466573157913,
+          "impactSeconds": 0.1435056769368209,
+          "medianPixelError": 0.07721746149890786,
+          "mph": 116.05573731602482
+        },
+        "motion": [
+          -10.93448590887804,
+          2.91170190972423,
+          -7.717856264041792,
+          2.8211914586871285
+        ],
+        "orientation": [
+          15.373303084779304,
+          11.34940528821891
+        ],
+        "pose_mm": [
+          13.096996965002397,
+          -3.031189413137932
+        ],
+        "spin": {
+          "axisDegrees": 17.942046375676377,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4232.810625048812,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "Club estimate too uncertain. Keep the original reading.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0009947289426486816,
+        "launch": {
+          "direction": 3.475745660938968,
+          "elevation": 13.384592767340228,
+          "impactSeconds": 0.14349534622806173,
+          "medianPixelError": 0.08730057834571046,
+          "mph": 115.98724733713826
+        },
+        "motion": [
+          -6.847287022168634,
+          3.8641131946292524,
+          -3.4712335136527632,
+          6.0696694133572775
+        ],
+        "pose_mm": [
+          13.383491734355985,
+          -1.7123566067460385
+        ],
+        "spin": {
+          "axisDegrees": 17.84556090012235,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4237.600512478116,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "Club estimate too uncertain. Keep the original reading.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.003787349462356836,
+        "launch": {
+          "direction": 3.598598907047983,
+          "elevation": 13.606530175138477,
+          "impactSeconds": 0.14342508157566808,
+          "medianPixelError": 0.12386736715649908,
+          "mph": 114.39757918500031
+        },
+        "motion": [
+          -3.991713247817729,
+          2.7643614706417536,
+          -1.9718450114745256,
+          4.611927171347555
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 17.759935696914884,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4162.324768710672,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.0825788852126057,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.000900498998887885,
+      "face": -2.8409908449139674,
+      "foam": false,
+      "grams": 45.93,
+      "height": 3.1658830608234636,
+      "impact": 0.14280095311264457,
+      "length": 0.917,
+      "loft": 31.418135895152773,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.70516256403789,
+      "seed": 14261065,
+      "shot": [
+        78.94752103415456,
+        24.129140322386032,
+        -3.9718051444061535,
+        5057.05960888608,
+        7.557429978118937
+      ],
+      "side": -14.345030457836145,
+      "speed": 64.36137963652014,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -0.3625528812408447,
+          "count": 10,
+          "path": 0.7512540221214294,
+          "speed": 63.623967468738556,
+          "speedError": 3.1362682580947876
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.000900498998887885,
+        "launch": {
+          "direction": -3.8581051921065868,
+          "elevation": 24.831163020638346,
+          "impactSeconds": 0.14277898639147885,
+          "medianPixelError": 0.0740933389412238,
+          "mph": 77.69021543962376
+        },
+        "motion": [
+          4.9546282080217,
+          -10.209745805687676,
+          9.372465216130482,
+          -16.845691996409457
+        ],
+        "orientation": [
+          31.220136355124072,
+          -6.022672659762428
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.489759445777175,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5015.4674627346885,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.000900498998887885,
+        "launch": {
+          "direction": -3.8069920171517793,
+          "elevation": 24.794580604926978,
+          "impactSeconds": 0.1427859657582479,
+          "medianPixelError": 0.0950566577027337,
+          "mph": 77.79693076899513
+        },
+        "motion": [
+          5.723418473576147,
+          -8.791714384153567,
+          12.649996941147805,
+          -16.07688350839336
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.5632225913677664,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5041.816847151988,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": -0.8207105398178101,
+          "count": 8,
+          "path": -6.561354875564575,
+          "speed": 64.1224604845047,
+          "speedError": 3.7262775003910065
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0035611975973309238,
+        "launch": {
+          "direction": -3.7925989425339144,
+          "elevation": 24.85220527068352,
+          "impactSeconds": 0.14278340761862224,
+          "medianPixelError": 0.19679815590036853,
+          "mph": 77.65749762532108
+        },
+        "motion": [
+          3.1721149115923337,
+          -9.431647284487719,
+          8.48277948631946,
+          -31.579497881022764
+        ],
+        "orientation": [
+          31.39448843782746,
+          3.622574591820366
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 2.489759445777175,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5015.4674627346885,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 4.85887033163299,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0023230358151233948,
+      "face": -2.3681972781713645,
+      "foam": false,
+      "grams": 45.93,
+      "height": -3.248292422110479,
+      "impact": 0.1438597552270081,
+      "length": 1.135,
+      "loft": 12.623514707573005,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.6076703156443584,
+      "seed": 14261066,
+      "shot": [
+        127.60005065786522,
+        10.969962471833037,
+        -2.264105702676628,
+        1845.3283332189283,
+        -3.5156296389789783
+      ],
+      "side": 2.3790211137933754,
+      "speed": 89.4132436211685,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 5.03478479385376,
+          "count": 5,
+          "path": -3.111148953437805,
+          "speed": 82.82522231340408,
+          "speedError": 5.7997699826955795
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0023230358151233948,
+        "launch": {
+          "direction": -2.2359770296520316,
+          "elevation": 11.240278245752688,
+          "impactSeconds": 0.14389407723972872,
+          "medianPixelError": 0.1397094967958714,
+          "mph": 126.62613966187794
+        },
+        "motion": null,
+        "orientation": [
+          12.682135390198189,
+          1.083219995127794
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 7.85739550954018,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2650.7709178104687,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 4.431105375289917,
+          "count": 5,
+          "path": -3.1093371212482452,
+          "speed": 86.69413447380066,
+          "speedError": 5.104655399918556
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0023230358151233948,
+        "launch": {
+          "direction": -2.211024926695596,
+          "elevation": 11.202867225845203,
+          "impactSeconds": 0.14389129204838483,
+          "medianPixelError": 0.11645275223456313,
+          "mph": 126.93259619966706
+        },
+        "motion": null,
+        "orientation": [
+          12.77846918065406,
+          1.1124958125415354
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 7.9865429492271165,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2662.641164809306,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0003845982563014145,
+        "launch": {
+          "direction": -2.170267692983643,
+          "elevation": 11.276386456822927,
+          "impactSeconds": 0.14385761610776399,
+          "medianPixelError": 0.07837217104555008,
+          "mph": 126.29554448338521
+        },
+        "motion": [
+          -10.720464210232056,
+          11.81924296795263,
+          11.038300777178835,
+          2.7441086520710933
+        ],
+        "pose_mm": [
+          8.302384697373308,
+          -2.0408870885161763
+        ],
+        "spin": {
+          "axisDegrees": 8.2906954888799,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2664.517195474582,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -6.2416471526226855,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.0035064729459798978,
+      "face": -0.7351563212369085,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.6387385154093189,
+      "impact": 0.1445549929789412,
+      "length": 0.917,
+      "loft": 24.58590364182614,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.011451398407579,
+      "seed": 14261067,
+      "shot": [
+        103.61767062045067,
+        17.193433872103743,
+        -0.8707964992860011,
+        6669.9654575855775,
+        0.9585375929448259
+      ],
+      "side": 5.672145841709462,
+      "speed": 86.41459008266862,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0035064729459798978,
+        "launch": {
+          "direction": -0.7664735689961174,
+          "elevation": 17.76409982914275,
+          "impactSeconds": 0.1446178644721319,
+          "medianPixelError": 0.17530066585049756,
+          "mph": 102.30268723508404
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 7.430669157759122,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4182.726673621788,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0035064729459798978,
+        "launch": {
+          "direction": -0.5824858518327442,
+          "elevation": 18.08903888532349,
+          "impactSeconds": 0.14449013097940228,
+          "medianPixelError": 0.26745385533469934,
+          "mph": 100.60587775595997
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 8.013365021810355,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4252.436332087083,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0008776970608249574,
+        "launch": {
+          "direction": -0.7161567689722154,
+          "elevation": 17.81738833669269,
+          "impactSeconds": 0.14456958742993156,
+          "medianPixelError": 0.181759428869855,
+          "mph": 102.12947105718278
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 7.460053631224468,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4184.330615143815,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 4.0581095900378585,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0006348012623495326,
+      "face": -3.3878196077958957,
+      "foam": false,
+      "grams": 45.93,
+      "height": -5.0864201177920005,
+      "impact": 0.14265540103063262,
+      "length": 1.135,
+      "loft": 11.600326731285445,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.8378603584088493,
+      "seed": 14261068,
+      "shot": [
+        141.7685588276228,
+        9.813182729753372,
+        -2.661982098589292,
+        2381.1565988370544,
+        -21.689249450900217
+      ],
+      "side": -0.8511423722343534,
+      "speed": 100.49124839970273,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 6.655329585075378,
+          "count": 5,
+          "path": 4.485515266656876,
+          "speed": 96.48537755012512,
+          "speedError": 4.566558077931404
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0006348012623495326,
+        "launch": {
+          "direction": -2.6516975116789325,
+          "elevation": 10.099695697895186,
+          "impactSeconds": 0.14265153771240704,
+          "medianPixelError": 0.08696135801310531,
+          "mph": 140.42777218664176
+        },
+        "motion": [
+          3.555477939557033,
+          1.225719354878212,
+          18.843265126518585,
+          1.5489977216300534
+        ],
+        "orientation": [
+          10.88312187622653,
+          -8.822762804914998
+        ],
+        "pose_mm": [
+          2.9619096304939836,
+          -2.89657154206515
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "Club estimate too uncertain. Keep the original reading.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0006348012623495326,
+        "launch": {
+          "direction": -2.6167313354787476,
+          "elevation": 10.10162012229562,
+          "impactSeconds": 0.14264905596149055,
+          "medianPixelError": 0.08927650168450338,
+          "mph": 140.3838325629255
+        },
+        "motion": [
+          3.222579472059882,
+          1.8343491259032016,
+          21.450255327276274,
+          2.1329930287856254
+        ],
+        "pose_mm": [
+          2.3768462530231957,
+          -2.8257733873960684
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.002923523029638878,
+        "launch": {
+          "direction": -2.7635018796187016,
+          "elevation": 9.784332861081399,
+          "impactSeconds": 0.14272410080740555,
+          "medianPixelError": 0.1757316662129884,
+          "mph": 142.91592177225613
+        },
+        "motion": [
+          1.6425029227335584,
+          3.0103487118803196,
+          29.96847081301104,
+          4.467943404873295
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -2.885418723149469,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0008134505884810353,
+      "face": -5.896624294057585,
+      "foam": false,
+      "grams": 45.93,
+      "height": 3.8139234917874587,
+      "impact": 0.14418980722550342,
+      "length": 0.917,
+      "loft": 25.932838544142587,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.184586757676728,
+      "seed": 14261069,
+      "shot": [
+        96.39972699183033,
+        19.520294357677802,
+        -5.910074659908326,
+        5385.703381142754,
+        0.10830311881503707
+      ],
+      "side": -5.378815479613669,
+      "speed": 75.85112909247638,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -2.6928033977746964,
+          "count": 9,
+          "path": -1.4424448013305664,
+          "speed": 73.29431220889091,
+          "speedError": 3.687380626797676
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0008134505884810353,
+        "launch": {
+          "direction": -5.859190119788573,
+          "elevation": 20.139950047871675,
+          "impactSeconds": 0.14418688166283194,
+          "medianPixelError": 0.08376041243571991,
+          "mph": 95.00416166551064
+        },
+        "motion": [
+          0.5290275010252823,
+          -7.035717033356085,
+          2.3528421868672735,
+          -22.227681878664022
+        ],
+        "orientation": [
+          25.782487644284085,
+          -5.661007862756453
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.067475271193143,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3693.232836209341,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -2.3922779709100723,
+          "count": 8,
+          "path": 1.3091019988059998,
+          "speed": 66.84362336993217,
+          "speedError": 3.936070203781128
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0008134505884810353,
+        "launch": {
+          "direction": -5.809961818356352,
+          "elevation": 20.113404428034677,
+          "impactSeconds": 0.1441930672799467,
+          "medianPixelError": 0.12656874264407725,
+          "mph": 95.11526122126645
+        },
+        "motion": [
+          3.238225569272263,
+          -4.803484653580609,
+          5.070446741145877,
+          -21.036669878067038
+        ],
+        "orientation": [
+          25.671353019091068,
+          -9.128577354772183
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.196669063594044,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3708.6850401964566,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": -1.6021476984024048,
+          "count": 7,
+          "path": 9.18387508392334,
+          "speed": 65.71313709020615,
+          "speedError": 3.9079152047634125
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0033522814123544847,
+        "launch": {
+          "direction": -5.8977753189347615,
+          "elevation": 19.81915151841087,
+          "impactSeconds": 0.1442566650862342,
+          "medianPixelError": 0.26884538795498225,
+          "mph": 96.23960699284613
+        },
+        "motion": [
+          2.450619344299669,
+          -9.766378598999829,
+          7.313962443641801,
+          -26.47232152569164
+        ],
+        "orientation": [
+          25.12902146947128,
+          -19.435197345348286
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.099675923016715,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3648.973468101292,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.3960861382424183,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0031397774658779164,
+      "face": 9.462099840890641,
+      "foam": false,
+      "grams": 45.93,
+      "height": -7.6055533882295645,
+      "impact": 0.141680950854989,
+      "length": 1.135,
+      "loft": 17.583369589010438,
+      "loss": 1.0,
+      "miss": false,
+      "path": 5.185400195477982,
+      "seed": 14261070,
+      "shot": [
+        133.2496444530608,
+        13.394738643616552,
+        7.926138984478674,
+        5162.792656246669,
+        19.262218864862316
+      ],
+      "side": -10.959013276633222,
+      "speed": 99.64877891052477,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0031397774658779164,
+        "launch": {
+          "direction": 8.154093343873017,
+          "elevation": 13.82655031660363,
+          "impactSeconds": 0.1417007366059051,
+          "medianPixelError": 0.18520786559153163,
+          "mph": 131.6495115068468
+        },
+        "motion": [
+          9.121367877456468,
+          7.121094294595397,
+          14.0783523767733,
+          2.8467935938650135
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 19.449389514417657,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3932.969748829167,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0031397774658779164,
+        "launch": {
+          "direction": 8.198897722600147,
+          "elevation": 13.807988407445254,
+          "impactSeconds": 0.1417566506230103,
+          "medianPixelError": 0.15861501095766314,
+          "mph": 132.01895178756214
+        },
+        "motion": [
+          13.589119855197021,
+          12.525433151182984,
+          18.397999953886593,
+          6.068768408638186
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 19.449389514417657,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3932.969748829167,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 1.6567505598068237,
+          "count": 5,
+          "path": 9.943925142288208,
+          "speed": 90.50193399190903,
+          "speedError": 4.600589722394943
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0007249072774491319,
+        "launch": {
+          "direction": 8.149866137184743,
+          "elevation": 13.785110570727442,
+          "impactSeconds": 0.14170232512721997,
+          "medianPixelError": 0.11369700861050905,
+          "mph": 132.0478443821951
+        },
+        "motion": [
+          2.080171373339766,
+          8.368983552425846,
+          19.08197039528681,
+          7.189084235111327
+        ],
+        "orientation": [
+          16.661907859538992,
+          -2.2413816193058445
+        ],
+        "pose_mm": [
+          -10.1582939371166,
+          -2.095263343714421
+        ],
+        "spin": {
+          "axisDegrees": 19.329247152322875,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3924.9251428528055,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -2.2425511036102224,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.0033914830778769083,
+      "face": 2.7696398560508446,
+      "foam": false,
+      "grams": 45.93,
+      "height": -4.81613249643083,
+      "impact": 0.1456935071969466,
+      "length": 0.917,
+      "loft": 29.948672018676778,
+      "loss": 1.0,
+      "miss": false,
+      "path": -0.7112227442068435,
+      "seed": 14261071,
+      "shot": [
+        80.73970001959779,
+        21.471635799503773,
+        1.441024241654648,
+        6012.166500051234,
+        7.756468818153186
+      ],
+      "side": -14.449694210334195,
+      "speed": 72.15533656990343,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0033914830778769083,
+        "launch": {
+          "direction": 1.6682791084556459,
+          "elevation": 22.32402984714555,
+          "impactSeconds": 0.1456794184623384,
+          "medianPixelError": 0.15037768183653358,
+          "mph": 78.99081076551396
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.983685229966368,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6176.220996462605,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0033914830778769083,
+        "launch": {
+          "direction": 1.705878702538554,
+          "elevation": 22.241429881079544,
+          "impactSeconds": 0.14565143070424494,
+          "medianPixelError": 0.19934894203139183,
+          "mph": 79.18529274806896
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.3327617847259265,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6110.996489503068,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0008297846157820451,
+        "launch": {
+          "direction": 1.6755639564464682,
+          "elevation": 22.17716241048546,
+          "impactSeconds": 0.14567459353343795,
+          "medianPixelError": 0.12982634291660639,
+          "mph": 79.43518750737883
+        },
+        "motion": [
+          10.783808134155574,
+          8.849388425373244,
+          4.888334946273099,
+          -15.727564250384757
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.0829902833856595,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6101.577858406433,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 3.3981711874306795,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0008699071525165743,
+      "face": 0.9161109033636747,
+      "foam": false,
+      "grams": 45.93,
+      "height": -5.461150084432167,
+      "impact": 0.14538840287291768,
+      "length": 1.135,
+      "loft": 10.39312060230166,
+      "loss": 1.0,
+      "miss": false,
+      "path": 1.1333061185178082,
+      "seed": 14261072,
+      "shot": [
+        137.4158968900265,
+        8.67612196662519,
+        1.235433016638289,
+        2093.9484109531536,
+        -10.366941116494417
+      ],
+      "side": 4.570397997389284,
+      "speed": 96.41317834438112,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 5.283483386039734,
+          "count": 5,
+          "path": 3.1271866858005524,
+          "speed": 97.09307372570038,
+          "speedError": 4.825622588396072
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0008699071525165743,
+        "launch": {
+          "direction": 1.2678907740338201,
+          "elevation": 8.892820498540797,
+          "impactSeconds": 0.14539235774767956,
+          "medianPixelError": 0.060293811420449345,
+          "mph": 136.54987565950617
+        },
+        "motion": [
+          -0.169534303907421,
+          0.2599635788253462,
+          5.964204796069214,
+          5.474630606852423
+        ],
+        "orientation": [
+          9.726086768838861,
+          -2.2937916338347053
+        ],
+        "pose_mm": [
+          6.66506540841892,
+          -1.7855693572083697
+        ],
+        "spin": {
+          "axisDegrees": 14.105833424953847,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2975.9946748512043,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 5.158885836601257,
+          "count": 5,
+          "path": 1.9263938963413239,
+          "speed": 93.59948605298996,
+          "speedError": 4.791280999779701
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0008699071525165743,
+        "launch": {
+          "direction": 1.2863599612976675,
+          "elevation": 8.885494811915436,
+          "impactSeconds": 0.14538381630540137,
+          "medianPixelError": 0.0764018077443874,
+          "mph": 136.56154640798357
+        },
+        "motion": [
+          0.5013705922460386,
+          1.2624862339712863,
+          8.476328544102081,
+          7.422832836107366
+        ],
+        "orientation": [
+          9.746577865415185,
+          -0.7895891965570636
+        ],
+        "pose_mm": [
+          6.319055770246229,
+          -2.0322218402210694
+        ],
+        "spin": {
+          "axisDegrees": 14.149609681146002,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2982.193364798665,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 4.604737877845764,
+          "count": 5,
+          "path": -1.681620866060257,
+          "speed": 98.56800258159637,
+          "speedError": 5.495899170637131
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0034877771660397783,
+        "launch": {
+          "direction": 1.1857759686070026,
+          "elevation": 8.714264583954982,
+          "impactSeconds": 0.1453605892506976,
+          "medianPixelError": 0.39371986440125667,
+          "mph": 137.27269539033023
+        },
+        "motion": [
+          5.202867566715353,
+          0.07660866343860169,
+          13.913425963666109,
+          9.646701384305555
+        ],
+        "orientation": [
+          9.663126030964731,
+          3.5391953565245506
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 14.078470083759791,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2951.3783217289933,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.4651343051623944,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.00048630114854693313,
+      "face": -7.909879487900358,
+      "foam": false,
+      "grams": 45.93,
+      "height": -1.8558413197383183,
+      "impact": 0.14534111729119562,
+      "length": 0.917,
+      "loft": 31.532415846253603,
+      "loss": 1.0,
+      "miss": false,
+      "path": -4.501878538713838,
+      "seed": 14261073,
+      "shot": [
+        84.46136930614621,
+        22.926466626399318,
+        -7.058686810787465,
+        6346.291454201154,
+        -4.83555068942229
+      ],
+      "side": 2.5529866469790297,
+      "speed": 72.76986819657914,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -3.204460099339485,
+          "count": 9,
+          "path": -0.46625134348869324,
+          "speed": 75.35843521356583,
+          "speedError": 3.833683580160141
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 8,
+        "exposure": 0.00048630114854693313,
+        "launch": {
+          "direction": -7.030036535087853,
+          "elevation": 23.673607850847002,
+          "impactSeconds": 0.14532046146623112,
+          "medianPixelError": 0.1090739732532556,
+          "mph": 83.03542164259093
+        },
+        "motion": [
+          0.08736314001910415,
+          2.0650218293986393,
+          1.0086807322739402,
+          -11.317151152315358
+        ],
+        "orientation": [
+          30.65623335403572,
+          -8.623720293202021
+        ],
+        "pose_mm": [
+          3.6338791510533093,
+          -12.776432598696495
+        ],
+        "spin": {
+          "axisDegrees": 2.2864058823805227,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4688.141521224262,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -2.4463448971509933,
+          "count": 5,
+          "path": 1.5983602702617645,
+          "speed": 67.65412751585245,
+          "speedError": 5.834026262164116
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 8,
+        "exposure": 0.00048630114854693313,
+        "launch": {
+          "direction": -6.961622037202904,
+          "elevation": 23.678970740368545,
+          "impactSeconds": 0.14532430286285994,
+          "medianPixelError": 0.16590400817186485,
+          "mph": 83.03700889837776
+        },
+        "motion": [
+          2.7601431487705126,
+          5.819263288092356,
+          3.2386521283565064,
+          -7.999934382214477
+        ],
+        "orientation": [
+          30.41709613352281,
+          -11.228780154116208
+        ],
+        "pose_mm": [
+          3.3970140634600092,
+          -11.836229994407619
+        ],
+        "spin": {
+          "axisDegrees": 2.400927619448113,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4729.85513540257,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 8,
+        "exposure": 0.0025671227565126397,
+        "launch": {
+          "direction": -6.982889087870378,
+          "elevation": 23.584469938149248,
+          "impactSeconds": 0.1453528729356776,
+          "medianPixelError": 0.19906453649832906,
+          "mph": 83.30810985562664
+        },
+        "motion": [
+          6.9518591686781726,
+          15.680906443425954,
+          -0.0015568041375936897,
+          -13.43114142359155
+        ],
+        "pose_mm": [
+          3.07471906154036,
+          0.522720692545526
+        ],
+        "spin": {
+          "axisDegrees": 2.5628478386982434,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4713.280103615539,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 0.6362478560306689,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.003467214217380587,
+      "face": 6.93499155888145,
+      "foam": false,
+      "grams": 45.93,
+      "height": 3.5902463462569068,
+      "impact": 0.1450525739931528,
+      "length": 1.135,
+      "loft": 11.296225832298582,
+      "loss": 1.0,
+      "miss": false,
+      "path": 5.7361751671497,
+      "seed": 14261074,
+      "shot": [
+        145.1087544590786,
+        9.705374074468514,
+        7.1664912409951125,
+        2035.6786669271448,
+        -8.12191190532536
+      ],
+      "side": 7.304233736878221,
+      "speed": 103.53216675940045,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003467214217380587,
+        "launch": {
+          "direction": 6.97328877531626,
+          "elevation": 9.445492544605194,
+          "impactSeconds": 0.14529172453366612,
+          "medianPixelError": 0.39997653492764906,
+          "mph": 149.21984696443891
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003467214217380587,
+        "launch": {
+          "direction": 7.1670438839560715,
+          "elevation": 9.77475905616272,
+          "impactSeconds": 0.1450964355373411,
+          "medianPixelError": 0.24937380755807093,
+          "mph": 145.3862370873117
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0008613392572419114,
+        "launch": {
+          "direction": 7.275785477037553,
+          "elevation": 9.950343028093206,
+          "impactSeconds": 0.14505233638185677,
+          "medianPixelError": 0.110489229687147,
+          "mph": 144.00832760588582
+        },
+        "motion": [
+          -9.688457364544615,
+          9.336761941926838,
+          0.7012742926211646,
+          21.06452407879813
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -4.1339561267794895,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.00265415503590037,
+      "face": -2.3252220817845166,
+      "foam": false,
+      "grams": 45.93,
+      "height": 2.4054932810318315,
+      "impact": 0.14332630690224896,
+      "length": 0.917,
+      "loft": 23.762256315934263,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.930461480692248,
+      "seed": 14261075,
+      "shot": [
+        95.29637648274806,
+        17.378678171503925,
+        -3.587851096017308,
+        5389.698107846199,
+        10.274861513121872
+      ],
+      "side": -15.151399768795592,
+      "speed": 76.64310028161428,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00265415503590037,
+        "launch": {
+          "direction": -3.428806367969107,
+          "elevation": 18.18593987273925,
+          "impactSeconds": 0.14326777702382562,
+          "medianPixelError": 0.05629455923296202,
+          "mph": 92.92747107560439
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.281833416105578,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4051.537022797486,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00265415503590037,
+        "launch": {
+          "direction": -3.456610547752437,
+          "elevation": 17.868645651676168,
+          "impactSeconds": 0.14340771054026244,
+          "medianPixelError": 0.11860128325956208,
+          "mph": 94.50567311480111
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.107193544894869,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4048.329419865741,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0005225645982918208,
+        "launch": {
+          "direction": -3.4094727538596556,
+          "elevation": 17.996087933656952,
+          "impactSeconds": 0.14331511029079114,
+          "medianPixelError": 0.10179526731003072,
+          "mph": 93.808474849839
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.172556850096962,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4050.3172904522303,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.0128495705200995,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.00043121961843783663,
+      "face": 7.3433532652886955,
+      "foam": false,
+      "grams": 45.93,
+      "height": -6.517784840394292,
+      "impact": 0.14271548716263177,
+      "length": 1.135,
+      "loft": 16.56356179637948,
+      "loss": 1.0,
+      "miss": true,
+      "path": 2.747016852274437,
+      "seed": 14261076,
+      "shot": [
+        143.66638621226588,
+        12.822302350661829,
+        6.405938807216563,
+        4824.792060397675,
+        13.507605113965065
+      ],
+      "side": -0.9140903315060718,
+      "speed": 104.57532500600797,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "detector": "BallNet",
+        "exposure": 0.00043121961843783663,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "detector": "BallNet",
+        "exposure": 0.00043121961843783663,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "detector": "BallNet",
+        "exposure": 0.002434927084250808,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.1937612997053146,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0005988322648290133,
+      "face": -2.791212807961447,
+      "foam": false,
+      "grams": 45.93,
+      "height": -3.4305184351786395,
+      "impact": 0.14290877950680275,
+      "length": 0.917,
+      "loft": 26.229794300297744,
+      "loss": 1.0,
+      "miss": true,
+      "path": -0.9482642962951155,
+      "seed": 14261077,
+      "shot": [
+        105.47628524677776,
+        18.863905725156293,
+        -2.5430568206464765,
+        6767.590030665326,
+        -1.73572956913478
+      ],
+      "side": -4.524449103861673,
+      "speed": 88.1474467504843,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "detector": "BallNet",
+        "exposure": 0.0005988322648290133,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "detector": "BallNet",
+        "exposure": 0.0005988322648290133,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "detector": "BallNet",
+        "exposure": 0.0028371974355896317,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 1.100128979268356,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.003510102459305179,
+      "face": -1.092387017175025,
+      "foam": false,
+      "grams": 45.93,
+      "height": -4.14469525836775,
+      "impact": 0.1449186876796901,
+      "length": 1.135,
+      "loft": 15.751005291931392,
+      "loss": 1.0,
+      "miss": false,
+      "path": 3.2487998380901764,
+      "seed": 14261078,
+      "shot": [
+        144.77663947047833,
+        12.825070962251292,
+        -0.5191256918625178,
+        3762.6861966383517,
+        -10.680896466038925
+      ],
+      "side": -3.6421731674731275,
+      "speed": 101.76443415410782,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003510102459305179,
+        "launch": {
+          "direction": -0.32278590749306807,
+          "elevation": 13.682128738627657,
+          "impactSeconds": 0.14482724094509988,
+          "medianPixelError": 0.2749613459944382,
+          "mph": 139.4158009023997
+        },
+        "motion": [
+          -6.3821685374408,
+          3.4927674341560846,
+          27.72783088913013,
+          17.4029237129279
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 8.661674486049602,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2806.49840927199,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003510102459305179,
+        "launch": {
+          "direction": -0.2226834972313737,
+          "elevation": 13.655646921802763,
+          "impactSeconds": 0.144823669132091,
+          "medianPixelError": 0.2237558733695262,
+          "mph": 139.60376425943238
+        },
+        "motion": [
+          -5.469303519983238,
+          6.225561192053193,
+          24.406742954582583,
+          24.238362543785485
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0008792093580438247,
+        "launch": {
+          "direction": -0.48597019857854623,
+          "elevation": 13.11144910173313,
+          "impactSeconds": 0.1449478309117275,
+          "medianPixelError": 0.13464971471842807,
+          "mph": 144.04847505314854
+        },
+        "motion": [
+          -3.1217667609899142,
+          11.404412836259219,
+          20.222160077536852,
+          18.347017543736786
+        ],
+        "pose_mm": [
+          -2.7069290750607493,
+          -0.3849084770676904
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.2588615192469543,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.002958908140136893,
+      "face": -2.8832858737512357,
+      "foam": false,
+      "grams": 45.93,
+      "height": -2.7846604819577228,
+      "impact": 0.14428602625380524,
+      "length": 0.917,
+      "loft": 29.534491943178264,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.005023462021416,
+      "seed": 14261079,
+      "shot": [
+        94.64260161377948,
+        21.321304519465517,
+        -3.2422997783774306,
+        6768.421575794851,
+        2.1853796070559413
+      ],
+      "side": 6.248568613769338,
+      "speed": 81.3567226465118,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002958908140136893,
+        "launch": {
+          "direction": -3.1072268577120803,
+          "elevation": 22.130841675790407,
+          "impactSeconds": 0.14428297993746417,
+          "medianPixelError": 0.18666572633247522,
+          "mph": 92.69934916788701
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.100929112377958,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4576.605488483934,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002958908140136893,
+        "launch": {
+          "direction": -3.0698629424940123,
+          "elevation": 22.02865872162226,
+          "impactSeconds": 0.14429911891534658,
+          "medianPixelError": 0.2176337128032386,
+          "mph": 93.14418475928143
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.095100569239587,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4539.675710926972,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.000649545058390372,
+        "launch": {
+          "direction": -3.0815964281075625,
+          "elevation": 22.02675189299978,
+          "impactSeconds": 0.14429028859576082,
+          "medianPixelError": 0.1564689489658911,
+          "mph": 93.19095126829417
+        },
+        "motion": [
+          -3.6251134335225994,
+          11.882509977423387,
+          7.890318431020577,
+          -43.20886435327798
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.095100569239587,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4539.675710926972,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.6623766877131416,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0006895612395687117,
+      "face": 4.002003846462087,
+      "foam": false,
+      "grams": 45.93,
+      "height": -6.888225289224225,
+      "impact": 0.14308514853610804,
+      "length": 1.135,
+      "loft": 16.07710304604767,
+      "loss": 1.0,
+      "miss": false,
+      "path": 2.7450684820156477,
+      "seed": 14261080,
+      "shot": [
+        143.80609018918236,
+        13.068188152314937,
+        4.28636754172486,
+        3791.726478044831,
+        -5.1909361819595246
+      ],
+      "side": 8.284230205180192,
+      "speed": 102.8664899451885,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 6.991280436515808,
+          "count": 5,
+          "path": 9.172603368759155,
+          "speed": 96.84139311313629,
+          "speedError": 3.773101791739464
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0006895612395687117,
+        "launch": {
+          "direction": 4.373311230625412,
+          "elevation": 13.434521281918377,
+          "impactSeconds": 0.1430902046812596,
+          "medianPixelError": 0.11673899390637883,
+          "mph": 142.43142571225852
+        },
+        "motion": [
+          -5.785709626162965,
+          3.3282891613708663,
+          8.615360263830125,
+          3.8006071823221643
+        ],
+        "orientation": [
+          14.92697520581827,
+          -5.952448868505331
+        ],
+        "pose_mm": [
+          9.140563116926776,
+          -1.9148434600530004
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0006895612395687117,
+        "launch": {
+          "direction": 4.412987870882189,
+          "elevation": 13.44520728480622,
+          "impactSeconds": 0.1430839059896063,
+          "medianPixelError": 0.127124527303729,
+          "mph": 142.32792867869722
+        },
+        "motion": [
+          -6.9628240255561336,
+          3.782753205287693,
+          10.145099026399253,
+          3.935398151277215
+        ],
+        "pose_mm": [
+          0.6638734504507232,
+          -1.2886334352007665
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.003054946974964908,
+        "launch": {
+          "direction": 4.369946131226144,
+          "elevation": 13.365089110863492,
+          "impactSeconds": 0.14309491950585201,
+          "medianPixelError": 0.14303103375120751,
+          "mph": 142.70947222045163
+        },
+        "motion": [
+          -4.115381526288475,
+          7.377464361950169,
+          18.082816526503752,
+          5.710829898336583
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -2.2118008086013967,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0006767789276799261,
+      "face": 2.8320272978073544,
+      "foam": false,
+      "grams": 45.93,
+      "height": -2.7817040379148397,
+      "impact": 0.14233406607878288,
+      "length": 0.917,
+      "loft": 23.590955385477674,
+      "loss": 1.0,
+      "miss": false,
+      "path": 1.7951567417019785,
+      "seed": 14261081,
+      "shot": [
+        97.18053491473358,
+        17.123040707493356,
+        2.9331817575893537,
+        5476.583188990384,
+        -0.822871130833606
+      ],
+      "side": 9.816267793741403,
+      "speed": 79.98233309599372,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -1.2951828837394714,
+          "count": 7,
+          "path": 7.978901267051697,
+          "speed": 80.2216362953186,
+          "speedError": 4.717820882797241
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 7,
+        "exposure": 0.0006767789276799261,
+        "launch": {
+          "direction": 3.053251572462019,
+          "elevation": 17.699931484738116,
+          "impactSeconds": 0.14233543239269475,
+          "medianPixelError": 0.15327711454225204,
+          "mph": 95.86213527090065
+        },
+        "motion": [
+          -9.185727777691428,
+          7.551984814532334,
+          -1.258668779044715,
+          -11.32986861437113
+        ],
+        "orientation": [
+          22.235113079773722,
+          -6.222067415410102
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 11.637915744062884,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4935.964073155587,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -1.9590276032686234,
+          "count": 5,
+          "path": 7.638515532016754,
+          "speed": 80.99122315645218,
+          "speedError": 5.502280220389366
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0006767789276799261,
+        "launch": {
+          "direction": 3.0838043144208935,
+          "elevation": 17.65966993692282,
+          "impactSeconds": 0.1423377510453328,
+          "medianPixelError": 0.1807134761226501,
+          "mph": 96.02212669507514
+        },
+        "motion": [
+          -10.220170416927775,
+          7.032653695927711,
+          1.5654286307942566,
+          -12.51411539938956
+        ],
+        "orientation": [
+          22.366881117972966,
+          -5.760835756242154
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 11.73878614228803,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4927.769585750345,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0030242694264318226,
+        "launch": {
+          "direction": 2.9696164595733325,
+          "elevation": 17.423261227913635,
+          "impactSeconds": 0.14239217556079362,
+          "medianPixelError": 0.22665817103703118,
+          "mph": 96.97466952336352
+        },
+        "motion": [
+          -2.437852989091014,
+          16.927165403613493,
+          6.685507231038709,
+          -33.07189772131336
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 11.47586865839012,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4821.293831232685,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 3.915473491150311,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.002606110502922917,
+      "face": 3.041698124378108,
+      "foam": false,
+      "grams": 45.93,
+      "height": 7.336947738683928,
+      "impact": 0.14467585656593054,
+      "length": 1.135,
+      "loft": 12.072751428583514,
+      "loss": 1.0,
+      "miss": false,
+      "path": 2.0824609708765474,
+      "seed": 14261082,
+      "shot": [
+        116.3446288010453,
+        11.263056281686065,
+        2.5425816668059387,
+        960.6529963795113,
+        31.06875496905142
+      ],
+      "side": -5.088663672476571,
+      "speed": 82.72166312600805,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 4.713138461112976,
+          "count": 5,
+          "path": -0.13927130587399006,
+          "speed": 78.90321582555771,
+          "speedError": 5.4808977991342545
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002606110502922917,
+        "launch": {
+          "direction": 2.6417373052158495,
+          "elevation": 11.4857352800115,
+          "impactSeconds": 0.14470693349301506,
+          "medianPixelError": 0.09853492750590148,
+          "mph": 115.57905931570566
+        },
+        "motion": [
+          -1.8930542329717304,
+          7.289257970005844,
+          20.936716128472085,
+          17.952886612721848
+        ],
+        "orientation": [
+          13.060558418146622,
+          3.4454015064099712
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 18.011362381386377,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3861.007853184802,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 4.571479678153992,
+          "count": 5,
+          "path": -1.255077213048935,
+          "speed": 82.32083588838577,
+          "speedError": 4.820067435503006
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.002606110502922917,
+        "launch": {
+          "direction": 2.582659132718862,
+          "elevation": 11.318645047314405,
+          "impactSeconds": 0.14472199756371726,
+          "medianPixelError": 0.11805479890052817,
+          "mph": 116.53395513012006
+        },
+        "motion": [
+          -3.501569964774885,
+          11.667001814119853,
+          16.421213909329865,
+          -1.9475005246254355
+        ],
+        "orientation": [
+          12.886561724010827,
+          4.755219832159508
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 17.989307620468605,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3847.8761762292547,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 4.33462393283844,
+          "count": 5,
+          "path": -2.7761402428150177,
+          "speed": 87.6562175154686,
+          "speedError": 4.921720176935196
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0005025460428845487,
+        "launch": {
+          "direction": 2.6510102359480916,
+          "elevation": 11.44034640430328,
+          "impactSeconds": 0.14467979616984047,
+          "medianPixelError": 0.08278761476128592,
+          "mph": 115.7010558252996
+        },
+        "motion": [
+          -10.395125663414934,
+          13.330822656140313,
+          11.784312445096603,
+          5.204617407153272
+        ],
+        "orientation": [
+          13.091647670355895,
+          6.731111204809677
+        ],
+        "pose_mm": [
+          0.325916450821287,
+          6.0829455434425315
+        ],
+        "spin": {
+          "axisDegrees": 17.9717629715109,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3854.9399766212923,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -6.1568326306735495,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.0021018804144415427,
+      "face": 7.832982019457154,
+      "foam": false,
+      "grams": 45.93,
+      "height": 4.32649720846302,
+      "impact": 0.1445232039129031,
+      "length": 0.917,
+      "loft": 21.356700164317346,
+      "loss": 1.0,
+      "miss": false,
+      "path": 5.442986338621662,
+      "seed": 14261083,
+      "shot": [
+        92.36315463212186,
+        15.249686009080234,
+        6.96658514596047,
+        4959.43152647668,
+        7.538592767672056
+      ],
+      "side": -13.912015042942166,
+      "speed": 71.45411861680552,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0021018804144415427,
+        "launch": {
+          "direction": 7.141639235341252,
+          "elevation": 15.77380244076235,
+          "impactSeconds": 0.14456343765274898,
+          "medianPixelError": 0.16810600954255378,
+          "mph": 91.30543005876942
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 14.991218575178157,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4176.131654872769,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.0021018804144415427,
+        "launch": {
+          "direction": 7.181174155101732,
+          "elevation": 15.754103454301605,
+          "impactSeconds": 0.144540862656645,
+          "medianPixelError": 0.17151689550789687,
+          "mph": 91.33817424530451
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 15.124498284742279,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4180.325420974064,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0002924501726839761,
+        "launch": {
+          "direction": 7.207308771981653,
+          "elevation": 15.807034721451512,
+          "impactSeconds": 0.14450581479394334,
+          "medianPixelError": 0.1551429867255608,
+          "mph": 91.0458383385363
+        },
+        "motion": [
+          4.389633753454354,
+          10.76541834554705,
+          21.887298985123497,
+          -21.164708741557085
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 15.047741992132961,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4191.136773354655,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.527602868390631,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0009607273185157631,
+      "face": 3.555241494494824,
+      "foam": false,
+      "grams": 45.93,
+      "height": 2.3593364636064784,
+      "impact": 0.14292312396818616,
+      "length": 1.135,
+      "loft": 14.58353285924601,
+      "loss": 1.0,
+      "miss": false,
+      "path": 1.4705838469356558,
+      "seed": 14261084,
+      "shot": [
+        152.98307214718375,
+        12.674860445609973,
+        3.0474807375572834,
+        2632.57062860166,
+        14.436581434660086
+      ],
+      "side": -1.9390661794915078,
+      "speed": 107.50245584939077,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0009607273185157631,
+        "launch": {
+          "direction": 3.1374256937832947,
+          "elevation": 12.921575755381056,
+          "impactSeconds": 0.14293764637515707,
+          "medianPixelError": 0.06037669836258462,
+          "mph": 152.07569858493434
+        },
+        "motion": null,
+        "pose_mm": [
+          0.4426791863818246,
+          -2.460671876160531
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0009607273185157631,
+        "launch": {
+          "direction": 3.201513596399191,
+          "elevation": 12.991920590304426,
+          "impactSeconds": 0.1429175755646809,
+          "medianPixelError": 0.06204359452568899,
+          "mph": 151.48445948419638
+        },
+        "motion": null,
+        "pose_mm": [
+          -2.385120939136653,
+          -1.4636554584701724
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.0037057455644378314,
+        "launch": {
+          "direction": 3.106070235074443,
+          "elevation": 12.843891838322826,
+          "impactSeconds": 0.1430088919712042,
+          "medianPixelError": 0.1483713071354038,
+          "mph": 153.01810269024205
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.435699700959785,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0007296453465259537,
+      "face": 3.7565361230192713,
+      "foam": false,
+      "grams": 45.93,
+      "height": -4.975168454230273,
+      "impact": 0.14375825259972208,
+      "length": 0.917,
+      "loft": 28.88449266861231,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.9185628321234023,
+      "seed": 14261085,
+      "shot": [
+        101.16923443341128,
+        20.55373391231446,
+        3.500583906825748,
+        7335.1938576086595,
+        1.5463777500393323
+      ],
+      "side": 11.71312987882579,
+      "speed": 89.59916151238498,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0007296453465259537,
+        "launch": {
+          "direction": 3.6907984282363233,
+          "elevation": 21.324109956644776,
+          "impactSeconds": 0.14373629421076461,
+          "medianPixelError": 0.1704168961476482,
+          "mph": 99.25556322389258
+        },
+        "motion": [
+          -5.667105745016246,
+          15.9278535256328,
+          -3.9278560025782134,
+          -26.791371951049882
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 9.237925924448135,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4530.536724281541,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0007296453465259537,
+        "launch": {
+          "direction": 3.710087624021163,
+          "elevation": 21.23377391809807,
+          "impactSeconds": 0.14374403292087728,
+          "medianPixelError": 0.17696625582857264,
+          "mph": 99.62041522977086
+        },
+        "motion": [
+          -3.5877350373049834,
+          15.764759607230763,
+          0.010786977447160817,
+          -24.44386698191354
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 9.317245298438225,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4538.754083703435,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 3,
+        "exposure": 0.003151148831662289,
+        "launch": {
+          "direction": 3.5702103875038986,
+          "elevation": 20.939735231011575,
+          "impactSeconds": 0.14385925096236682,
+          "medianPixelError": 0.257518400667803,
+          "mph": 100.93893939315353
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 10.293364832995152,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4322.080330525718,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 3.640498265140551,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0023537481750121117,
+      "face": 2.7691465734246923,
+      "foam": false,
+      "grams": 45.93,
+      "height": 6.331801842519269,
+      "impact": 0.14225597248281394,
+      "length": 1.135,
+      "loft": 15.548769415892133,
+      "loss": 1.0,
+      "miss": false,
+      "path": 1.3603972118195862,
+      "seed": 14261086,
+      "shot": [
+        145.55065969944295,
+        14.027167094931226,
+        2.3149600484542985,
+        2012.2146866453722,
+        16.04097996146254
+      ],
+      "side": -3.0222789051252925,
+      "speed": 101.70531177829002,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0023537481750121117,
+        "launch": {
+          "direction": 2.228967764786309,
+          "elevation": 13.781844186403164,
+          "impactSeconds": 0.14239861265957782,
+          "medianPixelError": 0.2314653842195085,
+          "mph": 148.43588922399024
+        },
+        "motion": [
+          -2.212122537261185,
+          9.410382784701886,
+          30.6622402473681,
+          14.069912564797443
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0023537481750121117,
+        "launch": {
+          "direction": 2.44966298781688,
+          "elevation": 14.289716746311512,
+          "impactSeconds": 0.1422725500100364,
+          "medianPixelError": 0.12122188333512274,
+          "mph": 144.45142895086522
+        },
+        "motion": [
+          -3.9649470004119194,
+          13.88230930197835,
+          28.163436849559183,
+          17.548584942279444
+        ],
+        "pose_mm": null,
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00039739507292171325,
+        "launch": {
+          "direction": 2.4518469318108522,
+          "elevation": 14.317501028844848,
+          "impactSeconds": 0.14224261216417078,
+          "medianPixelError": 0.07057535372978216,
+          "mph": 144.17436022180433
+        },
+        "motion": [
+          -0.4444524895292756,
+          11.375969175965455,
+          22.407193902661103,
+          16.11668574512329
+        ],
+        "pose_mm": [
+          -2.4756737037863825,
+          2.5895208023015943
+        ],
+        "spin": {
+          "reason": "No optical match and launch outside the estimate range.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.7550291580786057,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.00367122746164547,
+      "face": -1.8137709472438972,
+      "foam": false,
+      "grams": 45.93,
+      "height": -3.840775738172723,
+      "impact": 0.14249073806162782,
+      "length": 0.917,
+      "loft": 24.180628193705534,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.766055448519034,
+      "seed": 14261087,
+      "shot": [
+        80.67523771510882,
+        17.07379503998207,
+        -2.3423653966568203,
+        5004.80341378043,
+        3.8912281912389606
+      ],
+      "side": -8.783520528773193,
+      "speed": 67.76035054405433,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00367122746164547,
+        "launch": {
+          "direction": -2.259706520565111,
+          "elevation": 17.64842480617689,
+          "impactSeconds": 0.14252511888254238,
+          "medianPixelError": 0.14390014260450015,
+          "mph": 79.57941094910665
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.8493722045358805,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4118.151371664654,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.00367122746164547,
+        "launch": {
+          "direction": -2.3313231872048243,
+          "elevation": 17.314003270094958,
+          "impactSeconds": 0.142660356423989,
+          "medianPixelError": 0.18798404465759577,
+          "mph": 81.0001589707946
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.0518190814193895,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4071.9297956719192,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0009463447756856125,
+        "launch": {
+          "direction": -2.171820394738641,
+          "elevation": 17.739842520358074,
+          "impactSeconds": 0.1424714711291911,
+          "medianPixelError": 0.13642961197103848,
+          "mph": 79.28686025818547
+        },
+        "motion": [
+          5.773268441627136,
+          -1.3951957523642136,
+          9.225007858105558,
+          -21.26548275827196
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.182779070385098,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4187.0235008774125,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 1.320121062273844,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0007428221929954118,
+      "face": -4.1463512489205625,
+      "foam": false,
+      "grams": 45.93,
+      "height": 2.5565023060127334,
+      "impact": 0.1457168609309559,
+      "length": 1.135,
+      "loft": 17.441934476365155,
+      "loss": 1.0,
+      "miss": false,
+      "path": -4.777504247278748,
+      "seed": 14261088,
+      "shot": [
+        120.73940584664963,
+        14.709829857161104,
+        -3.536078992178126,
+        2944.3843172264355,
+        -12.03065025880734
+      ],
+      "side": 11.353213264739187,
+      "speed": 88.71259062211735,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 5.209868669509888,
+          "count": 6,
+          "path": -3.282181888818741,
+          "speed": 88.76975446939468,
+          "speedError": 4.657675325870514
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0007428221929954118,
+        "launch": {
+          "direction": -3.4924227942048165,
+          "elevation": 15.184310901664553,
+          "impactSeconds": 0.14568259873097825,
+          "medianPixelError": 0.09280693204220405,
+          "mph": 118.80204671796379
+        },
+        "motion": [
+          -1.7187998175572117,
+          8.340129954546637,
+          4.361217239622256,
+          7.168302593500866
+        ],
+        "orientation": [
+          17.52865022552504,
+          -0.26208758761278217
+        ],
+        "pose_mm": [
+          10.680696190411512,
+          -2.2467473211210107
+        ],
+        "spin": {
+          "axisDegrees": 5.844176003572093,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2978.10699407957,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 5.10330331325531,
+          "count": 6,
+          "path": -3.4713360965251923,
+          "speed": 85.35431295633316,
+          "speedError": 4.384149983525276
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0007428221929954118,
+        "launch": {
+          "direction": -3.4648654103513747,
+          "elevation": 15.125880685786091,
+          "impactSeconds": 0.14570288181142543,
+          "medianPixelError": 0.10098357309994255,
+          "mph": 119.24541637445547
+        },
+        "motion": [
+          -1.4282580975220172,
+          8.515376214958748,
+          7.015435841433002,
+          9.144965091734843
+        ],
+        "orientation": [
+          17.48196818458654,
+          0.008066605300776963
+        ],
+        "pose_mm": [
+          9.222639324786975,
+          -4.7513106091413535
+        ],
+        "spin": {
+          "axisDegrees": 5.969805128958961,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2951.479890497923,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 5.3239299058914185,
+          "count": 5,
+          "path": -2.1580302715301514,
+          "speed": 85.17543941736221,
+          "speedError": 4.727064818143845
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0031827732631889883,
+        "launch": {
+          "direction": -3.608508005588474,
+          "elevation": 14.745156480641256,
+          "impactSeconds": 0.14579707868347652,
+          "medianPixelError": 0.26350781290149605,
+          "mph": 121.38192746736047
+        },
+        "motion": [
+          -1.2634590888498487,
+          9.1097699192799,
+          12.664147266401551,
+          13.109872230834618
+        ],
+        "orientation": [
+          16.95469783980716,
+          -1.806231717321019
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.416652532586042,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2778.432844239131,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.755407453186124,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0004846694121342353,
+      "face": 1.3600717405133773,
+      "foam": false,
+      "grams": 45.93,
+      "height": 3.3401941338162526,
+      "impact": 0.1434600166347306,
+      "length": 0.917,
+      "loft": 30.142773497920366,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.201174881809429,
+      "seed": 14261089,
+      "shot": [
+        89.48391801852827,
+        22.32547483604014,
+        1.307180169172132,
+        6088.40966801439,
+        0.3362785566413825
+      ],
+      "side": 7.560309575017084,
+      "speed": 74.96905627804031,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 7,
+        "exposure": 0.0004846694121342353,
+        "launch": {
+          "direction": 1.4553533010497115,
+          "elevation": 23.056277105961854,
+          "impactSeconds": 0.1434305488572531,
+          "medianPixelError": 0.13111057058041758,
+          "mph": 87.94582124224512
+        },
+        "motion": [
+          -2.6700806850793164,
+          11.201722054226439,
+          3.559454906342868,
+          -15.95647918902117
+        ],
+        "pose_mm": [
+          8.919238897992054,
+          -11.82458063515955
+        ],
+        "spin": {
+          "axisDegrees": 4.694716510365279,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6111.829361019615,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0004846694121342353,
+        "launch": {
+          "direction": 1.485681043218931,
+          "elevation": 22.992072970944193,
+          "impactSeconds": 0.1434491946751028,
+          "medianPixelError": 0.185176755045672,
+          "mph": 88.20949048205317
+        },
+        "motion": [
+          -4.25039873966319,
+          10.403038608100724,
+          9.455503686410266,
+          -16.04244268089429
+        ],
+        "pose_mm": [
+          5.927079952035044,
+          -10.504681721872593
+        ],
+        "spin": {
+          "axisDegrees": 4.694716510365279,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6111.829361019615,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.002563206589122165,
+        "launch": {
+          "direction": 1.4563845074364912,
+          "elevation": 22.92900347198765,
+          "impactSeconds": 0.1434634790596846,
+          "medianPixelError": 0.17640872089162277,
+          "mph": 88.3762182405786
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.695635802388909,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6076.698820027524,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.7825821845535548,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0037451115277987255,
+      "face": -6.232313487688486,
+      "foam": false,
+      "grams": 45.93,
+      "height": -6.374099341773687,
+      "impact": 0.14197406741004565,
+      "length": 1.135,
+      "loft": 17.54675861084465,
+      "loss": 1.0,
+      "miss": false,
+      "path": -3.418738172282768,
+      "seed": 14261090,
+      "shot": [
+        117.24279321244313,
+        13.472493750451047,
+        -5.665355089777434,
+        4204.098173074134,
+        -7.562963976086489
+      ],
+      "side": 0.3350744514478552,
+      "speed": 86.22421177374943,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0037451115277987255,
+        "launch": {
+          "direction": -5.67089494366399,
+          "elevation": 13.73111387904041,
+          "impactSeconds": 0.14208608946560736,
+          "medianPixelError": 0.11647439563159692,
+          "mph": 117.03426786665345
+        },
+        "motion": [
+          9.993237266529716,
+          4.116720305788582,
+          19.368317582778843,
+          -10.309014224780542
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.229511320828795,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2695.277963479492,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0037451115277987255,
+        "launch": {
+          "direction": -5.673895923941816,
+          "elevation": 13.65213667295623,
+          "impactSeconds": 0.14209461805822451,
+          "medianPixelError": 0.21686441318992036,
+          "mph": 117.55089847941139
+        },
+        "motion": [
+          6.592423811638593,
+          6.679810860119708,
+          22.18250813146754,
+          -3.9786592793454645
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 5.062930595388592,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2682.378442269544,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 3.3211387395858765,
+          "count": 6,
+          "path": -2.3980614244937897,
+          "speed": 84.32753056287766,
+          "speedError": 4.756012186408043
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0009771298032494689,
+        "launch": {
+          "direction": -5.596663109957477,
+          "elevation": 13.958431205813557,
+          "impactSeconds": 0.14198069497109503,
+          "medianPixelError": 0.1335720953351201,
+          "mph": 115.6882942929542
+        },
+        "motion": [
+          5.078904058273714,
+          7.006619351619925,
+          20.489536772759642,
+          1.4756729661690229
+        ],
+        "orientation": [
+          16.46466646699035,
+          -3.988902761705117
+        ],
+        "pose_mm": [
+          2.228387146779801,
+          -8.23462016311166
+        ],
+        "spin": {
+          "axisDegrees": 5.699645564414143,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2742.7001419363173,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.523166479158651,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.0037364006978168065,
+      "face": 0.5768536697675402,
+      "foam": false,
+      "grams": 45.93,
+      "height": -1.7126871277714324,
+      "impact": 0.14325449061184464,
+      "length": 0.917,
+      "loft": 31.484065384762925,
+      "loss": 1.0,
+      "miss": false,
+      "path": 2.4501554205972313,
+      "seed": 14261091,
+      "shot": [
+        86.07315034879238,
+        23.302646166637345,
+        1.5093294638573842,
+        6158.181400741464,
+        -5.568296933914994
+      ],
+      "side": 13.86072624714694,
+      "speed": 74.84451397445979,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0037364006978168065,
+        "launch": {
+          "direction": 1.5382629544457485,
+          "elevation": 23.777767099560865,
+          "impactSeconds": 0.14335205912434199,
+          "medianPixelError": 0.29156063929907305,
+          "mph": 85.51500959862399
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.578006770263069,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6531.293291509975,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0037364006978168065,
+        "launch": {
+          "direction": 1.4664833340480736,
+          "elevation": 23.56608802650783,
+          "impactSeconds": 0.14340850670398556,
+          "medianPixelError": 0.3079440874192817,
+          "mph": 86.30767649648017
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.607185183670516,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6482.574709192417,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0009735002907570026,
+        "launch": {
+          "direction": 1.6471911861080915,
+          "elevation": 23.965649730781017,
+          "impactSeconds": 0.14324280609794843,
+          "medianPixelError": 0.23097035469539445,
+          "mph": 84.85338054738374
+        },
+        "motion": [
+          -7.403929639318295,
+          -1.7342195222880843,
+          -8.581321694080241,
+          -25.026699424404267
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.569167161746863,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 6496.456277995295,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 3.927368922877524,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0007923832025950241,
+      "face": 0.5630439420937785,
+      "foam": false,
+      "grams": 45.93,
+      "height": -7.269838260622025,
+      "impact": 0.14327328504354173,
+      "length": 1.135,
+      "loft": 17.177174816897768,
+      "loss": 1.0,
+      "miss": false,
+      "path": 4.374792807417255,
+      "seed": 14261092,
+      "shot": [
+        130.95539384469495,
+        14.127968685056072,
+        2.395788764626439,
+        4025.303280978689,
+        -29.81852130849058
+      ],
+      "side": 17.547532700414344,
+      "speed": 93.94428319059915,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 6.614606499671936,
+          "count": 5,
+          "path": 2.9242724776268005,
+          "speed": 98.50795686244965,
+          "speedError": 4.639239236712456
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0007923832025950241,
+        "launch": {
+          "direction": 2.3670918892378165,
+          "elevation": 14.405400432304129,
+          "impactSeconds": 0.14329652259488124,
+          "medianPixelError": 0.1562066086401583,
+          "mph": 130.33551195674247
+        },
+        "motion": null,
+        "orientation": [
+          16.223159617775295,
+          -0.6920654177354866
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 12.74509433993774,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3410.1823968113754,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 6.7148531675338745,
+          "count": 5,
+          "path": 1.8610458970069885,
+          "speed": 98.5063087940216,
+          "speedError": 4.411844536662102
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0007923832025950241,
+        "launch": {
+          "direction": 2.411905949376651,
+          "elevation": 14.444410205984044,
+          "impactSeconds": 0.14327111477191057,
+          "medianPixelError": 0.1913730549483667,
+          "mph": 129.93121369842873
+        },
+        "motion": [
+          -12.32960070345487,
+          0.9528741556114115,
+          -2.3074850452794817,
+          4.3441375590408695
+        ],
+        "orientation": [
+          16.24756168962091,
+          0.6841742747788668
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 12.613783995190428,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3408.459312608145,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 5.79965603351593,
+          "count": 5,
+          "path": 7.745160162448883,
+          "speed": 97.46686339378357,
+          "speedError": 3.82566899061203
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 1,
+        "exposure": 0.0033017196862280577,
+        "launch": {
+          "direction": 2.334900453637944,
+          "elevation": 14.290586596060233,
+          "impactSeconds": 0.1433247508337689,
+          "medianPixelError": 0.2973601025010185,
+          "mph": 130.85107087241943
+        },
+        "motion": [
+          -3.807355013166262,
+          4.456837366192725,
+          0.03811111579605223,
+          0.17374561936574168
+        ],
+        "orientation": [
+          16.270933456103194,
+          -6.732751596823765
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 12.96129337539683,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3431.4073743012536,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -3.925236817938958,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.00040397513098621064,
+      "face": -2.392933250915625,
+      "foam": false,
+      "grams": 45.93,
+      "height": -1.4411386511450541,
+      "impact": 0.142936745087782,
+      "length": 0.917,
+      "loft": 23.94357168141017,
+      "loss": 1.0,
+      "miss": false,
+      "path": -4.994218321930301,
+      "seed": 14261093,
+      "shot": [
+        95.992502274203,
+        17.288341276199386,
+        -3.072852285153576,
+        5590.236964255734,
+        5.345271095242449
+      ],
+      "side": -2.348371517684427,
+      "speed": 76.33097242961601,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -3.4974745959043503,
+          "count": 8,
+          "path": 3.175627112388611,
+          "speed": 77.70827904343605,
+          "speedError": 3.994762897491455
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 7,
+        "exposure": 0.00040397513098621064,
+        "launch": {
+          "direction": -2.9535477812503332,
+          "elevation": 17.955202742380024,
+          "impactSeconds": 0.14291812667301196,
+          "medianPixelError": 0.07512584369802683,
+          "mph": 94.30350717853479
+        },
+        "motion": [
+          2.3966497834016147,
+          3.363236409157356,
+          4.75209438049634,
+          -13.196001874034932
+        ],
+        "orientation": [
+          23.195881301465075,
+          -7.798433899999899
+        ],
+        "pose_mm": [
+          0.4588733231558846,
+          -11.698993022149311
+        ],
+        "spin": {
+          "axisDegrees": 6.2104341125136635,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4124.088940289039,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.00040397513098621064,
+        "launch": {
+          "direction": -2.8998553642718226,
+          "elevation": 17.938569231371208,
+          "impactSeconds": 0.14292434684433608,
+          "medianPixelError": 0.09717286206121567,
+          "mph": 94.39535498360996
+        },
+        "motion": [
+          3.193480006174589,
+          4.522193004965162,
+          6.6131604530859125,
+          -11.896085212746431
+        ],
+        "pose_mm": [
+          0.3515614890853162,
+          -11.72829749714621
+        ],
+        "spin": {
+          "axisDegrees": 6.2426315978907345,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4135.260068616126,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": -2.270809218287468,
+          "count": 8,
+          "path": 10.659789562225342,
+          "speed": 73.76199707388878,
+          "speedError": 3.868650645017624
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.0023695403143669056,
+        "launch": {
+          "direction": -2.9225114291716126,
+          "elevation": 17.875105504847763,
+          "impactSeconds": 0.1429514276321585,
+          "medianPixelError": 0.14043042799179278,
+          "mph": 94.68003287063861
+        },
+        "motion": [
+          4.821485896464892,
+          0.9322830379459414,
+          11.311533086866369,
+          -25.15308682767295
+        ],
+        "orientation": [
+          22.798968410755887,
+          -17.33808348940206
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.102096941800193,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4125.6691346076495,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 2.612492853276199,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0026487382582477195,
+      "face": 3.700737084113622,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.8121383726213716,
+      "impact": 0.14316448825036535,
+      "length": 1.135,
+      "loft": 12.390834298709672,
+      "loss": 1.0,
+      "miss": false,
+      "path": 0.32615594620261934,
+      "seed": 14261094,
+      "shot": [
+        137.25210062036945,
+        10.714363038612172,
+        3.4146788637388146,
+        2036.473906107736,
+        9.462328061517955
+      ],
+      "side": 5.485671543845834,
+      "speed": 97.94927962826316,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0026487382582477195,
+        "launch": {
+          "direction": 3.428451213349612,
+          "elevation": 10.789478487334367,
+          "impactSeconds": 0.14322802777979257,
+          "medianPixelError": 0.08155676186858338,
+          "mph": 137.90938912847162
+        },
+        "motion": [
+          -4.048283050714296,
+          3.1640667892007035,
+          21.685798557921196,
+          8.195833324580772
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 16.9386608752349,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3630.358054436941,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0026487382582477195,
+        "launch": {
+          "direction": 3.4509355530342725,
+          "elevation": 10.83337967201693,
+          "impactSeconds": 0.14324104118585645,
+          "medianPixelError": 0.10181738867123807,
+          "mph": 137.70575959222944
+        },
+        "motion": [
+          6.7823630199471925,
+          9.90954155526957,
+          14.689603666671026,
+          9.05087283680461
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 17.044002604157104,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3639.13896549517,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0005203076076032165,
+        "launch": {
+          "direction": 3.5365708920108077,
+          "elevation": 10.979974129649518,
+          "impactSeconds": 0.1431617070899659,
+          "medianPixelError": 0.09073798205130201,
+          "mph": 136.14177589607556
+        },
+        "motion": [
+          -5.099018111091731,
+          5.798210230489155,
+          9.39669138856182,
+          8.285027351839178
+        ],
+        "pose_mm": [
+          8.402420576381356,
+          -5.608815689056647
+        ],
+        "spin": {
+          "axisDegrees": 17.332841787587665,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3623.904358220213,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -6.922980050325287,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.0034087142773605987,
+      "face": 2.3873355773064433,
+      "foam": false,
+      "grams": 45.93,
+      "height": -5.349332370518349,
+      "impact": 0.1439458179295988,
+      "length": 0.917,
+      "loft": 26.781503518422326,
+      "loss": 1.0,
+      "miss": false,
+      "path": -0.8054279296929896,
+      "seed": 14261095,
+      "shot": [
+        94.34802473746342,
+        17.653678469803403,
+        2.162321506457187,
+        7488.860665139485,
+        1.2660383657050112
+      ],
+      "side": 17.01803097264336,
+      "speed": 89.8010501317986,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0034087142773605987,
+        "launch": {
+          "direction": 2.298074096240178,
+          "elevation": 18.299942853830743,
+          "impactSeconds": 0.14398428190792303,
+          "medianPixelError": 0.20898888351572412,
+          "mph": 93.01831086888771
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 11.120408347411873,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4903.966850837625,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0034087142773605987,
+        "launch": {
+          "direction": 2.1748275639486176,
+          "elevation": 17.969542102062082,
+          "impactSeconds": 0.1440411870912417,
+          "medianPixelError": 0.3239188557575806,
+          "mph": 94.39707531259903
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 10.725264573349772,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4885.557776631399,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0008369642822335828,
+        "launch": {
+          "direction": 2.3438994851458395,
+          "elevation": 18.289950437587404,
+          "impactSeconds": 0.14396174256305344,
+          "medianPixelError": 0.1952407607436168,
+          "mph": 93.02044204828624
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 11.152646770548486,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 4929.561306373367,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -0.06728750189550814,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.00032918863492133513,
+      "face": 4.084741371585447,
+      "foam": false,
+      "grams": 45.93,
+      "height": -2.075242195219813,
+      "impact": 0.14420338056006837,
+      "length": 1.135,
+      "loft": 12.245758338015262,
+      "loss": 1.0,
+      "miss": false,
+      "path": -0.7907925135649636,
+      "seed": 14261096,
+      "shot": [
+        129.99570438912767,
+        9.875024781804719,
+        2.4156540330956586,
+        3268.9846388834194,
+        34.48662818350573
+      ],
+      "side": -12.41926677080788,
+      "speed": 92.1323709004754,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 4.125099301338196,
+          "count": 6,
+          "path": 6.767289519309998,
+          "speed": 85.5580222606659,
+          "speedError": 4.300079867243767
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.00032918863492133513,
+        "launch": {
+          "direction": 2.6140850947857643,
+          "elevation": 10.263762022020154,
+          "impactSeconds": 0.14419471277588,
+          "medianPixelError": 0.06622255865241562,
+          "mph": 128.20097488649992
+        },
+        "motion": [
+          4.806967980722558,
+          6.141973862780732,
+          12.283889182659271,
+          5.53330939547138
+        ],
+        "orientation": [
+          11.687930835784819,
+          -5.140841559553863
+        ],
+        "pose_mm": [
+          -6.91160686055496,
+          -2.1593537511693275
+        ],
+        "spin": {
+          "axisDegrees": 16.14110955127091,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3460.082357029684,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 3.150447130203247,
+          "count": 5,
+          "path": 1.1935289651155472,
+          "speed": 91.73802852630615,
+          "speedError": 5.3356461226940155
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.00032918863492133513,
+        "launch": {
+          "direction": 2.6290480485981367,
+          "elevation": 10.211380705431884,
+          "impactSeconds": 0.1442013554998403,
+          "medianPixelError": 0.0537630166431947,
+          "mph": 128.59085169879722
+        },
+        "motion": null,
+        "orientation": [
+          11.855452279672033,
+          1.7774905521110997
+        ],
+        "pose_mm": [
+          -6.515610200471392,
+          -2.8590582571137086
+        ],
+        "spin": {
+          "axisDegrees": 16.14110955127091,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3460.082357029684,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 3.3798540830612183,
+          "count": 5,
+          "path": 1.4111253172159195,
+          "speed": 96.644167304039,
+          "speedError": 5.341605097055435
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.002190052723811204,
+        "launch": {
+          "direction": 2.6700100001002536,
+          "elevation": 10.266815225586715,
+          "impactSeconds": 0.1441901466416258,
+          "medianPixelError": 0.06279521503218195,
+          "mph": 128.116489150089
+        },
+        "motion": null,
+        "orientation": [
+          11.869667001541789,
+          1.558529614893577
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 16.216472680677285,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3478.6722996244066,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -1.7616516751698712,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.000778119052761288,
+      "face": -2.509276706121476,
+      "foam": false,
+      "grams": 45.93,
+      "height": -1.4582127904442226,
+      "impact": 0.14494811173192781,
+      "length": 0.917,
+      "loft": 21.46704791572375,
+      "loss": 1.0,
+      "miss": false,
+      "path": -5.369059919765277,
+      "seed": 14261097,
+      "shot": [
+        112.44797505531402,
+        15.761300874336648,
+        -2.894379971561542,
+        5603.653611771482,
+        3.599824993151851
+      ],
+      "side": 9.435900748366171,
+      "speed": 88.40439236339753,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.000778119052761288,
+        "launch": {
+          "direction": -2.80841659480431,
+          "elevation": 16.305823686611433,
+          "impactSeconds": 0.14495841904751502,
+          "medianPixelError": 0.07998747606840804,
+          "mph": 110.96435854692368
+        },
+        "motion": [
+          -9.239587760111009,
+          -1.0580196703744804,
+          2.5707168048494173,
+          -23.326744546914544
+        ],
+        "pose_mm": [
+          8.009245183463225,
+          -5.968667803553096
+        ],
+        "spin": {
+          "axisDegrees": 6.28812534050871,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3448.905623746277,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 4,
+        "exposure": 0.000778119052761288,
+        "launch": {
+          "direction": -2.7714180895188765,
+          "elevation": 16.274153256663094,
+          "impactSeconds": 0.14496384288167571,
+          "medianPixelError": 0.11527257652636846,
+          "mph": 111.16266144384053
+        },
+        "motion": [
+          -8.476473048608696,
+          -0.4419032649569728,
+          6.351145228944755,
+          -25.378317735430794
+        ],
+        "pose_mm": [
+          9.338473856506754,
+          -7.159781798516412
+        ],
+        "spin": {
+          "axisDegrees": 6.378914276161217,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3434.7959217669613,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0032674857266270915,
+        "launch": {
+          "direction": -2.57102620900112,
+          "elevation": 16.794954465807745,
+          "impactSeconds": 0.14478416464988506,
+          "medianPixelError": 0.16273872901478292,
+          "mph": 108.0383241840195
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.5352863516463815,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3646.7738095307973,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 3.6000992623154286,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.0031066273353913165,
+      "face": -6.1703490946038695,
+      "foam": false,
+      "grams": 45.93,
+      "height": 7.834244144203579,
+      "impact": 0.14361817469269703,
+      "length": 1.135,
+      "loft": 12.571650290579779,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.6802285896698734,
+      "seed": 14261098,
+      "shot": [
+        119.19335008158953,
+        11.639687284416487,
+        -6.017387708119182,
+        982.1885739328034,
+        -9.101063935350346
+      ],
+      "side": -7.9119194379437126,
+      "speed": 85.82799477132549,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0031066273353913165,
+        "launch": {
+          "direction": -6.024607003262843,
+          "elevation": 11.689872951439034,
+          "impactSeconds": 0.14370124999967596,
+          "medianPixelError": 0.09048187509798082,
+          "mph": 119.5203126998926
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.5104178650854605,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2543.5934855380374,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0031066273353913165,
+        "launch": {
+          "direction": -5.999885112996185,
+          "elevation": 11.770448525763753,
+          "impactSeconds": 0.14368529937078353,
+          "medianPixelError": 0.12493528324683974,
+          "mph": 119.07246408670262
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 4.48699062532635,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2558.1627514035454,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0007110947230797152,
+        "launch": {
+          "direction": -6.001233879213439,
+          "elevation": 11.793266394187771,
+          "impactSeconds": 0.14363636897917428,
+          "medianPixelError": 0.0905761008622159,
+          "mph": 118.78718079846622
+        },
+        "motion": null,
+        "pose_mm": [
+          -1.246746020163121,
+          1.8444182195850967
+        ],
+        "spin": {
+          "axisDegrees": 4.576440798322123,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 2569.7752369204554,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -5.807928509137816,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.003516887811776292,
+      "face": -5.7889070532018225,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.9976795984405036,
+      "impact": 0.14172928764199544,
+      "length": 0.917,
+      "loft": 23.067938484219543,
+      "loss": 1.0,
+      "miss": false,
+      "path": -2.283707336041579,
+      "seed": 14261099,
+      "shot": [
+        85.54623083885208,
+        16.544715094877674,
+        -5.27726655063613,
+        4874.60449870408,
+        -4.135900932868775
+      ],
+      "side": -7.195293283048381,
+      "speed": 66.83815025826796,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003516887811776292,
+        "launch": {
+          "direction": -5.2317675426881785,
+          "elevation": 17.17756722508611,
+          "impactSeconds": 0.14177341734146726,
+          "medianPixelError": 0.21009768891676028,
+          "mph": 84.19518032834871
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 3.217402297254921,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3384.9820463346114,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.003516887811776292,
+        "launch": {
+          "direction": -5.163646248406655,
+          "elevation": 17.156264313639195,
+          "impactSeconds": 0.14174211568798892,
+          "medianPixelError": 0.19921303576158045,
+          "mph": 84.22565931370269
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 3.2158920179337005,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3387.244033065719,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 0,
+        "exposure": 0.0008820365882401215,
+        "launch": {
+          "direction": -5.156487118083976,
+          "elevation": 17.236494057848613,
+          "impactSeconds": 0.1416938766356911,
+          "medianPixelError": 0.13414919065958159,
+          "mph": 83.89118681402239
+        },
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 3.29129217152147,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3409.634415295188,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 1.6514341451059864,
+      "club": "Driver",
+      "dim": false,
+      "exposure": 0.0005324267130039711,
+      "face": 3.0565181651303206,
+      "foam": false,
+      "grams": 45.93,
+      "height": -4.531506746429663,
+      "impact": 0.14429970667709097,
+      "length": 1.135,
+      "loft": 14.85891053261683,
+      "loss": 1.0,
+      "miss": false,
+      "path": 4.398889437174764,
+      "seed": 14261100,
+      "shot": [
+        126.49851187380419,
+        12.163374224347626,
+        3.635943514609255,
+        3040.1045681559945,
+        -11.738797950908012
+      ],
+      "side": 5.334319514792004,
+      "speed": 87.96049977371143,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": 2.690956711769104,
+          "count": 6,
+          "path": 0.7370836436748505,
+          "speed": 87.810820043087,
+          "speedError": 4.993516579270363
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 5,
+        "exposure": 0.0005324267130039711,
+        "launch": {
+          "direction": 3.688929282005255,
+          "elevation": 12.472993006621477,
+          "impactSeconds": 0.1443037175628521,
+          "medianPixelError": 0.11695222715072393,
+          "mph": 125.50149897239207
+        },
+        "motion": null,
+        "orientation": [
+          14.77030760756081,
+          3.6724161024845543
+        ],
+        "pose_mm": [
+          6.202871344538915,
+          -4.285764063975817
+        ],
+        "spin": {
+          "axisDegrees": 18.111980355963453,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3953.275363385143,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": 4.649230360984802,
+          "count": 6,
+          "path": 14.881768941879272,
+          "speed": 77.39550590515137,
+          "speedError": 2.7323178946971893
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.0005324267130039711,
+        "launch": {
+          "direction": 3.7257455606683725,
+          "elevation": 12.476141446547802,
+          "impactSeconds": 0.14430736244660478,
+          "medianPixelError": 0.12595647545357933,
+          "mph": 125.49200428005015
+        },
+        "motion": [
+          -1.0633283494499874,
+          4.716498848943787,
+          3.6704858779759113,
+          7.114329642777102
+        ],
+        "orientation": [
+          14.286530100633867,
+          -13.90386602329023
+        ],
+        "pose_mm": [
+          7.1842035846671495,
+          -3.203828441778585
+        ],
+        "spin": {
+          "axisDegrees": 18.111980355963453,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3953.275363385143,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "club": {
+          "attack": 2.701642632484436,
+          "count": 6,
+          "path": 1.1527402102947235,
+          "speed": 86.61641001701355,
+          "speedError": 4.775656387209892
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 2,
+        "exposure": 0.0026778241112095304,
+        "launch": {
+          "direction": 3.5381087439386687,
+          "elevation": 12.163494565526358,
+          "impactSeconds": 0.14435811726096298,
+          "medianPixelError": 0.3013794790766761,
+          "mph": 127.3046067084403
+        },
+        "motion": [
+          0.42809469376444387,
+          5.078845367897969,
+          4.212677352655356,
+          2.214710483393787
+        ],
+        "orientation": [
+          14.383059469318674,
+          2.965462176698912
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 18.03048329405833,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 3834.0329006125758,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -5.325182782043677,
+      "club": "7i",
+      "dim": false,
+      "exposure": 0.0003381713576062483,
+      "face": 1.800430597400272,
+      "foam": false,
+      "grams": 45.93,
+      "height": -2.4179219162955587,
+      "impact": 0.14509235552059857,
+      "length": 0.917,
+      "loft": 27.097905503855316,
+      "loss": 1.0,
+      "miss": false,
+      "path": -1.3419206601175109,
+      "seed": 14261101,
+      "shot": [
+        85.38477011491726,
+        19.14834540517139,
+        0.8266828901455601,
+        5944.092564128087,
+        6.240891002243455
+      ],
+      "side": -7.936768990395409,
+      "speed": 71.77067206573128,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "club": {
+          "attack": -4.969342231750488,
+          "count": 9,
+          "path": 4.042844295501709,
+          "speed": 76.87508508563042,
+          "speedError": 3.9068400859832764
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 8,
+        "exposure": 0.0003381713576062483,
+        "launch": {
+          "direction": 0.9876539631683328,
+          "elevation": 19.848654774596895,
+          "impactSeconds": 0.14507499981455887,
+          "medianPixelError": 0.10991646451738443,
+          "mph": 83.93140696905688
+        },
+        "motion": [
+          2.4960408627197466,
+          4.0301818270224,
+          13.931743404827321,
+          -11.64536901150715
+        ],
+        "orientation": [
+          26.11108783424692,
+          -3.9367850303776883
+        ],
+        "pose_mm": [
+          -3.50782140693719,
+          -10.642691161064981
+        ],
+        "spin": {
+          "axisDegrees": 6.777596271050684,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5169.700203079262,
+          "source": "estimated"
+        }
+      },
+      "range": {
+        "club": {
+          "attack": -6.862925171852112,
+          "count": 8,
+          "path": 2.9094090163707733,
+          "speed": 73.10666989535093,
+          "speedError": 4.372158274054527
+        },
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 8,
+        "exposure": 0.0003381713576062483,
+        "launch": {
+          "direction": 1.0294934963620572,
+          "elevation": 19.780739112265863,
+          "impactSeconds": 0.14508280340238208,
+          "medianPixelError": 0.11575208227254344,
+          "mph": 84.14382849779267
+        },
+        "motion": [
+          2.612640703487243,
+          7.558498280639856,
+          12.699236012195179,
+          -9.769598396715336
+        ],
+        "orientation": [
+          26.653606816092097,
+          -2.4373427004185633
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 6.870927559105034,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5149.239312993073,
+          "source": "estimated"
+        }
+      },
+      "shutter": {
+        "clubError": "No clear clubhead path. Try brighter lighting or a clearer view of the club.",
+        "detector": "DenseBall + PrecisionNet",
+        "edgeCount": 6,
+        "exposure": 0.002211611258254996,
+        "launch": {
+          "direction": 0.966999494978384,
+          "elevation": 19.655442423411838,
+          "impactSeconds": 0.14511467330100977,
+          "medianPixelError": 0.15966843189851312,
+          "mph": 84.58235416526888
+        },
+        "motion": [
+          10.476635757477126,
+          19.448173040088765,
+          17.76202994447826,
+          -11.360888339535405
+        ],
+        "pose_mm": null,
+        "spin": {
+          "axisDegrees": 7.0897616559653525,
+          "reason": "Based on similar launches. Spin and shot shape are uncertain.",
+          "rpm": 5113.615020147743,
+          "source": "estimated"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": 1.0988262853096353,
+      "club": "Driver",
+      "dim": true,
+      "exposure": 0.002421819667773354,
+      "face": 3.6571814749986014,
+      "foam": false,
+      "grams": 45.93,
+      "height": -4.221461647531692,
+      "impact": 0.1458231854172337,
+      "length": 1.135,
+      "loft": 14.39412213518991,
+      "loss": 1.0,
+      "miss": true,
+      "path": -1.3317860318823507,
+      "seed": 14261102,
+      "shot": [
+        118.2639737411776,
+        11.67035464139082,
+        1.9671259607256957,
+        3284.448356429193,
+        30.966691145338768
+      ],
+      "side": -12.285969744620655,
+      "speed": 83.47348030225216,
+      "tee": 0.04,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "detector": "BallNet",
+        "exposure": 0.002421819667773354,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "detector": "BallNet",
+        "exposure": 0.002421819667773354,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "detector": "BallNet",
+        "exposure": 0.0004257581949055641,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      }
+    }
+  },
+  {
+    "truth": {
+      "attack": -5.4640721694637655,
+      "club": "7i",
+      "dim": true,
+      "exposure": 0.00319906210569698,
+      "face": -7.606519376551855,
+      "foam": false,
+      "grams": 45.93,
+      "height": 0.7076722320062098,
+      "impact": 0.1438590696820318,
+      "length": 0.917,
+      "loft": 25.705057390828514,
+      "loss": 1.0,
+      "miss": true,
+      "path": -3.3687115207663543,
+      "seed": 14261103,
+      "shot": [
+        105.84998193701527,
+        18.471316933621456,
+        -7.048784498452522,
+        6684.04380908982,
+        -3.9841077849882933
+      ],
+      "side": -12.68289782492715,
+      "speed": 87.79230667143123,
+      "tee": 0.002,
+      "wind": 0.0
+    },
+    "views": {
+      "narrow": {
+        "detector": "BallNet",
+        "exposure": 0.00319906210569698,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "range": {
+        "detector": "BallNet",
+        "exposure": 0.00319906210569698,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      },
+      "shutter": {
+        "detector": "BallNet",
+        "exposure": 0.000749609210707075,
+        "motion": null,
+        "pose_mm": null,
+        "spin": {
+          "reason": "No reliable launch.",
+          "source": "unavailable"
+        }
+      }
+    }
+  }
+]

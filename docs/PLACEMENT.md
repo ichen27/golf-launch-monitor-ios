@@ -1,5 +1,7 @@
 # Choosing a camera position
 
+For club delivery, contact and spin, see the [matched unmarked-ball study](IMPACT-VIEWS.md). The recommendations below focus on ball tracking.
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 [Download the interactive study](../examples/placement.html) and open it locally in a browser. Pick any cell and play the indoor driver or outdoor iron. The [four-camera video](../examples/placement.mp4) shows six strikes and one practice swing at 40× slow motion, using the native 960 × 540 image in each quadrant. Gold marks show tracked centers, and the estimates appear after the burst. These examples come from the initial grid. Each camera processes its own images independently.
