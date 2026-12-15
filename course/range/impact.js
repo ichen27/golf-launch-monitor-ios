@@ -62,13 +62,18 @@ const direction = (yaw, pitch) => [
   Math.sin(pitch*rad),
 ];
 
-export function strike(input) {
-  const { club, speed, face, path, loft, attack, side, height } = input;
+export function validateDelivery(input) {
+  const { club, side, height } = input;
   if (!Object.hasOwn(profiles, club) ||
       ![side, height].every(Number.isFinite) || Math.hypot(side/32, height/17) > 1.04 ||
       Object.entries(controls).some(([key, [, min, max]]) =>
         !Number.isFinite(input[key]) || input[key] < min || input[key] > max))
     throw Error("Check the delivery settings.");
+}
+
+export function strike(input) {
+  validateDelivery(input);
+  const { club, speed, face, path, loft, attack, side, height } = input;
   const [mass, , , , gear] = profiles[club];
   const normal = direction(face, loft);
   const velocity = direction(path, attack).map(x => x * speed * .44704);
