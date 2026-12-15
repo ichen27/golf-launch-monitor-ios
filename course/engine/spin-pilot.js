@@ -47,6 +47,26 @@ export function plan(split, index) {
     index >= counts[split]
   )
     throw RangeError("Invalid pilot event key");
+  return plannedStrike(split, index);
+}
+
+// A distinct seed namespace prevents reuse of any original split's random draws.
+export function portraitEvent(split, index) {
+  const n = split === "train" ? 100000 : split === "test" ? 1000 : 0;
+  if (!Number.isSafeInteger(index) || index < 0 || index >= n)
+    throw RangeError("Invalid portrait event key");
+  const p = plannedStrike("trail-arm-v2/" + split, index);
+  const result = solve(p.config);
+  return {
+    ...p,
+    ...result,
+    split,
+    version: "trail-arm-v2",
+    contact: localFromCenter(result.delivery),
+  };
+}
+
+function plannedStrike(split, index) {
   const club = pick(clubs, split + "/clubs", index);
   // The chip preset forces a sand wedge. Include it only in that club's deck.
   const pairs = shapes

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { event } from "./generate.js";
 import { localFromCenter } from "./mechanics.js";
 import { bag, shapes, solve } from "./model.js";
-import { counts, plan, spinEvent, uniqueEvents } from "./spin-pilot.js";
+import { counts, plan, portraitEvent, spinEvent, uniqueEvents } from "./spin-pilot.js";
 
 test("Every pilot split covers each valid club, shape and swing mode", () => {
   assert.deepEqual(counts, { train: 5000, dev: 500, test: 500 });
@@ -134,4 +134,19 @@ test("Batch launch replay keeps invalid slots and uses first landing in yards", 
       "Expected a JSON array of launch tuples on stdin.\n",
     );
   }
+});
+
+test("Portrait augmentation has its own checked, reproducible streams", () => {
+  const unique = uniqueEvents();
+  for (const split of ["train", "test"]) {
+    unique(spinEvent(split, 0));
+    const e = portraitEvent(split, 0);
+    unique(e);
+    assert.equal(e.split, split);
+    assert.deepEqual(e, portraitEvent(split, 0));
+    assert.equal(e.version, "trail-arm-v2");
+  }
+  assert.throws(() => portraitEvent("train", 100000), RangeError);
+  assert.throws(() => portraitEvent("test", 1000), RangeError);
+  assert.throws(() => portraitEvent("dev", 0), RangeError);
 });

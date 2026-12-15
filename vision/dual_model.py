@@ -16,11 +16,11 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def tree_fit(x, y, seed=SEED):
+def tree_fit(x, y, seed=SEED, *, leaf=4):
     """Forest with an explicit flat, integer-indexed traversal format."""
     model = ExtraTreesRegressor(
         n_estimators=52,
-        min_samples_leaf=4,
+        min_samples_leaf=leaf,
         max_features=0.62,
         max_depth=14,
         random_state=seed,
