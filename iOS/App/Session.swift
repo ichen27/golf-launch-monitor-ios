@@ -254,7 +254,6 @@ final class Session: ObservableObject {
   @Published var swingStatus = ""
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
-  @Published var diagnostics = false
   @Published private(set) var soundAssist = false
   @Published private(set) var savingHistory = false
   @Published private(set) var captureMessage = "" {
@@ -302,12 +301,12 @@ final class Session: ObservableObject {
   }
 
   private func accept(_ swing: Camera.Swing, fallback: CaptureInfo) throws {
-    let (frames, placement, capture, source) = swing
+    let (frames, placement, capture, source, triggerTime) = swing
     let log = captureLog
     let token = watchID
     let review = source.reviewOnly || pendingImpacts >= 3
     if review && reviewWrites >= 2 {
-      log?.record("write limit")
+      log?.record("write limit", frame: triggerTime)
       throw Issue("Video writers busy. This clip could not be saved. Wait before swinging.")
     }
     var shot = Shot(
@@ -319,11 +318,17 @@ final class Session: ObservableObject {
     reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
     shot.error = nil
     log?.record(
-      review ? "review queued" : "queued", value: Double(reservations.count), shot: shot.id)
+      review ? "review queued" : "queued", frame: triggerTime, value: Double(reservations.count),
+      shot: shot.id, reason: source.rawValue)
     // Start writing before waiting for the previous shot's inference.
     let item = shot
     let writer = Task {
-      try await ImpactBuffer.write(frames, to: item.movie)
+      do {
+        try await ImpactBuffer.write(frames, to: item.movie)
+      } catch {
+        log?.record("video write failed", shot: item.id)
+        throw error
+      }
       log?.record("video saved", shot: item.id)
     }
     if !review {
@@ -369,9 +374,9 @@ final class Session: ObservableObject {
   private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
   var automatic: Bool { automaticResult != nil }
-  func disarm() {
+  func disarm(_ reason: String) {
     if automatic && phase == .processing { phase = .setup }
-    captureLog?.record("disarm")
+    captureLog?.record("disarm", reason: reason)
     captureLog = nil
     savingHistory = false
     captureMessage = ""
@@ -384,8 +389,8 @@ final class Session: ObservableObject {
     inspectCamera = false
   }
   func watchSwing(_ callback: @escaping (Shot) -> Void) {
-    guard !busy, phase == .ready, let info = format, round != nil else { return }
-    disarm()
+    guard !busy, phase == .ready, let info = format, let round else { return }
+    disarm("watch restarted")
     automaticResult = callback
     let token = watchID
     if demo {
@@ -398,9 +403,13 @@ final class Session: ObservableObject {
     #if targetEnvironment(simulator)
       if CommandLine.arguments.contains("-testEmptyZone") { return }
     #endif
-    captureLog = diagnostics ? CaptureLog() : nil
+    let log = CaptureLog(round: round.id) { [weak self] in
+      guard let self, self.watchID == token else { return }
+      self.captureMessage = "Diagnostics limited · check storage"
+    }
+    captureLog = log
     camera.monitor(
-      calibration, zone: zone, sound: soundAssist, log: captureLog,
+      calibration, zone: zone, sound: soundAssist, log: log,
       soundFailed: { [weak self] in
         guard let self, self.watchID == token else { return }
         self.soundAssist = false
@@ -415,8 +424,8 @@ final class Session: ObservableObject {
         do {
           try self.accept(outcome.get(), fallback: info)
         } catch {
-          self.captureLog?.record("capture rejected")
-          self.disarm()
+          self.captureLog?.record("capture rejected", reason: error.localizedDescription)
+          self.disarm("capture rejected")
           self.alignmentLost = true
           self.notice = error.localizedDescription
         }
@@ -459,7 +468,7 @@ final class Session: ObservableObject {
     if demo { if preview == nil { loadReplay() } } else { startLive() }
   }
   func leave() {
-    disarm()
+    disarm("left camera")
     active = false
     request += 1
     if phase == .recording {
@@ -510,7 +519,7 @@ final class Session: ObservableObject {
             {
               self.movement = true
               if self.phase == .ready {
-                self.disarm()
+                self.disarm("alignment changed")
                 self.alignmentLost = true
                 self.phase = .setup
                 self.findBall()
@@ -534,7 +543,7 @@ final class Session: ObservableObject {
           },
           failed: { [weak self] message in
             guard let self, self.request == current else { return }
-            self.disarm()
+            self.disarm("camera interrupted")
             self.alignmentLost = true
             self.loadReplay()
             self.notice = message
@@ -611,7 +620,7 @@ final class Session: ObservableObject {
       notice = error.localizedDescription
       saved = Store.list()
       if automatic {
-        disarm()
+        disarm("recording failed")
         alignmentLost = true
       }
       phase = .setup
@@ -681,13 +690,13 @@ final class Session: ObservableObject {
         log?.record(
           shot.error != nil
             ? "analysis error" : (shot.launchForPlay?.valid == true ? "playable" : "no read"),
-          shot: shot.id)
+          shot: shot.id, reason: shot.error ?? shot.analysis?.status)
         if auto {
           // A late clip stays in history but cannot advance a second lie or a new round.
           guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
           if writer == nil || shot.launchForPlay?.valid == true {
-            disarm()
+            disarm("turn completed")
             phase = .ready
           } else if pendingImpacts == 1 {
             phase = .ready
@@ -697,10 +706,11 @@ final class Session: ObservableObject {
         }
         selected = shot
       } catch {
+        log?.record("metadata write failed", shot: item.id)
         notice = error.localizedDescription
         if auto {
           guard token == watchID else { return }
-          disarm()
+          disarm("metadata write failed")
           alignmentLost = true
         }
       }

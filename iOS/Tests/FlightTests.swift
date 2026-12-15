@@ -283,7 +283,7 @@ final class FlightTests: XCTestCase {
     XCTAssertFalse(state.showDetection)
     state.updateTrigger(.waiting)
     XCTAssertTrue(state.showDetection)
-    state.disarm()
+    state.disarm("test finished")
     XCTAssertFalse(state.showDetection)
     state.demo = true
     state.updateTrigger(.waiting)
@@ -1224,5 +1224,169 @@ extension FlightTests {
     XCTAssertEqual(decoded.sourceSignal, .manual)
     XCTAssertNil(decoded.launchForPlay)
     XCTAssertTrue(decoded.status.contains("review only"))
+  }
+}
+
+extension FlightTests {
+  func testAutomaticEvidenceWithoutBallLock() async throws {
+    let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let root = folder.appendingPathComponent("Dimple Diagnostics")
+    let index = folder.appendingPathComponent("events.jsonl")
+    let round = UUID()
+    let log = CaptureLog(round: round, destination: index)
+    let store = EvidenceStore(root: root, minimumFree: 0)
+    let zone = PlacementZone(Pixel(260, 250))
+    let evidence = MissEvidence(zone: zone, log: log, store: store)
+    let format = CaptureInfo(
+      fps: 120, width: 960, height: 540, exposure: 0, iso: 0, camera: "test", demo: true)
+    let buffer = try ImpactBuffer(format: format)
+    let ball = try floorFrame(center: zone.center, rgb: [30, 30, 30], radius: 18)
+    let empty = try floorFrame(center: nil)
+    log.record("clock sync", frame: 10)
+    // No placement, manual button, primary trigger or backup signal.
+    for i in 0..<300 {
+      let t = CMTime(value: CMTimeValue(1200 + i), timescale: 120)
+      let pixels = i < 120 ? ball : empty
+      try buffer.append(pixels, time: t)
+      evidence.observe(pixels, at: t.seconds)
+      evidence.check(at: t.seconds, buffer: buffer)
+      try await Task.sleep(for: .milliseconds(4))
+    }
+    evidence.check(at: 12.5, buffer: buffer, stopping: true)
+    await store.flushed()
+    await log.flushed()
+    let rows = try Data(contentsOf: index).split(separator: 10).map {
+      try XCTUnwrap(JSONSerialization.jsonObject(with: Data($0)) as? [String: Any])
+    }
+    XCTAssertTrue(
+      rows.allSatisfy { $0["round"] as? String == round.uuidString && $0["shot"] == nil })
+    XCTAssertEqual(rows.filter { $0["event"] as? String == "possible miss" }.count, 1)
+    let movies = rows.filter { $0["event"] as? String == "miss clip" }
+    XCTAssertEqual(movies.count, 1)
+    let movie = try XCTUnwrap(movies.first)
+    let start = try XCTUnwrap(rows.first { $0["event"] as? String == "clock sync" })
+    let startUTC = try XCTUnwrap(start["utc"] as? Double)
+    XCTAssertEqual(try XCTUnwrap(movie["frameUTC"] as? Double), startUTC + 1, accuracy: 0.01)
+    XCTAssertTrue(rows.contains { $0["event"] as? String == "zone activity" })
+    XCTAssertEqual(movie["reason"] as? String, "zone motion")
+    XCTAssertEqual(try XCTUnwrap(movie["cameraSeconds"] as? Double), 11.0, accuracy: 0.01)
+    let name = try XCTUnwrap(movie["file"] as? String)
+    let asset = AVURLAsset(url: root.appendingPathComponent("Possible misses/" + name))
+    let duration = try await asset.load(.duration).seconds
+    let audio = try await asset.loadTracks(withMediaType: .audio)
+    XCTAssertTrue(audio.isEmpty)
+    XCTAssertGreaterThan(duration, 1)
+    XCTAssertLessThanOrEqual(duration, 2.01)
+    let sheets = rows.filter { $0["event"] as? String == "zone timeline" }
+    XCTAssertEqual(sheets.count, 2)
+    var samples = 0
+    for row in sheets {
+      let offsets = try XCTUnwrap(row["offsetsMS"] as? [Int])
+      XCTAssertEqual(offsets.first, 0)
+      XCTAssertEqual(offsets, offsets.sorted())
+      samples += offsets.count
+      let filename = try XCTUnwrap(row["file"] as? String)
+      let jpg = root.appendingPathComponent("Zone/" + filename)
+      let image = try XCTUnwrap(UIImage(contentsOfFile: jpg.path))
+      XCTAssertEqual(image.size.width, 1200)
+      XCTAssertEqual(image.size.height, CGFloat(100 * ((offsets.count + 11) / 12)))
+    }
+    XCTAssertEqual(samples, 150)
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: folder.appendingPathComponent("SwingScope").path))
+  }
+
+  func testZonePulseRequiresQuietFramesOnBothSides() {
+    var pulse = ZonePulse()
+    for i in 0..<19 {
+      XCTAssertNil(pulse.push(i >= 5 ? 150 : 0, at: Double(i) / 60))
+    }
+    pulse = ZonePulse()
+    let peaks = (0..<10).compactMap { i in
+      pulse.push(i == 5 ? 150 : 5, at: Double(i) / 60)
+    }
+    XCTAssertEqual(peaks.first, 5.0 / 60)
+  }
+
+  func testMissWindowMergesDuplicateSignalsAndPreservesLaterMiss() {
+    var window = MissWindow()
+    window.suspect("zone motion", at: 1)
+    window.suspect("lost lock", at: 1.1)
+    window.suspect("impact rejected", at: 1.45)
+    window.captured(at: 1.02)
+    XCTAssertNil(window.take(at: 1.95))
+    XCTAssertEqual(window.take(at: 2.2)?.reason, "impact rejected")
+    XCTAssertNil(window.take(at: 2.3))
+    window.suspect("ball returned", at: 3.0)
+    XCTAssertEqual(window.take(at: 3.1, stopping: true)?.reason, "ball returned")
+    window.captured(at: 4.0)
+    window.suspect("zone motion", at: 4.1)
+    XCTAssertNil(window.take(at: 5))
+  }
+
+  func testSilentTimelineAndUnavailableClipOnStop() async throws {
+    let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let index = folder.appendingPathComponent("events.jsonl")
+    let log = CaptureLog(round: UUID(), destination: index)
+    let store = EvidenceStore(root: folder, minimumFree: 0)
+    let format = CaptureInfo(
+      fps: 120, width: 960, height: 540, exposure: 0, iso: 0, camera: "test", demo: true)
+    let buffer = try ImpactBuffer(format: format)
+    let evidence = MissEvidence(zone: PlacementZone(), log: log, store: store)
+    let empty = try floorFrame(center: nil)
+    for i in 0...250 { evidence.observe(empty, at: Double(i) / 120) }
+    await store.flushed()
+    await log.flushed()
+    let quiet = try String(contentsOf: index, encoding: .utf8)
+    XCTAssertTrue(quiet.contains("zone timeline"))
+    XCTAssertFalse(quiet.contains("possible miss"))
+    evidence.transition(from: .armed, to: .waiting, at: 2.1)
+    evidence.check(at: 2.12, buffer: buffer, stopping: true)
+    evidence.check(at: 2.12, buffer: buffer, stopping: true)
+    await store.flushed()
+    await log.flushed()
+    let events = try String(contentsOf: index, encoding: .utf8)
+    XCTAssertTrue(events.contains("lost lock"))
+    XCTAssertTrue(events.contains("no encoded window"))
+    XCTAssertEqual(events.components(separatedBy: "possible miss").count, 2)
+    XCTAssertEqual(events.components(separatedBy: "zone timeline").count, 3)
+  }
+
+  func testDiagnosticsRotateOwnFilesAndRespectFreeSpace() async throws {
+    let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let zone = folder.appendingPathComponent("Zone")
+    let fm = FileManager.default
+    try fm.createDirectory(at: zone, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: folder) }
+    let index = folder.appendingPathComponent("events.jsonl")
+    let log = CaptureLog(round: UUID(), destination: index)
+    let other = zone.appendingPathComponent("personal.jpg")
+    try Data([4, 2]).write(to: other)
+    var sheet = ZoneSheet()
+    var previous = [UInt8](repeating: 0, count: 10000)
+    let image = try floorFrame(center: nil)
+    XCTAssertNotNil(
+      sheet.append(image, centeredAt: PlacementZone().center, time: 0, previous: &previous))
+    let store = EvidenceStore(root: folder, minimumFree: 0, sheetLimit: try sheet.jpeg().count)
+    store.saveSheet(sheet, log: log)
+    await store.flushed()
+    let first = try XCTUnwrap(
+      fm.contentsOfDirectory(atPath: zone.path).first { $0.hasPrefix("dimple-") })
+    store.saveSheet(sheet, log: log)
+    await store.flushed()
+    let remaining = try fm.contentsOfDirectory(atPath: zone.path)
+    XCTAssertFalse(remaining.contains(first))
+    XCTAssertEqual(remaining.count, 2)
+    XCTAssertEqual(try Data(contentsOf: other), Data([4, 2]))
+    let low = EvidenceStore(root: folder, minimumFree: Int64.max)
+    low.saveSheet(sheet, log: log)
+    await low.flushed()
+    await log.flushed()
+    XCTAssertEqual(try fm.contentsOfDirectory(atPath: zone.path).sorted(), remaining.sorted())
+    XCTAssertTrue(try String(contentsOf: index, encoding: .utf8).contains("evidence unavailable"))
   }
 }

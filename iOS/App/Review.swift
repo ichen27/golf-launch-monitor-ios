@@ -59,8 +59,8 @@ struct Heights: View {
               Toggle("Sound assist · experimental", isOn: Binding(
                 get: { state.soundAssist }, set: { state.setSoundAssist($0) }))
               Text("Use a sharp sound with movement near the ball. No audio is saved.").font(.footnote)
-              Toggle("Capture diagnostics", isOn: $state.diagnostics)
-              Text("Save timing, frame gaps and trigger events in Files → Dimple → Dimple-capture.jsonl.").font(.footnote)
+              Text("Automatic miss logging").font(.subheadline.bold())
+              Text("While watching, Dimple keeps a local timeline of the ball zone and short silent clips of possible misses. Older diagnostics rotate out. They never count as shots.").font(.footnote)
             }.listRowBackground(panel)
             if state.calibration.foam == nil, info.width == 1920, info.height == 1080 {
               Section("Check height from ball size") {
