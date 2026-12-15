@@ -1,0 +1,102 @@
+import AVFoundation
+import XCTest
+
+@testable import SwingScope
+
+final class FullSwingTests: XCTestCase {
+  func testPhysicalMountAndPreviewAxes() {
+    XCTAssertEqual(FullSwingMount(up: V3(-0.99, 0.10, 0)), .portrait)
+    XCTAssertEqual(FullSwingMount(up: V3(0.12, 0.97, -0.16)), .landscape)
+    XCTAssertNil(FullSwingMount(up: .zero))
+    XCTAssertNil(FullSwingMount(up: V3(0, -1, 0)))
+    XCTAssertNil(FullSwingMount(up: V3(-0.71, 0.71, 0)))
+    let raw = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    let turn = FullSwingMount.portrait.transform(height: 1080)
+    XCTAssertEqual(raw.applying(turn), CGRect(x: 0, y: 0, width: 1080, height: 1920))
+    XCTAssertEqual(CGPoint(x: 100, y: 300).applying(turn), CGPoint(x: 780, y: 100))
+    XCTAssertEqual(FullSwingMount.landscape.transform(height: 1080), .identity)
+  }
+
+  func testActualCadenceCountsMissingIntervals() throws {
+    let clock = try FullSwingClock(
+      times: [1, 1 + 1.0 / 240, 1 + 3.0 / 240, 1 + 4.0 / 240], requestedFPS: 240)
+    XCTAssertEqual(clock.measuredFPS, 180, accuracy: 0.001)
+    XCTAssertEqual(clock.seconds.first, 0)
+    XCTAssertEqual(clock.gapCount, 1)
+    XCTAssertThrowsError(try FullSwingClock(times: [1], requestedFPS: 240))
+    XCTAssertThrowsError(try FullSwingClock(times: [0, 0], requestedFPS: 240))
+    XCTAssertThrowsError(try FullSwingClock(times: [1, 0.95], requestedFPS: 240))
+  }
+
+  func testCaptureWriterPreservesOrientationAndTimestamps() async throws {
+    for mount in [FullSwingMount.portrait, .landscape] {
+      let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+      defer { try? FileManager.default.removeItem(at: url) }
+      let capture = CaptureInfo(
+        fps: 120, width: 320, height: 180, exposure: 0.001, iso: 400, camera: "test", demo: true)
+      let r = try Camera.Recording(url: url, format: capture, mount: mount) { _ in }
+      r.writer.startSession(atSourceTime: .zero)
+      var pixel: CVPixelBuffer?
+      XCTAssertEqual(
+        CVPixelBufferCreate(
+          nil, capture.width, capture.height, kCVPixelFormatType_32BGRA,
+          [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &pixel),
+        kCVReturnSuccess)
+      let frame = try XCTUnwrap(pixel)
+      var format: CMVideoFormatDescription?
+      XCTAssertEqual(
+        CMVideoFormatDescriptionCreateForImageBuffer(
+          allocator: nil, imageBuffer: frame, formatDescriptionOut: &format), noErr)
+      for i in [0, 1, 2, 4, 5] {
+        var sample: CMSampleBuffer?
+        var time = CMSampleTimingInfo(
+          duration: CMTime(value: 1, timescale: 120),
+          presentationTimeStamp: CMTime(value: Int64(i), timescale: 120), decodeTimeStamp: .invalid)
+        XCTAssertEqual(
+          CMSampleBufferCreateReadyWithImageBuffer(
+            allocator: nil, imageBuffer: frame,
+            formatDescription: try XCTUnwrap(format), sampleTiming: &time, sampleBufferOut: &sample),
+          noErr)
+        for _ in 0..<100 where !r.input.isReadyForMoreMediaData {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(r.input.append(try XCTUnwrap(sample)))
+      }
+      r.input.markAsFinished()
+      await r.writer.finishWriting()
+      XCTAssertEqual(r.writer.status, .completed, r.writer.error?.localizedDescription ?? "")
+      let clock = try await FullSwingClock.read(url, mount: mount, capture: capture)
+      XCTAssertEqual(clock.seconds.count, 5)
+      XCTAssertEqual(clock.gapCount, 1)
+      XCTAssertEqual(clock.measuredFPS, 96, accuracy: 0.01)
+    }
+  }
+  func testTrailArmProjectionAndMountRejection() throws {
+    let ball = Pixel(0.5 + 600 * 0.48 / 2.5 / 540, 0.5 + 600 * (0.9 - radius) / 2.5 / 960)
+    let target = Pixel(0.5 + 600 * 0.48 / 3.0 / 540, 0.5 + 600 * 0.9 / 3.0 / 960)
+    func solve(_ marks: [Pixel], up: V3 = V3(-1, 0, 0)) throws -> FullSwingAlignment {
+      try FullSwingAlignment(
+        viewpoint: .trailArm, marks: marks, up: up, focal: 600, lensCM: 90, teeMM: 0)
+    }
+    let fix = try solve([ball, target])
+    XCTAssertEqual(fix.angleDegrees, FullSwingViewpoint.trailArm.angle, accuracy: 0.001)
+    XCTAssertEqual(fix.radiusMeters, hypot(2.5, 0.48), accuracy: 0.001)
+    XCTAssertEqual(fix.targetRaw.y, 173.5, accuracy: 0.001)
+    XCTAssertThrowsError(try solve([ball, target], up: V3(0, 1, 0)))
+    XCTAssertThrowsError(try solve([ball, ball]))
+    XCTAssertThrowsError(try solve([ball, Pixel(0.1, 0.4)]))
+    XCTAssertThrowsError(try solve([ball, Pixel(1.01, 0.88)]))
+  }
+
+  func testHorizontalGroundProjection() throws {
+    let angle = 18.0 * Double.pi / 180
+    let depth = 2.5 + 0.6 * cos(angle)
+    let ball = Pixel(0.5, 0.5 + 600 * (0.89 - radius - 0.02) / 2.5 / 540)
+    let target = Pixel(0.5 + 600 * 0.6 * sin(angle) / depth / 960, 0.5 + 600 * 0.89 / depth / 540)
+    let fix = try FullSwingAlignment(
+      viewpoint: .rear, marks: [ball, target], up: V3(0, 1, 0),
+      focal: 600, lensCM: 89, teeMM: 20)
+    XCTAssertEqual(fix.angleDegrees, 18, accuracy: 0.001)
+    XCTAssertEqual(fix.radiusMeters, 2.5, accuracy: 0.001)
+  }
+}

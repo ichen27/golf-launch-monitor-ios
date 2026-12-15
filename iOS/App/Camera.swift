@@ -22,6 +22,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let previewQueue = DispatchQueue(label: "swingscope.preview")
   private let context = CIContext()
   private var finder: Detector?
+  private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
   private var rate = 0
@@ -288,7 +289,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let input: AVAssetWriterInput
     let done: (String?) -> Void
     var first: CMTime?
-    init(url: URL, format: CaptureInfo, done: @escaping (String?) -> Void) throws {
+    init(
+      url: URL, format: CaptureInfo, mount: FullSwingMount = .landscape,
+      done: @escaping (String?) -> Void
+    ) throws {
       self.done = done
       writer = try AVAssetWriter(outputURL: url, fileType: .mov)
       let props: [String: Any] = [
@@ -303,6 +307,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         ])
       input.expectsMediaDataInRealTime = true
       input.mediaTimeScale = 60000
+      input.transform = mount.transform(height: format.height)
       guard writer.canAdd(input) else { throw Issue("This video format cannot be recorded.") }
       writer.add(input)
       guard writer.startWriting() else { throw writer.error ?? Issue("Cannot create video.") }
@@ -329,11 +334,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func start(
-    exposureLimit: ExposureLimit,
+    exposureLimit: ExposureLimit, scanPreview: Bool = true,
     preview: @escaping (CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
+      self.scanPreview = scanPreview
       self.previewCallback = preview
       self.failure = failed
       do {
@@ -418,13 +424,15 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
-  func record(to url: URL, done: @escaping (String?) -> Void) {
+  func record(to url: URL, mount: FullSwingMount = .landscape, done: @escaping (String?) -> Void) {
     queue.async {
       guard let format = self.config, self.session.isRunning, self.recording == nil else {
         DispatchQueue.main.async { done("Camera is not ready.") }
         return
       }
-      do { self.recording = try Recording(url: url, format: format, done: done) } catch {
+      do {
+        self.recording = try Recording(url: url, format: format, mount: mount, done: done)
+      } catch {
         DispatchQueue.main.async { done(error.localizedDescription) }
       }
     }
@@ -473,7 +481,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
     let interval = watch?.event == .waiting ? 0.078 : 0.15
-    let scan = recording == nil && pts.seconds - lastScan >= interval
+    let scan = scanPreview && recording == nil && pts.seconds - lastScan >= interval
     if scan { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
