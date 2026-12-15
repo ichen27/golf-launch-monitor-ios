@@ -90,6 +90,28 @@ class PoseReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             predictions(**(args | dict(launch=launch[:, 1:])))
 
+    def test_gear_uses_mm_and_original_simulation_signs(self):
+        launch = np.tile([104.0, 20.0, 0.0], (36, 1))
+        pose = np.zeros((36, 18))
+        pose[:2, 0] = [0.010, -0.010]
+        other = np.zeros_like(pose)
+        other[:3, 1] = [0.004, -0.002, 0.001]
+        wood = np.zeros(36)
+        wood[1] = 1
+        wood[2] = np.nan
+        args = self.data | dict(launch=launch, pose=pose, difference=other, wood=wood)
+        _, out = predictions(**args)
+        np.testing.assert_allclose(
+            out["gear"][:3, 2:], [[2860, -1.2], [3070, 5], [2965, 179]], atol=1e-8
+        )
+        np.testing.assert_allclose(out["dual_gear"][:, 2], out["dual"][:, 2])
+        np.testing.assert_allclose(out["dual_gear"][:, 3], out["gear"][:, 3])
+        missing = np.full((36, 4), np.nan)
+        _, empty = predictions(**(args | dict(base=missing)))
+        self.assertTrue(np.isnan(empty["gear"]).all())
+        with self.assertRaises(ValueError):
+            predictions(**(args | dict(wood=np.full(36, 2))))
+
     def test_invalid(self):
         for key in self.data:
             with self.assertRaises(ValueError):

@@ -29,6 +29,7 @@ def predictions(
     *,
     difference=None,
     launch=None,
+    wood=None,
     forward=False,
     rolling=False,
 ):
@@ -133,6 +134,33 @@ def predictions(
             joint = mixed.copy()
             joint[:, 3] = result[:, 3]
             out["dual_" + name] = joint
+    if wood is not None:
+        wood = np.asarray(wood, float)
+        if (
+            launch is None
+            or wood.shape != (len(q),)
+            or not (np.isnan(wood) | np.isin(wood, [0, 1])).all()
+        ):
+            raise ValueError("Need launch and one wood flag per row, 0, 1 or NaN")
+        # Fixed scenario coefficients from shot_matrix.sample. These assume
+        # the baseline rate approximates center contact. Fit no labels here.
+        plain = mixed.copy()
+        plain[:, 2:] = base[:, 2:]
+        offset = q[:, 0] * 1000
+        height = other[:, 1] * 1000
+        usable = (
+            np.isfinite(axis) & np.isfinite(wood) & np.isfinite(d) & np.isfinite(offset)
+        )
+        valid = rows[usable[rows]]
+        plain[valid, 3] = _wrap(
+            d[valid] - offset[valid] * np.where(wood[valid] == 1, 0.5, 0.12)
+        )
+        valid = rows[np.isfinite(height[rows])]
+        plain[valid, 2] = np.maximum(0, base[valid, 2] - 35 * height[valid])
+        out["gear"] = plain
+        joint = mixed.copy()
+        joint[:, 3] = plain[:, 3]
+        out["dual_gear"] = joint
     return rows, out
 
 
@@ -144,6 +172,7 @@ def compare(
     *,
     difference=None,
     launch=None,
+    wood=None,
     forward=False,
     rolling=False,
 ):
@@ -154,6 +183,7 @@ def compare(
         flight,
         difference=difference,
         launch=launch,
+        wood=wood,
         forward=forward,
         rolling=rolling,
     )
@@ -176,7 +206,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with np.load(args.replay, allow_pickle=False) as data:
         arrays = {k: data[k] for k in ("base", "truth", "pose", "flight")}
-        for key in ("difference", "launch"):
+        for key in ("difference", "launch", "wood"):
             if key in data:
                 arrays[key] = data[key]
     reports = dict(blocks=compare(**arrays), last_third=compare(**arrays, forward=True))

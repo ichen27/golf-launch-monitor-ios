@@ -70,19 +70,25 @@ def extract(movie, setup):
 
     def parameters(difference):
         fit = club_pose.replay(movie, dict(setup, difference=difference), launch)
-        return np.full(18, np.nan) if fit is None else fit.parameters
+        return fit
+
+    bright = parameters(False)
+    motion = parameters(True)
 
     curve = flight_residual.replay(movie, setup, launch)
     return (
-        parameters(False),
-        parameters(True),
+        np.full(18, np.nan) if bright is None else bright.parameters,
+        np.full(18, np.nan) if motion is None else motion.parameters,
         np.full(4, np.nan) if curve is None else curve,
         launch,
+        np.nan if motion is None else float(motion.wood),
     )
 
 
 # attempts contains (movie, setup) pairs aligned with base and truth.
-pose, difference, flight, launch = map(np.stack, zip(*(extract(*a) for a in attempts)))
+pose, difference, flight, launch, wood = map(
+    np.stack, zip(*(extract(*a) for a in attempts))
+)
 np.savez(
     "private/poses.npz",
     base=base,
@@ -91,6 +97,7 @@ np.savez(
     difference=difference,
     flight=flight,
     launch=launch,
+    wood=wood,
 )
 ```
 
@@ -100,6 +107,7 @@ Run `python -m vision.pose_replay private/poses.npz`. Use at least 15 attempts. 
 - `anchored` and `free` test short-flight residuals with and without an impact anchor. `flight_recoil` joins the two anchored residuals with the linear recoil parameters.
 - `combined` uses direct lateral strike, the pose correction for height and axis, and the flight plus recoil correction for rate. The optional second fit in `difference` enables `dual`, which uses its direct height and recoil. A missing cue preserves the corresponding frozen target. A missing baseline estimate stays missing.
 - With both fits and the N × 3 `launch` array, `plane` uses the normal to club travel and ball launch from the difference fit for axis. `blend` averages both plane estimates, then takes the angular midpoint with the baseline axis. Both leave spin rate unchanged and need no reference fitting. They assume centered contact and omit gear effect. The `dual_plane` and `dual_blend` variants also use the calibrated rate and direct strike estimates from `dual`.
+- An optional N-element `wood` vector (1 for a wood, 0 for an iron, NaN for unknown) enables a fixed gear-effect control. `gear` uses the [simulated contact assumptions](../vision/shot_matrix.py) without training on reference labels. It subtracts 35 rpm per mm above center from the baseline rate and subtracts 0.5° per mm toward the toe for woods or 0.12° for irons from the delivery-plane tilt. The original rate may already include off-center effects. These coefficients are hypotheses. `dual_gear` keeps the same axis but uses only the calibrated rate correction to avoid double counting height.
 
 The [ridge correction](CLUB-ROTATION.md#compare-on-paired-data) trains separately per target with penalty 20. Five contiguous held blocks allow later swings in training. A second evaluation trains on the first two thirds only. With more than 15 rows, rolling evaluation starts with 15 earlier attempts, predicts up to six more and then expands the training pool. Report circular axis error, rate error, coverage and the number of individual shots below both 100 rpm and 1°. Session calibration assumes paired reference shots are available. Choose methods before collecting a fresh day of validation. Keep personal movies, fitted weights and paired data private.
 
