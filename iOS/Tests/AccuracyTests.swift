@@ -19,3 +19,29 @@ final class AccuracyTests: XCTestCase {
     }
   }
 }
+
+extension AccuracyTests {
+  func testScreenHemAndHeading() throws {
+    let left = Pixel(120, 350), right = Pixel(840, 354)
+    let endpoints = try XCTUnwrap(ScreenHem.fit(left: left, right: right) { x, y in
+      if x % 8 == 0 { return 20 }
+      return y < 352 ? 220 : 25
+    })
+    XCTAssertEqual(endpoints.0.y, 352, accuracy: 1.1)
+    XCTAssertEqual(endpoints.1.y, 352, accuracy: 1.1)
+    XCTAssertNil(ScreenHem.fit(left: left, right: right) { _, _ in 40 })
+    var c = Calibration.initial
+    c.up = V3(0, 1, 0)
+    c.focal = 700
+    c.ball = Pixel(450, 460)
+    c.matStart = endpoints.0
+    c.target = endpoints.1
+    c.screenEdge = true
+    let pose = try c.solve()
+    XCTAssertEqual(pose.forward.z, 1, accuracy: 1e-6)
+    XCTAssertEqual(pose.right.x, 1, accuracy: 1e-6)
+    c.matStart = right
+    c.target = left
+    XCTAssertThrowsError(try c.solve())
+  }
+}

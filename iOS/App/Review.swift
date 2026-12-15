@@ -30,6 +30,7 @@ struct ExposureControl: View {
 
 struct Heights: View {
   @State private var mat: Calibration?
+  @State private var outlineStatus = ""
   private var suggested: Double? {
     guard let mat, state.canStartTracking else { return nil }
     return state.calibration.clearance(above: mat)
@@ -54,6 +55,20 @@ struct Heights: View {
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           if state.phase == .setup {
+            if state.calibration.foam == nil {
+              Section("Check height from ball size") {
+                Text("Set tee height first. Leave a white regulation ball still in the zone. Confirm the estimate against a ruler before use.").font(.footnote)
+                Button("Measure ball outline") {
+                  if let height = state.estimateLensHeight(), (0.1...1.6).contains(height) {
+                    state.calibration.height = height
+                    outlineStatus = String(format: "Applied %.1f cm from the ball outline.", height * 100)
+                  } else {
+                    outlineStatus = "No clear outline. Height unchanged."
+                  }
+                }.disabled(!state.canStartTracking || state.sweeping)
+                if !outlineStatus.isEmpty { Text(outlineStatus).font(.footnote) }
+              }.listRowBackground(panel)
+            }
             Section("Estimate tee height") {
               if mat == nil {
                 Text("Place the ball on the mat at the tee spot and wait for detection.")

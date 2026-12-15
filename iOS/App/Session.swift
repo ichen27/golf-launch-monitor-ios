@@ -103,10 +103,18 @@ final class Session: ObservableObject {
   @Published private(set) var locatingBall = false
   @Published var inspectCamera = false
   private var alignment = BallAlignment()
+  private var restingViews = [(Pixel, CGImage)]()
+  func estimateLensHeight() -> Double? {
+    guard canStartTracking, restingViews.count == 3,
+      restingViews.allSatisfy({ $0.0.distance(calibration.ball) <= 2 })
+    else { return nil }
+    return BallSilhouette.estimate(restingViews.map { $0.1 }, setup: calibration)?.height
+  }
   private var confirmedAt = -Double.infinity
 
   private func clearDetection() {
     alignment = BallAlignment()
+    restingViews.removeAll()
     candidate = nil
     outsideBall = nil
     hasBall = false
@@ -393,6 +401,10 @@ final class Session: ObservableObject {
             }
             if show, let marks {
               self.updateBall(marks)
+              if self.phase == .setup, self.ballConfirmed, self.calibration.foam == nil {
+                self.restingViews.append((self.calibration.ball, frame))
+                if self.restingViews.count > 3 { self.restingViews.removeFirst() }
+              } else { self.restingViews.removeAll() }
               if let samples {
                 self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
               }

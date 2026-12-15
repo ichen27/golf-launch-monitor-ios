@@ -27,6 +27,8 @@ struct Calibration: Codable {
   var target: Pixel
   // First ground marker. Missing on legacy recordings and in the manual recorder.
   var matStart: Pixel?
+  // A transverse screen edge is marked left to right. Missing means legacy or mat aim.
+  var screenEdge: Bool?
   // Missing on legacy shots and regulation profiles.
   var foam: PracticeBall?
   var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }
@@ -73,13 +75,23 @@ struct Calibration: Codable {
     }
     let start = try matStart.map { try intersect($0, height) } ?? origin
     let end = try intersect(target, height)
-    let arrow = end - start
+    func heading(_ edge: V3) -> V3 {
+      screenEdge == true ? simd_cross(edge, normal) : edge
+    }
+    if screenEdge == true {
+      guard let matStart, target.x - matStart.x >= 100 else {
+        throw Issue("Mark a wide, level screen edge from left to right.")
+      }
+    }
+    let arrow = heading(end - start)
     guard simd_length(arrow) > 0.4, simd_length(arrow) < 12 else {
+      if screenEdge == true { throw Issue("Check the width and height of the screen edge.") }
       if matStart != nil { throw Issue("Place the two mat points 0.4–12 m apart.") }
       throw Issue("Drag the arrow to a point on the ground 0.4–12 m beyond the ball.")
     }
     let forward = simd_normalize(arrow)
     guard simd_dot(forward, origin) > 0 else {
+      if screenEdge == true { throw Issue("The phone must face the screen.") }
       if matStart != nil { throw Issue("Place point 2 farther down the mat toward your target.") }
       throw Issue("Point the arrow away from the phone toward your target.")
     }
@@ -87,7 +99,8 @@ struct Calibration: Codable {
     var spread = 0.0
     for delta in [Pixel(2, 0), Pixel(-2, 0), Pixel(0, 2), Pixel(0, -2)] {
       // Perturb each endpoint separately. The ball is not an aim marker in mat mode.
-      func measure(_ v: V3) {
+      func measure(_ edge: V3) {
+        let v = heading(edge)
         spread = max(spread, abs(atan2(simd_dot(v, right), simd_dot(v, forward)) * 180 / .pi))
       }
       measure(try intersect(Pixel(target.x + delta.x, target.y + delta.y), height) - start)

@@ -251,9 +251,16 @@ struct RecorderView: View {
   private var aimIssue: String? {
     guard let setup = state.gameSetup else { return "Go back to Zone and move the square onto the mat." }
     if aimStage == .first || (aimStage != .example && state.calibration.matStart == nil) {
+      if state.calibration.screenEdge == true {
+        return "Tap the left end of a level bottom screen edge square to your target."
+      }
       return "Tap point 1 on a mat edge parallel to your target line."
     }
-    if aimStage == .second { return "Tap point 2 farther along that edge toward your target." }
+    if aimStage == .second {
+      return state.calibration.screenEdge == true
+        ? "Tap the right end of the same physical edge below the horizon."
+        : "Tap point 2 farther along that edge toward your target."
+    }
     do {
       let pose = try setup.solve()
       return pose.sensitivity <= 2
@@ -337,6 +344,30 @@ struct RecorderView: View {
                 Button(aimStage == .example ? "Two points" : "Reset", action: clearAim)
                   .font(.subheadline.bold()).foregroundStyle(accent)
                   .accessibilityIdentifier("resetMatAim")
+              }
+            }
+            if !state.demo {
+              Picker("Alignment", selection: Binding(
+                get: { state.calibration.screenEdge == true },
+                set: { value in
+                  state.calibration.screenEdge = value
+                  clearAim()
+                })
+              ) {
+                Text("Mat edge").tag(false)
+                Text("Screen edge").tag(true)
+              }.pickerStyle(.segmented)
+              if state.calibration.screenEdge == true, aimStage == .aligned {
+                Button("Fit bright screen to dark floor") {
+                  guard let frame = state.preview, let left = state.calibration.matStart,
+                    let line = ScreenHem.fit(frame, left: left, right: state.calibration.target)
+                  else {
+                    state.notice = "No consistent edge. Points unchanged."
+                    return
+                  }
+                  state.calibration.matStart = line.0
+                  state.calibration.target = line.1
+                }.foregroundStyle(accent)
               }
             }
             Text(
