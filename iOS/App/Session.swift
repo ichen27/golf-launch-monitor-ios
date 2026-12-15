@@ -234,9 +234,12 @@ final class Session: ObservableObject {
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
   private var watchID = 0
+  private var pendingImpacts = 0
+  private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
   var automatic: Bool { automaticResult != nil }
   func disarm() {
+    if automatic && phase == .processing && !demo { phase = .setup }
     watchID += 1
     automaticResult = nil
     camera.pauseMonitoring()
@@ -272,19 +275,15 @@ final class Session: ObservableObject {
           let (frames, placement, capture) = try outcome.get()
           var shot = Shot(
             calibration: placement, capture: capture ?? self.format ?? info, reference: self.reference)
+          guard self.pendingImpacts < 3 else {
+            throw Issue("Shot queue full. Capture paused. Wait for saved shots and realign.")
+          }
           try self.link(&shot)
           shot.error = "Recording incomplete"
           try shot.save()
+          self.replace(shot)  // Reserve the sequence number before the next impact.
           shot.error = nil
-          self.phase = .processing
-          self.swingStatus = "Reading flight"
-          let item = shot
-          Task { @MainActor in
-            do {
-              try await ImpactBuffer.write(frames, to: item.movie)
-              self.finish(item, error: nil, impactWindow: true)
-            } catch { self.finish(item, error: error.localizedDescription, impactWindow: true) }
-          }
+          self.finish(shot, error: nil, frames: frames)
         } catch {
           self.disarm()
           self.alignmentLost = true
@@ -486,18 +485,27 @@ final class Session: ObservableObject {
     phase = .processing
     camera.end()
   }
-  private func finish(_ item: Shot, error: String?, impactWindow: Bool = false) {
+  private func finish(_ item: Shot, error: String?, frames: [CMSampleBuffer]? = nil) {
     timer?.invalidate()
     phase = .processing
     let moved = movement
     let token = watchID
     let auto = automatic
-    Task { @MainActor in
+    let prior = analysisTail
+    if frames != nil { pendingImpacts += 1 }
+    analysisTail = Task { @MainActor in
+      // Serial analysis bounds inference load. The capture queue continues independently.
+      await prior?.value
+      defer {
+        if frames != nil { self.pendingImpacts -= 1 }
+        if self.pendingImpacts == 0 { self.analysisTail = nil }
+      }
       var shot = item
       do {
         if let error { throw Issue(error) }
+        if let frames { try await ImpactBuffer.write(frames, to: item.movie) }
         var analysis = try await Analyzer.analyze(
-          item.movie, calibration: item.calibration, impactWindow: impactWindow)
+          item.movie, calibration: item.calibration, impactWindow: frames != nil)
         if moved {
           analysis.launch = nil
           analysis.regulationProjection = nil
@@ -520,14 +528,15 @@ final class Session: ObservableObject {
         try shot.save()
         replace(shot)
         if auto {
-          guard token == watchID, item.roundID == round?.id else {
-            phase = .setup
-            return
-          }
-          phase = .ready
+          // A late clip stays in history but cannot advance a second lie or a new round.
+          guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
-          automaticResult = nil
-          swingStatus = ""
+          if frames == nil || shot.launchForPlay?.valid == true {
+            disarm()
+            phase = .ready
+          } else if pendingImpacts == 1 {
+            phase = .ready
+          }
           reply?(shot)
           return
         }
@@ -535,6 +544,7 @@ final class Session: ObservableObject {
       } catch {
         notice = error.localizedDescription
         if auto {
+          guard token == watchID else { return }
           disarm()
           alignmentLost = true
         }

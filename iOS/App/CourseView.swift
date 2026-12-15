@@ -500,7 +500,8 @@ struct CourseView: View {
       guard let launch = shot.launchForPlay, launch.valid else {
         let unscored = shot.calibration.foam != nil && shot.analysis?.launch != nil
         let message = unscored ? shot.status : "No read · shot saved"
-        if state.demo { hint = message } else { listen(previous: message) }
+        // The live watch remains armed across no-reads.
+        hint = message
         return
       }
       let callback = pendingWatch

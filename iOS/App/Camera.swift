@@ -41,6 +41,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   typealias Swing = (frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?)
   private final class Watch {
     var impactInfo: CaptureInfo?
+    var lastReset = -Double.infinity
     var tracker: PlacementTracker
     let up: V3
     let buffer: ImpactBuffer
@@ -87,9 +88,17 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let event = watch.tracker.observe(pixel, at: pts.seconds)
       if event == .complete, let placement = watch.tracker.placement {
         let frames = try watch.buffer.drain()
-        self.watch = nil
+        // Keep the encoder/GOP history alive while the preceding clip is analyzed.
+        // A fresh tracker must verify a stationary ball before another departure.
         let capture = watch.impactInfo ?? config
-        DispatchQueue.main.async { watch.done(.success((frames, placement, capture))) }
+        watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.event = .waiting
+        watch.impactInfo = nil
+        watch.lastReset = pts.seconds
+        DispatchQueue.main.async {
+          watch.done(.success((frames, placement, capture)))
+          watch.status(.waiting)
+        }
       } else if event != watch.event {
         if event == .impact { watch.impactInfo = config }
         watch.event = event
@@ -317,7 +326,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           let candidates = try self.finder?.teeCandidates(pixel) ?? []
           if let activeWatch {
             self.queue.async {
-              if self.watch === activeWatch {
+              if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {
                 activeWatch.tracker.scan(candidates, at: pts.seconds)
               }
             }
