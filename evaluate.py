@@ -135,6 +135,59 @@ def evaluate(dates, x, y):
     return report
 
 
+# Raw (not normalized) measurements. Keep the same historical cohort for each
+# feature subset, including the launch-only control.
+CONTACT_FIELDS = (
+    INPUTS[:3]
+    + (
+        "club_speed_mph",
+        "attack_angle_deg",
+        "club_path_deg",
+        "dynamic_loft_deg",
+        "face_angle_deg",
+        "impact_offset_mm",
+        "impact_height_mm",
+    )
+    + INPUTS[3:]
+)
+
+
+def contact_history(path, before):
+    """Return unflagged complete contacts strictly before an evaluation day."""
+    from datetime import date
+
+    dates, values, seen, measurements = [], [], set(), set()
+    cutoff = date.fromisoformat(before)
+    with path.open(encoding="utf-8-sig", newline="") as src:
+        for row in csv.DictReader(src):
+            key = row["shot_key"].strip()
+            if not key or key in seen:
+                raise ValueError("Blank or duplicate shot key")
+            seen.add(key)
+            day = date.fromisoformat(row["activity_date_et"])
+            if (
+                day >= cutoff
+                or row["reduced_accuracy"] not in ("", "[]")
+                or row["player_dexterity"] not in ("", "Right")
+                or not all(row[f] for f in CONTACT_FIELDS)
+            ):
+                continue
+            mid = row.get("measurement_id", "")
+            if mid and mid in measurements:
+                raise ValueError("Repeated measurement")
+            measurements.add(mid)
+            dates.append(day.isoformat())
+            values.append([float(row[f]) for f in CONTACT_FIELDS])
+    data = np.asarray(values)
+    if (
+        len(set(dates)) < 2
+        or not np.isfinite(data).all()
+        or (data[:, [0, 3, 10]] <= 0).any()
+    ):
+        raise ValueError("Need complete physical measurements across multiple dates")
+    return np.array(dates), data[:, :10], data[:, 10:]
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source", type=Path)

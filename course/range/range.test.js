@@ -1,3 +1,4 @@
+import "../engine/spin-pilot.test.js";
 import "../engine/mechanics.test.js";
 import "../engine/engine.test.js";
 import "./contact.test.js";
