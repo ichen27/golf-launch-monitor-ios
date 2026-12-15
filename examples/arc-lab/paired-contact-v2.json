@@ -1,0 +1,139 @@
+{
+  "version": "paired-contact-v2",
+  "smoke": false,
+  "runtime": "v22.14.0",
+  "code": {
+    "contact_data.js": "dcadf34f676e4fa50620a2e7eabf0d53b556bd596bbb83e4bb7d66951274ffdc",
+    "range/impact.js": "1d13fee5d2db45266700c85cb23d0def12dfb47e3bf95f5f948eadac651fd12f",
+    "range/freeHead.js": "2cdbb952f00db0e11bb134a9829fc33433b14980a378e132337c2187672a0dd3",
+    "physics.js": "499cafb3d927f742546846c1cd7116a7ce15805eecbc0971c4dca84eb1b67e96",
+    "scale.js": "4c96802b54390c8c56c7314806d499a67b70f3bc4561a6b07d541a88e29e1bd9"
+  },
+  "club": {
+    "0": "7 iron",
+    "1": "Driver"
+  },
+  "inputs": [
+    "speed",
+    "loft",
+    "attack",
+    "face",
+    "path",
+    "side",
+    "height"
+  ],
+  "labels": [
+    "ball",
+    "elevation",
+    "direction",
+    "rpm",
+    "axis"
+  ],
+  "candidate": "Free head v1",
+  "control": "Dimple range v1 (control_ prefix)",
+  "heads": {
+    "Driver": {
+      "depth": 0.04,
+      "inertia": [
+        0.00032,
+        0.00029,
+        0.00045
+      ]
+    },
+    "7 iron": {
+      "depth": 0.008,
+      "inertia": [
+        0.00027,
+        0.00009,
+        0.00025
+      ]
+    }
+  },
+  "contactModel": {
+    "ballMass": 0.04593,
+    "ballRadius": 0.021335,
+    "restitution": 0.8,
+    "grip": 0.78,
+    "friction": 0.23
+  },
+  "units": {
+    "speed": "mph",
+    "ball": "mph",
+    "angles": "degrees",
+    "strike": "mm",
+    "rpm": "rpm"
+  },
+  "rows": "low < -4 mm, middle, high > 4 mm",
+  "columns": "heel < -6 mm, center, toe > 6 mm",
+  "splits": {
+    "train": {
+      "file": "train.csv",
+      "start": 120000000,
+      "count": 100000,
+      "grid": [
+        [
+          10677,
+          9973,
+          10475
+        ],
+        [
+          13897,
+          9545,
+          13848
+        ],
+        [
+          10593,
+          10252,
+          10740
+        ]
+      ],
+      "sha256": "503f7a7f9d6b3b89319b9dba657e6d7ec2b9952a61ac6d68d02abfa16cf3e758"
+    },
+    "dev": {
+      "file": "dev.csv",
+      "start": 121000000,
+      "count": 10000,
+      "grid": [
+        [
+          1116,
+          1076,
+          1033
+        ],
+        [
+          1359,
+          927,
+          1366
+        ],
+        [
+          1070,
+          1008,
+          1045
+        ]
+      ],
+      "sha256": "660680dea3313225f540d04732a4c9a02ea153cadfc73db76d7c12057a075945"
+    },
+    "test": {
+      "file": "test.csv",
+      "start": 122000000,
+      "count": 10000,
+      "grid": [
+        [
+          1045,
+          974,
+          1095
+        ],
+        [
+          1427,
+          963,
+          1336
+        ],
+        [
+          1023,
+          1003,
+          1134
+        ]
+      ],
+      "sha256": "128a2adc0a07fd5219f969e32bb7581bc282fed8563bdee0da891b7afa7a77f7"
+    }
+  }
+}

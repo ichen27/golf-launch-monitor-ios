@@ -2,7 +2,7 @@
 
 The first question is whether a better account of head rotation predicts a better shot. We can test that today with the same club delivery, two collision calculations and one flight solver. The next question is whether a phone can recover enough of that delivery to help a golfer. Those require separate experiments.
 
-**Current status** • The [range control](../course/range/impact.js) stays in place. The [free head model](../course/range/freeHead.js) is an offline challenger for right-handed driver and seven-iron shots. Arc Lab can replay both paths. The iPhone estimator, scores, training data and saved sessions remain unchanged.
+**Current status** • The [range control](../course/range/impact.js) stays in place. The [free head model](../course/range/freeHead.js) is an offline challenger for right-handed driver and seven-iron shots. Arc Lab can replay both paths. [Contact transfer](CONTACT-TRANSFER.md) adds separate training and evaluation splits. The iPhone estimator, scores and saved sessions remain unchanged.
 
 ## Run the first experiment
 
