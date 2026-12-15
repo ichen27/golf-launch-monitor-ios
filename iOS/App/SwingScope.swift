@@ -722,11 +722,91 @@ struct ClubMenu: View {
   @ObservedObject var state: Session
 
   @State private var showing = false
-  @State private var group = 0
+
+  var body: some View {
+    Button {
+      showing = true
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "figure.golf")
+        Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
+        if state.reference.club == "Driver" {
+          Text("\(Int((state.calibration.tee * 1000).rounded())) mm")
+            .font(.caption.bold()).foregroundStyle(accent)
+        }
+        Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(quiet)
+      }
+      .lineLimit(1).font(.subheadline.weight(.semibold)).foregroundStyle(linen)
+      .padding(.horizontal, 16).frame(minHeight: 44)
+      .frost()
+    }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
+      .accessibilityLabel("Select club").accessibilityValue(
+        state.reference.club == "Driver"
+          ? "Driver, tee \(Int((state.calibration.tee * 1000).rounded())) mm"
+          : (state.reference.club.isEmpty ? "No club" : state.reference.club)
+      )
+      .popover(isPresented: $showing) {
+        ClubPicker(state: state, showing: $showing)
+      }
+  }
+}
+
+// Each presentation starts with the saved group and a fresh tee editor.
+private struct ClubPicker: View {
+  @ObservedObject var state: Session
+  @Binding var showing: Bool
+  @State private var group: Int
+
+  @State private var teeClub: String?
+  @State private var gap = 0
+
+  init(state: Session, showing: Binding<Bool>) {
+    self.state = state
+    _showing = showing
+    _group = State(initialValue: ClubBag.groups.firstIndex {
+      $0.clubs.contains(state.reference.club)
+    } ?? 0)
+  }
+
+  var body: some View {
+    if let teeClub { teePicker(teeClub) } else { picker }
+  }
 
   private func select(_ club: String) {
-    state.selectClub(club)
-    showing = false
+    if club == "Driver" || (state.reference.club == "Driver" && state.calibration.tee > 0) {
+      gap = min(70, max(0, Int((state.calibration.tee * 1000).rounded())))
+      teeClub = club
+    } else {
+      state.selectClub(club)
+      showing = false
+    }
+  }
+
+  private func teePicker(_ club: String) -> some View {
+    VStack(spacing: 10) {
+      HStack {
+        Button("Back") { teeClub = nil }.frame(minHeight: 44)
+        Spacer()
+        Text(club.isEmpty ? "Clear club" : club).font(.headline)
+        Spacer()
+        Button("Apply") {
+          state.applyTee(gap, club: club)
+          showing = false
+        }.font(.headline).foregroundStyle(accent).frame(minHeight: 44)
+      }
+      Text("Measure from the mat to the bottom of the ball.").font(.subheadline)
+      Stepper("Tee height · \(gap) mm", value: $gap, in: 0...70)
+        .accessibilityIdentifier("teeStepper")
+      Slider(value: Binding(get: { Double(gap) }, set: { gap = Int($0.rounded()) }),
+        in: 0...70, step: 1).tint(accent).accessibilityLabel("Tee height in millimeters")
+      Button("Ball on mat · 0 mm") {
+        state.applyTee(0, club: club)
+        showing = false
+      }.frame(minHeight: 44)
+    }.padding(.horizontal, 18)
+      .frame(width: 460, height: 260)
+      .background(panel).foregroundStyle(linen)
+      .presentationCompactAdaptation(.popover)
   }
 
   private var picker: some View {
@@ -768,26 +848,6 @@ struct ClubMenu: View {
     .frame(width: 460, height: 260)
     .background(panel).foregroundStyle(linen)
     .presentationCompactAdaptation(.popover)
-  }
-
-  var body: some View {
-    Button {
-      group = ClubBag.groups.firstIndex { $0.clubs.contains(state.reference.club) } ?? 0
-      showing = true
-    } label: {
-      HStack(spacing: 6) {
-        Image(systemName: "figure.golf")
-        Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
-        Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(quiet)
-      }
-      .lineLimit(1).font(.subheadline.weight(.semibold)).foregroundStyle(linen)
-      .padding(.horizontal, 16).frame(minHeight: 44)
-      .frost()
-    }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
-      .accessibilityLabel("Select club").accessibilityValue(
-        state.reference.club.isEmpty ? "No club" : state.reference.club
-      )
-      .popover(isPresented: $showing) { picker }
   }
 }
 

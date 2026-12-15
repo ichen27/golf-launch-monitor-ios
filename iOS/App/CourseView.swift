@@ -514,8 +514,9 @@ struct CourseView: View {
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        let unscored = (shot.calibration.foam != nil || shot.calibration.opticalOnly == true)
-          && shot.analysis?.launch != nil
+        let unscored = shot.analysis?.launch != nil
+          && (shot.calibration.foam != nil || shot.calibration.opticalOnly == true
+            || (shot.reference.club == "Driver" && shot.analysis?.spin?.source == .unavailable))
         let message = shot.error != nil ? "Check recording" : (unscored ? shot.status : "No read · shot saved")
         // The live watch remains armed across no-reads.
         hint = message

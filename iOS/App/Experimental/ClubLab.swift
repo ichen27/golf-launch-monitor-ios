@@ -20,12 +20,8 @@ enum ClubLab {
       return result
     }
     do {
-      let window = try await ClubTrack.decode(url, ball: setup.ball, impact: launch.impactSeconds)
-      let reading = try await estimate(
-        window.delivery, setup: setup, launch: launch, spin: nil, track: [])
-      return project(result, club: club, delivery: .init(
-        speed: reading.speed, path: reading.path, attack: reading.attack,
-        speedError: reading.speedError, count: reading.count))
+      let (_, reading) = try await measure(url, setup: setup, launch: launch, club: club)
+      return project(result, club: club, delivery: reading.delivery)
     } catch {
       result.status = "Unscored · club track unavailable"
       return result
@@ -55,6 +51,37 @@ enum ClubLab {
     let speed, path, attack, speedError: Double
     let count: Int
     let refit: FoamRefit?
+
+    var delivery: ClubImpact.Delivery {
+      .init(speed: speed, path: path, attack: attack, speedError: speedError, count: count)
+    }
+  }
+
+  // A driver can cross most of the visible hitting area in just a few frames.
+  // Retry only a failed read, with the same impact time and strictly earlier
+  // samples. features() also checks the exposure time of each sensor row.
+  static func measure(
+    _ url: URL, setup: Calibration, launch: Launch, club: String,
+    spin: SpinReading? = nil, track: [Detection] = []
+  ) async throws -> (ClubTrack.Window, Reading) {
+    func read(includeLastFrame: Bool) async throws -> (ClubTrack.Window, Reading) {
+      let window = try await ClubTrack.decode(
+        url, ball: setup.ball, impact: launch.impactSeconds, includeLastFrame: includeLastFrame)
+      let reading = try await estimate(
+        window.delivery, setup: setup, launch: launch, spin: spin, track: track)
+      return (window, reading)
+    }
+    do {
+      return try await read(includeLastFrame: false)
+    } catch {
+      try Task.checkCancellation()
+      guard club == "Driver", available else { throw error }
+      let (window, reading) = try await read(includeLastFrame: true)
+      guard let last = window.delivery.last, last.time > launch.impactSeconds - 0.5 / 240,
+        reading.count >= 6, reading.speedError <= 8
+      else { throw error }
+      return (window, reading)
+    }
   }
 
   struct FoamRefit {

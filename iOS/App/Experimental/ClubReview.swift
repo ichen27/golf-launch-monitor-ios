@@ -8,24 +8,22 @@ struct ClubReplay {
   let failure: String?
 
   static func load(_ shot: Shot, launch: Launch) async -> Self {
-    var samples = [ClubTrack.Sample]()
+    func expanded(_ window: ClubTrack.Window) async -> [ClubTrack.Sample] {
+      (try? await ClubTrack.expanded(
+        window, url: shot.movie, ball: shot.calibration.ball,
+        flight: shot.analysis?.track ?? [])) ?? window.delivery
+    }
     do {
-      let window = try await ClubTrack.decode(
-        shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
-      samples =
-        (try? await ClubTrack.expanded(
-          window, url: shot.movie, ball: shot.calibration.ball,
-          flight: shot.analysis?.track ?? [])) ?? window.delivery
-      try Task.checkCancellation()
-      guard ClubLab.available else {
-        return Self(samples: samples, reading: nil, failure: "Club speed model unavailable.")
-      }
-      let reading = try await ClubLab.estimate(
-        window.delivery, setup: shot.calibration, launch: launch, spin: shot.analysis?.spin,
-        track: shot.analysis?.track ?? [])
-      return Self(samples: samples, reading: reading, failure: nil)
+      guard ClubLab.available else { throw Issue("Club speed model unavailable.") }
+      let (window, reading) = try await ClubLab.measure(
+        shot.movie, setup: shot.calibration, launch: launch, club: shot.reference.club,
+        spin: shot.analysis?.spin, track: shot.analysis?.track ?? [])
+      return Self(samples: await expanded(window), reading: reading, failure: nil)
     } catch {
-      return Self(samples: samples, reading: nil, failure: error.localizedDescription)
+      guard !Task.isCancelled, let window = try? await ClubTrack.decode(
+        shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
+      else { return Self(samples: [], reading: nil, failure: error.localizedDescription) }
+      return Self(samples: await expanded(window), reading: nil, failure: error.localizedDescription)
     }
   }
 
@@ -59,9 +57,7 @@ struct ClubReview: View {
           ).font(.footnote)
           if shot.calibration.foam == nil,
             let head = ClubImpact.headMass(shot.reference.club),
-            let angles = ClubImpact.orientation(head: head, delivery: .init(
-              speed: reading.speed, path: reading.path, attack: reading.attack,
-              speedError: reading.speedError, count: reading.count),
+            let angles = ClubImpact.orientation(head: head, delivery: reading.delivery,
               elevation: launch.elevation, direction: launch.direction, foam: false) {
             LabeledContent("Estimated face", value: String(format: "%+.1f°", angles.face))
             LabeledContent("Estimated face to path", value: String(format: "%+.1f°", angles.faceToPath))

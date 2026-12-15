@@ -104,18 +104,33 @@ struct ImpactRecovery {
   private var lastConfirmed = -Double.infinity
   private var lastSaved = -Double.infinity
   private var pending: ImpactCandidate?
+  private var lastPulse = -Double.infinity
+  private var anchorLifetime = 1.5
+
+  // A slow club passing over a teed ball can hide it long enough to look like a
+  // departure. Require a short pulse near contact for regulation drivers only.
+  mutating func allowsDeparture(_ departure: Double, club: String, foam: Bool, fps: Int) -> Bool {
+    guard club == "Driver", !foam, fps == 240 else { return true }
+    guard abs(lastPulse - departure) > 0.09 else { return true }
+    // Leave time for a full backswing and return. Only an independent pulse
+    // can use the old position, and a new placement always supersedes it.
+    anchorLifetime = 2.25
+    return false
+  }
 
   mutating func confirm(_ placement: Calibration, at time: Double) {
+    anchorLifetime = 1.5
     anchor = placement
     lastConfirmed = time
   }
 
   mutating func position(at time: Double) -> Calibration? {
-    if time - lastConfirmed > 1.5 || time < lastConfirmed { anchor = nil }
+    if time - lastConfirmed > anchorLifetime || time < lastConfirmed { anchor = nil }
     return anchor
   }
 
   mutating func propose(_ event: ImpactCandidate) {
+    lastPulse = event.time
     guard event.time - lastSaved > 0.30, pending == nil else { return }
     pending = event
   }

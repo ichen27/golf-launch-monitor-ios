@@ -32,7 +32,9 @@ enum ClubTrack {
     let background: [UInt8]
   }
 
-  static func decode(_ url: URL, ball: Pixel, impact: Double) async throws -> Window {
+  static func decode(
+    _ url: URL, ball: Pixel, impact: Double, includeLastFrame: Bool = false
+  ) async throws -> Window {
     let asset = AVURLAsset(url: url)
     guard impact.isFinite, impact > 0.01, ball.x.isFinite, ball.y.isFinite,
       (0...960).contains(ball.x), (0...540).contains(ball.y),
@@ -47,7 +49,7 @@ enum ClubTrack {
       ])
     guard reader.canAdd(output) else { throw Issue("Unable to decode this video.") }
     reader.add(output)
-    let end = impact - 0.5 / 240
+    let end = includeLastFrame ? impact : impact - 0.5 / 240
     let start = max(0, end - 0.14)
     reader.timeRange = CMTimeRange(
       start: CMTime(seconds: start, preferredTimescale: 60000),
@@ -64,7 +66,7 @@ enum ClubTrack {
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
       let t = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-      guard t >= start, t <= end, let buffer = CMSampleBufferGetImageBuffer(sample) else {
+      guard t >= start, t <= end, t < impact, let buffer = CMSampleBufferGetImageBuffer(sample) else {
         continue
       }
       try Detector.resize(buffer, into: &image)

@@ -11,16 +11,17 @@ final class RecorderTests: XCTestCase {
   #if targetEnvironment(simulator)
     func testLandscapeClubSelection() {
       let app = XCUIApplication()
-      app.launchArguments.append("-testClubSelection")
+      app.launchArguments += ["-testClubSelection", "-SwingScope.liveClub", "7 iron"]
       app.launch()
       let picker = app.buttons["liveClub"]
       XCTAssertTrue(picker.waitForExistence(timeout: 8))
       XCTAssertGreaterThan(app.frame.width, app.frame.height)
+      XCTAssertEqual(picker.value as? String, "7 iron")
       for name in ["9 iron", "8 iron", "7 iron"] {
         picker.tap()
         let irons = app.segmentedControls.buttons["Irons"]
         XCTAssertTrue(irons.waitForExistence(timeout: 3))
-        irons.tap()
+        XCTAssertTrue(app.buttons["7 iron"].waitForExistence(timeout: 3))
         for number in 2...9 {
           let option = app.buttons["\(number) iron"]
           XCTAssertTrue(option.waitForExistence(timeout: 2))
@@ -31,7 +32,18 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(picker.value as? String, name)
       }
       picker.tap()
+      app.segmentedControls.buttons["Woods"].tap()
+      app.buttons["Driver"].tap()
+      let tee = app.steppers["teeStepper"]
+      XCTAssertTrue(tee.waitForExistence(timeout: 3))
+      tee.buttons["teeStepper-Increment"].tap()
+      app.buttons["Apply"].tap()
+      XCTAssertTrue(tee.waitForNonExistence(timeout: 3))
+      XCTAssertEqual(picker.value as? String, "Driver, tee 1 mm")
+      picker.tap()
+      XCTAssertTrue(app.buttons["Driver"].waitForExistence(timeout: 3))
       app.buttons["Clear club"].tap()
+      app.buttons["Ball on mat · 0 mm"].tap()
       XCTAssertTrue(app.buttons["Clear club"].waitForNonExistence(timeout: 3))
       XCTAssertEqual(picker.value as? String, "No club")
     }

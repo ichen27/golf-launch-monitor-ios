@@ -263,6 +263,34 @@ final class GameTests: XCTestCase {
 }
 
 extension GameTests {
+  func testDriverTeeChangeRequiresFreshPlacementAndRespectsImpactLock() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let session = Session()
+    session.demo = false
+    session.phase = .ready
+    session.updateTrigger(.armed)
+    session.applyTee(71, club: "Driver", defaults: defaults)
+    XCTAssertTrue(session.readyToSwing)
+    XCTAssertEqual(session.calibration.tee, 0)
+    session.applyTee(35, club: "Driver", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "Driver")
+    XCTAssertEqual(session.calibration.tee, 0.035, accuracy: 1e-8)
+    XCTAssertTrue(session.locatingBall)
+    session.updateTrigger(.armed)
+    session.applyTee(35, club: "Driver", defaults: defaults)
+    XCTAssertTrue(session.readyToSwing)
+    session.updateTrigger(.impact)
+    session.applyTee(0, club: "7 iron", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "Driver")
+    XCTAssertEqual(session.calibration.tee, 0.035, accuracy: 1e-8)
+    session.updateTrigger(.waiting)
+    session.applyTee(0, club: "7 iron", defaults: defaults)
+    XCTAssertEqual(session.reference.club, "7 iron")
+    XCTAssertEqual(session.calibration.tee, 0)
+  }
+
   func testLiveClubSelectionAndImpactLock() throws {
     let name = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
