@@ -48,7 +48,7 @@ final class TrajectoryDetector {
     crop = try MLMultiArray(shape: [1, 6, 32, 32], dataType: .float32)
   }
 
-  private static func predict(_ model: MLModel, _ tensor: MLMultiArray) throws -> MLMultiArray {
+  static func predict(_ model: MLModel, _ tensor: MLMultiArray) throws -> MLMultiArray {
     // Replay can run while a session is finishing a shot.
     predictionLock.lock()
     defer { predictionLock.unlock() }
@@ -81,9 +81,13 @@ final class TrajectoryDetector {
     let x, y, score: Double
   }
 
-  static func peaks(_ result: MLMultiArray) throws -> [Peak] {
+  static func peaks(_ result: MLMultiArray, study: Bool = false) throws -> [Peak] {
+    // The grayscale impact pair uses a 464 × 192 crop and a lower proposal
+    // threshold. Its refiner samples replicated borders, even at a partial disk.
+    let height = study ? 24 : 68, width = study ? 58 : 120
+    let threshold = study ? 0.13 : 0.65
     let shape = result.shape.map(\.intValue)
-    guard shape == [1, 4, 68, 120], result.dataType == .float32 else {
+    guard shape == [1, 4, height, width], result.dataType == .float32 else {
       throw Issue("Unexpected DenseBall grid.")
     }
     let stride = result.strides.map(\.intValue)
@@ -92,15 +96,15 @@ final class TrajectoryDetector {
       Double(raw[k * stride[1] + y * stride[2] + x * stride[3]])
     }
     var found = [Peak]()
-    for y in 0..<68 {
-      column: for x in 0..<120 {
+    for y in 0..<height {
+      column: for x in 0..<width {
         let score = 1 / (1 + exp(-value(y, x, 0)))
-        guard score >= 0.65 else { continue }
+        guard score >= threshold else { continue }
         var u = 0.0
         var v = 0.0
         var total = 0.0
-        for j in max(0, y - 1)...min(67, y + 1) {
-          for i in max(0, x - 1)...min(119, x + 1) {
+        for j in max(0, y - 1)...min(height - 1, y + 1) {
+          for i in max(0, x - 1)...min(width - 1, x + 1) {
             let p = 1 / (1 + exp(-value(j, i, 0)))
             if p > score { continue column }
             let weight = p * p * p
@@ -109,7 +113,8 @@ final class TrajectoryDetector {
             total += weight
           }
         }
-        if (0..<960).contains(u / total), (0..<540).contains(v / total) {
+        if study ? (abs(u / total) < 960 && abs(v / total) < 540)
+          : ((0..<960).contains(u / total) && (0..<540).contains(v / total)) {
           found.append(Peak(x: u / total, y: v / total, score: score))
         }
       }

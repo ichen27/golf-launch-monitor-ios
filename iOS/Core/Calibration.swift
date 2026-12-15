@@ -14,6 +14,15 @@ struct Pixel: Codable, Equatable {
   func distance(_ other: Pixel) -> Double { hypot(other.x - x, other.y - y) }
 }
 
+/// Regulation experiments are independent and disabled on legacy recordings.
+struct StudyOptions: Codable, Equatable {
+  var detector = false
+  var spin = false
+  var flight = false
+
+  var enabled: Bool { detector || spin || flight }
+}
+
 struct Calibration: Codable {
   // Camera coordinates are image right, image up and optical forward.
   // All pixel coordinates use the 960 × 540 analysis image.
@@ -30,6 +39,7 @@ struct Calibration: Codable {
   // A transverse screen edge is marked left to right. Missing means legacy or mat aim.
   var screenEdge: Bool?
   var opticalOnly: Bool?
+  var study: StudyOptions?
   // Missing on legacy shots and regulation profiles.
   var foam: PracticeBall?
   var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }

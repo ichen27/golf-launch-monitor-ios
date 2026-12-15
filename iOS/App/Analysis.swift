@@ -402,6 +402,9 @@ struct Analysis: Codable {
   var spin: SpinReading?
   var regulationProjection: RegulationProjection?
   var detectorName: String?
+  var specializedTrack: Bool?
+  var priorSpin: SpinReading?
+  var toeEstimateMM: Double?
   var contrastCheck: Launch?
   var driverRecovery: Bool?
   var originalDriverLaunch: Launch?
@@ -417,6 +420,12 @@ struct Analysis: Codable {
   var clubDelivery: ClubImpact.Delivery?
   var projectionClub: String?
 }
+
+protocol BurstDetector: AnyObject {
+  func detections(_ buffer: CVPixelBuffer, at time: Double, readout: Double) throws -> [Detection]
+}
+
+extension TrajectoryDetector: BurstDetector {}
 
 enum Analyzer {
   static func analyze(
@@ -459,9 +468,9 @@ enum Analyzer {
       end: .infinity, trajectory: nil, duration: tryDriver ? duration : nil, driver: tryDriver)
   }
 
-  private static func run(
+  static func run(
     _ asset: AVURLAsset, _ track: AVAssetTrack,
-    _ calibration: Calibration, start: Double, end: Double, trajectory: TrajectoryDetector?,
+    _ calibration: Calibration, start: Double, end: Double, trajectory: BurstDetector?,
     duration: Double? = nil, driver: Bool = false
   ) async throws -> Analysis {
     // Decode the complete clip so saved frame indices remain valid. Run the

@@ -59,3 +59,23 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
     cp "$PORTRAIT_MODEL_DIR/$asset" "$portrait/$asset"
   done
 fi
+
+# This private kit must be explicitly requested independently of regular club
+# research. Purge it on incremental builds when the experiment is switched off.
+study=(HorizontalDenseBall.bin HorizontalPrecisionNet.bin PortraitDenseBall.bin
+       PortraitPrecisionNet.bin StudySpin.json StudyFlight.json)
+for file in "${study[@]}"; do rm -f "$target/$file"; done
+if [[ "${DIMPLE_STUDY:-NO}" == YES ]]; then
+  if [[ "${SWINGSCOPE_EXPERIMENTS:-NO}" != YES ]]; then
+    echo "error: DIMPLE_STUDY requires SWINGSCOPE_EXPERIMENTS=YES for club tracking."
+    exit 1
+  fi
+  kit="${DIMPLE_STUDY_DIR:-$SRCROOT/../private/study}"
+  for file in "${study[@]}"; do
+    if [[ ! -s "$kit/$file" ]]; then
+      echo "error: Incomplete Dimple study kit. Missing $file."
+      exit 1
+    fi
+  done
+  for file in "${study[@]}"; do cp "$kit/$file" "$target/$file"; done
+fi

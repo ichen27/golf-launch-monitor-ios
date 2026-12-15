@@ -280,6 +280,7 @@ struct FullSwingView: View {
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
+  @State private var studyClip: FullSwingClip?
   @State private var review: FullSwingClip?
   @ObservedObject private var analysis = PortraitLibrary.shared
   let viewpoint: FullSwingViewpoint
@@ -353,6 +354,7 @@ struct FullSwingView: View {
     .background(backdrop).foregroundStyle(linen).tint(accent)
     .statusBarHidden().interactiveDismissDisabled(recorder.busy)
     .quickLookPreview($movie)
+    .sheet(item: $studyClip) { StudyReview(clip: $0) }
     .sheet(item: $review) { clip in
       PortraitReview(clip: clip)
         .onDisappear { if !library && scene == .active { recorder.start() } }
@@ -542,6 +544,11 @@ struct FullSwingView: View {
                 Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
               }
               Spacer()
+              if StudyReview.supported(clip) {
+                Button { studyClip = clip } label: {
+                  Image(systemName: "scope").frame(width: 42, height: 44)
+                }.accessibilityLabel("Inspect experimental ball detections")
+              }
               Button {
                 movie = clip.movie
               } label: {

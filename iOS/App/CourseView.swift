@@ -527,12 +527,16 @@ struct CourseView: View {
       callback?(payload(shot, launch), nil)
     }
   }
-  private func payload(_ shot: Shot, _ l: GameLaunch) -> [String: Any] {
-    [
+  private func payload(_ shot: Shot, _ l: GameLaunch) -> Any {
+    guard let coefficients = StudyFlight.gameCoefficients(for: shot.rangeFlight) else {
+      state.notice = "Flight profile unavailable. Shot saved without a score."
+      return NSNull()
+    }
+    return [
       "id": shot.id.uuidString, "club": shot.reference.club, "speed": l.speed,
-      "aero": RegulationFlight.flightProfile,
+      "aero": coefficients,
       "loft": l.loft, "direction": l.direction, "spin": l.spin, "axis": l.axis,
-    ]
+    ] as [String: Any]
   }
   private func sendCapture() {
     defer {
