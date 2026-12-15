@@ -1,0 +1,201 @@
+{
+  "study": "numeric-face-v1",
+  "seed": 89301200,
+  "rows_per_profile": 100000,
+  "columns": "heel < -6 mm, center, toe > 6 mm",
+  "rows": "low < -4 mm, middle, high > 4 mm",
+  "original": {
+    "attempts": 100000,
+    "lateral": 28576,
+    "vertical": 28566,
+    "both": 0,
+    "grid": [
+      [
+        0,
+        14283,
+        0
+      ],
+      [
+        14292,
+        42858,
+        14284
+      ],
+      [
+        0,
+        14283,
+        0
+      ]
+    ],
+    "by_club": {
+      "7i": {
+        "attempts": 11112,
+        "both": 0
+      },
+      "PW": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "Driver": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "4i": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "6i": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "9i": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "3W": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "5i": {
+        "attempts": 11111,
+        "both": 0
+      },
+      "8i": {
+        "attempts": 11111,
+        "both": 0
+      }
+    },
+    "rejected_proposals": {}
+  },
+  "centered": {
+    "attempts": 100000,
+    "lateral": 50382,
+    "vertical": 32995,
+    "both": 16414,
+    "grid": [
+      [
+        4046,
+        8258,
+        4088
+      ],
+      [
+        16964,
+        33037,
+        17004
+      ],
+      [
+        4138,
+        8323,
+        4142
+      ]
+    ],
+    "by_club": {
+      "7i": {
+        "attempts": 11112,
+        "both": 1726
+      },
+      "PW": {
+        "attempts": 11111,
+        "both": 1884
+      },
+      "Driver": {
+        "attempts": 11111,
+        "both": 2096
+      },
+      "4i": {
+        "attempts": 11111,
+        "both": 1720
+      },
+      "6i": {
+        "attempts": 11111,
+        "both": 1743
+      },
+      "9i": {
+        "attempts": 11111,
+        "both": 1784
+      },
+      "3W": {
+        "attempts": 11111,
+        "both": 2057
+      },
+      "5i": {
+        "attempts": 11111,
+        "both": 1681
+      },
+      "8i": {
+        "attempts": 11111,
+        "both": 1723
+      }
+    },
+    "rejected_proposals": {
+      "outside_face": 8668,
+      "ground": 9089,
+      "hosel": 2
+    }
+  },
+  "challenge": {
+    "attempts": 100000,
+    "lateral": 84551,
+    "vertical": 54565,
+    "both": 45946,
+    "grid": [
+      [
+        10509,
+        4032,
+        10496
+      ],
+      [
+        19010,
+        6830,
+        19595
+      ],
+      [
+        11641,
+        4587,
+        13300
+      ]
+    ],
+    "by_club": {
+      "7i": {
+        "attempts": 11112,
+        "both": 4623
+      },
+      "PW": {
+        "attempts": 11111,
+        "both": 5064
+      },
+      "Driver": {
+        "attempts": 11111,
+        "both": 6503
+      },
+      "4i": {
+        "attempts": 11111,
+        "both": 4549
+      },
+      "6i": {
+        "attempts": 11111,
+        "both": 4535
+      },
+      "9i": {
+        "attempts": 11111,
+        "both": 4877
+      },
+      "3W": {
+        "attempts": 11111,
+        "both": 6605
+      },
+      "5i": {
+        "attempts": 11111,
+        "both": 4474
+      },
+      "8i": {
+        "attempts": 11111,
+        "both": 4716
+      }
+    },
+    "rejected_proposals": {
+      "outside_face": 65816,
+      "ground": 117839,
+      "hosel": 2112
+    }
+  }
+}

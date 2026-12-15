@@ -5,6 +5,7 @@ model supplies the base launch. Exceptional contacts have explicit overrides.
 """
 
 from collections import defaultdict
+from math import cos, hypot, radians, sin
 
 import numpy as np
 
@@ -134,7 +135,73 @@ def training_plan(split):
         yield seed, row["club"], row["kind"], row["foam"]
 
 
-def sample(name, kind, seed, foam=False, *, foam_grams=None):
+STRIKE_PROFILES = ("centered", "challenge")
+FACE_SLOTS = ("full", "heel", "toe", "high-face", "low-face")
+
+
+def _joint_strike(c, seed, profile, face, path, loft):
+    """Draw a clean, teed face contact in the MatrixSwing frame (mm).
+
+    Use the same lie for both profiles. The geometry bounds in optics.frag
+    describe the rendered proxies at contact, not measured club dimensions.
+    """
+    if profile not in STRIKE_PROFILES or c.family == "putter":
+        raise ValueError("Unsupported joint strike profile or club")
+    if 8_000_000 <= seed < 9_000_000 or 10_000_000 <= seed < 11_000_000:
+        raise ValueError("Reserved benchmark seed")
+    wood = c.family in ("driver", "wood", "hybrid")
+    rng = np.random.default_rng([seed, 421])
+    sl, cl = sin(radians(loft)), cos(radians(loft))
+    # Lowest possible point below face origin: rotated ellipsoid or the
+    # iron's bounding box. Pick a tee with clearance for a central strike.
+    depth = 41 * sl + hypot(64 * sl, 30 * cl) if wood else 20 * sl + 10 * cl
+    # The smaller ball gives the lower face origin for a given tee height.
+    small_radius = 21.3
+    tee = max(0, depth - small_radius * (1 - sl)) + rng.uniform(2, 16)
+    normal = direction(face, loft)
+    lateral = direction(face + 90, 0)
+    vertical = np.cross(normal, lateral)
+    shaft = direction(path - 90, 57 + 10 * (1.15 - c.length))
+    rejected = dict(outside_face=0, ground=0, hosel=0)
+    for _ in range(256):
+        if profile == "centered":
+            side = rng.normal(0, 9)
+            height = rng.normal(0, 5)
+        elif wood:
+            side, height = rng.uniform(-48, 48), rng.uniform(-24, 24)
+        else:
+            side, height = rng.uniform(-46, 46), rng.uniform(-10, 32)
+
+        if wood:
+            inside = (41 / 64) ** 2 + (side / 62) ** 2 + (height / 30) ** 2 < 1
+        else:
+            # Keep off the rounded 3.4 mm bevel, including the sloping top.
+            top = (38 if c.family == "iron" else 48) + 9 * side / 45
+            inside = (
+                abs(side) < 42.6 - 4 * (side / 45) ** 2 and -6.6 < height < top - 3.4
+            )
+        if not inside:
+            rejected["outside_face"] += 1
+            continue
+        if small_radius * (1 - sl) + tee - height * cl < depth:
+            rejected["ground"] += 1
+            continue
+        # Distance from ball center to the shaft ray. Inflate the entire
+        # ray to the hosel radius and allow for both ball radii.
+        gap = (
+            (11 + small_radius) * normal
+            + (side + (46 if wood else 41)) * lateral
+            + height * vertical
+        )
+        # 7.4 mm hosel + 21.335 mm ball + 0.035 mm center shift, rounded up.
+        if np.linalg.norm(gap - max(0.0, gap @ shaft) * shaft) < 28.8:
+            rejected["hosel"] += 1
+            continue
+        return side, height, tee / 1000, rejected
+    raise RuntimeError(f"No supported face contact for seed {seed}: {rejected}")
+
+
+def sample(name, kind, seed, foam=False, *, foam_grams=None, strike_profile=None):
     c = CLUBS[name]
     f = c.family
     rng = np.random.default_rng(seed)
@@ -213,6 +280,19 @@ def sample(name, kind, seed, foam=False, *, foam_grams=None):
     elif f == "putter":
         full = u(1.5, 4) if kind == "tap-in" else u(6, 14)
         loft, attack, face, path = 3, 1, u(-3, 3), u(-3, 3)
+    sampling = {}
+    if strike_profile is not None:
+        if kind not in FACE_SLOTS:
+            raise ValueError("Joint sampling requires a full-swing face slot")
+        # Draw after the historical slot consumes its usual random numbers.
+        # Both ball materials use the same strike and the original solver.
+        side, height, tee, rejected = _joint_strike(
+            c, seed, strike_profile, face, path, loft
+        )
+        sampling = dict(
+            strike_profile=strike_profile, source_kind=kind, rejected=rejected
+        )
+        kind = "full"
     foam = bool(foam and kind not in ("400-yard", "long-drive", "tap-in", "lag"))
     grams = float(rng.choice([4, 9, 13])) if foam else 45.93
     if foam_grams is not None:
@@ -308,6 +388,7 @@ def sample(name, kind, seed, foam=False, *, foam_grams=None):
         foam=foam,
         grams=grams,
         miss=kind == "whiff",
+        **sampling,
     )
 
 
