@@ -4,6 +4,8 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors and type](iOS/README.md#brand) are separate from this research project, which keeps the SwingScope name. So do the Xcode project, scheme and bundle identifier, which lets saved sessions carry over.
 
+[Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin.
+
 [Training and evaluation coverage](docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
 
 [Active and experimental models](vision/models/README.md) · See which models ship, how to reproduce the club study and how to try experimental shot review.
