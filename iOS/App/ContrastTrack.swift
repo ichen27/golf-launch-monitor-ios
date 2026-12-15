@@ -2,8 +2,8 @@ import CoreVideo
 import Foundation
 import simd
 
-/// Compare the regulation CNN with an independent short-burst track. The
-/// comparison is saved separately so disagreements never alter a game stroke.
+/// Independent track for regulation shots. Only a tightly timed driver
+/// recovery can use this path in place of a failed or implausibly slow fit.
 struct ContrastTrack {
   private var background: ContrastFrame?
   private var references = [ContrastFrame]()
@@ -140,5 +140,27 @@ struct ContrastTrack {
     guard path.count >= 9, let fit = Estimator.fitCenters(path, setup),
       fit.medianPixelError < 1.0 else { return nil }
     return fit
+  }
+}
+
+extension ContrastTrack {
+  // Blurred high-speed streaks can fool the diameter-based depth fit.
+  // An ambiguous second track must not displace a plausible first reading.
+  static func recoversDriver(
+    primary: Launch?, alternative: Launch, points: [Detection], duration: Double
+  ) -> Bool {
+    guard points.count >= 9, let first = points.first, let last = points.last,
+      (90...205).contains(alternative.mph), alternative.medianPixelError < 1,
+      abs(duration - alternative.impactSeconds - 0.23) <= 0.025,
+      first.time > alternative.impactSeconds,
+      last.pixel.distance(first.pixel) >= 55,
+      zip(points, points.dropFirst()).allSatisfy({
+        $1.time > $0.time && $1.time - $0.time < 0.014
+      })
+    else { return false }
+    guard let primary else { return true }
+    return primary.mph < alternative.mph * 0.5 && primary.medianPixelError > 1
+      && primary.medianPixelError > alternative.medianPixelError * 2
+      && abs(primary.impactSeconds - alternative.impactSeconds) <= 0.025
   }
 }

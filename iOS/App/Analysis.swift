@@ -209,7 +209,7 @@ final class Detector {
   // On bright mats the absolute white mask can join the ball to the floor.
   // Reuse the 29 px means from candidates() to isolate neutral highlights
   // during placement, without changing the flight detector.
-  private func whiteTeeDisks() -> [Pixel] {
+  private func whiteTeeDisks(driver: Bool) -> [(center: Pixel, width: Double)] {
     for i in bright.indices {
       let j = i * 4
       let low = min(image[j], image[j + 1], image[j + 2])
@@ -217,10 +217,13 @@ final class Detector {
       let floor = min(localMean[j], localMean[j + 1], localMean[j + 2])
       bright[i] = low >= 155 && high - low <= 45 && Int(low) - Int(floor) >= 28 ? 1 : 0
     }
-    var disks = [Pixel]()
+    var disks = [(Pixel, Double)]()
     components { center, w, h, count in
       let size = max(w, h)
-      guard (7...28).contains(size), min(w, h) * 4 >= size * 3,
+      // On a tee the lower cap can disappear in shadow. Allow a shorter
+      // white region while retaining the fill and radial contrast tests.
+      let shadowed = driver && w > h && h * 3 >= w * 2
+      guard (7...28).contains(size), shadowed || min(w, h) * 4 >= size * 3,
         (0.56...0.9).contains(Double(count) / Double(w * h)),
         center.x >= Double(size), center.x < 959 - Double(size),
         center.y >= Double(size), center.y < 539 - Double(size)
@@ -242,17 +245,25 @@ final class Detector {
         let inside = whiteness(0.25)
         if inside >= 155 && inside - whiteness(0.8) >= 38 { contrast += 1 }
       }
-      if contrast >= 13 { disks.append(center) }
+      if contrast >= 13 { disks.append((center, Double(w))) }
     }
     return disks
   }
 
-  func teeCandidates(_ pixel: CVPixelBuffer) throws -> [Pixel] {
+  func teeCandidates(_ pixel: CVPixelBuffer, driver: Bool = false) throws -> [Pixel] {
     let neural = try detections(pixel, at: 0, readout: 0)
     let points = coloredDisks().map(\.pixel) + neural.map(\.pixel)
+    let white = whiteTeeDisks(driver: driver)
     // Preserve the existing center when both detectors see the same ball.
-    return points + whiteTeeDisks().filter { disk in
-      !BallAlignment.verified(points, at: disk)
+    let all = points + white.map(\.center).filter { !BallAlignment.verified(points, at: $0) }
+    guard driver else { return all }
+    // A colored tee or its reflection can be a stronger detection than the
+    // ball itself. Discard only the support directly under a visible white disk.
+    return all.filter { point in
+      !white.contains { disk in
+        let below = (point.y - disk.center.y) / disk.width
+        return (0.7...2.25).contains(below) && abs(point.x - disk.center.x) <= disk.width / 2
+      }
     }
   }
 
@@ -392,6 +403,8 @@ struct Analysis: Codable {
   var regulationProjection: RegulationProjection?
   var detectorName: String?
   var contrastCheck: Launch?
+  var driverRecovery: Bool?
+  var originalDriverLaunch: Launch?
   var rotationWindows: Int?
   var strongRotationWindows: Int?
   var contrastAssessment: String {
@@ -406,7 +419,9 @@ struct Analysis: Codable {
 }
 
 enum Analyzer {
-  static func analyze(_ url: URL, calibration: Calibration, impactWindow: Bool = false) async throws
+  static func analyze(
+    _ url: URL, calibration: Calibration, impactWindow: Bool = false, driver: Bool = false
+  ) async throws
     -> Analysis
   {
     let asset = AVURLAsset(url: url)
@@ -414,35 +429,40 @@ enum Analyzer {
       throw Issue("Video has no frames.")
     }
     let duration = try await asset.load(.duration).seconds
+    let fps = try await track.load(.nominalFrameRate)
+    let tryDriver =
+      driver && Assets.hasDetector && calibration.foam == nil && impactWindow
+      && (230...250).contains(fps)
     if impactWindow, Assets.hasDetector,
       let window = TrajectoryWindow(
-        duration: duration, fps: try await track.load(.nominalFrameRate)),
+        duration: duration, fps: fps),
       let detector = try? TrajectoryDetector()
     {
       // A missing, incompatible or unsuccessful model pair falls back to the
       // original analyzer. Never mix different detectors in one flight.
       if let reading = try? await run(
         asset, track, calibration, start: window.start,
-        end: window.end, trajectory: detector, duration: duration)
+        end: window.end, trajectory: detector, duration: duration, driver: tryDriver)
       {
         if reading.launch != nil { return reading }
         try Task.checkCancellation()
         var fallback = try await run(
-          asset, track, calibration, start: duration - 0.42, end: .infinity, trajectory: nil)
-        fallback.contrastCheck = reading.contrastCheck
+          asset, track, calibration, start: duration - 0.42, end: .infinity, trajectory: nil,
+          duration: tryDriver ? duration : nil, driver: tryDriver)
+        if !tryDriver { fallback.contrastCheck = reading.contrastCheck }
         return fallback
       }
       try Task.checkCancellation()
     }
     return try await run(
       asset, track, calibration, start: impactWindow ? duration - 0.42 : 0,
-      end: .infinity, trajectory: nil)
+      end: .infinity, trajectory: nil, duration: tryDriver ? duration : nil, driver: tryDriver)
   }
 
   private static func run(
     _ asset: AVURLAsset, _ track: AVAssetTrack,
     _ calibration: Calibration, start: Double, end: Double, trajectory: TrajectoryDetector?,
-    duration: Double? = nil
+    duration: Double? = nil, driver: Bool = false
   ) async throws -> Analysis {
     // Decode the complete clip so saved frame indices remain valid. Run the
     // detector only near the departure, which has 220 ms of post-roll.
@@ -469,7 +489,7 @@ enum Analyzer {
         throw Issue("Invalid frame timestamp.")
       }
       times.append(time)
-      if let duration, calibration.foam == nil, calibration.screenEdge == true {
+      if let duration, calibration.foam == nil, driver || calibration.screenEdge == true {
         contrast.observe(buffer, time: time, duration: duration)
       }
       if useNetwork && time >= start && time < end {
@@ -511,6 +531,29 @@ enum Analyzer {
       // Streaks cannot support a surface-rotation measurement.
       patches.removeAll()
     }
+    var recovered = false
+    let firstFit = result
+    var comparison: Launch?
+    if driver, let duration {
+      let path = contrast.linked(rest: calibration.ball, readout: calibration.readout)
+      if path.count >= 9, let fit = Estimator.fitCenters(path, calibration),
+        fit.medianPixelError < 1
+      {
+        // Give the original fallback a chance before rescuing a missing launch.
+        if (trajectory == nil || result != nil),
+          ContrastTrack.recoversDriver(
+            primary: result, alternative: fit, points: path, duration: duration)
+        {
+          tracker.best = path
+          result = fit
+          recovered = true
+          // Optical patches from a different trajectory cannot establish spin.
+          patches.removeAll()
+        } else { comparison = fit }
+      }
+    } else {
+      comparison = contrast.estimate(calibration)
+    }
     let reason =
       !useNetwork
       ? "Collection only · no model"
@@ -524,12 +567,20 @@ enum Analyzer {
     let spin = AutomaticSpin.resolve(
       launch: result, foam: calibration.foam, windows: votes, models: models,
       opticalOnly: calibration.opticalOnly == true)
+    var status = reason
+    if result != nil && spin.source == .unavailable {
+      if calibration.opticalOnly == true {
+        status = "No optical spin · launch saved"
+      } else if driver, let result {
+        status = String(format: "%.1f mph · saved without spin · unscored", result.mph)
+      }
+    }
     return Analysis(
-      times: times, track: tracker.best, launch: result,
-      status: calibration.opticalOnly == true && result != nil && spin.source == .unavailable
-        ? "No optical spin · launch saved" : reason, spin: spin,
-      detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil),
-      contrastCheck: contrast.estimate(calibration),
+      times: times, track: tracker.best, launch: result, status: status, spin: spin,
+      detectorName: recovered ? "Driver recovery" :
+        (trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil)),
+      contrastCheck: comparison, driverRecovery: recovered ? true : nil,
+      originalDriverLaunch: recovered ? firstFit : nil,
       rotationWindows: result != nil && models != nil ? votes.count : nil,
       strongRotationWindows: votes.compactMap { $0 }.filter { $0.score >= 0.7 }.count)
   }

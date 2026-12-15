@@ -164,6 +164,11 @@ final class MissEvidence {
     if old == .armed && event == .waiting { window.suspect("lost lock", at: time) }
   }
 
+  func unconfirmedDriver(at time: Double) {
+    log.record("driver departure unconfirmed", frame: time)
+    window.suspect("driver departure unconfirmed", at: time)
+  }
+
   func captured(at time: Double) { window.captured(at: time) }
 
   func check(at time: Double, buffer: ImpactBuffer, stopping: Bool = false) {

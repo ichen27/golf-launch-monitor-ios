@@ -22,6 +22,19 @@ final class Session: ObservableObject {
     else { return }
     reference.club = club
     defaults.set(club, forKey: ClubBag.key)
+    if automatic { camera.setClub(club, tee: calibration.tee) }
+  }
+
+  func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
+    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
+      (0...70).contains(millimeters), ClubBag.valid(club)
+    else { return }
+    let height = Double(millimeters) / 1000
+    if height != calibration.tee {
+      calibration.tee = height
+      if phase == .ready { updateTrigger(.waiting) }
+    }
+    selectClub(club, defaults: defaults)
   }
   @Published var rounds = RoundRecord.list()
   @Published var round: RoundRecord?
@@ -301,7 +314,7 @@ final class Session: ObservableObject {
   }
 
   private func accept(_ swing: Camera.Swing, fallback: CaptureInfo) throws {
-    let (frames, placement, capture, source, triggerTime) = swing
+    let (frames, placement, capture, source, triggerTime, club) = swing
     let log = captureLog
     let token = watchID
     let review = source.reviewOnly || pendingImpacts >= 3
@@ -309,8 +322,10 @@ final class Session: ObservableObject {
       log?.record("write limit", frame: triggerTime)
       throw Issue("Video writers busy. This clip could not be saved. Wait before swinging.")
     }
+    var atImpact = reference
+    atImpact.club = club
     var shot = Shot(
-      calibration: placement, capture: capture ?? format ?? fallback, reference: reference)
+      calibration: placement, capture: capture ?? format ?? fallback, reference: atImpact)
     shot.sourceSignal = review && !source.reviewOnly ? .overflow : source
     try link(&shot)
     shot.error = "Recording incomplete"
@@ -409,7 +424,7 @@ final class Session: ObservableObject {
     }
     captureLog = log
     camera.monitor(
-      calibration, zone: zone, sound: soundAssist, log: log,
+      calibration, zone: zone, club: reference.club, sound: soundAssist, log: log,
       soundFailed: { [weak self] in
         guard let self, self.watchID == token else { return }
         self.soundAssist = false
@@ -653,7 +668,8 @@ final class Session: ObservableObject {
         try await writer?.value
         log?.record("analysis started", shot: item.id)
         var analysis = try await Analyzer.analyze(
-          item.movie, calibration: item.calibration, impactWindow: writer != nil)
+          item.movie, calibration: item.calibration, impactWindow: writer != nil,
+          driver: item.reference.club == "Driver")
         // Backup windows can include another motion. Only play a fit at the
         // proposed event, never a stray trajectory from the surrounding history.
         if item.sourceSignal == .motion || item.sourceSignal == .assisted,
@@ -675,6 +691,22 @@ final class Session: ObservableObject {
           analysis = await ClubLab.projectFoam(
             analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
             fps: item.capture.fps)
+        } else if item.reference.club == "Driver", item.capture.fps == 240,
+          let launch = analysis.launch, ClubLab.available
+        {
+          do {
+            let (_, reading) = try await ClubLab.measure(
+              item.movie, setup: item.calibration, launch: launch, club: item.reference.club)
+            analysis.clubDelivery = reading.delivery
+            log?.record("driver club speed", value: reading.speed, shot: item.id)
+          } catch {
+            // Losing the club never invalidates a measured ball launch.
+            log?.record("driver club unavailable", shot: item.id, reason: error.localizedDescription)
+          }
+        }
+        if analysis.driverRecovery == true, let launch = analysis.launch {
+          log?.record("driver launch recovered", value: launch.mph, shot: item.id,
+            reason: analysis.spin?.reason)
         }
         shot.analysis = analysis
         if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
@@ -687,10 +719,12 @@ final class Session: ObservableObject {
       do {
         try shot.save()
         replace(shot)
-        log?.record(
-          shot.error != nil
-            ? "analysis error" : (shot.launchForPlay?.valid == true ? "playable" : "no read"),
-          shot: shot.id, reason: shot.error ?? shot.analysis?.status)
+        let outcome: String
+        if shot.error != nil { outcome = "analysis error" }
+        else if shot.launchForPlay?.valid == true { outcome = "playable" }
+        else if shot.analysis?.launch != nil { outcome = "launch unscored" }
+        else { outcome = "no read" }
+        log?.record(outcome, shot: shot.id, reason: shot.error ?? shot.analysis?.status)
         if auto {
           // A late clip stays in history but cannot advance a second lie or a new round.
           guard token == watchID, item.roundID == round?.id else { return }

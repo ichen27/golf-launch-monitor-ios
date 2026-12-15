@@ -22,6 +22,17 @@ A possible miss can be a waggle, pickup or shadow. The app cannot confirm a phys
 4. **Buffer and timing.** The encoder keeps up to six seconds in memory. At 240 fps that can approach 54 MB of compressed data plus encoder and write buffers. The recorder gives a simultaneous departure priority and suppresses overlapping triggers within 300 ms. It trims from a decodable keyframe to about 220 ms after departure or 230 ms after a backup event, for at most two seconds. It keeps watching while earlier clips are written and analyzed.
 5. **Scoring and capacity.** Backup fits more than 55 ms from the expected impact are withheld. The usual launch, spin and foam club-quality checks still apply. Three analyses may be outstanding. Two additional review writes can run before a full queue pauses capture. Manual and overflow saves have no scoring path.
 
+## Driver capture
+
+Select Driver before the swing and check the displayed gap under the ball. The camera records the selected club and tee clearance in millimeters. A height change clears the old placement and preserves the video buffer. The shot retains its selection even if another club is selected during analysis.
+
+- During live regulation driver placement, a shadowed lower edge can leave a short white patch. After checking its shape and contrast, Dimple ignores a second candidate directly beneath it. This prevents a colored tee from winning the placement scan.
+- At 240 fps a regulation driver departure needs a motion peak within 90 ms. A slow obstruction alone logs `driver departure unconfirmed` and enters the automatic possible-miss check. It leaves the analysis queue open for the strike. Recovery can watch the last verified tee for up to 2.25 seconds after the last confirmation, until a new placement supersedes it. A swing without a visible pulse can still be missed. Other clubs, foam and 120 fps keep their existing trigger.
+- The [driver launch check](PHONE-ACCURACY.md#driver-launch-recovery) can rescue a missing or implausibly slow ball reading. The log distinguishes `driver launch recovered`, `launch unscored` and `no read`. A valid ball launch can survive an unavailable club estimate.
+- On a failed driver club reading, the tracker may use one more frame strictly before contact. It checks the sensor row time, requires at least six samples and limits predicted speed error to 8 mph on the retry. The model's uncertainty estimate is experimental. Both ball types use this retry. Foam still needs an accepted club simulation to score.
+
+For a live check, use a continuous reference or a time-stamped launch monitor export. Include ordinary swings, slow takeaways, a few deliberate pauses, waggles without impact and changes back to irons. Record the gap and light level for each block. Count real strikes, saved impacts, usable launches, club readings and scored shots separately. Include missed strikes and count extra clips and false scores. A saved-clip replay cannot estimate how often a live camera misses the entire impact.
+
 ## Automatic evidence
 
 - **Zone timeline.** Independently of the triggers, the camera samples the 200 × 200 square marked in 960 × 540 analysis coordinates. It stores a 100 × 100 grayscale view about 60 times a second. Each JPEG contains up to 120 tiles in 12 columns, left to right and top to bottom. Ending a watch flushes the partial sheet. Small, fast objects can vanish between samples.

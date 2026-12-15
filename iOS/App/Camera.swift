@@ -40,9 +40,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
   typealias Swing = (
     frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?, source: CaptureSource,
-    triggerTime: Double?
+    triggerTime: Double?, club: String
   )
   private final class Watch {
+    var club: String
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
@@ -87,10 +88,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let done: (Result<Swing, Error>) -> Void
     var event = SwingTrigger.Event.waiting
     init(
-      setup: Calibration, zone: PlacementZone, buffer: ImpactBuffer, log: CaptureLog,
+      setup: Calibration, zone: PlacementZone, club: String, buffer: ImpactBuffer, log: CaptureLog,
       status: @escaping (SwingTrigger.Event) -> Void,
       done: @escaping (Result<Swing, Error>) -> Void
     ) {
+      self.club = club
       self.tracker = PlacementTracker(zone: zone, setup: setup)
       self.up = setup.up
       self.buffer = buffer
@@ -102,7 +104,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func monitor(
-    _ setup: Calibration, zone: PlacementZone, sound: Bool, log: CaptureLog,
+    _ setup: Calibration, zone: PlacementZone, club: String, sound: Bool, log: CaptureLog,
     soundFailed: @escaping () -> Void, status: @escaping (SwingTrigger.Event) -> Void,
     done: @escaping (Result<Swing, Error>) -> Void
   ) {
@@ -112,10 +114,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           throw Issue("Camera interrupted. Check setup.")
         }
         let watch = Watch(
-          setup: setup, zone: zone, buffer: try ImpactBuffer(format: format), log: log,
+          setup: setup, zone: zone, club: club, buffer: try ImpactBuffer(format: format), log: log,
           status: status, done: done)
         self.watch = watch
         log.record("watch started", value: Double(format.fps))
+        log.record("club", value: setup.tee * 1000, reason: club)
         log.record("zone x", value: zone.center.x)
         log.record("zone y", value: zone.center.y)
         if sound {
@@ -141,6 +144,26 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       } catch { DispatchQueue.main.async { done(.failure(error)) } }
     }
   }
+  // Apply a live club/tee edit on the camera queue without losing video history.
+  func setClub(_ club: String, tee: Double) {
+    queue.async {
+      guard let watch = self.watch else { return }
+      let driverChanged = (watch.club == "Driver") != (club == "Driver")
+      watch.club = club
+      watch.log.record("club", frame: watch.lastFrame, value: tee * 1000, reason: club)
+      var setup = watch.tracker.setup
+      guard setup.tee != tee || (driverChanged && setup.foam == nil) else { return }
+      setup.tee = tee
+      watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: setup)
+      watch.pulse = ImpactPulse()
+      watch.recovery = ImpactRecovery()
+      watch.impactInfo = nil
+      watch.event = .waiting
+      watch.lastReset = watch.lastFrame ?? -.infinity
+      DispatchQueue.main.async { watch.status(.waiting) }
+    }
+  }
+
   func pauseMonitoring() { queue.async { self.watch = nil } }
 
   func saveHistory(_ done: @escaping (Result<Swing, Error>) -> Void) {
@@ -150,7 +173,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return (
           try watch.buffer.drain(fullHistory: true),
           watch.recovery.anchor ?? watch.tracker.placement ?? watch.tracker.setup,
-          self.config, .manual, nil
+          self.config, .manual, nil, watch.club
         )
       }
       DispatchQueue.main.async { done(result) }
@@ -189,7 +212,15 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if event == .complete, let placement = watch.tracker.placement,
         let departure = watch.tracker.departure
       {
-        primary = .init(time: departure, placement: placement, source: .departure)
+        if !watch.recovery.allowsDeparture(
+          departure, club: watch.club, foam: placement.foam != nil, fps: rate)
+        {
+          // Keep the evidence without filling the analysis queue or starting
+          // a duplicate timeout. A downswing can still trigger at the old tee.
+          watch.evidence.unconfirmedDriver(at: departure)
+        } else {
+          primary = .init(time: departure, placement: placement, source: .departure)
+        }
       }
       let selected = watch.recovery.take(at: time, primary: primary, checking: event == .impact)
       if let selected {
@@ -199,8 +230,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.log.record(
           selected.source.rawValue, frame: selected.time, value: Double(frames.count))
         let capture = watch.impactInfo ?? config
+        let club = watch.club
         DispatchQueue.main.async {
-          watch.done(.success((frames, selected.placement, capture, selected.source, selected.time)))
+          watch.done(
+            .success((frames, selected.placement, capture, selected.source, selected.time, club)))
         }
       }
       watch.evidence.check(at: time, buffer: watch.buffer)
@@ -435,6 +468,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let d = device, let info = config
     else { return }
     let activeWatch = watch
+    let driver = activeWatch?.club == "Driver" && activeWatch?.tracker.setup.foam == nil
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
@@ -451,7 +485,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if scan {
         do {
           if self.finder == nil { self.finder = try Detector() }
-          let candidates = try self.finder?.teeCandidates(pixel) ?? []
+          let candidates = try self.finder?.teeCandidates(pixel, driver: driver) ?? []
           if let activeWatch {
             self.queue.async {
               if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {

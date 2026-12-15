@@ -1390,3 +1390,77 @@ extension FlightTests {
     XCTAssertTrue(try String(contentsOf: index, encoding: .utf8).contains("evidence unavailable"))
   }
 }
+
+extension FlightTests {
+  func testDriverOcclusionKeepsTeeForDownswing() {
+    var recovery = ImpactRecovery()
+    let setup = Calibration.initial
+    recovery.confirm(setup, at: 1)
+    XCTAssertTrue(recovery.allowsDeparture(1, club: "Driver", foam: true, fps: 240))
+    XCTAssertTrue(recovery.allowsDeparture(1, club: "Driver", foam: false, fps: 120))
+    XCTAssertTrue(recovery.allowsDeparture(1, club: "5 iron", foam: false, fps: 240))
+    XCTAssertFalse(recovery.allowsDeparture(1, club: "Driver", foam: false, fps: 240))
+    XCTAssertNil(recovery.take(at: 1.22, primary: nil, checking: false))
+    XCTAssertEqual(recovery.position(at: 2.8)?.ball, setup.ball)
+    recovery.propose(.init(time: 2.8, placement: setup, source: .motion))
+    XCTAssertTrue(recovery.allowsDeparture(2.83, club: "Driver", foam: false, fps: 240))
+    XCTAssertFalse(recovery.allowsDeparture(2.96, club: "Driver", foam: false, fps: 240))
+    XCTAssertEqual(recovery.take(at: 3.04, primary: nil, checking: false)?.time, 2.8)
+    XCTAssertNil(recovery.take(at: 3.05, primary: nil, checking: false))
+    XCTAssertNil(recovery.position(at: 3.3))
+    recovery.confirm(setup, at: 4)
+    XCTAssertNil(recovery.position(at: 5.6))
+  }
+
+  func testDriverRecoveryRequiresContinuousFlightAndWeakOrMissingOriginal() {
+    func fit(_ mph: Double, _ error: Double, time: Double = 1) -> Launch {
+      Launch(mph: mph, elevation: 14, direction: 1, impactSeconds: time, medianPixelError: error)
+    }
+    var points = (1...10).map { i in
+      Detection(pixel: Pixel(420 + Double(i) * 9, 355 - Double(i) * 4), diameter: 12,
+        time: 1 + Double(i) / 240, probability: 1)
+    }
+    func accepts(_ prior: Launch?, _ alternative: Launch, duration: Double = 1.23) -> Bool {
+      ContrastTrack.recoversDriver(
+        primary: prior, alternative: alternative, points: points, duration: duration)
+    }
+    let fast = fit(145, 0.45)
+    XCTAssertTrue(accepts(nil, fast))
+    XCTAssertTrue(accepts(fit(47, 1.7), fast))
+    XCTAssertFalse(accepts(fit(47, 0.6), fast))
+    XCTAssertFalse(accepts(fit(130, 1.7), fast))
+    XCTAssertFalse(accepts(fit(47, 1.7, time: 1.1), fast))
+    XCTAssertFalse(accepts(nil, fast, duration: 1.29))
+    XCTAssertFalse(accepts(nil, fit(145, 1.2)))
+    XCTAssertFalse(accepts(nil, fit(225, 0.3)))
+    XCTAssertFalse(accepts(nil, fit(52, 0.3)))
+    points[9].time += 0.02
+    XCTAssertFalse(accepts(nil, fast))
+    points.removeLast(2)
+    XCTAssertFalse(accepts(nil, fast))
+  }
+}
+
+extension FlightTests {
+  func testWhiteDriverBallTakesPriorityOverColoredTee() async throws {
+    let detector = try Detector()
+    let tee = Pixel(480, 380)
+    let ball = Pixel(480, 360)
+    let frame = try floorFrame(center: tee, radius: 8)
+    CVPixelBufferLockBaseAddress(frame, [])
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(frame)).assumingMemoryBound(to: UInt32.self)
+    let stride = CVPixelBufferGetBytesPerRow(frame) / 4
+    for dy in -8...8 {
+      for dx in -8...8 where dx * dx + dy * dy <= 64 {
+        base[(Int(ball.y) + dy) * stride + Int(ball.x) + dx] = 0xfffa_faf7
+      }
+    }
+    CVPixelBufferUnlockBaseAddress(frame, [])
+    let normal = try detector.teeCandidates(frame)
+    XCTAssertTrue(BallAlignment.verified(normal, at: tee))
+    let driver = try detector.teeCandidates(frame, driver: true)
+    XCTAssertTrue(BallAlignment.verified(driver, at: ball))
+    XCTAssertFalse(BallAlignment.verified(driver, at: tee))
+    XCTAssertEqual(try detector.teeCandidates(frame), normal)
+  }
+}

@@ -164,6 +164,13 @@ final class ClubTests: XCTestCase {
     XCTAssertEqual(input.count, 108)
     XCTAssertTrue(input.prefix(63).allSatisfy { $0 == 0 })
     XCTAssertEqual(input.last, 1)
+    // A frame captured just before impact can still expose the club row too late.
+    let near = [-0.018, -0.014, -0.010, -0.006, -0.0005]
+    var slowSensor = setup
+    slowSensor.readout = 1.0 / 240
+    XCTAssertThrowsError(try ClubLab.features(points, times: near, setup: slowSensor))
+    slowSensor.readout = 0
+    XCTAssertNoThrow(try ClubLab.features(points, times: near, setup: slowSensor))
     setup.foam?.material = .pu
     XCTAssertEqual(try ClubLab.features(points, times: times, setup: setup), input)
     XCTAssertThrowsError(try ClubLab.features(points, times: Array(times.reversed()), setup: setup))

@@ -266,6 +266,14 @@ struct ShotEditor: View {
               if let name = a.detectorName {
                 Text("Analysis · \(name)").font(.footnote)
               }
+              if a.driverRecovery == true, a.launch != nil {
+                if let first = a.originalDriverLaunch {
+                  Text(String(format: "Initial fit · %.1f mph · replaced after tracking the ball streak",
+                    first.mph)).font(.footnote)
+                } else {
+                  Text("Recovered from the ball streak after a missed read.").font(.footnote)
+                }
+              }
               if let count = a.rotationWindows, let strong = a.strongRotationWindows {
                 Text("Rotation · \(strong) of \(count) windows had strong texture matches")
                   .font(.footnote)
