@@ -3,6 +3,11 @@ import fs from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fonts } from "./fonts.js";
 const read = (file) => fs.readFileSync(file, "utf8");
+// The embedded Unity renderer loads its own grove. Share only its anchors,
+// converted from Unity X/Z to the course's east/south metres.
+const layout = JSON.parse(read("layout.json"));
+const { trees } = JSON.parse(read("../Unity/Assets/Resources/Pebble.json"));
+layout.unityTrees = trees.map(({ x, z, h }) => [x, -z, h]);
 const result = await build({
   entryPoints: ["app.js"],
   bundle: true,
@@ -18,7 +23,7 @@ const html = read("shell.html")
   )
   .replace("__HEIGHT__", () => fs.readFileSync("height.gz").toString("base64"))
   .replace("__LAYOUT__", () =>
-    gzipSync(read("layout.json"), { mtime: 0 }).toString("base64"),
+    gzipSync(JSON.stringify(layout), { mtime: 0 }).toString("base64"),
   )
   .replace("__LICENSE__", () => read("node_modules/three/LICENSE"));
 fs.writeFileSync("../examples/pebble/index.html", html);

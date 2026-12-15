@@ -12,7 +12,7 @@ export function rangeCheckpoint(pin, aim, strokes) {
   };
 }
 
-export function rangeStroke(id, pin, aim, preset, capture, strokes) {
+export function rangeStroke(id, pin, aim, preset, capture, strokes, obstacle) {
   const state = rangeCheckpoint(pin, aim, strokes);
   const [, , loft, spin] = bag.find(([name]) => name === preset.club);
   const launch = capture ?? {
@@ -22,7 +22,7 @@ export function rangeStroke(id, pin, aim, preset, capture, strokes) {
   const surface = ([forward, right]) =>
     pin && Math.hypot(pin.x - right / yard, pin.z - forward / yard) <= pin.radius
       ? "green" : "fairway";
-  const flight = simulate({ height: () => 0, surface }, state.pos, state.aim, launch);
+  const flight = simulate({ height: () => 0, surface, obstacle }, state.pos, state.aim, launch);
   const [forward, right] = flight.first.map(v => v / yard);
   const {x, z} = !pin && !capture
     ? rangeLanding(flight.carry / yard, aim)
