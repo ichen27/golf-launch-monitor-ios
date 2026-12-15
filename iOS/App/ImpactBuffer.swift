@@ -86,7 +86,9 @@ struct SwingTrigger {
       }
       return time - departure >= 0.22 && returned == 0 ? .complete : .impact
     }
-    if let last, time <= last || time - last > 0.04 { self = Self() }
+    // A brief frame stall must not erase a verified placement just as the ball leaves.
+    // Still require consecutive observations when first establishing the lock.
+    if let last, time <= last || time - last > (armed ? 0.10 : 0.04) { self = Self() }
     last = time
     if !armed {
       guard verified, level.max() >= 82 else {
@@ -187,7 +189,10 @@ private struct DepartureEvidence {
       let y = Int((point.y + 0.5 + Double(24 - 3 * j)) * Double(h) / 540)
       for i in 0..<columns {
         let x = Int((point.x + 0.5 + Double(3 * i - 120)) * Double(w) / 960)
-        guard x >= 0, x < w, y >= 0, y < h else { grid.append(.zero); continue }
+        guard x >= 0, x < w, y >= 0, y < h else {
+          grid.append(.zero)
+          continue
+        }
         let k = y * row + 4 * x
         grid.append(SIMD3(p[k + 2], p[k + 1], p[k]))
       }
@@ -217,8 +222,11 @@ private struct DepartureEvidence {
       let sat = rgb.max() - rgb.min()
       if distinctive {
         guard sat >= max(40, spread * 0.32),
-          simd_abs((rgb - rgb.min()) / sat - hue).max() < 0.24 else { continue }
-      } else if rgb.min() < max(100, color.min() * 0.65) || sat > 55 { continue }
+          simd_abs((rgb - rgb.min()) / sat - hue).max() < 0.24
+        else { continue }
+      } else if rgb.min() < max(100, color.min() * 0.65) || sat > 55 {
+        continue
+      }
       hits += 1
       xSum += x
       ySum += y
@@ -242,6 +250,14 @@ final class ImpactBuffer {
   private let lock = NSLock()
   private var frames: [CMSampleBuffer] = []
   private var failure = false
+  private var dropped = 0
+  var droppedFrames: Int { lock.withLock { dropped } }
+  private static func keyframe(_ sample: CMSampleBuffer) -> Bool {
+    let attrs =
+      CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
+      as? [[String: Any]]
+    return attrs?.first?[kCMSampleAttachmentKey_NotSync as String] as? Bool != true
+  }
   init(format: CaptureInfo) throws {
     var session: VTCompressionSession?
     fps = format.fps
@@ -281,15 +297,15 @@ final class ImpactBuffer {
         self.failure = true
         return
       }
-      guard let sample, !flags.contains(.frameDropped) else { return }
+      guard let sample, !flags.contains(.frameDropped) else {
+        self.dropped += 1
+        return
+      }
       self.frames.append(sample)
-      if self.frames.count > self.fps * 2 {
-        let cut = self.frames.indices.dropFirst().first { i in
-          let attrs =
-            CMSampleBufferGetSampleAttachmentsArray(self.frames[i], createIfNecessary: false)
-            as? [[String: Any]]
-          return attrs?.first?[kCMSampleAttachmentKey_NotSync as String] as? Bool != true
-        }
+      if self.frames.count > self.fps * 6
+        || time.seconds - self.frames[0].presentationTimeStamp.seconds > 6
+      {
+        let cut = self.frames.indices.dropFirst().first { Self.keyframe(self.frames[$0]) }
         if let cut {
           self.frames.removeFirst(cut)
         } else {
@@ -302,12 +318,23 @@ final class ImpactBuffer {
       throw Issue("Impact recording failed.")
     }
   }
-  func drain() throws -> [CMSampleBuffer] {
+  // A backup signal may arrive late. Trim by presentation time so the
+  // existing end-relative launch analyzer sees the same post-impact tail.
+  func drain(endingAt target: Double? = nil, fullHistory: Bool = false) throws -> [CMSampleBuffer] {
     guard
       VTCompressionSessionCompleteFrames(encoder, untilPresentationTimeStamp: .invalid) == noErr,
       let snapshot = lock.withLock({ failure ? nil : frames }), snapshot.count >= 5
     else { throw Issue("Too few frames to track the ball.") }
-    return snapshot
+    if fullHistory { return snapshot }
+    let end = target ?? snapshot.last!.presentationTimeStamp.seconds
+    guard
+      let stop = snapshot.lastIndex(where: { $0.presentationTimeStamp.seconds <= end + 0.0001 }),
+      let start = snapshot.indices.first(where: {
+        $0 <= stop && stop - $0 < fps * 2 && end - snapshot[$0].presentationTimeStamp.seconds <= 2
+          && Self.keyframe(snapshot[$0])
+      }), stop - start >= 4
+    else { throw Issue("Impact window unavailable.") }
+    return Array(snapshot[start...stop])
   }
   static func write(_ frames: [CMSampleBuffer], to url: URL) async throws {
     guard let first = frames.first, let description = first.formatDescription else {
@@ -345,6 +372,7 @@ struct PlacementTracker {
   private var verifiedAt = -Double.infinity
   private(set) var placement: Calibration?
   private var gate = SwingTrigger()
+  var departure: Double? { gate.departure }
   init(zone: PlacementZone, setup: Calibration) {
     self.zone = zone
     self.setup = setup

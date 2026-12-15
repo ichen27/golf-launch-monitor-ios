@@ -254,9 +254,113 @@ final class Session: ObservableObject {
   @Published var swingStatus = ""
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
+  @Published var diagnostics = false
+  @Published private(set) var soundAssist = false
+  @Published private(set) var savingHistory = false
+  @Published private(set) var captureMessage = "" {
+    didSet {
+      guard !captureMessage.isEmpty else { return }
+      let text = captureMessage
+      DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+        if self?.captureMessage == text { self?.captureMessage = "" }
+      }
+    }
+  }
+  private var captureLog: CaptureLog?
+  private var reviewWrites = 0
   private var watchID = 0
+
+  func setSoundAssist(_ enabled: Bool) {
+    guard enabled else {
+      soundAssist = false
+      return
+    }
+    AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+      DispatchQueue.main.async {
+        guard let self, self.phase == .setup else { return }
+        self.soundAssist = granted
+        if !granted { self.notice = "Microphone access unavailable. Visual capture remains on." }
+      }
+    }
+  }
+
+  func saveLastSwing() {
+    guard automatic, !demo, !savingHistory, let info = format else { return }
+    let token = watchID
+    savingHistory = true
+    captureMessage = "Saving video…"
+    camera.saveHistory { [weak self] result in
+      guard let self, token == self.watchID else { return }
+      do {
+        try self.accept(result.get(), fallback: info)
+      } catch {
+        self.savingHistory = false
+        self.captureMessage = "Video unavailable"
+        self.notice = error.localizedDescription
+      }
+    }
+  }
+
+  private func accept(_ swing: Camera.Swing, fallback: CaptureInfo) throws {
+    let (frames, placement, capture, source) = swing
+    let log = captureLog
+    let token = watchID
+    let review = source.reviewOnly || pendingImpacts >= 3
+    if review && reviewWrites >= 2 {
+      log?.record("write limit")
+      throw Issue("Video writers busy. This clip could not be saved. Wait before swinging.")
+    }
+    var shot = Shot(
+      calibration: placement, capture: capture ?? format ?? fallback, reference: reference)
+    shot.sourceSignal = review && !source.reviewOnly ? .overflow : source
+    try link(&shot)
+    shot.error = "Recording incomplete"
+    try shot.save()
+    reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
+    shot.error = nil
+    log?.record(
+      review ? "review queued" : "queued", value: Double(reservations.count), shot: shot.id)
+    // Start writing before waiting for the previous shot's inference.
+    let item = shot
+    let writer = Task {
+      try await ImpactBuffer.write(frames, to: item.movie)
+      log?.record("video saved", shot: item.id)
+    }
+    if !review {
+      finish(shot, error: nil, writer: writer)
+      return
+    }
+    reviewWrites += 1
+    Task { @MainActor in
+      defer {
+        self.reservations[item.id] = nil
+        self.reviewWrites -= 1
+        if source == .manual && token == self.watchID { self.savingHistory = false }
+      }
+      var record = item
+      do {
+        try await writer.value
+        try record.save()
+        self.replace(record)
+        if token == self.watchID {
+          self.captureMessage =
+            source == .manual ? "Video saved · review only" : "Busy · video saved only"
+        }
+      } catch {
+        log?.record("write failed", shot: item.id)
+        record.error = error.localizedDescription
+        try? record.save()
+        self.replace(record)
+        if token == self.watchID {
+          self.captureMessage = "Video save failed"
+          self.notice = error.localizedDescription
+        }
+      }
+    }
+  }
+
   private var reservations = [UUID: (round: UUID?, sequence: Int)]()
-  private var pendingImpacts: Int { reservations.count }
+  private var pendingImpacts: Int { reservations.count - reviewWrites }
 
   func nextSequence(in id: UUID) -> Int {
     let pending = reservations.values.filter { $0.round == id }.map { $0.sequence }.max() ?? 0
@@ -267,6 +371,10 @@ final class Session: ObservableObject {
   var automatic: Bool { automaticResult != nil }
   func disarm() {
     if automatic && phase == .processing { phase = .setup }
+    captureLog?.record("disarm")
+    captureLog = nil
+    savingHistory = false
+    captureMessage = ""
     watchID += 1
     automaticResult = nil
     camera.pauseMonitoring()
@@ -290,8 +398,14 @@ final class Session: ObservableObject {
     #if targetEnvironment(simulator)
       if CommandLine.arguments.contains("-testEmptyZone") { return }
     #endif
+    captureLog = diagnostics ? CaptureLog() : nil
     camera.monitor(
-      calibration, zone: zone,
+      calibration, zone: zone, sound: soundAssist, log: captureLog,
+      soundFailed: { [weak self] in
+        guard let self, self.watchID == token else { return }
+        self.soundAssist = false
+        self.captureMessage = "Microphone unavailable · visual capture on"
+      },
       status: { [weak self] event in
         guard let self, self.watchID == token else { return }
         self.updateTrigger(event)
@@ -299,19 +413,9 @@ final class Session: ObservableObject {
       done: { [weak self] outcome in
         guard let self, self.watchID == token else { return }
         do {
-          let (frames, placement, capture) = try outcome.get()
-          var shot = Shot(
-            calibration: placement, capture: capture ?? self.format ?? info, reference: self.reference)
-          guard self.pendingImpacts < 3 else {
-            throw Issue("Shot queue full. Capture paused. Wait for saved shots and realign.")
-          }
-          try self.link(&shot)
-          shot.error = "Recording incomplete"
-          try shot.save()
-          self.reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
-          shot.error = nil
-          self.finish(shot, error: nil, frames: frames)
+          try self.accept(outcome.get(), fallback: info)
         } catch {
+          self.captureLog?.record("capture rejected")
           self.disarm()
           self.alignmentLost = true
           self.notice = error.localizedDescription
@@ -416,10 +520,13 @@ final class Session: ObservableObject {
             if show, let marks {
               self.updateBall(marks)
               if self.phase == .setup, info.width == 1920, info.height == 1080,
-                self.ballConfirmed, self.calibration.foam == nil {
+                self.ballConfirmed, self.calibration.foam == nil
+              {
                 self.restingViews.append((self.calibration.ball, frame))
                 if self.restingViews.count > 3 { self.restingViews.removeFirst() }
-              } else { self.restingViews.removeAll() }
+              } else {
+                self.restingViews.removeAll()
+              }
               if let samples {
                 self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
               }
@@ -516,12 +623,13 @@ final class Session: ObservableObject {
     phase = .processing
     camera.end()
   }
-  private func finish(_ item: Shot, error: String?, frames: [CMSampleBuffer]? = nil) {
+  private func finish(_ item: Shot, error: String?, writer: Task<Void, Error>? = nil) {
     timer?.invalidate()
     phase = .processing
     let moved = movement
     let token = watchID
     let auto = automatic
+    let log = captureLog
     let prior = analysisTail
     analysisTail = Task { @MainActor in
       // Serial analysis bounds inference load. The capture queue continues independently.
@@ -533,9 +641,21 @@ final class Session: ObservableObject {
       var shot = item
       do {
         if let error { throw Issue(error) }
-        if let frames { try await ImpactBuffer.write(frames, to: item.movie) }
+        try await writer?.value
+        log?.record("analysis started", shot: item.id)
         var analysis = try await Analyzer.analyze(
-          item.movie, calibration: item.calibration, impactWindow: frames != nil)
+          item.movie, calibration: item.calibration, impactWindow: writer != nil)
+        // Backup windows can include another motion. Only play a fit at the
+        // proposed event, never a stray trajectory from the surrounding history.
+        if item.sourceSignal == .motion || item.sourceSignal == .assisted,
+          let launch = analysis.launch, let end = analysis.times.last,
+          abs(end - launch.impactSeconds - 0.23) > 0.055
+        {
+          analysis.launch = nil
+          analysis.contrastCheck = nil
+          analysis.spin = .none("Impact timing uncertain.")
+          analysis.status = "Uncertain impact · review only"
+        }
         if moved {
           analysis.launch = nil
           analysis.contrastCheck = nil
@@ -558,11 +678,15 @@ final class Session: ObservableObject {
       do {
         try shot.save()
         replace(shot)
+        log?.record(
+          shot.error != nil
+            ? "analysis error" : (shot.launchForPlay?.valid == true ? "playable" : "no read"),
+          shot: shot.id)
         if auto {
           // A late clip stays in history but cannot advance a second lie or a new round.
           guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
-          if frames == nil || shot.launchForPlay?.valid == true {
+          if writer == nil || shot.launchForPlay?.valid == true {
             disarm()
             phase = .ready
           } else if pendingImpacts == 1 {

@@ -196,6 +196,7 @@ extension Shot {
   var hasMovie: Bool { FileManager.default.fileExists(atPath: movie.path) }
   var virtual: Bool { game.map { $0.source != .capture } ?? false }
   var launchForPlay: GameLaunch? {
+    guard sourceSignal?.reviewOnly != true else { return nil }
     if calibration.foam != nil {
       // Saved legacy projections remain viewable, never playable.
       guard let projection = analysis?.regulationProjection,

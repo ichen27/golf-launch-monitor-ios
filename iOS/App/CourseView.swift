@@ -303,6 +303,15 @@ struct CourseView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 66)
         }
+        if state.automatic {
+          Button { state.saveLastSwing() } label: {
+            Label("Save last swing", systemImage: "gobackward")
+              .font(.caption.bold()).padding(.horizontal, 12).frame(height: 44).frost()
+          }.disabled(state.savingHistory).foregroundStyle(linen)
+            .accessibilityIdentifier("saveLastSwing")
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.leading, 12).padding(.top, 65)
+        }
         if !state.busy, state.readyToSwing {
           Button {
             state.inspectCamera.toggle()
@@ -321,14 +330,19 @@ struct CourseView: View {
           Image(systemName: ready ? "checkmark.circle.fill" : "scope")
             .font(.headline).foregroundStyle(ready ? accent : caution)
           if state.busy {
-            Text("Reading flight")
+            Text(state.captureMessage.isEmpty ? "Reading flight" : state.captureMessage)
           } else if state.demo && samplePlayed {
             Button(hint.isEmpty ? "Next example" : hint + " · retry") { listen() }
               .accessibilityIdentifier("nextExample")
           } else {
-            Text(
-              state.locatingBall && !hint.isEmpty && state.candidate == nil
-                ? hint + " · Place ball" : (state.locatingBall ? state.placementHint : state.swingStatus))
+            VStack(spacing: 1) {
+              Text(
+                state.locatingBall && !hint.isEmpty && state.candidate == nil
+                  ? hint + " · Place ball" : (state.locatingBall ? state.placementHint : state.swingStatus))
+              if !state.captureMessage.isEmpty {
+                Text(state.captureMessage).font(.caption)
+              }
+            }
           }
         }.font(.subheadline.bold()).foregroundStyle(linen)
           .lineLimit(2).minimumScaleFactor(0.8)
@@ -502,7 +516,7 @@ struct CourseView: View {
       guard let launch = shot.launchForPlay, launch.valid else {
         let unscored = (shot.calibration.foam != nil || shot.calibration.opticalOnly == true)
           && shot.analysis?.launch != nil
-        let message = unscored ? shot.status : "No read · shot saved"
+        let message = shot.error != nil ? "Check recording" : (unscored ? shot.status : "No read · shot saved")
         // The live watch remains armed across no-reads.
         hint = message
         return

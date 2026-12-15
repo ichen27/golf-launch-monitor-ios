@@ -69,6 +69,7 @@ struct Shot: Identifiable, Codable {
   let calibration: Calibration
   let capture: CaptureInfo
   var reference: Reference
+  var sourceSignal: CaptureSource?
   var analysis: Analysis?
   var error: String?
   var roundID: UUID?
@@ -77,7 +78,7 @@ struct Shot: Identifiable, Codable {
   var hole: Int?
   var game: GameStroke?
   var rangeFlight: RegulationProjection?
-  var status: String { error ?? analysis?.status ?? "Unprocessed" }
+  var status: String { error ?? analysis?.status ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed") }
   var folder: URL { Store.root.appendingPathComponent(id.uuidString, isDirectory: true) }
   var movie: URL { folder.appendingPathComponent("swing.mov") }
   var metadata: URL { folder.appendingPathComponent("shot.json") }
