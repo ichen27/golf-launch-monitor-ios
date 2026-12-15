@@ -368,6 +368,23 @@
         "Editor/CoveBuild.cs",
         "GolfFlight.cs"
       ]
+    },
+    {
+      "name": "2019 held finish",
+      "category": "Rendering",
+      "source": "Editor/FinishBuild.cs",
+      "description": "Static Tiger Woods portrait for the Arc Lab Web range. The camera can orbit the fixed figure.",
+      "use": "Build the Web range and select Woods ’19 in Arc Lab. The scene processor reads the unrigged mesh in tenths of a millimetre and converts once from metres to yards. This component is specific to the Web build.",
+      "views": [
+        "range/unity/finish.png",
+        "range/unity/finish-rear.png"
+      ],
+      "related": [
+        "Editor/Finish.bytes",
+        "ArcReplay.cs",
+        "Editor/CoveBuild.cs",
+        "Resources/CoveLit.mat"
+      ]
     }
   ]
 }

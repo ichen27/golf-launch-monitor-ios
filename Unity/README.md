@@ -8,7 +8,7 @@ For the camera, saved sessions and Shot Lab, [build the SwingScope iPhone app](.
 
 ## Arc Lab web replay
 
-[View the setup and flight](../docs/ARC-LAB.md#unity-replay) or [download the web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v1). The Web build draws two supplied trajectories on a level version of the practice range. It has no standalone game controls. Use the separate [Arc Lab](https://github.com/ichen27/arc-lab) interface to load the player, play the swing or move the camera.
+[View the setup and flight](../docs/ARC-LAB.md#unity-replay) or [download the web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v2). The Web build draws two supplied trajectories on a level version of the practice range. It has no standalone game controls. Use the separate [Arc Lab](https://github.com/ichen27/arc-lab) interface to load the player, play the swing or move the camera.
 
 ## Downloads
 

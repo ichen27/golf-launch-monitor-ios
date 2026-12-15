@@ -118,6 +118,7 @@ namespace SwingScope
                 PlayerSettings.WebGL.dataCaching = false;
                 PlayerSettings.WebGL.nameFilesAsHashes = false;
                 Build(BuildTarget.WebGL, "Builds/range");
+                File.WriteAllText("Builds/range/Build/portrait-v1", "Static finish\n");
             }
             finally
             {

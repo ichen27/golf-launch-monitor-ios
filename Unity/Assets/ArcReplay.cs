@@ -15,11 +15,12 @@ namespace SwingScope
         {
             public float[] current, pinned, eye, aim, target, pose;
             public float fov;
-            public bool trail;
+            public bool trail, portrait;
         }
 
         LineRenderer pinnedTrace, pinnedRing, landingDiamond;
         Transform pinnedBall;
+        GameObject portrait;
 
         void PrepareArcReplay()
         {
@@ -31,6 +32,7 @@ namespace SwingScope
             eye.farClipPlane = 2100;
             eye.nearClipPlane = .025f;
             Tee();
+            portrait = transform.Find("Held finish").gameObject;
 
             Material Marker(string hex)
             {
@@ -136,8 +138,9 @@ namespace SwingScope
                 return;
             frame.pinned ??= Array.Empty<float>();
             frame.target ??= Array.Empty<float>();
+            if (frame.portrait) frame.current = Array.Empty<float>();
             if (!(frame.fov > 0 && frame.fov < 179) ||
-                !ValidPoints(frame.current, 3, 603) || !ValidPoints(frame.pinned, 0, 603) ||
+                !ValidPoints(frame.current, frame.portrait ? 0 : 3, 603) || !ValidPoints(frame.pinned, 0, 603) ||
                 !ValidPoints(frame.eye, 3, 3) || !ValidPoints(frame.aim, 3, 3) ||
                 !ValidPoints(frame.target, 0, 3) ||
                 (frame.pose != null && frame.pose.Length != 0 && !ValidPoints(frame.pose, 24, 24)))
@@ -150,6 +153,19 @@ namespace SwingScope
             eye.fieldOfView = frame.fov;
             eye.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
 
+            // The inspection view receives only a camera. It has no bones, clock or club pose.
+            if (portrait.activeSelf != frame.portrait)
+            {
+                portrait.SetActive(frame.portrait);
+                ball.gameObject.SetActive(!frame.portrait);
+            }
+            if (frame.portrait)
+            {
+                ArcGolfer.Apply(null);
+                pinnedBall.gameObject.SetActive(false);
+                trace.enabled = pinnedTrace.enabled = pinnedRing.enabled = landingDiamond.enabled = false;
+                return;
+            }
             ShowPath(frame.current, ball, trace, frame.trail);
             if (frame.pinned.Length > 0)
                 ShowPath(frame.pinned, pinnedBall, pinnedTrace, frame.trail);
