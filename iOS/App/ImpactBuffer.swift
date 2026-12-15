@@ -326,7 +326,20 @@ final class ImpactBuffer {
       let snapshot = lock.withLock({ failure ? nil : frames }), snapshot.count >= 5
     else { throw Issue("Too few frames to track the ball.") }
     if fullHistory { return snapshot }
-    let end = target ?? snapshot.last!.presentationTimeStamp.seconds
+    return try window(snapshot, endingAt: target ?? snapshot.last!.presentationTimeStamp.seconds)
+  }
+
+  // Diagnostics can only copy packets the encoder has already finished.
+  func evidence(around time: Double) -> [CMSampleBuffer]? {
+    let snapshot = lock.withLock { frames }
+    guard let last = snapshot.last, last.presentationTimeStamp.seconds >= time else { return nil }
+    let end = min(time + 0.45, last.presentationTimeStamp.seconds)
+    guard let clip = try? window(snapshot, endingAt: end),
+      let first = clip.first, first.presentationTimeStamp.seconds <= time else { return nil }
+    return clip
+  }
+
+  private func window(_ snapshot: [CMSampleBuffer], endingAt end: Double) throws -> [CMSampleBuffer] {
     guard
       let stop = snapshot.lastIndex(where: { $0.presentationTimeStamp.seconds <= end + 0.0001 }),
       let start = snapshot.indices.first(where: {

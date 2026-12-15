@@ -305,7 +305,7 @@ struct CourseView: View {
         }
         if state.automatic {
           Button { state.saveLastSwing() } label: {
-            Label("Save last swing", systemImage: "gobackward")
+            Label("Keep last 6s", systemImage: "gobackward")
               .font(.caption.bold()).padding(.horizontal, 12).frame(height: 44).frost()
           }.disabled(state.savingHistory).foregroundStyle(linen)
             .accessibilityIdentifier("saveLastSwing")
@@ -404,7 +404,7 @@ struct CourseView: View {
     .statusBarHidden().persistentSystemOverlays(.hidden)
     .onChange(of: menu || editingDelay || library || replay != nil) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }
-      if paused { state.disarm() } else if !state.demo { listen() }
+      if paused { state.disarm("play paused") } else if !state.demo { listen() }
     }
     .onChange(of: playerFailed) { _, lost in
       if lost {
@@ -493,7 +493,7 @@ struct CourseView: View {
   }
   private func cancelWatch() {
     countdown.finish(play: false)
-    state.disarm()
+    state.disarm("watch cancelled")
     pendingWatch?(NSNull(), nil)
     pendingWatch = nil
   }
