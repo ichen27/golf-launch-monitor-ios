@@ -51,3 +51,7 @@ The five contiguous folds can train on later swings. The second comparison train
 ```sh
 python -m unittest tests.test_club_rotation tests.test_rotation_limit
 ```
+
+## Follow-up
+
+The [whole-head pose study](CLUB-POSE.md) compares a rigid 3D fit, a 2D template and short-flight motion cues on the same kind of recording.
