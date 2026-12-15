@@ -644,21 +644,23 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "da4e0f6fc304",
+    "revision": "4a82f92cc925",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
     "name": "Arc Lab range replay",
     "category": "Rendering",
     "source": "ArcReplay.cs",
-    "description": "Synchronized shot comparisons and an illustrative golfer in the Web build of the Dimple practice range.",
-    "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock.",
+    "description": "Synchronized shot comparisons and a stylized 2019 Tiger Woods player in the Web build of the Dimple practice range.",
+    "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock. Use the v3 player for wood, iron and chip poses. Full wedges use the iron motion. These poses are approximations.",
     "views": [
       "range/unity/arc-address.png",
       "range/unity/arc-flight.png"
     ],
     "related": [
       "ArcGolfer.cs",
+      "Editor/Player.bytes",
+      "Editor/FinishBuild.cs",
       "CoveRange.cs",
       "CoveControls.cs",
       "GolfTurf.cs",
@@ -668,7 +670,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "19f5ac21ef12",
+    "revision": "d862a7a97d7f",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -688,7 +690,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "5a4d4fa10fc8",
+    "revision": "aab7da24da94",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];

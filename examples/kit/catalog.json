@@ -352,14 +352,16 @@
       "name": "Arc Lab range replay",
       "category": "Rendering",
       "source": "ArcReplay.cs",
-      "description": "Synchronized shot comparisons and an illustrative golfer in the Web build of the Dimple practice range.",
-      "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock.",
+      "description": "Synchronized shot comparisons and a stylized 2019 Tiger Woods player in the Web build of the Dimple practice range.",
+      "use": "Run bash Unity/build.sh web with the matching Web module. Open the player through Arc Lab and send ShowFrame messages from its 3D replay. The level playing surface preserves the supplied trajectories. The host controls both the camera and the shot clock. Use the v3 player for wood, iron and chip poses. Full wedges use the iron motion. These poses are approximations.",
       "views": [
         "range/unity/arc-address.png",
         "range/unity/arc-flight.png"
       ],
       "related": [
         "ArcGolfer.cs",
+        "Editor/Player.bytes",
+        "Editor/FinishBuild.cs",
         "CoveRange.cs",
         "CoveControls.cs",
         "GolfTurf.cs",

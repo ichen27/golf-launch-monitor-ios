@@ -15,7 +15,7 @@ namespace SwingScope
         {
             public float[] current, pinned, eye, aim, target, pose;
             public float fov;
-            public bool trail, portrait;
+            public bool trail, portrait, chip;
         }
 
         LineRenderer pinnedTrace, pinnedRing, landingDiamond;
@@ -33,6 +33,7 @@ namespace SwingScope
             eye.nearClipPlane = .025f;
             Tee();
             portrait = transform.Find("Held finish").gameObject;
+            ArcGolfer.Bind(transform.Find("Woods 2019"));
 
             Material Marker(string hex)
             {
@@ -181,7 +182,7 @@ namespace SwingScope
             landingDiamond.enabled = frame.target.Length > 0;
             if (landingDiamond.enabled)
                 ShowMarker(landingDiamond, ReplayPoint(frame.target), true);
-            ArcGolfer.Apply(frame.pose);
+            ArcGolfer.Apply(frame.pose, frame.chip);
         }
     }
 }
