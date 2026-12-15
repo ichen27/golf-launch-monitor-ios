@@ -34,6 +34,10 @@ import SwiftUI
   }
 #endif
 
+enum AimStage {
+  case first, second, aligned, example
+}
+
 enum SetupStep: String, CaseIterable {
   case camera = "Camera"
   case ball = "Ball"
@@ -45,7 +49,7 @@ struct RecorderView: View {
   var courseReturn: ((Shot?) -> Void)? = nil
   var startGame: ((Bool) -> Void)? = nil
   @State private var step: SetupStep = .camera
-  @State private var aimed = false
+  @State private var aimStage: AimStage = .first
   @State private var captured: Shot?
   @State private var leaveMenu = false
   @State var library = false
@@ -88,9 +92,13 @@ struct RecorderView: View {
                 Button(item.rawValue) {
                   state.example = item
                   state.loadReplay()
+                  resetGuide()
                 }
               }
-              Button("Reset alignment") { state.loadReplay() }
+              Button("Reset alignment") {
+                state.loadReplay()
+                resetGuide()
+              }
             } label: {
               Label(state.example.rawValue, systemImage: "chevron.down.circle")
             }
@@ -132,7 +140,7 @@ struct RecorderView: View {
           }.disabled(state.busy).accessibilityLabel("Setup help")
         }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.72)
         HStack(alignment: .center, spacing: 12) {
-          AlignmentView(step: startGame == nil ? nil : step, aimed: $aimed, state: state)
+          AlignmentView(step: startGame == nil ? nil : step, aimStage: $aimStage, state: state)
           Group {
             if let startGame { setup(startGame) } else { controls }
           }.padding(16).frame(width: min(330, max(246, geo.size.width * 0.36)))
@@ -152,7 +160,7 @@ struct RecorderView: View {
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
     .onChange(of: state.zone) { _, _ in
-      if !state.demo { aimed = false }
+      if !state.demo { clearAim() }
     }
     .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
@@ -199,7 +207,6 @@ struct RecorderView: View {
     Button {
       let t = state.calibration.target
       state.calibration.target = Pixel(max(0, min(959, t.x + x)), max(0, min(539, t.y + y)))
-      aimed = true
     } label: {
       Image(systemName: "arrow." + label).font(.footnote.bold()).frame(width: 34, height: 34)
         .background(linen.opacity(0.1), in: Circle())
@@ -208,15 +215,28 @@ struct RecorderView: View {
   }
   private func resetGuide() {
     step = state.demo ? .aim : .camera
-    aimed = state.demo
+    if state.demo {
+      aimStage = state.calibration.matStart == nil ? .example : .aligned
+    } else {
+      clearAim()
+    }
+  }
+
+  private func clearAim() {
+    aimStage = .first
+    state.calibration.matStart = nil
   }
 
   private var aimIssue: String? {
     guard state.canStartTracking else { return "Return to Ball and check the orange ring." }
-    guard aimed else { return "Tap the ground beyond the ball on your target line." }
+    if aimStage == .first || (aimStage != .example && state.calibration.matStart == nil) {
+      return "Tap point 1 on a mat edge parallel to your target line."
+    }
+    if aimStage == .second { return "Tap point 2 farther along that edge toward your target." }
     do {
       let pose = try state.calibration.solve()
-      return pose.sensitivity <= 2 ? nil : "Move the arrow farther along the target line."
+      return pose.sensitivity <= 2
+        ? nil : "Spread the points farther apart for a more precise line."
     } catch { return error.localizedDescription }
   }
 
@@ -289,17 +309,27 @@ struct RecorderView: View {
                 .foregroundStyle(quiet).frame(minHeight: 30)
             }
           case .aim:
-            Text("Set your line").font(.serif(27))
+            HStack {
+              Text("Aim line").font(.serif(25))
+              Spacer()
+              if aimStage != .first {
+                Button(aimStage == .example ? "Two points" : "Reset", action: clearAim)
+                  .font(.subheadline.bold()).foregroundStyle(accent)
+                  .accessibilityIdentifier("resetMatAim")
+              }
+            }
             Text(
               issue
-                ?? (state.demo
-                  ? "Example aligned. Tap the ground to adjust the arrow."
-                  : "Keep the phone still. Swing when you see Ready.")
+                ?? (aimStage == .example
+                  ? "Example aligned. Try marking a mat edge."
+                  : "Drag either point. The dashed line shows your aim.")
             )
-            .font(.subheadline).foregroundStyle(issue != nil && aimed ? caution : quiet)
-            if aimed && found {
+            .font(.subheadline).foregroundStyle(
+              issue != nil && aimStage == .aligned ? caution : quiet)
+            if (aimStage == .aligned || aimStage == .example) && found {
               HStack {
-                Text("Adjust").font(.caption).foregroundStyle(quiet)
+                Text(aimStage == .aligned ? "Point 2" : "Adjust").font(.caption).foregroundStyle(
+                  quiet)
                 Spacer(minLength: 0)
                 nudge("left", -1, 0)
                 nudge("right", 1, 0)
@@ -471,7 +501,7 @@ struct RecorderView: View {
 
 struct AlignmentView: View {
   let step: SetupStep?
-  @Binding var aimed: Bool
+  @Binding var aimStage: AimStage
   @ObservedObject var state: Session
   var body: some View {
     GeometryReader { geo in
@@ -491,16 +521,24 @@ struct AlignmentView: View {
         }
         if !state.busy && step != .camera {
           if let step {
-            Color.clear.contentShape(Rectangle()).onTapGesture { location in
-              let point = Pixel(
-                max(0, min(959, location.x / scale - 0.5)),
-                max(0, min(539, location.y / scale - 0.5)))
-              if step == .ball { state.markBall(point) }
-              if step == .aim && state.canStartTracking {
-                state.calibration.target = point
-                aimed = true
+            Color.clear.contentShape(Rectangle())
+              .accessibilityElement().accessibilityIdentifier("setupFrame")
+              .accessibilityLabel(step == .aim ? "Mark aim on the mat" : "Locate the ball")
+              .onTapGesture { location in
+                let point = Pixel(
+                  max(0, min(959, location.x / scale - 0.5)),
+                  max(0, min(539, location.y / scale - 0.5)))
+                if step == .ball { state.markBall(point) }
+                if step == .aim && state.canStartTracking {
+                  if aimStage == .first {
+                    state.calibration.matStart = point
+                    aimStage = .second
+                  } else {
+                    state.calibration.target = point
+                    if aimStage == .second { aimStage = .aligned }
+                  }
+                }
               }
-            }
           }
           if state.demo {
             marker(a, ball: true, scale: scale)
@@ -511,7 +549,28 @@ struct AlignmentView: View {
             )
             .allowsHitTesting(step != .aim)
           }
-          if step == nil || (step == .aim && aimed && state.canStartTracking) {
+          if step == .aim, let start = state.calibration.matStart, aimStage != .first {
+            let near = CGPoint(x: (start.x + 0.5) * scale, y: (start.y + 0.5) * scale)
+            if aimStage == .aligned {
+              Path { path in
+                path.move(to: near)
+                path.addLine(to: b)
+              }.stroke(accent, lineWidth: 2).allowsHitTesting(false)
+              if let pose = try? state.calibration.solve() {
+                let ground =
+                  pose.center - pose.up * (state.calibration.tee + state.calibration.ballRadius)
+                let end = state.calibration.project(ground + pose.forward * 2)
+                let foot = state.calibration.project(ground)
+                Path { path in
+                  path.move(to: CGPoint(x: (foot.x + 0.5) * scale, y: (foot.y + 0.5) * scale))
+                  path.addLine(to: CGPoint(x: (end.x + 0.5) * scale, y: (end.y + 0.5) * scale))
+                }.stroke(linen, style: StrokeStyle(lineWidth: 2, dash: [7, 4]))
+                  .allowsHitTesting(false)
+              }
+              matMarker(b, first: false, scale: scale)
+            }
+            matMarker(near, first: true, scale: scale)
+          } else if step == nil || (step == .aim && aimStage == .example) {
             let line = Path { p in
               p.move(to: a)
               p.addLine(to: b)
@@ -550,6 +609,22 @@ struct AlignmentView: View {
         .position(x: geo.size.width / 2, y: geo.size.height / 2)
     }
   }
+  private func matMarker(_ point: CGPoint, first: Bool, scale: CGFloat) -> some View {
+    Text(first ? "1" : "2").font(.callout.bold()).foregroundStyle(.black)
+      .frame(width: 24, height: 24).background(accent, in: Circle())
+      .overlay(Circle().stroke(.black, lineWidth: 1.5))
+      .frame(width: 44, height: 44).contentShape(Circle())
+      .gesture(
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("viewfinder")).onChanged { value in
+          let p = Pixel(
+            max(0, min(959, value.location.x / scale - 0.5)),
+            max(0, min(539, value.location.y / scale - 0.5)))
+          if first { state.calibration.matStart = p } else { state.calibration.target = p }
+        }
+      )
+      .accessibilityLabel(first ? "Mat point 1" : "Mat point 2").position(point)
+  }
+
   func marker(_ point: CGPoint, ball: Bool, scale: CGFloat) -> some View {
     ZStack {
       Circle().stroke(.black.opacity(0.6), lineWidth: 5).frame(width: 28, height: 28)

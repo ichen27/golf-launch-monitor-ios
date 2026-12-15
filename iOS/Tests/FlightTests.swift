@@ -249,6 +249,37 @@ final class FlightTests: XCTestCase {
     XCTAssertFalse(SurfaceMap(samples, zone: zone, calibration: .initial).visible)
   }
 
+  func testTwoMatPointsKeepHeadingAcrossBallPositionsAndReplay() throws {
+    var setup = try Assets.replay("Drive/")
+    XCTAssertNil(setup.matStart)
+    let original = try setup.solve()
+    let edge = original.center - original.up * (setup.tee + setup.ballRadius) + 0.32 * original.right
+    setup.matStart = setup.project(edge - 0.3 * original.forward)
+    setup.target = setup.project(edge + 1.3 * original.forward)
+    let saved = try JSONDecoder().decode(Calibration.self, from: JSONEncoder().encode(setup))
+    let pose = try saved.solve()
+    XCTAssertLessThan(simd_distance(pose.forward, original.forward), 1e-6)
+    XCTAssertLessThan(pose.sensitivity, 2)
+    let moved = try XCTUnwrap(saved.placed(at: setup.project(original.center - 0.15 * original.right)))
+    XCTAssertEqual(moved.matStart, setup.matStart)
+    XCTAssertEqual(moved.target, setup.target)
+    XCTAssertLessThan(simd_distance(try moved.solve().forward, original.forward), 1e-6)
+  }
+
+  func testMatLineRejectsShortReversedAndSkyMarkers() throws {
+    var setup = try Assets.replay("Drive/")
+    let pose = try setup.solve()
+    let ground = pose.center - pose.up * (setup.tee + setup.ballRadius)
+    setup.matStart = setup.project(ground)
+    for distance in [0.0, 0.2, -0.7] {
+      setup.target = setup.project(ground + distance * pose.forward)
+      XCTAssertThrowsError(try setup.solve())
+    }
+    setup.target = setup.project(ground + pose.forward)
+    setup.matStart = Pixel(400, 20)
+    XCTAssertThrowsError(try setup.solve())
+  }
+
   func testRecoverPose() throws {
     var setup = try Assets.replay()
     let p = try setup.solve()

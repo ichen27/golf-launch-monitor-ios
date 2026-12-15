@@ -45,20 +45,21 @@ extension Calibration {
     return (0.8...5).contains(distance)
   }
 
-  /// Move the origin to this ball and translate the target by the same distance
-  /// in world space, so replacing a ball doesn't rotate the intended shot line.
+  /// Keep both mat markers fixed. Only legacy aim uses a target relative to the ball.
   func placed(at point: Pixel) -> Calibration? {
     guard let pose = try? solve(), pose.sensitivity <= 2 else { return nil }
     let line = ray(point)
     let slope = simd_dot(line, pose.up)
     guard slope < -0.005 else { return nil }
     let newCenter = line * (-(height - tee - ballRadius) / slope)
-    let aim = ray(target)
-    let aimed = aim * (-height / simd_dot(aim, pose.up)) + (newCenter - pose.center)
-    guard aimed.z > 0 else { return nil }
     var adjusted = self
     adjusted.ball = point
-    adjusted.target = project(aimed)
+    if matStart == nil {
+      let aim = ray(target)
+      let aimed = aim * (-height / simd_dot(aim, pose.up)) + (newCenter - pose.center)
+      guard aimed.z > 0 else { return nil }
+      adjusted.target = project(aimed)
+    }
     guard let checked = try? adjusted.solve(), checked.sensitivity <= 2 else { return nil }
     return adjusted
   }

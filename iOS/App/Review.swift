@@ -116,10 +116,10 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid yellow stripes. Check the orange ring. In Aim, tap the ground beyond the ball along the target line. Drag the arrow to adjust."
+            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid yellow stripes. Check the orange ring. In Aim, tap two points on one straight mat edge parallel to your target line. Start near you, then tap toward the target. Drag either point to adjust."
           )
           Text(
-            "If the aim is too sensitive, move the arrow farther along the target line. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
+            "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
           )
         }.listRowBackground(panel)
         Section("3   Capture") {

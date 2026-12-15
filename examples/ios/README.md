@@ -14,9 +14,9 @@ The three setup screens below use a fixed synthetic camera frame with a simulate
 
 ![Ball placement with a confirmed ball in a test frame](ball-step.jpg)
 
-In **Aim**, tap the ground beyond the ball along the target line. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
+In **Aim**, tap a near point and a far point along the same mat edge. Choose an edge parallel to the target line. Drag either marker to adjust. The dashed line shows the resulting aim through the ball. **Shot delay** gives you time to walk back to the phone. You can change it in the [round menu](unity/shot-delay.jpg), too.
 
-![Target direction and shot delay on a test frame](aim-and-delay.jpg)
+![Two numbered points aligned with the simulated mat and the shot delay control](aim-and-delay.jpg)
 
 With an [example swing](setup.png), setup starts with the example already aligned. A saved shot waits for the chosen delay. **Play now** skips the remaining time for that shot. [See the ball in flight](unity/automatic-flight.jpg).
 
