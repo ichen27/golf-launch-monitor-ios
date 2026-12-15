@@ -1,0 +1,92 @@
+{
+  "model": "Synthetic free driver, instantaneous projected rates, known face, inertia and launch",
+  "attempts_per_setting": 3000,
+  "seed": 8204,
+  "fps": 240,
+  "view_azimuth_elevation_deg": [
+    40,
+    -20
+  ],
+  "uniform_offset_height_half_range_mm": [
+    18.0,
+    12.0
+  ],
+  "center_guess": {
+    "mae_mm": [
+      8.934,
+      5.965
+    ],
+    "within_5mm_both": 360
+  },
+  "by_frame_angle_sd_deg": {
+    "face_width_edge": {
+      "0": {
+        "mae_mm": [
+          0.127,
+          5.969
+        ],
+        "within_5mm_both": 1263
+      },
+      "0.5": {
+        "mae_mm": [
+          0.663,
+          5.969
+        ],
+        "within_5mm_both": 1267
+      },
+      "2": {
+        "mae_mm": [
+          2.473,
+          5.968
+        ],
+        "within_5mm_both": 1121
+      }
+    },
+    "face_width_and_height_edges": {
+      "0": {
+        "mae_mm": [
+          0.0,
+          0.0
+        ],
+        "within_5mm_both": 3000
+      },
+      "0.5": {
+        "mae_mm": [
+          0.635,
+          0.456
+        ],
+        "within_5mm_both": 3000
+      },
+      "2": {
+        "mae_mm": [
+          2.444,
+          1.733
+        ],
+        "within_5mm_both": 2590
+      }
+    },
+    "full_3d": {
+      "0": {
+        "mae_mm": [
+          0.0,
+          0.0
+        ],
+        "within_5mm_both": 3000
+      },
+      "0.5": {
+        "mae_mm": [
+          0.529,
+          0.367
+        ],
+        "within_5mm_both": 3000
+      },
+      "2": {
+        "mae_mm": [
+          2.054,
+          1.422
+        ],
+        "within_5mm_both": 2822
+      }
+    }
+  }
+}
