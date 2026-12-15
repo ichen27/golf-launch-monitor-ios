@@ -38,3 +38,13 @@ Load camera-7.npz or camera-18.npz with numpy.load using allow_pickle=False. Cal
 ## Next test with video
 
 The original camera experiment uses numerical tracks. The separate [3D vision experiment](VISION.md) now trains on rendered RGB images. For pixel-level detection, use the exported flight paths to position a sphere at exposure times in a renderer such as [Omniverse Replicator](https://docs.omniverse.nvidia.com/extensions/latest/ext_replicator.html). Vary measured lens intrinsics, exposure, readout timing, compression, lighting, nets, sky, clutter, occlusion and negative clips. Generate center, mask, visibility and motion labels. Calibrate blur with sub-frame samples. Verify first that a real detector can recover center and size on manually labeled iPhone clips. Compare real-only and synthetic-pretrained detectors on the same unseen golfers and locations. Report misses and errors separately indoors and outdoors.
+
+## Club delivery and spin
+
+Run `python spin_study.py private/primary.csv 2026-12-14` with a local primary-measurement export spanning multiple dates. Supply `--exclude YYYY-MM-DD` once per date to omit from the study. The date argument holds out one session day. Later dates are ignored. The command prints aggregate errors and row counts. It does not export weights or change scoring.
+
+Use the data selection columns above and the **unprefixed** five launch and spin fields, plus `club_speed_mph`, `attack_angle_deg`, `club_path_deg`, `dynamic_loft_deg` and `face_to_path_deg`. Keep missing measurements blank. The same complete, unflagged records feed each comparison. The available counts include incomplete and flagged virtual range records.
+
+The tree ensemble and standardized ridge regression both predict backspin and sidespin. Compare each with launch alone, launch plus club motion, and the full set with face orientation. The last set includes speed multiplied by the sine of each of two angles, dynamic loft minus attack angle and face relative to path. These features approximate glancing impact in two planes. They do not recover the exact 3D impact or the strike location.
+
+Each error pair reports spin magnitude in rpm and shortest angular distance in degrees. This study uses reference measurements for inputs and labels, which can share estimation errors. It tests relationships within the monitor data. Before using a model in the app, test independent phone estimates on other dates and count missing readings. The phone's club tracker currently lacks dynamic loft and face-to-path measurements.
