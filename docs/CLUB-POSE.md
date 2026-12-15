@@ -64,19 +64,34 @@ Produce one row per attempt in chronological order. Match reference records inde
 import numpy as np
 from vision import club_pose, flight_residual
 
+
 def extract(movie, setup):
     launch = setup["launch"]
+
     def parameters(difference):
         fit = club_pose.replay(movie, dict(setup, difference=difference), launch)
         return np.full(18, np.nan) if fit is None else fit.parameters
+
     curve = flight_residual.replay(movie, setup, launch)
-    return (parameters(False), parameters(True),
-            np.full(4, np.nan) if curve is None else curve, launch)
+    return (
+        parameters(False),
+        parameters(True),
+        np.full(4, np.nan) if curve is None else curve,
+        launch,
+    )
+
 
 # attempts contains (movie, setup) pairs aligned with base and truth.
 pose, difference, flight, launch = map(np.stack, zip(*(extract(*a) for a in attempts)))
-np.savez("private/poses.npz", base=base, truth=truth, pose=pose,
-         difference=difference, flight=flight, launch=launch)
+np.savez(
+    "private/poses.npz",
+    base=base,
+    truth=truth,
+    pose=pose,
+    difference=difference,
+    flight=flight,
+    launch=launch,
+)
 ```
 
 Run `python -m vision.pose_replay private/poses.npz`. Use at least 15 attempts. If an attempt has no recording, insert an all-NaN row for each image input. Counts refer to the supplied attempts. Report missed captures separately if the input only includes matched clips.
