@@ -1,0 +1,82 @@
+# Trail-arm portrait analysis in Dimple
+
+Open **Full swing → Side · Portrait**. Follow the [mount guide](WHOLE-SWING-IOS.md) and choose **Frame swing**. Use the rear lens in portrait beside the right-handed golfer’s trail arm, looking toward the target. Place it 2.5 m back, 48 cm toward the feet and 90 cm above the ground, parallel to the target line and about 3° down.
+
+1. Select a regulation ball and the club used. Use driver with a 35 mm tee, or 3 and 5 woods, 4–9 irons and PW, GW, SW or LW off the ground. The standard loft aliases are 46°, 50°, 56° and 60°. Other clubs can still be recorded.
+2. Run **Timing** before marking the ball. A signed, camera-specific sweep is a timing estimate. Without it the result flags the 0 ms assumption. The model accepts a nonnegative readout up to one frame along native sensor rows. Independently check the sweep before using results for validation.
+3. Tap the center of the ball, then a ground mark along the target line. Choose a distant, precise mark on the same flat surface. Both taps are required for analysis. Check the lens and tee heights and repeat if anything moves.
+4. Record one swing near the middle of a ten-second take. The phone saves the full video, then inspects the resting ball patch for sustained motion. A short occlusion with the ball returning to its previous position should not trigger analysis.
+5. Open **Review** under the camera or in **Clips**. Check the result, the timing assumption and any no-read reason. Use **Choose impact frame** to select the last frame at rest and retry. Manual results are labeled. An unsuccessful retry preserves any earlier valid result. Export a copy of the estimates and ball track separately from the movie and camera metadata.
+
+The experiment produces no game score. It analyzes an impact crop from the full-body recording. It does not estimate whole-body forces from the video. Landscape models, club experiments and game scoring remain independent.
+
+## What runs on the phone
+
+- The [capture checks](../iOS/App/PortraitGeometry.swift) use lens height, tee, gravity, focal length and both markers. The camera must match the trail-arm station and native 1920 × 1080 raster at 240 fps. The app checks the display rotation, timestamps near impact, nominal focal length and exposure. Measurements beyond the supported range are declined.
+- The [reader](../iOS/App/PortraitMovie.swift) downsamples full-range luma, rotates into a 540 × 960 working frame and extracts sixteen 464 × 192 frames, six before the selected frame and nine after. The [setup, detection and precision models](PortraitDetector.md) refine a close tap and detect the moving ball. A declined setup refinement retains the user's mark.
+- The [solver](PortraitSolver.md) uses the detected track and club silhouette. It estimates speed, elevation, direction, club speed, dynamic loft, path, face angle, attack angle and two strike coordinates. The estimated delivery feeds separate spin rate and circular spin axis models. [Marked-ball rotation](PortraitOptical.md) appears only as a secondary diagnostic. On 500 synthetic shots with projected ink, it returned 38 readings and 21 were within both 300 rpm and 5°. No optical reading was returned on 500 plain strikes or 50 whiffs.
+- The flight display uses the phone's still-air regulation integrator with private drag and lift multipliers from [measured launch calibration](WHOLE-FLIGHT.md). The benchmark below uses the corresponding shared JavaScript engine. The implementations use different integration steps and air density conventions. No wind, slope or turf labels are supplied to either predictor. A regulation estimate is not valid for foam balls.
+- The app writes `trail-arm-v2.json` next to the original files on success. Track rows contain the zero-based burst frame, crop x, crop y, apparent ball diameter and confidence. Flight points use metres, with forward, right and up coordinates. No game records or automatic uploads are created.
+
+## Training and checks
+
+Camera training used 5,000 physics strikes and 500 stationary whiff windows. The two motion networks were fine-tuned from a broader detector pair. The setup model used 22,000 patches. Of the strikes, 4,938 yielded usable training tracks. Ten regressors fit launch, club and contact. Three-fold predictions on the training partition supplied the downstream spin inputs. Selection used 494 readable development strikes out of 500.
+
+A separate deterministic engine stream generated 100,000 additional numerical strikes. Each is reconstructible by index. These are spin augmentation examples, not additional full videos. Nearest training strikes provided joint camera residuals from out-of-fold predictions. Reference delivery stays on the training side of that calculation. The augmented rate model reduced development MAE from 446.2 to 441.7 rpm. The camera-only axis model kept its place at 3.75° versus 3.78° for augmentation.
+
+The evaluation below uses a separate seed namespace and checks for duplicate physical strikes across the pilot and new events. Native replay used independently generated, localized synthetic windows with simulated calibration. The earlier system used the pilot detector and Python solver on the same inputs. This is a **system comparison**. Both use the same calibrated projection in the scorer.
+
+| Fresh synthetic panel | Earlier portrait | Native portrait |
+| --- | ---: | ---: |
+| Strike attempts | 1,000 | 1,000 |
+| Readings | 973 | 982 |
+| Within 3 mph and 1.5° on both angles | 643 | 661 |
+| False launches on 100 whiffs | 0 | 0 |
+| Speed MAE | 2.64 mph | 2.64 mph |
+| Elevation MAE | 0.88° | 0.87° |
+| Direction MAE | 0.34° | 0.32° |
+| Club speed MAE | 2.39 mph | 2.40 mph |
+| Spin rate MAE | 437 rpm | 444 rpm |
+| Spin axis MAE | 3.63° | 3.65° |
+| Calibrated carry MAE | 8.80 yd | 8.87 yd |
+
+The paired launch pass difference was +1.8 percentage points, with 112 gains and 94 losses. The 95% paired bootstrap interval was −1.1 to +4.6 points. On the original 500-strike test, passes fell from 332 to 327 while reads rose from 487 to 494. These results do not demonstrate a reliable accuracy improvement. MAE uses returned readings only. Coverage counts every attempt. The [four-panel RGB transfer check](PortraitDetector.md) also found regressions, so the portrait assets are isolated from landscape scoring.
+
+Three full synthetic movies checked automatic and manually selected impact in the iOS simulator. These are integration fixtures drawn from training families. The larger burst study cannot measure missed triggers, inaccurate taps, phone latency, battery consumption or a physical golfer's accuracy. For field validation, reserve a new session with synchronized reference shots and surveyed placement. Keep no-reads in the denominator and separate automatic from hand-corrected takes.
+
+## Reproduce with authorized inputs
+
+Follow [detector training and conversion](PortraitDetector.md) to produce `private/trail-arm/portrait` and the three Core ML assets. Use the same pilot for [optical training](PortraitOptical.md). Supply your own [flight calibration](WHOLE-FLIGHT.md) with drag and lift percentages. For an explicitly uncalibrated simulation use 100 for each. Keep checkpoints, clips and answer keys private.
+
+```sh
+set -eu
+P=private/pilot
+D=private/trail-arm
+F=private/flight-study/candidate.json
+node course/engine/portrait-training.js "$D/events"
+for split in train dev; do
+  python -m vision.dual_features "$D/portrait/inputs/$split" "$D/portrait/features/$split" "$D/portrait/models/ball" --device mps
+done
+python -m vision.dual_study "$D" fit portrait "$P" "$F"
+python -m vision.portrait_training fit "$D/events" "$D/final" "$D/portrait"
+python -m vision.portrait_export "$D/final" "$D/app/PortraitSolver.bin"
+python -m vision.portrait_optical_train "$P" "$D/optical" --portrait "$D/portrait"
+cp "$D/optical/Optical.json" "$D/app/Optical.json"
+cp "$F" "$D/app/Flight.json"
+python -m vision.portrait_training render "$D/events" "$D/fresh"
+bash vision/portrait_native/build.sh
+python -m vision.portrait_native.run "$D/fresh/inputs/test" "$D/app" "$D/native.jsonl"
+python -m unittest discover -s tests -p 'test_portrait*.py'
+node --test course/engine/spin-pilot.test.js
+```
+
+Use a new output directory for each run. To compare to the earlier system, first run its frozen models on the new input split. Place that system's models under `private/control/portrait/models`, with the same flight calibration. The [native replay](../vision/portrait_native/README.md) reads only input frames and camera metadata. Only scoring needs the answers.
+
+```sh
+C=private/control/portrait
+python -m vision.dual_features "$D/fresh/inputs/test" "$C/features/test" "$C/models/ball" --device mps
+python -c 'from pathlib import Path; from vision.dual_study import predict_folder; predict_folder(Path("private/control/portrait"), "test")'
+python -m vision.portrait_score "$D/fresh" "$D/results.json" "$D/native.jsonl" "$C/test-predictions.json" "$D/app/Flight.json"
+```
+
+Pass `PORTRAIT_MODEL_DIR="$PWD/private/trail-arm/app"` as an absolute build setting to the regular [SwingScope build](../iOS/README.md). The build copies only the three detector files, solver, optical ranker and flight settings into `Portrait/`. A missing file in a specified bundle fails the build. Omitting the setting leaves recording and playback available without portrait analysis.

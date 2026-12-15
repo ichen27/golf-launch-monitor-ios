@@ -65,7 +65,15 @@
 		FF0D5F039D4C51DCE7CCE597 /* ContrastCandidateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */; };
 		B45FE34A6B948F6DC4A75545 /* FullSwingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */; };
 		B9416277FEA7F89BE32846A0 /* FullSwingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256359FF38C385A9D8B92949 /* FullSwingClip.swift */; };
+		26C73044A194F1E8D40730A4 /* PortraitReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A186362D9B10B60EDAD4576C /* PortraitReview.swift */; };
+		276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */; };
+		360D7EA34AE8D2852951CC11 /* PortraitMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4194B937C61353E0B41022 /* PortraitMovie.swift */; };
+		56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CD89734830152D19C633B64 /* PortraitSolver.swift */; };
+		7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A615B14B812E306829D154E /* PortraitDetector.swift */; };
+		954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F7871232B305A151874FBB /* PortraitGeometry.swift */; };
+		C71D0E5878CA6D6C9A790F15 /* PortraitOptical.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12EAA1C3A78CFD270C0C232 /* PortraitOptical.swift */; };
 		C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6801229B65F25120B088B606 /* FullSwingTests.swift */; };
+		BDF8AFCF4816E512C78D99BC /* PortraitAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,7 +155,15 @@
 		F7C88BC5168EEFA09390627F /* SwingScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwingScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FC1FED79BAF9BFD790B50DEB /* BallSilhouetteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallSilhouetteTests.swift; sourceTree = "<group>"; };
 		256359FF38C385A9D8B92949 /* FullSwingClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingClip.swift; sourceTree = "<group>"; };
+		3CD89734830152D19C633B64 /* PortraitSolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitSolver.swift; sourceTree = "<group>"; };
+		46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysis.swift; sourceTree = "<group>"; };
+		7A615B14B812E306829D154E /* PortraitDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitDetector.swift; sourceTree = "<group>"; };
+		A186362D9B10B60EDAD4576C /* PortraitReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitReview.swift; sourceTree = "<group>"; };
+		AE4194B937C61353E0B41022 /* PortraitMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitMovie.swift; sourceTree = "<group>"; };
+		B12EAA1C3A78CFD270C0C232 /* PortraitOptical.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitOptical.swift; sourceTree = "<group>"; };
+		F4F7871232B305A151874FBB /* PortraitGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitGeometry.swift; sourceTree = "<group>"; };
 		6801229B65F25120B088B606 /* FullSwingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingTests.swift; sourceTree = "<group>"; };
+		0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysisTests.swift; sourceTree = "<group>"; };
 		D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -184,6 +200,13 @@
 				C8937947029DE4BC041AA55E /* FlightView.swift */,
 				D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */,
 				256359FF38C385A9D8B92949 /* FullSwingClip.swift */,
+				46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */,
+				7A615B14B812E306829D154E /* PortraitDetector.swift */,
+				F4F7871232B305A151874FBB /* PortraitGeometry.swift */,
+				AE4194B937C61353E0B41022 /* PortraitMovie.swift */,
+				B12EAA1C3A78CFD270C0C232 /* PortraitOptical.swift */,
+				A186362D9B10B60EDAD4576C /* PortraitReview.swift */,
+				3CD89734830152D19C633B64 /* PortraitSolver.swift */,
 				16E5DDA0FE046722E796BD5C /* GameBridge.swift */,
 				0030176E6283539ED4BEF6E7 /* Games.swift */,
 				8B4F47904179627107001720 /* GolfRuntime.h */,
@@ -286,6 +309,7 @@
 				499C9214ADFC7CA4F732147E /* FlightTests.swift */,
 				41EEEEE8E0B1017AB6145134 /* GameTests.swift */,
 				6801229B65F25120B088B606 /* FullSwingTests.swift */,
+				0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -490,6 +514,13 @@
 				65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */,
 				B45FE34A6B948F6DC4A75545 /* FullSwingView.swift in Sources */,
 				B9416277FEA7F89BE32846A0 /* FullSwingClip.swift in Sources */,
+				276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */,
+				7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */,
+				954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */,
+				360D7EA34AE8D2852951CC11 /* PortraitMovie.swift in Sources */,
+				C71D0E5878CA6D6C9A790F15 /* PortraitOptical.swift in Sources */,
+				26C73044A194F1E8D40730A4 /* PortraitReview.swift in Sources */,
+				56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */,
 				5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */,
 				A17EEEFC097925F7FA97FF89 /* GameBridge.swift in Sources */,
 				105F839385FF34803EEDF916 /* Games.swift in Sources */,
@@ -540,6 +571,7 @@
 				54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */,
 				34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */,
 				C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */,
+				BDF8AFCF4816E512C78D99BC /* PortraitAnalysisTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

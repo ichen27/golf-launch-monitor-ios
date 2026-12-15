@@ -13,6 +13,7 @@ import SwiftUI
   @Published private(set) var preview: CGImage?
   @Published private(set) var info: CaptureInfo?
   @Published private(set) var remaining = 0
+  @Published private(set) var savedPortrait: FullSwingClip?
   @Published private(set) var saving = false
   @Published private(set) var status = "Starting camera…"
   @Published var club = ClubBag.current()
@@ -147,6 +148,16 @@ import SwiftUI
       return "Alignment unavailable. Tap ball center again."
     }
     if club.isEmpty { return "Choose the club you’re using." }
+    if viewpoint == .trailArm, PortraitAnalysis.available {
+      if marks.isEmpty {
+        return "Tap ball center for estimates. Recording without marks saves video only."
+      }
+      if PortraitGeometry.clubKey(club) == nil {
+        return "Video only · Choose a supported club for estimates."
+      }
+      if readout == nil { return "Aligned · Timing unmeasured. Use Timing for a sensor check." }
+      return "Aligned · Ready for a single swing."
+    }
     return "Check the ball and club in the frame."
   }
 
@@ -165,6 +176,7 @@ import SwiftUI
       return
     }
     active = clip
+    savedPortrait = nil
     status = ""
     remaining = 10
     camera.record(to: clip.movie, mount: mount) { error in
@@ -205,6 +217,10 @@ import SwiftUI
           clip.movie, mount: clip.mount, capture: clip.capture)
         try clip.write()
         status = "Saved · \(clip.summary)"
+        if clip.viewpoint == .trailArm, PortraitAnalysis.available {
+          savedPortrait = clip
+          PortraitLibrary.shared.run(clip)
+        }
       } catch {
         status = error.localizedDescription
       }
@@ -264,6 +280,8 @@ struct FullSwingView: View {
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
+  @State private var review: FullSwingClip?
+  @ObservedObject private var analysis = PortraitLibrary.shared
   let viewpoint: FullSwingViewpoint
   private var vertical: Bool { viewpoint == .trailArm }
 
@@ -313,6 +331,7 @@ struct FullSwingView: View {
         clubs
       } else {
         preview
+        if vertical, let saved = recorder.savedPortrait { resultButton(saved) }
         Text(recorder.message).font(.footnote.bold().monospacedDigit())
           .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
           .lineLimit(2).minimumScaleFactor(0.8)
@@ -334,8 +353,24 @@ struct FullSwingView: View {
     .background(backdrop).foregroundStyle(linen).tint(accent)
     .statusBarHidden().interactiveDismissDisabled(recorder.busy)
     .quickLookPreview($movie)
+    .sheet(item: $review) { clip in
+      PortraitReview(clip: clip)
+        .onDisappear { if !library && scene == .active { recorder.start() } }
+    }
+    #if targetEnvironment(simulator)
+      .task {
+        if vertical && CommandLine.arguments.contains("-reviewPortraitFixture") {
+          try? await Task.sleep(for: .milliseconds(650))
+          clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+          guide = false
+          library = true
+          for clip in clips { analysis.run(clip) }
+          review = clips.first
+        }
+      }
+    #endif
     .onChange(of: scene, initial: true) { _, phase in
-      if phase == .active && !library { recorder.start() }
+      if phase == .active && !library && review == nil { recorder.start() }
       if phase == .background { recorder.stop() }
     }
     .onDisappear { recorder.stop() }
@@ -381,7 +416,18 @@ struct FullSwingView: View {
           Label(
             "Choose your club. Tap Record and swing once near the middle of the 10 seconds.",
             systemImage: "record.circle")
-          Text("Clips stay on this device for analysis. No score is issued.").foregroundStyle(quiet)
+          if vertical && PortraitAnalysis.available {
+            Text("Portrait estimates").font(.headline)
+            Text(
+              "For a regulation ball, tap both marks before recording. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
+            )
+            Text(
+              "After the take, open Clips to review launch, club, spin and flight estimates. These are experimental and do not affect scoring."
+            ).foregroundStyle(quiet)
+          } else {
+            Text("Clips stay on this device for analysis. No score is issued.").foregroundStyle(
+              quiet)
+          }
         }.font(.subheadline).frame(maxWidth: 630, alignment: .leading)
       }
       Button("Frame swing") { guide = false }
@@ -455,6 +501,31 @@ struct FullSwingView: View {
     }
   }
 
+  private func resultButton(_ clip: FullSwingClip) -> some View {
+    Button {
+      if !library { recorder.stop() }
+      review = clip
+    } label: {
+      HStack {
+        if analysis.running.contains(clip.id) {
+          ProgressView().tint(accent)
+          Text("Analyzing swing…")
+        } else if analysis.errors[clip.id] != nil {
+          Label("Check take", systemImage: "exclamationmark.triangle")
+        } else if let result = analysis.results[clip.id] {
+          Text(String(format: "%.1f mph", result.values[0]))
+          if let flight = result.flight { Text(String(format: "· %.1f yd", flight.carryYards)) }
+        } else {
+          Text("Analyze swing")
+        }
+        Spacer()
+        Text("Review")
+        Image(systemName: "chevron.right")
+      }.font(.subheadline.bold().monospacedDigit()).foregroundStyle(accent)
+        .padding(.vertical, 8).contentShape(Rectangle())
+    }.buttonStyle(.plain).disabled(recorder.busy).onAppear { analysis.load(clip) }
+  }
+
   private var archive: some View {
     ScrollView {
       if clips.isEmpty {
@@ -463,21 +534,26 @@ struct FullSwingView: View {
       }
       LazyVStack(spacing: 10) {
         ForEach(clips, id: \.id) { clip in
-          HStack {
-            VStack(alignment: .leading, spacing: 3) {
-              Text("\(clip.club) · \(clip.mount.rawValue.capitalized)").font(.headline)
-              Text(clip.requestedAt.formatted()).font(.caption)
-              Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
+          VStack {
+            HStack {
+              VStack(alignment: .leading, spacing: 3) {
+                Text("\(clip.club) · \(clip.mount.rawValue.capitalized)").font(.headline)
+                Text(clip.requestedAt.formatted()).font(.caption)
+                Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
+              }
+              Spacer()
+              Button {
+                movie = clip.movie
+              } label: {
+                Image(systemName: "play.fill").frame(width: 42, height: 44)
+              }.accessibilityLabel("Play swing")
+              ShareLink(items: [clip.movie, clip.sidecar]) {
+                Image(systemName: "square.and.arrow.up").frame(width: 42, height: 44)
+              }.accessibilityLabel("Share movie and camera data")
             }
-            Spacer()
-            Button {
-              movie = clip.movie
-            } label: {
-              Image(systemName: "play.fill").frame(width: 42, height: 44)
-            }.accessibilityLabel("Play swing")
-            ShareLink(items: [clip.movie, clip.sidecar]) {
-              Image(systemName: "square.and.arrow.up").frame(width: 42, height: 44)
-            }.accessibilityLabel("Share movie and camera data")
+            if clip.viewpoint == .trailArm, PortraitAnalysis.available {
+              resultButton(clip)
+            }
           }.padding(12).surface()
         }
       }

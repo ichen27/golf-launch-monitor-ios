@@ -1,0 +1,195 @@
+import AVFoundation
+import SwiftUI
+
+struct PortraitReview: View {
+  let clip: FullSwingClip
+  @ObservedObject private var library = PortraitLibrary.shared
+  @Environment(\.dismiss) private var dismiss
+  @State private var index: Int = 0
+  @State private var choosing = false
+  @State private var preview: CGImage?
+
+  private var result: PortraitAnalysis? { library.results[clip.id] }
+  private var running: Bool { library.running.contains(clip.id) }
+  private var times: [Double] { clip.clock?.seconds ?? [] }
+
+  var body: some View {
+    VStack(spacing: 14) {
+      HStack {
+        VStack(alignment: .leading, spacing: 3) {
+          Text("Side profile · \(clip.club)").font(.serif(26))
+          Text(
+            clip.capture.camera == "Synthetic preview"
+              ? "Simulated video" : clip.requestedAt.formatted(date: .abbreviated, time: .shortened)
+          )
+          .font(.caption).foregroundStyle(quiet)
+        }
+        Spacer()
+        Button("Done") { dismiss() }.buttonStyle(ToolButton())
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if running {
+            HStack {
+              ProgressView().tint(accent)
+              Text("Finding impact and tracking the ball…")
+            }.padding(.vertical)
+          }
+          if let error = library.errors[clip.id] {
+            Label(error, systemImage: "exclamationmark.triangle")
+              .foregroundStyle(caution).font(.subheadline)
+            if result != nil { Text("Previous result retained").font(.caption.bold()) }
+          }
+          if let result { readings(result) }
+          if !running {
+            Button(result == nil ? "Analyze swing" : "Find impact again") {
+              choosing = false
+              library.run(clip)
+            }.buttonStyle(GoButton())
+            if times.count >= 16 {
+              DisclosureGroup("Choose impact frame", isExpanded: $choosing) {
+                if choosing { correction }
+              }.padding(14).surface()
+            }
+          }
+          Text(
+            "Experimental estimates for a regulation ball. The original video stays on this phone. This take does not affect your game score."
+          )
+          .font(.footnote).foregroundStyle(quiet)
+        }.frame(maxWidth: 540, alignment: .leading)
+      }
+    }
+    .foregroundStyle(linen).tint(accent).padding(18).background(backdrop)
+    .onAppear {
+      library.load(clip)
+      index = result?.frame ?? times.count / 2
+    }
+    .onChange(of: result?.frame) { _, frame in
+      if let frame { index = frame }
+    }
+  }
+
+  @ViewBuilder private func readings(_ result: PortraitAnalysis) -> some View {
+    let v = result.values
+    if let flight = result.flight {
+      HStack(alignment: .firstTextBaseline) {
+        Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
+        Text("yd carry")
+        Spacer()
+        Text(
+          String(
+            format: "%.1f yd %@", abs(flight.sideYards), flight.sideYards < 0 ? "left" : "right"))
+      }.font(.subheadline.weight(.medium))
+      Text(
+        String(
+          format: "Still air · %.1f ft peak · %.2f s to landing", flight.peakFeet, flight.seconds)
+      )
+      .font(.caption).foregroundStyle(quiet)
+    }
+    group(
+      "Ball launch",
+      [
+        ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
+        ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
+      ])
+    group(
+      "Club at impact",
+      [
+        ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
+        ("Face", direction(v[6])), ("Attack", degrees(v[7])),
+        ("Strike across face", String(format: "%+.1f mm", v[8])),
+        ("Strike height", String(format: "%+.1f mm", v[9])),
+      ])
+    VStack(alignment: .leading, spacing: 7) {
+      Text("Measurement details").font(.headline)
+      Text(
+        String(
+          format: "Impact %.4f s · %@ · %d tracked frames",
+          times[result.frame], result.manual ? "Manual" : "Auto", result.track.count))
+      Text(result.addressRefined ? "Ball center refined from video" : "Using tapped ball center")
+      if let readout = clip.configuredReadoutSeconds {
+        Text(String(format: "Sensor sweep %.2f ms", readout * 1000))
+      } else {
+        Text("Timing unmeasured. Assumed 0 ms. Use Timing before your next take.").foregroundStyle(
+          caution)
+      }
+      if let spin = result.optical {
+        Text(
+          String(
+            format:
+              "Optical check · %.0f rpm · %@. Shown separately from the spin used for flight.",
+            spin[0], direction(spin[1])))
+      } else {
+        Text("Optical spin unavailable. Spin is estimated from launch and impact.")
+      }
+      ShareLink(item: PortraitAnalysis.url(clip)) {
+        Label("Share estimates and ball track", systemImage: "square.and.arrow.up")
+      }.foregroundStyle(accent).padding(.top, 4)
+    }.font(.footnote).foregroundStyle(quiet)
+  }
+
+  private func group(_ title: String, _ items: [(String, String)]) -> some View {
+    VStack(alignment: .leading, spacing: 9) {
+      Text(title).font(.headline)
+      ForEach(items.indices, id: \.self) { i in
+        HStack {
+          Text(items[i].0).foregroundStyle(quiet)
+          Spacer()
+          Text(items[i].1).monospacedDigit().fontWeight(.medium)
+        }.font(.subheadline)
+      }
+    }.padding(16).surface()
+  }
+
+  private func mph(_ value: Double) -> String { String(format: "%.1f mph", value) }
+  private func degrees(_ value: Double) -> String { String(format: "%.1f°", value) }
+  private func direction(_ value: Double) -> String {
+    abs(value) < 0.05 ? "0.0°" : degrees(abs(value)) + (value < 0 ? " L" : " R")
+  }
+
+  private var correction: some View {
+    VStack(spacing: 10) {
+      Text("Select the last frame with the ball at rest.").font(.footnote)
+      if let preview {
+        Image(decorative: preview, scale: 1).resizable().scaledToFit().frame(height: 235)
+      } else {
+        Color.black.frame(height: 235)
+      }
+      HStack {
+        Button {
+          index -= 1
+        } label: {
+          Image(systemName: "backward.frame.fill")
+        }
+        .disabled(index <= 6).accessibilityLabel("Previous frame")
+        Spacer()
+        Text(String(format: "%.4f s · Frame %d", times[index], index + 1))
+          .font(.footnote.monospacedDigit())
+        Spacer()
+        Button {
+          index += 1
+        } label: {
+          Image(systemName: "forward.frame.fill")
+        }
+        .disabled(index >= times.count - 10).accessibilityLabel("Next frame")
+      }.buttonStyle(ToolButton())
+      Slider(
+        value: Binding(get: { Double(index) }, set: { index = Int($0.rounded()) }),
+        in: 6...Double(max(7, times.count - 10)), step: 1)
+      Button("Analyze this frame") {
+        choosing = false
+        library.run(clip, frame: index)
+      }.buttonStyle(GoButton())
+    }
+    .task(id: index) {
+      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clip.movie))
+      generator.appliesPreferredTrackTransform = true
+      generator.requestedTimeToleranceBefore = .zero
+      generator.requestedTimeToleranceAfter = .zero
+      generator.maximumSize = CGSize(width: 540, height: 960)
+      let t = CMTime(seconds: times[index], preferredTimescale: 60000)
+      let image = try? await generator.image(at: t)
+      if !Task.isCancelled { preview = image?.image }
+    }
+  }
+}

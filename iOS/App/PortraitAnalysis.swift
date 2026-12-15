@@ -1,0 +1,127 @@
+import Foundation
+import SwiftUI
+
+/// Separate from game scoring. The original movie and camera sidecar are immutable.
+struct PortraitAnalysis: Codable {
+  let clipID: UUID
+  let model: String
+  let frame: Int
+  let manual: Bool
+  let addressRefined: Bool
+  let values: [Double]
+  let track: [[Double]]
+  let optical: [Double]?
+  let flight: RegulationProjection?
+
+  static let version = "trail-arm-v2"
+  static var directory: URL {
+    (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
+  }
+  static var available: Bool {
+    FileManager.default.fileExists(atPath: directory.appending(path: "PortraitSolver.bin").path)
+  }
+
+  static func url(_ clip: FullSwingClip) -> URL { clip.folder.appending(path: version + ".json") }
+
+  static func saved(_ clip: FullSwingClip) -> Self? {
+    guard let data = try? Data(contentsOf: url(clip)),
+      let r = try? JSONDecoder().decode(Self.self, from: data),
+      r.clipID == clip.id, r.model == version, r.values.count == 12,
+      clip.clock?.seconds.indices.contains(r.frame) == true,
+      r.optical.map({ $0.count == 3 }) ?? true
+    else { return nil }
+    return r
+  }
+
+  // Preserve the phone's game integrator. Scale its aerodynamic coefficients
+  // only for this study with the frozen still-air drag and lift calibration.
+  static func project(_ values: [Double]) throws -> RegulationProjection? {
+    guard values.count == 12, values.allSatisfy(\.isFinite), values[1] > 0, values[1] < 90,
+      abs(values[2]) < 90, values[0] > 0, values[0] <= 300, (0...30000).contains(values[10])
+    else { return nil }
+    let data = try Data(contentsOf: directory.appending(path: "Flight.json"))
+    let profile = try JSONDecoder().decode([String: Double].self, from: data)
+    guard let drag = profile["drag"], let lift = profile["lift"],
+      (75...125).contains(drag), (75...125).contains(lift)
+    else { throw Issue("Portrait flight calibration is missing.") }
+    var coefficients = RegulationFlight.defaults
+    for i in 0...2 { coefficients[i] *= drag / 100 }
+    coefficients[3] *= lift / 100
+    return RegulationFlight.flight(
+      .init(
+        mph: values[0], elevation: values[1], direction: values[2], rpm: values[10],
+        axis: values[11]),
+      optical: false, coefficients: coefficients)
+  }
+
+  static func analyze(_ clip: FullSwingClip, at manual: Int? = nil) async throws -> Self {
+    let geometry = try PortraitGeometry(clip)
+    guard available else { throw Issue("Portrait weights are absent from this build.") }
+    guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
+    let detector = try PortraitDetector()
+    var centers: [Int]
+    if let manual {
+      centers = [manual]
+    } else {
+      let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
+      let patches = try await PortraitMovie.read(clip: clip, origin: start)
+      centers = PortraitMovie.departures(patches)
+    }
+    var gap = false
+    for center in centers {
+      guard let range = try? PortraitMovie.window(at: center, times: times) else {
+        gap = true
+        continue
+      }
+      let frames = try await PortraitMovie.read(clip: clip, origin: geometry.offset, burst: range)
+      let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+      let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
+      let rows = try detector.candidates(frames)
+      guard
+        let result = try PortraitSolver.solve(
+          frames: frames, candidates: rows, address: address, eye: geometry.eye,
+          matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
+          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club)
+      else { continue }
+      // Optical rotation is supplemental. A no-read never changes contact spin.
+      let optical = try? PortraitOptical.estimate(
+        frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
+        scan: geometry.scan)
+      return Self(
+        clipID: clip.id, model: version, frame: center, manual: manual != nil,
+        addressRefined: mark != nil, values: result.values, track: result.track,
+        optical: optical, flight: try project(result.values))
+    }
+    if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
+    throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
+  }
+}
+
+@MainActor final class PortraitLibrary: ObservableObject {
+  static let shared = PortraitLibrary()
+  @Published private(set) var running = Set<UUID>()
+  @Published private(set) var errors = [UUID: String]()
+  @Published private(set) var results = [UUID: PortraitAnalysis]()
+
+  func load(_ clip: FullSwingClip) {
+    if results[clip.id] == nil { results[clip.id] = PortraitAnalysis.saved(clip) }
+  }
+
+  func run(_ clip: FullSwingClip, frame: Int? = nil) {
+    guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
+    errors[clip.id] = nil
+    Task {
+      defer { running.remove(clip.id) }
+      do {
+        let result = try await Task.detached(priority: .utility) {
+          let result = try await PortraitAnalysis.analyze(clip, at: frame)
+          try JSONEncoder().encode(result).write(to: PortraitAnalysis.url(clip), options: .atomic)
+          return result
+        }.value
+        results[clip.id] = result
+      } catch {
+        errors[clip.id] = error.localizedDescription
+      }
+    }
+  }
+}
