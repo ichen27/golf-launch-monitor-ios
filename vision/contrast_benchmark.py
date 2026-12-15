@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -83,8 +84,27 @@ def run(directory, split, workers):
     )
 
 
-def combine(report, baseline, settings):
-    """Keep existing reads. Only recover missed regulation shots."""
+POLICIES = ("fallback", "gated", "blend")
+
+
+def supported(detail):
+    """Require distinct track frames and a small median coordinate error in pixels."""
+    hits, _, residual = detail
+    return (
+        type(hits) is int
+        and hits >= 9
+        and type(residual) in (float, int)
+        and math.isfinite(residual)
+        and 0 <= residual < 0.6
+    )
+
+
+def combine(report, baseline, settings, *, policy="fallback"):
+    """Compare regulation-only policies. The default preserves the original fallback."""
+    if policy not in POLICIES:
+        raise ValueError("Unknown fusion policy")
+    if policy != "fallback" and report.get("details", {}).keys() != settings.keys():
+        raise ValueError("Need contrast quality for every clip")
     if (
         baseline["inputs_sha256"] != report["inputs_sha256"]
         or baseline["predictions"].keys() != settings.keys()
@@ -93,8 +113,22 @@ def combine(report, baseline, settings):
         raise ValueError("Incompatible submissions")
     pred = {}
     for uid, value in baseline["predictions"].items():
-        if value is None and settings[uid]["grams"] > 15:
-            value = report["predictions"][uid]
+        candidate = report["predictions"][uid]
+        if (
+            candidate is not None
+            and settings[uid]["grams"] > 15
+            and (policy == "fallback" or supported(report["details"][uid]))
+        ):
+            if value is None:
+                value = candidate
+            elif policy == "blend":
+                # Only blend when both reads agree within one benchmark tolerance.
+                delta = [b - a for a, b in zip(value, candidate, strict=True)]
+                if all(
+                    abs(d) <= limit
+                    for d, limit in zip(delta, (3, 1.5, 1.5), strict=True)
+                ):
+                    value = [a + 0.25 * d for a, d in zip(value, delta, strict=True)]
         pred[uid] = value
     return dict(inputs_sha256=report["inputs_sha256"], predictions=pred)
 
@@ -108,14 +142,31 @@ if __name__ == "__main__":
     p.add_argument(
         "--baseline", type=Path, help="Also save a regulation fallback comparison"
     )
+    p.add_argument("--policy", choices=POLICIES, default="fallback")
+    p.add_argument(
+        "--reuse",
+        type=Path,
+        help="Reuse frozen contrast results. Write the combined predictions to out.",
+    )
     args = p.parse_args()
-    result = run(args.directory, args.split, args.workers)
-    with args.out.open("x") as f:
-        json.dump(result, f, allow_nan=False)
+    if not args.baseline and (args.reuse or args.policy != "fallback"):
+        p.error("--reuse and fusion policies require --baseline")
+    if args.reuse:
+        result = json.loads(args.reuse.read_text())
+    else:
+        result = run(args.directory, args.split, args.workers)
+        with args.out.open("x") as f:
+            json.dump(result, f, allow_nan=False)
     if args.baseline:
-        settings = json.loads(
-            (args.directory / f"{args.split}-inputs.json").read_text()
+        lock = json.loads((INDEX / f"{args.split}-lock.json").read_text())
+        if result["inputs_sha256"] != lock["inputs_sha256"]:
+            p.error("Contrast results do not match the requested split")
+        settings = locked(
+            args.directory / f"{args.split}-inputs.json", lock["inputs_sha256"]
         )
-        mixed = combine(result, json.loads(args.baseline.read_text()), settings)
-        with args.out.with_suffix(".combined.json").open("x") as f:
+        mixed = combine(
+            result, json.loads(args.baseline.read_text()), settings, policy=args.policy
+        )
+        out = args.out if args.reuse else args.out.with_suffix(".combined.json")
+        with out.open("x") as f:
             json.dump(mixed, f, allow_nan=False)

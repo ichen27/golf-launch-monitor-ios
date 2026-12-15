@@ -625,6 +625,51 @@ extension FlightTests {
     }
   }
 
+  func testImpactBufferPreservesTwoRapidCaptures() async throws {
+    let format = CaptureInfo(
+      fps: 240, width: 960, height: 540, exposure: 0, iso: 0, camera: "test", demo: true)
+    let buffer = try ImpactBuffer(format: format)
+    let mark = Pixel(480, 400)
+    let orange = try floorFrame(center: mark, radius: 16)
+    let blue = try floorFrame(center: mark, rgb: [12, 76, 240], radius: 16)
+    // Finish each capture between keyframes. Keep the first snapshot pending
+    // while the same encoder records the second event inside its rolling history.
+    let interval = 113
+    var captures = [[CMSampleBuffer]]()
+    for i in 0..<(2 * interval) {
+      let time = CMTime(value: Int64(1200 + i), timescale: 240)
+      try buffer.append(i < interval ? orange : blue, time: time)
+      if (i + 1).isMultiple(of: interval) { captures.append(try buffer.drain()) }
+      try await Task.sleep(for: .milliseconds(4))
+    }
+    XCTAssertEqual(captures.count, 2)
+
+    for (index, frames) in captures.enumerated() {
+      let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+      defer { try? FileManager.default.removeItem(at: url) }
+      try await ImpactBuffer.write(frames, to: url)
+      let asset = AVURLAsset(url: url)
+      let tracks = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let output = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(tracks.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(output)
+      XCTAssertTrue(reader.startReading())
+      var count = 0
+      while let sample = output.copyNextSampleBuffer() {
+        XCTAssertEqual(sample.presentationTimeStamp.seconds, Double(count) / 240, accuracy: 0.00002)
+        let image = try XCTUnwrap(sample.imageBuffer)
+        let rgb = try XCTUnwrap(SwingTrigger.teeColor(image, at: mark))
+        XCTAssertGreaterThan(count < interval ? rgb.x - rgb.z : rgb.z - rgb.x, 100)
+        count += 1
+      }
+      XCTAssertEqual(reader.status, .completed)
+      XCTAssertEqual(count, frames.count)
+      XCTAssertEqual(count, (index + 1) * interval)
+    }
+  }
+
   func testImpactBufferAndPractice() async throws {
     for prefix in ["Practice/", ""] {
       let c = try Assets.replay(prefix)

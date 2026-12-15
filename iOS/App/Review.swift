@@ -30,6 +30,7 @@ struct ExposureControl: View {
 
 struct Heights: View {
   @State private var mat: Calibration?
+  @State private var outlineStatus = ""
   private var suggested: Double? {
     guard let mat, state.canStartTracking else { return nil }
     return state.calibration.clearance(above: mat)
@@ -54,6 +55,20 @@ struct Heights: View {
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           if state.phase == .setup {
+            if state.calibration.foam == nil, info.width == 1920, info.height == 1080 {
+              Section("Check height from ball size") {
+                Text("Set tee height first. Leave a white regulation ball still in the zone. Confirm the estimate against a ruler before use.").font(.footnote)
+                Button("Measure ball outline") {
+                  if let height = state.estimateLensHeight(), (0.1...1.6).contains(height) {
+                    state.calibration.height = height
+                    outlineStatus = String(format: "Applied %.1f cm from the ball outline.", height * 100)
+                  } else {
+                    outlineStatus = "No clear outline. Height unchanged."
+                  }
+                }.disabled(!state.canStartTracking || state.sweeping)
+                if !outlineStatus.isEmpty { Text(outlineStatus).font(.footnote) }
+              }.listRowBackground(panel)
+            }
             Section("Estimate tee height") {
               if mat == nil {
                 Text("Place the ball on the mat at the tee spot and wait for detection.")
@@ -81,19 +96,27 @@ struct Heights: View {
             }.listRowBackground(panel)
           }
           Section("Sensor timing") {
-            ExposureControl(state: state, info: info)
+            ExposureControl(state: state, info: info).disabled(state.sweeping)
+            if state.phase == .setup {
+              Text("Keep the phone still. Slide a rigid upright dark edge across the middle third of a bright plain background, back and forth for six seconds. Keep the angle fixed. A consistent sweep replaces the value below.").font(.footnote)
+              Button(state.sweeping ? "Cancel sweep" : "Measure row timing · experimental") {
+                if state.sweeping { state.cancelSweep() } else { state.beginSweep() }
+              }
+              if !state.timingMessage.isEmpty { Text(state.timingMessage) }
+            }
             Stepper(
               String(format: "Row readout   %+.2f ms", state.calibration.readout * 1000),
               value: $state.calibration.readout, in: -info.readoutLimit...info.readoutLimit,
-              step: 0.00005)
+              step: 0.00005).disabled(state.sweeping)
             Text(
               "Only enter a measured full-frame scan time for this camera and format. Zero turns correction off. Exposure is a separate setting."
             )
             .font(.footnote)
-            Button("Clear timing correction") { state.calibration.readout = 0 }
+            Button("Clear timing correction") { state.cancelSweep(); state.calibration.readout = 0 }
           }.listRowBackground(panel)
         }
       }.reviewSurface().onDisappear {
+        state.cancelSweep()
         if let info = state.format, !info.demo {
           UserDefaults.standard.set(state.calibration.readout, forKey: info.timingKey)
         }
@@ -116,7 +139,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. In Aim, tap two points on one straight mat edge parallel to your target line. Start near you, then tap toward the target. Drag either point to adjust."
+            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -235,6 +258,15 @@ struct ShotEditor: View {
             if let a = shot.analysis {
               if let name = a.detectorName {
                 Text("Analysis · \(name)").font(.footnote)
+              }
+              if let count = a.rotationWindows, let strong = a.strongRotationWindows {
+                Text("Rotation · \(strong) of \(count) windows had strong texture matches")
+                  .font(.footnote)
+              }
+              if let check = a.contrastCheck {
+                Text(String(format: "Contrast check · %.1f mph · %.1f° up · %+.1f° right",
+                  check.mph, check.elevation, check.direction)).font(.footnote)
+                Text(a.contrastAssessment).font(.footnote).foregroundStyle(.secondary)
               }
               let gaps = zip(a.times, a.times.dropFirst()).filter {
                 $1 - $0 > 1.5 / Double(shot.capture.fps)
@@ -472,12 +504,14 @@ struct Inspection: View {
 struct BallSettings: View {
   @ObservedObject var state: Session
   @State private var useFoam: Bool
+  @State private var opticalOnly: Bool
   @State private var profile: PracticeBall
   @Environment(\.dismiss) var dismiss
 
   init(state: Session) {
     self.state = state
     _useFoam = State(initialValue: state.calibration.foam != nil)
+    _opticalOnly = State(initialValue: state.calibration.opticalOnly == true)
     _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
   }
   var body: some View {
@@ -520,6 +554,10 @@ struct BallSettings: View {
               ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. Select your club and record at 240 fps for experimental game scoring."
               : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
           )
+          if !state.demo && !useFoam {
+            Toggle("Marked ball · optical spin only", isOn: $opticalOnly)
+            Text("Use bold, irregular dark dots on a white ball in bright light at 240 fps. When enabled, launches without a consistent rotation stay in history and leave your score unchanged.").font(.footnote)
+          }
           if useFoam {
             Text(
               "Tracked angles and club motion drive the simulation. Centered contact is assumed. Uncertain shots are saved without a score."
@@ -536,6 +574,7 @@ struct BallSettings: View {
         ToolbarItem(placement: .confirmationAction) {
           Button("Apply") {
             state.selectBall(useFoam ? profile : nil)
+            state.setOpticalOnly(!useFoam && opticalOnly)
             dismiss()
           }.accessibilityIdentifier("applyProfile")
         }

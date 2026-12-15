@@ -19,6 +19,7 @@ import {
   foot,
 } from "./physics.js";
 import { createScene } from "./scene.js";
+import { courseTreeStops } from "./obstacles.js";
 const $ = (id) => document.getElementById(id);
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 const archived = window.swingScopeReplay;
@@ -683,7 +684,7 @@ $("help").onclick = () => {
     <p>Tap the map or course to aim. The arrows adjust aim by half a degree. Tap the hole number for the scorecard or to switch holes.</p>
     <p>The tracer follows the simulated ball. The camera turns toward the ball, then follows it through flight and roll. Accept the shot to continue or take a mulligan.</p>
     <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p>
-    <p>Independent Dimple preview. Terrain and routes are approximate. Trees and scenery are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
+    <p>Independent Dimple preview. Terrain and routes are approximate. Tree trunks can stop shots. Foliage and rocks are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
     <p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>`,
   );
 };
@@ -836,12 +837,16 @@ function draw(clock, savedTime) {
 }
 async function start() {
   const [json, dem] = await Promise.all([unpack("layout"), unpack("dem")]);
-  c = makeCourse(
-    JSON.parse(new TextDecoder().decode(json)),
-    new Uint16Array(dem),
-  );
-  if (player) document.documentElement.classList.add("unity");
-  else scene = createScene($("world"), c);
+  const layout = JSON.parse(new TextDecoder().decode(json));
+  c = makeCourse(layout, new Uint16Array(dem));
+  if (player) {
+    document.documentElement.classList.add("unity");
+    const groves = c.paths.map(path => courseTreeStops(layout.unityTrees, path));
+    c.obstacle = (from, to, a, b) => groves[number - 1](from, to, a, b);
+  } else {
+    scene = createScene($("world"), c);
+    c.obstacle = scene.obstacle;
+  }
   scene?.light(evening);
   $("club").innerHTML = bag
     .map(([name], i) => '<option value="' + i + '">' + name + "</option>")

@@ -100,8 +100,16 @@ enum Estimator {
     return solve(initial, setup, burst: burst)
   }
 
-  private static func solve(_ points: [Detection], _ setup: Calibration, burst: FoamBurst?)
-    -> Launch?
+  // Blurred streaks can have a precise center but an unreliable diameter.
+  static func fitCenters(_ points: [Detection], _ setup: Calibration) -> Launch? {
+    guard setup.foam == nil, let first = points.first, let last = points.last,
+      (0.015...0.09).contains(last.time - first.time)
+    else { return nil }
+    return solve(points, setup, burst: nil, centersOnly: true)
+  }
+
+  private static func solve(_ points: [Detection], _ setup: Calibration, burst: FoamBurst?,
+    centersOnly: Bool = false) -> Launch?
   {
     guard points.count >= 5, let pose = try? setup.solve(), pose.sensitivity <= 2,
       zip(points, points.dropFirst()).allSatisfy({ $0.time < $1.time && $1.time - $0.time < 0.03 })
@@ -110,6 +118,12 @@ enum Estimator {
     func errors(_ q: SIMD4<Double>) -> [Double] {
       let velocity = pose.forward * q.x + pose.right * q.y + pose.up * q.z
       let speed = simd_length(velocity)
+      let horizontal = max(1e-6, hypot(q.x, q.y))
+      let liftAxis = pose.up * horizontal - (pose.forward * q.x + pose.right * q.y) * (q.z / horizontal)
+      let drag = 0.23 + 0.12 / (1 + pow(speed / 32, 6))
+      let lift = 0.25 / (1 + pow(speed / 65, 3))
+      let forceScale = 0.5 * 1.184 * Double.pi * radius * radius / 0.04593
+      let accel = (liftAxis * lift - velocity * drag) * (forceScale * speed) - pose.up * 9.80665
       var out = [Double]()
       let path = burst?.positions(
         V3(q.x, q.y, q.z), times: points.map { $0.time - originTime + q.w / 240 })
@@ -117,6 +131,9 @@ enum Estimator {
         let xyz: V3
         if let offset = path?[index] {
           xyz = pose.center + pose.forward * offset.x + pose.right * offset.y + pose.up * offset.z
+        } else if centersOnly {
+          let dt = p.time - originTime + q.w / 240
+          xyz = pose.center + dt * (velocity + accel * (0.5 * dt))
         } else {
           let dt = p.time - originTime + q.w / 240
           let travel =
@@ -126,7 +143,7 @@ enum Estimator {
         let uv = setup.project(xyz)
         out += [
           uv.x - p.pixel.x, uv.y - p.pixel.y,
-          0.55 * (2 * setup.ballRadius * setup.focal / xyz.z - p.diameter),
+          centersOnly ? 0 : 0.55 * (2 * setup.ballRadius * setup.focal / xyz.z - p.diameter),
         ]
       }
       return out
@@ -144,7 +161,7 @@ enum Estimator {
       var b = SIMD4<Double>.zero
       for i in r.indices {
         let row = SIMD4(columns[0][i], columns[1][i], columns[2][i], columns[3][i])
-        let w = 1 / sqrt(1 + r[i] * r[i])
+        let w = 1 / sqrt((centersOnly ? 0.4225 : 1) + r[i] * r[i])
         for k in 0..<4 { a[k] += row * (row[k] * w) }
         b += row * (r[i] * w)
       }
@@ -162,6 +179,7 @@ enum Estimator {
     let sizeErrors = points.indices.map { abs(e[3 * $0 + 2]) / 0.55 }.sorted()
     // Below the old 15 mph floor a few pixels of jitter can resemble a
     // launch. Require a longer, clean, independently observed flight.
+    if centersOnly && (median > 1.5 || q.w > 6 || q.w == 0) { return nil }
     if speed < 15 {
       guard let first = points.first, let last = points.last, points.count >= 10,
         last.time - first.time >= 0.035, last.pixel.distance(first.pixel) >= 22,

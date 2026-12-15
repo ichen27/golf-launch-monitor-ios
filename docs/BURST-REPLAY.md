@@ -1,6 +1,6 @@
 # Calibrated short-flight replay
 
-This offline experiment asks which information a single high-speed rear view can recover. It leaves live iOS readings, capture and scoring unchanged. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
+This offline experiment asks which information a single high-speed rear view can recover. The Python pipeline runs offline. See the [phone checks](PHONE-ACCURACY.md) for how individual methods are used in the app. [Synthetic scorecard](../examples/benchmark/contrast.json) · [Launch benchmark](LAUNCH-BENCHMARK.md) · [Earlier spin study](RESEARCH.md#spin-transfer-experiment)
 
 ## What to measure
 

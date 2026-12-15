@@ -90,6 +90,9 @@ struct SpinModels: Decodable {
 
 struct SpinVote {
   let rpm, axis, score: Double
+  // Retain the original bins for all confidence and agreement checks.
+  var fineRPM: Double?
+  var fineAxis: Double?
   func close(to other: SpinVote, rpmLimit: Double = 250, axisLimit: Double = 6) -> Bool {
     abs(rpm - other.rpm) <= rpmLimit && abs(axis - other.axis) <= axisLimit
   }
@@ -121,18 +124,21 @@ enum AutomaticSpin {
       })
     else { return nil }
     return .init(
-      source: .optical, rpm: mid.rpm, axisDegrees: mid.axis,
+      source: .optical, rpm: median(cluster.map { $0.fineRPM ?? $0.rpm }),
+      axisDegrees: median(cluster.map { $0.fineAxis ?? $0.axis }),
       reason: "Experimental · rotation agreed across multiple frame windows.")
   }
 
   static func resolve(
-    launch: Launch?, foam: PracticeBall?, windows: [SpinVote?], models: SpinModels?
+    launch: Launch?, foam: PracticeBall?, windows: [SpinVote?], models: SpinModels?,
+    opticalOnly: Bool = false
   ) -> SpinReading {
     guard let launch else { return .none("No reliable launch.") }
     if let match = optical(windows) { return match }
     if foam != nil {
       return .none("Foam rotation was unclear.")
     }
+    if opticalOnly { return .none("Marked ball · rotation unclear. Launch saved without scoring.") }
     guard let models else { return .none("Spin models are unavailable.") }
     return models.estimate(launch)
       ?? .none("No optical match and launch outside the estimate range.")

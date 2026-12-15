@@ -8,6 +8,7 @@ import { mountReplay } from "../replay.js";
 import { sessionBridge } from "../session.js";
 import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
+import { rangeTreeStops } from "../obstacles.js";
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
 import { teeCamera } from "./terrain.js";
@@ -20,6 +21,8 @@ const $ = (id) => document.getElementById(id);
 const { pins, trees, shots, heights, spots, woods } = JSON.parse(
   $("model").textContent,
 );
+const rangeStops = rangeTreeStops(woods);
+const pinStops = rangeTreeStops(trees);
 const clubs = [...new Set(shots.map((s) => s.club))];
 const radiusYards = ballRadius / yard, poleYards = poleHeight / yard;
 const point = (x, y, z) => new T.Vector3(x, y, -z);
@@ -362,7 +365,7 @@ async function swing(record, sensed = null) {
         ? await bridge.send("record", rangeCheckpoint(target, aim, count))
         : null);
       if (record && !capture) { lock(false); update(); return; }
-      event = rangeStroke(id, target, aim, shot, capture, count);
+      event = rangeStroke(id, target, aim, shot, capture, count, target ? pinStops : rangeStops);
       await bridge.send("shot", event.state, event.shot);
     } catch (error) {
       lock(false);
@@ -374,7 +377,10 @@ async function swing(record, sensed = null) {
   }
   update();
   lock(true);
-  if (!event) event = rangeStroke("preview", range ? null : pin, aim, shot, null, history.length);
+  if (!event) {
+    event = rangeStroke("preview", range ? null : pin, aim, shot, null, history.length,
+      range ? rangeStops : pinStops);
+  }
   showFlight(event.shot, () => finishSwing(event));
 }
 function showFlight(flight, finish) {

@@ -61,6 +61,19 @@ final class Session: ObservableObject {
     var fullHD: Bool { isFoam || self == .marked }
   }
   private static let profileKey = "SwingScope.practiceBall"
+  private static let opticalKey = "SwingScope.opticalOnly"
+  static func liveSetup(defaults: UserDefaults = .standard) -> Calibration {
+    var setup = Calibration.initial
+    setup.foam = liveProfile(defaults: defaults)
+    setup.opticalOnly = setup.foam == nil && defaults.bool(forKey: opticalKey)
+    return setup
+  }
+
+  func setOpticalOnly(_ value: Bool, defaults: UserDefaults = .standard) {
+    guard !demo, phase == .setup else { return }
+    defaults.set(value, forKey: Self.opticalKey)
+    calibration.opticalOnly = calibration.foam == nil && value
+  }
   // An optional per-install preset seeds an unconfigured phone. An explicit
   // selection in the app, including Regulation, always takes precedence.
   static func liveProfile(
@@ -103,10 +116,18 @@ final class Session: ObservableObject {
   @Published private(set) var locatingBall = false
   @Published var inspectCamera = false
   private var alignment = BallAlignment()
+  private var restingViews = [(Pixel, CGImage)]()
+  func estimateLensHeight() -> Double? {
+    guard canStartTracking, restingViews.count == 3,
+      restingViews.allSatisfy({ $0.0.distance(calibration.ball) <= 2 })
+    else { return nil }
+    return BallSilhouette.estimate(restingViews.map { $0.1 }, setup: calibration)?.height
+  }
   private var confirmedAt = -Double.infinity
 
   private func clearDetection() {
     alignment = BallAlignment()
+    restingViews.removeAll()
     candidate = nil
     outsideBall = nil
     hasBall = false
@@ -198,13 +219,54 @@ final class Session: ObservableObject {
   private var lockUp: V3?
   private var request = 0
   private let camera = Camera()
+  @Published private(set) var timingMessage = ""
+  @Published private(set) var sweeping = false
+  private var sweepID = 0
+
+  func cancelSweep() {
+    sweepID += 1
+    sweeping = false
+    timingMessage = ""
+    camera.setSweep(false)
+  }
+  func beginSweep() {
+    guard phase == .setup, let info = format, !info.demo, !sweeping else { return }
+    let id = sweepID
+    sweeping = true
+    timingMessage = "Slide the edge left and right now…"
+    camera.setSweep(true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+      guard let self, id == self.sweepID else { return }
+      self.camera.setSweep(false) { [weak self] sweep in
+        guard let self, id == self.sweepID else { return }
+        self.sweeping = false
+        guard self.phase == .setup, info.timingKey == self.format?.timingKey,
+          let t = sweep.estimate(limit: info.readoutLimit)
+        else {
+          self.timingMessage = "Inconsistent sweep. Timing unchanged."
+          return
+        }
+        self.calibration.readout = t
+        self.timingMessage = String(format: "Sweep estimate %+.2f ms", t * 1000)
+      }
+    }
+  }
   @Published var swingStatus = ""
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
   private var watchID = 0
+  private var reservations = [UUID: (round: UUID?, sequence: Int)]()
+  private var pendingImpacts: Int { reservations.count }
+
+  func nextSequence(in id: UUID) -> Int {
+    let pending = reservations.values.filter { $0.round == id }.map { $0.sequence }.max() ?? 0
+    return max(shots(in: id).first?.sequence ?? 0, pending) + 1
+  }
+  private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
   var automatic: Bool { automaticResult != nil }
   func disarm() {
+    if automatic && phase == .processing { phase = .setup }
     watchID += 1
     automaticResult = nil
     camera.pauseMonitoring()
@@ -240,19 +302,15 @@ final class Session: ObservableObject {
           let (frames, placement, capture) = try outcome.get()
           var shot = Shot(
             calibration: placement, capture: capture ?? self.format ?? info, reference: self.reference)
+          guard self.pendingImpacts < 3 else {
+            throw Issue("Shot queue full. Capture paused. Wait for saved shots and realign.")
+          }
           try self.link(&shot)
           shot.error = "Recording incomplete"
           try shot.save()
+          self.reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
           shot.error = nil
-          self.phase = .processing
-          self.swingStatus = "Reading flight"
-          let item = shot
-          Task { @MainActor in
-            do {
-              try await ImpactBuffer.write(frames, to: item.movie)
-              self.finish(item, error: nil, impactWindow: true)
-            } catch { self.finish(item, error: error.localizedDescription, impactWindow: true) }
-          }
+          self.finish(shot, error: nil, frames: frames)
         } catch {
           self.disarm()
           self.alignmentLost = true
@@ -323,8 +381,7 @@ final class Session: ObservableObject {
         }
         self.demo = false
         self.phase = .setup
-        self.calibration = .initial
-        self.calibration.foam = Self.liveProfile()
+        self.calibration = Self.liveSetup()
         self.preview = nil
         self.findBall()
         self.format = nil
@@ -358,6 +415,11 @@ final class Session: ObservableObject {
             }
             if show, let marks {
               self.updateBall(marks)
+              if self.phase == .setup, info.width == 1920, info.height == 1080,
+                self.ballConfirmed, self.calibration.foam == nil {
+                self.restingViews.append((self.calibration.ball, frame))
+                if self.restingViews.count > 3 { self.restingViews.removeFirst() }
+              } else { self.restingViews.removeAll() }
               if let samples {
                 self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
               }
@@ -454,20 +516,29 @@ final class Session: ObservableObject {
     phase = .processing
     camera.end()
   }
-  private func finish(_ item: Shot, error: String?, impactWindow: Bool = false) {
+  private func finish(_ item: Shot, error: String?, frames: [CMSampleBuffer]? = nil) {
     timer?.invalidate()
     phase = .processing
     let moved = movement
     let token = watchID
     let auto = automatic
-    Task { @MainActor in
+    let prior = analysisTail
+    analysisTail = Task { @MainActor in
+      // Serial analysis bounds inference load. The capture queue continues independently.
+      await prior?.value
+      defer {
+        self.reservations[item.id] = nil
+        if self.pendingImpacts == 0 { self.analysisTail = nil }
+      }
       var shot = item
       do {
         if let error { throw Issue(error) }
+        if let frames { try await ImpactBuffer.write(frames, to: item.movie) }
         var analysis = try await Analyzer.analyze(
-          item.movie, calibration: item.calibration, impactWindow: impactWindow)
+          item.movie, calibration: item.calibration, impactWindow: frames != nil)
         if moved {
           analysis.launch = nil
+          analysis.contrastCheck = nil
           analysis.regulationProjection = nil
           analysis.spin = .none("Camera moved during the shot.")
           analysis.status = "Phone moved · capture only"
@@ -488,14 +559,15 @@ final class Session: ObservableObject {
         try shot.save()
         replace(shot)
         if auto {
-          guard token == watchID, item.roundID == round?.id else {
-            phase = .setup
-            return
-          }
-          phase = .ready
+          // A late clip stays in history but cannot advance a second lie or a new round.
+          guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
-          automaticResult = nil
-          swingStatus = ""
+          if frames == nil || shot.launchForPlay?.valid == true {
+            disarm()
+            phase = .ready
+          } else if pendingImpacts == 1 {
+            phase = .ready
+          }
           reply?(shot)
           return
         }
@@ -503,6 +575,7 @@ final class Session: ObservableObject {
       } catch {
         notice = error.localizedDescription
         if auto {
+          guard token == watchID else { return }
           disarm()
           alignmentLost = true
         }

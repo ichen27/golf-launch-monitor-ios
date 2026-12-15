@@ -273,7 +273,7 @@ extension Session {
     }
     shot.roundID = round.id
     shot.mapID = round.mapID
-    shot.sequence = (currentShots.first?.sequence ?? 0) + 1
+    shot.sequence = nextSequence(in: round.id)
     shot.hole = round.mode == .course ? round.checkpoint?.number ?? 1 : nil
   }
 }

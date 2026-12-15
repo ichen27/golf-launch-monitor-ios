@@ -305,9 +305,9 @@ final class ImpactBuffer {
   func drain() throws -> [CMSampleBuffer] {
     guard
       VTCompressionSessionCompleteFrames(encoder, untilPresentationTimeStamp: .invalid) == noErr,
-      !lock.withLock({ failure }), frames.count >= 5
+      let snapshot = lock.withLock({ failure ? nil : frames }), snapshot.count >= 5
     else { throw Issue("Too few frames to track the ball.") }
-    return frames
+    return snapshot
   }
   static func write(_ frames: [CMSampleBuffer], to url: URL) async throws {
     guard let first = frames.first, let description = first.formatDescription else {

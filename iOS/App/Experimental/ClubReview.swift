@@ -57,6 +57,17 @@ struct ClubReview: View {
               format: "%d pre-impact model frames · Estimated speed error %.1f mph",
               reading.count, reading.speedError)
           ).font(.footnote)
+          if shot.calibration.foam == nil,
+            let head = ClubImpact.headMass(shot.reference.club),
+            let angles = ClubImpact.orientation(head: head, delivery: .init(
+              speed: reading.speed, path: reading.path, attack: reading.attack,
+              speedError: reading.speedError, count: reading.count),
+              elevation: launch.elevation, direction: launch.direction, foam: false) {
+            LabeledContent("Estimated face", value: String(format: "%+.1f°", angles.face))
+            LabeledContent("Estimated face to path", value: String(format: "%+.1f°", angles.faceToPath))
+            LabeledContent("Estimated dynamic loft", value: String(format: "%.1f°", angles.loft))
+            Text("Assumes centered contact. Toe, heel and high or low strikes can bias all three estimates. Impact location is unknown.").font(.footnote)
+          }
           if let refit = reading.refit {
             LabeledContent(
               "Refitted foam speed", value: String(format: "%.1f mph", refit.launch.mph))
@@ -80,7 +91,7 @@ struct ClubReview: View {
             "\(result.samples.filter { !$0.interpolated }.count) tracked frames · \(result.samples.filter(\.interpolated).count) interpolated"
           ).font(.footnote)
           Text(
-            "Open Replay swing and tap Club for a close-up. The line marks a visible edge in the image. Face angle to target is unknown."
+            "Open Replay swing and tap Club for a close-up. The line marks a visible edge in the image. This edge alone cannot give face angle."
           )
           .font(.footnote)
         }
@@ -220,7 +231,7 @@ struct ClubZoom: View {
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)
               Text(
-                "The line follows a visible clubhead edge. Tilt is relative to screen horizontal. Face angle to target is unknown."
+                "The line follows a visible clubhead edge. Tilt is relative to screen horizontal. This edge alone cannot give face angle."
               )
               .font(.caption).foregroundStyle(quiet)
             }.font(.subheadline.bold()).monospacedDigit()

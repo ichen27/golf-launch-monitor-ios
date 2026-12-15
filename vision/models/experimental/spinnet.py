@@ -67,8 +67,8 @@ class SpinNet:
         self.model.load_state_dict(d["rank"])
 
     @torch.inference_mode()
-    def predict(self, images, times, track, angles, pose, rate, scale):
-        raw = evidence(images, times, track, angles, pose, rate, scale)
+    def predict(self, images, times, track, angles, pose, rate, scale, *, refine=False):
+        raw = evidence(images, times, track, angles, pose, rate, scale, refine=refine)
         if raw is None:
             return None, 0.0, None
         coords, x = raw

@@ -1,5 +1,6 @@
 import { ballRadius, poleHeight, poleDiameter, flagHeight, flagWidth, markerDiameter } from "./scale.js";
 import { createTracer } from "./tracer.js";
+import { treeStops } from "./obstacles.js";
 import * as T from "three";
 import { frameBall } from "./playback.js";
 import { move, dist } from "./physics.js";
@@ -542,6 +543,7 @@ export function createScene(canvas, c) {
   return {
     draw,
     project,
+    obstacle: treeStops(trees.map(tree => [tree.position.x, tree.position.z, tree.scale.y])),
     light: (evening) => {
       golden.value = evening ? 1 : 0;
       sun.color.setHex(evening ? 0xffc184 : 0xffefd2);

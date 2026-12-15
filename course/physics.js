@@ -94,6 +94,25 @@ export const bag = [
   ["SW", 70, 34, 9400],
   ["LW", 59, 38, 9100],
 ];
+// [first-hop restitution, horizontal retention, rolling deceleration (m/s²)].
+// These are simulation presets. A virtual range cannot identify local turf.
+const turf = {
+  green: [0.06, 0.81, 1.22],
+  fairway: [0.06, 0.8, 1.55],
+  tee: [0.06, 0.78, 1.8],
+  rough: [0.035, 0.45, 3.8],
+  bunker: [0, 0.12, 7.5],
+  sand: [0, 0.12, 7.5],
+};
+
+// Use speed relative to the local slope. The normal impulse and surviving
+// backspin dissipate forward speed once, before the first hop.
+export function firstBounce(type, horizontal, down, backspin) {
+  const [elastic, retention] = turf[type];
+  const tangent = Math.max(0.07 * horizontal, horizontal - 0.42 * down - 0.28 * backspin);
+  return [elastic * down, retention * tangent];
+}
+
 export function simulate(
   course,
   start,
@@ -162,8 +181,26 @@ export function simulate(
   }
   const add = (a, b, s) => a.map((x, i) => x + b[i] * s);
   const gap = () => p[2] - course.height(world()) - ballRadius;
+  let stopped = false;
+  function obstruction(from, before, above, step) {
+    if (!course.obstacle) return false;
+    const fraction = course.obstacle(from, world(), above, Math.max(0, gap()));
+    if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) return false;
+    p = p.map((value, j) => before[j] + fraction * (value - before[j]));
+    t += step * fraction;
+    const bottom = course.height(world()) + ballRadius;
+    // No sideways deflection model. Drop vertically from the contact.
+    if (p[2] > bottom + 0.001) {
+      record();
+      t += Math.sqrt(2 * (p[2] - bottom) / 9.81);
+    }
+    p[2] = bottom;
+    stopped = true;
+    return true;
+  }
   for (let i = 0; i < 2000; i++) {
     let old = p,
+      from = course.obstacle && world(),
       above = gap(),
       mid = add(v, accel(v, t), dt / 2);
     p = add(p, mid, dt);
@@ -173,7 +210,11 @@ export function simulate(
     if (g <= 0) {
       let fraction = Math.max(0, above) / (Math.max(0, above) - g || 1);
       p = add(old, mid, dt * fraction);
-      t += dt * fraction;
+      if (!obstruction(from, old, above, dt * fraction)) t += dt * fraction;
+      record();
+      break;
+    }
+    if (obstruction(from, old, above, dt)) {
       record();
       break;
     }
@@ -184,33 +225,31 @@ export function simulate(
     carry = dist(start, first),
     land = course.surface(first),
     hang = t;
-  // Approximate impact loss, short hops and slope-dependent rolling resistance.
-  const properties = {
-    green: [0.2, 0.32, 0.57],
-    fairway: [0.26, 0.44, 1.55],
-    tee: [0.25, 0.4, 1.8],
-    rough: [0.11, 0.21, 3.8],
-    bunker: [0.04, 0.055, 7.5],
-  };
-  let bounce = 0,
-    rolling = false;
-  for (let i = 0; i < 1600; i++) {
-    let pos = world(),
-      type = course.surface(pos);
-    if (!properties[type]) break;
-    let [elastic, retain, friction] = properties[type];
+  const backspin = (spin * Math.PI / 30) * ballRadius * Math.exp(-0.04 * hang) * cs;
+  let bounced = false, rolling = false;
+  for (let i = 0; i < 1600 && !stopped; i++) {
+    const pos = world(), type = course.surface(pos);
+    // Water and out preserve penalties. Deep rough, dense vegetation, bushes
+    // and other non-playable ground stop the ball at the point of entry.
+    if (!Object.hasOwn(turf, type)) break;
+    const friction = turf[type][2];
     let slope = (theta) =>
       course.height(move(pos, theta, 0.5)) -
       course.height(move(pos, theta, -0.5));
     let sx = slope(h),
       sy = slope(h + Math.PI / 2);
     if (!rolling && gap() < 0.001 && v[2] <= sx * v[0] + sy * v[1]) {
-      let up = Math.max(0, (sx * v[0] + sy * v[1] - v[2]) * elastic);
-      let damping = retain * Math.max(0.33, 1 - spin / 15500);
-      v[0] *= damping;
-      v[1] *= damping;
+      const horizontal = Math.hypot(v[0], v[1]);
+      const down = sx * v[0] + sy * v[1] - v[2];
+      const [up, tangent] = bounced
+        ? [0, horizontal * 0.8]
+        : firstBounce(type, horizontal, down, backspin);
+      const factor = Math.min(1, tangent / Math.max(1e-9, horizontal));
+      v[0] *= factor;
+      v[1] *= factor;
       v[2] = up + sx * v[0] + sy * v[1];
-      rolling = up < 0.65 || ++bounce >= 2;
+      bounced = true;
+      rolling = up < 0.65;
     }
     let step = 0.02;
     if (rolling) {
@@ -223,7 +262,9 @@ export function simulate(
       v[1] *= loss;
       v[2] = 0;
     } else v[2] -= 9.81 * step;
+    const before = p, above = Math.max(0, gap());
     p = add(p, v, step);
+    if (obstruction(pos, before, above, step)) break;
     t += step;
     let floor = course.height(world()) + ballRadius;
     p[2] = rolling ? floor : Math.max(p[2], floor);

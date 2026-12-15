@@ -298,12 +298,12 @@ struct CourseView: View {
         if state.showDetection {
           LivePlacementView(state: state).ignoresSafeArea().transition(.opacity)
         }
-        if state.locatingBall || state.readyToSwing {
+        if !state.busy, state.locatingBall || state.readyToSwing {
           ClubMenu(state: state)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 66)
         }
-        if state.readyToSwing {
+        if !state.busy, state.readyToSwing {
           Button {
             state.inspectCamera.toggle()
           } label: {
@@ -317,10 +317,12 @@ struct CourseView: View {
       }
       if automatic && pendingWatch != nil {
         HStack(spacing: 8) {
-          let ready = state.readyToSwing || state.demo && !state.busy && hint.isEmpty
+          let ready = !state.busy && (state.readyToSwing || state.demo && hint.isEmpty)
           Image(systemName: ready ? "checkmark.circle.fill" : "scope")
             .font(.headline).foregroundStyle(ready ? accent : caution)
-          if state.demo && samplePlayed && !state.busy {
+          if state.busy {
+            Text("Reading flight")
+          } else if state.demo && samplePlayed {
             Button(hint.isEmpty ? "Next example" : hint + " · retry") { listen() }
               .accessibilityIdentifier("nextExample")
           } else {
@@ -498,9 +500,11 @@ struct CourseView: View {
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        let unscored = shot.calibration.foam != nil && shot.analysis?.launch != nil
+        let unscored = (shot.calibration.foam != nil || shot.calibration.opticalOnly == true)
+          && shot.analysis?.launch != nil
         let message = unscored ? shot.status : "No read · shot saved"
-        if state.demo { hint = message } else { listen(previous: message) }
+        // The live watch remains armed across no-reads.
+        hint = message
         return
       }
       let callback = pendingWatch

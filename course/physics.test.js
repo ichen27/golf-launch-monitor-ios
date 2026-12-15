@@ -1,10 +1,11 @@
+import "./obstacles.test.js";
 import { readShots } from "./records.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
-  simulate,
+  simulate, firstBounce,
   angle,
   makeCourse,
   autoPutts,
@@ -127,5 +128,45 @@ test("captured launch accepts the same bounded flight profile as the native solv
   check(shot.first[1] / yard, 9.01611);
   for (const invalid of [[], null, [0.2, 0.25, 0.05, 2, NaN], [1, 0, 0, 1, 1]]) {
     assert.throws(() => simulate(flat, [0, 0], 0, { ...launch, aero: invalid }), /profile/);
+  }
+});
+
+test("first contact responds to descent and surviving backspin", () => {
+  const speed = (down, backspin) => firstBounce("fairway", 22, down, backspin)[1];
+  assert.ok(speed(18, 6) < speed(6, 6));
+  assert.ok(speed(12, 14) < speed(12, 3));
+  assert.equal(firstBounce("bunker", 22, 12, 6)[0], 0);
+});
+
+test("equal flat landings roll farthest on green, then fairway, rough and sand", () => {
+  for (const [, speed, loft, spin] of bag) {
+    const run = (type) => simulate({ ...flat, surface: () => type }, [0, 0], 0,
+      { ...launch, speed, loft, spin });
+    const [green, fairway, rough, sand] = ["green", "fairway", "rough", "sand"].map(run);
+    for (const flight of [fairway, rough, sand]) {
+      assert.deepEqual(flight.first, green.first);
+      assert.equal(flight.hang, green.hang);
+    }
+    assert.ok(green.total > fairway.total && fairway.total > rough.total && rough.total > sand.total);
+    assert.equal(run("bunker").total, sand.total);
+    for (const type of ["deepRough", "vegetation", "tree", "bush"]) {
+      const stopped = run(type);
+      assert.equal(stopped.total, stopped.carry);
+      assert.equal(stopped.penalty, false);
+    }
+  }
+});
+
+test("intercepting an obstacle during a hop or in flight ends horizontal motion", () => {
+  const reference = simulate(flat, [0, 0], 0, launch);
+  for (const limit of [25, reference.first[0] + 0.8]) {
+    const course = { ...flat, obstacle: ([x], [next]) =>
+      x < limit && next >= limit ? (limit - x) / (next - x) : null };
+    const flight = simulate(course, [0, 0], 0, launch);
+    check(flight.end[0], limit);
+    check(flight.first[0], Math.min(limit, reference.first[0]));
+    assert.ok(flight.trace.every((p, i) => !i || p[0] >= flight.trace[i-1][0]));
+    assert.equal(flight.trace.at(-1)[0], flight.time);
+    assert.equal(flight.lie, "fairway");
   }
 });

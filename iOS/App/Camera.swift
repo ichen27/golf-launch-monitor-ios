@@ -30,9 +30,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var watch: Watch?
+  private var sweep: SensorSweep?
+  func setSweep(_ active: Bool, report: ((SensorSweep) -> Void)? = nil) {
+    queue.async {
+      let result = self.sweep
+      self.sweep = active ? SensorSweep() : nil
+      if let result, let report { DispatchQueue.main.async { report(result) } }
+    }
+  }
   typealias Swing = (frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?)
   private final class Watch {
     var impactInfo: CaptureInfo?
+    var lastReset = -Double.infinity
     var tracker: PlacementTracker
     let up: V3
     let buffer: ImpactBuffer
@@ -79,9 +88,17 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let event = watch.tracker.observe(pixel, at: pts.seconds)
       if event == .complete, let placement = watch.tracker.placement {
         let frames = try watch.buffer.drain()
-        self.watch = nil
+        // Keep the encoder/GOP history alive while the preceding clip is analyzed.
+        // A fresh tracker must verify a stationary ball before another departure.
         let capture = watch.impactInfo ?? config
-        DispatchQueue.main.async { watch.done(.success((frames, placement, capture))) }
+        watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.event = .waiting
+        watch.impactInfo = nil
+        watch.lastReset = pts.seconds
+        DispatchQueue.main.async {
+          watch.done(.success((frames, placement, capture)))
+          watch.status(.waiting)
+        }
       } else if event != watch.event {
         if event == .impact { watch.impactInfo = config }
         watch.event = event
@@ -284,6 +301,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
     guard !previewing, pts.seconds - lastPreview > 0.078,
       let d = device, let info = config
@@ -308,7 +326,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           let candidates = try self.finder?.teeCandidates(pixel) ?? []
           if let activeWatch {
             self.queue.async {
-              if self.watch === activeWatch {
+              if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {
                 activeWatch.tracker.scan(candidates, at: pts.seconds)
               }
             }
