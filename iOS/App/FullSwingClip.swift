@@ -32,7 +32,8 @@ enum FullSwingViewpoint: String, Codable {
   var lensCM: Int { self == .trailArm ? 90 : 89 }
   var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : 18 }
   var pitch: Double {
-    let aim = self == .trailArm ? 0.8 : 0.35
+    if self == .trailArm { return 3 }
+    let aim = 0.35
     let distance = self == .trailArm ? 2.5 : 1.86
     return atan2(Double(lensCM) / 100 - aim, distance) * 180 / .pi
   }
@@ -144,7 +145,7 @@ struct FullSwingClock: Codable {
 
 struct FullSwingClip: Codable, Identifiable {
   let id: UUID
-  let requestedAt: Date
+  var requestedAt: Date
   let club: String
   let mount: FullSwingMount
   let capture: CaptureInfo
@@ -158,6 +159,15 @@ struct FullSwingClip: Codable, Identifiable {
   var interrupted = false
   var mountChanged = false
   var clock: FullSwingClock?
+  struct Automatic: Codable {
+    let session: UUID
+    let sequence: Int
+    let detectedAt: Date
+    var offsetSeconds: Double?
+    var failure: String?
+    var ballRaw: Pixel?
+  }
+  var automatic: Automatic?
 
   static let root = URL.documentsDirectory.appending(
     path: "FullSwings", directoryHint: .isDirectory)
@@ -168,6 +178,10 @@ struct FullSwingClip: Codable, Identifiable {
   var summary: String {
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
     let timing = String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    if let automatic {
+      let state = interrupted || mountChanged || clock.gapCount > 0 ? " · Check clip" : ""
+      return "Auto #\(automatic.sequence) · " + timing + state
+    }
     if interrupted || mountChanged || duration < 4 { return timing + " · Check clip" }
     return clock.gapCount > 0 ? timing + " · \(clock.gapCount) gaps" : timing
   }
@@ -193,5 +207,40 @@ struct FullSwingClip: Codable, Identifiable {
       else { return nil }
       return clip
     }.sorted { $0.requestedAt > $1.requestedAt }
+  }
+}
+
+extension FullSwingAlignment {
+  /// Shift the measured target by the ball's displacement on the mat. Keeping
+  /// the old target pixel fixed would rotate the aim for every replacement.
+  func translatedBall(
+    to ball: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
+  ) throws -> FullSwingAlignment {
+    func alignment(_ center: Pixel, _ target: Pixel) throws -> FullSwingAlignment {
+      func display(_ p: Pixel) -> Pixel {
+        Pixel(1 - (p.y + 0.5) / 540, (p.x + 0.5) / 960)
+      }
+      return try FullSwingAlignment(
+        viewpoint: .trailArm, marks: [display(center), display(target)], up: up,
+        focal: focal, lensCM: lensCM, teeMM: teeMM)
+    }
+    // Revalidate the original observations under the current gravity reading.
+    _ = try alignment(ballRaw, targetRaw)
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    let normal = simd_normalize(up)
+    let height = Double(lensCM) / 100
+    let elevation = radius + Double(teeMM) / 1000
+    func intersect(_ p: Pixel, at level: Double) throws -> V3 {
+      let ray = sensor.ray(p)
+      let slope = simd_dot(ray, normal)
+      guard slope < -0.01 else { throw Issue("Both marks must be below the horizon.") }
+      return ray * ((level - height) / slope)
+    }
+    // The two centers have equal elevation, so their difference is horizontal.
+    let shift = try intersect(ball, at: elevation) - intersect(ballRaw, at: elevation)
+    let target = try intersect(targetRaw, at: 0) + shift
+    guard target.z > 0 else { throw Issue("Mark the ball and target again.") }
+    return try alignment(ball, sensor.project(target))
   }
 }

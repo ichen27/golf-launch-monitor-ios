@@ -252,19 +252,23 @@ final class ImpactBuffer {
   private var failure = false
   private var dropped = 0
   var droppedFrames: Int { lock.withLock { dropped } }
-  private static func keyframe(_ sample: CMSampleBuffer) -> Bool {
+  static func keyframe(_ sample: CMSampleBuffer) -> Bool {
     let attrs =
       CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
       as? [[String: Any]]
     return attrs?.first?[kCMSampleAttachmentKey_NotSync as String] as? Bool != true
   }
-  init(format: CaptureInfo) throws {
+  convenience init(format: CaptureInfo) throws {
+    try self.init(width: format.width, height: format.height, fps: format.fps)
+  }
+
+  init(width: Int, height: Int, fps: Int) throws {
     var session: VTCompressionSession?
-    fps = format.fps
+    self.fps = fps
     guard
       VTCompressionSessionCreate(
-        allocator: nil, width: Int32(format.width),
-        height: Int32(format.height), codecType: kCMVideoCodecType_H264,
+        allocator: nil, width: Int32(width),
+        height: Int32(height), codecType: kCMVideoCodecType_H264,
         encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil,
         outputCallback: nil, refcon: nil, compressionSessionOut: &session) == noErr,
       let session
@@ -329,6 +333,15 @@ final class ImpactBuffer {
     return try window(snapshot, endingAt: target ?? snapshot.last!.presentationTimeStamp.seconds)
   }
 
+  // A rolling capture must never flush or stall the encoder while waiting for
+  // follow-through. Retain compressed packets only when the tail is ready.
+  func history(through end: Double) -> [CMSampleBuffer]? {
+    lock.withLock {
+      guard let last = frames.last, last.presentationTimeStamp.seconds >= end else { return nil }
+      return frames
+    }
+  }
+
   // Diagnostics can only copy packets the encoder has already finished.
   func evidence(around time: Double) -> [CMSampleBuffer]? {
     let snapshot = lock.withLock { frames }
@@ -349,7 +362,9 @@ final class ImpactBuffer {
     else { throw Issue("Impact window unavailable.") }
     return Array(snapshot[start...stop])
   }
-  static func write(_ frames: [CMSampleBuffer], to url: URL) async throws {
+  static func write(
+    _ frames: [CMSampleBuffer], to url: URL, mount: FullSwingMount = .landscape
+  ) async throws {
     guard let first = frames.first, let description = first.formatDescription else {
       throw Issue("No video frames.")
     }
@@ -357,6 +372,10 @@ final class ImpactBuffer {
     let input = AVAssetWriterInput(
       mediaType: .video, outputSettings: nil, sourceFormatHint: description)
     input.mediaTimeScale = 60000
+    if mount == .portrait {
+      let height = Int(CMVideoFormatDescriptionGetDimensions(description).height)
+      input.transform = mount.transform(height: height)
+    }
     guard writer.canAdd(input) else { throw Issue("Cannot save the impact video.") }
     writer.add(input)
     guard writer.startWriting() else { throw writer.error ?? Issue("Cannot start recording.") }

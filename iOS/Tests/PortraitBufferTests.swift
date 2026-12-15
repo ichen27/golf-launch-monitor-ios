@@ -1,0 +1,114 @@
+import AVFoundation
+import XCTest
+
+@testable import SwingScope
+
+final class PortraitBufferTests: XCTestCase {
+  private let format = CaptureInfo(
+    fps: 120, width: 320, height: 180, exposure: 0.001, iso: 200, camera: "test", demo: true)
+
+  private func frameMaker() throws -> (Int) throws -> CMSampleBuffer {
+    var pixel: CVPixelBuffer?
+    XCTAssertEqual(
+      CVPixelBufferCreate(
+        nil, format.width, format.height, kCVPixelFormatType_32BGRA,
+        [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &pixel),
+      kCVReturnSuccess)
+    let image = try XCTUnwrap(pixel)
+    var hint: CMVideoFormatDescription?
+    XCTAssertEqual(
+      CMVideoFormatDescriptionCreateForImageBuffer(
+        allocator: nil, imageBuffer: image, formatDescriptionOut: &hint), noErr)
+    let description = try XCTUnwrap(hint)
+    let scale = Int32(format.fps)
+    return { index in
+      var sample: CMSampleBuffer?
+      var timing = CMSampleTimingInfo(
+        duration: CMTime(value: 1, timescale: scale),
+        presentationTimeStamp: CMTime(value: Int64(12000 + index), timescale: scale),
+        decodeTimeStamp: .invalid)
+      XCTAssertEqual(
+        CMSampleBufferCreateReadyWithImageBuffer(
+          allocator: nil, imageBuffer: image, formatDescription: description,
+          sampleTiming: &timing, sampleBufferOut: &sample), noErr)
+      return try XCTUnwrap(sample)
+    }
+  }
+
+  func testConsecutivePortraitTakesAndEarlyStop() async throws {
+    let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sample = try frameMaker()
+    let ring = try PortraitBuffer(fps: format.fps) { XCTFail($0) }
+    let saved = expectation(description: "Three independent clocks")
+    saved.expectedFulfillmentCount = 3
+    saved.assertForOverFulfill = true
+    let impacts = [300, 390, 810]
+    func path(_ index: Int) -> URL { dir.appendingPathComponent("\(index).mov") }
+    // An omitted camera frame belongs to both overlapping takes. A third
+    // trigger occurs after the history has rolled over, just before disarm.
+    for i in 0...840 where i != 260 {
+      ring.append(try sample(i))
+      if impacts.contains(i - 8) {
+        let index = i - 8
+        ring.save(to: path(index), impact: 100 + Double(index) / 120) { result in
+          defer { saved.fulfill() }
+          switch result {
+          case .success(let offset):
+            XCTAssertGreaterThanOrEqual(offset, 2 - 0.0001)
+            XCTAssertLessThan(offset, 2.26)
+          case .failure(let error): XCTFail(error.localizedDescription)
+          }
+        }
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    ring.stop()
+    ring.stop()
+    await fulfillment(of: [saved], timeout: 10)
+    for index in impacts {
+      let url = path(index)
+      let clock = try await FullSwingClock.read(url, mount: .portrait, capture: format)
+      let duration = try XCTUnwrap(clock.seconds.last)
+      XCTAssertEqual(clock.gapCount, index == 810 ? 0 : 1)
+      let target = index == 810 ? 0.25 : 1.3
+      XCTAssertGreaterThanOrEqual(duration, 2 + target - 0.001)
+      XCTAssertLessThan(duration, 2.26 + target)
+      let asset = AVURLAsset(url: url)
+      let tracks = try await asset.loadTracks(withMediaType: .video)
+      let reader = try AVAssetReader(asset: asset)
+      let output = AVAssetReaderTrackOutput(
+        track: try XCTUnwrap(tracks.first),
+        outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+      reader.add(output)
+      XCTAssertTrue(reader.startReading())
+      var count = 0
+      while let frame = output.copyNextSampleBuffer() {
+        XCTAssertNotNil(frame.imageBuffer)
+        count += 1
+      }
+      XCTAssertEqual(reader.status, .completed)
+      XCTAssertEqual(count, clock.seconds.count)
+    }
+  }
+
+  func testBadClockDisarmsAndRejectsLateSaves() throws {
+    let sample = try frameMaker()
+    XCTAssertThrowsError(try PortraitBuffer(fps: 0) { _ in })
+    var failures = [String]()
+    let ring = try PortraitBuffer(fps: format.fps) { failures.append($0) }
+    let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+    let reject: (Result<Double, Error>) -> Void = { result in
+      if case .success = result { XCTFail("Unexpected movie") }
+    }
+    ring.save(to: url, impact: 100, done: reject)
+    ring.append(try sample(0))
+    ring.save(to: url, impact: .nan, done: reject)
+    ring.append(try sample(0))
+    ring.append(try sample(1))
+    XCTAssertEqual(failures.count, 1)
+    ring.save(to: url, impact: 100, done: reject)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+  }
+}

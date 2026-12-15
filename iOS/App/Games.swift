@@ -73,6 +73,7 @@ struct RoundRecord: Codable, Identifiable {
   var started = Date()
   var ended: Date?
   var checkpoint: GameCheckpoint?
+  var portrait: Bool?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
     guard mode == .course else { return "Range practice" }
@@ -194,9 +195,17 @@ struct GameStroke: Codable {
 
 extension Shot {
   var hasMovie: Bool { FileManager.default.fileExists(atPath: movie.path) }
-  var virtual: Bool { game.map { $0.source != .capture } ?? false }
+  var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
+    if let portraitClipID {
+      guard portraitClipID == id, calibration.foam == nil, let l = rangeFlight?.launch else {
+        return nil
+      }
+      let launch = GameLaunch(
+        speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
+      return launch.valid ? launch : nil
+    }
     if calibration.foam != nil {
       // Saved legacy projections remain viewable, never playable.
       guard let projection = analysis?.regulationProjection,
@@ -213,6 +222,9 @@ extension Shot {
   }
   var summaryName: String {
     if virtual, let g = game { return "\(g.club) · \(g.source.rawValue.capitalized)" }
+    if portraitClipID != nil {
+      return reference.club.isEmpty ? "Portrait" : "Portrait · " + reference.club
+    }
     if capture.demo { return "Synthetic replay · " + capture.camera }
     return [calibration.ballName, reference.player, reference.club, reference.environment].filter {
       !$0.isEmpty

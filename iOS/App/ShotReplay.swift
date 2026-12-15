@@ -1,14 +1,15 @@
 import AVKit
 import SwiftUI
 
-/// The camera and the detector share a 16:9 image. Keep all time values
-/// in movie seconds so pausing, slow motion and backwards seeks agree.
+/// Keep points in the upright detector frame and times in movie seconds so
+/// landscape and portrait tracks stay aligned through slow motion and seeks.
 struct CameraTrace {
   struct Sample {
     let point: Pixel
     let time: Double
   }
   let samples: [Sample]
+  let imageSize: CGSize
   let frame: Double
   let speed: Double?
 
@@ -25,6 +26,7 @@ struct CameraTrace {
     else { return nil }
     speed = launch.mph.isFinite && launch.mph > 0 ? launch.mph : nil
     frame = 1 / Double(fps)
+    imageSize = CGSize(width: 960, height: 540)
     // Analysis offsets each detection by the sensor row readout. Undo that
     // correction so the line advances on the actual frame presentation time.
     let observations = analysis.track.map { detection in
@@ -38,6 +40,38 @@ struct CameraTrace {
       [Sample(point: setup.ball, time: min(launch.impactSeconds, start.time))] + observations
   }
 
+  /// The portrait solver saves crop coordinates and frame indices. It has
+  /// already handled rolling shutter in the launch fit. Replay uses movie PTS.
+  init?(portrait shot: Shot) {
+    guard let clip = shot.loadPortraitClip(), let times = clip.clock?.seconds,
+      let result = PortraitAnalysis.saved(clip), let setup = try? PortraitGeometry(clip),
+      let window = try? PortraitMovie.window(at: result.frame, times: times), !result.track.isEmpty
+    else { return nil }
+    var points = [Sample]()
+    for row in result.track {
+      guard row.count >= 3, (0..<Double(window.count)).contains(row[0]), row[0].rounded() == row[0],
+        (0..<464).contains(row[1]), (0..<192).contains(row[2])
+      else { return nil }
+      let t = times[window.lowerBound + Int(row[0])]
+      guard t >= 0, t > (points.last?.time ?? -1) else { return nil }
+      let p = Pixel(row[1] + Double(setup.offset[0]), row[2] + Double(setup.offset[1]))
+      points.append(Sample(point: p, time: t))
+    }
+    let ball = Pixel(
+      setup.address[0] + Double(setup.offset[0]), setup.address[1] + Double(setup.offset[1]))
+    let start = min(times[result.frame], points[0].time)
+    samples = [Sample(point: ball, time: start)] + points
+    imageSize = CGSize(width: 540, height: 960)
+    frame = 1 / Double(clip.capture.fps)
+    speed = result.values[0] > 0 ? result.values[0] : nil
+  }
+
+  func screen(_ p: Pixel, in size: CGSize) -> CGPoint {
+    CGPoint(
+      x: (p.x + 0.5) * size.width / imageSize.width, y: (p.y + 0.5) * size.height / imageSize.height
+    )
+  }
+
   var impact: Double { samples[0].time }
 
   func visible(at time: Double) -> ArraySlice<Sample> {
@@ -48,8 +82,7 @@ struct CameraTrace {
     var path = Path()
     var previous: Sample?
     for sample in visible(at: time) {
-      let p = CGPoint(
-        x: (sample.point.x + 0.5) * size.width / 960, y: (sample.point.y + 0.5) * size.height / 540)
+      let p = screen(sample.point, in: size)
       // Leave a break where the camera lost the ball for several frames.
       if let previous, sample.time - previous.time <= frame * 3.5 {
         path.addLine(to: p)
@@ -137,7 +170,7 @@ struct TrackingOverlay: View {
       if let trace {
         guard let head = trace.visible(at: time).last else { return }
         line(trace.path(at: time, size: size), color: accent, width: 3)
-        let p = screen(head.point)
+        let p = trace.screen(head.point, in: size)
         if let speed = trace.speed {
           badge(String(format: "Ball launch %.1f mph", speed), at: p, color: accent, left: false)
         }
@@ -270,10 +303,11 @@ struct ShotReplay: View {
 
   init(shot: Shot) {
     self.shot = shot
-    clubEligible = shot.supportsClubReplay
+    clubEligible = shot.portraitClipID == nil && shot.supportsClubReplay
     _launch = State(initialValue: shot.analysis?.launch)
     _trace = State(
-      initialValue: CameraTrace(shot.analysis, setup: shot.calibration, fps: shot.capture.fps))
+      initialValue: shot.portraitClipID == nil
+        ? CameraTrace(shot.analysis, setup: shot.calibration, fps: shot.capture.fps) : nil)
     _projection = State(initialValue: shot.analysis?.regulationProjection ?? shot.rangeFlight)
   }
 
@@ -300,7 +334,7 @@ struct ShotReplay: View {
             if let trace, showTracer {
               if let speed = trace.speed {
                 VStack(spacing: 3) {
-                  Text("Ball launch").font(.caption2)
+                  Text(shot.portraitClipID == nil ? "Ball launch" : "Estimated").font(.caption2)
                   Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
                 }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
               }
@@ -342,7 +376,8 @@ struct ShotReplay: View {
             if transport.failed || transport.player.currentItem?.status == .failed {
               Label("Video unavailable", systemImage: "video.slash")
             } else {
-              Color.black.aspectRatio(16 / 9.0, contentMode: .fit)
+              Color.black
+                .aspectRatio(shot.portraitClipID == nil ? 16 / 9.0 : 9 / 16.0, contentMode: .fit)
                 .overlay { MovieSurface(player: transport.player) }
                 .overlay {
                   if showTracer, let trace {
@@ -351,7 +386,7 @@ struct ShotReplay: View {
                 }
               if transport.duration == 0 {
                 ProgressView("Preparing replay…").tint(accent).padding(.bottom, 28)
-              } else if trace == nil {
+              } else if trace == nil && shot.portraitClipID == nil {
                 Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
                   .font(.caption.bold()).padding(9).background(ink.opacity(0.9), in: Capsule())
                   .padding(.bottom, 8)
@@ -392,6 +427,11 @@ struct ShotReplay: View {
       .statusBarHidden().persistentSystemOverlays(.hidden)
       .task {
         guard transport.duration == 0 else { return }
+        if shot.portraitClipID != nil {
+          trace = CameraTrace(portrait: shot)
+          await transport.load(shot.movie, start: start, autoplay: true)
+          return
+        }
         let prepareClub = clubEligible && trace != nil && launch != nil
         await transport.load(shot.movie, start: start, autoplay: !prepareClub)
         if prepareClub, let launch, !Task.isCancelled, !transport.failed {

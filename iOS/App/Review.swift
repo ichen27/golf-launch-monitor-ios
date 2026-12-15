@@ -176,6 +176,8 @@ struct Help: View {
 struct ShotEditor: View {
   @ObservedObject var state: Session
   @State var shot: Shot
+  @State private var portrait: FullSwingClip?
+  @State private var showPortrait = false
   var onSave: ((Shot) -> Void)? = nil
   @State var error: String?
   @State var replay = false
@@ -201,7 +203,7 @@ struct ShotEditor: View {
                 Label("Course replay", systemImage: "flag.checkered")
               }.accessibilityIdentifier("detailCourseReplay")
             }
-            if let a = shot.analysis, a.times.count > 1 {
+            if shot.portraitClipID == nil, let a = shot.analysis, a.times.count > 1 {
               Button {
                 inspect = true
               } label: {
@@ -223,7 +225,24 @@ struct ShotEditor: View {
           }
           if !shot.hasMovie { Text("Video unavailable").foregroundStyle(caution) }
         }.listRowBackground(panel)
-        if shot.supportsClubReplay, let launch = shot.analysis?.launch {
+        if shot.portraitClipID != nil {
+          Section("Portrait · Experimental") {
+            if let portrait {
+              Button {
+                showPortrait = true
+              } label: {
+                Label("Review portrait estimates", systemImage: "person.fill.viewfinder")
+              }.accessibilityIdentifier("reviewPortraitEstimates")
+              Text(portrait.summary).font(.footnote)
+              Text(
+                "Review and replay use the latest analysis. The saved game keeps its original launch."
+              )
+              .font(.footnote).foregroundStyle(quiet)
+            } else {
+              Text("Portrait capture details unavailable.").foregroundStyle(quiet)
+            }
+          }.listRowBackground(panel)
+        } else if shot.supportsClubReplay, let launch = shot.analysis?.launch {
           ClubReview(shot: shot, launch: launch).id(shot.id)
         }
         if let game = shot.game { GameMetrics(stroke: game) }
@@ -244,7 +263,7 @@ struct ShotEditor: View {
             }
           }.listRowBackground(panel)
         }
-        if !shot.virtual {
+        if !shot.virtual && shot.portraitClipID == nil {
           Section(
             (shot.capture.demo ? "Simulated · " : "") + shot.calibration.ballName + " · "
               + shot.status
@@ -318,7 +337,13 @@ struct ShotEditor: View {
             if let limit = shot.capture.exposureLimit {
               Text("Exposure limit · \(limit.label)")
             }
-            Text(String(format: "%+.2f ms row readout", shot.calibration.readout * 1000))
+            if shot.portraitClipID == nil {
+              Text(String(format: "%+.2f ms row readout", shot.calibration.readout * 1000))
+            } else if let seconds = portrait?.configuredReadoutSeconds {
+              Text(String(format: "%+.2f ms portrait readout", seconds * 1000))
+            } else {
+              Text("Portrait timing unmeasured").foregroundStyle(caution)
+            }
             if shot.capture.lightWarning {
               Text("Low light. Check that the ball is visible.").foregroundStyle(caution)
             }
@@ -368,6 +393,10 @@ struct ShotEditor: View {
         Text(error ?? "")
       }
       .task {
+        if shot.portraitClipID != nil {
+          portrait = shot.loadPortraitClip()
+          return
+        }
         // An interrupted export can be reconstructed from the archived trace.
         guard shot.virtual, !shot.hasMovie, let game = shot.game,
           let map = state.rounds.first(where: { $0.id == shot.roundID })?.map
@@ -379,9 +408,13 @@ struct ShotEditor: View {
           try state.update(shot)
         } catch { self.error = error.localizedDescription }
       }
+      .sheet(isPresented: $showPortrait) {
+        if let portrait { PortraitReview(clip: portrait) }
+      }
       .sheet(isPresented: $share) {
+        let extra = portrait.map { [$0.sidecar, PortraitAnalysis.url($0)] } ?? []
         Share(
-          urls: [shot.metadata, shot.movie].filter {
+          urls: ([shot.metadata, shot.movie] + extra).filter {
             FileManager.default.fileExists(atPath: $0.path)
           })
       }

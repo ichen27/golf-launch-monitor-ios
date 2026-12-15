@@ -2,7 +2,7 @@ import AVFoundation
 import QuickLook
 import SwiftUI
 
-/// A separate camera instance keeps study takes out of scoring and the shot archive.
+/// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
   private var requested = false
@@ -36,6 +36,8 @@ import SwiftUI
   var mounted: Bool { FullSwingMount(up: up) == mount }
   var busy: Bool { remaining > 0 || saving || sweeping }
   var ready: Bool { info != nil && mounted && !busy && !club.isEmpty }
+  var tiltOK: Bool { PortraitGeometry.tiltCorrection(up) == nil }
+  var lean: Double { abs(atan2(up.y, -up.x)) * 180 / .pi }
   var pitch: Double { asin(max(-1, min(1, -up.z))) * 180 / .pi }
   var alignment: FullSwingAlignment? {
     guard let info else { return nil }
@@ -48,7 +50,13 @@ import SwiftUI
     guard mounted && !busy else { return }
     if marks.count == 2 { marks.removeAll() }
     status = ""
-    marks.append(p)
+    if viewpoint == .trailArm, marks.isEmpty, let preview,
+      let center = PortraitTrigger.snappedBall(in: preview, near: p)
+    {
+      marks.append(center)
+    } else {
+      marks.append(p)
+    }
   }
 
   func sweep() {
@@ -89,7 +97,10 @@ import SwiftUI
           requested = false
           return
         }
-        camera.start(exposureLimit: .saved(), scanPreview: false) {
+        // Automatic exposure at 240 fps can exceed the portrait model's 2.6 ms ceiling.
+        let preferred = ExposureLimit.saved()
+        let limit: ExposureLimit = viewpoint == .trailArm && preferred == .auto ? .twoMS : preferred
+        camera.start(exposureLimit: limit, scanPreview: false) {
           [weak self] frame, up, f, _, _, info in
           guard let self, self.requested else { return }
           self.preview = frame
@@ -131,7 +142,39 @@ import SwiftUI
     info = nil
   }
 
-  var message: String {
+  var placement: (ball: Pixel, line: Pixel)? {
+    guard mounted, viewpoint == .trailArm else { return nil }
+    return PortraitGeometry.guide(up: up, focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
+  }
+
+  private func snapshot(_ info: CaptureInfo) -> FullSwingClip {
+    FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: club, mount: mount, capture: info,
+      viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
+      focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
+  }
+
+  var gameProblem: String? {
+    guard let info, mounted else { return "Mount the phone upright." }
+    if let correction = PortraitGeometry.tiltCorrection(up) { return correction }
+    if marks.isEmpty {
+      return "Frame the ball inside the ring. Tap the ball’s center."
+    }
+    if marks.count == 1 {
+      return "Tap the floor 1–2 m beyond the ball, straight toward the target."
+    }
+    do {
+      if alignment == nil {
+        _ = try FullSwingAlignment(
+          viewpoint: viewpoint, marks: marks, up: up,
+          focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
+      }
+      _ = try PortraitGeometry(snapshot(info))
+    } catch { return error.localizedDescription }
+    return nil
+  }
+
+  func message(for mode: PortraitMode) -> String {
     if remaining > 0 { return "Recording · \(remaining) s" }
     if saving { return "Checking saved frames…" }
     if !status.isEmpty { return status }
@@ -143,31 +186,46 @@ import SwiftUI
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
+    if club.isEmpty { return "Choose the club you’re using." }
+    if viewpoint == .trailArm, PortraitAnalysis.available {
+      if mode == .practice {
+        if marks.isEmpty { return "Tap the center of the white ball to start Auto." }
+        return gameProblem == nil
+          ? "Capture only · Video and estimates" : "Capture only · Video without a score"
+      }
+      if let gameProblem { return gameProblem }
+      return readout == nil ? "Ready for Auto · Sensor timing unmeasured" : "Ready for Auto"
+    }
     if marks.count == 1 { return "Tap a ground mark toward the target." }
     if marks.count == 2 && alignment == nil {
       return "Alignment unavailable. Tap ball center again."
     }
-    if club.isEmpty { return "Choose the club you’re using." }
-    if viewpoint == .trailArm, PortraitAnalysis.available {
-      if marks.isEmpty {
-        return "Tap ball center for estimates. Recording without marks saves video only."
-      }
-      if PortraitGeometry.clubKey(club) == nil {
-        return "Video only · Choose a supported club for estimates."
-      }
-      if readout == nil { return "Aligned · Timing unmeasured. Use Timing for a sensor check." }
-      return "Aligned · Ready for a single swing."
-    }
     return "Check the ball and club in the frame."
+  }
+
+  func monitor(_ source: PortraitMonitor?) {
+    camera.setPortraitMonitor(source)
+    status = ""
+  }
+
+  func markFailure(_ message: String) {
+    marks.removeAll()
+    status = message
+  }
+
+  func startAuto(_ play: PortraitPlay) {
+    guard ready, viewpoint == .trailArm, let info else { return }
+    guard let ball = marks.first else { return }
+    if play.mode != .practice, gameProblem != nil { return }
+    do {
+      try play.start(snapshot(info), recorder: self, ballOnly: viewpoint.rawPoint(ball))
+      savedPortrait = nil
+    } catch { status = error.localizedDescription }
   }
 
   func record() {
     guard ready, let info else { return }
-    let clip = FullSwingClip(
-      id: UUID(), requestedAt: Date(), club: club, mount: mount, capture: info,
-      viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
-      focalPixels: focal, upRaw: [up.x, up.y, up.z],
-      configuredReadoutSeconds: readout)
+    let clip = snapshot(info)
     do {
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
       try clip.write()
@@ -253,21 +311,30 @@ import SwiftUI
 }
 
 struct FullSwingStudio: View {
-  @State private var selection: FullSwingViewpoint =
-    .rear
+  @State private var selection: FullSwingViewpoint
+  let resume: RoundRecord?
+  let onExit: (() -> Void)?
+
+  init(resume: RoundRecord? = nil, onExit: (() -> Void)? = nil) {
+    self.resume = resume
+    self.onExit = onExit
+    _selection = State(initialValue: resume == nil ? .rear : .trailArm)
+  }
 
   var body: some View {
-    FullSwingView(viewpoint: selection, switchView: { selection = $0 })
-      .id(selection)
-      .onChange(of: selection, initial: true) { _, value in DimpleOrientation.apply(value) }
-      #if targetEnvironment(simulator)
-        .task {
-          if CommandLine.arguments.contains("-openTrailArm") {
-            try? await Task.sleep(for: .milliseconds(900))
-            if !Task.isCancelled { selection = .trailArm }
-          }
+    FullSwingView(
+      viewpoint: selection, resume: resume, onExit: onExit, switchView: { selection = $0 }
+    )
+    .id(selection)
+    .onChange(of: selection, initial: true) { _, value in DimpleOrientation.apply(value) }
+    #if targetEnvironment(simulator)
+      .task {
+        if CommandLine.arguments.contains("-openTrailArm") {
+          try? await Task.sleep(for: .milliseconds(900))
+          if !Task.isCancelled { selection = .trailArm }
         }
-      #endif
+      }
+    #endif
   }
 }
 
@@ -275,6 +342,11 @@ struct FullSwingView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
+  @StateObject private var play: PortraitPlay
+  let onExit: (() -> Void)?
+  #if targetEnvironment(simulator)
+    @State private var ranFixture = false
+  #endif
   @State private var guide = true
   @State private var selecting = false
   @State private var library = false
@@ -288,16 +360,44 @@ struct FullSwingView: View {
 
   let switchView: (FullSwingViewpoint) -> Void
 
-  init(viewpoint: FullSwingViewpoint, switchView: @escaping (FullSwingViewpoint) -> Void) {
+  init(
+    viewpoint: FullSwingViewpoint, resume: RoundRecord?, onExit: (() -> Void)?,
+    switchView: @escaping (FullSwingViewpoint) -> Void
+  ) {
+    self.onExit = onExit
     self.switchView = switchView
+    _play = StateObject(wrappedValue: PortraitPlay(resume: resume))
     self.viewpoint = viewpoint
     _recorder = StateObject(wrappedValue: FullSwingRecorder(viewpoint: viewpoint))
   }
 
   var body: some View {
+    Group {
+      if play.active {
+        PortraitPlayView(play: play, recorder: recorder)
+      } else {
+        controls
+      }
+    }
+    .onChange(of: scene, initial: true) { _, phase in
+      if phase == .active && !library && review == nil { recorder.start() }
+      if phase == .background {
+        play.pause(recorder)
+        recorder.stop()
+      }
+    }
+    .onDisappear {
+      play.pause(recorder)
+      recorder.stop()
+    }
+    .interactiveDismissDisabled(play.active || recorder.busy)
+    .statusBarHidden()
+  }
+
+  private var controls: some View {
     VStack(spacing: 8) {
       HStack {
-        Button("Done") { dismiss() }.disabled(recorder.busy)
+        Button("Done") { if let onExit { onExit() } else { dismiss() } }.disabled(recorder.busy)
         Spacer()
         Button {
           guide.toggle()
@@ -326,16 +426,46 @@ struct FullSwingView: View {
         Picker("Camera position", selection: Binding(get: { viewpoint }, set: switchView)) {
           Text("Side · Portrait").tag(FullSwingViewpoint.trailArm)
           Text("Angled · Landscape").tag(FullSwingViewpoint.rear)
-        }.pickerStyle(.segmented).disabled(recorder.busy)
+        }.pickerStyle(.segmented).disabled(recorder.busy || onExit != nil)
         setup
       } else if selecting {
         clubs
       } else {
         preview
         if vertical, let saved = recorder.savedPortrait { resultButton(saved) }
-        Text(recorder.message).font(.footnote.bold().monospacedDigit())
+        Text(recorder.message(for: play.mode)).font(.footnote.bold().monospacedDigit())
           .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
-          .lineLimit(2).minimumScaleFactor(0.8)
+          .lineLimit(3).minimumScaleFactor(0.85)
+        if vertical && PortraitAnalysis.available && recorder.remaining == 0 {
+          HStack {
+            Picker("Auto mode", selection: $play.mode) {
+              ForEach(PortraitMode.allCases, id: \.self) { mode in Text(mode.rawValue).tag(mode) }
+            }.pickerStyle(.menu).accessibilityIdentifier("portraitMode")
+            Spacer()
+            Button(
+              play.session.round?.mapID == play.mode.map?.id && play.mode.map != nil
+                ? "Resume" : "Start Auto"
+            ) { recorder.startAuto(play) }
+            .buttonStyle(GoButton()).fixedSize()
+            .disabled(
+              !recorder.ready || recorder.marks.isEmpty
+                || (play.mode != .practice && recorder.gameProblem != nil)
+            )
+            .accessibilityIdentifier("startPortraitAuto")
+          }.frame(maxWidth: 530)
+          if recorder.ready && !recorder.marks.isEmpty {
+            HStack {
+              Button("Clear marks") { recorder.marks = [] }
+              Spacer()
+              if play.mode != .practice, recorder.gameProblem != nil {
+                Button("Auto video only") {
+                  play.mode = .practice
+                  recorder.startAuto(play)
+                }.accessibilityIdentifier("portraitVideoOnly")
+              }
+            }.font(.footnote.bold()).frame(maxWidth: 530)
+          }
+        }
         HStack {
           Button(recorder.club.isEmpty ? "Club" : recorder.club) { selecting = true }
             .buttonStyle(ToolButton()).disabled(recorder.busy)
@@ -361,7 +491,22 @@ struct FullSwingView: View {
     }
     #if targetEnvironment(simulator)
       .task {
-        if vertical && CommandLine.arguments.contains("-reviewPortraitFixture") {
+        guard !ranFixture else { return }
+        ranFixture = true
+        if vertical, let mode = UserDefaults.standard.string(forKey: "portraitAutoReplay"),
+          let fixture = FullSwingClip.recent().first(where: {
+            $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
+          })
+        {
+          try? await Task.sleep(for: .milliseconds(650))
+          guide = false
+          recorder.club = fixture.club
+          play.mode =
+            PortraitMode.allCases.first(where: { $0.map?.mode.rawValue == mode }) ?? .practice
+          do { try play.start(fixture, recorder: recorder) } catch {
+            recorder.markFailure(error.localizedDescription)
+          }
+        } else if vertical && CommandLine.arguments.contains("-reviewPortraitFixture") {
           try? await Task.sleep(for: .milliseconds(650))
           clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
           guide = false
@@ -371,11 +516,6 @@ struct FullSwingView: View {
         }
       }
     #endif
-    .onChange(of: scene, initial: true) { _, phase in
-      if phase == .active && !library && review == nil { recorder.start() }
-      if phase == .background { recorder.stop() }
-    }
-    .onDisappear { recorder.stop() }
   }
 
   private var setup: some View {
@@ -388,7 +528,7 @@ struct FullSwingView: View {
               "Stand the phone upright on your trail side. Point the rear camera toward the target, parallel to the shot line.",
               systemImage: "iphone")
             Label(
-              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high.",
+              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high and tilt it down 3°.",
               systemImage: "ruler")
           } else {
             Label(
@@ -408,7 +548,9 @@ struct FullSwingView: View {
             Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
           }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(12).surface()
           Label(
-            "To check alignment, tap the ball center, then a ground mark toward the target at least 25 cm away. Tap again to restart.",
+            vertical
+              ? "For gameplay, mark the ball and a point on the floor 1–2 m ahead toward the target. For video alone, tap the ball and choose Auto video only."
+              : "To check alignment, tap the ball center, then a ground mark toward the target at least 25 cm away. Tap again to restart.",
             systemImage: "scope")
           Label(
             vertical
@@ -416,15 +558,18 @@ struct FullSwingView: View {
               : "Optional timing check. Tap Timing, then slide a straight vertical edge left and right across the middle for six seconds.",
             systemImage: "timer")
           Label(
-            "Choose your club. Tap Record and swing once near the middle of the 10 seconds.",
+            vertical && PortraitAnalysis.available
+              ? "Choose a club and mark both points. Select Range, Closest to the Pin, Play a Course or Capture only. Tap Start Auto once. Wait for Ready to swing before each shot."
+              : "Choose your club. Tap Record and swing once near the middle of the 10 seconds.",
             systemImage: "record.circle")
           if vertical && PortraitAnalysis.available {
+            ShotDelayMenu()
             Text("Portrait estimates").font(.headline)
             Text(
-              "For a regulation ball, tap both marks before recording. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
+              "Use a white regulation ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
             )
             Text(
-              "After the take, open Clips to review launch, club, spin and flight estimates. These are experimental and do not affect scoring."
+              "Replace the ball on the same mark each time. Setup pauses the game. Re-mark after changing tee height. Check Clips for saved swings, including no-reads. Game shots use experimental estimates."
             ).foregroundStyle(quiet)
           } else {
             Text("Clips stay on this device for analysis. No score is issued.").foregroundStyle(
@@ -446,6 +591,22 @@ struct FullSwingView: View {
           RoundedRectangle(cornerRadius: 9)
             .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5]))
             .padding(10)
+          if vertical && recorder.remaining == 0, let guide = recorder.placement {
+            let ball = CGPoint(x: geo.size.width * guide.ball.x, y: geo.size.height * guide.ball.y)
+            if recorder.marks.count < 2 && !recorder.sweeping {
+              Path { path in
+                path.move(to: ball)
+                path.addLine(
+                  to: CGPoint(x: geo.size.width * guide.line.x, y: geo.size.height * guide.line.y))
+              }.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+              if recorder.marks.isEmpty {
+                Circle().strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                  .frame(width: 32, height: 32).position(ball)
+                Text("Ball").font(.caption.bold()).padding(4).frost()
+                  .position(x: ball.x - 40, y: ball.y)
+              }
+            }
+          }
           ForEach(Array(recorder.marks.enumerated()), id: \.offset) { index, mark in
             Circle().stroke(index == 0 ? accent : clubColor, lineWidth: 2)
               .frame(width: 14, height: 14)
@@ -457,12 +618,23 @@ struct FullSwingView: View {
             VStack(spacing: 3) {
               Text(info.exposureSummary)
               if recorder.mounted {
-                Text(String(format: "Tilt %.1f° down · Aim %.1f°", recorder.pitch, viewpoint.pitch))
-                if let fix = recorder.alignment {
+                if vertical {
                   Text(
-                    String(format: "%.1f° around ball · %.2f m", fix.angleDegrees, fix.radiusMeters)
+                    String(
+                      format: "Tilt %.1f° / 3° · Lean %.1f° / 0°", recorder.pitch, recorder.lean)
                   )
-                  .foregroundStyle(abs(fix.angleDegrees - viewpoint.angle) < 5 ? linen : caution)
+                  .foregroundStyle(recorder.tiltOK ? linen : caution)
+                  Text("Lens \(recorder.lensCM) cm · Tee \(recorder.teeMM) mm")
+                } else {
+                  Text(
+                    String(format: "Tilt %.1f° down · Aim %.1f°", recorder.pitch, viewpoint.pitch))
+                  if let fix = recorder.alignment {
+                    Text(
+                      String(
+                        format: "%.1f° around ball · %.2f m", fix.angleDegrees, fix.radiusMeters)
+                    )
+                    .foregroundStyle(abs(fix.angleDegrees - viewpoint.angle) < 5 ? linen : caution)
+                  }
                 }
               }
             }.font(.caption.monospacedDigit()).padding(7).frost()
@@ -545,7 +717,9 @@ struct FullSwingView: View {
               }
               Spacer()
               if StudyReview.supported(clip) {
-                Button { studyClip = clip } label: {
+                Button {
+                  studyClip = clip
+                } label: {
                   Image(systemName: "scope").frame(width: 42, height: 44)
                 }.accessibilityLabel("Inspect experimental ball detections")
               }

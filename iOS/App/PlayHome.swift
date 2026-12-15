@@ -4,7 +4,14 @@ struct GameHost: View {
   @StateObject private var state = Session()
   var body: some View {
     Group {
-      if let round = state.round, let map = round.map {
+      if let round = state.round, round.portrait == true {
+        FullSwingStudio(resume: round) {
+          state.round = nil
+          state.saved = Store.list()
+          state.rounds = RoundRecord.list()
+          DimpleOrientation.apply(.rear)
+        }.id(round.id)
+      } else if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
         case .web(let resource):
@@ -120,7 +127,11 @@ struct PlayHome: View {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
       .fullScreenCover(isPresented: $tour) { TourPractice() }
-      .fullScreenCover(isPresented: $fullSwing, onDismiss: { DimpleOrientation.apply(.rear) }) {
+      .fullScreenCover(isPresented: $fullSwing, onDismiss: {
+        state.saved = Store.list()
+        state.rounds = RoundRecord.list()
+        DimpleOrientation.apply(.rear)
+      }) {
         FullSwingStudio()
       }
       .fullScreenCover(isPresented: $lab) { ShotLab() }

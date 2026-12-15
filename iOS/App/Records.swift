@@ -78,11 +78,41 @@ struct Shot: Identifiable, Codable {
   var hole: Int?
   var game: GameStroke?
   var rangeFlight: RegulationProjection?
-  var status: String { error ?? analysis?.status ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed") }
+  // Portrait captures own their original movie in FullSwings. Keep the immutable
+  // launch used by the game in rangeFlight, even if the clip is reanalyzed.
+  var portraitClipID: UUID?
+  var status: String {
+    if let error { return error }
+    if portraitClipID != nil {
+      if sourceSignal?.reviewOnly == true { return "Portrait · Review only" }
+      return launchForPlay == nil ? "Portrait · No read" : "Portrait · Experimental"
+    }
+    return analysis?.status
+      ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed")
+  }
   var folder: URL { Store.root.appendingPathComponent(id.uuidString, isDirectory: true) }
-  var movie: URL { folder.appendingPathComponent("swing.mov") }
+  var movie: URL {
+    let directory =
+      portraitClipID == id
+      ? FullSwingClip.root.appending(path: id.uuidString, directoryHint: .isDirectory) : folder
+    return directory.appendingPathComponent("swing.mov")
+  }
+  func loadPortraitClip() -> FullSwingClip? {
+    guard portraitClipID == id, hasMovie else { return nil }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    let sidecar = movie.deletingLastPathComponent().appending(path: "capture.json")
+    guard let data = try? Data(contentsOf: sidecar),
+      let clip = try? decoder.decode(FullSwingClip.self, from: data),
+      clip.id == id, clip.viewpoint == .trailArm, clip.mount == .portrait
+    else { return nil }
+    return clip
+  }
   var metadata: URL { folder.appendingPathComponent("shot.json") }
   func save() throws {
+    if let portraitClipID, portraitClipID != id {
+      throw Issue("Portrait recording does not match this shot.")
+    }
     guard reference.valid else {
       throw Issue("Check reference values. Use a decimal point and the displayed units.")
     }

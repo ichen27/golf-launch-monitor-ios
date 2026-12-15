@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-private typealias GameReply = (Any?, String?) -> Void
+typealias GameReply = (Any?, String?) -> Void
 
 enum ShotDelay {
   static let key = "SwingScope.shotDisplayDelay"
@@ -74,7 +74,7 @@ struct ShotDelayMenu: View {
 }
 
 /// The bridge accepts messages only from the bundled top-level page.
-private struct CoursePage: UIViewRepresentable {
+struct CoursePage: UIViewRepresentable {
   let file: URL
   let room: RoundRecord
   let state: Session

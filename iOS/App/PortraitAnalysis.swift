@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Separate from game scoring. The original movie and camera sidecar are immutable.
+/// Review can update this estimate without changing the movie, sidecar or a scored launch.
 struct PortraitAnalysis: Codable {
   let clipID: UUID
   let model: String
@@ -39,6 +39,15 @@ struct PortraitAnalysis: Codable {
     guard values.count == 12, values.allSatisfy(\.isFinite), values[1] > 0, values[1] < 90,
       abs(values[2]) < 90, values[0] > 0, values[0] <= 300, (0...30000).contains(values[10])
     else { return nil }
+    let coefficients = try flightCoefficients()
+    return RegulationFlight.flight(
+      .init(
+        mph: values[0], elevation: values[1], direction: values[2], rpm: values[10],
+        axis: values[11]),
+      optical: false, coefficients: coefficients)
+  }
+
+  static func flightCoefficients() throws -> [Double] {
     let data = try Data(contentsOf: directory.appending(path: "Flight.json"))
     let profile = try JSONDecoder().decode([String: Double].self, from: data)
     guard let drag = profile["drag"], let lift = profile["lift"],
@@ -47,11 +56,7 @@ struct PortraitAnalysis: Codable {
     var coefficients = RegulationFlight.defaults
     for i in 0...2 { coefficients[i] *= drag / 100 }
     coefficients[3] *= lift / 100
-    return RegulationFlight.flight(
-      .init(
-        mph: values[0], elevation: values[1], direction: values[2], rpm: values[10],
-        axis: values[11]),
-      optical: false, coefficients: coefficients)
+    return coefficients
   }
 
   static func analyze(_ clip: FullSwingClip, at manual: Int? = nil) async throws -> Self {
@@ -66,6 +71,10 @@ struct PortraitAnalysis: Codable {
       let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
       let patches = try await PortraitMovie.read(clip: clip, origin: start)
       centers = PortraitMovie.departures(patches)
+      if let t = clip.automatic?.offsetSeconds {
+        // An unrelated waggle or the previous swing must not score for this trigger.
+        centers = centers.filter { abs(times[$0] - t) < 0.05 }
+      }
     }
     var gap = false
     for center in centers {
@@ -107,7 +116,8 @@ struct PortraitAnalysis: Codable {
     if results[clip.id] == nil { results[clip.id] = PortraitAnalysis.saved(clip) }
   }
 
-  func run(_ clip: FullSwingClip, frame: Int? = nil) {
+  func run(_ clip: FullSwingClip, frame: Int? = nil,
+           completion: ((Result<PortraitAnalysis, Error>) -> Void)? = nil) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
     errors[clip.id] = nil
     Task {
@@ -119,8 +129,10 @@ struct PortraitAnalysis: Codable {
           return result
         }.value
         results[clip.id] = result
+        completion?(.success(result))
       } catch {
         errors[clip.id] = error.localizedDescription
+        completion?(.failure(error))
       }
     }
   }

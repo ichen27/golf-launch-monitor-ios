@@ -30,6 +30,15 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastPreview = -1.0
   private var lastScan = -Double.infinity
   private var recording: Recording?
+  private var portrait: PortraitMonitor?
+
+  func setPortraitMonitor(_ monitor: PortraitMonitor?) {
+    queue.async {
+      self.portrait?.stop()
+      self.portrait = monitor
+    }
+  }
+
   private var watch: Watch?
   private var sweep: SensorSweep?
   func setSweep(_ active: Bool, report: ((SensorSweep) -> Void)? = nil) {
@@ -363,6 +372,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func stop() {
     queue.async {
       self.watch = nil
+      self.portrait?.stop()
+      self.portrait = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -470,6 +481,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
     guard !previewing, pts.seconds - lastPreview > 0.078,
