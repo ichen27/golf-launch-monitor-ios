@@ -10,11 +10,11 @@ from vision.burst_calibration import align_screen, ball_height
 from vision.contrast import BurstCamera, candidates, estimate, link
 
 
-def replay(path, timestamps, camera, center, edge, start, *, crop=None):
-    """Return mph, elevation, direction, impact time and median pixel error.
+def observe(path, timestamps, center, start, *, crop=None):
+    """Extract the setup frame, resting frames, track and times.
 
-    Center and screen endpoints use 960 × 540 analysis coordinates. Start
-    is a frame index near impact. The optional crop is a rectangle in whole
+    Center uses 960 × 540 analysis coordinates. Start is a frame index
+    near impact. The optional crop is a rectangle in whole
     analysis pixels, in left, top, right, bottom order. An absent track is
     a no-read. A calibration failure raises ValueError.
     """
@@ -71,10 +71,30 @@ def replay(path, timestamps, camera, center, edge, start, *, crop=None):
         cap.release()
     times = t[start : start + 18]
     track = link(motion, times, center)
+    return first, rest, track, times
+
+
+def replay(
+    path, timestamps, camera, center, edge, start, *, crop=None, profile_readout=False
+):
+    """Return mph, elevation, direction, impact time and median pixel error.
+
+    Supply two approximate screen endpoints, or None for automatic proposals
+    in a confirmed simulator scene. Weak or ambiguous setup raises ValueError.
+    """
+    first, rest, track, times = observe(path, timestamps, center, start, crop=crop)
     if len(track) < 5:
         return None
+    if edge is None:
+        from vision.screen_edge import propose_screen
+
+        edge = propose_screen(first, center)
     camera = align_screen(camera, first, *edge)
     camera, origin = ball_height(camera, rest, center)
+    if profile_readout:
+        from vision.readout_profile import profile
+
+        return profile(camera, origin, track, times)
     return estimate(camera, origin, track, times)
 
 
@@ -82,6 +102,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("movie", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument(
+        "--auto-screen",
+        action="store_true",
+        help="Propose the lower hem of a confirmed level simulator screen from frame zero",
+    )
+    parser.add_argument(
+        "--profile-readout",
+        action="store_true",
+        help="Compare signed scan assumptions on the same track without selecting one",
+    )
     args = parser.parse_args()
     cfg = json.loads(args.config.read_text())
     camera = BurstCamera(
@@ -96,9 +126,10 @@ def main():
         cfg["times"],
         camera,
         cfg["ball"],
-        cfg["screen"],
+        None if args.auto_screen else cfg["screen"],
         cfg["start"],
         crop=cfg.get("crop"),
+        profile_readout=args.profile_readout,
     )
     print(json.dumps(reading, allow_nan=False))
 
