@@ -45,3 +45,33 @@ extension AccuracyTests {
     XCTAssertThrowsError(try c.solve())
   }
 }
+
+extension AccuracyTests {
+  func testCenterTrackThroughContrastReversal() throws {
+    var c = Calibration.initial
+    c.up = V3(0, 1, 0)
+    c.focal = 700
+    c.ball = Pixel(470, 480)
+    c.matStart = Pixel(150, 380)
+    c.target = Pixel(810, 380)
+    c.screenEdge = true
+    let pose = try c.solve()
+    var track = ContrastTrack()
+    for i in 0..<18 {
+      let t = (Double(i) - 1.4) / 240
+      track.times.append(1 + Double(i) / 240)
+      let p = c.project(pose.center + V3(1, 13, 43) * t)
+      let h = ContrastHit(pixel: p, diameter: 9, major: 11, contrast: i < 7 ? 80 : -80,
+        green: 200, threshold: 23)
+      track.frames.append(t > 0 ? [h, h] : [])
+    }
+    let path = track.linked(rest: c.ball, readout: 0)
+    XCTAssertGreaterThan(path.count, 10)
+    XCTAssertEqual(Set(path.map { $0.time }).count, path.count)
+    let launch = try XCTUnwrap(track.estimate(c))
+    XCTAssertEqual(launch.mph, 100.5, accuracy: 3)
+    XCTAssertEqual(launch.direction, 1.33, accuracy: 1)
+    track.times[2] = track.times[1]
+    XCTAssertNil(track.estimate(c))
+  }
+}

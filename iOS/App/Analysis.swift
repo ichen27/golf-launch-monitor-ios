@@ -391,6 +391,14 @@ struct Analysis: Codable {
   var spin: SpinReading?
   var regulationProjection: RegulationProjection?
   var detectorName: String?
+  var contrastCheck: Launch?
+  var contrastAssessment: String {
+    guard let a = launch, let b = contrastCheck else { return "Experimental check only · unscored" }
+    let agrees = abs(a.mph - b.mph) <= 3 && abs(a.elevation - b.elevation) <= 1.5
+      && abs(a.direction - b.direction) <= 1.5
+    return agrees ? "Both tracks agree within 3 mph and 1.5°."
+      : "Tracks disagree. Review the video. The check does not change scoring."
+  }
   var clubDelivery: ClubImpact.Delivery?
   var projectionClub: String?
 }
@@ -413,9 +421,14 @@ enum Analyzer {
       // original analyzer. Never mix different detectors in one flight.
       if let reading = try? await run(
         asset, track, calibration, start: window.start,
-        end: window.end, trajectory: detector), reading.launch != nil
+        end: window.end, trajectory: detector, duration: duration)
       {
-        return reading
+        if reading.launch != nil { return reading }
+        try Task.checkCancellation()
+        var fallback = try await run(
+          asset, track, calibration, start: duration - 0.42, end: .infinity, trajectory: nil)
+        fallback.contrastCheck = reading.contrastCheck
+        return fallback
       }
       try Task.checkCancellation()
     }
@@ -426,7 +439,8 @@ enum Analyzer {
 
   private static func run(
     _ asset: AVURLAsset, _ track: AVAssetTrack,
-    _ calibration: Calibration, start: Double, end: Double, trajectory: TrajectoryDetector?
+    _ calibration: Calibration, start: Double, end: Double, trajectory: TrajectoryDetector?,
+    duration: Double? = nil
   ) async throws -> Analysis {
     // Decode the complete clip so saved frame indices remain valid. Run the
     // detector only near the departure, which has 220 ms of post-roll.
@@ -440,6 +454,7 @@ enum Analyzer {
     guard reader.startReading() else { throw reader.error ?? Issue("Cannot start video analysis.") }
     let useNetwork = Assets.hasDetector
     let detector = try trajectory == nil ? Detector() : nil
+    var contrast = ContrastTrack()
     var tracker = Tracker(rest: calibration.ball)
     var motion = Tracker(rest: calibration.ball)
     var times = [Double]()
@@ -452,6 +467,9 @@ enum Analyzer {
         throw Issue("Invalid frame timestamp.")
       }
       times.append(time)
+      if let duration, calibration.foam == nil, calibration.screenEdge == true {
+        contrast.observe(buffer, time: time, duration: duration)
+      }
       if useNetwork && time >= start && time < end {
         let detections = try autoreleasepool { () throws -> [Detection] in
           if let trajectory {
@@ -505,6 +523,7 @@ enum Analyzer {
       launch: result, foam: calibration.foam, windows: votes, models: models)
     return Analysis(
       times: times, track: tracker.best, launch: result, status: reason, spin: spin,
-      detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil))
+      detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil),
+      contrastCheck: contrast.estimate(calibration))
   }
 }

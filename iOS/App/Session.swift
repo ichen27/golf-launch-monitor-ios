@@ -523,6 +523,7 @@ final class Session: ObservableObject {
           item.movie, calibration: item.calibration, impactWindow: frames != nil)
         if moved {
           analysis.launch = nil
+          analysis.contrastCheck = nil
           analysis.regulationProjection = nil
           analysis.spin = .none("Camera moved during the shot.")
           analysis.status = "Phone moved · capture only"

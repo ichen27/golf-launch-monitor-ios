@@ -259,6 +259,11 @@ struct ShotEditor: View {
               if let name = a.detectorName {
                 Text("Analysis · \(name)").font(.footnote)
               }
+              if let check = a.contrastCheck {
+                Text(String(format: "Contrast check · %.1f mph · %.1f° up · %+.1f° right",
+                  check.mph, check.elevation, check.direction)).font(.footnote)
+                Text(a.contrastAssessment).font(.footnote).foregroundStyle(.secondary)
+              }
               let gaps = zip(a.times, a.times.dropFirst()).filter {
                 $1 - $0 > 1.5 / Double(shot.capture.fps)
               }.count
