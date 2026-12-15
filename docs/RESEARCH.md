@@ -48,3 +48,33 @@ Use the data selection columns above and the **unprefixed** five launch and spin
 The tree ensemble and standardized ridge regression both predict backspin and sidespin. Compare each with launch alone, launch plus club motion, and the full set with face orientation. The last set includes speed multiplied by the sine of each of two angles, dynamic loft minus attack angle and face relative to path. These features approximate glancing impact in two planes. They do not recover the exact 3D impact or the strike location.
 
 Each error pair reports spin magnitude in rpm and shortest angular distance in degrees. This study uses reference measurements for inputs and labels, which can share estimation errors. It tests relationships within the monitor data. Before using a model in the app, test independent phone estimates on other dates and count missing readings. The phone's club tracker currently lacks dynamic loft and face-to-path measurements.
+
+## Spin transfer experiment
+
+Run `OMP_NUM_THREADS=2 python spin_transfer.py` in the project environment. Compare the JSON output to the [synthetic results](../examples/coverage/spin-transfer.json). The command fits offline models and leaves phone scoring unchanged.
+
+Generate 217,500 regulation impacts from the extended bag curriculum with seed 74101. Use 17,400 development shots (74151), the existing 870-shot spin prior evaluation (74102), the regulation side of the 43,500 transfer pairs (75101) and another 43,500 draws (74191). These are numeric impacts. The separate motion benchmark uses images. All numeric splits share a simulator and can share its biases.
+
+The hybrid takes the eight primary measurements from `spin_study.FEATURES`. For centered contact the angular impulse is the cross product of the ball contact arm and linear impulse. With a uniform sphere this gives angular speed 2.5 times ball speed times the sine of the angle between launch and face normal, divided by radius. The simulated spin vector is perpendicular to both club motion and ball launch. A boosted classifier learns to flag cases where the centered estimate misses by over 1 rpm in training. A second boosted model estimates rate for flagged contacts. Prediction receives neither the contact type nor the spin labels.
+
+| Simulation with exact inputs | Rate MAE (rpm) | Axis MAE (°) | Shots under both limits |
+| --- | ---: | ---: | ---: |
+| Hybrid, spin prior evaluation | 31.53 | <0.001 | 817 / 870 |
+| Hybrid, transfer pairs | 28.60 | <0.001 | 41,098 / 43,500 |
+| Hybrid, fresh draws | 29.35 | <0.001 | 41,087 / 43,500 |
+| Six measurements, clean training, fresh draws | 301.28 | 0.82 | 13,408 / 43,500 |
+| Six measurements, noisy training, fresh draws | 487.62 | 4.60 | 1,512 / 43,500 |
+
+The hybrid recovers the simulator's axis by construction. Even with exact inputs, shanks average 409 rpm of error on fresh draws. For the noise checks, add independent zero-mean Gaussian errors with standard deviations of 3 mph per speed, 1.5° per launch angle and 2° per club angle, scaled together by the indicated factor. Clamp speeds to 0.1 mph minimum. At 0.05 scale the hybrid averages 87 rpm and 0.30°. At 0.10 scale this becomes 147 rpm and 0.60°. These are sensitivity tests with assumed noise. The phone does not observe all eight inputs.
+
+The six-input models omit dynamic loft and face to path. Separate boosted regressors estimate the two spin components. The noisy version adds independent training noise with standard deviations of 5 mph, 2°, 3°, 5 mph, 2° and 3.5° in input order, with club speed floored at 3 mph. This experiment uses the same measurement errors for all clubs. Replace them with measured error distributions in future tests.
+
+### Private replay
+
+Use `--reference private/reference.npz` for an eight-input check or `--motion private/motion.npz` for a six-input comparison. Both options can be combined. Save numeric matrices with `numpy.savez` and keep private data and resulting reports local.
+
+- The reference file contains `x` and `y`. Order inputs as ball speed (mph), elevation, launch direction, club speed (mph), attack, path, dynamic loft and face to path. All angles are in degrees. Targets are spin rate (rpm) and signed spin axis (degrees).
+- The motion file contains `train_x`, `train_y`, `test_x` and `test_y`. Use the first six columns of the input order and both targets. Keep earlier reference sessions in training. Use phone inputs paired to independent spin references on another day for testing. Supply only complete rows and separately count missing measurements against all attempts.
+- The historical model uses 20 perturbed copies per training row. The mixed model repeats historical data to approximately match the synthetic count before perturbation. The exploratory split combines historical rate and mixed axis. Choose a model before collecting a new confirmation session.
+
+Each pair in `mae` and `p90` gives the rate error and shortest angular error, in that order. The `both` count requires strictly below 100 rpm and 1° on the same shot. Keep no-reads and fallback results separate when comparing coverage.
