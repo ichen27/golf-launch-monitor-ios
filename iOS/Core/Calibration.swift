@@ -25,6 +25,8 @@ struct Calibration: Codable {
   var readout: Double
   var ball: Pixel
   var target: Pixel
+  // First ground marker. Missing on legacy recordings and in the manual recorder.
+  var matStart: Pixel?
   // Missing on legacy shots and regulation profiles.
   var foam: PracticeBall?
   var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }
@@ -69,19 +71,29 @@ struct Calibration: Codable {
     guard (0.8...5.0).contains(range) else {
       throw Issue("Check the ball marker and lens height. Use a clear view from 1–5 m away.")
     }
-    let arrow = try intersect(target, height) - origin
+    let start = try matStart.map { try intersect($0, height) } ?? origin
+    let end = try intersect(target, height)
+    let arrow = end - start
     guard simd_length(arrow) > 0.4, simd_length(arrow) < 12 else {
+      if matStart != nil { throw Issue("Place the two mat points 0.4–12 m apart.") }
       throw Issue("Drag the arrow to a point on the ground 0.4–12 m beyond the ball.")
     }
     let forward = simd_normalize(arrow)
     guard simd_dot(forward, origin) > 0 else {
+      if matStart != nil { throw Issue("Place point 2 farther down the mat toward your target.") }
       throw Issue("Point the arrow away from the phone toward your target.")
     }
     let right = simd_normalize(simd_cross(normal, forward))
     var spread = 0.0
     for delta in [Pixel(2, 0), Pixel(-2, 0), Pixel(0, 2), Pixel(0, -2)] {
-      let v = try intersect(Pixel(target.x + delta.x, target.y + delta.y), height) - origin
-      spread = max(spread, abs(atan2(simd_dot(v, right), simd_dot(v, forward)) * 180 / .pi))
+      // Perturb each endpoint separately. The ball is not an aim marker in mat mode.
+      func measure(_ v: V3) {
+        spread = max(spread, abs(atan2(simd_dot(v, right), simd_dot(v, forward)) * 180 / .pi))
+      }
+      measure(try intersect(Pixel(target.x + delta.x, target.y + delta.y), height) - start)
+      if let matStart {
+        measure(end - (try intersect(Pixel(matStart.x + delta.x, matStart.y + delta.y), height)))
+      }
     }
     return Pose(
       center: center, forward: forward, right: right, up: normal, range: range, sensitivity: spread)

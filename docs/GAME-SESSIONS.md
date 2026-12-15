@@ -36,11 +36,11 @@ When an older camera recording has no reliable flight, replay can retry analysis
 
 ## Automatic capture and playback
 
-Drag the 200 × 200 placement square in the 960 × 540 live analysis view. **Reset ball zone** restores its default position. Two scans must agree within three pixels before a ball is confirmed. Keep only one ball in the square. Yellow stripes mark areas outside the working range or locked aim tolerance. Drag the target arrow to a ground point on the intended shot line.
+Drag the 200 × 200 placement square in the 960 × 540 live analysis view. **Reset ball zone** restores its default position. Two scans must agree within three pixels before a ball is confirmed. Keep only one ball in the square. Yellow stripes mark areas outside the working range or locked aim tolerance. Tap two points on a straight mat edge parallel to your intended shot line, near end first. The dashed line previews the resulting direction through the ball.
 
 Pale dots show a visual estimate of a level surface. The phone samples color and brightness below the center of the square, follows similar neighboring patches and projects a 15 cm grid using gravity, field of view and lens height. Shadows, uneven lighting and objects that match the mat can mislead it. The overlay does not measure elevation, slope or obstacles and does not alter flight physics.
 
-The live view fades over the game while waiting. Once armed, the game returns to full opacity. The camera button brings the overlay back for inspection. For each new placement the app translates the shot origin and target together in world space, preserving the locked direction. It freezes that placement through impact and saves it with the clip.
+The live view fades over the game while waiting. Once armed, the game returns to full opacity. The camera button brings the overlay back for inspection. For each new placement the app moves the shot origin and keeps both mat points fixed. Older recordings use the original ball and target markers. It freezes that placement through impact and saves it with the clip.
 
 BallNet can miss colored balls against light floors. A separate check finds compact saturated disks by shape, color and contrast with their surroundings, independent of the white highlight mask. During analysis, this check can extend a track only after seeing a matching disk at the aligned tee. These geometric candidates rank below accepted network predictions. Similar round objects can still be mistaken for balls, and severe motion blur or low color contrast can suppress detection.
 

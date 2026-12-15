@@ -650,6 +650,37 @@ extension RecorderTests {
 }
 
 extension RecorderTests {
+  func testTwoPointMatAim() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launch()
+      app.buttons["range"].tap()
+      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        throw XCTSkip("Requires the local camera model.")
+      }
+      let reset = app.buttons["resetMatAim"]
+      XCTAssertTrue(reset.waitForExistence(timeout: 8))
+      reset.tap()
+      let next = app.buttons["primary"]
+      XCTAssertFalse(next.isEnabled)
+      let frame = app.otherElements["setupFrame"]
+      XCTAssertTrue(frame.exists)
+      let near = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.945))
+      let far = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.636, dy: 0.747))
+      near.tap()
+      XCTAssertFalse(next.isEnabled)
+      far.tap()
+      XCTAssertTrue(next.isEnabled)
+      capture("Mat alignment")
+      reset.tap()
+      XCTAssertFalse(next.isEnabled)
+      far.tap()
+      near.tap()
+      XCTAssertFalse(next.isEnabled)
+      XCTAssertTrue(app.staticTexts["Place point 2 farther down the mat toward your target."].exists)
+    #endif
+  }
+
   func testGuidedSetupAndShotDelay() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()
