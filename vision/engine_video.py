@@ -114,7 +114,7 @@ def synthetic_profile():
     return Profile(cal, capture, list(range(0, CLOCK, 250)), "synthetic")
 
 
-def verify(path, ticks):
+def verify(path, ticks, *, width=WIDTH, height=HEIGHT):
     data = json.loads(
         subprocess.check_output(
             [
@@ -135,8 +135,8 @@ def verify(path, ticks):
     expected = dict(
         codec_name="h264",
         profile="High",
-        width=WIDTH,
-        height=HEIGHT,
+        width=width,
+        height=height,
         time_base="1/60000",
         pix_fmt="yuv420p",
         has_b_frames=0,

@@ -121,7 +121,7 @@ class Swing:
 class Renderer:
     """Ray trace RGB with a separate alpha channel for visibility labels."""
 
-    def __init__(self, width=960, height=540, detailed=False):
+    def __init__(self, width=960, height=540, detailed=False, *, whole=False):
         self.detailed = detailed
         import moderngl as gl
 
@@ -142,7 +142,12 @@ class Renderer:
         gl_Position=vec4(p,0.,1.);}""",
             fragment_shader=Path(__file__)
             .with_name("optics.frag" if detailed else "range.frag")
-            .read_text(),
+            .read_text()
+            .replace(
+                "#version 330",
+                "#version 330\n#define WHOLE" if whole else "#version 330",
+                1,
+            ),
         )
         self.vao = self.ctx.vertex_array(self.program, [])
 
