@@ -2,6 +2,8 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
+**Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.
+
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.

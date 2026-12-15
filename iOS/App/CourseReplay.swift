@@ -157,6 +157,7 @@ private struct IsolatedPage: UIViewRepresentable {
 
 struct ShotLab: View {
   @Environment(\.dismiss) private var dismiss
+  @State private var engine = CommandLine.arguments.contains("-openEngine")
   @State private var ready = false
   @State private var failed = false
   @State private var playerFailed = false
@@ -164,14 +165,23 @@ struct ShotLab: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Label("Shot Lab", systemImage: "slider.horizontal.3").bold().foregroundStyle(accent)
+        Label(engine ? "Physics Lab" : "Shot Lab", systemImage: "slider.horizontal.3")
+          .bold().foregroundStyle(accent)
         Text("Simulated · Right-handed · + points right").foregroundStyle(quiet)
         Spacer()
+        Button(engine ? "Shot Lab" : "Physics Lab") {
+          ready = false
+          failed = false
+          playerFailed = false
+          engine.toggle()
+        }.bold().frame(minHeight: 44).accessibilityIdentifier("switchPhysicsLab")
         Button("Done") { dismiss() }.bold().frame(minWidth: 58, minHeight: 44)
           .accessibilityIdentifier("closeLab")
       }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
         .padding(.horizontal, 14).background(ink)
-      if playerFailed {
+      if engine {
+        PhysicsLab()
+      } else if playerFailed {
         PlayerUnavailable()
       } else if let file = Bundle.main.url(forResource: "range", withExtension: "html"), !failed {
         IsolatedPage(
@@ -204,5 +214,116 @@ struct ShotLab: View {
       }
     }.background(backdrop).foregroundStyle(linen).tint(accent)
       .statusBarHidden().persistentSystemOverlays(.hidden)
+  }
+}
+
+/// The bundled engine can share a single Arc Lab experiment. It has no access
+/// to the camera, shot archive, live scoring or Unity message handlers.
+private struct PhysicsLab: View {
+  struct Export: Identifiable {
+    let id = UUID()
+    let file: URL
+  }
+
+  @State private var export: Export?
+  @State private var shareFailed = false
+  @State private var loadFailed = false
+
+  var body: some View {
+    if let file = Bundle.main.url(
+      forResource: "PhysicsLab", withExtension: "html", subdirectory: "Fixtures"),
+      !loadFailed
+    {
+      EnginePage(file: file, export: $export, shareFailed: $shareFailed, loadFailed: $loadFailed)
+        .sheet(item: $export) { item in
+          Share(urls: [item.file]).onDisappear { try? FileManager.default.removeItem(at: item.file) }
+        }
+        .alert("Could not share test", isPresented: $shareFailed) {
+          Button("OK", role: .cancel) {}
+        } message: {
+          Text("Try generating the test again.")
+        }
+    } else {
+      ContentUnavailableView {
+        Label("Physics Lab unavailable", systemImage: "flag.slash")
+      } description: {
+        Text("The bundled simulator could not load.")
+      } actions: {
+        if loadFailed { Button("Try again") { loadFailed = false }.buttonStyle(ToolButton()) }
+      }
+    }
+  }
+}
+
+private struct EnginePage: UIViewRepresentable {
+  let file: URL
+  @Binding var export: PhysicsLab.Export?
+  @Binding var shareFailed: Bool
+  @Binding var loadFailed: Bool
+
+  final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    let parent: EnginePage
+    init(_ parent: EnginePage) { self.parent = parent }
+
+    func webView(
+      _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+      decisionHandler(action.request.url == parent.file ? .allow : .cancel)
+    }
+
+    func userContentController(
+      _ controller: WKUserContentController, didReceive message: WKScriptMessage
+    ) {
+      guard message.name == "shareEngine", message.frameInfo.isMainFrame,
+        message.webView?.url == parent.file, parent.export == nil
+      else { return }
+      guard let json = message.body as? String, json.utf8.count <= 3 * 1024 * 1024,
+        let data = json.data(using: .utf8),
+        let test = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        test["schema"] as? String == "arc-lab/test-v1",
+        let current = test["current"] as? [String: Any],
+        let path = current["path"] as? [Any], !path.isEmpty
+      else {
+        parent.shareFailed = true
+        return
+      }
+      let file = FileManager.default.temporaryDirectory
+        .appendingPathComponent("ArcLab-\(UUID().uuidString).json")
+      do {
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        parent.export = PhysicsLab.Export(file: file)
+      } catch {
+        parent.shareFailed = true
+      }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { parent.loadFailed = true }
+    func webView(
+      _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+      withError error: Error
+    ) { parent.loadFailed = true }
+    func webView(
+      _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error
+    ) { parent.loadFailed = true }
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator(self) }
+  func makeUIView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    config.userContentController.add(context.coordinator, name: "shareEngine")
+    let page = WKWebView(frame: .zero, configuration: config)
+    page.navigationDelegate = context.coordinator
+    page.isOpaque = false
+    page.scrollView.contentInsetAdjustmentBehavior = .never
+    page.loadFileURL(file, allowingReadAccessTo: file)
+    return page
+  }
+  func updateUIView(_ page: WKWebView, context: Context) {}
+  static func dismantleUIView(_ page: WKWebView, coordinator: Coordinator) {
+    page.navigationDelegate = nil
+    page.configuration.userContentController.removeScriptMessageHandler(forName: "shareEngine")
+    page.stopLoading()
   }
 }
