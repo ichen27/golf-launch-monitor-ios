@@ -74,7 +74,7 @@ Download the self-contained impact report and open it locally to step through ac
 
 The source checkout runs in collection mode until you export a local detector. All illustrated readings come from synthetic footage.
 
-[Model design and benchmark](docs/MODELS.md) · [Compare 36 placements](docs/PLACEMENT.md) · [Open the interactive report](examples/placement.html) · [Watch four views](examples/placement.mp4)
+[Model design and benchmark](docs/MODELS.md) · [Compare unmarked-ball impact views](docs/IMPACT-VIEWS.md) · [Compare 36 placements](docs/PLACEMENT.md) · [Open the interactive report](examples/placement.html) · [Watch four views](examples/placement.mp4)
 
 [Watch the camera replay](examples/tracking.mp4) · [Train and evaluate the vision pipeline](docs/VISION.md)
 
