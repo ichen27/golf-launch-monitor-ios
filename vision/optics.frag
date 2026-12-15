@@ -1,6 +1,10 @@
 #version 330
 // World axes: X downrange, Y right, Z up. Distances in metres.
 uniform vec2 res,offset;
+#ifdef WHOLE
+uniform sampler2D bodyMap;
+#endif
+uniform bool sideways;
 uniform int marking;
 uniform int markerCount;
 uniform vec4 markerCaps[34];
@@ -220,9 +224,14 @@ vec4 trace(vec3 d){
         vec2 pixel=(gl_FragCoord.xy+offset)/res;
         c=texture(plate,vec2(pixel.x,1.-pixel.y)).rgb;
     }
+    float s;
+#ifdef WHOLE
+    vec4 body=texelFetch(bodyMap,ivec2(gl_FragCoord.xy),0);
+    if(body.a<0.) c*=indoor?.83:.66;
+    if(body.a>0. && body.a<t){t=body.a;c=body.rgb;}
+#else
     // Stance proxy at the golfer side of the mat. The camera arcs on
     // the opposite side. Clothes and shoes can occlude flight and club.
-    float s;
     vec3 cloth=mix(vec3(.065,.084,.11),vec3(.61,.58,.51),hash(vec2(seed,6.)));
     float stance=.22+.09*hash(vec2(seed,7.));
     for(int i=-1;i<=1;i+=2){
@@ -254,6 +263,7 @@ vec4 trace(vec3 d){
     }
     s=oval(d,vec3(0,-.79,1.2),vec3(.239,.174,.405));
     if(s<t){t=s;c=vec3(.11,.27,.36)*(.8+.19*noise((eye+t*d).xz*22.));}
+#endif
     vec3 a=head-face[1]*(club==0?.046:.041)-face[0]*.011;
     float len=shaftLength>0.?shaftLength:(club==0?1.135:(club==1?.916:.885));
     s=tube(eye,d,a,shaft,len,.005);
@@ -379,6 +389,8 @@ void main(){
     for(int i=0;i<3;i++)uv=raw/(1.+k1*dot(uv,uv));
     vec3 d=normalize(view*vec3(uv,1.));
     float rowTime=scan*(.5-sensor.y/res.y);
+    // A clockwise turn puts the last native scan row on the display's left.
+    if(sideways)rowTime=scan*(.5-sensor.x/res.x);
     float halfSpan=(abs(scan)+shutter)*.5;
     rgba=vec4(0.);
     for(int j=0;j<count;j++){
