@@ -1,0 +1,343 @@
+{
+  "seed": 87032161,
+  "shots": 60,
+  "frame_rate": 240,
+  "units": [
+    "heel_to_toe_mm",
+    "height_mm"
+  ],
+  "common_inputs": "Renderer calibration, ball position and club family",
+  "known": "Pose with renderer launch, club speed and timing",
+  "noisy": "Independent Gaussian SD 1.5 mph, 0.7 deg elevation, 0.5 deg direction, 5 mph club speed, 0.5 ms timing",
+  "gain": "Known inputs with grayscale multiplied by 1.6 and clipped after rendering",
+  "difference": "Known inputs with motion gradients in place of a bright highlight",
+  "difference_noisy": "Motion gradients with the same noisy inputs",
+  "template": "2D template with renderer club speed and timing",
+  "center": "Always predict the renderer face origin",
+  "results": {
+    "all": {
+      "known": {
+        "attempts": 60,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "noisy": {
+        "attempts": 60,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "gain": {
+        "attempts": 60,
+        "reads": 15,
+        "mae_mm": [
+          6.914,
+          12.237
+        ],
+        "paired_center_mae_mm": [
+          12.221,
+          7.368
+        ],
+        "within_5mm_both": 0
+      },
+      "difference": {
+        "attempts": 60,
+        "reads": 49,
+        "mae_mm": [
+          6.75,
+          7.798
+        ],
+        "paired_center_mae_mm": [
+          12.854,
+          5.928
+        ],
+        "within_5mm_both": 8
+      },
+      "difference_noisy": {
+        "attempts": 60,
+        "reads": 48,
+        "mae_mm": [
+          10.191,
+          8.237
+        ],
+        "paired_center_mae_mm": [
+          12.561,
+          6.018
+        ],
+        "within_5mm_both": 6
+      },
+      "template": {
+        "attempts": 60,
+        "reads": 60,
+        "mae_mm": [
+          11.477,
+          8.263
+        ],
+        "paired_center_mae_mm": [
+          12.515,
+          6.044
+        ],
+        "within_5mm_both": 9
+      },
+      "center": {
+        "attempts": 60,
+        "reads": 60,
+        "mae_mm": [
+          12.515,
+          6.044
+        ],
+        "paired_center_mae_mm": [
+          12.515,
+          6.044
+        ],
+        "within_5mm_both": 7
+      }
+    },
+    "7i": {
+      "known": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "noisy": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "gain": {
+        "attempts": 20,
+        "reads": 4,
+        "mae_mm": [
+          5.68,
+          13.727
+        ],
+        "paired_center_mae_mm": [
+          10.749,
+          7.336
+        ],
+        "within_5mm_both": 0
+      },
+      "difference": {
+        "attempts": 20,
+        "reads": 16,
+        "mae_mm": [
+          4.944,
+          9.593
+        ],
+        "paired_center_mae_mm": [
+          13.834,
+          5.657
+        ],
+        "within_5mm_both": 2
+      },
+      "difference_noisy": {
+        "attempts": 20,
+        "reads": 15,
+        "mae_mm": [
+          7.078,
+          9.108
+        ],
+        "paired_center_mae_mm": [
+          12.961,
+          5.925
+        ],
+        "within_5mm_both": 2
+      },
+      "template": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          6.274,
+          4.942
+        ],
+        "paired_center_mae_mm": [
+          12.884,
+          5.914
+        ],
+        "within_5mm_both": 4
+      },
+      "center": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          12.884,
+          5.914
+        ],
+        "paired_center_mae_mm": [
+          12.884,
+          5.914
+        ],
+        "within_5mm_both": 2
+      }
+    },
+    "PW": {
+      "known": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "noisy": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "gain": {
+        "attempts": 20,
+        "reads": 5,
+        "mae_mm": [
+          5.937,
+          17.588
+        ],
+        "paired_center_mae_mm": [
+          7.688,
+          6.582
+        ],
+        "within_5mm_both": 0
+      },
+      "difference": {
+        "attempts": 20,
+        "reads": 14,
+        "mae_mm": [
+          7.778,
+          10.635
+        ],
+        "paired_center_mae_mm": [
+          10.987,
+          5.779
+        ],
+        "within_5mm_both": 1
+      },
+      "difference_noisy": {
+        "attempts": 20,
+        "reads": 14,
+        "mae_mm": [
+          12.019,
+          10.423
+        ],
+        "paired_center_mae_mm": [
+          10.987,
+          5.779
+        ],
+        "within_5mm_both": 1
+      },
+      "template": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          6.703,
+          7.33
+        ],
+        "paired_center_mae_mm": [
+          11.883,
+          6.251
+        ],
+        "within_5mm_both": 5
+      },
+      "center": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          11.883,
+          6.251
+        ],
+        "paired_center_mae_mm": [
+          11.883,
+          6.251
+        ],
+        "within_5mm_both": 3
+      }
+    },
+    "Driver": {
+      "known": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "noisy": {
+        "attempts": 20,
+        "reads": 0,
+        "mae_mm": null,
+        "paired_center_mae_mm": null,
+        "within_5mm_both": 0
+      },
+      "gain": {
+        "attempts": 20,
+        "reads": 6,
+        "mae_mm": [
+          8.55,
+          6.786
+        ],
+        "paired_center_mae_mm": [
+          16.98,
+          8.045
+        ],
+        "within_5mm_both": 0
+      },
+      "difference": {
+        "attempts": 20,
+        "reads": 19,
+        "mae_mm": [
+          7.514,
+          4.195
+        ],
+        "paired_center_mae_mm": [
+          13.406,
+          6.267
+        ],
+        "within_5mm_both": 5
+      },
+      "difference_noisy": {
+        "attempts": 20,
+        "reads": 19,
+        "mae_mm": [
+          11.3,
+          5.938
+        ],
+        "paired_center_mae_mm": [
+          13.406,
+          6.267
+        ],
+        "within_5mm_both": 3
+      },
+      "template": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          21.453,
+          12.517
+        ],
+        "paired_center_mae_mm": [
+          12.778,
+          5.966
+        ],
+        "within_5mm_both": 0
+      },
+      "center": {
+        "attempts": 20,
+        "reads": 20,
+        "mae_mm": [
+          12.778,
+          5.966
+        ],
+        "paired_center_mae_mm": [
+          12.778,
+          5.966
+        ],
+        "within_5mm_both": 2
+      }
+    }
+  }
+}

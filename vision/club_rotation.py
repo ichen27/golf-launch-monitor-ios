@@ -199,7 +199,7 @@ def rotation(edges):
     return Rotation(*fits)
 
 
-def replay(movie, config):
+def read_burst(movie, config):
     """Read an original clip sequentially to preserve the presentation time mapping."""
     import cv2
 
@@ -230,7 +230,7 @@ def replay(movie, config):
         )
     indices = np.flatnonzero((times > -0.024) & (times < 0.030))
     if len(indices) < 4:
-        return [], None
+        return None
     x, y = np.clip(np.rint(2 * ball + 0.5).astype(int) - [470, 330], 0, [980, 550])
     images = []
     cap = cv2.VideoCapture(str(movie))
@@ -254,16 +254,24 @@ def replay(movie, config):
             )
     finally:
         cap.release()
+    return camera, ball, np.asarray(images), times[indices], (x, y)
+
+
+def replay(movie, config):
+    burst = read_burst(movie, config)
+    if burst is None:
+        return [], None
+    camera, ball, images, times, origin = burst
     background = np.median(images, axis=0).astype(np.uint8)
     edges = track(
         images,
         background,
-        times[indices],
+        times,
         camera,
         ball,
         config["club_mph"],
         config.get("wood", False),
-        (x, y),
+        origin,
     )
     return edges, rotation(edges)
 
