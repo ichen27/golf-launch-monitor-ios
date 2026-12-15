@@ -234,12 +234,13 @@ final class Session: ObservableObject {
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false
   private var watchID = 0
-  private var pendingImpacts = 0
+  private var reservations = [UUID: (round: UUID?, sequence: Int)]()
+  private var pendingImpacts: Int { reservations.count }
   private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
   var automatic: Bool { automaticResult != nil }
   func disarm() {
-    if automatic && phase == .processing && !demo { phase = .setup }
+    if automatic && phase == .processing { phase = .setup }
     watchID += 1
     automaticResult = nil
     camera.pauseMonitoring()
@@ -279,9 +280,12 @@ final class Session: ObservableObject {
             throw Issue("Shot queue full. Capture paused. Wait for saved shots and realign.")
           }
           try self.link(&shot)
+          let last = self.reservations.values.filter { $0.round == shot.roundID }
+            .map { $0.sequence }.max() ?? 0
+          shot.sequence = max(shot.sequence ?? 1, last + 1)
           shot.error = "Recording incomplete"
           try shot.save()
-          self.replace(shot)  // Reserve the sequence number before the next impact.
+          self.reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
           shot.error = nil
           self.finish(shot, error: nil, frames: frames)
         } catch {
@@ -492,12 +496,11 @@ final class Session: ObservableObject {
     let token = watchID
     let auto = automatic
     let prior = analysisTail
-    if frames != nil { pendingImpacts += 1 }
     analysisTail = Task { @MainActor in
       // Serial analysis bounds inference load. The capture queue continues independently.
       await prior?.value
       defer {
-        if frames != nil { self.pendingImpacts -= 1 }
+        self.reservations[item.id] = nil
         if self.pendingImpacts == 0 { self.analysisTail = nil }
       }
       var shot = item
