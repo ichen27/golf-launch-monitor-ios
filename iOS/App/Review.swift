@@ -81,19 +81,27 @@ struct Heights: View {
             }.listRowBackground(panel)
           }
           Section("Sensor timing") {
-            ExposureControl(state: state, info: info)
+            ExposureControl(state: state, info: info).disabled(state.sweeping)
+            if state.phase == .setup {
+              Text("Keep the phone still. Slide a rigid upright dark edge across the middle third of a bright plain background, back and forth for six seconds. Keep the angle fixed. A consistent sweep replaces the value below.").font(.footnote)
+              Button(state.sweeping ? "Cancel sweep" : "Measure row timing · experimental") {
+                if state.sweeping { state.cancelSweep() } else { state.beginSweep() }
+              }
+              if !state.timingMessage.isEmpty { Text(state.timingMessage) }
+            }
             Stepper(
               String(format: "Row readout   %+.2f ms", state.calibration.readout * 1000),
               value: $state.calibration.readout, in: -info.readoutLimit...info.readoutLimit,
-              step: 0.00005)
+              step: 0.00005).disabled(state.sweeping)
             Text(
               "Only enter a measured full-frame scan time for this camera and format. Zero turns correction off. Exposure is a separate setting."
             )
             .font(.footnote)
-            Button("Clear timing correction") { state.calibration.readout = 0 }
+            Button("Clear timing correction") { state.cancelSweep(); state.calibration.readout = 0 }
           }.listRowBackground(panel)
         }
       }.reviewSurface().onDisappear {
+        state.cancelSweep()
         if let info = state.format, !info.demo {
           UserDefaults.standard.set(state.calibration.readout, forKey: info.timingKey)
         }

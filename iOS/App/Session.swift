@@ -198,6 +198,38 @@ final class Session: ObservableObject {
   private var lockUp: V3?
   private var request = 0
   private let camera = Camera()
+  @Published private(set) var timingMessage = ""
+  @Published private(set) var sweeping = false
+  private var sweepID = 0
+
+  func cancelSweep() {
+    sweepID += 1
+    sweeping = false
+    timingMessage = ""
+    camera.setSweep(false)
+  }
+  func beginSweep() {
+    guard phase == .setup, let info = format, !info.demo, !sweeping else { return }
+    let id = sweepID
+    sweeping = true
+    timingMessage = "Slide the edge left and right now…"
+    camera.setSweep(true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+      guard let self, id == self.sweepID else { return }
+      self.camera.setSweep(false) { [weak self] sweep in
+        guard let self, id == self.sweepID else { return }
+        self.sweeping = false
+        guard self.phase == .setup, info.timingKey == self.format?.timingKey,
+          let t = sweep.estimate(limit: info.readoutLimit)
+        else {
+          self.timingMessage = "Inconsistent sweep. Timing unchanged."
+          return
+        }
+        self.calibration.readout = t
+        self.timingMessage = String(format: "Sweep estimate %+.2f ms", t * 1000)
+      }
+    }
+  }
   @Published var swingStatus = ""
   @Published private(set) var readyToSwing = false
   @Published var alignmentLost = false

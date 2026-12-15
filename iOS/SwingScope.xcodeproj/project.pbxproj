@@ -25,8 +25,10 @@
 		5A2ABDC25565424A1788A0A5 /* ClubTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD203C5D51FCD29A6AD41B2 /* ClubTrack.swift */; };
 		5C6269CEA42650050B62A23E /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 325CC8F50E93B401C21082F3 /* Fixtures */; };
 		65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8937947029DE4BC041AA55E /* FlightView.swift */; };
+		6EDBE74EDE8B78854C91453C /* AccuracyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4148A4FF178F23B9E7C6A511 /* AccuracyTests.swift */; };
 		6F63244194D0D21BCA42E476 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207DDA2D2C3F85370952A5D1 /* Session.swift */; };
 		72076BF7B0A5B1B3756720BC /* Rotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66C80973D3642A6BF669EC2 /* Rotation.swift */; };
+		82035683966A004D64E0170B /* SensorSweep.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7D6FA70A19632FE64D156C /* SensorSweep.swift */; };
 		8296A409BE96C0383B8F6BB2 /* Calibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F697169AF2AB343635F961 /* Calibration.swift */; };
 		8E454DEEA4A18EE7E08F589B /* PlayHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B1014A5F19F6E023EEE543 /* PlayHome.swift */; };
 		8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF6F3E54B5E20E3952401F8 /* Records.swift */; };
@@ -82,6 +84,7 @@
 		241D686A66A85F7D32B54519 /* Spin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spin.swift; sourceTree = "<group>"; };
 		29B1014A5F19F6E023EEE543 /* PlayHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayHome.swift; sourceTree = "<group>"; };
 		325CC8F50E93B401C21082F3 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = SOURCE_ROOT; };
+		4148A4FF178F23B9E7C6A511 /* AccuracyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccuracyTests.swift; sourceTree = "<group>"; };
 		41EEEEE8E0B1017AB6145134 /* GameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameTests.swift; sourceTree = "<group>"; };
 		439C9AA9EDF6889A961D4D72 /* ClubTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubTests.swift; sourceTree = "<group>"; };
 		45954574783DA0FD93D28744 /* PlacementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacementView.swift; sourceTree = "<group>"; };
@@ -102,6 +105,7 @@
 		A41173A7EB3A0E2603474232 /* SessionHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHistory.swift; sourceTree = "<group>"; };
 		A6F697169AF2AB343635F961 /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calibration.swift; sourceTree = "<group>"; };
 		B1748AF31D49DB31FB0974FA /* range.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = range.html; sourceTree = "<group>"; };
+		AC7D6FA70A19632FE64D156C /* SensorSweep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorSweep.swift; sourceTree = "<group>"; };
 		B2AFD84DCC9ED1D8226DCBDB /* ImpactBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactBuffer.swift; sourceTree = "<group>"; };
 		BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotReplay.swift; sourceTree = "<group>"; };
 		C36612B483C0DE512AB81F76 /* SwingScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingScope.swift; sourceTree = "<group>"; };
@@ -157,6 +161,7 @@
 				29B1014A5F19F6E023EEE543 /* PlayHome.swift */,
 				9AF6F3E54B5E20E3952401F8 /* Records.swift */,
 				D739B51758B1FB214AFC5AC3 /* Review.swift */,
+				AC7D6FA70A19632FE64D156C /* SensorSweep.swift */,
 				207DDA2D2C3F85370952A5D1 /* Session.swift */,
 				A41173A7EB3A0E2603474232 /* SessionHistory.swift */,
 				BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */,
@@ -235,6 +240,7 @@
 		D0F7F28EB6D65096D9E02C0C /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				4148A4FF178F23B9E7C6A511 /* AccuracyTests.swift */,
 				439C9AA9EDF6889A961D4D72 /* ClubTests.swift */,
 				499C9214ADFC7CA4F732147E /* FlightTests.swift */,
 				41EEEEE8E0B1017AB6145134 /* GameTests.swift */,
@@ -450,6 +456,7 @@
 				8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */,
 				ECC4801CA32B5B89961A811B /* Review.swift in Sources */,
 				72076BF7B0A5B1B3756720BC /* Rotation.swift in Sources */,
+				82035683966A004D64E0170B /* SensorSweep.swift in Sources */,
 				6F63244194D0D21BCA42E476 /* Session.swift in Sources */,
 				C7B0981DCB383FF7A252677B /* SessionHistory.swift in Sources */,
 				E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */,
@@ -473,6 +480,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6EDBE74EDE8B78854C91453C /* AccuracyTests.swift in Sources */,
 				295956284308B75CD257CC03 /* ClubTests.swift in Sources */,
 				54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */,
 				34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */,
