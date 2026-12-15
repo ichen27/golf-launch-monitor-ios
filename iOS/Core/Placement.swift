@@ -13,6 +13,29 @@ struct PlacementZone: Equatable {
     abs(p.x - center.x) <= Self.half && abs(p.y - center.y) <= Self.half
   }
 
+  // Use the same grid as the striped overlay when the center falls outside
+  // camera range. This point only anchors the preview, never the trigger.
+  static let cell = 2 * half / 16
+  func sample(row: Int, column: Int) -> Pixel {
+    Pixel(center.x - Self.half + (Double(column) + 0.5) * Self.cell,
+          center.y - Self.half + (Double(row) + 0.5) * Self.cell)
+  }
+
+  func previewPoint(in calibration: Calibration) -> Pixel? {
+    if calibration.inRange(center) { return center }
+    var nearest: Pixel?
+    for row in 0..<16 {
+      for column in 0..<16 {
+        let point = sample(row: row, column: column)
+        if point.distance(center) < (nearest?.distance(center) ?? .infinity),
+          calibration.inRange(point) {
+          nearest = point
+        }
+      }
+    }
+    return nearest
+  }
+
   func candidate(_ points: [Pixel], near previous: Pixel? = nil) -> Pixel? {
     let focus = previous ?? center
     return points.filter(contains).min { $0.distance(focus) < $1.distance(focus) }

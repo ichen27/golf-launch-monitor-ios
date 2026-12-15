@@ -111,12 +111,12 @@ struct Help: View {
       Form {
         Section("1   Position") {
           Text(
-            "Use a stable stand behind the ball, outside the swing path. Start about 2.5 m away on the rear diagonal. Turn the phone with the top edge on your left. Keep the ball and initial flight in view."
+            "Use a stable stand outside your swing. Try about 2.5 m from the hitting spot, 45° behind it on the side opposite you. Turn the top edge left and frame the mat and early flight. Enter the height from the mat to the center of the rear lens in centimeters."
           )
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Camera, check lens and tee heights above a level mat. In Ball, tap the ball or drag the square over it. Avoid yellow stripes. Check the orange ring. In Aim, tap two points on one straight mat edge parallel to your target line. Start near you, then tap toward the target. Drag either point to adjust."
+            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. In Aim, tap two points on one straight mat edge parallel to your target line. Start near you, then tap toward the target. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -124,7 +124,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
-            "Choose Start playing. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in Aim or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
+            "Tap Start playing. Place one ball in the square, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in Aim or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."

@@ -90,7 +90,7 @@ final class Session: ObservableObject {
     }
     if calibration.foam != foam {
       calibration.foam = foam
-      findBall()
+      clearDetection()
       reference.ballType = ""
     }
   }
@@ -120,16 +120,15 @@ final class Session: ObservableObject {
     surface = SurfaceMap()
   }
 
-  func markBall(_ p: Pixel) {
-    if demo {
-      calibration.ball = p
-      hasBall = true
-      return
-    }
+  func setZone(_ p: Pixel) {
     zone = PlacementZone(p)
     clearDetection()
-    // Still allow a manually marked point for collection-only recordings.
-    calibration.ball = zone.center
+  }
+
+  // Only replays and collection-only recordings accept a manually marked ball.
+  func markBall(_ p: Pixel) {
+    if !demo { setZone(p) }
+    calibration.ball = demo ? p : zone.center
     hasBall = true
   }
 
@@ -180,6 +179,16 @@ final class Session: ObservableObject {
     }
   }
 
+  // A live setup has no measured ball origin yet. Ignore transient detections
+  // while marking the mat. PlacementTracker supplies the origin for each shot.
+  var gameSetup: Calibration? {
+    if demo { return calibration }
+    guard let point = zone.previewPoint(in: calibration) else { return nil }
+    var setup = calibration
+    setup.ball = point
+    return setup
+  }
+
   var canStartTracking: Bool {
     demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < 0.85)
   }
@@ -216,6 +225,9 @@ final class Session: ObservableObject {
     }
     clearDetection()
     updateTrigger(.waiting)
+    #if targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-testEmptyZone") { return }
+    #endif
     camera.monitor(
       calibration, zone: zone,
       status: { [weak self] event in
@@ -272,6 +284,16 @@ final class Session: ObservableObject {
   func enter() {
     guard !active else { return }
     active = true
+    #if targetEnvironment(simulator)
+      // Supply camera geometry but no detections for the live setup UI test.
+      if CommandLine.arguments.contains("-testEmptyZone") {
+        loadReplay()
+        demo = false
+        calibration.tee = 0
+        findBall()
+        return
+      }
+    #endif
     if demo { if preview == nil { loadReplay() } } else { startLive() }
   }
   func leave() {
@@ -351,16 +373,34 @@ final class Session: ObservableObject {
       }
     }
   }
+  func lockForPlay() {
+    do {
+      guard let setup = gameSetup, format != nil, demo || setup.matStart != nil else {
+        throw Issue("Check the ball zone and mark both aim points.")
+      }
+      guard try setup.solve().sensitivity <= 2 else {
+        throw Issue("Spread the points farther apart for a more precise line.")
+      }
+      if !demo { clearDetection() }
+      calibration = setup
+      lockCamera()
+    } catch { notice = error.localizedDescription }
+  }
+
+  private func lockCamera() {
+    movement = false
+    alignmentLost = false
+    lockUp = calibration.up
+    phase = .ready
+  }
+
   func lock() {
     do {
       guard hasBall, format != nil else {
         throw Issue("Place the square over the resting ball.")
       }
       _ = try calibration.solve()
-      movement = false
-      alignmentLost = false
-      lockUp = calibration.up
-      phase = .ready
+      lockCamera()
     } catch { notice = error.localizedDescription }
   }
 
