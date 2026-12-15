@@ -62,14 +62,15 @@ You can start a live game with an empty mat.
 
 Wait for **Ready · swing now** before each swing. During automatic play Dimple watches for ball departure and checks for a brief burst of motion around the most recent confirmed position. A short obstruction can trigger an extra video. Only a valid flight can advance the game. The first playable result ends the turn. Wait for Ready again before the next intended shot.
 
-**Save last swing** keeps up to six seconds of recent silent video for review while the live camera is watching. Tap it promptly if the automatic trigger missed a shot. A manual save cannot score or change your lie. Open **Review shots** to play the video. Pausing for a menu, leaving the game or finishing the turn discards unsaved history.
+**Miss logging is automatic.** While the live camera is watching, Dimple saves a small grayscale timeline of the selected zone, even before Ready. Sudden motion, a rejected impact or loss of ball lock can also save a short silent full-frame video for investigation. Normal captures that produce no launch stay in shot history with their analysis result. Diagnostic events never affect scoring. Logging stops when the watch ends, including pauses for menus and playback.
 
-Automatic clips use up to two seconds around the event. Saving a clip starts immediately while analysis runs in order. With three analyses outstanding, further clips are saved for review only. Two review writes may be active at once. If both are busy and the analysis queue is full, an automatic capture pauses with an error. Resume through camera setup.
+**Keep last 6s** is an optional shortcut to put up to six seconds of silent video in **Review shots**. It has no effect on automatic logging or your lie.
 
-Two optional controls in **Zone → Lens / tee → Automatic capture** start off when the app opens.
+Automatic shot clips use up to two seconds around the event. Saving starts immediately while analysis runs in order. With three analyses outstanding, further clips are saved for review only. Two review writes may be active at once. If both are busy and the analysis queue is full, an automatic capture pauses with an error. Resume through camera setup.
 
-- **Sound assist** asks for microphone access. A sharp sound can support weaker tee movement. Nearby bays may cause extra clips. A sound alone cannot trigger a recording. No audio is written to disk. A permission denial leaves visual capture available.
-- **Capture diagnostics** records local timing, frame gaps, drop counts, trigger changes, thermal state, queue activity and results in **Files → On My iPhone → Dimple → Dimple-capture.jsonl**. One previous file is retained on rotation at about 2 MB. Logs include timestamps and shot identifiers. Keep them private. See [capture evaluation](../docs/CAPTURE.md).
+**Sound assist** in **Zone → Lens / tee → Automatic capture** starts off and asks for microphone access when enabled. A sharp sound can support weaker tee movement. Nearby bays may cause extra clips. Sound alone cannot trigger a recording. No audio is written to disk. A permission denial leaves visual capture available.
+
+**Local storage** is in **Files → On My iPhone → Dimple**. The **Dimple Diagnostics** folder rotates old zone images and possible-miss clips independently, with budgets of 768 MiB and 512 MiB. The event index **Dimple-capture.jsonl** rotates at about 8 MB and keeps one previous file. Videos may show people around the mat. Keep these files private. See [what is saved and how to investigate a miss](../docs/CAPTURE.md).
 
 **Exposure limit** controls how long the camera gathers light for each frame. Start with **Auto** (the default), then try **2 ms** for a shorter streak or **1 ms** in bright light. The iPhone still adjusts ISO and can expose for less than the selected limit. The app remembers your choice. Check the live exposure and ISO after the preview settles. If the ball looks dark or noisy, add light or return to Auto. Changing the limit leaves the frame rate and row readout calibration alone. Open **Lens / tee** to change this setting.
 

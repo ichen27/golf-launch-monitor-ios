@@ -39,7 +39,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
   typealias Swing = (
-    frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?, source: CaptureSource
+    frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?, source: CaptureSource,
+    triggerTime: Double?
   )
   private final class Watch {
     var impactInfo: CaptureInfo?
@@ -47,13 +48,37 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var recovery = ImpactRecovery()
     var sound: ImpactSound?
     var soundTime: Double?
-    var log: CaptureLog?
+    let log: CaptureLog
+    let evidence: MissEvidence
     var lastFrame: Double?
     var lastReport = -Double.infinity
     var late = 0
     var gaps = 0
     var maxGap = 0.0
-    deinit { log?.record("watch stopped", frame: lastFrame) }
+
+    func recordTiming(_ time: Double, rate: Int) {
+      if let last = lastFrame, time - last > 1.5 / Double(rate) {
+        gaps += 1
+        maxGap = max(maxGap, time - last)
+        if time - last > 0.04 { log.record("stall", frame: time, value: time - last) }
+      }
+      lastFrame = time
+      if time - lastReport >= 5 {
+        lastReport = time
+        log.record("clock sync", frame: time)
+        log.record("camera drops", frame: time, value: Double(late))
+        log.record("encoder drops", frame: time, value: Double(buffer.droppedFrames))
+        log.record("frame gaps", frame: time, value: Double(gaps))
+        log.record("largest gap", frame: time, value: maxGap)
+        log.record(
+          "thermal", frame: time, value: Double(ProcessInfo.processInfo.thermalState.rawValue))
+      }
+    }
+
+    deinit {
+      if let lastFrame { evidence.check(at: lastFrame, buffer: buffer, stopping: true) }
+      log.record("watch stopped", frame: lastFrame)
+    }
     var lastReset = -Double.infinity
     var tracker: PlacementTracker
     let up: V3
@@ -62,20 +87,22 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let done: (Result<Swing, Error>) -> Void
     var event = SwingTrigger.Event.waiting
     init(
-      setup: Calibration, zone: PlacementZone, buffer: ImpactBuffer,
+      setup: Calibration, zone: PlacementZone, buffer: ImpactBuffer, log: CaptureLog,
       status: @escaping (SwingTrigger.Event) -> Void,
       done: @escaping (Result<Swing, Error>) -> Void
     ) {
       self.tracker = PlacementTracker(zone: zone, setup: setup)
       self.up = setup.up
       self.buffer = buffer
+      self.log = log
+      self.evidence = MissEvidence(zone: zone, log: log)
       self.status = status
       self.done = done
     }
   }
 
   func monitor(
-    _ setup: Calibration, zone: PlacementZone, sound: Bool, log: CaptureLog?,
+    _ setup: Calibration, zone: PlacementZone, sound: Bool, log: CaptureLog,
     soundFailed: @escaping () -> Void, status: @escaping (SwingTrigger.Event) -> Void,
     done: @escaping (Result<Swing, Error>) -> Void
   ) {
@@ -85,11 +112,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           throw Issue("Camera interrupted. Check setup.")
         }
         let watch = Watch(
-          setup: setup, zone: zone, buffer: try ImpactBuffer(format: format),
+          setup: setup, zone: zone, buffer: try ImpactBuffer(format: format), log: log,
           status: status, done: done)
         self.watch = watch
-        watch.log = log
-        log?.record("watch started", value: Double(format.fps))
+        log.record("watch started", value: Double(format.fps))
+        log.record("zone x", value: zone.center.x)
+        log.record("zone y", value: zone.center.y)
         if sound {
           do {
             let mic = ImpactSound()
@@ -101,12 +129,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 else { return }
                 let time = CMClockGetHostTimeClock().convertTime(stamp, to: clock).seconds
                 watch.soundTime = time
-                log?.record("sound", frame: time)
+                log.record("sound", frame: time)
               }
             }
             watch.sound = mic
           } catch {
-            log?.record("sound unavailable")
+            log.record("sound unavailable")
             DispatchQueue.main.async { soundFailed() }
           }
         }
@@ -122,7 +150,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return (
           try watch.buffer.drain(fullHistory: true),
           watch.recovery.anchor ?? watch.tracker.placement ?? watch.tracker.setup,
-          self.config, .manual
+          self.config, .manual, nil
         )
       }
       DispatchQueue.main.async { done(result) }
@@ -142,26 +170,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       guard simd_distance(up, watch.up) <= 0.016 else {
         throw Issue("Phone moved. Realign the ball and target.")
       }
-      try watch.buffer.append(pixel, time: pts)
       let time = pts.seconds
-      if let log = watch.log {
-        if let last = watch.lastFrame, time - last > 1.5 / Double(rate) {
-          watch.gaps += 1
-          watch.maxGap = max(watch.maxGap, time - last)
-          if time - last > 0.04 { log.record("stall", frame: time, value: time - last) }
-        }
-        watch.lastFrame = time
-        if time - watch.lastReport >= 5 {
-          watch.lastReport = time
-          log.record("camera drops", frame: time, value: Double(watch.late))
-          log.record("encoder drops", frame: time, value: Double(watch.buffer.droppedFrames))
-          log.record("frame gaps", frame: time, value: Double(watch.gaps))
-          log.record("largest gap", frame: time, value: watch.maxGap)
-          log.record(
-            "thermal", frame: time, value: Double(ProcessInfo.processInfo.thermalState.rawValue))
-        }
-      }
+      watch.recordTiming(time, rate: rate)
+      watch.evidence.observe(pixel, at: time)
+      try watch.buffer.append(pixel, time: pts)
       let event = watch.tracker.observe(pixel, at: time)
+      watch.evidence.transition(from: watch.event, to: event, at: time)
       if event == .armed, let placement = watch.tracker.placement {
         watch.recovery.confirm(placement, at: time)
       }
@@ -181,20 +195,22 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let selected {
         let end = selected.time + (selected.source == .departure ? 0.22 : 0.23)
         let frames = try watch.buffer.drain(endingAt: end)
-        watch.log?.record(
+        watch.evidence.captured(at: selected.time)
+        watch.log.record(
           selected.source.rawValue, frame: selected.time, value: Double(frames.count))
         let capture = watch.impactInfo ?? config
         DispatchQueue.main.async {
-          watch.done(.success((frames, selected.placement, capture, selected.source)))
+          watch.done(.success((frames, selected.placement, capture, selected.source, selected.time)))
         }
       }
+      watch.evidence.check(at: time, buffer: watch.buffer)
       // A backup clip may be a waggle. Never cancel the original departure
       // detector just because we decided to inspect an extra window.
       if event == .complete {
         // Keep the encoder/GOP history alive while the preceding clip is analyzed.
         // A fresh tracker must verify a stationary ball before another departure.
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
-        watch.log?.record("reacquiring placement", frame: time)
+        watch.log.record("reacquiring placement", frame: time)
         watch.event = .waiting
         watch.impactInfo = nil
         watch.lastReset = pts.seconds
@@ -202,18 +218,20 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           watch.status(.waiting)
         }
       } else if event != watch.event {
-        if event == .waiting {
-          watch.log?.record(
+        if event == .armed && watch.event == .impact {
+          watch.log.record("ball returned", frame: time)
+        } else if event == .waiting {
+          watch.log.record(
             watch.event == .impact ? "impact rejected" : "placement lost", frame: time)
         } else {
-          watch.log?.record(String(describing: event), frame: time)
+          watch.log.record(String(describing: event), frame: time)
         }
         watch.impactInfo = event == .impact ? config : nil
         watch.event = event
         DispatchQueue.main.async { watch.status(event) }
       }
     } catch {
-      watch.log?.record("capture error", frame: pts.seconds)
+      watch.log.record("capture error", frame: pts.seconds, reason: error.localizedDescription)
       self.watch = nil
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
