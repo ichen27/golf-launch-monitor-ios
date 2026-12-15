@@ -1,6 +1,6 @@
 // Private research adapter. Never copy the fitted profile into the export.
 import fs from "node:fs";
-import { flight, pack, schema, settings } from "./arc_trace.js";
+import { flight, trackmanFlight, pack, schema, settings } from "./arc_trace.js";
 
 function compare({ name, launch, reference }, aero) {
   if (!Array.isArray(aero)) throw Error("Missing calibrated flight profile");
@@ -8,9 +8,10 @@ function compare({ name, launch, reference }, aero) {
     schema,
     name,
     source: "Dimple replay",
-    notes: "Pinned uses Dimple’s offline replay. Current replaces only spin rate and axis with TrackMan values. Both use the same launch, calibrated flight model and level fairway in still air. This isolates sensitivity to spin on a development session.",
+    notes: "Pinned uses Dimple’s offline replay. Current replaces only spin rate and axis with TrackMan values. Orange uses TrackMan speed, launch angle, direction, spin rate and axis. All three are simulated in still air on a level fairway with the same calibrated model.",
     pinned: flight(launch, aero),
     current: flight([...launch.slice(0, 3), reference.spin, reference.axis], aero),
+    trackman: trackmanFlight(reference, aero),
     reference,
   };
 }

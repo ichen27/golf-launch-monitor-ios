@@ -1,5 +1,5 @@
 // Controlled comparison. A reference is never part of the solver input.
-import { flight, schema } from "../arc_trace.js";
+import { flight, schema, trackmanFlight } from "../arc_trace.js";
 import { yard } from "../scale.js";
 import { stock, strike, validateDelivery } from "./impact.js";
 import { freeHead, heads } from "./freeHead.js";
@@ -189,6 +189,18 @@ function attempt(stroke, index, tests) {
       row.errors[model].miss =
         Math.hypot(forward - x, right - m.carrySide) / yard;
     }
+    // The reference can exceed the flight solver domain. Retain the
+    // comparison and marker in that case, without fabricating a third line.
+    if (
+      ref.speed >= 1 &&
+      ref.speed <= 230 &&
+      ref.loft > 0 &&
+      ref.loft < 90 &&
+      Math.abs(ref.direction) < 90 &&
+      ref.spin <= 16000
+    ) {
+      test.trackman = trackmanFlight(ref);
+    }
     test.reference = {
       ...ref,
       carry: m.carry / yard,
@@ -196,7 +208,7 @@ function attempt(stroke, index, tests) {
     };
   }
   test.notes +=
-    " TrackMan supplies delivery. Reference labels are for evaluation only. Both paths are simulated.";
+    " TrackMan supplies delivery. Orange uses the full reference launch when available. All paths are simulated.";
   tests.push(test);
   return row;
 }
