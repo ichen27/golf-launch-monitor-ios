@@ -139,7 +139,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. In Aim, tap two points on one straight mat edge parallel to your target line. Start near you, then tap toward the target. Drag either point to adjust."
+            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -258,6 +258,10 @@ struct ShotEditor: View {
             if let a = shot.analysis {
               if let name = a.detectorName {
                 Text("Analysis · \(name)").font(.footnote)
+              }
+              if let count = a.rotationWindows, let strong = a.strongRotationWindows {
+                Text("Rotation · \(strong) of \(count) windows had strong texture matches")
+                  .font(.footnote)
               }
               if let check = a.contrastCheck {
                 Text(String(format: "Contrast check · %.1f mph · %.1f° up · %+.1f° right",
@@ -500,12 +504,14 @@ struct Inspection: View {
 struct BallSettings: View {
   @ObservedObject var state: Session
   @State private var useFoam: Bool
+  @State private var opticalOnly: Bool
   @State private var profile: PracticeBall
   @Environment(\.dismiss) var dismiss
 
   init(state: Session) {
     self.state = state
     _useFoam = State(initialValue: state.calibration.foam != nil)
+    _opticalOnly = State(initialValue: state.calibration.opticalOnly == true)
     _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
   }
   var body: some View {
@@ -548,6 +554,10 @@ struct BallSettings: View {
               ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. Select your club and record at 240 fps for experimental game scoring."
               : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
           )
+          if !state.demo && !useFoam {
+            Toggle("Marked ball · optical spin only", isOn: $opticalOnly)
+            Text("Use bold, irregular dark dots on a white ball in bright light at 240 fps. When enabled, launches without a consistent rotation stay in history and leave your score unchanged.").font(.footnote)
+          }
           if useFoam {
             Text(
               "Tracked angles and club motion drive the simulation. Centered contact is assumed. Uncertain shots are saved without a score."
@@ -563,6 +573,9 @@ struct BallSettings: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
           Button("Apply") {
+            if !state.demo, state.phase == .setup {
+              state.calibration.opticalOnly = !useFoam && opticalOnly
+            }
             state.selectBall(useFoam ? profile : nil)
             dismiss()
           }.accessibilityIdentifier("applyProfile")

@@ -199,6 +199,13 @@ enum RotationFit {
     }
   }
 
+  // Vertex of the parabola through three adjacent scores, in grid steps.
+  static func offset(_ left: Double, _ center: Double, _ right: Double) -> Double {
+    let curvature = 2 * center - left - right
+    guard curvature.isFinite, curvature > 1e-9 else { return 0 }
+    return max(-0.5, min(0.5, (right - left) * 0.5 / curvature))
+  }
+
   static func peak(_ bands: [[Double]], power: Double, diameter: Double, ranker: SpinModels.Ranker)
     -> SpinVote?
   {
@@ -227,8 +234,12 @@ enum RotationFit {
         + bands.map { $0[i] }
       let score = ranker.score(hints)
       if score > (best?.score ?? -1) {
-        best = SpinVote(
-          rpm: Double(600 + 100 * (i % rates)), axis: Double(3 * (i / rates) - 45), score: score)
+        let r = i % rates, t = i / rates
+        let rpm = Double(600 + 100 * r), angle = Double(3 * t - 45)
+        let dr = r > 0 && r + 1 < rates ? offset(sums[i - 1], v, sums[i + 1]) : 0
+        let dt = t > 0 && t + 1 < tilts ? offset(sums[i - rates], v, sums[i + rates]) : 0
+        best = SpinVote(rpm: rpm, axis: angle, score: score,
+          fineRPM: rpm + 100 * dr, fineAxis: angle + 3 * dt)
       }
     }
     return best

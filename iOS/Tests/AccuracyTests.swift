@@ -75,3 +75,32 @@ extension AccuracyTests {
     XCTAssertNil(track.estimate(c))
   }
 }
+
+extension AccuracyTests {
+  func testMarkedModeRequiresOpticalAgreement() {
+    let launch = Launch(mph: 100, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)
+    func result(_ votes: [SpinVote?]) -> SpinReading {
+      AutomaticSpin.resolve(launch: launch, foam: nil, windows: votes,
+        models: SpinModels.current, opticalOnly: true)
+    }
+    let v = SpinVote(rpm: 3000, axis: -5, score: 0.91)
+    XCTAssertEqual(result([]).source, .unavailable)
+    XCTAssertNil(result([nil, v, v]).rpm)
+    XCTAssertEqual(result([v, v]).source, .optical)
+    XCTAssertEqual(result([v, v]).axisDegrees, -5)
+  }
+}
+
+extension AccuracyTests {
+  func testRotationInterpolationPreservesAcceptance() throws {
+    XCTAssertEqual(RotationFit.offset(-1.5625, -0.0625, -0.5625), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(RotationFit.offset(0, 0, 0), 0)
+    XCTAssertEqual(RotationFit.offset(1, 0, 1), 0)
+    let a = SpinVote(rpm: 3100, axis: 6, score: 0.9, fineRPM: 3140, fineAxis: 5.4)
+    let b = SpinVote(rpm: 3400, axis: 6, score: 0.95, fineRPM: 3360, fineAxis: 5.7)
+    XCTAssertNil(AutomaticSpin.optical([a, b]))
+    let match = try XCTUnwrap(AutomaticSpin.optical([a, a]))
+    XCTAssertEqual(match.rpm, 3140)
+    XCTAssertEqual(match.axisDegrees, 5.4)
+  }
+}

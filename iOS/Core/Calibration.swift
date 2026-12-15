@@ -29,6 +29,7 @@ struct Calibration: Codable {
   var matStart: Pixel?
   // A transverse screen edge is marked left to right. Missing means legacy or mat aim.
   var screenEdge: Bool?
+  var opticalOnly: Bool?
   // Missing on legacy shots and regulation profiles.
   var foam: PracticeBall?
   var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }

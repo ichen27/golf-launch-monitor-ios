@@ -60,7 +60,14 @@ def unwrap(frames, track, cam, angles):
     return np.array(maps)
 
 
-def evidence(images, times, track, angles, pose, rate, scale):
+def _offset(left, center, right):
+    curvature = 2 * float(center) - float(left) - float(right)
+    if not np.isfinite(curvature) or curvature <= 1e-9:
+        return 0.0
+    return np.clip(0.5 * (float(right) - float(left)) / curvature, -0.5, 0.5)
+
+
+def evidence(images, times, track, angles, pose, rate, scale, *, refine=False):
     """Return peaks and evidence for each. No speed, club or marking label."""
     if not 4 <= len(images) <= LAGS + 1:
         return None
@@ -106,6 +113,15 @@ def evidence(images, times, track, angles, pose, rate, scale):
     indices = indices[np.argsort(-total.ravel()[indices])[:16]]
     row, col = np.unravel_index(indices, total.shape)
     coords = np.stack([RPM[col], TILTS[row]], axis=1)
+    if refine:
+        # Preserve grid scores, ranks and training labels. Only interpolate
+        # the reported coordinates of an existing discrete maximum.
+        coords = coords.astype(float)
+        for p, r, c in zip(coords, row, col, strict=True):
+            if 0 < c < len(RPM) - 1:
+                p[0] += 100 * _offset(*total[r, c - 1 : c + 2])
+            if 0 < r < len(TILTS) - 1:
+                p[1] += 3 * _offset(*total[r - 1 : r + 2, c])
     signal = total[row, col]
     second = signal[1] if len(signal) > 1 else 0
     hints = np.stack(

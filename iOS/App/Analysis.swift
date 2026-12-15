@@ -392,6 +392,8 @@ struct Analysis: Codable {
   var regulationProjection: RegulationProjection?
   var detectorName: String?
   var contrastCheck: Launch?
+  var rotationWindows: Int?
+  var strongRotationWindows: Int?
   var contrastAssessment: String {
     guard let a = launch, let b = contrastCheck else { return "Experimental check only · unscored" }
     let agrees = abs(a.mph - b.mph) <= 3 && abs(a.elevation - b.elevation) <= 1.5
@@ -520,10 +522,15 @@ enum Analyzer {
         ranker: models.optical)
     }
     let spin = AutomaticSpin.resolve(
-      launch: result, foam: calibration.foam, windows: votes, models: models)
+      launch: result, foam: calibration.foam, windows: votes, models: models,
+      opticalOnly: calibration.opticalOnly == true)
     return Analysis(
-      times: times, track: tracker.best, launch: result, status: reason, spin: spin,
+      times: times, track: tracker.best, launch: result,
+      status: calibration.opticalOnly == true && result != nil && spin.source == .unavailable
+        ? "No optical spin · launch saved" : reason, spin: spin,
       detectorName: trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil),
-      contrastCheck: contrast.estimate(calibration))
+      contrastCheck: contrast.estimate(calibration),
+      rotationWindows: result != nil && models != nil ? votes.count : nil,
+      strongRotationWindows: votes.compactMap { $0 }.filter { $0.score >= 0.7 }.count)
   }
 }

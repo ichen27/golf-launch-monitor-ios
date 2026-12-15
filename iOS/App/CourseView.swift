@@ -500,7 +500,8 @@ struct CourseView: View {
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        let unscored = shot.calibration.foam != nil && shot.analysis?.launch != nil
+        let unscored = (shot.calibration.foam != nil || shot.calibration.opticalOnly == true)
+          && shot.analysis?.launch != nil
         let message = unscored ? shot.status : "No read · shot saved"
         // The live watch remains armed across no-reads.
         hint = message
