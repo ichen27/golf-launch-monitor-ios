@@ -149,7 +149,15 @@ def pairs(args, attempts, rows):
             dict(
                 name=f"{club} · #{clip}",
                 launch=shot.tolist(),
-                reference=dict(carry=carry, offline=offline, spin=spin, axis=axis),
+                reference=dict(
+                    speed=target[0],
+                    loft=target[1],
+                    direction=target[2],
+                    spin=spin,
+                    axis=axis,
+                    carry=carry,
+                    offline=offline,
+                ),
             )
         )
     return render(aero=read(args.profile), pairs=records)
@@ -178,7 +186,7 @@ def diagnose(attempts, tests):
         original_spin=sum(a["spin_read"] for a in attempts),
         original_no_read=sum(a["original"] == "No read" for a in attempts),
     )
-    for arm in ("pinned", "current"):
+    for arm in ("pinned", "current", "trackman"):
         for row, test in zip(matched, tests, strict=True):
             row[arm] = errors(test[arm], test["reference"])
         miss = [r[arm]["landing_miss_yd"] for r in matched]

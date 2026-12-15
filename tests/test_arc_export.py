@@ -101,6 +101,12 @@ class ArcExportTests(unittest.TestCase):
         self.assertEqual(
             test["current"]["input"], dict(test["pinned"]["input"], spin=5600, axis=-59)
         )
+        self.assertEqual(
+            test["trackman"]["input"],
+            dict(test["current"]["input"], speed=44 / 0.44704, loft=17, direction=-3),
+        )
+        self.assertEqual(test["trackman"]["profile"], "Dimple calibrated")
+        self.assertNotEqual(test["trackman"]["path"], test["current"]["path"])
         for arm in ("current", "pinned"):
             shot = test[arm]
             samples = np.array(shot["path"])

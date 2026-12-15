@@ -167,6 +167,13 @@ test("changing labels or normalized values cannot change predictions", () => {
   assert.equal(rows[0].delivery.height, -5);
   near(rows[0].delivery.side, 11);
   assert.deepEqual(tests[0].current, tests[1].current);
+  assert.notDeepEqual(tests[0].trackman.path, tests[1].trackman.path);
+  for (const k of ["speed", "loft", "direction", "spin", "axis"])
+    near(tests[0].trackman.input[k], tests[0].reference[k]);
+  assert.ok(
+    !trackmanStudy({ strokes: [stroke({ spinRate: 17000 })] }).tests[0]
+      .trackman,
+  );
   assert.deepEqual(tests[0].pinned, tests[1].pinned);
   assert.notEqual(
     rows[0].errors.candidate.speed,

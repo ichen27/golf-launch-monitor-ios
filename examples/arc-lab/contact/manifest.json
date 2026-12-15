@@ -4,10 +4,10 @@
   "source": "Synthetic",
   "code": {
     "contact_study.js": "0a6ff1f8829d26b6726c8b32599f546bf9d186c9710f25ef25857c213142a8ba",
-    "range/contactStudy.js": "cfa336fd9ba6732ed4f7afb6db710c158af81b0969456a5b0947d9f333e004ba",
+    "range/contactStudy.js": "65fdf3a0c1c855fd89920c60063022857da37932e3fc8ee4609f9494a9516d91",
     "range/freeHead.js": "2cdbb952f00db0e11bb134a9829fc33433b14980a378e132337c2187672a0dd3",
     "range/impact.js": "1d13fee5d2db45266700c85cb23d0def12dfb47e3bf95f5f948eadac651fd12f",
-    "arc_trace.js": "fa58acf4eda7ebbcf5a3cc54adb2f54405810625c510c454d10807d612f49992",
+    "arc_trace.js": "2d3181bcbbc44259b01e98064aca937829d7fdb5920a4ce9d55edcde99898c9f",
     "scale.js": "4c96802b54390c8c56c7314806d499a67b70f3bc4561a6b07d541a88e29e1bd9",
     "physics.js": "499cafb3d927f742546846c1cd7116a7ce15805eecbc0971c4dca84eb1b67e96"
   },

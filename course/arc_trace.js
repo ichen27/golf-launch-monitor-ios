@@ -45,3 +45,8 @@ export function flight(launch, aero, profile = "Dimple calibrated") {
   const result = simulate(range, [0, 0], 0, { ...input, aero }, (v) => speeds.push(v));
   return { ...pack(input, result, speeds), profile };
 }
+
+// Reference-only prediction. Keep the launch labels out of the other solvers.
+export function trackmanFlight({ speed, loft, direction, spin, axis }, aero) {
+  return flight([speed, loft, direction, spin, axis], aero, aero ? "Dimple calibrated" : "Dimple range v1");
+}
