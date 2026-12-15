@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// The full-swing camera records long takes without an automatic trigger.
+/// Study review works on saved full-swing video, including automatic takes.
 /// Let the player choose an impact and inspect the network's actual proposals.
 /// These marks never enter the round or alter the saved movie and sidecar.
 struct StudyReview: View {

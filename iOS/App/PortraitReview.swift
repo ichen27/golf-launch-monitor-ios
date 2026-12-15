@@ -53,7 +53,7 @@ struct PortraitReview: View {
             }
           }
           Text(
-            "Experimental estimates for a regulation ball. The original video stays on this phone. This take does not affect your game score."
+            "Experimental estimates for a regulation ball. The original video stays on this phone. Reanalysis does not change a saved game score."
           )
           .font(.footnote).foregroundStyle(quiet)
         }.frame(maxWidth: 540, alignment: .leading)

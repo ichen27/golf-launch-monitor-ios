@@ -27,6 +27,62 @@ final class PortraitAnalysisTests: XCTestCase {
       upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
   }
 
+  func testPlacementGuideAndCorrectionsFollowSolverLimits() throws {
+    let c = try clip()
+    let hint = try XCTUnwrap(
+      PortraitGeometry.guide(
+        up: V3(c.upRaw), focal: c.focalPixels / 2, lensCM: 90, teeMM: 0))
+    let fix = try XCTUnwrap(c.alignment)
+    XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.ball).distance(fix.ballRaw), 0.01)
+    XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.line).distance(fix.targetRaw), 0.01)
+    XCTAssertNil(PortraitGeometry.guide(up: .zero, focal: 677, lensCM: 90, teeMM: 0))
+    XCTAssertEqual(FullSwingViewpoint.trailArm.pitch, 3)
+    XCTAssertNil(PortraitGeometry.tiltCorrection(V3(c.upRaw)))
+    XCTAssertTrue(
+      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-1, 0, 0))).contains("3.0° down"))
+    XCTAssertTrue(
+      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0, -0.1))).contains("° up"))
+    XCTAssertTrue(
+      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0.1, 0))).contains("Side lean"))
+    func correction(_ back: Double, _ across: Double, _ yaw: Double) -> String {
+      PortraitGeometry.correction(height: 90, back: back, across: across, yaw: yaw) ?? ""
+    }
+    XCTAssertEqual(correction(2.5, -0.48, 0), "")
+    XCTAssertTrue(correction(2, -0.48, 0).contains("50 cm farther back"))
+    XCTAssertTrue(correction(3, -0.48, 0).contains("50 cm closer"))
+    XCTAssertTrue(correction(2.5, -0.3, 0).contains("toward your feet"))
+    XCTAssertTrue(correction(2.5, -0.7, 0).contains("toward the ball line"))
+    XCTAssertTrue(correction(2.5, -0.48, 0.1).contains("left"))
+    XCTAssertTrue(correction(2.5, -0.48, -0.1).contains("right"))
+  }
+
+  @MainActor func testBallOnlyCanRecordButCannotScore() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let c = try clip()
+    let take = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: c.club, mount: c.mount,
+      capture: c.capture, viewpoint: c.viewpoint, lensCM: c.lensCM, teeMM: c.teeMM,
+      alignment: nil, focalPixels: c.focalPixels, upRaw: c.upRaw,
+      configuredReadoutSeconds: c.configuredReadoutSeconds)
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let play = PortraitPlay()
+    let ball = try XCTUnwrap(c.alignment?.ballRaw)
+    XCTAssertThrowsError(try play.start(take, recorder: recorder, ballOnly: ball))
+    XCTAssertFalse(play.active)
+    play.mode = .practice
+    XCTAssertThrowsError(try play.start(take, recorder: recorder))
+    try play.start(take, recorder: recorder, ballOnly: ball)
+    defer { play.pause(recorder) }
+    XCTAssertTrue(play.active)
+    XCTAssertNil(play.session.round)
+    play.receive(.departure(take.id))
+    play.receive(.saved(take))
+    XCTAssertNil(play.reservation)
+    XCTAssertEqual(play.count, 1)
+    XCTAssertEqual(play.reads, 0)
+    XCTAssertTrue(play.feedback.contains("No target"))
+  }
+
   func testTrailArmGeometryAndCameraChecks() throws {
     let g = try PortraitGeometry(clip())
     XCTAssertEqual(g.club, "7i")
@@ -73,9 +129,68 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(try PortraitAnalysis.project([Double](repeating: -1, count: 12)))
   }
 
+  @MainActor func testAutoGameReservesOnlyAnAwaitedSwingAndRetriesNoReads() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    recorder.club = "7 iron"
+    let play = PortraitPlay()
+    let take = try clip()
+    try play.start(take, recorder: recorder)
+    let round = try XCTUnwrap(play.session.round)
+    defer {
+      play.pause(recorder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
+    }
+    XCTAssertTrue(round.portrait == true)
+    XCTAssertFalse(play.canPlay)
+    play.receive(.departure(take.id))
+    var callbacks = 0
+    play.watch { data, error in
+      callbacks += 1
+      XCTAssertTrue(data is NSNull)
+      XCTAssertNil(error)
+    }
+    XCTAssertNil(play.reservation)
+    play.receive(.saved(take))
+    XCTAssertEqual(play.count, 1)
+    XCTAssertTrue(play.canPlay)
+    let next = try clip()
+    play.receive(.armed)
+    XCTAssertEqual(play.message, "Ready to swing")
+    play.receive(.departure(next.id))
+    XCTAssertEqual(play.reservation, next.id)
+    XCTAssertFalse(play.canPlay)
+    play.receive(.saved(next))
+    play.analyzed(next, .failure(Issue("Unclear track.")))
+    XCTAssertNil(play.reservation)
+    XCTAssertTrue(play.canPlay)
+    XCTAssertEqual(play.count, 2)
+    XCTAssertEqual(play.reads, 0)
+    XCTAssertEqual(callbacks, 0)
+    let missed = UUID()
+    play.receive(.departure(missed))
+    play.receive(.failed(missed, "disk full"))
+    XCTAssertTrue(play.canPlay)
+    XCTAssertEqual(play.count, 2)
+    XCTAssertEqual(play.saving, 0)
+    XCTAssertEqual(callbacks, 0)
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertEqual(recorder.club, "7 iron")
+    play.changeClub("8 iron", recorder: recorder)
+    XCTAssertEqual(recorder.club, "8 iron")
+    play.pause(recorder)
+    XCTAssertEqual(callbacks, 1)
+    XCTAssertFalse(play.pending)
+    XCTAssertFalse(play.active)
+    XCTAssertEqual(PortraitPlay(resume: round).session.round?.id, round.id)
+  }
+
   #if targetEnvironment(simulator)
     func testOptionalSyntheticMovies() async throws {
-      let fixtures = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+      let fixtures = FullSwingClip.recent().filter {
+        $0.capture.camera == "Synthetic preview" && $0.automatic == nil
+      }
       guard !fixtures.isEmpty && PortraitAnalysis.available else {
         throw XCTSkip("Optional private portrait movies and model assets not provisioned.")
       }

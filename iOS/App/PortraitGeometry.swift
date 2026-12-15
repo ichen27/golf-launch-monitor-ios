@@ -22,6 +22,69 @@ struct PortraitGeometry {
     }
   }
 
+  // Project the nominal station onto the live portrait preview. This reference
+  // is for framing only. The solver uses the actual two marks for every shot.
+  static func guide(up: V3, focal: Double, lensCM: Int, teeMM: Int) -> (ball: Pixel, line: Pixel)? {
+    guard FullSwingMount(up: up) == .portrait, focal.isFinite, focal > 100 else { return nil }
+    let normal = simd_normalize(V3(up.y, -up.x, up.z))
+    let right = simd_normalize(simd_cross(normal, V3(0, 0, 1)))
+    let forward = simd_cross(right, normal)
+    func project(_ distance: Double, _ elevation: Double) -> Pixel {
+      let v = forward * distance + right * 0.48 + normal * (elevation - Double(lensCM) / 100)
+      return Pixel(0.5 + focal * v.x / (540 * v.z), 0.5 - focal * v.y / (960 * v.z))
+    }
+    let ball = project(2.5, radius + Double(teeMM) / 1000)
+    let line = project(4, 0)
+    guard [ball, line].allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) }) else {
+      return nil
+    }
+    return (ball, line)
+  }
+
+  static func tiltCorrection(_ up: V3) -> String? {
+    guard abs(simd_length(up) - 1) < 0.02 else { return "Wait for the phone to settle." }
+    guard abs(up.y) < 0.055 else {
+      return String(
+        format: "Side lean %.1f°. Level the phone to 0° and re-tap.",
+        abs(atan2(up.y, -up.x)) * 180 / .pi)
+    }
+    let pitch = asin(max(-1, min(1, -up.z))) * 180 / .pi
+    guard abs(up.z + sin(3 * Double.pi / 180)) < 0.035 else {
+      return String(
+        format: "Tilt the lens %.1f° %@ to reach 3° down, then re-tap.", abs(pitch - 3),
+        pitch < 3 ? "down" : "up")
+    }
+    return nil
+  }
+
+  // Use the same physical limits in setup and in the offline solver.
+  static func correction(height: Int, back: Double, across: Double, yaw: Double) -> String? {
+    guard back.isFinite, across.isFinite, yaw.isFinite, abs(back) < 1000, abs(across) < 1000 else {
+      return "Check the two marks and phone height."
+    }
+    guard (82...98).contains(height) else {
+      return "Set the lens 90 cm above the mat and enter its height in the guide."
+    }
+    guard abs(back - 2.5) <= 0.15 else {
+      let cm = Int((abs(back - 2.5) * 100).rounded())
+      let way = back < 2.5 ? "farther back" : "closer to the ball"
+      return
+        "Estimated depth \(Int((back * 100).rounded())) cm. Move the phone \(cm) cm \(way), then re-tap."
+    }
+    guard abs(across + 0.48) <= 0.08 else {
+      let cm = Int((abs(across + 0.48) * 100).rounded())
+      let way = across > -0.48 ? "toward your feet" : "toward the ball line"
+      return "Slide the phone about \(cm) cm \(way), then re-tap."
+    }
+    guard abs(yaw) <= .pi / 60 else {
+      let way = yaw > 0 ? "left" : "right"
+      return String(
+        format: "Aim %.1f° %@ or check the target tap 1–2 m beyond the ball.", abs(yaw) * 180 / .pi,
+        way)
+    }
+    return nil
+  }
+
   init(_ clip: FullSwingClip) throws {
     let info = clip.capture
     guard clip.viewpoint == .trailArm, clip.mount == .portrait,
@@ -49,11 +112,7 @@ struct PortraitGeometry {
       throw Issue("Unsupported sensor timing. Repeat the timing sweep with the phone upright.")
     }
     let up = V3(clip.upRaw[1], -clip.upRaw[0], clip.upRaw[2])
-    guard abs(simd_length(up) - 1) < 0.02, abs(up.x) < 0.055,
-      abs(up.z + sin(3 * Double.pi / 180)) < 0.035
-    else {
-      throw Issue("Straighten the phone and tilt the lens about 3° down.")
-    }
+    if let correction = Self.tiltCorrection(V3(clip.upRaw)) { throw Issue(correction) }
     let n = simd_normalize(up)
     func ground(_ p: Pixel, elevation: Double) throws -> V3 {
       let ray = V3((269.5 - p.y) / f, (479.5 - p.x) / f, 1)
@@ -73,12 +132,8 @@ struct PortraitGeometry {
     let y = -simd_dot(origin, right)
     let back = -(x * cos(yaw) + y * sin(yaw))
     let across = y * cos(yaw) - x * sin(yaw)
-    guard abs(yaw) <= .pi / 60, abs(back - 2.5) <= 0.15, abs(across + 0.48) <= 0.08,
-      (82...98).contains(height)
-    else {
-      throw Issue(
-        "Check alignment. Set the phone 2.5 m back, 48 cm toward your feet and 90 cm high. Aim parallel to the target line."
-      )
+    if let correction = Self.correction(height: height, back: back, across: across, yaw: yaw) {
+      throw Issue(correction)
     }
     let xy = [539 - fix.ballRaw.y, fix.ballRaw.x]
     guard (16..<524).contains(xy[0]), (16..<944).contains(xy[1]) else {

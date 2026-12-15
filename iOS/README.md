@@ -2,7 +2,7 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-Choose **Full swing** on the Dimple home screen and select **Side** for portrait or **Angled** for landscape. Both use the same clip library. See [the two camera setups](../docs/WHOLE-SWING-IOS.md) for the camera positions, timing and alignment checks, and video export. The comparison recorder keeps takes separate from live scoring.
+Choose **Full swing** on the Dimple home screen and select **Side** for portrait or **Angled** for landscape. Both use the same clip library. See [the two camera setups](../docs/WHOLE-SWING-IOS.md) for the camera positions, timing and alignment checks, and video export. With portrait models installed, **Side · Portrait → Frame swing → Start Auto** supports Range, Closest to the Pin, Play a Course and Capture only. Manual takes and Capture only stay unscored.
 
 **Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.
 

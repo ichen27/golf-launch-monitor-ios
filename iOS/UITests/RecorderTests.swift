@@ -9,6 +9,58 @@ final class RecorderTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    func testPortraitAutoSetup() throws {
+      let app = XCUIApplication()
+      app.launch()
+      let entry = app.buttons["fullSwing"]
+      XCTAssertTrue(entry.waitForExistence(timeout: 10))
+      entry.tap()
+      let profile = app.segmentedControls.buttons["Side · Portrait"]
+      XCTAssertTrue(profile.waitForExistence(timeout: 5))
+      profile.tap()
+      let frame = app.buttons["frameFullSwing"]
+      XCTAssertTrue(frame.waitForExistence(timeout: 5))
+      frame.tap()
+      let start = app.buttons["startPortraitAuto"]
+      if !start.waitForExistence(timeout: 4) {
+        throw XCTSkip("Optional portrait model assets required.")
+      }
+      XCTAssertLessThan(app.frame.width, app.frame.height)
+      XCTAssertFalse(start.isEnabled, "The camera has no valid ball and target yet.")
+      XCTAssertTrue(app.buttons["recordFullSwing"].exists)
+      capture("Portrait camera controls")
+      app.buttons["portraitMode"].tap()
+      for label in ["Capture only", "Closest to the Pin", "Play a Course", "Range"] {
+        XCTAssertTrue(app.buttons[label].waitForExistence(timeout: 2), label)
+      }
+      app.buttons["Capture only"].tap()
+      XCTAssertFalse(start.isEnabled)
+    }
+
+    func testOptionalPortraitAutoRange() throws {
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-openFullSwing", "-openTrailArm", "-portraitAutoReplay", "range",
+        "-SwingScope.shotDisplayDelay", "0",
+      ]
+      app.launch()
+      let watch = app.staticTexts["portraitWatchStatus"]
+      guard watch.waitForExistence(timeout: 9) else {
+        throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
+      }
+      XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 35))
+      XCTAssertTrue(app.staticTexts["Range"].exists)
+      XCTAssertTrue(app.buttons["Setup"].exists)
+      capture("Automatic range shot")
+      let end = app.buttons["End"]
+      let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
+      wait(for: [ready], timeout: 15)
+      end.tap()
+      app.buttons["End session"].tap()
+      XCTAssertTrue(app.buttons["startPortraitAuto"].waitForExistence(timeout: 8))
+      XCTAssertFalse(watch.exists)
+    }
+
     func testLandscapeClubSelection() {
       let app = XCUIApplication()
       app.launchArguments += ["-testClubSelection", "-SwingScope.liveClub", "7 iron"]

@@ -141,7 +141,9 @@ extension StudyPipelineTests {
   }
 
   @MainActor func testOptionalUprightVideoReview() async throws {
-    let clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+    let clips = FullSwingClip.recent().filter {
+      $0.capture.camera == "Synthetic preview" && $0.automatic == nil
+    }
     guard let clip = clips.first, StudyReview.supported(clip) else {
       throw XCTSkip("Optional portrait preview absent.")
     }

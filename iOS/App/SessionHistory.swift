@@ -20,7 +20,7 @@ struct SessionHistory: View {
             HStack(spacing: 14) {
               ModeIcon(mode: round.mode)
               VStack(alignment: .leading, spacing: 4) {
-                Text(round.title).bold()
+                Text(round.title + (round.portrait == true ? " · Portrait" : "")).bold()
                 Text(round.started.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(
                   quiet
                 ).font(.caption)
@@ -79,6 +79,9 @@ struct SessionDetail: View {
             ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
               Text(round.title).font(.serif(24))
+              if round.portrait == true {
+                Text("Portrait · Experimental estimates").font(.caption).foregroundStyle(quiet)
+              }
               Text(round.started.formatted(date: .abbreviated, time: .standard)).font(.caption)
                 .foregroundStyle(quiet)
               if round.mode == .course { Text(round.detail).font(.caption) }

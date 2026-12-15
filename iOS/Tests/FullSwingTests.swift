@@ -100,3 +100,34 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(fix.radiusMeters, 2.5, accuracy: 0.001)
   }
 }
+
+extension FullSwingTests {
+  func testReplacementBallKeepsGroundAimWithPitchAndTee() throws {
+    let pitch = 3.0 * Double.pi / 180
+    let up = V3(-cos(pitch), 0, -sin(pitch))
+    let f = 680.0
+    func raw(_ across: Double, _ depth: Double, _ level: Double) -> Pixel {
+      let drop = 0.9 - level
+      let scale = f / (depth * cos(pitch) + drop * sin(pitch))
+      return Pixel(
+        479.5 + scale * (drop * cos(pitch) - depth * sin(pitch)), 269.5 + scale * across)
+    }
+    func display(_ p: Pixel) -> Pixel { Pixel(1 - (p.y + 0.5) / 540, (p.x + 0.5) / 960) }
+    for tee in [0, 35] {
+      let level = radius + Double(tee) / 1000
+      let original = try FullSwingAlignment(
+        viewpoint: .trailArm,
+        marks: [display(raw(0.48, 2.5, level)), display(raw(0.49, 3.1, 0))],
+        up: up, focal: f, lensCM: 90, teeMM: tee)
+      let replacement = raw(0.505, 2.46, level)
+      let shifted = try original.translatedBall(
+        to: replacement, up: up, focal: f, lensCM: 90, teeMM: tee)
+      XCTAssertEqual(shifted.ballRaw.distance(replacement), 0, accuracy: 1e-8)
+      XCTAssertEqual(shifted.targetRaw.distance(raw(0.515, 3.06, 0)), 0, accuracy: 1e-8)
+      for invalid in [Pixel(20, 280), Pixel(700, -2), Pixel(.nan, 280)] {
+        XCTAssertThrowsError(
+          try original.translatedBall(to: invalid, up: up, focal: f, lensCM: 90, teeMM: tee))
+      }
+    }
+  }
+}
