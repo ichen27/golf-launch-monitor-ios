@@ -63,6 +63,9 @@
 		FBFB2305C27F540532BBBD42 /* SurfaceMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF71A5025A752FB660AB5EC /* SurfaceMap.swift */; };
 		FE7E846B845E5FC85F81FA57 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9178126DAD76FD0E963A1B79 /* OFL.txt */; };
 		FF0D5F039D4C51DCE7CCE597 /* ContrastCandidateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */; };
+		B45FE34A6B948F6DC4A75545 /* FullSwingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */; };
+		B9416277FEA7F89BE32846A0 /* FullSwingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256359FF38C385A9D8B92949 /* FullSwingClip.swift */; };
+		C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6801229B65F25120B088B606 /* FullSwingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -143,6 +146,9 @@
 		E97542F43CFDAFE0127652CE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F7C88BC5168EEFA09390627F /* SwingScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SwingScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FC1FED79BAF9BFD790B50DEB /* BallSilhouetteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallSilhouetteTests.swift; sourceTree = "<group>"; };
+		256359FF38C385A9D8B92949 /* FullSwingClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingClip.swift; sourceTree = "<group>"; };
+		6801229B65F25120B088B606 /* FullSwingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingTests.swift; sourceTree = "<group>"; };
+		D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -176,6 +182,8 @@
 				DFBF31D4B285B1744B6BF167 /* CourseView.swift */,
 				798AB3A23F0644F007040037 /* FlightMovie.swift */,
 				C8937947029DE4BC041AA55E /* FlightView.swift */,
+				D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */,
+				256359FF38C385A9D8B92949 /* FullSwingClip.swift */,
 				16E5DDA0FE046722E796BD5C /* GameBridge.swift */,
 				0030176E6283539ED4BEF6E7 /* Games.swift */,
 				8B4F47904179627107001720 /* GolfRuntime.h */,
@@ -277,6 +285,7 @@
 				C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */,
 				499C9214ADFC7CA4F732147E /* FlightTests.swift */,
 				41EEEEE8E0B1017AB6145134 /* GameTests.swift */,
+				6801229B65F25120B088B606 /* FullSwingTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -479,6 +488,8 @@
 				540C52C1B53E794458BF7F74 /* CourseView.swift in Sources */,
 				535F0064149B8AEDD10ABAC8 /* FlightMovie.swift in Sources */,
 				65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */,
+				B45FE34A6B948F6DC4A75545 /* FullSwingView.swift in Sources */,
+				B9416277FEA7F89BE32846A0 /* FullSwingClip.swift in Sources */,
 				5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */,
 				A17EEEFC097925F7FA97FF89 /* GameBridge.swift in Sources */,
 				105F839385FF34803EEDF916 /* Games.swift in Sources */,
@@ -528,6 +539,7 @@
 				FF0D5F039D4C51DCE7CCE597 /* ContrastCandidateTests.swift in Sources */,
 				54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */,
 				34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */,
+				C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -562,7 +574,7 @@
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeRight;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -764,7 +776,7 @@
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationLandscapeRight;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

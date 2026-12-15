@@ -26,6 +26,7 @@ struct PlayHome: View {
   @State private var history = false
   @State private var tour = false
   @State private var lab = CommandLine.arguments.contains("-openShotLab")
+  @State private var fullSwing = CommandLine.arguments.contains("-openFullSwing")
   @State private var courses = false
   @State private var resume: RoundRecord?
   @State private var detail: RoundRecord?
@@ -42,6 +43,14 @@ struct PlayHome: View {
               Label("Tour Range", systemImage: "mountain.2")
             }.accessibilityIdentifier("tourRange")
           }
+          Button {
+            fullSwing = true
+          } label: {
+            ViewThatFits(in: .horizontal) {
+              Label("Full swing", systemImage: "person.fill.viewfinder")
+              Image(systemName: "person.fill.viewfinder")
+            }
+          }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
           Button {
             lab = true
           } label: {
@@ -111,6 +120,9 @@ struct PlayHome: View {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
       .fullScreenCover(isPresented: $tour) { TourPractice() }
+      .fullScreenCover(isPresented: $fullSwing, onDismiss: { DimpleOrientation.apply(.rear) }) {
+        FullSwingStudio()
+      }
       .fullScreenCover(isPresented: $lab) { ShotLab() }
       .sheet(isPresented: $history, onDismiss: openSelection) {
         SessionHistory(state: state, resume: $resume)

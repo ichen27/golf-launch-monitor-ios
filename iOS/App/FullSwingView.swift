@@ -1,0 +1,486 @@
+import AVFoundation
+import QuickLook
+import SwiftUI
+
+/// A separate camera instance keeps study takes out of scoring and the shot archive.
+@MainActor final class FullSwingRecorder: ObservableObject {
+  private let camera = Camera()
+  private var requested = false
+  private var timer: Task<Void, Never>?
+  private var up = V3.zero
+  private var focal = 0.0
+  private var active: FullSwingClip?
+  @Published private(set) var preview: CGImage?
+  @Published private(set) var info: CaptureInfo?
+  @Published private(set) var remaining = 0
+  @Published private(set) var saving = false
+  @Published private(set) var status = "Starting camera…"
+  @Published var club = ClubBag.current()
+
+  let viewpoint: FullSwingViewpoint
+  @Published var lensCM: Int
+  @Published var teeMM = 0
+  @Published var marks: [Pixel] = []
+  @Published private(set) var sweeping = false
+  @Published private(set) var readout: Double?
+  private var sweepID = 0
+
+  init(viewpoint: FullSwingViewpoint) {
+    self.viewpoint = viewpoint
+    lensCM = viewpoint.lensCM
+    teeMM = club == "Driver" ? 35 : 0
+  }
+
+  var mount: FullSwingMount { viewpoint.mount }
+  var mounted: Bool { FullSwingMount(up: up) == mount }
+  var busy: Bool { remaining > 0 || saving || sweeping }
+  var ready: Bool { info != nil && mounted && !busy && !club.isEmpty }
+  var pitch: Double { asin(max(-1, min(1, -up.z))) * 180 / .pi }
+  var alignment: FullSwingAlignment? {
+    guard let info else { return nil }
+    return try? FullSwingAlignment(
+      viewpoint: viewpoint, marks: marks, up: up,
+      focal: focal * 960 / Double(info.width), lensCM: lensCM, teeMM: teeMM)
+  }
+
+  func tap(_ p: Pixel) {
+    guard mounted && !busy else { return }
+    if marks.count == 2 { marks.removeAll() }
+    status = ""
+    marks.append(p)
+  }
+
+  func sweep() {
+    guard let info, mounted && !busy else { return }
+    sweeping = true
+    status = ""
+    marks = []
+    sweepID += 1
+    let token = sweepID
+    camera.setSweep(true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+      guard let self, self.sweepID == token else { return }
+      self.camera.setSweep(false) { [weak self] data in
+        guard let self, self.sweepID == token else { return }
+        self.sweeping = false
+        guard let estimate = data.estimate(limit: info.readoutLimit), self.mounted else {
+          self.status = "Inconsistent sweep. Timing unchanged."
+          return
+        }
+        UserDefaults.standard.set(estimate, forKey: "fullSwing." + info.timingKey)
+        self.readout = estimate
+        self.status = String(format: "Timing saved · %+.2f ms", estimate * 1000)
+      }
+    }
+  }
+
+  func start() {
+    guard !requested else { return }
+    #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
+      status = "Use an iPhone to record a full swing."
+    #else
+      requested = true
+      Task { [self] in
+        let allowed = await AVCaptureDevice.requestAccess(for: .video)
+        guard requested else { return }
+        guard allowed else {
+          status = "Allow camera access in Settings, then reopen Full swing."
+          requested = false
+          return
+        }
+        camera.start(exposureLimit: .saved(), scanPreview: false) {
+          [weak self] frame, up, f, _, _, info in
+          guard let self, self.requested else { return }
+          self.preview = frame
+          self.up = up
+          self.focal = f * Double(info.width) / 960
+          if self.info == nil {
+            self.status = ""
+            self.readout =
+              UserDefaults.standard.object(forKey: "fullSwing." + info.timingKey) as? Double
+          }
+          self.info = info
+          let pose = FullSwingMount(up: up)
+          if self.remaining > 0 {
+            if pose != self.mount { self.active?.mountChanged = true }
+          } else if pose != self.mount && !self.marks.isEmpty {
+            self.marks = []
+          }
+        } failed: { [weak self] error in
+          self?.status = error
+          self?.stop()
+        }
+      }
+    #endif
+  }
+
+  func stop() {
+    guard requested else { return }
+    requested = false
+    sweepID += 1
+    camera.setSweep(false)
+    sweeping = false
+    marks = []
+    if remaining > 0 {
+      active?.interrupted = true
+      end()
+    }
+    camera.stop()
+    preview = nil
+    info = nil
+  }
+
+  var message: String {
+    if remaining > 0 { return "Recording · \(remaining) s" }
+    if saving { return "Checking saved frames…" }
+    if !status.isEmpty { return status }
+    if sweeping {
+      return viewpoint == .trailArm
+        ? "Slide a horizontal edge up and down…" : "Slide a vertical edge left and right…"
+    }
+    if !mounted {
+      return viewpoint == .trailArm
+        ? "Stand upright, charging port down." : "Turn sideways, top edge left."
+    }
+    if marks.count == 1 { return "Tap a ground mark toward the target." }
+    if marks.count == 2 && alignment == nil {
+      return "Alignment unavailable. Tap ball center again."
+    }
+    if club.isEmpty { return "Choose the club you’re using." }
+    return "Check the ball and club in the frame."
+  }
+
+  func record() {
+    guard ready, let info else { return }
+    let clip = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: club, mount: mount, capture: info,
+      viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
+      focalPixels: focal, upRaw: [up.x, up.y, up.z],
+      configuredReadoutSeconds: readout)
+    do {
+      try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
+      try clip.write()
+    } catch {
+      status = error.localizedDescription
+      return
+    }
+    active = clip
+    status = ""
+    remaining = 10
+    camera.record(to: clip.movie, mount: mount) { error in
+      self.finish(error: error)
+    }
+    timer = Task {
+      let deadline = ContinuousClock.now + .seconds(10)
+      while !Task.isCancelled && remaining > 0 {
+        do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        if .now >= deadline {
+          end()
+          return
+        }
+        remaining = Int(ContinuousClock.now.duration(to: deadline).components.seconds) + 1
+      }
+    }
+  }
+
+  func end() {
+    guard remaining > 0 else { return }
+    timer?.cancel()
+    remaining = 0
+    saving = true
+    camera.end()
+  }
+
+  private func finish(error: String?) {
+    timer?.cancel()
+    remaining = 0
+    guard var clip = active else { return }
+    active = nil
+    saving = true
+    Task {
+      defer { saving = false }
+      do {
+        if let error { throw Issue(error) }
+        clip.clock = try await FullSwingClock.read(
+          clip.movie, mount: clip.mount, capture: clip.capture)
+        try clip.write()
+        status = "Saved · \(clip.summary)"
+      } catch {
+        status = error.localizedDescription
+      }
+    }
+  }
+}
+
+/// The Unity player and all other screens keep their landscape orientation.
+@MainActor final class DimpleOrientation: NSObject, UIApplicationDelegate {
+  static var supported: UIInterfaceOrientationMask = .landscapeRight
+
+  func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    Self.supported
+  }
+
+  static func apply(_ viewpoint: FullSwingViewpoint) {
+    supported = viewpoint == .trailArm ? .portrait : .landscapeRight
+    #if !targetEnvironment(macCatalyst)
+      for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+        guard let root = scene.keyWindow?.rootViewController else { continue }
+        root.setNeedsUpdateOfSupportedInterfaceOrientations()
+        root.presentedViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: supported))
+      }
+    #endif
+  }
+}
+
+struct FullSwingStudio: View {
+  @State private var selection: FullSwingViewpoint =
+    .rear
+
+  var body: some View {
+    FullSwingView(viewpoint: selection, switchView: { selection = $0 })
+      .id(selection)
+      .onChange(of: selection, initial: true) { _, value in DimpleOrientation.apply(value) }
+      #if targetEnvironment(simulator)
+        .task {
+          if CommandLine.arguments.contains("-openTrailArm") {
+            try? await Task.sleep(for: .milliseconds(900))
+            if !Task.isCancelled { selection = .trailArm }
+          }
+        }
+      #endif
+  }
+}
+
+struct FullSwingView: View {
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scene
+  @StateObject private var recorder: FullSwingRecorder
+  @State private var guide = true
+  @State private var selecting = false
+  @State private var library = false
+  @State private var clips: [FullSwingClip] = []
+  @State private var movie: URL?
+  let viewpoint: FullSwingViewpoint
+  private var vertical: Bool { viewpoint == .trailArm }
+
+  let switchView: (FullSwingViewpoint) -> Void
+
+  init(viewpoint: FullSwingViewpoint, switchView: @escaping (FullSwingViewpoint) -> Void) {
+    self.switchView = switchView
+    self.viewpoint = viewpoint
+    _recorder = StateObject(wrappedValue: FullSwingRecorder(viewpoint: viewpoint))
+  }
+
+  var body: some View {
+    VStack(spacing: 8) {
+      HStack {
+        Button("Done") { dismiss() }.disabled(recorder.busy)
+        Spacer()
+        Button {
+          guide.toggle()
+          selecting = false
+        } label: {
+          Label(vertical ? "Side profile" : "Full swing", systemImage: "info.circle")
+            .font(.subheadline.bold())
+        }.disabled(recorder.busy || library).buttonStyle(.plain)
+          .accessibilityLabel("Full swing placement guide")
+        Spacer()
+        Button(library ? "Camera" : "Clips") {
+          selecting = false
+          guide = false
+          library.toggle()
+          if library {
+            recorder.stop()
+            clips = FullSwingClip.recent()
+          } else {
+            recorder.start()
+          }
+        }.disabled(recorder.busy)
+      }.buttonStyle(ToolButton())
+      if library {
+        archive
+      } else if guide {
+        Picker("Camera position", selection: Binding(get: { viewpoint }, set: switchView)) {
+          Text("Side · Portrait").tag(FullSwingViewpoint.trailArm)
+          Text("Angled · Landscape").tag(FullSwingViewpoint.rear)
+        }.pickerStyle(.segmented).disabled(recorder.busy)
+        setup
+      } else if selecting {
+        clubs
+      } else {
+        preview
+        Text(recorder.message).font(.footnote.bold().monospacedDigit())
+          .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
+          .lineLimit(2).minimumScaleFactor(0.8)
+        HStack {
+          Button(recorder.club.isEmpty ? "Club" : recorder.club) { selecting = true }
+            .buttonStyle(ToolButton()).disabled(recorder.busy)
+          if recorder.remaining > 0 {
+            Button("Stop") { recorder.end() }.buttonStyle(GoButton(fill: live))
+          } else {
+            Button("Record 10 s") { recorder.record() }.buttonStyle(GoButton())
+              .disabled(!recorder.ready).accessibilityIdentifier("recordFullSwing")
+            Button("Timing") { recorder.sweep() }.buttonStyle(ToolButton())
+              .disabled(!recorder.mounted || recorder.busy)
+          }
+        }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 530)
+      }
+    }
+    .padding(12)
+    .background(backdrop).foregroundStyle(linen).tint(accent)
+    .statusBarHidden().interactiveDismissDisabled(recorder.busy)
+    .quickLookPreview($movie)
+    .onChange(of: scene, initial: true) { _, phase in
+      if phase == .active && !library { recorder.start() }
+      if phase == .background { recorder.stop() }
+    }
+    .onDisappear { recorder.stop() }
+  }
+
+  private var setup: some View {
+    VStack(spacing: 12) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          Text(vertical ? "Beside your trail arm" : "Down the line").font(.serif(29))
+          if vertical {
+            Label(
+              "Stand the phone upright on your trail side. Point the rear camera toward the target, parallel to the shot line.",
+              systemImage: "iphone")
+            Label(
+              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high.",
+              systemImage: "ruler")
+          } else {
+            Label(
+              "Turn the phone sideways, top edge left. Mount the rear camera 1.86 m from the ball, about 18° off the line behind it on the side opposite the player.",
+              systemImage: "iphone.landscape")
+            Label(
+              "Aim 35 cm above the ball. Check the ball and club around impact.",
+              systemImage: "ruler")
+          }
+          if vertical {
+            Label(
+              "Look for your side profile, with the ball to your right on screen. Check your feet, head and raised club.",
+              systemImage: "viewfinder")
+          }
+          VStack(spacing: 6) {
+            Stepper("Lens height · \(recorder.lensCM) cm", value: $recorder.lensCM, in: 30...160)
+            Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
+          }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(12).surface()
+          Label(
+            "To check alignment, tap the ball center, then a ground mark toward the target at least 25 cm away. Tap again to restart.",
+            systemImage: "scope")
+          Label(
+            vertical
+              ? "Optional timing check. Tap Timing, then slide a straight horizontal edge up and down across the middle for six seconds."
+              : "Optional timing check. Tap Timing, then slide a straight vertical edge left and right across the middle for six seconds.",
+            systemImage: "timer")
+          Label(
+            "Choose your club. Tap Record and swing once near the middle of the 10 seconds.",
+            systemImage: "record.circle")
+          Text("Clips stay on this device for analysis. No score is issued.").foregroundStyle(quiet)
+        }.font(.subheadline).frame(maxWidth: 630, alignment: .leading)
+      }
+      Button("Frame swing") { guide = false }
+        .buttonStyle(GoButton()).frame(maxWidth: 380).accessibilityIdentifier("frameFullSwing")
+    }
+  }
+
+  private var preview: some View {
+    GeometryReader { geo in
+      ZStack {
+        Color.black
+        if let frame = recorder.preview {
+          Image(decorative: frame, scale: 1, orientation: vertical ? .right : .up).resizable()
+          RoundedRectangle(cornerRadius: 9)
+            .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5]))
+            .padding(10)
+          ForEach(Array(recorder.marks.enumerated()), id: \.offset) { index, mark in
+            Circle().stroke(index == 0 ? accent : clubColor, lineWidth: 2)
+              .frame(width: 14, height: 14)
+              .position(x: geo.size.width * mark.x, y: geo.size.height * mark.y)
+          }
+        }
+        VStack {
+          if let info = recorder.info {
+            VStack(spacing: 3) {
+              Text(info.exposureSummary)
+              if recorder.mounted {
+                Text(String(format: "Tilt %.1f° down · Aim %.1f°", recorder.pitch, viewpoint.pitch))
+                if let fix = recorder.alignment {
+                  Text(
+                    String(format: "%.1f° around ball · %.2f m", fix.angleDegrees, fix.radiusMeters)
+                  )
+                  .foregroundStyle(abs(fix.angleDegrees - viewpoint.angle) < 5 ? linen : caution)
+                }
+              }
+            }.font(.caption.monospacedDigit()).padding(7).frost()
+          } else {
+            Image(systemName: vertical ? "iphone" : "iphone.landscape")
+              .font(.largeTitle).foregroundStyle(quiet)
+          }
+          Spacer()
+        }.padding(14)
+      }.contentShape(Rectangle())
+        .onTapGesture { point in
+          recorder.tap(Pixel(point.x / geo.size.width, point.y / geo.size.height))
+        }
+    }
+    .aspectRatio(vertical ? 9.0 / 16 : 16.0 / 9, contentMode: .fit)
+    .clipShape(RoundedRectangle(cornerRadius: 12))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12).strokeBorder(
+        recorder.remaining > 0 ? live : .clear, lineWidth: 4)
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private var clubs: some View {
+    ScrollView {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))]) {
+        ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
+          Button(club) {
+            if (recorder.club == "Driver") != (club == "Driver") {
+              recorder.teeMM = club == "Driver" ? 35 : 0
+              recorder.marks = []
+            }
+            recorder.club = club
+            selecting = false
+          }.buttonStyle(ToolButton())
+        }
+      }
+    }
+  }
+
+  private var archive: some View {
+    ScrollView {
+      if clips.isEmpty {
+        Text("No full swings saved yet. Record a take to review it here.")
+          .foregroundStyle(quiet).padding()
+      }
+      LazyVStack(spacing: 10) {
+        ForEach(clips, id: \.id) { clip in
+          HStack {
+            VStack(alignment: .leading, spacing: 3) {
+              Text("\(clip.club) · \(clip.mount.rawValue.capitalized)").font(.headline)
+              Text(clip.requestedAt.formatted()).font(.caption)
+              Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
+            }
+            Spacer()
+            Button {
+              movie = clip.movie
+            } label: {
+              Image(systemName: "play.fill").frame(width: 42, height: 44)
+            }.accessibilityLabel("Play swing")
+            ShareLink(items: [clip.movie, clip.sidecar]) {
+              Image(systemName: "square.and.arrow.up").frame(width: 42, height: 44)
+            }.accessibilityLabel("Share movie and camera data")
+          }.padding(12).surface()
+        }
+      }
+    }
+  }
+}

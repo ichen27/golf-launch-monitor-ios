@@ -2,6 +2,8 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
+Choose **Full swing** on the Dimple home screen and select **Side** for portrait or **Angled** for landscape. Both use the same clip library. See [the two camera setups](../docs/WHOLE-SWING-IOS.md) for the camera positions, timing and alignment checks, and video export. The comparison recorder keeps takes separate from live scoring.
+
 **Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.

@@ -1,0 +1,197 @@
+import AVFoundation
+import Foundation
+import simd
+
+/// The phone writes the native landscape raster at high speed. A track transform
+/// presents it upright without rotating or cropping individual pixel buffers.
+enum FullSwingMount: String, Codable {
+  case portrait, landscape
+
+  init?(up: V3) {
+    if up.x < -0.7 && abs(up.y) < 0.35 {
+      self = .portrait
+    } else if up.y > 0.7 && abs(up.x) < 0.35 {
+      self = .landscape
+    } else {
+      return nil
+    }
+  }
+
+  func transform(height: Int) -> CGAffineTransform {
+    switch self {
+    case .portrait: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: CGFloat(height), ty: 0)
+    case .landscape: .identity
+    }
+  }
+}
+
+enum FullSwingViewpoint: String, Codable {
+  case trailArm, rear
+
+  var mount: FullSwingMount { self == .trailArm ? .portrait : .landscape }
+  var lensCM: Int { self == .trailArm ? 90 : 89 }
+  var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : 18 }
+  var pitch: Double {
+    let aim = self == .trailArm ? 0.8 : 0.35
+    let distance = self == .trailArm ? 2.5 : 1.86
+    return atan2(Double(lensCM) / 100 - aim, distance) * 180 / .pi
+  }
+
+  /// Display-normalized coordinates (right and down) to unrotated 960 × 540
+  /// centers. Portrait's right edge is the sensor's top edge.
+  func rawPoint(_ p: Pixel) -> Pixel {
+    let raw = self == .trailArm ? Pixel(p.y, 1 - p.x) : p
+    return Pixel(raw.x * 960 - 0.5, raw.y * 540 - 0.5)
+  }
+}
+
+struct FullSwingAlignment: Codable {
+  let ballRaw: Pixel
+  let targetRaw: Pixel
+  let angleDegrees: Double
+  let radiusMeters: Double
+
+  /// The ball is above the ground by tee plus radius. The second marker lies
+  /// on the ground in the intended direction of travel. No shot labels enter.
+  init(
+    viewpoint: FullSwingViewpoint, marks: [Pixel], up: V3, focal: Double,
+    lensCM: Int, teeMM: Int
+  ) throws {
+    guard marks.count == 2, FullSwingMount(up: up) == viewpoint.mount,
+      marks.allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) }),
+      abs(simd_length(up) - 1) < 0.02, focal > 100, focal < 4000,
+      (30...160).contains(lensCM), (0...80).contains(teeMM)
+    else { throw Issue("Check the mount and tap two points.") }
+    ballRaw = viewpoint.rawPoint(marks[0])
+    targetRaw = viewpoint.rawPoint(marks[1])
+    let height = Double(lensCM) / 100
+    let normal = simd_normalize(up)
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    func floor(_ p: Pixel, elevation: Double) throws -> V3 {
+      let ray = sensor.ray(p)
+      let slope = simd_dot(ray, normal)
+      guard slope < -0.01 else { throw Issue("Both marks must be below the horizon.") }
+      return ray * ((elevation - height) / slope) + normal * (height - elevation)
+    }
+    let ball = try floor(ballRaw, elevation: radius + Double(teeMM) / 1000)
+    let target = try floor(targetRaw, elevation: 0)
+    radiusMeters = simd_length(ball)
+    guard radiusMeters > 0.3, radiusMeters < 10, simd_length(target - ball) > 0.25 else {
+      throw Issue("Check lens height and choose a farther ground mark.")
+    }
+    let cosine = simd_dot(simd_normalize(ball), simd_normalize(target - ball))
+    angleDegrees = acos(max(-1, min(1, cosine))) * 180 / .pi
+  }
+}
+
+/// No guessed impact or player-specific labels. The timestamps refer to frames
+/// that actually made it through the encoder, not the requested capture rate.
+struct FullSwingClock: Codable {
+  let seconds: [Double]
+  let measuredFPS: Double
+  let gapCount: Int
+
+  init(times: [Double], requestedFPS: Int) throws {
+    guard let first = times.first, let last = times.last, times.count > 1,
+      times.allSatisfy(\.isFinite), requestedFPS > 0
+    else {
+      throw Issue("Insufficient timing data.")
+    }
+    let intervals = zip(times.dropFirst(), times).map(-)
+    guard intervals.allSatisfy({ $0 > 0 }) else { throw Issue("Frame timestamps out of order.") }
+    seconds = times.map { $0 - first }
+    measuredFPS = Double(times.count - 1) / (last - first)
+    gapCount = intervals.filter { $0 > 1.5 / Double(requestedFPS) }.count
+  }
+
+  static func read(_ url: URL, mount: FullSwingMount, capture: CaptureInfo) async throws -> Self {
+    let asset = AVURLAsset(url: url)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+      throw Issue("Missing video track.")
+    }
+    let transform = try await track.load(.preferredTransform)
+    let rawSize = try await track.load(.naturalSize)
+    guard rawSize == CGSize(width: capture.width, height: capture.height),
+      transform == mount.transform(height: capture.height)
+    else {
+      throw Issue("Saved image size or orientation differs from the selected camera.")
+    }
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { throw Issue("Cannot inspect the recorded video.") }
+    reader.add(output)
+    guard reader.startReading() else { throw reader.error ?? Issue("Cannot read the video.") }
+    var times: [Double] = []
+    while let sample = output.copyNextSampleBuffer() {
+      // A compressed reader can group several video samples in one buffer.
+      for index in 0..<CMSampleBufferGetNumSamples(sample) {
+        var timing = CMSampleTimingInfo()
+        guard CMSampleBufferGetSampleTimingInfo(sample, at: index, timingInfoOut: &timing) == noErr
+        else {
+          throw Issue("Missing frame timestamp.")
+        }
+        if timing.presentationTimeStamp.isNumeric {
+          times.append(timing.presentationTimeStamp.seconds)
+        }
+      }
+    }
+    guard reader.status == .completed else { throw reader.error ?? Issue("Incomplete video.") }
+    return try Self(times: times.sorted(), requestedFPS: capture.fps)
+  }
+}
+
+struct FullSwingClip: Codable {
+  let id: UUID
+  let requestedAt: Date
+  let club: String
+  let mount: FullSwingMount
+  let capture: CaptureInfo
+  let viewpoint: FullSwingViewpoint?
+  let lensCM: Int?
+  let teeMM: Int?
+  let alignment: FullSwingAlignment?
+  let focalPixels: Double
+  let upRaw: [Double]
+  let configuredReadoutSeconds: Double?
+  var interrupted = false
+  var mountChanged = false
+  var clock: FullSwingClock?
+
+  static let root = URL.documentsDirectory.appending(
+    path: "FullSwings", directoryHint: .isDirectory)
+  var folder: URL { Self.root.appending(path: id.uuidString, directoryHint: .isDirectory) }
+  var movie: URL { folder.appending(path: "swing.mov") }
+  var sidecar: URL { folder.appending(path: "capture.json") }
+
+  var summary: String {
+    guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
+    let timing = String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    if interrupted || mountChanged || duration < 4 { return timing + " · Check clip" }
+    return clock.gapCount > 0 ? timing + " · \(clock.gapCount) gaps" : timing
+  }
+
+  func write() throws {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .millisecondsSince1970
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    try encoder.encode(self).write(to: sidecar, options: .atomic)
+  }
+
+  static func recent() -> [Self] {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    let folders =
+      (try? FileManager.default.contentsOfDirectory(
+        at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+    return folders.compactMap { dir -> Self? in
+      guard let bytes = try? Data(contentsOf: dir.appending(path: "capture.json")),
+        let clip = try? decoder.decode(Self.self, from: bytes),
+        clip.id.uuidString == dir.lastPathComponent,
+        FileManager.default.fileExists(atPath: clip.movie.path)
+      else { return nil }
+      return clip
+    }.sorted { $0.requestedAt > $1.requestedAt }
+  }
+}

@@ -35,7 +35,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: "Record high-speed golf swings and locate the ball for launch analysis."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Use impact sounds with tee motion to recover swings. No audio is saved."
         INFOPLIST_KEY_NSMotionUsageDescription: "Measure phone tilt to align the ground and target line."
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIFileSharingEnabled: YES
