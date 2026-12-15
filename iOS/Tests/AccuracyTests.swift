@@ -1,3 +1,4 @@
+import CoreVideo
 import XCTest
 
 @testable import SwingScope
@@ -120,5 +121,58 @@ extension AccuracyTests {
     XCTAssertNil(ClubImpact.orientation(head: 0.26, delivery: .init(
       speed: 85, path: -3, attack: -4, speedError: 12, count: 7),
       elevation: 19, direction: 2, foam: false))
+  }
+}
+
+extension AccuracyTests {
+  func testScreenHemStaysInsideFractionalBoundary() {
+    for (a, b) in [(12.0, 525.0), (525.0, 12.0)] {
+      _ = ScreenHem.fit(left: Pixel(100.49, a), right: Pixel(200.49, b)) { x, y in
+        XCTAssertTrue((0..<960).contains(x) && (0..<540).contains(y))
+        return 0
+      }
+    }
+  }
+
+  func testSensorSweepFromPixels() throws {
+    var sample: CVPixelBuffer?
+    XCTAssertEqual(CVPixelBufferCreate(nil, 1920, 1080, kCVPixelFormatType_32BGRA,
+      nil, &sample), kCVReturnSuccess)
+    let image = try XCTUnwrap(sample)
+    var sweep = SensorSweep()
+    // Eight pixels per frame at 240 Hz. A 2.5 ms scan adds 4.8 px of skew.
+    for i in 0..<256 {
+      let direction = (i % 128 < 64) ? 1.0 : -1.0
+      let intercept = 700 + 8 * min(i % 128, 128 - i % 128)
+      XCTAssertEqual(CVPixelBufferLockBaseAddress(image, []), kCVReturnSuccess)
+      let raw = try XCTUnwrap(CVPixelBufferGetBaseAddress(image))
+      for j in 2...8 {
+        let row = raw.advanced(by: 108 * j * CVPixelBufferGetBytesPerRow(image))
+        let boundary = Double(intercept) + (11 + direction * 4.8) * Double(j - 5) / 10
+        let col = Int(boundary)
+        memset(row, 15, col * 4)
+        memset(row.advanced(by: col * 4), Int32(230 - 215 * (boundary - Double(col))), 4)
+        memset(row.advanced(by: (col + 1) * 4), 230, (1919 - col) * 4)
+      }
+      CVPixelBufferUnlockBaseAddress(image, [])
+      sweep.sample(image, at: Double(i) / 240)
+    }
+    XCTAssertEqual(try XCTUnwrap(sweep.estimate(limit: 1 / 240)), 0.0025, accuracy: 0.00004)
+  }
+}
+
+extension AccuracyTests {
+  @MainActor func testMarkedModeRestoresOnRealignment() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set("Regulation", forKey: "SwingScope.practiceBall")
+    let session = Session()
+    session.demo = false
+    session.phase = .setup
+    session.setOpticalOnly(true, defaults: defaults)
+    XCTAssertEqual(Session.liveSetup(defaults: defaults).opticalOnly, true)
+    session.setOpticalOnly(false, defaults: defaults)
+    XCTAssertEqual(Session.liveSetup(defaults: defaults).opticalOnly, false)
   }
 }

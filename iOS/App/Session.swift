@@ -61,6 +61,19 @@ final class Session: ObservableObject {
     var fullHD: Bool { isFoam || self == .marked }
   }
   private static let profileKey = "SwingScope.practiceBall"
+  private static let opticalKey = "SwingScope.opticalOnly"
+  static func liveSetup(defaults: UserDefaults = .standard) -> Calibration {
+    var setup = Calibration.initial
+    setup.foam = liveProfile(defaults: defaults)
+    setup.opticalOnly = setup.foam == nil && defaults.bool(forKey: opticalKey)
+    return setup
+  }
+
+  func setOpticalOnly(_ value: Bool, defaults: UserDefaults = .standard) {
+    guard !demo, phase == .setup else { return }
+    defaults.set(value, forKey: Self.opticalKey)
+    calibration.opticalOnly = calibration.foam == nil && value
+  }
   // An optional per-install preset seeds an unconfigured phone. An explicit
   // selection in the app, including Regulation, always takes precedence.
   static func liveProfile(
@@ -244,6 +257,11 @@ final class Session: ObservableObject {
   private var watchID = 0
   private var reservations = [UUID: (round: UUID?, sequence: Int)]()
   private var pendingImpacts: Int { reservations.count }
+
+  func nextSequence(in id: UUID) -> Int {
+    let pending = reservations.values.filter { $0.round == id }.map { $0.sequence }.max() ?? 0
+    return max(shots(in: id).first?.sequence ?? 0, pending) + 1
+  }
   private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
   var automatic: Bool { automaticResult != nil }
@@ -288,9 +306,6 @@ final class Session: ObservableObject {
             throw Issue("Shot queue full. Capture paused. Wait for saved shots and realign.")
           }
           try self.link(&shot)
-          let last = self.reservations.values.filter { $0.round == shot.roundID }
-            .map { $0.sequence }.max() ?? 0
-          shot.sequence = max(shot.sequence ?? 1, last + 1)
           shot.error = "Recording incomplete"
           try shot.save()
           self.reservations[shot.id] = (shot.roundID, shot.sequence ?? 1)
@@ -366,8 +381,7 @@ final class Session: ObservableObject {
         }
         self.demo = false
         self.phase = .setup
-        self.calibration = .initial
-        self.calibration.foam = Self.liveProfile()
+        self.calibration = Self.liveSetup()
         self.preview = nil
         self.findBall()
         self.format = nil
@@ -401,7 +415,8 @@ final class Session: ObservableObject {
             }
             if show, let marks {
               self.updateBall(marks)
-              if self.phase == .setup, self.ballConfirmed, self.calibration.foam == nil {
+              if self.phase == .setup, info.width == 1920, info.height == 1080,
+                self.ballConfirmed, self.calibration.foam == nil {
                 self.restingViews.append((self.calibration.ball, frame))
                 if self.restingViews.count > 3 { self.restingViews.removeFirst() }
               } else { self.restingViews.removeAll() }

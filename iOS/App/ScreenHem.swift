@@ -17,7 +17,7 @@ enum ScreenHem {
     guard width >= 100, left.x >= 0, right.x <= 959,
       (12...525).contains(left.y), (12...525).contains(right.y) else { return nil }
     var points = [Pixel]()
-    for x in Int(left.x.rounded())..<Int(right.x.rounded()) {
+    for x in Int(left.x.rounded(.up))..<Int(right.x.rounded()) {
       let t = (Double(x) - left.x) / width
       let y = Int((left.y + (right.y - left.y) * t).rounded())
       let profile = (-11...13).map { i in

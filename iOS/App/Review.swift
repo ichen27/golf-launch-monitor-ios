@@ -55,7 +55,7 @@ struct Heights: View {
         }.listRowBackground(panel)
         if let info = state.format, !info.demo {
           if state.phase == .setup {
-            if state.calibration.foam == nil {
+            if state.calibration.foam == nil, info.width == 1920, info.height == 1080 {
               Section("Check height from ball size") {
                 Text("Set tee height first. Leave a white regulation ball still in the zone. Confirm the estimate against a ruler before use.").font(.footnote)
                 Button("Measure ball outline") {
@@ -573,10 +573,8 @@ struct BallSettings: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
           Button("Apply") {
-            if !state.demo, state.phase == .setup {
-              state.calibration.opticalOnly = !useFoam && opticalOnly
-            }
             state.selectBall(useFoam ? profile : nil)
+            state.setOpticalOnly(!useFoam && opticalOnly)
             dismiss()
           }.accessibilityIdentifier("applyProfile")
         }
