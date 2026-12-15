@@ -2,6 +2,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -160,8 +161,16 @@ class FieldTests(unittest.TestCase):
             cv2.imwrite(str(img), np.full((540, 960, 3), [30, 60, 180], np.uint8))
             a = root / "a.npz"
             b = root / "b.npz"
-            render_job((a, seed, False, img))
-            render_job((b, seed, False, None))
+            # Test both branches of the batch storage reserve independently
+            # of the size of the volume holding these two tiny crops.
+            with patch("vision.field_render.shutil.disk_usage") as usage:
+                usage.return_value.free = 25 * 2**30 - 1
+                with self.assertRaisesRegex(OSError, "SSD space"):
+                    render_job((a, seed, False, img))
+                self.assertFalse(a.exists())
+                usage.return_value.free = 25 * 2**30
+                render_job((a, seed, False, img))
+                render_job((b, seed, False, None))
             frames, cam, truth, info = read(a)
             plain = read(b)
             self.assertTrue(info["private_plate"])

@@ -2,7 +2,7 @@
 
 The first question is whether a better account of head rotation predicts a better shot. We can test that today with the same club delivery, two collision calculations and one flight solver. The next question is whether a phone can recover enough of that delivery to help a golfer. Those require separate experiments.
 
-**Current status** • The [range control](../course/range/impact.js) stays in place. The [free head model](../course/range/freeHead.js) is an offline challenger for right-handed driver and seven-iron shots. Arc Lab can replay both paths. [Contact transfer](CONTACT-TRANSFER.md) adds separate training and evaluation splits. The iPhone estimator, scores and saved sessions remain unchanged.
+**Current status** · [Physics Lab](ENGINE.md) now runs the reduced swing, shaft, impact, air and ground models across 13 right-handed presets in Dimple and Arc Lab. [Synthetic camera evaluation](ENGINE-VIDEO.md) and [launch-monitor evaluation](MECHANICS.md) test separate stages. Production scoring is unchanged. The first comparison below remains reproducible as a baseline.
 
 ## Run the first experiment
 

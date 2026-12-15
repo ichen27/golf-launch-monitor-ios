@@ -1,3 +1,5 @@
+import "../engine/mechanics.test.js";
+import "../engine/engine.test.js";
 import "./contact.test.js";
 import "./contactData.test.js";
 import test from "node:test";

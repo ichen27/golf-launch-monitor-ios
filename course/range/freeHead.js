@@ -55,12 +55,21 @@ function impulse(g, K, { restitution, grip, friction }) {
   return { j: [j0 - k * change, k * l, k * u], capped };
 }
 
+export function faceBasis(face, loft) {
+  const normal = dir(face, loft),
+    left = dir(face - 90, 0);
+  return [normal, left, cross(normal, left)];
+}
+
 // Single instantaneous impact against a stationary, uniform sphere.
 // omega is pre-impact head angular velocity in the local basis, rad/s.
 export function freeHead(input, options = {}) {
   validateDelivery(input);
-  if (!Object.hasOwn(heads, input.club)) throw Error("Unsupported club");
+  // Additional clubs require an explicit mass, depth and three moments.
+  if (!Object.hasOwn(heads, input.club) && options.mass === undefined)
+    throw Error("Unsupported club");
   const {
+    mass = profiles[input.club][0],
     depth,
     inertia,
     restitution,
@@ -69,6 +78,8 @@ export function freeHead(input, options = {}) {
     omega = [0, 0, 0],
   } = { ...heads[input.club], ...contactModel, ...options };
   if (
+    !Number.isFinite(mass) ||
+    mass <= 0 ||
     !Number.isFinite(depth) ||
     depth < 0 ||
     !triple(inertia) ||
@@ -83,14 +94,12 @@ export function freeHead(input, options = {}) {
     throw Error("Invalid contact parameters");
 
   const { face, loft, path, attack, speed, side, height } = input;
-  const normal = dir(face, loft),
-    left = dir(face - 90, 0);
-  const basis = [normal, left, cross(normal, left)];
+  const basis = faceBasis(face, loft);
   const world = (v) => basis.map((axis, i) => times(axis, v[i])).reduce(add);
   const v = basis.map((axis) => speed * mph * dot(axis, dir(path, attack)));
   const h = [depth, -side / 1000, height / 1000],
     b = [-ballRadius, 0, 0];
-  const m = profiles[input.club][0],
+  const m = mass,
     ball = contactModel.ballMass;
   const I = 0.4 * ball * ballRadius ** 2;
   const headSpin = (j) => cross(h, j).map((x, i) => x / inertia[i]);

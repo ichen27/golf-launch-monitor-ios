@@ -6,6 +6,7 @@ set -eu
 while IFS= read -r -d '' path; do
   case "${path#"$SRCROOT/Fixtures/"}" in
     BallNet.bin|DenseBall.bin|PrecisionNet.bin|FoamModel.json|FoamExtended.json|FlightProfile.json|SpinModels.json) ;;
+    PhysicsLab.html) ;;
     Replay.json|*/Replay.json|Replay.mov|*/Replay.mov|Preview.jpg|*/Preview.jpg|.DS_Store) ;;
     *) echo "error: Unexpected fixture $path. Keep research weights outside Fixtures."; exit 1 ;;
   esac
