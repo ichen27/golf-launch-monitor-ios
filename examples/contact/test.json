@@ -1,0 +1,35 @@
+{
+  "version": "joint-spin-v2",
+  "split": "test",
+  "first_seed": 92500000,
+  "count": 10000,
+  "clubs": [
+    "7i",
+    "PW",
+    "Driver",
+    "4i",
+    "6i",
+    "9i",
+    "3W",
+    "5i",
+    "8i"
+  ],
+  "columns": [
+    "ball",
+    "elevation",
+    "direction",
+    "speed",
+    "attack",
+    "path",
+    "side",
+    "height",
+    "rpm",
+    "axis"
+  ],
+  "both": {
+    "original": 0,
+    "centered": 1716,
+    "challenge": 4561
+  },
+  "sha256": "43c43b1750a46b1433bd8ff7d9071a1c532595bdf6ffd1703565a622b3570f36"
+}
