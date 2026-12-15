@@ -1,20 +1,47 @@
 # Measuring shot capture
 
-Use the [setup and recovery controls](../iOS/README.md#capture-and-recovery) on a fixed iPhone. Enable diagnostics before starting a comparison. Include every intended swing during the collection block, even if the app never showed Ready.
+Use the [capture controls](../iOS/README.md#capture-and-recovery) on a fixed iPhone. Logging starts automatically with each live watch, even before Ready. Playing a demo, opening setup and browsing old shots do not start a watch. During practice there is nothing to mark after a miss.
 
-## What the recorder does
+## What happens to each swing
 
-The compressed history covers up to six seconds. Trimming starts at a keyframe. At the configured 240 fps target bitrate the payload alone can approach 54 MB. Actual memory also includes encoder buffers and pending writes. Monitor sustained throughput on the intended phone.
+| What Dimple sees | What it keeps | Effect on play |
+| --- | --- | --- |
+| An automatic trigger with a valid result | Shot video, measurements, source, timing and shot ID | First playable result ends the turn |
+| A trigger without a usable result | Shot video when the write succeeds, shot ID and analysis status or error | No score, monitoring can continue |
+| No trigger, but sudden motion, lost lock, a rejected impact or a returning ball | A possible-miss entry and a short silent video when encoded frames and storage permit | No shot or score |
+| No signal at all during live monitoring | A time-stamped grayscale view of the selected zone, including quiet periods | No shot or score |
+| A pause, alignment failure or unavailable camera | Watch boundaries and available reasons for stopping | No footage during the gap |
 
-The original departure trigger checks a resting ball for a color change. It can now retain an armed placement through a gap of up to 100 ms. Establishing a new lock still requires stable samples. A separate detector samples a 30 × 29 grid near the last armed ball for up to 1.5 seconds after losing confirmation. Rapid local change with quieter frames before and after proposes a second window. With sound assist, a quieter movement needs an impulse within 90 ms. These experimental thresholds have no independent accuracy guarantee.
+A possible miss can be a waggle, pickup or shadow. The app cannot confirm a physical strike from an empty log, a dark frame or a camera gap. The separate evidence archive never enters the shot history. **Keep last 6s** optionally puts a longer video in the regular review library.
 
-Signals within 300 ms are treated as one event. A normal departure takes priority when both agree. A motion candidate does not cancel primary tracking. Each saved automatic window ends about 220–230 ms after its own event, even if the decision was delayed. A backup fit more than 55 ms from the expected impact is withheld from play. Normal spin and foam rules still apply. Manual and overflow recordings have no scoring path.
+## How the recorder works
+
+1. **Placement and departure.** Two scans within three analysis pixels establish a candidate. The trigger requires a stable ball for 160 ms. A change of at least 35 in any RGB channel for three frames starts a possible departure. It checks for a visible rim, obstruction and three return frames to reject brief occlusions. A verified placement survives gaps up to 100 ms. Before lock, the limit is 40 ms.
+2. **Visual backup.** For up to 1.5 seconds after the last armed position, Dimple looks for a brief movement on a 30 × 29 grid around the ball. A sample changes when any color channel differs by more than 45. Each changed sample contributes four area units. A peak needs at least 250 units and at least three times the larger of the surrounding median levels. The comparison spans 21 frames at 240 fps or 11 at 120 fps.
+3. **Optional sound.** A visual peak of 140–249 units can qualify if an impulse occurs within 90 ms. This requires microphone permission and starts off. Audio samples stay out of the files.
+4. **Buffer and timing.** The encoder keeps up to six seconds in memory. At 240 fps that can approach 54 MB of compressed data plus encoder and write buffers. The recorder gives a simultaneous departure priority and suppresses overlapping triggers within 300 ms. It trims from a decodable keyframe to about 220 ms after departure or 230 ms after a backup event, for at most two seconds. It keeps watching while earlier clips are written and analyzed.
+5. **Scoring and capacity.** Backup fits more than 55 ms from the expected impact are withheld. The usual launch, spin and foam club-quality checks still apply. Three analyses may be outstanding. Two additional review writes can run before a full queue pauses capture. Manual and overflow saves have no scoring path.
+
+## Automatic evidence
+
+- **Zone timeline.** Independently of the triggers, the camera samples the 200 × 200 square marked in 960 × 540 analysis coordinates. It stores a 100 × 100 grayscale view about 60 times a second. Each JPEG contains up to 120 tiles in 12 columns, left to right and top to bottom. Ending a watch flushes the partial sheet. Small, fast objects can vanish between samples.
+- **Activity markers.** A pixel change of 32 grayscale levels counts as movement. A change in at least 50 of 10,000 pixels and more than three times the moving average creates a searchable marker, at most once per 300 ms. This sensitive marker helps find events even when no video qualifies.
+- **Possible misses.** A separate nine-sample check looks for a central three-sample peak of at least 50 changed pixels and more than three times both surrounding three-sample medians. This or a tracker failure can request video. After up to 700 ms, a normal trigger within 300 ms suppresses the duplicate. Otherwise the app logs the event and tries to save up to two seconds of full-frame silent video ending about 450 ms after the signal. It only copies packets already encoded. A late encoder, pause or missing keyframe can shorten or prevent the video.
+- **Storage.** The local **Dimple Diagnostics/Zone** and **Dimple Diagnostics/Possible misses** folders rotate their own oldest files at 768 MiB and 512 MiB respectively. This folder is excluded from device backup. The writer reserves 512 MiB of free space and limits pending work to three sheets and one clip. Busy queues or storage failures can leave gaps. Dimple logs failures where possible and warns during active play. It never deletes a shot to make space for diagnostics.
+
+## Investigating a miss
+
+In **Files → On My iPhone → Dimple**, the JSON lines in **Dimple-capture.jsonl** and **Dimple-previous.jsonl** form a rotating index. Keep both with the diagnostic folder. No uploads are performed by the recorder. Older entries can reference files that have rotated out.
+
+1. Match a reference strike to the watch interval, accounting for the clocks' offset. Each row has a round, watch, event and UTC logging time. For delayed writes, use `frameUTC` estimated from the nearest preceding camera clock report. Frame delivery latency affects this estimate. Use `cameraSeconds` for ordering within the watch.
+2. Follow `queued` through `video saved`, `analysis started` and the final result by shot ID. A no-read has different evidence from a missing trigger. A write failure can leave only a partial shot. Check trigger type, queue depth, stalls, frame and encoder drops, thermal readings, and disarm reason.
+3. Find nearby `zone activity`, `possible miss` and `miss clip` rows. The clip's `value` is the signal offset in seconds from its first frame. For a silent interval find the `zone timeline` file and add each `offsetsMS` value to its first frame time in milliseconds. Review adjacent sheets when the event falls at a boundary.
 
 ## Reproduce the checks
 
-Run the iOS suite with the player and fixtures described in the [recorder instructions](../iOS/README.md). FlightTests covers short stalls, overlap, audio agreement, limited history, delayed trimming, clip decoding and existing foam and practice cases. RecorderTests/testStartWithEmptyZone checks the live recovery button in the simulator.
+Run the iOS suite with the player and fixtures described in the [recorder instructions](../iOS/README.md). FlightTests covers short stalls, overlap, audio agreement, limited history, delayed trimming, clip decoding, automatic logging without a placement, quiet and partial timelines, duplicate suppression, storage limits and existing foam and practice cases. RecorderTests/testStartWithEmptyZone checks the live recovery button in the simulator.
 
-With the project's Python development dependencies installed, run:
+Run these checks with the project’s Python development dependencies installed.
 
 ```sh
 python -m unittest discover -s tests -p 'test_impact_signal.py'
@@ -27,9 +54,20 @@ In one private development session, fitting on the first 67 clips and scoring th
 
 The Swift pulse alone flagged all 51 time-matched impacts and one other clip when scanning the final 116 frames of all 135 recordings. This test supplied the stored ball position. It cannot measure initial lock, camera interruptions or the 26 reference swings absent from the movies. The new capture rate on live swings remains unknown.
 
+## Replay of the independent zone logger
+
+A development replay used all 135 full-length saved videos from the same session. The test gave the logger each stored ball position as a proxy zone center and withheld all normal capture signals. The original zone centers were unavailable. It decoded every JPEG and counted 14,947 tiles across about 248 seconds, totaling 43.2 MB. The candidate test evaluated the signals only. Separate simulator tests checked silent movie writing and file retention.
+
+| Signal within 300 ms of the expected event | Matched clips | Unmatched clips |
+| --- | ---: | ---: |
+| Sensitive activity marker | 51 of 51 | 40 of 84 |
+| Isolated burst eligible for a diagnostic video | 49 of 51 | 0 of 84 |
+
+The expected event was 220 ms before the last frame. Two unmatched clips had bursts elsewhere in the video. The two matched clips that missed the stricter check retained their activity markers and zone images. Searching all live footage will produce more opportunities for false alarms. This development replay cannot establish how many missing shots would be recovered, the live write rate, or the effect on heat and camera frame delivery.
+
 ## Field protocol
 
-1. Record a separate continuous reference or have an observer mark every intended strike and practice swing. Mark block boundaries and clock offsets. Match by time before inspecting speed or club values.
+1. For a reliability study, use a separate continuous reference video or time-stamped launch monitor export. Check the block boundaries and clock offsets. Include every intended swing, even before Ready. Match by time before inspecting speed or club values.
 2. Alternate wedges, irons, hybrids, woods, drives and soft foam shots. Include waggles, blocked balls, rapid replacements, deliberate misses and noise from nearby bays. Compare sound off and on in separate blocks. Change only one setting at a time.
-3. Join log events by watch and shot ID. Use UTC seconds for reference matching and camera seconds for frame spacing. Camera and encoder drops are cumulative per watch. Record time spent waiting, stalled, paused, writing and analyzing. Verify that each claimed capture contains contact and enough outbound frames to inspect.
+3. Join log events by watch and shot ID. Use estimated frame UTC for reference matching and camera seconds for frame spacing. Camera and encoder drops are cumulative per watch. Record time spent waiting, stalled, paused, writing and analyzing. Verify that each claimed capture contains contact and enough outbound frames to inspect.
 4. Report automatic video captures per intended strike, manual recoveries separately, valid launches, false clips per hour, duplicate or false scores, and maximum queue depth. Split by setup and club. Preserve no-reads. Retest a frozen configuration on new days before reporting a reliability target.
