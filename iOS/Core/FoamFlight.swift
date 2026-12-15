@@ -71,10 +71,16 @@ enum ClubImpact {
     return ((normal * impulse + tangent) / mass, rotation)
   }
 
-  static func launch(
-    club: String, delivery: Delivery, elevation: Double, direction yaw: Double
-  ) -> RegulationProjection.LaunchState? {
-    guard let head = headMass(club), (5...12).contains(delivery.count),
+  struct Orientation {
+    let face, loft, faceToPath: Double
+  }
+
+  // Invert the direction of the collision impulse, assuming centered impact.
+  // This cannot identify the actual location of the strike on the club.
+  static func orientation(
+    head: Double, delivery: Delivery, elevation: Double, direction yaw: Double, foam: Bool
+  ) -> Orientation? {
+    guard head.isFinite, (0.15...0.4).contains(head), (5...12).contains(delivery.count),
       (3...117).contains(delivery.speed),
       delivery.speed >= 18
         || (delivery.count >= 8 && delivery.speedError <= 3),
@@ -88,30 +94,40 @@ enum ClubImpact {
     var face = yaw
     for _ in 0..<14 {
       let normal = direction(face, loft)
-      guard let foam = strike(velocity, normal, head, foam: true) else { return nil }
-      let v = foam.velocity
+      guard let ball = strike(velocity, normal, head, foam: foam) else { return nil }
+      let v = ball.velocity
       let dy = yaw - atan2(v.y, v.x) / rad
       let dp = elevation - atan2(v.z, hypot(v.x, v.y)) / rad
       if max(abs(dy), abs(dp)) < 0.001 {
-        guard (0...80).contains(loft), abs(face) < 45,
-          let regular = strike(velocity, normal, head, foam: false)
-        else { return nil }
-        let forward = simd_normalize(regular.velocity)
-        let right = simd_normalize(simd_cross(V3(0, 0, 1), forward))
-        let up = simd_cross(forward, right)
-        let w = regular.rotation
-        let rpm = simd_length(w) * 30 / Double.pi
-        let axis = atan2(simd_dot(w, up), -simd_dot(w, right)) / rad
-        let mph = simd_length(regular.velocity) / 0.44704
-        guard (1...230).contains(mph), (0...16000).contains(rpm), abs(axis) <= 90 else {
-          return nil
-        }
-        return .init(mph: mph, elevation: elevation, direction: yaw, rpm: rpm, axis: axis)
+        guard (0...80).contains(loft), abs(face) < 45 else { return nil }
+        return Orientation(face: face, loft: loft, faceToPath: face - delivery.path)
       }
       face += dy
       loft += dp
     }
     return nil
+  }
+
+  static func launch(
+    club: String, delivery: Delivery, elevation: Double, direction yaw: Double
+  ) -> RegulationProjection.LaunchState? {
+    guard let head = headMass(club),
+      let angles = orientation(head: head, delivery: delivery, elevation: elevation,
+        direction: yaw, foam: true) else { return nil }
+    let velocity = direction(delivery.path, delivery.attack) * (delivery.speed * 0.44704)
+    let normal = direction(angles.face, angles.loft)
+    guard let regular = strike(velocity, normal, head, foam: false) else { return nil }
+    let forward = simd_normalize(regular.velocity)
+    let right = simd_normalize(simd_cross(V3(0, 0, 1), forward))
+    let up = simd_cross(forward, right)
+    let w = regular.rotation
+    let rpm = simd_length(w) * 30 / Double.pi
+    let axis = atan2(simd_dot(w, up), -simd_dot(w, right)) / rad
+    let mph = simd_length(regular.velocity) / 0.44704
+    guard (1...230).contains(mph), (0...16000).contains(rpm), abs(axis) <= 90 else {
+      return nil
+    }
+    return .init(mph: mph, elevation: elevation, direction: yaw, rpm: rpm, axis: axis)
   }
 }
 

@@ -104,3 +104,21 @@ extension AccuracyTests {
     XCTAssertEqual(match.axisDegrees, 5.4)
   }
 }
+
+extension AccuracyTests {
+  func testCenteredOrientationIsConditionalOnDelivery() throws {
+    let delivery = ClubImpact.Delivery(speed: 85, path: -3, attack: -4, speedError: 3, count: 7)
+    let face = try XCTUnwrap(ClubImpact.orientation(head: 0.26, delivery: delivery,
+      elevation: 19, direction: -3, foam: false))
+    XCTAssertEqual(face.face, -3, accuracy: 0.001)
+    XCTAssertEqual(face.faceToPath, 0, accuracy: 0.001)
+    XCTAssertGreaterThan(face.loft, 19)
+    let right = try XCTUnwrap(ClubImpact.orientation(head: 0.26, delivery: delivery,
+      elevation: 19, direction: 2, foam: false))
+    XCTAssertGreaterThan(right.face, 2)
+    XCTAssertGreaterThan(right.faceToPath, 5)
+    XCTAssertNil(ClubImpact.orientation(head: 0.26, delivery: .init(
+      speed: 85, path: -3, attack: -4, speedError: 12, count: 7),
+      elevation: 19, direction: 2, foam: false))
+  }
+}
