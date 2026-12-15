@@ -142,7 +142,7 @@ struct FullSwingClock: Codable {
   }
 }
 
-struct FullSwingClip: Codable {
+struct FullSwingClip: Codable, Identifiable {
   let id: UUID
   let requestedAt: Date
   let club: String

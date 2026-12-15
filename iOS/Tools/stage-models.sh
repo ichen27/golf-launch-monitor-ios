@@ -45,3 +45,17 @@ if [[ "${SWINGSCOPE_EXPERIMENTS:-NO}" == YES ]]; then
 else
   rm -f "$target/Delivery.bin"
 fi
+
+# Keep trail-arm inference separate from landscape fixtures and game scoring.
+portrait="$resources/Portrait"
+rm -rf "${portrait:?}"
+if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
+  mkdir -p "$portrait"
+  for asset in PortraitSetup.bin PortraitDense.bin PortraitPrecision.bin PortraitSolver.bin Optical.json Flight.json; do
+    if [[ ! -s "$PORTRAIT_MODEL_DIR/$asset" ]]; then
+      echo "error: Missing portrait asset $asset."
+      exit 1
+    fi
+    cp "$PORTRAIT_MODEL_DIR/$asset" "$portrait/$asset"
+  done
+fi

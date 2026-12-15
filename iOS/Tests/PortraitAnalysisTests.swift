@@ -1,0 +1,94 @@
+import AVFoundation
+import XCTest
+
+@testable import SwingScope
+
+final class PortraitAnalysisTests: XCTestCase {
+  private func clip(
+    club: String = "7 iron", readout: Double? = 0.0025, tee: Int = 0,
+    view: FullSwingViewpoint = .trailArm
+  ) throws -> FullSwingClip {
+    let pitch = 3.0 * Double.pi / 180
+    let up = V3(-cos(pitch), 0, -sin(pitch))
+    // Independently project a ball and target 1.5 m apart in the upright preview.
+    let marks = [
+      Pixel(397.8596949 / 540, 678.8806755 / 960),
+      Pixel(350.4357797 / 540, 595.5297019 / 960),
+    ]
+    let fix = try FullSwingAlignment(
+      viewpoint: .trailArm, marks: marks, up: up,
+      focal: 677.2727, lensCM: 90, teeMM: 0)
+    return FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: club, mount: view.mount,
+      capture: CaptureInfo(
+        fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+        camera: "Synthetic test", demo: false),
+      viewpoint: view, lensCM: 90, teeMM: tee, alignment: fix, focalPixels: 1354.5454,
+      upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
+  }
+
+  func testTrailArmGeometryAndCameraChecks() throws {
+    let g = try PortraitGeometry(clip())
+    XCTAssertEqual(g.club, "7i")
+    XCTAssertEqual(g.eye[0], -2.5, accuracy: 1e-5)
+    XCTAssertEqual(g.eye[1], -0.48, accuracy: 1e-5)
+    XCTAssertEqual(g.eye[2], 0.90, accuracy: 1e-5)
+    XCTAssertEqual(g.matrix[0][1], 1, accuracy: 1e-5)
+    XCTAssertEqual(g.offset, [76, 532])
+    XCTAssertEqual(g.scan, 0.0025)
+    XCTAssertEqual(try PortraitGeometry(clip(readout: nil)).scan, 0)
+    XCTAssertThrowsError(try PortraitGeometry(clip(view: .rear)))
+    XCTAssertThrowsError(try PortraitGeometry(clip(readout: -0.004)))
+    XCTAssertThrowsError(try PortraitGeometry(clip(readout: 0.005)))
+    XCTAssertThrowsError(try PortraitGeometry(clip(club: "Driver")))
+    XCTAssertThrowsError(try PortraitGeometry(clip(club: "4 hybrid")))
+    XCTAssertThrowsError(try PortraitGeometry(clip(tee: 10)))
+    XCTAssertEqual(PortraitGeometry.clubKey("GW 50°"), "GW")
+    XCTAssertNil(PortraitGeometry.clubKey("GW 52°"))
+    var changed = try clip()
+    changed.mountChanged = true
+    XCTAssertThrowsError(try PortraitGeometry(changed))
+  }
+
+  func testImpactSearchRejectsWagglesAndSamplingGaps() throws {
+    let ball = [UInt8](repeating: 220, count: 144)
+    let mat = [UInt8](repeating: 38, count: 144)
+    var images = [PortraitMovie.Patch](repeating: ball, count: 100)
+    images[20] = mat
+    XCTAssertEqual(PortraitMovie.departures(images), [])
+    images[44] = [UInt8](repeating: 0, count: 144)
+    for i in 50..<100 { images[i] = mat }
+    let center = try XCTUnwrap(PortraitMovie.departures(images).first)
+    XCTAssertLessThanOrEqual(abs(center - 50), 1)
+    var times = (0..<100).map { Double($0) / 240 }
+    XCTAssertEqual(try PortraitMovie.window(at: 50, times: times), 44..<60)
+    times.remove(at: 53)
+    XCTAssertThrowsError(try PortraitMovie.window(at: 50, times: times))
+    XCTAssertThrowsError(try PortraitMovie.window(at: 3, times: times))
+    XCTAssertThrowsError(try PortraitMovie.window(at: 98, times: times))
+  }
+
+  func testBadLaunchDoesNotProduceAProjection() throws {
+    XCTAssertNil(try PortraitAnalysis.project([1, 2]))
+    XCTAssertNil(try PortraitAnalysis.project([Double](repeating: -1, count: 12)))
+  }
+
+  #if targetEnvironment(simulator)
+    func testOptionalSyntheticMovies() async throws {
+      let fixtures = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+      guard !fixtures.isEmpty && PortraitAnalysis.available else {
+        throw XCTSkip("Optional private portrait movies and model assets not provisioned.")
+      }
+      for clip in fixtures {
+        let result = try await PortraitAnalysis.analyze(clip)
+        XCTAssertLessThanOrEqual(abs(result.frame - 480), 2)
+        XCTAssertEqual(result.values.count, 12)
+        XCTAssertNotNil(result.flight)
+        XCTAssertFalse(result.manual)
+        let manual = try await PortraitAnalysis.analyze(clip, at: result.frame)
+        XCTAssertTrue(manual.manual)
+        XCTAssertEqual(manual.values[0], result.values[0], accuracy: 0.01)
+      }
+    }
+  #endif
+}
