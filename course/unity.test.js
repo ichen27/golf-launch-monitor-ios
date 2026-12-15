@@ -377,3 +377,41 @@ test("Arc Lab's static finish has a human-scale ground contact and valid geometr
   assert.equal(low, 0);
   assert.ok(Math.abs(high - 2.0905) < 0.001);
 });
+
+test("The Woods player keeps the two hands, the full shoe pair and deformable shirt in metres", () => {
+  const data = read("../Unity/Assets/Editor/Player.bytes");
+  assert.equal(data.toString("ascii", 0, 4), "ARC2");
+  let i = 4;
+  const parts = new Set();
+  while (i < data.length) {
+    const length = data[i++];
+    const name = data.toString("ascii", i, i + length);
+    assert.ok(length && !parts.has(name));
+    parts.add(name);
+    i += length;
+    const end = i + 4 + data.readUInt32LE(i);
+    i += 4;
+    let batches = 0;
+    while (i < end) {
+      const count = data.readUInt16LE(i + 4);
+      const size = data.readUInt32LE(i + 6);
+      i += 10;
+      assert.ok(count > 2 && size > 2 && size % 3 === 0);
+      if (name === "Shirt") assert.equal(count, 19 * 56);
+      for (let k = 0; k < count; k++, i += 9) {
+        for (let axis = 0; axis < 3; axis++) assert.ok(Math.abs(data.readInt16LE(i + axis * 2)) < 12000);
+      }
+      for (let j = 0; j < size; j++, i += 2) assert.ok(data.readUInt16LE(i) < count);
+      batches++;
+    }
+    assert.equal(i, end);
+    assert.ok(batches > 0);
+    if (name === "Shirt") assert.equal(batches, 1);
+  }
+  assert.equal(i, data.length);
+  const limbs = ["Arm", "Forearm", "Hand", "Shoe", "Thigh", "Shin"];
+  assert.deepEqual(parts, new Set(["Belt", "Shirt", "Head",
+    ...limbs.flatMap(name => ["Lead" + name, "Trail" + name])]));
+  const replay = read("../Unity/Assets/ArcReplay.cs").toString();
+  assert.match(replay, /ArcGolfer.Apply\(frame.pose, frame.chip\)/);
+});

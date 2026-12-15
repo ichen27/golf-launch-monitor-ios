@@ -119,6 +119,7 @@ namespace SwingScope
                 PlayerSettings.WebGL.nameFilesAsHashes = false;
                 Build(BuildTarget.WebGL, "Builds/range");
                 File.WriteAllText("Builds/range/Build/portrait-v1", "Static finish\n");
+                File.WriteAllText("Builds/range/Build/woods-v1", "Articulated player\n");
             }
             finally
             {
