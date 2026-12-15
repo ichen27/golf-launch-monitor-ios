@@ -1,0 +1,124 @@
+{
+  "version": "contact-study-v1",
+  "runtime": "v24.22.1",
+  "source": "Synthetic",
+  "code": {
+    "contact_study.js": "0a6ff1f8829d26b6726c8b32599f546bf9d186c9710f25ef25857c213142a8ba",
+    "range/contactStudy.js": "cfa336fd9ba6732ed4f7afb6db710c158af81b0969456a5b0947d9f333e004ba",
+    "range/freeHead.js": "2cdbb952f00db0e11bb134a9829fc33433b14980a378e132337c2187672a0dd3",
+    "range/impact.js": "1d13fee5d2db45266700c85cb23d0def12dfb47e3bf95f5f948eadac651fd12f",
+    "arc_trace.js": "fa58acf4eda7ebbcf5a3cc54adb2f54405810625c510c454d10807d612f49992",
+    "scale.js": "4c96802b54390c8c56c7314806d499a67b70f3bc4561a6b07d541a88e29e1bd9",
+    "physics.js": "499cafb3d927f742546846c1cd7116a7ce15805eecbc0971c4dca84eb1b67e96"
+  },
+  "heads": {
+    "Driver": {
+      "depth": 0.04,
+      "inertia": [
+        0.00032,
+        0.00029,
+        0.00045
+      ],
+      "mass": 0.203
+    },
+    "7 iron": {
+      "depth": 0.008,
+      "inertia": [
+        0.00027,
+        0.00009,
+        0.00025
+      ],
+      "mass": 0.266
+    }
+  },
+  "contactModel": {
+    "ballMass": 0.04593,
+    "ballRadius": 0.021335,
+    "restitution": 0.8,
+    "grip": 0.78,
+    "friction": 0.23
+  },
+  "units": {
+    "speed": "mph",
+    "angles": "deg",
+    "spin": "rpm",
+    "strike": "mm",
+    "miss": "yd",
+    "contact": "SI, normal/left/up"
+  },
+  "attempts": 14,
+  "comparisons": 14,
+  "rows": "801b983f882f94c53b20b05e1b172d886a34da5bc1eb8f4fb32a14df926f301f",
+  "replays": [
+    {
+      "file": "replay-001.json",
+      "name": "Impact · Driver · Center",
+      "sha256": "8b23e86564b9be1e51cd1b97de2b0df0429c9dd288476bcbb8ad3e052de0adf1"
+    },
+    {
+      "file": "replay-002.json",
+      "name": "Impact · Driver · Heel",
+      "sha256": "6d62113b2eeeb27e1d3a5a36b872562d3a24683bf6b211368def4b9d419216ca"
+    },
+    {
+      "file": "replay-003.json",
+      "name": "Impact · Driver · Toe",
+      "sha256": "e0880a90f96fc8b88e225ebbb8b27e5cf511547a1f9a4822231123c282b255cb"
+    },
+    {
+      "file": "replay-004.json",
+      "name": "Impact · Driver · High",
+      "sha256": "06df80567b6ec0d31d62b892d71888226c2343eaf4c4bc77743c2ff85bdd412d"
+    },
+    {
+      "file": "replay-005.json",
+      "name": "Impact · Driver · Low",
+      "sha256": "9bf81324a7d3f65a1d79873992f275b506496fbab1700ff075a50d813d0cbee6"
+    },
+    {
+      "file": "replay-006.json",
+      "name": "Impact · Driver · High toe",
+      "sha256": "3b415c1f76cba54636acf847a924397edaf4092bb311a4ae8247e91c9fe0be50"
+    },
+    {
+      "file": "replay-007.json",
+      "name": "Impact · Driver · Low heel",
+      "sha256": "f135749078ea3154c8ee9379de5752f8bcf7f25b25fc4c07f22d995fbbdefe3c"
+    },
+    {
+      "file": "replay-008.json",
+      "name": "Impact · 7 iron · Center",
+      "sha256": "5ed04b2783468125df999a6a67147fd007338114d0ead3783787a13e6417a1d2"
+    },
+    {
+      "file": "replay-009.json",
+      "name": "Impact · 7 iron · Heel",
+      "sha256": "1e370629ebb41a77c65246b36776e82fb30766d255bd5fe5afb7b8b117c50afd"
+    },
+    {
+      "file": "replay-010.json",
+      "name": "Impact · 7 iron · Toe",
+      "sha256": "5e4703999c0b2ab19fdcff088a8968c2017ea98e0d2d46aec0c4676ef9bb87ef"
+    },
+    {
+      "file": "replay-011.json",
+      "name": "Impact · 7 iron · High",
+      "sha256": "3d40b225208a1f3bb3bc443647ad84794e4176f109047fe2bfa844010774d58e"
+    },
+    {
+      "file": "replay-012.json",
+      "name": "Impact · 7 iron · Low",
+      "sha256": "4f28da0bdb5e89952097e26e933feed1ad4a6082fc33c9cc73cc272c454d67d9"
+    },
+    {
+      "file": "replay-013.json",
+      "name": "Impact · 7 iron · High toe",
+      "sha256": "db65191ac4fa8e43fae9d7e936de563e3c03579e8de73621f5a5a4c100802a7b"
+    },
+    {
+      "file": "replay-014.json",
+      "name": "Impact · 7 iron · Low heel",
+      "sha256": "d96f9efb9a08dfa69ec19df484aa8358e0eade4440a05820a4dfcd0de526aa61"
+    }
+  ]
+}
