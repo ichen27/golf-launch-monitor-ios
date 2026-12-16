@@ -589,6 +589,31 @@ extension PortraitAnalysisTests {
     XCTAssertNil(mixed.launchForPlay)
   }
 
+  func testShadowCannotOverrideLiveFlightOrLaunch() throws {
+    var station = Array(repeating: 0.0, count: 128)
+    let values = [96.0, 18, 1, 76, 22, -3, 1, -2, 0, 0, 3100, 4]
+    station.replaceSubrange(0..<12, with: values)
+    XCTAssertNil(PortraitSolver.comparison(station))
+    XCTAssertNil(PortraitSolver.comparison([]))
+    station[39] = 1
+    guard
+      FileManager.default.fileExists(
+        atPath: PortraitAnalysis.directory.appending(path: "PortraitShadow.bin").path)
+    else {
+      XCTAssertNil(PortraitSolver.comparison(station))
+      return
+    }
+    let comparison = try XCTUnwrap(PortraitSolver.comparison(station))
+    XCTAssertEqual(Array(comparison.prefix(3)), Array(values.prefix(3)))
+    XCTAssertNotEqual(comparison, values)
+    let result = PortraitAnalysis(
+      clipID: UUID(), model: PortraitAnalysis.version, frame: 9,
+      manual: false, addressRefined: false, values: values, track: [], optical: nil,
+      flight: try PortraitAnalysis.project(values), historyV1: comparison)
+    XCTAssertEqual(result.projection?.launch.rpm, values[10])
+    XCTAssertEqual(result.values, values)
+  }
+
   func testLegacyEstimateSharesOriginalUntilReanalyzed() throws {
     var take = try clip()
     take.clock = try FullSwingClock(times: [0, 1.0 / 240], requestedFPS: 240)
@@ -605,7 +630,14 @@ extension PortraitAnalysisTests {
     try old.write(to: legacy)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), legacy)
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v2")
+    let previous = take.folder.appending(path: "trail-arm-v3.json")
+    let v3 = try data("trail-arm-v3")
+    try v3.write(to: previous)
+    try Data([0]).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v3")
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), previous)
     try data(PortraitAnalysis.version).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(try Data(contentsOf: previous), v3)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, PortraitAnalysis.version)
     XCTAssertEqual(try Data(contentsOf: legacy), old)

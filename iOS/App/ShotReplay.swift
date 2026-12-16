@@ -562,7 +562,7 @@ struct ShotReplay: View {
     // Older analyses can follow a club highlight as the ball. Recheck only
     // the saved impact window in memory, leaving the original score intact.
     let result: PortraitAnalysis?
-    if saved.model != PortraitAnalysis.version(for: clip) && PortraitAnalysis.available {
+    if saved.model == "trail-arm-v2" && PortraitAnalysis.available {
       result = try? await PortraitAnalysis.analyze(clip, at: saved.frame)
     } else {
       result = saved

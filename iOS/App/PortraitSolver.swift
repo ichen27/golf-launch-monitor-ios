@@ -10,8 +10,23 @@ enum PortraitSolver {
   private static let model = Result { try PortraitForest("PortraitSolver.bin") }
   private static let zoneModel = Result { try PortraitForest("PortraitZone.bin") }
 
-  private static let residualModel = Result {
-    try PortraitForest("PortraitResidual.bin", residual: true)
+  #if os(macOS)
+    // Experimental station weights are only for the offline benchmark.
+    private static let residualModel = Result {
+      try PortraitForest("PortraitResidual.bin", residual: true)
+    }
+  #endif
+  private static let shadowModel = Result {
+    try PortraitForest("PortraitShadow.bin", residual: true)
+  }
+
+  /// Compare inferred delivery only. Missing or damaged weights must never drop a shot.
+  static func comparison(_ station: [Double]) -> [Double]? {
+    guard station.count == 128, station[39] == 1,
+      let comparison = try? shadowModel.get().correct(station),
+      comparison.prefix(3).elementsEqual(station.prefix(3))
+    else { return nil }
+    return comparison
   }
 
   static func solve(
@@ -63,9 +78,14 @@ enum PortraitSolver {
     let track = path.map(\.row)
     // Compare depth from apparent size with the center-only fit. The second
     // solution shares the track, clock and projection with the primary fit.
-    let alternate = launch(
-      path, start: start, rotation: rotation, focal: focal,
-      offset: XY(Double(offset[0]), Double(offset[1])), scan: scan, centersOnly: !offStation)
+    #if os(macOS)
+      let alternate = launch(
+        path, start: start, rotation: rotation, focal: focal,
+        offset: XY(Double(offset[0]), Double(offset[1])), scan: scan, centersOnly: !offStation)
+    #else
+      // The on-device comparison uses only the first twelve measurements.
+      let alternate = features
+    #endif
     var station = values + Array(features.prefix(19))
     station += [
       camera.x, camera.y, camera.z, yaw, matrix[2][2], Double(tee), across,
@@ -74,9 +94,11 @@ enum PortraitSolver {
     station += Array(alternate.prefix(5))
     station += (0..<3).map { alternate[$0] - features[$0] }
     station += motion
-    if PortraitForest.hasResidual {
-      values = try residualModel.get().correct(station)
-    }
+    #if os(macOS)
+      if PortraitForest.hasResidual {
+        values = try residualModel.get().correct(station)
+      }
+    #endif
     return (values, track, clubFromLaunch, station)
   }
 

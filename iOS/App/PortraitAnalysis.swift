@@ -28,7 +28,8 @@ struct PortraitAnalysis: Codable {
 
   var clubApproach: PortraitClubTrace.Approach?
   var fitErrorPixels: Double?
-  var stationCorrection: Bool?
+  // Historical correction v1 is never consumed by projection or gameplay.
+  var historyV1: [Double]?
 
   static let version = "trail-arm-v4"
   static var directory: URL {
@@ -44,24 +45,30 @@ struct PortraitAnalysis: Codable {
 
   static func savedURL(_ clip: FullSwingClip) -> URL {
     // Keep archived estimates readable. Never rewrite the old sidecar.
-    let current = url(clip)
-    if clip.foam != nil { return current }
-    let previous = clip.folder.appending(path: "trail-arm-v3.json")
-    return [current, previous].first { FileManager.default.fileExists(atPath: $0.path) }
-      ?? clip.folder.appending(path: "trail-arm-v2.json")
+    archived(clip)?.0 ?? url(clip)
   }
 
   static func saved(_ clip: FullSwingClip) -> Self? {
-    let source = savedURL(clip)
-    guard let data = try? Data(contentsOf: source),
-      let r = try? JSONDecoder().decode(Self.self, from: data),
-      r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
-      (clip.foam != nil) == (r.foam != nil),
-      r.values.count == (r.foam == nil ? 12 : 3),
-      clip.clock?.seconds.indices.contains(r.frame) == true,
-      r.optical.map({ $0.count == 3 }) ?? true
-    else { return nil }
-    return r
+    archived(clip)?.1
+  }
+
+  private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
+    var files = [url(clip)]
+    if clip.foam == nil {
+      files += ["trail-arm-v3.json", "trail-arm-v2.json"].map { clip.folder.appending(path: $0) }
+    }
+    for source in files {
+      guard let data = try? Data(contentsOf: source),
+        let r = try? JSONDecoder().decode(Self.self, from: data),
+        r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
+        (clip.foam != nil) == (r.foam != nil),
+        r.values.count == (r.foam == nil ? 12 : 3),
+        clip.clock?.seconds.indices.contains(r.frame) == true,
+        r.optical.map({ $0.count == 3 }) ?? true
+      else { continue }
+      return (source, r)
+    }
+    return nil
   }
 
   // Preserve the phone's game integrator. Scale its aerodynamic coefficients
@@ -142,7 +149,8 @@ struct PortraitAnalysis: Codable {
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
-          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club, teeMM: geometry.teeMM)
+          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
+          teeMM: geometry.teeMM)
       else { continue }
       // Optical rotation is supplemental. A no-read never changes contact spin.
       let optical = try? PortraitOptical.estimate(
@@ -150,13 +158,14 @@ struct PortraitAnalysis: Codable {
         scan: geometry.scan)
       let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
       let approach = PortraitClubTrace.approach(
-        frames: frames, address: Pixel(address[0], address[1]), diameter: diameter)
+        frames: frames, address: Pixel(geometry.address[0], geometry.address[1]), diameter: diameter
+      )
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,
         optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch,
         clubApproach: approach, fitErrorPixels: result.station[16],
-        stationCorrection: result.values != Array(result.station.prefix(12)))
+        historyV1: PortraitSolver.comparison(result.station))
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
     if clip.foam != nil {

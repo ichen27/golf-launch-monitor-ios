@@ -82,6 +82,7 @@
 		376517039E6B02B88662BAA4 /* PortraitBufferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CAA305CE6DC44D28DB4194 /* PortraitBufferTests.swift */; };
 		627D2E6562EEEE3DB67A977A /* PortraitTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51372E7D8B585FB6D763ECBA /* PortraitTriggerTests.swift */; };
 		BDF8AFCF4816E512C78D99BC /* PortraitAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */; };
+		DF4651A984C62E9D35485777 /* PortraitClubTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */; };
 		0A7628DCE5DAACBA5E179BB0 /* StudySpinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9C7CDBD1BDDF30E8F8804F /* StudySpinTests.swift */; };
 		2ADDAA6912697DE9DE9255B2 /* StudyFlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CCB3860C74B597222CF15C2 /* StudyFlightTests.swift */; };
 		2DE08F94F1C4A83C543E9A32 /* StudyPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55587788495A1D61038A8A0 /* StudyPipeline.swift */; };
@@ -190,6 +191,7 @@
 		51372E7D8B585FB6D763ECBA /* PortraitTriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitTriggerTests.swift; sourceTree = "<group>"; };
 		D5CAA305CE6DC44D28DB4194 /* PortraitBufferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitBufferTests.swift; sourceTree = "<group>"; };
 		0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysisTests.swift; sourceTree = "<group>"; };
+		227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubTraceTests.swift; sourceTree = "<group>"; };
 		D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingView.swift; sourceTree = "<group>"; };
 		1156F6419A74C458B2627E65 /* StudyDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyDetectorTests.swift; sourceTree = "<group>"; };
 		23C9386E1913F13142C0F38D /* StudyPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPipelineTests.swift; sourceTree = "<group>"; };
@@ -364,6 +366,7 @@
 				D5CAA305CE6DC44D28DB4194 /* PortraitBufferTests.swift */,
 				51372E7D8B585FB6D763ECBA /* PortraitTriggerTests.swift */,
 				0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */,
+				227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -644,6 +647,7 @@
 				376517039E6B02B88662BAA4 /* PortraitBufferTests.swift in Sources */,
 				627D2E6562EEEE3DB67A977A /* PortraitTriggerTests.swift in Sources */,
 				BDF8AFCF4816E512C78D99BC /* PortraitAnalysisTests.swift in Sources */,
+				DF4651A984C62E9D35485777 /* PortraitClubTraceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

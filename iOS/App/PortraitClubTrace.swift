@@ -279,39 +279,43 @@ extension PortraitClubTrace {
   }
 }
 
-extension ClubReplay {
-  /// Decode a bounded burst from the original recording. Only observed
-  /// positions get a timestamp. Do not bridge dropped frames or infer speed.
-  static func portrait(_ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry)
-    async -> Self?
-  {
-    guard let times = clip.clock?.seconds,
-      let window = try? PortraitMovie.window(at: result.frame, times: times),
-      let first = result.track.first, first.count >= 4
-    else { return nil }
-    let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
-    // A teed driver can dip below the launch crop on approach.
-    var origin = geometry.offset
-    origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
-    let shift = Double(origin[1] - geometry.offset[1])
-    var ball = [Int: Pixel]()
-    for row in result.track {
-      guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
-      ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
+#if !CLUB_APPROACH_REPLAY
+  extension ClubReplay {
+    /// Decode a bounded burst from the original recording. Only observed
+    /// positions get a timestamp. Do not bridge dropped frames or infer speed.
+    static func portrait(
+      _ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry
+    )
+      async -> Self?
+    {
+      guard let times = clip.clock?.seconds,
+        let window = try? PortraitMovie.window(at: result.frame, times: times),
+        let first = result.track.first, first.count >= 4
+      else { return nil }
+      let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
+      // A teed driver can dip below the launch crop on approach.
+      var origin = geometry.offset
+      origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
+      let shift = Double(origin[1] - geometry.offset[1])
+      var ball = [Int: Pixel]()
+      for row in result.track {
+        guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
+        ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
+      }
+      guard
+        let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
+        !Task.isCancelled
+      else { return nil }
+      let positions = PortraitClubTrace.positions(
+        frames: frames, impact: result.frame - range.lowerBound,
+        address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
+        diameter: first[3])
+      let samples = positions.sorted { $0.key < $1.key }.map { index, p in
+        ClubTrack.Sample(
+          point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
+          time: times[range.lowerBound + index])
+      }
+      return Self(samples: samples, reading: nil, failure: nil)
     }
-    guard
-      let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
-      !Task.isCancelled
-    else { return nil }
-    let positions = PortraitClubTrace.positions(
-      frames: frames, impact: result.frame - range.lowerBound,
-      address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
-      diameter: first[3])
-    let samples = positions.sorted { $0.key < $1.key }.map { index, p in
-      ClubTrack.Sample(
-        point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
-        time: times[range.lowerBound + index])
-    }
-    return Self(samples: samples, reading: nil, failure: nil)
   }
-}
+#endif

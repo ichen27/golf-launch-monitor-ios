@@ -148,6 +148,24 @@ struct PortraitReview: View {
           ("Strike across face", String(format: "%+.1f mm", v[8])),
           ("Strike height", String(format: "%+.1f mm", v[9])),
         ])
+      if let alt = result.historyV1, alt.count == 12 {
+        DisclosureGroup("Compare experimental estimates") {
+          Text(
+            "These use earlier range data and this ball launch. They do not affect the shot or score."
+          )
+          .font(.footnote).foregroundStyle(quiet)
+          group(
+            "Inferred from launch",
+            [
+              ("Club speed", mph(alt[3])), ("Dynamic loft", degrees(alt[4])),
+              ("Path", direction(alt[5])), ("Face", direction(alt[6])),
+              ("Attack", degrees(alt[7])),
+              ("Strike across face", String(format: "%+.1f mm", alt[8])),
+              ("Strike height", String(format: "%+.1f mm", alt[9])),
+              ("Spin", String(format: "%.0f rpm", alt[10])), ("Spin axis", direction(alt[11])),
+            ])
+        }.tint(accent)
+      }
     }
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
@@ -157,7 +175,7 @@ struct PortraitReview: View {
         )
       } else if result.clubFromLaunch == true {
         Text(
-          "Club motion was unclear. Delivery and strike are inferred from ball launch and the selected club."
+          "Delivery and strike are inferred from ball launch and the selected club."
         )
         .foregroundStyle(caution)
       } else {
@@ -168,6 +186,18 @@ struct PortraitReview: View {
           format: "Impact %.4f s · %@ · %d tracked frames",
           times[result.frame], result.manual ? "Manual" : "Auto", result.track.count))
       Text(result.addressRefined ? "Ball center refined from video" : "Using tapped ball center")
+      if let error = result.fitErrorPixels {
+        Text(String(format: "Ball projection error · %.2f px", error))
+        if let trace = result.clubApproach {
+          Text(
+            String(
+              format: "Pre-impact motion · %d frames · %.2f px fit error",
+              trace.points.count, trace.rmsPixels))
+          Text("This 2D trace is for review only. It does not measure club speed or face angle.")
+        } else {
+          Text("No reliable pre-impact trace.").foregroundStyle(caution)
+        }
+      }
       if let readout = clip.configuredReadoutSeconds {
         Text(String(format: "Sensor sweep %.2f ms", readout * 1000))
       } else {

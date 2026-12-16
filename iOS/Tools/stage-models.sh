@@ -62,9 +62,9 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
   fi
-  if [[ -f "$PORTRAIT_MODEL_DIR/PortraitResidual.bin" ]]; then
-    test -s "$portrait/PortraitZone.bin" || { echo "error: Station model needs the zone model."; exit 1; }
-    cp "$PORTRAIT_MODEL_DIR/PortraitResidual.bin" "$portrait/"
+  # Only the separate review comparison may ship. Keep synthetic corrections offline.
+  if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"
   fi
 fi
 

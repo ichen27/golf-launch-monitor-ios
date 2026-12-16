@@ -595,8 +595,7 @@ struct FullSwingView: View {
               .disabled(!recorder.ready).accessibilityIdentifier("recordFullSwing")
             Button("Timing") { recorder.sweep() }.buttonStyle(ToolButton())
               .disabled(!recorder.mounted || recorder.busy || recorder.markingLine)
-              .accessibilityHint(
-                vertical ? "Move a horizontal edge up and down for six seconds." : "")
+              .accessibilityHint("Move a horizontal edge up and down for six seconds.")
           }
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 530)
       }
@@ -730,12 +729,7 @@ struct FullSwingView: View {
           }
           VStack(spacing: 6) {
             Stepper("Lens height · \(recorder.lensCM) cm", value: $recorder.lensCM, in: 30...160)
-            if vertical {
-              PortraitTeeControl(
-                height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
-            } else {
-              Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
-            }
+            PortraitTeeControl(height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
           }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(12).surface()
           if PortraitAnalysis.available {
             Text(
@@ -862,13 +856,11 @@ struct FullSwingView: View {
 
   private var clubs: some View {
     ScrollView {
-      if vertical {
-        VStack {
-          Text("Tee for " + recorder.club).font(.subheadline.bold())
-          PortraitTeeControl(height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
-          Button("Use \(recorder.club)") { selecting = false }.buttonStyle(ToolButton())
-        }.padding(12).surface()
-      }
+      VStack {
+        Text("Tee for " + recorder.club).font(.subheadline.bold())
+        PortraitTeeControl(height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
+        Button("Use \(recorder.club)") { selecting = false }.buttonStyle(ToolButton())
+      }.padding(12).surface()
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))]) {
         ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
           Button(club) {
