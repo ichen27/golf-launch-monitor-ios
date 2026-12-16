@@ -85,7 +85,7 @@ struct Shot: Identifiable, Codable {
     if let error { return error }
     if portraitClipID != nil {
       if sourceSignal?.reviewOnly == true { return "Portrait · Review only" }
-      return launchForPlay == nil ? "Portrait · No read" : "Portrait · Experimental"
+      return game == nil && launchForPlay == nil ? "Portrait · No read" : "Portrait · Experimental"
     }
     return analysis?.status
       ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed")

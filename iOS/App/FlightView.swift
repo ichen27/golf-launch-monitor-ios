@@ -145,10 +145,10 @@ struct FlightView: View {
           }.font(.subheadline.monospacedDigit()).frame(maxWidth: .infinity, alignment: .leading)
             .padding(14).surface()
         }
-        if foam && projection.modelVersion == ClubImpact.version {
+        if foam && (projection.modelVersion == ClubImpact.version || projection.modelVersion == 3) {
           Text("Experimental club simulation · Tracked launch angles and estimated club motion")
             .font(.footnote).foregroundStyle(quiet)
-          Text("Assumes centered contact. Speed, spin and carry are simulated.")
+          Text("Assumes centered contact. The regulation flight is simulated.")
             .font(.footnote).foregroundStyle(caution)
         } else if foam {
           Text(

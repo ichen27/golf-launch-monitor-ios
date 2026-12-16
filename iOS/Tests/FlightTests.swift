@@ -913,8 +913,10 @@ extension FlightTests {
     let shot = try XCTUnwrap(RegulationFlight.flight(
       launch, optical: true, coefficients: [0.2, 0.25, 0.05, 2, 4]))
     XCTAssertFalse(shot.usesLegacyTranslation)
-    XCTAssertEqual(shot.carryYards, 192.8615, accuracy: 0.002)
-    XCTAssertEqual(shot.sideYards, 9.01611, accuracy: 0.002)
+    XCTAssertEqual(shot.carryYards, 192.30922, accuracy: 0.002)
+    XCTAssertEqual(shot.sideYards, 9.10186, accuracy: 0.002)
+    XCTAssertEqual(shot.engine, "Dimple engine v1")
+    XCTAssertEqual(shot.launch, launch)
     XCTAssertNil(RegulationFlight.flight(launch, optical: true, coefficients: []))
     XCTAssertFalse(RegulationFlight.validProfile([0.2, 0.25, 0.05, 2, .nan]))
 

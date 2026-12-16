@@ -71,8 +71,8 @@ struct PortraitAnalysis: Codable {
     return nil
   }
 
-  // Preserve the phone's game integrator. Scale its aerodynamic coefficients
-  // only for this study with the frozen still-air drag and lift calibration.
+  // Supply the same still-air calibration to native review and gameplay.
+  // Keep the measured launch and estimated spin independent of flight settings.
   static func project(_ values: [Double]) throws -> RegulationProjection? {
     guard values.count == 12, values.allSatisfy(\.isFinite), values[1] > 0, values[1] < 90,
       abs(values[2]) < 90, values[0] > 0, values[0] <= 300, (0...30000).contains(values[10])

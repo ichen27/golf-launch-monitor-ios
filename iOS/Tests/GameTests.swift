@@ -326,11 +326,21 @@ extension GameTests {
     let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)
     let shot = try XCTUnwrap(ClubImpact.launch(
       club: "6 iron", delivery: delivery, elevation: 22.654, direction: 0.410))
-    XCTAssertEqual(shot.mph, 106.252, accuracy: 0.02)
-    XCTAssertEqual(shot.rpm, 6149, accuracy: 2)
-    XCTAssertEqual(shot.axis, -3.512, accuracy: 0.02)
-    XCTAssertEqual(shot.elevation, 22.654)
-    XCTAssertEqual(shot.direction, 0.410)
+    // The shared solver predicts a new regulation launch, including its angles.
+    XCTAssertEqual(shot.mph, 109.6520, accuracy: 0.001)
+    XCTAssertEqual(shot.rpm, 4752.84, accuracy: 0.1)
+    XCTAssertEqual(shot.axis, -3.5758, accuracy: 0.001)
+    XCTAssertEqual(shot.elevation, 23.5381, accuracy: 0.001)
+    XCTAssertEqual(shot.direction, 0.3526, accuracy: 0.001)
+    XCTAssertNil(ClubImpact.launch(
+      club: "3 hybrid", delivery: delivery, elevation: 22.654, direction: 0.410))
+    // A JS exception on an unsupported delivery must not poison subsequent shots.
+    XCTAssertEqual(ClubImpact.launch(
+      club: "6 iron", delivery: delivery, elevation: 22.654, direction: 0.410), shot)
+    let wedge = try XCTUnwrap(ClubImpact.launch(
+      club: "SW", delivery: delivery, elevation: 30, direction: 0))
+    XCTAssertEqual(ClubImpact.launch(
+      club: "SW 56°", delivery: delivery, elevation: 30, direction: 0), wedge)
     for club in ClubBag.groups.flatMap(\.clubs) {
       XCTAssertNotNil(ClubImpact.headMass(club), club)
     }
@@ -389,6 +399,10 @@ extension GameTests {
     XCTAssertEqual(saved.game?.launch, launch)
     XCTAssertEqual(saved.analysis?.projectionClub, "6 iron")
     XCTAssertEqual(saved.analysis?.clubDelivery?.speed, 84)
-    XCTAssertEqual(saved.analysis?.regulationProjection?.modelVersion, 3)
+    XCTAssertEqual(saved.analysis?.regulationProjection?.modelVersion, ClubImpact.version)
+    XCTAssertEqual(saved.analysis?.regulationProjection?.engine, "Dimple engine v1")
+    XCTAssertEqual(saved.analysis?.launch?.elevation, 22.654)
+    XCTAssertEqual(saved.analysis?.launch?.direction, 0.410)
+    XCTAssertNotEqual(saved.game?.launch.loft, saved.analysis?.launch?.elevation)
   }
 }

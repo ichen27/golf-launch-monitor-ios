@@ -597,7 +597,9 @@ extension PortraitAnalysisTests {
       speed: 70, path: 2, attack: -4, speedError: 4, count: 10)
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, mismatched, in: session))
     let payload = try PortraitPlay.saveShot(take, result, in: session)
-    XCTAssertEqual(try XCTUnwrap(payload["speed"] as? Double), 106.252, accuracy: 0.02)
+    XCTAssertEqual(try XCTUnwrap(payload["speed"] as? Double), 109.652, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(payload["loft"] as? Double), 23.5381, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(payload["direction"] as? Double), 0.3526, accuracy: 0.001)
     XCTAssertEqual(payload["aero"] as? [Double], RegulationFlight.flightProfile)
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, result, in: session))
     try JSONEncoder().encode(estimate(9, manual: true)).write(to: PortraitAnalysis.url(take))
@@ -606,7 +608,7 @@ extension PortraitAnalysisTests {
     let original = try XCTUnwrap(Store.list().first { $0.id == take.id })
     XCTAssertEqual(original.calibration.foam, setup.foam)
     XCTAssertEqual(original.analysis?.launch?.mph, 74)
-    XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 106.252, accuracy: 0.02)
+    XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 109.652, accuracy: 0.001)
     XCTAssertNil(original.rangeFlight)
     var mixed = original
     mixed.analysis?.clubDelivery = nil
