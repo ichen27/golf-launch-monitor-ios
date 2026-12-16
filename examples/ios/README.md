@@ -18,7 +18,7 @@ Choose Range, Play a Course, Closest to the Pin or [Shot Lab](../../iOS/README.m
 
 ## Shot Lab
 
-The iPhone 18 Pro simulator ran [9438fd2](https://github.com/ichen27/golf-launch-monitor-ios/commit/9438fd2) with synthetic clips. The numbers illustrate the app’s estimates. The installed Unity framework and scene data matched the simulator export. Shot Lab keeps the camera open without starting a 3D scene.
+The Play screen shows [9975b69](https://github.com/ichen27/golf-launch-monitor-ios/commit/9975b69455b3e45abdc995857a5d38288dd67284) with the new menu and a saved Horizontal session. The dashboard captures show [9438fd2](https://github.com/ichen27/golf-launch-monitor-ios/commit/9438fd2). Both builds ran on the iPhone 18 Pro simulator with synthetic clips. The numbers illustrate the app’s estimates. The installed Unity framework and scene data matched the simulator export. Shot Lab keeps the camera open without starting a 3D scene.
 
 | Play | Live | Numbers | Impact |
 | --- | --- | --- | --- |
