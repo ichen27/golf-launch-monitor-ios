@@ -86,9 +86,14 @@ struct CoursePage: UIViewRepresentable {
   @Binding var failed: Bool
   @Binding var playerFailed: Bool
   @Binding var saving: Bool
+  @Binding var inspecting: Bool
+  var swingBusy: Bool
+  var mapRequest = 0
+  var onLanding: () -> Void = {}
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
-    let parent: CoursePage
+    var parent: CoursePage
+    private var watching = false
     var active = true
     init(_ parent: CoursePage) { self.parent = parent }
 
@@ -112,13 +117,33 @@ struct CoursePage: UIViewRepresentable {
       replyHandler: @escaping (Any?, String?) -> Void
     ) {
       if message.name == "swingWatch" {
-        guard parent.automatic, message.frameInfo.isMainFrame, message.webView?.url == parent.file,
-          message.body as? String == "watch"
+        guard active, parent.automatic, message.frameInfo.isMainFrame,
+          message.webView?.url == parent.file, let command = message.body as? String
         else {
           replyHandler(nil, "Invalid swing request.")
           return
         }
-        parent.watch(replyHandler)
+        switch command {
+        case "watch":
+          watching = true
+          parent.watch { [weak self] value, error in
+            self?.watching = false
+            replyHandler(value, error)
+          }
+        case "inspect":
+          // Keep the pending watch intact, but prohibit scoring while editing.
+          // A swing already departing or being committed wins the race.
+          let allowed = watching && !parent.swingBusy && !parent.saving
+          if allowed { parent.inspecting = true }
+          replyHandler(allowed, nil)
+        case "return":
+          parent.inspecting = false
+          replyHandler(true, nil)
+        case "landed":
+          parent.onLanding()
+          replyHandler(true, nil)
+        default: replyHandler(nil, "Invalid swing request.")
+        }
         return
       }
       guard message.frameInfo.isMainFrame, message.webView?.url == parent.file,
@@ -153,7 +178,13 @@ struct CoursePage: UIViewRepresentable {
           } else {
             replyHandler(true, nil)
           }
-        } catch { replyHandler(nil, error.localizedDescription) }
+        } catch {
+          if active && parent.room.portrait == true {
+            parent.state.notice = error.localizedDescription
+            parent.failed = true
+          }
+          replyHandler(nil, error.localizedDescription)
+        }
       }
     }
   }
@@ -170,8 +201,10 @@ struct CoursePage: UIViewRepresentable {
     }
     do {
       let data = try state.initialGameData(room)
+      let options = try state.initialGameOptions(room)
       let script =
-        "window.swingScopeDemo = \(state.demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
+        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.portrait == true); "
+        + "window.swingScopeDemo = \(state.demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
         + data + ";"
       controller.addUserScript(
         WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -199,7 +232,13 @@ struct CoursePage: UIViewRepresentable {
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "swingScope", contentWorld: .page)
   }
-  func updateUIView(_ view: GolfSurface, context: Context) {}
+  func updateUIView(_ view: GolfSurface, context: Context) {
+    let openMap = mapRequest != context.coordinator.parent.mapRequest
+    context.coordinator.parent = self
+    if openMap && !loading && !failed && !playerFailed && !swingBusy {
+      view.page?.evaluateJavaScript("window.dimpleOpenMap?.()", completionHandler: nil)
+    }
+  }
 }
 
 struct CourseView: View {
@@ -278,7 +317,8 @@ struct CourseView: View {
             }
             pendingWatch = callback
             if !state.demo || !samplePlayed { listen() }
-          }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving
+          }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving,
+          inspecting: .constant(false), swingBusy: state.busy
         ).ignoresSafeArea()
           .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
           .accessibilityHidden(state.showDetection || countdown.remaining > 0)

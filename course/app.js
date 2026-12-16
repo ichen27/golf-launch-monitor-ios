@@ -1,7 +1,9 @@
+import { itinerary, lookTarget, mapTarget } from "./round.js";
+import { mapGestures } from "./mapGestures.js";
 import { player, present, courseProjection } from "./display.js";
 import { legend, plotFlight, plotMarks } from "./shotMap.js";
 import { mountReplay } from "./replay.js";
-import { courseCamera, courseCameraTravel, playback, swingInput } from "./playback.js";
+import { courseCamera, courseCameraTravel, playback, swingInput, gameNotice } from "./playback.js";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { readShots } from "./records.js";
 import {
@@ -24,8 +26,17 @@ const $ = (id) => document.getElementById(id);
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 const archived = window.swingScopeReplay;
 const automatic = bridge.active && window.swingScopeAuto;
+const portrait = automatic && window.swingScopePortrait;
+const options = window.swingScopeOptions;
+const round = itinerary(options);
+const altitude = options?.altitudeMeters ?? 0;
+let complete = false;
+let draft = null;
+let opening = false;
+let justCaptured = false;
+if (portrait) document.body.classList.add("portrait");
 const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
-  () => !playing && !result && !bridge.saving && !$("load") && !$("modal").open && !document.body.inert,
+  () => !complete && !draft && !playing && !result && !bridge.saving && !$("load") && !$("modal").open && !document.body.inert,
   ({id, club, ...data}) => play({...data, wind, bearing}, "capture", id, club),
   error => show("Camera paused", "<p>Return to setup to check the camera.</p>"));
 if (automatic) {
@@ -33,7 +44,7 @@ if (automatic) {
   $("modal").addEventListener("close", () => arm());
 }
 function checkpoint(pending = null) {
-  return {scores, number, pos, strokes, aim, wind, bearing, pending};
+  return {scores, number, pos, strokes, aim, aimDistance: aimDist, wind, bearing, altitude, pending};
 }
 async function send(action, state, shot) {
   document.body.inert = true;
@@ -68,8 +79,8 @@ let c,
   defaultAim,
   number,
   strokes,
-  wind = 0,
-  bearing = 0,
+  wind = options?.windMPH ?? 0,
+  bearing,
   high = false,
   result,
   playing = false,
@@ -99,6 +110,7 @@ function inputs() {
     axis: 0,
     direction: 0,
     wind,
+    altitude,
     bearing,
   };
 }
@@ -106,7 +118,7 @@ function roundScore() {
   return scores.reduce((s, x, i) => s + (x === null ? 0 : x - pars[i]), 0);
 }
 function hole(n) {
-  if (playing) return;
+  if (playing || complete || !round.holes.includes(n)) return;
   number = n;
   path = c.paths[n - 1];
   target = path.at(-1);
@@ -131,7 +143,8 @@ function aimWaypoint() {
 function suggest() {
   const distance = dist(pos, target), waypoint = aimWaypoint();
   aim = defaultAim = angle(pos, waypoint);
-  aimDist = Math.min(dist(pos, waypoint), 225);
+  aimDist = dist(pos, waypoint);
+  bearing ??= aim + (options?.windDegrees ?? 0) * rad;
   let desired = yd(distance) + (c.height(target) - c.height(pos)) * 0.9;
   let max = strokes === 0 ? 0 : 1;
   if (c.surface(pos) === "bunker") max = 9;
@@ -178,13 +191,14 @@ function saveRound() {
 function resume() {
   if (bridge.active) {
     const snapshot = window.swingScopeSession;
-    if (!snapshot) return hole(1);
+    if (!snapshot) return hole(round.holes[0]);
     const state = snapshot.state;
     ({scores, number, pos, strokes, wind, bearing} = state);
     path = c.paths[number - 1];
     target = path.at(-1);
     ready(false);
     aim = state.aim;
+    aimDist = state.aimDistance ?? aimDist;
     if (snapshot.shot) {
       result = snapshot.shot;
       shotData = {...result.launch,wind,bearing};
@@ -279,7 +293,9 @@ function update() {
   $("replay").disabled = !result || playing;
   $("view").disabled = playing || !!result || automatic;
   for (let id of ["holes", "breeze", "help"]) $(id).disabled = playing;
-  $("breeze").disabled = playing || !!result;
+  $("breeze").disabled = portrait || playing || !!result;
+  $("openMap").disabled = complete || playing || !!result || !!draft;
+  $("back").hidden = !round.mulligans;
   if (bridge.active) $("holes").disabled = playing || !!result;
   paintMap();
 }
@@ -357,9 +373,24 @@ function paintMap() {
   line(path, "#ffffff88", 3);
   g.setLineDash([]);
   if (!result) {
-    let aimPoint = move(pos, aim, aimDist);
-    line([pos, aimPoint], "#fcfcfa", 3);
-    dot(aimPoint, "white", 7);
+    const aimPoint = move(pos, aim, aimDist);
+    const marker = draft?.point ?? aimPoint;
+    line([pos, marker], "#0f1b2280", 6);
+    line([pos, marker], "white", 3);
+    if (draft) {
+      g.setLineDash([8, 8]);
+      line([marker, target], "#ffffffed", 3);
+      g.setLineDash([]);
+      dot(aimPoint, "#1b1c1c", 9);
+      dot(aimPoint, "#ff9048", 6);
+      dot(marker, "white", 22);
+      dot(marker, "#142825cc", 19);
+      dot(marker, "white", 5);
+      $("toPoint").textContent = yd(draft.distance) + " yd";
+      $("toPin").textContent = yd(draft.left) + " yd";
+    } else {
+      dot(marker, "white", 7);
+    }
   }
   dot(target, "white", 14);
   dot(target, "#ff512b", 10);
@@ -375,41 +406,102 @@ function paintMap() {
     baseMap.getContext("2d").drawImage(map, 0, 0);
     if (!playing) plotFlight(g, result, playback(result, result.time), point, 11);
   }
-  $("maptext").textContent = result
-    ? "Hole " + number
-    : yd(aimDist) + " yd · tap to aim";
+  $("maptext").textContent = result ? "Hole " + number : "Aim · " + yd(aimDist) + " yd";
 }
+
+const canInspect = () => !playing && !result && !complete && !archived &&
+  !bridge.saving && !$("modal").open && !$("load") && !document.body.inert;
+const fitMap = mapGestures(map, (x, y) => {
+  if (!draft || !canInspect()) return;
+  const p = mapTransform().back(Math.max(0, Math.min(map.width, x)), Math.max(0, Math.min(map.height, y)));
+  if (dist(pos, p) < .25) return;
+  draft = mapTarget(pos, p, target);
+  paintMap();
+});
+
+async function inspect() {
+  if (!canInspect() || opening) return false;
+  if (!draft) {
+    opening = true;
+    const allowed = await gameNotice("inspect");
+    opening = false;
+    if (!allowed) return false;
+    if (!canInspect()) {
+      await gameNotice("return");
+      return false;
+    }
+    draft = lookTarget(pos, aim, aimDist, target);
+  }
+  return true;
+}
+
+async function openMap() {
+  if (!await inspect()) return;
+  $("mapTitle").textContent = "Hole " + number + " · " + yd(dist(pos, target)) + " yd to pin";
+  $("scout").hidden = true;
+  $("plan").hidden = false;
+  document.body.classList.add("mapOpen");
+  $("openMap").setAttribute("aria-expanded", "true");
+  paintMap();
+  $("cancelMap").focus({preventScroll: true});
+}
+
+async function exitInspection(commit) {
+  if (!draft || !canInspect()) return;
+  if (commit) {
+    aim = draft.heading;
+    aimDist = draft.distance;
+  }
+  draft = null;
+  fitMap();
+  $("scout").hidden = true;
+  $("plan").hidden = true;
+  document.body.classList.remove("mapOpen");
+  $("openMap").setAttribute("aria-expanded", "false");
+  update();
+  if (commit && bridge.active && !await send("checkpoint", checkpoint())) return;
+  await gameNotice("return");
+  arm();
+}
+
+window.dimpleOpenMap = $("openMap").onclick = openMap;
+$("fitMap").onclick = fitMap;
+$("pinAim").onclick = () => {
+  if (!draft) return;
+  fitMap();
+  draft = mapTarget(pos, target, target);
+  paintMap();
+};
+$("lookHere").onclick = $("applyAim").onclick = () => exitInspection(true);
+$("recenter").onclick = $("cancelMap").onclick = () => exitInspection(false);
+
+// Scouting never modifies the measured launch or the saved heading.
+let drag;
+$("world").onpointerdown = e => {
+  if (!canInspect() || !e.isPrimary) return;
+  e.target.setPointerCapture(e.pointerId);
+  drag = {x: e.clientX, heading: draft?.heading ?? aim};
+};
+$("world").onpointermove = async e => {
+  if (!drag || !e.isPrimary || Math.abs(e.clientX - drag.x) < 3) return;
+  const start = drag;
+  const delta = (e.clientX - start.x) / innerWidth;
+  if (!await inspect()) return;
+  $("scout").hidden = false;
+  draft = lookTarget(pos, start.heading - delta * Math.PI / 2, aimDist, target);
+  paintMap();
+};
+$("world").onpointerup = $("world").onpointercancel = () => { drag = null; };
 function setAim(h) {
-  if (playing || result) return;
-  aim =
-    defaultAim + Math.atan2(Math.sin(h - defaultAim), Math.cos(h - defaultAim));
+  if (!canInspect() || draft) return;
+  aim = defaultAim + Math.atan2(Math.sin(h - defaultAim), Math.cos(h - defaultAim));
   update();
 }
-map.onclick = (e) => {
-  if (playing || result) return;
-  let r = map.getBoundingClientRect(),
-    p = mapTransform().back(
-      ((e.clientX - r.left) * 408) / r.width,
-      ((e.clientY - r.top) * 700) / r.height,
-    );
-  aimDist = dist(pos, p);
-  setAim(angle(pos, p));
-};
-$("world").onclick = (e) => {
-  if (playing || result) return;
-  let r = $("world").getBoundingClientRect();
-  let fov = player ? (high ? 51 : 39) : innerWidth / innerHeight < 1 ? 66 : 58;
-  setAim(
-    aim +
-      Math.atan(
-        ((e.clientX - r.width / 2) * 2 * Math.tan((fov * rad) / 2)) / r.height,
-      ),
-  );
-};
 async function play(data, source="preset", captureID, capturedClub) {
-  if (playing || bridge.saving || (automatic && data && source !== "capture")) return;
+  if (draft || complete || playing || bridge.saving || (automatic && data && source !== "capture")) return;
+  justCaptured = !!data && source === "capture";
   if (data) {
-    const flight = simulate(c, pos, aim, data);
+    const flight = simulate(c, pos, aim, {...data, altitude});
     const club = source === "preset" ? bag[+$("club").value][0] : capturedClub || "Launch data";
     flight.club = club;
     if (bridge.active) {
@@ -435,6 +527,12 @@ async function play(data, source="preset", captureID, capturedClub) {
   update();
 }
 function score(result) {
+  // Resuming a pending shot must honor its original penalty and auto-putts.
+  if (typeof result.picked === "boolean") {
+    const { remaining, picked, putts = null } = result;
+    const count = result.stroke + Number(result.penalty);
+    return { remaining, putts, count, done: putts !== null || picked, picked };
+  }
   let remaining = dist(result.end, target);
   let putts =
     result.lie === "green" && remaining < 36 ? autoPutts(remaining) : null;
@@ -463,6 +561,7 @@ function finish() {
         " · " +
         (count + putts) +
         " strokes";
+  $("land").hidden = portrait && !done && !result.penalty;
   $("land").textContent = note[0].toUpperCase() + note.slice(1);
   $("metrics").innerHTML = [
     ["Carry", yd(result.carry), "yd"],
@@ -488,23 +587,35 @@ function finish() {
     shotData.axis.toFixed(1) + "° axis",
   ].join("  ·  ");
   $("next").textContent = done
-    ? number === 18
+    ? !round.next(number, scores)
       ? "Scorecard"
       : "Next hole"
     : result.penalty
       ? "Rehit"
       : "Next shot";
   $("result").hidden = false;
+  if (justCaptured) {
+    justCaptured = false;
+    gameNotice("landed");
+  }
 }
-function advance() {
+async function advance() {
+  if (complete || !result || playing || bridge.saving) return;
   marks.push({hole: number, club: result.club, end: result.end});
   const { putts, count, done } = score(result);
   if (done) {
     scores[number - 1] = count + (putts ?? 0);
-    if (number === 18) {
-      hole(1);
-      scorecard();
-    } else hole(number + 1);
+    const next = round.next(number, scores);
+    if (next != null) return hole(next);
+    if (bridge.active) {
+      if (!await send("complete", checkpoint())) return;
+      complete = true;
+      $("result").hidden = true;
+      $("holes").disabled = false;
+      $("replay").disabled = true;
+      $("land").textContent = "Round complete";
+    } else hole(1);
+    scorecard();
   } else {
     if (!result.penalty) pos = result.end;
     strokes = count;
@@ -517,32 +628,37 @@ function show(title, html) {
 }
 function scorecard() {
   show(
-    "Pebble Beach",
-    "<p>Blue tees · Par 72 · 6,802 yd<br>" +
+    complete ? "Round complete" : "Pebble Beach",
+    "<p>Blue tees · Par " + round.par + " · " + round.yards.toLocaleString("en-US") + " yd<br>" +
       scores.filter((x) => x !== null).length +
       " holes played · " +
       signed(roundScore()) +
       ' to par</p><div class="score">' +
-      pars
+      round.holes
         .map(
-          (p, i) =>
+          n =>
             '<button data-hole="' +
-            (i + 1) +
+            n +
             '" class="' +
-            (i + 1 === number ? "active" : "") +
+            (n === number ? "active" : "") +
             '">' +
-            (i + 1) +
+            n +
             "<small>Par " +
-            p +
+            pars[n - 1] +
             "</small><small>" +
-            blue[i] +
+            blue[n - 1] +
             " yd</small><b>" +
-            (scores[i] ?? "–") +
+            (scores[n - 1] ?? "–") +
             "</b></button>",
         )
         .join("") +
-      '</div><p>Choose a hole to restart it. Completed scores are replaced when you finish that hole again.</p><button id="new" class="hot">New round from 1</button>',
+      '</div>' + (portrait || complete ? "" :
+        '<p>Choose a hole to restart it. Completed scores are replaced when you finish that hole again.</p><button id="new" class="hot">New round from 1</button>'),
   );
+  if (portrait || complete) {
+    $("panel").querySelectorAll("[data-hole]").forEach(b => b.disabled = true);
+    return;
+  }
   $("panel")
     .querySelectorAll("[data-hole]")
     .forEach(
@@ -681,14 +797,19 @@ $("help").onclick = () => {
   show(
     "How to play",
     `<p>${instructions}</p>
-    <p>Tap the map or course to aim. The arrows adjust aim by half a degree. Tap the hole number for the scorecard or to switch holes.</p>
-    <p>The tracer follows the simulated ball. The camera turns toward the ball, then follows it through flight and roll. Accept the shot to continue or take a mulligan.</p>
-    <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. Mulligans are free.</p>
+    <p>Drag the course to look around. Open the map and drag a point to preview both distances. Choose Aim here to change your shot direction. Tap the hole number for the scorecard.</p>
+    <p>The tracer follows the simulated ball. The camera turns toward the ball, then follows it through flight and roll. Accept the shot to continue.</p>
+    <p>Fixed putting on the target green awards 1 putt under 10 ft, 2 through 65 ft and 3 beyond. Water and off-map shots cost one extra stroke and a rehit. Pick up after five over par. ${round.mulligans ? "Mulligans are free." : "Mulligans are off."}</p>
     <p>Independent Dimple preview. Terrain and routes are approximate. Tree trunks can stop shots. Foliage and rocks are decorative. Flight and roll are estimates. No affiliation with Pebble Beach or Trackman.</p>
     <p>USGS 3DEP · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a> · Three.js (MIT)</p>`,
   );
 };
-$("holes").onclick = scorecard;
+$("holes").onclick = async () => {
+  if (!portrait || complete || await gameNotice("inspect")) scorecard();
+};
+$("modal").addEventListener("close", () => {
+  if (portrait && !draft) gameNotice("return");
+});
 $("breeze").onclick = () => edit(true);
 $("launch").onclick = () => edit();
 $("left").onclick = () => setAim(aim - 0.5 * rad);
@@ -704,6 +825,7 @@ $("capture").onclick = async () => {
   play({...data, wind, bearing}, "capture", id, club);
 };
 $("back").onclick = async () => {
+  if (!round.mulligans || !result || complete || playing || bridge.saving) return;
   if (bridge.active && !await send("mulligan", checkpoint())) return;
   result = null;
   frame = null;
@@ -735,8 +857,12 @@ $("full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 addEventListener("keydown", (e) => {
+  if (draft) {
+    if (e.code === "Escape") exitInspection(false);
+    return;
+  }
   if (
-    archived || bridge.saving || document.body.inert ||
+    complete || archived || bridge.saving || document.body.inert ||
     (!scene && !player) ||
     $("load") ||
     $("modal").open ||
@@ -792,11 +918,12 @@ function draw(clock, savedTime) {
   }
   if (player) {
     const cameraTravel = sample ? courseCameraTravel(result, frame[0]) : undefined;
-    present({mode: 2, hole: number, east: pos[0], south: pos[1], aim, high, evening, cameraTravel},
+    present({mode: 2, hole: number, east: pos[0], south: pos[1],
+      aim: draft?.heading ?? aim, high, evening, cameraTravel},
       $("world"), map, result, sample);
   } else scene.draw({
     pos,
-    aim,
+    aim: draft?.heading ?? aim,
     target,
     teeLine: strokes === 0 ? defaultAim : null,
     high,
