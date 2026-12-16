@@ -154,14 +154,18 @@ struct FoamAppearance {
       var inside = RGB.zero
       var outside = RGB.zero
       var edges = 0
-      var corners = 0
-      for (index, ray) in Self.rays.enumerated() {
-        let (dx, dy) = ray
+      var innerMisses = 0
+      var outerHits = 0
+      for (dx, dy) in Self.rays {
         func sample(_ scale: Double) -> RGB {
           self[Int((cx + scale * r * dx).rounded()), Int((cy + scale * r * dy).rounded())]
         }
-        // Square checks and printed blocks continue into the corners.
-        if index % 4 == 2, projection(sample(1.23)) >= cutoff { corners += 1 }
+        // An angled mat label can pass the horizontal and vertical chords.
+        // Check the outline in all 16 directions, allowing two noisy samples
+        // on either side of the expected rim.
+        if projection(sample(0.75)) < cutoff { innerMisses += 1 }
+        if projection(sample(1.23)) >= cutoff { outerHits += 1 }
+        guard innerMisses <= 2, outerHits <= 2 else { return nil }
         let a = sample(0.53)
         let b = sample(1.34)
         let c = sample(1.85)
@@ -170,7 +174,7 @@ struct FoamAppearance {
         inside &+= a
         outside &+= b
       }
-      guard corners < 3, edges >= (r < 8 ? 14 : 12) else { return nil }
+      guard edges >= (r < 8 ? 14 : 12) else { return nil }
       let color = inside / edges
       let surround = outside / edges
       let contrast = FoamAppearance.distance(color, surround)

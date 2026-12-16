@@ -93,6 +93,50 @@ final class PortraitBufferTests: XCTestCase {
     }
   }
 
+  func testEarlyStopExportsOffTheSampleQueueAndReportsPreparationErrors() async throws {
+    let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let movie = dir.appendingPathComponent("swing.mov")
+    let rejected = dir.appendingPathComponent("rejected.mov")
+    let sample = try frameMaker()
+    let ring = try PortraitBuffer(fps: format.fps) { XCTFail($0) }
+    let release = DispatchSemaphore(value: 0)
+    let written = expectation(description: "Early stop saves the prepared movie")
+    let failed = expectation(description: "Preparation failure reaches the caller once")
+    failed.assertForOverFulfill = true
+    for i in 0..<24 {
+      ring.append(try sample(i))
+      if i == 12 {
+        ring.save(to: movie, impact: 100.05, prepare: {
+          // A slow directory or sidecar write cannot block save, append or stop.
+          guard release.wait(timeout: .now() + 3) == .success else {
+            throw Issue("Storage blocked the camera queue.")
+          }
+          try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        }) { result in
+          if case .failure(let error) = result { XCTFail(error.localizedDescription) }
+          written.fulfill()
+        }
+        ring.save(to: rejected, impact: 100.05, prepare: {
+          throw Issue("Sidecar unavailable.")
+        }) { result in
+          switch result {
+          case .failure(let error): XCTAssertEqual(error.localizedDescription, "Sidecar unavailable.")
+          case .success: XCTFail("Movie published despite preparation failure.")
+          }
+          failed.fulfill()
+        }
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    ring.stop()
+    release.signal()
+    await fulfillment(of: [written, failed], timeout: 10)
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["swing.mov"])
+    let clock = try await FullSwingClock.read(movie, mount: .portrait, capture: format)
+    XCTAssertGreaterThan(try XCTUnwrap(clock.seconds.last), 0.1)
+  }
+
   func testBadClockDisarmsAndRejectsLateSaves() throws {
     let sample = try frameMaker()
     XCTAssertThrowsError(try PortraitBuffer(fps: 0) { _ in })

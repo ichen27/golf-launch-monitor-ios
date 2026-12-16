@@ -3,6 +3,30 @@ import QuickLook
 import SwiftUI
 import simd
 
+/// Portrait capture has its own ball and club choices. Never infer the
+/// physical ball from its color or replace a saved round's ball profile.
+struct PortraitSetup: Codable {
+  let club: String
+  let useFoam: Bool
+  let profile: PracticeBall
+
+  static let preset = URL.applicationSupportDirectory.appending(path: "PortraitSetup.json")
+  private static let key = "SwingScope.portraitSetup"
+  private var valid: Bool { ClubBag.valid(club) && profile.isValid }
+
+  static func load(defaults: UserDefaults, preset: URL) -> Self? {
+    guard let data = defaults.data(forKey: key) ?? (try? Data(contentsOf: preset)),
+      let saved = try? JSONDecoder().decode(Self.self, from: data), saved.valid
+    else { return nil }
+    return saved
+  }
+
+  func save(to defaults: UserDefaults) {
+    guard valid, let data = try? JSONEncoder().encode(self) else { return }
+    defaults.set(data, forKey: Self.key)
+  }
+}
+
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
@@ -33,9 +57,11 @@ import simd
   @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
   private var teeByClub: [String: Int] = [:]
-  private let remembersSetup: Bool
+  private let resumingPortrait: Bool
+  private let defaults: UserDefaults
   private static let setupKey = "Dimple.portraitEquipment.v1"
   private struct Equipment: Codable {
+    var club: String?
     var lens: Int
     var heights: [String: Int]
     var foam: PracticeBall?
@@ -44,14 +70,15 @@ import simd
 
   // Remember approved equipment only. A previous square or floor line must
   // never be treated as a measured reference after the device has moved.
-  func rememberEquipment() {
-    guard remembersSetup, selection.problem == nil, !useFoam || profile.isValid else { return }
+  func rememberSetup() {
+    guard viewpoint == .trailArm, !resumingPortrait, selection.problem == nil,
+      profile.isValid else { return }
+    PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
     teeByClub[club] = teeMM
     let equipment = Equipment(
-      lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
+      club: club, lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
     if let data = try? JSONEncoder().encode(equipment) {
-      UserDefaults.standard.set(data, forKey: Self.setupKey)
-      UserDefaults.standard.set(club, forKey: ClubBag.key)
+      defaults.set(data, forKey: Self.setupKey)
     }
   }
 
@@ -176,6 +203,8 @@ import simd
       let (image, _) = try await generator.image(at: .zero)
       preview = image
       club = take.club
+      useFoam = take.foam != nil
+      if let foam = take.foam { profile = foam }
       teeMM = take.teeMM ?? 0
       lensCM = take.lensCM ?? 90
       info = take.capture
@@ -189,30 +218,42 @@ import simd
   #endif
 
   init(
-    viewpoint: FullSwingViewpoint, foam: PracticeBall? = nil, rememberSetup: Bool = false,
-    resuming: Bool = false
+    viewpoint: FullSwingViewpoint, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
+    preset: URL = PortraitSetup.preset
   ) {
-    remembersSetup = rememberSetup
     self.viewpoint = viewpoint
+    self.defaults = defaults
+    resumingPortrait = resume?.portrait == true
     lensCM = viewpoint.lensCM
+    let saved = viewpoint == .trailArm ? PortraitSetup.load(defaults: defaults, preset: preset) : nil
+    club = saved?.club ?? ClubBag.current(defaults: defaults)
     if viewpoint == .trailArm {
-      useFoam = foam != nil
-      profile = foam ?? Session.liveProfile() ?? PracticeBall()
+      useFoam = resumingPortrait ? resume?.portraitFoam != nil : saved?.useFoam == true
+      profile = resume?.portraitFoam ?? saved?.profile ?? Session.liveProfile(defaults: defaults)
+        ?? PracticeBall()
     }
-    if rememberSetup, let data = UserDefaults.standard.data(forKey: Self.setupKey),
-      let saved = try? JSONDecoder().decode(Equipment.self, from: data)
+    if viewpoint == .trailArm, let data = defaults.data(forKey: Self.setupKey),
+      let equipment = try? JSONDecoder().decode(Equipment.self, from: data)
     {
-      if (30...160).contains(saved.lens) { lensCM = saved.lens }
-      teeByClub = saved.heights.filter {
+      // Strike builds saved the latest club globally. Prefer the new
+      // portrait-only choice once the equipment sheet has saved it.
+      let name = equipment.club ?? ClubBag.current(defaults: defaults)
+      if ClubBag.valid(name) { club = name }
+      if (30...160).contains(equipment.lens) { lensCM = equipment.lens }
+      teeByClub = equipment.heights.filter {
         ClubBag.valid($0.key) && PortraitGeometry.teeRange.contains($0.value)
       }
-      if !resuming, let ball = saved.foam, ball.isValid {
-        useFoam = true
-        profile = ball
+      if !resumingPortrait {
+        useFoam = equipment.foam?.isValid == true
+        if let ball = equipment.foam, ball.isValid { profile = ball }
       }
-      lowFraming = saved.low
+      lowFraming = equipment.low
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
+  }
+
+  var ballLabel: String {
+    useFoam ? String(format: "Foam %.1f g", profile.grams) : "Regulation"
   }
 
   var mount: FullSwingMount { viewpoint.mount }
@@ -472,7 +513,7 @@ import simd
       try play.start(
         snapshot(info, id: id), recorder: self,
         ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? zone : nil)
-      rememberEquipment()
+      rememberSetup()
       savedPortrait = nil
     } catch { status = error.localizedDescription }
   }
@@ -561,9 +602,7 @@ struct FullSwingView: View {
   ) {
     _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options))
     _recorder = StateObject(
-      wrappedValue: FullSwingRecorder(
-        viewpoint: .trailArm, foam: resume?.portraitFoam,
-        rememberSetup: true, resuming: resume != nil))
+      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, resume: resume))
     _library = State(initialValue: showClips)
     if showClips { _clips = State(initialValue: FullSwingClip.recent()) }
   }
@@ -757,7 +796,7 @@ struct FullSwingView: View {
             VStack(alignment: .leading, spacing: 3) {
               Text(
                 (recorder.club.isEmpty ? "Choose club" : recorder.club)
-                  + (recorder.useFoam ? " · Foam" : " · Regulation")
+                  + " · " + recorder.ballLabel
               )
               .font(.headline)
               Text(equipmentSummary).font(.subheadline).foregroundStyle(quiet)
@@ -895,7 +934,10 @@ struct FullSwingView: View {
         .navigationTitle("Equipment").navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { guide = false }.accessibilityIdentifier("frameFullSwing")
+            Button("Done") {
+              recorder.rememberSetup()
+              guide = false
+            }.accessibilityIdentifier("frameFullSwing")
           }
         }
     }.tint(accent).preferredColorScheme(.dark)

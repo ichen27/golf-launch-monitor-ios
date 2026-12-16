@@ -34,6 +34,8 @@ An automatic clip typically includes two seconds before impact and 1.3 seconds a
 
 ### What can affect a reading
 
+Check the selected ball and club before starting. The equipment sheet saves ball mass, club, tee heights, lens height and framing when you tap **Done**. A resumed round keeps its original ball. Mark a fresh target line when moving the phone.
+
 **Foam at Home** uses the same game modes, hitting zone and two-mark option. With the [club model](FOAM-PHYSICS.md#club-based-scoring) installed, a clear automatic reading plays a simulated regulation shot. Keep the approaching clubhead visible. If the ball or club fit fails, the video stays in Clips and the game waits on the same lie. Open **Data** to compare the fitted foam launch with the simulated result. A color change needs no setup. If you switch to a different weight, diameter or material, check the profile before starting a new round. Real-world coverage by color and scoring accuracy remain unverified.
 
 The square defines where Dimple looks for the resting ball. The app estimates its apparent size from the image and checks the circular outline before locking. It watches the small area around the locked ball at capture speed. In Regulation, a possible departure must expose the surrounding mat again. A blocked view, a strong lighting change or another bright round object can still prevent a reading. The square is in the camera image, so the physical area it covers varies with perspective. **Ready to swing** confirms a stable lock and, in a game, an open turn. Launch and carry estimates still depend on the camera position and visible flight.

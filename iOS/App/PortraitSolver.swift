@@ -129,13 +129,21 @@ enum PortraitSolver {
   // Foam shares the visual tracker only. Its short flight and pre-impact
   // delivery are fitted independently of the regulation regressors.
   static func ballTrack(
-    frames: [[UInt8]], candidates: [[[Double]]], address: [Double], diameter: Double
+    frames: [[UInt8]], candidates: [[[Double]]], address: [Double], diameter: Double,
+    times: ArraySlice<Double>? = nil
   ) -> [[Double]]? {
-    trackedBall(frames, candidates, address: address, size: diameter)?.map(\.row)
+    // Use the validated camera cadence for linking. Saved track rows must still
+    // index actual movie samples for foamDetections and the replay overlay.
+    let ticks = times.map { samples in
+      let start = samples.first ?? 0
+      return samples.map { (($0 - start) * 240).rounded() }
+    }
+    return trackedBall(frames, candidates, address: address, size: diameter, ticks: ticks)?.map(\.row)
   }
 
   private static func trackedBall(
-    _ frames: [[UInt8]], _ candidates: [[[Double]]], address: [Double], size: Double
+    _ frames: [[UInt8]], _ candidates: [[[Double]]], address: [Double], size: Double,
+    ticks: [Double]? = nil
   ) -> [Dot]? {
     guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
       candidates.count == 16,
@@ -146,12 +154,18 @@ enum PortraitSolver {
       (0..<Double(height)).contains(address[1]),
       (2...60).contains(size)
     else { return nil }
-    return candidatePath(candidates, frames: frames, address: XY(address), size: size)
+    if let ticks {
+      guard ticks.count == frames.count,
+        zip(ticks, ticks.dropFirst()).allSatisfy({ (1...4).contains($1 - $0) })
+      else { return nil }
+    }
+    return candidatePath(candidates, frames: frames, address: XY(address), size: size, ticks: ticks)
   }
 
   private struct Dot {
     var row: [Double] { [frame, xy.x, xy.y, diameter, confidence] }
     let frame: Double
+    let tick: Double
     let xy: XY
     let diameter: Double
     let confidence: Double
@@ -194,24 +208,36 @@ enum PortraitSolver {
     return (mean, contrast * uniformity * brightness)
   }
 
-  private static func candidatePath(
-    _ rows: [[[Double]]], frames: [[UInt8]], address: XY, size: Double
-  ) -> [Dot]? {
-    func point(_ p: [Double]) -> XY { XY(p[0], p[1]) }
+  // The trigger can lock onto the edge of the ball. Require agreement from
+  // four pre-impact frames before moving a zone's physical launch origin.
+  static func restingBall(_ rows: [[[Double]]], near address: SIMD2<Double>) -> (
+    center: SIMD2<Double>, stable: Bool
+  ) {
     let rest = rows.prefix(5).compactMap { frame in
-      frame.first { $0[3] > 0.18 && distance(address, point($0)) < 5 }
+      frame.first { $0.count >= 4 && $0[3] > 0.18 && distance(address, XY($0[0], $0[1])) < 5 }
     }
     func median(_ i: Int) -> Double {
       let sorted = rest.map { $0[i] }.sorted()
       return (sorted[sorted.count / 2] + sorted[(sorted.count - 1) / 2]) / 2
     }
     let center = rest.isEmpty ? address : XY(median(0), median(1))
+    let consistent = rest.filter {
+      $0[3] >= 0.5 && distance(center, XY($0[0], $0[1])) <= 1
+    }
+    return (center, consistent.count >= 4)
+  }
+
+  private static func candidatePath(
+    _ rows: [[[Double]]], frames: [[UInt8]], address: XY, size: Double, ticks: [Double]?
+  ) -> [Dot]? {
+    func point(_ p: [Double]) -> XY { XY(p[0], p[1]) }
+    let center = restingBall(rows, near: address).center
     let reference = appearance(frames[0], at: center, diameter: size, reference: 0).brightness
     var paths: [([Dot], Double)] = []
     var still = 0
     for i in 5..<rows.count {
       let frame = rows[i]
-      let tick = Double(i)
+      let tick = ticks?[i] ?? Double(i)
       if i >= rows.count - 4,
         frame.contains(where: {
           $0[3] > 0.32 && distance(center, point($0)) < 2.5
@@ -233,27 +259,28 @@ enum PortraitSolver {
         for (chain, score) in paths.prefix(count) where score > weight {
           let last = chain[chain.count - 1]
           let previous = last.xy - center
-          let gap = tick - last.frame
+          let gap = tick - last.tick
           let leg = length(previous)
-          guard gap <= 3, leg < r - 0.4, r - leg <= 130 * gap,
+          guard gap <= 3 || (gap == 4 && last.frame == Double(i - 1)),
+            leg < r - 0.4, r - leg <= 130 * gap,
             dot(delta, previous) >= 0,
             abs(previous.x * delta.y - previous.y * delta.x) <= 4.25 * r
           else { continue }
           if chain.count > 1 {
             let before = chain[chain.count - 2]
-            let change = (xy - last.xy) / gap - (last.xy - before.xy) / (last.frame - before.frame)
+            let change = (xy - last.xy) / gap - (last.xy - before.xy) / (last.tick - before.tick)
             if length(change) > max(6, (r - leg) * 0.38) { continue }
           }
           history = chain
           weight = score
         }
-        history.append(Dot(frame: tick, xy: xy, diameter: p[2], confidence: p[3]))
+        history.append(Dot(frame: Double(i), tick: tick, xy: xy, diameter: p[2], confidence: p[3]))
         let quality = appearance(frames[i], at: xy, diameter: p[2], reference: reference).quality
         paths.append((history, weight + (p[3] + 0.25) * (0.15 + 0.85 * quality)))
       }
     }
     guard still < 3, let best = paths.max(by: { $0.1 < $1.1 })?.0,
-      best.count >= 3, best[0].frame <= 9,
+      best.count >= 3, best[0].tick <= 9,
       distance(best[0].xy, best[best.count - 1].xy) >= size
     else { return nil }
     return best

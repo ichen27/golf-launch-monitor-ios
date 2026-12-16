@@ -386,7 +386,7 @@ struct PortraitPlayView: View {
         if !finished { clubMenu }
       }.frame(minHeight: 44)
       if recorder.useFoam {
-        Text("Foam · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
+        Text(recorder.ballLabel + " · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       if !practice && !finished {

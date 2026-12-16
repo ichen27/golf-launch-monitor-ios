@@ -16,6 +16,7 @@ struct PortraitAnalysis: Codable {
   // Foam values contain just the three fitted ball quantities. Club and
   // simulated regulation outputs stay separate from the recorded launch.
   var foam: Analysis?
+  var refinedFoamBall: Pixel?
   var projection: RegulationProjection? {
     if let foam { return foam.regulationProjection }
     return flight
@@ -117,7 +118,8 @@ struct PortraitAnalysis: Codable {
     }
     var gap = false
     for center in centers {
-      guard let range = try? PortraitMovie.window(at: center, times: times) else {
+      guard let range = try? PortraitMovie.window(at: center, times: times, foam: clip.foam != nil)
+      else {
         gap = true
         continue
       }
@@ -137,20 +139,40 @@ struct PortraitAnalysis: Codable {
           let rows = try detector.candidates(frames)
           guard
             let track = PortraitSolver.ballTrack(
-              frames: frames, candidates: rows, address: address, diameter: diameter)
+              frames: frames, candidates: rows, address: address, diameter: diameter,
+              times: times[range])
           else { continue }
           let detections = try geometry.foamDetections(track, times: times[range])
-          guard let launch = Estimator.stableFoamFit(detections, setup),
+          guard var launch = Estimator.stableFoamFit(detections, setup),
             abs(launch.impactSeconds - times[center]) <= 2.0 / 240
           else { continue }
+          // Match the club and launch origins to the resting ball used by
+          // the tracker. Keep the trigger calibration for subpixel jitter.
+          var calibration = setup
+          let rest = PortraitSolver.restingBall(rows, near: SIMD2<Double>(address))
+          let ball = Pixel(
+            Double(geometry.offset[1]) + rest.center.y,
+            539 - Double(geometry.offset[0]) - rest.center.x)
+          let shift = ball.distance(setup.ball)
+          if rest.stable, shift > 2, shift <= diameter / 2,
+            let corrected = try? geometry.foamSetup(clip, refinedBall: ball),
+            let fit = Estimator.stableFoamFit(detections, corrected),
+            abs(fit.impactSeconds - times[center]) <= 2.0 / 240,
+            fit.medianPixelError < launch.medianPixelError
+          {
+            calibration = corrected
+            launch = fit
+          }
           let analysis = Analysis(
             times: Array(times[range]), track: detections, launch: launch, status: "Foam launch")
           let foam = await ClubLab.projectFoam(
-            analysis, url: clip.movie, setup: setup, club: clip.club, fps: clip.capture.fps)
+            analysis, url: clip.movie, setup: calibration, club: clip.club, fps: clip.capture.fps)
           return Self(
             clipID: clip.id, model: foamVersion, frame: center, manual: manual != nil,
-            addressRefined: mark != nil, values: [launch.mph, launch.elevation, launch.direction],
-            track: track, optical: nil, flight: nil, foam: foam)
+            addressRefined: calibration.ball != setup.ball,
+            values: [launch.mph, launch.elevation, launch.direction],
+            track: track, optical: nil, flight: nil, foam: foam,
+            refinedFoamBall: calibration.ball == setup.ball ? nil : calibration.ball)
         }
         continue
       }
@@ -186,7 +208,7 @@ struct PortraitAnalysis: Codable {
     if clip.foam != nil {
       throw Issue("No stable foam flight. Check the profile, lighting and visible ball travel.")
     }
-    throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
+    throw Issue("No clear flight in Regulation. For a foam ball, start a new session in Foam.")
   }
 }
 

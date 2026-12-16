@@ -144,6 +144,9 @@ final class PortraitMonitor {
     if firstTime == nil { firstTime = time }
     if let lastFrame, time - lastFrame > 0.10 { flushPending() }
     lastFrame = time
+    // Keep encoding every frame, but defer the next full-zone search until
+    // the launch burst (nine post-impact frames at 240 fps) has cleared.
+    guard time - lastImpact >= 0.060 else { return }
     let state = observeBall(pixel, at: time)
     if state == .checking, pending == nil, let ball = trigger.center, let now = info() {
       pending = Pending(time: time, ball: ball, up: up, info: now, date: Date())
@@ -180,14 +183,10 @@ final class PortraitMonitor {
     let clip = take
     let id = clip.id
     emit(reviewOnly ? .review(id) : .departure(id))
-    do {
+    buffer.save(to: clip.movie, impact: impact, prepare: {
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
       try clip.write()
-    } catch {
-      emit(.failed(id, error.localizedDescription))
-      return
-    }
-    buffer.save(to: clip.movie, impact: impact) { [emit] result in
+    }) { [emit] result in
       Task.detached(priority: .userInitiated) {
         var saved = clip
         do {
@@ -201,6 +200,8 @@ final class PortraitMonitor {
         } catch {
           saved.interrupted = true
           saved.automatic?.failure = error.localizedDescription
+          // A rejected request or a failed encoder drain can bypass prepare.
+          try? FileManager.default.createDirectory(at: saved.folder, withIntermediateDirectories: true)
           try? saved.write()
           emit(.failed(id, error.localizedDescription))
         }

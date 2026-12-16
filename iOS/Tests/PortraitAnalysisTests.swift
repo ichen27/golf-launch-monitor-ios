@@ -104,6 +104,24 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(replay([[7, 464, 114]]))
   }
 
+  func testFoamReplayStartsAtRefinedCenterAndKeepsTheGap() throws {
+    let take = try clip()
+    let setup = try PortraitGeometry(take)
+    var times = (0..<30).map { Double($0) / 240 }
+    times.removeSubrange(13...15)
+    let origin = setup.alignment.ballRaw
+    let ball = Pixel(origin.x + 3, origin.y - 2)
+    let result = PortraitAnalysis(
+      clipID: take.id, model: PortraitAnalysis.foamVersion, frame: 9, manual: false,
+      addressRefined: true, values: [34, 25, 0], track: [[9, 240, 110], [10, 236, 65]],
+      optical: nil, flight: nil,
+      foam: Analysis(times: times, track: [], launch: nil, status: "Unscored"),
+      refinedFoamBall: ball)
+    let trace = try XCTUnwrap(CameraTrace(portrait: result, setup: setup, times: times))
+    XCTAssertEqual(trace.samples.first?.point, Pixel(539 - ball.y, ball.x))
+    XCTAssertEqual(try XCTUnwrap(trace.samples.last).time, 16.0 / 240, accuracy: 1e-9)
+  }
+
   func testPortraitClubFollowsMovingHeadAndRejectsBallAlone() throws {
     let address = Pixel(218, 120)
     var frames = Array(repeating: [UInt8](repeating: 120, count: 464 * 192), count: 28)
@@ -373,6 +391,71 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertThrowsError(try PortraitMovie.window(at: 50, times: times))
     XCTAssertThrowsError(try PortraitMovie.window(at: 3, times: times))
     XCTAssertThrowsError(try PortraitMovie.window(at: 98, times: times))
+  }
+
+  func testFoamWindowAllowsOneShortGapOnlyAfterDeparture() throws {
+    let original = (0..<50).map { Double($0) * 0.004175 }
+    for lost in 1...3 {
+      var times = original
+      times.removeSubrange(24..<(24 + lost))
+      XCTAssertThrowsError(try PortraitMovie.window(at: 20, times: times))
+      XCTAssertEqual(try PortraitMovie.window(at: 20, times: times, foam: true), 14..<30)
+    }
+    for missing in [[17], [20], [22], [24, 25, 26, 27], [23, 26]] {
+      var times = original
+      for i in missing.reversed() { times.remove(at: i) }
+      XCTAssertThrowsError(try PortraitMovie.window(at: 20, times: times, foam: true))
+    }
+    for shift in [-1.0, -0.3, 0.25, 1.4, Double.nan] {
+      var times = original
+      for i in 24..<times.count { times[i] += shift / 240 }
+      XCTAssertThrowsError(try PortraitMovie.window(at: 20, times: times, foam: true))
+    }
+  }
+
+  func testFoamPathUsesElapsedTicksButSavesMovieIndices() throws {
+    let pixels = [UInt8](repeating: 70, count: 464 * 192)
+    let frames = Array(repeating: pixels, count: 16)
+    var candidates = Array(repeating: [[Double]](), count: 16)
+    var times = (0..<50).map { Double($0) / 240 }
+    times.removeSubrange(24...26)
+    let range = try PortraitMovie.window(at: 20, times: times, foam: true)
+    // Four ticks elapsed between neighboring movie samples 9 and 10.
+    for i in 6...12 {
+      let elapsed = Double(i - 5 + (i >= 10 ? 3 : 0))
+      candidates[i] = [[210, 151 - 14 * elapsed, 10, 0.95]]
+    }
+    let path = try XCTUnwrap(PortraitSolver.ballTrack(
+      frames: frames, candidates: candidates, address: [210, 151], diameter: 10, times: times[range]))
+    XCTAssertEqual(path.map { Int($0[0]) }, Array(6...12))
+    guard path.count == 7 else { return }
+    XCTAssertEqual(path[4][2], 39)
+    XCTAssertEqual(times[range.lowerBound + Int(path[4][0])], 27.0 / 240, accuracy: 1e-8)
+  }
+
+  func testGapDoesNotExtendTheTimeToAcquireTheBall() throws {
+    let frames = Array(repeating: [UInt8](repeating: 70, count: 464 * 192), count: 16)
+    var rows = Array(repeating: [[Double]](), count: 16)
+    for i in 9...15 { rows[i] = [[210, 120 - 10 * Double(i - 9), 10, 0.95]] }
+    var times = (0..<50).map { Double($0) / 240 }
+    times.removeSubrange(23...25)
+    let range = try PortraitMovie.window(at: 20, times: times, foam: true)
+    XCTAssertNotNil(PortraitSolver.ballTrack(
+      frames: frames, candidates: rows, address: [210, 151], diameter: 10))
+    XCTAssertNil(PortraitSolver.ballTrack(
+      frames: frames, candidates: rows, address: [210, 151], diameter: 10, times: times[range]))
+  }
+
+  func testRestingBallRequiresConsistentPreImpactDetections() {
+    let near = SIMD2<Double>(200, 120)
+    var rows = Array(repeating: [[204.0, 118.0, 11.0, 0.9, 0.1, 0.2, 0.3]], count: 16)
+    rows[0] = [[199, 120, 11, 0.9]]
+    let rest = PortraitSolver.restingBall(rows, near: near)
+    XCTAssertTrue(rest.stable)
+    XCTAssertEqual(rest.center, SIMD2<Double>(204, 118))
+    rows[1][0][3] = 0.2
+    XCTAssertFalse(PortraitSolver.restingBall(rows, near: near).stable)
+    XCTAssertFalse(PortraitSolver.restingBall(rows, near: .zero).stable)
   }
 
   func testFoamDepartureAtEqualBrightnessRejectsAQuickReturn() throws {
@@ -840,10 +923,22 @@ extension PortraitAnalysisTests {
         frame: 29, manual: manual, addressRefined: false, values: [74, 22.654, 0.410],
         track: [[7, 220, 120, 10, 1]], optical: nil, flight: nil, foam: foam)
     }
+    let play = PortraitPlay()
+    play.receive(.departure(take.id))
+    play.receive(.saved(take))
+    play.analyzed(take, .success(estimate(9)))
+    XCTAssertTrue(play.feedback.contains("Foam tracked"))
+    XCTAssertTrue(play.feedback.contains("Unscored"))
+    XCTAssertNil(play.reading)
+    XCTAssertEqual(play.reads, 0)
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, estimate(9), in: session))
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, estimate(4, manual: true), in: session))
     XCTAssertTrue(session.currentShots.isEmpty)
-    let result = estimate(4)
+    var result = estimate(4)
+    let locked = try XCTUnwrap(take.alignment).ballRaw
+    result.refinedFoamBall = Pixel(locked.x + 2, locked.y + 3)
+    XCTAssertThrowsError(
+      try PortraitGeometry(take).foamSetup(take, refinedBall: Pixel(locked.x + 12, locked.y)))
     var review = take
     review.automatic?.reviewOnly = true
     XCTAssertThrowsError(try PortraitPlay.saveShot(review, result, in: session))
@@ -862,6 +957,8 @@ extension PortraitAnalysisTests {
     XCTAssertNil(reviewed.projection)
     let original = try XCTUnwrap(Store.list().first { $0.id == take.id })
     XCTAssertEqual(original.calibration.foam, setup.foam)
+    XCTAssertEqual(original.calibration.ball, result.refinedFoamBall)
+    XCTAssertEqual(original.loadPortraitClip()?.alignment?.ballRaw, locked)
     XCTAssertEqual(original.analysis?.launch?.mph, 74)
     XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 109.652, accuracy: 0.001)
     XCTAssertNil(original.rangeFlight)
