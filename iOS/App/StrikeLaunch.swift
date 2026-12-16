@@ -1,8 +1,8 @@
 import Foundation
 
 /// First-flight estimate for a level, high-angle camera across from the golfer.
-/// The long image axis must be parallel to the target line. Positive azimuth
-/// is golfer's right, which is down the image for a left-to-right shot.
+/// Yaw is the known heading of the long image axis relative to the target
+/// (zero for the square setup). Positive azimuth is the golfer's right.
 struct StrikeLaunch {
   let speedMPS, elevationDeg, azimuthDeg: Double
   let impactSeconds, medianPixelError: Double
@@ -21,9 +21,9 @@ struct StrikeLaunch {
   /// sensor pixels and seconds. An unresolved or inconsistent track is a miss.
   static func solve(
     samples: [StrikeSample], width: Int, height: Int, horizontalFOVDegrees: Double,
-    downTiltDegrees: Double, direction: Double
+    downTiltDegrees: Double, direction: Double, yaw: Double = 0
   ) -> StrikeLaunch? {
-    guard width > height, height > 0, abs(direction) == 1,
+    guard width > height, height > 0, abs(direction) == 1, yaw.isFinite,
       (30...110).contains(horizontalFOVDegrees), (35...90).contains(downTiltDegrees),
       samples.count >= 5, let rest = samples.first, let last = samples.last,
       (10...90).contains(rest.diameter), last.time - rest.time <= 0.085,
@@ -113,7 +113,7 @@ struct StrikeLaunch {
       let launch = StrikeLaunch(
         speedMPS: hypot(horizontal, up),
         elevationDeg: atan2(up, horizontal) * 180 / .pi,
-        azimuthDeg: atan2(right, vx) * 180 / .pi,
+        azimuthDeg: atan2(right, vx) * 180 / .pi + yaw,
         impactSeconds: rest.time + impact, medianPixelError: median)
       // A one-pixel observation error projected onto the fitted depth velocity.
       return Fit(

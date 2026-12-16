@@ -22,8 +22,16 @@ struct StrikeAttempt {
     values["impactSeconds"] = launch?.impactSeconds
     values["clubSpeedMPS"] = club?.speedMPS
     values["pathDegrees"] = club?.pathDeg
-    values["edgeDegrees"] = club?.faceDeg
-    values["edgeOffsetMM"] = club?.lateralMM
+    if burst.close {
+      values["estimatedFaceDegrees"] = club?.faceDeg
+      values["estimatedLateralMM"] = club?.lateralMM
+      values["estimatedHeightMM"] = club?.heightMM
+      values["estimatedLoftDegrees"] = club?.loftDeg
+      values["trailFitVersion"] = TrailFit.current?.version
+    } else {
+      values["edgeDegrees"] = club?.faceDeg
+      values["edgeOffsetMM"] = club?.lateralMM
+    }
     values["clubPoints"] = club?.points.map {
       ["x": $0.x, "y": $0.y, "time": $0.time, "width": $0.diameter]
     }
@@ -68,6 +76,38 @@ struct StrikeAttempt {
 
   init(_ burst: StrikeCapture, opticalEnabled: Bool = false) {
     self.burst = burst  // Persist original positions and sensor times for independent replay.
+    if burst.close {
+      // Close uses different optics, club projections and a plain ball.
+      // Never run a front-trained CNN or the optical marker fallback here.
+      optical = nil
+      ballRefinements = 0
+      let raw = burst.launch
+      let model = TrailFit.current.map { burst.closeDriver ? $0.driver : $0.iron }
+      launch = raw.map {
+        Launch(
+          mph: $0.speedMPS * (model?.speedScale ?? 1) / 0.44704,
+          elevation: $0.elevationDeg, direction: $0.azimuthDeg,
+          impactSeconds: $0.impactSeconds, medianPixelError: $0.medianPixelError)
+      }
+      let pair = raw.flatMap { estimate in
+        model?.resolve(burst, launch: estimate, track: TrailImpact.measure(burst, launch: estimate))
+      }
+      club = pair?.0
+      calculated =
+        pair?.1
+        ?? .none(model == nil ? "Close calibration unavailable." : "Insufficient club evidence.")
+      spin = calculated
+      if let launch, let rpm = spin.rpm, let axis = spin.axisDegrees {
+        flight = RegulationFlight.flight(
+          .init(
+            mph: launch.mph, elevation: launch.elevation, direction: launch.direction, rpm: rpm,
+            axis: axis),
+          optical: false)
+      } else {
+        flight = nil
+      }
+      return
+    }
     let refined = StrikeBallML.refine(burst)
     let changed = zip(burst.samples, refined.samples).filter {
       $0.x != $1.x || $0.y != $1.y || $0.diameter != $1.diameter

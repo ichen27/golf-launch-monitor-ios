@@ -101,26 +101,43 @@ extension GameOptions {
 
 struct GameSetup: View {
   let map: GameMap
-  let openStrike: (() -> Void)?
+  let openPilot: ((ImpactPilot) -> Void)?
   @State private var position: PhonePosition
   let proceed: (GameOptions, GameCamera) -> Void
   @State private var options: GameOptions
   @State private var conditions = false
   @State private var preview = false
   @State private var placement = false
+  @State private var closeSetup = false
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.dismiss) private var dismiss
 
-  init(map: GameMap, initialCamera: GameCamera = .preferred(), openStrike: (() -> Void)? = nil,
+  init(map: GameMap, initialCamera: GameCamera = .preferred(), openPilot: ((ImpactPilot) -> Void)? = nil,
        proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
     _position = State(initialValue: PhonePosition(initialCamera))
-    self.openStrike = openStrike
+    self.openPilot = openPilot
     self.proceed = proceed
     _options = State(initialValue: .saved(for: map))
   }
 
   var body: some View {
+    Group {
+      if closeSetup, let openPilot {
+        HorizontalCloseSetup(back: { closeSetup = false }, open: openPilot)
+      } else {
+        gameSettings
+      }
+    }
+    .presentationDetents(closeSetup || map.mode == .course || typeSize > .large
+      ? [.large] : [.height(map.mode == .closest ? 688 : (map.mode == .range && position == .trail ? 704 : 630)), .large])
+    .sheet(isPresented: $placement) { HorizontalGuide() }
+    .sheet(isPresented: $preview) {
+      HolePreview(numbers: options.holes.numbers, strokes: [])
+    }
+  }
+
+  private var gameSettings: some View {
     VStack(spacing: 0) {
       if map.mode == .course {
         Text("Set up round").font(.headline).frame(maxWidth: .infinity, minHeight: 56)
@@ -139,9 +156,21 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            PositionPicker(selection: $position, allowsLead: map.mode == .range && openStrike != nil) {
+            PositionPicker(selection: $position, allowsLead: map.mode == .range && openPilot != nil) {
               placement = true
             }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
+            if map.mode == .range && position == .trail && openPilot != nil {
+              Button { closeSetup = true } label: {
+                HStack {
+                  VStack(alignment: .leading, spacing: 3) {
+                    Text("Impact review").font(.subheadline.bold()).foregroundStyle(linen)
+                    Text("Closer mount · Experimental · Unscored").font(.caption)
+                  }
+                  Spacer()
+                  Image(systemName: "chevron.right").foregroundStyle(accent)
+                }.padding(12).surface(radius: 12, fill: raised)
+              }.buttonStyle(.plain).accessibilityIdentifier("horizontalClose").padding(.bottom, 8)
+            }
             if map.mode == .course {
               courseSettings
             } else if map.mode == .closest {
@@ -168,18 +197,12 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Button("Set up camera") {
-        guard let camera = position.camera else { openStrike?(); return }
+        guard let camera = position.camera else { openPilot?(.strike); return }
         options.remember(for: map)
         camera.remember()
         proceed(options, camera)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
-    }
-    .presentationDetents(map.mode == .course || typeSize > .large
-      ? [.large] : [.height(map.mode == .closest ? 688 : 630), .large])
-    .sheet(isPresented: $placement) { HorizontalGuide() }
-    .sheet(isPresented: $preview) {
-      HolePreview(numbers: options.holes.numbers, strokes: [])
     }
   }
 
@@ -237,6 +260,68 @@ struct GameSetup: View {
       Text("Blue tees · Automatic putting").font(.footnote).foregroundStyle(quiet)
         .padding(.top, 12)
     }
+  }
+}
+
+/// Pick a club before opening the camera. Trial captures never start a game
+/// or replace the club and camera stored for scored play.
+private struct HorizontalCloseSetup: View {
+  let back: () -> Void
+  let open: (ImpactPilot) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Button(action: back) {
+        Label("Range", systemImage: "chevron.left").frame(minHeight: 44)
+      }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("closeBackToRange")
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          Text("Trail-side impact").font(.title.bold()).accessibilityAddTraits(.isHeader)
+          Text("Experimental · Unscored").font(.subheadline.bold()).foregroundStyle(accent)
+          Text("Use a plain white regulation ball and a right-handed swing. Spin and contact are estimates.")
+          placement
+          Text("Place the rear lens").font(.headline)
+          Text("Looking downrange, measure 10 cm behind the ball and 75 cm right. Set the lens 1.20 m above the mat. Keep the stand in your bay, clear of your swing and the ball path.")
+          Text("Aim past the ball").font(.headline)
+          Text("Center the view 16 cm past the ball, 17 cm above the mat. Aim 19.12° forward from square and 52.38° down. The phone checks tilt and roll. Set the forward angle by hand.")
+          Text("Turn the top edge left. The ball should fly right on screen.")
+            .fontWeight(.semibold).foregroundStyle(linen)
+        }.font(.subheadline).foregroundStyle(quiet).padding(.bottom, 12)
+      }.scrollBounceBehavior(.basedOnSize)
+      Text("Choose your club to open the camera").font(.footnote.weight(.medium))
+      HStack {
+        Button("Driver") { open(.closeDriver) }.accessibilityIdentifier("closeDriver")
+        Button("7 iron") { open(.closeIron) }.accessibilityIdentifier("closeIron")
+      }.buttonStyle(GoButton())
+    }.padding(.horizontal, 22).padding(.vertical, 16)
+  }
+
+  private var placement: some View {
+    GeometryReader { geo in
+      let span = min(190, geo.size.width * 0.49)
+      let ball = CGPoint(x: geo.size.width * 0.30, y: 109)
+      let aim = CGPoint(x: ball.x, y: ball.y - span * 16 / 75)
+      let lens = CGPoint(x: ball.x + span, y: ball.y + span * 10 / 75)
+      Path { path in
+        path.move(to: CGPoint(x: ball.x, y: 26))
+        path.addLine(to: CGPoint(x: ball.x, y: lens.y))
+        path.addLine(to: lens)
+      }.stroke(quiet, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+      Path { path in
+        path.move(to: lens)
+        path.addLine(to: aim)
+      }.stroke(accent, lineWidth: 1.5)
+      Image(systemName: "arrow.up").position(x: ball.x, y: 24)
+      Text("Target").position(x: ball.x + 38, y: 24)
+      Circle().fill(linen).frame(width: 12, height: 12).position(ball)
+      Text("Ball").position(x: ball.x - 28, y: ball.y)
+      Circle().fill(accent).frame(width: 8, height: 8).position(aim)
+      Text("Aim").foregroundStyle(accent).position(x: aim.x - 28, y: aim.y)
+      Image(systemName: "iphone.landscape").font(.title2).foregroundStyle(accent)
+        .rotationEffect(.radians(-atan2(75.0, 26.0))).position(lens)
+      Text("75 cm right").position(x: ball.x + span / 2, y: lens.y + 22)
+    }.frame(height: 180).font(.system(size: 13, weight: .medium)).foregroundStyle(linen)
+      .background(ink, in: RoundedRectangle(cornerRadius: 16)).accessibilityHidden(true)
   }
 }
 

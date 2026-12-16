@@ -96,6 +96,7 @@
 		B45FE34A6B948F6DC4A75545 /* FullSwingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D61953DF2D8203FF8B68DDEA /* FullSwingView.swift */; };
 		B55A857C365B81CD9985108A /* ContrastTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA192169999C89DD6CCD3C2A /* ContrastTrack.swift */; };
 		B9416277FEA7F89BE32846A0 /* FullSwingClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256359FF38C385A9D8B92949 /* FullSwingClip.swift */; };
+		BAAB18F1A71858E8CD1FCF27 /* TrailImpact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8795E33CC0C225FF2AABB41B /* TrailImpact.swift */; };
 		BDF8AFCF4816E512C78D99BC /* PortraitAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7449F49E45CFA6383F936D /* PortraitAnalysisTests.swift */; };
 		371E01957394F4343F036D6A /* SwingImpactTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20FBB9248DCA6F33FB609723 /* SwingImpactTests.swift */; };
 		6F50E24DC34AD36A3C83EB27 /* SwingDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D744EE04821ADE7DA93DD3AF /* SwingDeliveryTests.swift */; };
@@ -243,6 +244,7 @@
 		7F83F1626EC05C9CD79CDAD5 /* GameSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSetup.swift; sourceTree = "<group>"; };
 		85606A5A8C02F13F343D43C7 /* StudyReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyReview.swift; sourceTree = "<group>"; };
 		86FE22658B9B926002FC98D4 /* StudySpin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySpin.swift; sourceTree = "<group>"; };
+		8795E33CC0C225FF2AABB41B /* TrailImpact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailImpact.swift; sourceTree = "<group>"; };
 		8B4F47904179627107001720 /* GolfRuntime.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GolfRuntime.h; sourceTree = "<group>"; };
 		8CD203C5D51FCD29A6AD41B2 /* ClubTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubTrack.swift; sourceTree = "<group>"; };
 		8FA7690E99A2A89975AE8E4B /* ScreenHem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHem.swift; sourceTree = "<group>"; };
@@ -422,6 +424,7 @@
 				9BF71A5025A752FB660AB5EC /* SurfaceMap.swift */,
 				C36612B483C0DE512AB81F76 /* SwingScope.swift */,
 				1B223EE45DFD85832A9434B6 /* Theme.swift */,
+				8795E33CC0C225FF2AABB41B /* TrailImpact.swift */,
 				1FDA964AD2155DDE50AABFBF /* TrajectoryDetector.swift */,
 				A89C08E5ECEE347E9FFE9148 /* Experimental */,
 				EDF9837583F85EDAB0B5A30C /* Fonts */,
@@ -812,6 +815,7 @@
 				FBFB2305C27F540532BBBD42 /* SurfaceMap.swift in Sources */,
 				94CB611E5B372B64B412996C /* SwingScope.swift in Sources */,
 				B09283D25C9DEA944A4F3CAA /* Theme.swift in Sources */,
+				BAAB18F1A71858E8CD1FCF27 /* TrailImpact.swift in Sources */,
 				DB3C5A0F0356066BDDC30112 /* TrajectoryDetector.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

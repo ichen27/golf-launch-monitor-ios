@@ -1,0 +1,221 @@
+{
+  "all": {
+    "attempts": 288,
+    "whiffs": 24,
+    "false_launches": 0,
+    "launch_pass": 203,
+    "paired_contact": 255,
+    "contact_pass": 242,
+    "launch_only_contact_pass": 36,
+    "center_matched": 32,
+    "center_all": 35,
+    "paired_spin": 255,
+    "spin_pass": 164,
+    "launch_only_spin_pass": 48,
+    "error": {
+      "club_mph": {
+        "reads": 255,
+        "mae": 0.586,
+        "control_mae": 2.117
+      },
+      "path_deg": {
+        "reads": 255,
+        "mae": 0.912,
+        "control_mae": 1.869
+      },
+      "face_deg": {
+        "reads": 255,
+        "mae": 0.728,
+        "control_mae": 1.047
+      },
+      "lateral_mm": {
+        "reads": 255,
+        "mae": 1.784,
+        "control_mae": 10.144,
+        "launch_only_mae": 9.949
+      },
+      "height_mm": {
+        "reads": 255,
+        "mae": 1.631,
+        "control_mae": 3.569,
+        "launch_only_mae": 3.44
+      },
+      "loft_deg": {
+        "reads": 255,
+        "mae": 0.309,
+        "control_mae": 0.595
+      },
+      "spin_rpm": {
+        "reads": 255,
+        "mae": 253.719,
+        "control_mae": 556.25
+      },
+      "axis_deg": {
+        "reads": 255,
+        "mae": 2.539,
+        "control_mae": 10.887
+      },
+      "ball_mph": {
+        "reads": 257,
+        "mae": 1.002,
+        "control_mae": 2.496
+      },
+      "elevation_deg": {
+        "reads": 257,
+        "mae": 0.137,
+        "control_mae": 0.137
+      },
+      "azimuth_deg": {
+        "reads": 257,
+        "mae": 0.866,
+        "control_mae": 0.866
+      }
+    }
+  },
+  "Driver": {
+    "attempts": 144,
+    "whiffs": 12,
+    "false_launches": 0,
+    "launch_pass": 86,
+    "paired_contact": 118,
+    "contact_pass": 111,
+    "launch_only_contact_pass": 9,
+    "center_matched": 12,
+    "center_all": 13,
+    "paired_spin": 118,
+    "spin_pass": 69,
+    "launch_only_spin_pass": 4,
+    "error": {
+      "club_mph": {
+        "reads": 118,
+        "mae": 0.663,
+        "control_mae": 1.613
+      },
+      "path_deg": {
+        "reads": 118,
+        "mae": 1.019,
+        "control_mae": 1.991
+      },
+      "face_deg": {
+        "reads": 118,
+        "mae": 0.726,
+        "control_mae": 1.133
+      },
+      "lateral_mm": {
+        "reads": 118,
+        "mae": 1.723,
+        "control_mae": 10.281,
+        "launch_only_mae": 10.023
+      },
+      "height_mm": {
+        "reads": 118,
+        "mae": 2.071,
+        "control_mae": 4.518,
+        "launch_only_mae": 4.617
+      },
+      "loft_deg": {
+        "reads": 118,
+        "mae": 0.284,
+        "control_mae": 0.59
+      },
+      "spin_rpm": {
+        "reads": 118,
+        "mae": 276.536,
+        "control_mae": 660.202
+      },
+      "axis_deg": {
+        "reads": 118,
+        "mae": 3.891,
+        "control_mae": 18.936
+      },
+      "ball_mph": {
+        "reads": 118,
+        "mae": 1.65,
+        "control_mae": 2.685
+      },
+      "elevation_deg": {
+        "reads": 118,
+        "mae": 0.163,
+        "control_mae": 0.163
+      },
+      "azimuth_deg": {
+        "reads": 118,
+        "mae": 0.851,
+        "control_mae": 0.851
+      }
+    }
+  },
+  "7i": {
+    "attempts": 144,
+    "whiffs": 12,
+    "false_launches": 0,
+    "launch_pass": 117,
+    "paired_contact": 137,
+    "contact_pass": 131,
+    "launch_only_contact_pass": 27,
+    "center_matched": 20,
+    "center_all": 22,
+    "paired_spin": 137,
+    "spin_pass": 95,
+    "launch_only_spin_pass": 44,
+    "error": {
+      "club_mph": {
+        "reads": 137,
+        "mae": 0.519,
+        "control_mae": 2.552
+      },
+      "path_deg": {
+        "reads": 137,
+        "mae": 0.82,
+        "control_mae": 1.764
+      },
+      "face_deg": {
+        "reads": 137,
+        "mae": 0.73,
+        "control_mae": 0.973
+      },
+      "lateral_mm": {
+        "reads": 137,
+        "mae": 1.837,
+        "control_mae": 10.026,
+        "launch_only_mae": 9.885
+      },
+      "height_mm": {
+        "reads": 137,
+        "mae": 1.252,
+        "control_mae": 2.752,
+        "launch_only_mae": 2.426
+      },
+      "loft_deg": {
+        "reads": 137,
+        "mae": 0.331,
+        "control_mae": 0.599
+      },
+      "spin_rpm": {
+        "reads": 137,
+        "mae": 234.066,
+        "control_mae": 466.715
+      },
+      "axis_deg": {
+        "reads": 137,
+        "mae": 1.374,
+        "control_mae": 3.955
+      },
+      "ball_mph": {
+        "reads": 139,
+        "mae": 0.453,
+        "control_mae": 2.335
+      },
+      "elevation_deg": {
+        "reads": 139,
+        "mae": 0.115,
+        "control_mae": 0.115
+      },
+      "azimuth_deg": {
+        "reads": 139,
+        "mae": 0.878,
+        "control_mae": 0.878
+      }
+    }
+  }
+}

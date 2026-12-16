@@ -15,6 +15,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
 
+  private let closeMode: Bool
   private let queue = DispatchQueue(label: "dimple.strike.capture", qos: .userInitiated)
   private let render = DispatchQueue(label: "dimple.strike.preview")
   private let previewSlot = DispatchSemaphore(value: 1)
@@ -31,6 +32,11 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
   private var scratch = [UInt8]()
   private var scratchWidth = 0
+
+  init(close: Bool = false) {
+    closeMode = close
+    super.init()
+  }
 
   /// Call start and stop on the main queue. Permission can return after the
   /// player has left the view or chosen a different camera mode.
@@ -139,10 +145,11 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     guard
       let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     else { throw Issue("Rear wide camera unavailable.") }
+    let supportedRates = closeMode ? [240] : [240, 120]
     let formats = device.formats.compactMap { format -> (AVCaptureDevice.Format, Int, Int32)? in
       let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
       guard size.width * 9 == size.height * 16, (1280...1920).contains(size.width),
-        let fps = [240, 120].first(where: { fps in
+        let fps = supportedRates.first(where: { fps in
           format.videoSupportedFrameRateRanges.contains {
             $0.minFrameRate <= Double(fps) && $0.maxFrameRate >= Double(fps)
           }
@@ -151,7 +158,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       return (format, fps, size.width)
     }
     guard let (format, rate, _) = formats.max(by: { ($0.1, $0.2) < ($1.1, $1.2) })
-    else { throw Issue("This position requires a 120 or 240 fps rear camera.") }
+    else {
+      if closeMode { throw Issue("Trail-side impact requires a 240 fps rear camera.") }
+      throw Issue("This position requires a 120 or 240 fps rear camera.")
+    }
 
     let input = try AVCaptureDeviceInput(device: device)
     let output = AVCaptureVideoDataOutput()

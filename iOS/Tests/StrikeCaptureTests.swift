@@ -68,6 +68,28 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1)
   }
 
+  func testTrailSideExportRecordsCameraAndClubEvenOnMisses() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    for driver in [false, true] {
+      let burst = StrikeCapture(
+        frames: [], samples: [], width: 960, height: 540, fov: 67, tilt: 52.38, roll: 0,
+        direction: 1, close: true, closeDriver: driver)
+      let attempt = StrikeAttempt(burst)
+      XCTAssertNil(attempt.club)
+      XCTAssertNil(attempt.flight)
+      try burst.save(in: folder, readings: attempt.readings)
+      let url = folder.appendingPathComponent(burst.id.uuidString).appendingPathComponent("capture.json")
+      let file = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+      let metadata = try XCTUnwrap(file as? [String: Any])
+      XCTAssertEqual(metadata["cameraModel"] as? String, "horizontalClose")
+      XCTAssertEqual(metadata["club"] as? String, driver ? "Driver" : "7 iron")
+      XCTAssertEqual(metadata["assumedYawDegrees"] as? Double, 19.12)
+      XCTAssertNil(attempt.readings["spinRPM"])
+      XCTAssertNil(attempt.readings["estimatedLateralMM"])
+    }
+  }
+
   func testMissingOrInvalidEstimateDoesNotInventSpin() {
     let fit = StrikeFit(
       version: 1, branches: [.init(count: 14, rpm: [], axis: [])], scaleWeights: [],

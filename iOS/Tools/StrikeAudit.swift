@@ -3,6 +3,9 @@ import Foundation
 
 enum Assets {
   static func file(_ name: String) -> URL {
+    if name == "../Experimental/TrailFit.json" {
+      return URL(fileURLWithPath: ProcessInfo.processInfo.environment["TRAIL_FIT"] ?? "/dev/null")
+    }
     if name.hasPrefix("../Experimental/Strike/") {
       guard let folder = ProcessInfo.processInfo.environment["STRIKE_NETWORK_DIR"] else {
         return URL(fileURLWithPath: "/dev/null")
@@ -27,7 +30,8 @@ enum Assets {
     guard let exposure, (0...1.0 / 120).contains(exposure) else {
       throw Issue("Bad Strike exposure.")
     }
-    var header = [Double](repeating: 0, count: 6)
+    let close = ProcessInfo.processInfo.environment["HORIZONTAL_CLOSE"] == "1"
+    var header = [Double](repeating: 0, count: close ? 7 : 6)
     var pixels = [UInt8](repeating: 0, count: 960 * 540)
     while true {
       let n = fread(&header, MemoryLayout<Double>.size, header.count, stdin)
@@ -35,7 +39,7 @@ enum Assets {
       guard n == header.count, header.allSatisfy(\.isFinite),
         (1...200).contains(header[0]), (120...240).contains(header[1])
       else { throw Issue("Bad Strike input.") }
-      let processor = StrikeProcessor()
+      let processor = StrikeProcessor(close: close, closeDriver: close && header[6] == 1)
       let aim = StrikeProcessor.Aim(x: header[4], y: header[5], direction: 1)
       var result = [String: Any]()
       var elapsed = 0.0
@@ -52,7 +56,17 @@ enum Assets {
         }
         if let capture = update?.burst {
           // Keep this switch fixed across the entire run, including plain controls.
-          let shot = StrikeAttempt(capture, opticalEnabled: optical)
+          if close, let launch = capture.launch {
+            result["trail"] = TrailImpact.measure(capture, launch: launch)?.values
+            result["launch"] = [launch.speedMPS, launch.elevationDeg, launch.azimuthDeg]
+            result["impact"] = launch.impactSeconds
+            if let edge = StrikeClub.detect(capture, launch: launch) {
+              result["edge_mm"] = edge.lateralMM
+              result["edge_face"] = edge.faceDeg.map { $0 + StrikeCapture.closeYaw }
+              result["edge_path"] = edge.pathDeg + StrikeCapture.closeYaw
+            }
+          }
+          let shot = StrikeAttempt(capture, opticalEnabled: !close && optical)
           if let p = capture.samples.first {
             result["rest"] = [p.x, p.y, p.diameter]
           }
@@ -93,6 +107,8 @@ enum Assets {
             result["path_deg"] = club.pathDeg
             result["face_deg"] = club.faceDeg
             result["lateral_mm"] = club.lateralMM
+            result["height_mm"] = club.heightMM
+            result["loft_deg"] = club.loftDeg
             result["clubPoints"] = club.points.map { [$0.x, $0.y, $0.time, $0.diameter] }
             result["headCount"] = club.points.count
           }

@@ -47,7 +47,22 @@ final class StrikeTrackerTests: XCTestCase {
       (543.01, 242.66, 18.93), (644.03, 230.61, 19.96), (754.04, 217.52, 21.29),
       (874.25, 203.26, 22.97),
     ]
-    let processor = StrikeProcessor()
+    let shot = try capture(
+      points, processor: StrikeProcessor(), tilt: 60, aim: .init(x: 321, y: 271, direction: 1))
+    XCTAssertFalse(shot.close)
+    XCTAssertFalse(shot.closeDriver)
+    XCTAssertEqual(shot.samples.count, 7)
+    XCTAssertEqual(shot.frames[shot.departure].time, 23.0 / 240)
+    let launch = try XCTUnwrap(shot.launch)
+    XCTAssertEqual(launch.speedMPS, 55, accuracy: 1)
+    XCTAssertEqual(launch.elevationDeg, 19, accuracy: 1)
+    XCTAssertEqual(launch.azimuthDeg, 4, accuracy: 1)
+  }
+
+  private func capture(
+    _ points: [(Double, Double, Double)], processor: StrikeProcessor, tilt: Double,
+    aim: StrikeProcessor.Aim
+  ) throws -> StrikeCapture {
     let mat = Image()
     var shots = [StrikeCapture]()
     for frame in 0...44 {
@@ -60,19 +75,65 @@ final class StrikeTrackerTests: XCTestCase {
       let update = image.data.withUnsafeBufferPointer { bytes in
         processor.observe(
           luma: bytes.baseAddress!, width: Image.width, height: Image.height, stride: Image.pitch,
-          time: Double(frame) / 240, fov: 360 * atan(480.0 / 750) / .pi, tilt: 60, roll: 0,
-          aim: .init(x: 321, y: 271, direction: 1), revision: 0)
+          time: Double(frame) / 240, fov: 360 * atan(480.0 / 750) / .pi, tilt: tilt, roll: 0,
+          aim: aim, revision: 0)
       }
       if let shot = update?.burst { shots.append(shot) }
     }
     XCTAssertEqual(shots.count, 1)
-    let shot = try XCTUnwrap(shots.first)
-    XCTAssertEqual(shot.samples.count, 7)
-    XCTAssertEqual(shot.frames[shot.departure].time, 23.0 / 240)
+    return try XCTUnwrap(shots.first)
+  }
+
+  func testCloseDriverReturnsTargetAzimuthFromRightMovingPixels() throws {
+    // Driver on a 35 mm tee, camera 0.10 m behind, 0.75 m right and 1.20 m high.
+    // Independent pinhole projection at f=750 px, yaw 19.12°, tilt 52.38°,
+    // 3 ms readout, impact 0.46 frames after rest. The ball leaves after four frames.
+    let points = [
+      (396.033, 330.722, 23.670), (483.984, 291.394, 23.225), (620.693, 230.300, 22.905),
+      (751.772, 171.766, 22.966), (877.508, 115.661, 23.269),
+    ]
+    let shot = try capture(
+      points, processor: StrikeProcessor(close: true, closeDriver: true), tilt: 52.38,
+      aim: .init(x: 400, y: 335, direction: 1))
+    XCTAssertTrue(shot.close)
+    XCTAssertTrue(shot.closeDriver)
+    XCTAssertTrue(shot.closeGeometryIsValid)
+    XCTAssertEqual(shot.samples.count, points.count)
     let launch = try XCTUnwrap(shot.launch)
-    XCTAssertEqual(launch.speedMPS, 55, accuracy: 1)
-    XCTAssertEqual(launch.elevationDeg, 19, accuracy: 1)
-    XCTAssertEqual(launch.azimuthDeg, 4, accuracy: 1)
+    XCTAssertEqual(launch.speedMPS, 74, accuracy: 1)
+    XCTAssertEqual(launch.elevationDeg, 9, accuracy: 1)
+    XCTAssertEqual(launch.azimuthDeg, -4, accuracy: 1)
+    // A clear launch alone cannot establish how the head met the ball.
+    let result = StrikeAttempt(shot, opticalEnabled: true)
+    XCTAssertNil(result.optical)
+    XCTAssertNil(result.club)
+    XCTAssertNil(result.spin.rpm)
+    XCTAssertNil(result.flight)
+    var local = shot
+    local.close = false
+    XCTAssertEqual(try XCTUnwrap(local.launch).azimuthDeg, -23.12, accuracy: 1)
+  }
+
+  func testCloseRequiresSupportedPlacementAndRate() {
+    let rest = StrikeSample(x: 400, y: 335, diameter: 22, time: 0)
+    func valid(
+      direction: Double = 1, tilt: Double = 52.38, roll: Double = 0,
+      fps: Double = 240, ball: StrikeSample? = nil
+    ) -> Bool {
+      let frames = (0..<10).map { StrikeCapture.Frame(time: Double($0) / fps, pixels: Data()) }
+      return StrikeCapture(
+        frames: frames, samples: [ball ?? rest], width: 960, height: 540, fov: 68,
+        tilt: tilt, roll: roll, direction: direction, close: true
+      ).closeGeometryIsValid
+    }
+    XCTAssertTrue(valid())
+    XCTAssertFalse(valid(direction: -1))
+    XCTAssertFalse(valid(tilt: 58))
+    XCTAssertFalse(valid(roll: 2))
+    XCTAssertFalse(valid(fps: 120))
+    XCTAssertFalse(valid(ball: .init(x: 310, y: 335, diameter: 22, time: 0)))
+    XCTAssertFalse(valid(ball: .init(x: 400, y: 335, diameter: 16, time: 0)))
+    XCTAssertFalse(valid(ball: .init(x: 400, y: 335, diameter: 36, time: 0)))
   }
 
   func testFindsSubpixelBallAndTracksBothDirectionsAt240FPS() throws {

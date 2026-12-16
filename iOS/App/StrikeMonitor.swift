@@ -30,7 +30,8 @@ private final class StrikeConfig {
 }
 
 @MainActor final class StrikeMonitor: ObservableObject {
-  private let camera = StrikeCamera()
+  let close, closeDriver: Bool
+  private let camera: StrikeCamera
   private let config = StrikeConfig()
   @Published private(set) var preview: CGImage?
   @Published private(set) var status: String?
@@ -43,7 +44,7 @@ private final class StrikeConfig {
   @Published var autoSave = false
   @Published var opticalEnabled = false {
     didSet {
-      config.set(aim, marked: opticalEnabled)
+      config.set(aim, marked: !close && opticalEnabled)
       update = nil
     }
   }
@@ -52,8 +53,11 @@ private final class StrikeConfig {
   @Published var index = 0
   private var active = false
 
-  init() {
-    let processor = StrikeProcessor()
+  init(close: Bool = false, closeDriver: Bool = false) {
+    self.close = close
+    self.closeDriver = close && closeDriver
+    camera = StrikeCamera(close: close)
+    let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
     camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure in
       let (aim, revision, marked) = config.snapshot()
       guard
@@ -87,7 +91,7 @@ private final class StrikeConfig {
     guard !active, !reviewing else { return }
     active = true
     status = nil
-    config.set(aim, marked: opticalEnabled)
+    config.set(aim, marked: !close && opticalEnabled)
     camera.start()
   }
 
@@ -102,11 +106,12 @@ private final class StrikeConfig {
 
   func mark(_ point: CGPoint?) {
     aim = point.map { StrikeProcessor.Aim(x: $0.x, y: $0.y, direction: direction) }
-    config.set(aim, marked: opticalEnabled)
+    config.set(aim, marked: !close && opticalEnabled)
     update = nil
   }
 
   func turn() {
+    guard !close else { return }
     direction *= -1
     mark(nil)
   }
@@ -125,6 +130,7 @@ private final class StrikeConfig {
 
   func save() {
     guard let attempt, saveStatus.isEmpty else { return }
+    let folder = close ? "Horizontal Close" : "Strike"
     saveStatus = "Saving…"
     Task {
       let error = await Task.detached(priority: .utility) { () -> String? in
@@ -137,23 +143,32 @@ private final class StrikeConfig {
             return "Low storage. Burst not saved."
           }
           try attempt.burst.save(
-            in: directory.appendingPathComponent("Strike"), readings: attempt.readings)
+            in: directory.appendingPathComponent(folder), readings: attempt.readings)
           return nil as String?
         } catch { return error.localizedDescription }
       }.value
       if error != nil { autoSave = false }
       guard self.attempt?.burst.id == attempt.burst.id else { return }
-      saveStatus = error ?? "Saved in Files · Strike folder"
+      saveStatus = error ?? "Saved in Files · \(folder) folder"
     }
   }
 
   var guidance: String {
     if let status { return status }
     guard let update else { return "Starting camera…" }
-    if let adjustment = StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll) {
+    if let adjustment = StrikeProcessor.alignment(
+      tilt: update.tilt, roll: update.roll, close: close)
+    {
       return adjustment
     }
+    if let error = update.placementError { return error }
     if let ball = update.ball {
+      if close {
+        guard TrailImpact.usableExposure(update.exposure) else {
+          return update.exposure > 0 ? "Add light for impact detail" : "Waiting for shutter speed"
+        }
+        return "Ball locked · Ready"
+      }
       if ball.diameter > 26 { return "Ball locked · Move back for more flight" }
       if ball.diameter < 13 { return "Ball locked · Move closer for detail" }
       return "Ball locked · Ready"
