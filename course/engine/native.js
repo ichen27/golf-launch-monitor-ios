@@ -19,7 +19,7 @@ export function impact(club, clubSpeed, path, attack, face, dynamicLoft) {
 }
 
 // Preserve the native review format of a still-air trace every 50 ms, ending
-// exactly at first contact. The simulator owns all bounce, skid and roll.
+// exactly at first contact. Save the same solve's level fairway finish separately.
 export function project(launch, aero) {
   const f = flight(launch, { aero });
   const end = f.path[f.first];
@@ -37,6 +37,8 @@ export function project(launch, aero) {
   return JSON.stringify({
     carryYards: f.carry,
     sideYards: f.offline,
+    totalYards: f.total,
+    restMeters: f.path.at(-1).slice(1, 4),
     peakFeet: f.peak / 0.3048,
     seconds: f.hang,
     landingAngle: f.landingAngle,
