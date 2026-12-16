@@ -9,9 +9,9 @@ import SwiftUI
     _ application: UIApplication,
     supportedInterfaceOrientationsFor window: UIWindow?
   ) -> UIInterfaceOrientationMask {
-    // Unity keeps its own landscape-only controller after its window is hidden.
-    // Restricting that window to portrait on exit raises an orientation exception.
-    if let window, GolfRuntime.owns(window) { return [.portrait, .landscapeRight] }
+    // UIKit queries the app before the player window is attached, then asks
+    // again after it is hidden. Only constrain the recorder's own window.
+    guard let window, !GolfRuntime.owns(window) else { return .all }
     return Self.supported
   }
 

@@ -33,7 +33,11 @@ static id<GolfEngine> engine;
 }
 
 + (BOOL)owns:(UIWindow *)window {
-    return engine != nil && engine.appController.window == window;
+    if (!engine) return NO;
+    // The controller may be installed before Unity publishes its window.
+    UIViewController *root = window.rootViewController;
+    return engine.appController.window == window ||
+        (root && [NSBundle bundleForClass:root.class] == [self framework]);
 }
 
 + (UIView *)startInWindow:(UIWindow *)host {
