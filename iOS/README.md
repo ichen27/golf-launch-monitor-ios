@@ -94,6 +94,8 @@ The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring
 
 ### Horizontal setup
 
+For an unscored experiment, open **Range → Trail side → Impact review**. This uses a different mount from the game. Choose Driver or 7 iron and follow the [trail-side impact guide](../docs/TRAIL-IMPACT.md). The optional `TRAIL_FIT` build setting points to the fitted JSON file. Without it, only launch is available.
+
 Select **Trail side → Placement guide** to compare **Reference** and **Closer · Trial**. The diagram shows the lens position for right-handed play, looking downrange. The reference is 1.77 m behind the ball and 57 cm right of the target line. The trial is 1.65 m behind and 60 cm right. Both use an 89 cm lens height. Use your measured height and recheck aim after every move. The guide does not set calibration or change the estimator. The [matched simulation](../docs/HORIZONTAL-VIEWS.md) found a larger image but fewer usable club tracks at the closer mount.
 
 Keep the stand in your own bay, clear of the golfer, shot path and divider. Switch to **Behind** if the stand would obstruct another player.
