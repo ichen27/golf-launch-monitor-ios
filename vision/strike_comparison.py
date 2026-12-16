@@ -49,7 +49,11 @@ def error(row, column, reference):
 
 def overview(rows):
     def metric(key, reference):
-        values = [error(r, key, reference) for r in rows if key in r["pred"]]
+        values = [
+            error(r, key, reference)
+            for r in rows
+            if key in r["pred"] and reference in r["ref"]
+        ]
         if not values:
             return dict(n=0)
         return dict(
@@ -90,12 +94,36 @@ def overview(rows):
     )
 
 
+def paired_carry(prior, candidate, keys):
+    common = [
+        k
+        for k in keys
+        if "carry_yd" in prior[k]["ref"]
+        and "carry_yd" in prior[k]["pred"]
+        and "carry_yd" in candidate[k]["pred"]
+    ]
+    if not common:
+        return {"n": 0}
+    old, new = [
+        np.array([error(system[k], "carry_yd", "carry_yd") for k in common])
+        for system in (prior, candidate)
+    ]
+    return dict(
+        n=len(common),
+        prior=round(float(old.mean()), 3),
+        candidate=round(float(new.mean()), 3),
+        interval95=interval(new - old),
+    )
+
+
 def compare(prior, candidate):
     if prior.keys() != candidate.keys() or not prior:
         raise ValueError("Unpaired attempts")
     for key, a in prior.items():
         b = candidate[key]
-        if any(a[k] != b[k] for k in ("ref", "shutter", "tilt")):
+        if a.get("optical", True) != b.get("optical", True) or any(
+            a[k] != b[k] for k in ("ref", "shutter", "tilt")
+        ):
             raise ValueError("Different trial inputs")
     # scores adds simulated landing labels only after both runs are complete.
     result = dict(
@@ -153,8 +181,13 @@ def compare(prior, candidate):
             paired=paired,
             groups={
                 group: {
-                    name: overview([r for r in rows if take(r["ref"])])
-                    for name, rows in [("prior", before), ("candidate", after)]
+                    "paired_carry_yd": paired_carry(
+                        prior, candidate, [k for k in keys if take(prior[k]["ref"])]
+                    ),
+                    **{
+                        name: overview([r for r in rows if take(r["ref"])])
+                        for name, rows in [("prior", before), ("candidate", after)]
+                    },
                 }
                 for group, take in [
                     ("all", lambda r: True),

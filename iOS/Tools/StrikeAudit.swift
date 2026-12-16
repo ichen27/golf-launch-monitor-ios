@@ -22,6 +22,7 @@ enum Assets {
     // Binary records. Each fixed-size header is little-endian doubles, followed
     // by 960 × 540 luma frames in sensor order. A fresh monitor per trial
     // prevents carrying a lock, previous club or learned background across clips.
+    let optical = ProcessInfo.processInfo.environment["STRIKE_OPTICAL"] != "0"
     let exposure = Double(ProcessInfo.processInfo.environment["STRIKE_EXPOSURE_SECONDS"] ?? "0")
     guard let exposure, (0...1.0 / 120).contains(exposure) else {
       throw Issue("Bad Strike exposure.")
@@ -50,8 +51,8 @@ enum Assets {
             revision: 0, exposure: exposure)
         }
         if let capture = update?.burst {
-          // Evaluate optical detection on every clip, including plain controls.
-          let shot = StrikeAttempt(capture, opticalEnabled: true)
+          // Keep this switch fixed across the entire run, including plain controls.
+          let shot = StrikeAttempt(capture, opticalEnabled: optical)
           if let p = capture.samples.first {
             result["rest"] = [p.x, p.y, p.diameter]
           }

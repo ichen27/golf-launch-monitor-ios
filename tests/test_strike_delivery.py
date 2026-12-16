@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from vision.strike_comparison import compare, load, passed
+from vision.strike_comparison import compare, load, overview, passed
 from vision.strike_delivery import angle_error, arrays, features, rows_from, summarize
 from vision.strike_network import export_network
 
@@ -47,6 +47,10 @@ class StrikeDeliveryTests(unittest.TestCase):
         self.assertEqual(result["n"], 2)
         self.assertEqual(result["accepted"], 1)
         self.assertEqual(result["score"], 1250)
+
+    def test_foam_has_no_regulation_carry_reference(self):
+        result = overview([{"ref": {"panel": "foam"}, "pred": {"carry_yd": 42}}])
+        self.assertEqual(result["carry"], {"n": 0})
 
     def test_split_and_pair_integrity(self):
         with TemporaryDirectory() as folder:

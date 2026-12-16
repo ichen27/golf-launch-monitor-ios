@@ -69,6 +69,7 @@ def run(args):
         raise ValueError("Invalid size, tilt or exposure")
     env = os.environ.copy()
     env.pop("STRIKE_FIT", None)
+    env["STRIKE_OPTICAL"] = "0" if getattr(args, "no_optical", False) else "1"
     env["STRIKE_EXPOSURE_SECONDS"] = str(1.0 / args.shutter)
     env.pop("STRIKE_NETWORK_DIR", None)
     if getattr(args, "networks", None):
@@ -101,6 +102,7 @@ def run(args):
                         split=args.split,
                         tilt=args.tilt,
                         shutter=args.shutter,
+                        optical=env["STRIKE_OPTICAL"] == "1",
                         ref=asdict(shot),
                         pred=pred,
                     )
@@ -274,6 +276,11 @@ def main():
     trial.add_argument("--shutter", type=float, default=6000)
     trial.add_argument("--fit", type=Path)
     trial.add_argument("--networks", type=Path)
+    trial.add_argument(
+        "--no-optical",
+        action="store_true",
+        help="Use calculated spin on every attempt, including marked balls",
+    )
     trial.add_argument(
         "--downstream",
         action="store_true",
