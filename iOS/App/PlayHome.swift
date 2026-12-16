@@ -7,6 +7,12 @@ struct GameHost: View {
       if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
+        case .analytics:
+          #if targetEnvironment(macCatalyst)
+            RecorderView(state: state)
+          #else
+            HorizontalLab(state: state).id(round.id)
+          #endif
         case .web(let resource):
           #if targetEnvironment(macCatalyst)
             RecorderView(state: state)
@@ -85,7 +91,7 @@ struct PlayHome: View {
         .presentationBackground(panel).presentationCornerRadius(30)
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
-    .fullScreenCover(isPresented: $lab) { ShotLab() }
+    .fullScreenCover(isPresented: $lab) { ShotBuilder() }
     .fullScreenCover(isPresented: $strike, onDismiss: {
       if returnToSwing {
         returnToSwing = false
@@ -123,7 +129,7 @@ struct PlayHome: View {
             #if targetEnvironment(macCatalyst)
               gameRow("Recorder", icon: "video", id: "range") { start(.range) }
             #else
-              let rowHeight = min(96, max(72, height * (resume == nil ? 0.134 : 0.12)))
+              let rowHeight = min(86, max(66, height * (resume == nil ? 0.115 : 0.102)))
               destination("Range", artwork: "PlayDrive", id: "range", height: rowHeight) {
                 start(.range)
               }
@@ -135,6 +141,10 @@ struct PlayHome: View {
               Divider()
               destination(GameMap.closest.name, artwork: "PlayPrecision", id: "closest", height: rowHeight) {
                 start(.closest)
+              }
+              Divider()
+              destination(GameMap.shotLab.name, artwork: "PlayLab", id: "shotLabMode", height: rowHeight) {
+                start(.shotLab)
               }
             #endif
             if let resume {

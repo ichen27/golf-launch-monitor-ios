@@ -757,6 +757,7 @@ struct FullSwingView: View {
     case .range: return "Start Range"
     case .course: return "Start round"
     case .closest: return "Start challenge"
+    case .shotLab: return "Start Shot Lab"
     case .practice: return "Start recording"
     }
   }

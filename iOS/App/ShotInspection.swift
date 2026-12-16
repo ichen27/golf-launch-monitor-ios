@@ -86,11 +86,9 @@ struct ShotInspection: View {
         .task(id: shot.id) {
           defer { loading = false }
           guard replayReading == nil else { return }
-          if let clip = shot.loadPortraitClip(), let result = PortraitAnalysis.saved(clip),
-            let reading = ImpactReading.portrait(result, club: clip.club)
-          {
-            review = reading
-          } else if shot.portraitClipID == nil, shot.analysis?.clubDelivery == nil,
+          if shot.portraitClipID != nil {
+            review = ImpactReading.review(shot)
+          } else if shot.analysis?.clubDelivery == nil,
             let launch = shot.analysis?.launch, shot.supportsClubReplay, ClubLab.available
           {
             // Older recordings may have a launch and a movie but no saved club track.
@@ -114,7 +112,18 @@ extension GameStroke {
   }
 }
 
-private struct InspectionData: View {
+extension ImpactReading {
+  static func review(_ shot: Shot) -> Self? {
+    if let clip = shot.loadPortraitClip(), let analysis = PortraitAnalysis.saved(clip),
+      let reading = portrait(analysis, club: clip.club)
+    {
+      return reading
+    }
+    return saved(shot)
+  }
+}
+
+struct InspectionData: View {
   let shot: Shot
   let reading: ImpactReading?
   @Environment(\.dynamicTypeSize) private var textSize
@@ -237,17 +246,27 @@ private struct InspectionData: View {
         heading("Still-air regulation estimate")
         pair {
           field("Carry", ImpactReading.number(estimate.carryYards, "yd"))
-          field("Offline", ImpactReading.number(estimate.sideYards, "yd", lateral: true))
+          field("Total", ImpactReading.number(estimate.totalYards, "yd"))
+        }
+        pair {
+          field("Carry offline", ImpactReading.number(estimate.sideYards, "yd", lateral: true))
+          field("Total offline", ImpactReading.number(estimate.totalSideYards, "yd", lateral: true))
+        }
+        pair {
+          field("Carry deviation", ImpactReading.angle(estimate.carryDeviationDegrees, lateral: true))
+          field("Total deviation", ImpactReading.angle(estimate.totalDeviationDegrees, lateral: true))
         }
         pair {
           field("Peak height", ImpactReading.number(estimate.peakFeet, "ft"))
           field("Hang time", ImpactReading.number(estimate.seconds, "s", places: 2))
         }
+        Text("Carry ends at first landing. Total includes simulated roll on a level fairway.")
+          .font(.footnote).foregroundStyle(quiet)
       }
       if let reading, shot.game == nil || reading.speed != nil || shot.analysis?.launch != nil {
         analysis(reading)
-        if shot.game != nil && shot.portraitClipID != nil {
-          Text("This is the latest clip analysis. The saved game keeps its original result.")
+        if shot.portraitClipID != nil {
+          Text("Swing readings use the latest clip analysis. The saved flight keeps its original result.")
             .font(.footnote).foregroundStyle(quiet)
         }
         Text("A dash means the reading is unavailable.").font(.footnote).foregroundStyle(quiet)

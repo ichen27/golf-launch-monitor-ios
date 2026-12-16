@@ -29,6 +29,7 @@ struct SavedPlay {
     case .course: return "\(map.name) · Hole \(stroke.hole)"
     case .closest: return "Closest to the Pin · \(stroke.pinName ?? "")"
     case .range: return "Driving range"
+    case .shotLab: return map.name
     }
   }
 }
@@ -159,7 +160,7 @@ private struct IsolatedPage: UIViewRepresentable {
   }
 }
 
-struct ShotLab: View {
+struct ShotBuilder: View {
   @Environment(\.dismiss) private var dismiss
   @State private var engine = CommandLine.arguments.contains("-openEngine")
   @State private var ready = false
@@ -169,11 +170,11 @@ struct ShotLab: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Label(engine ? "Physics Lab" : "Shot Lab", systemImage: "slider.horizontal.3")
+        Label(engine ? "Physics Lab" : "Shot Builder", systemImage: "slider.horizontal.3")
           .bold().foregroundStyle(accent)
 
         Spacer()
-        Button(engine ? "Shot Lab" : "Physics Lab") {
+        Button(engine ? "Shot Builder" : "Physics Lab") {
           ready = false
           failed = false
           playerFailed = false
@@ -196,7 +197,7 @@ struct ShotLab: View {
         )
         .overlay {
           if !ready {
-            ProgressView("Loading Shot Lab").frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView("Loading Shot Builder").frame(maxWidth: .infinity, maxHeight: .infinity)
               .background(ink)
           }
         }
@@ -206,7 +207,7 @@ struct ShotLab: View {
         }
       } else {
         ContentUnavailableView {
-          Label("Shot Lab unavailable", systemImage: "flag.slash")
+          Label("Shot Builder unavailable", systemImage: "flag.slash")
         } description: {
           Text("The practice range could not load.")
         } actions: {

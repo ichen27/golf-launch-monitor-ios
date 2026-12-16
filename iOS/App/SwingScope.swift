@@ -79,6 +79,7 @@ struct RecorderView: View {
   @ObservedObject var state: Session
   var courseReturn: ((Shot?) -> Void)? = nil
   var startGame: ((Bool) -> Void)? = nil
+  private var lab: Bool { state.round?.mode == .shotLab }
   @State private var step: SetupStep = .camera
   @State private var enteringHeight = false
   @State private var lensCM = ""
@@ -107,13 +108,13 @@ struct RecorderView: View {
             }
           } label: {
             Label(
-              state.round?.mode == .course
+              lab ? "Shot Lab" : state.round?.mode == .course
                 ? "Course" : state.round?.mode == .closest ? "Pin" : "Range",
               systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
           if !state.demo && state.phase == .setup { ClubMenu(state: state) }
-          if let startGame, state.demo {
+          if let startGame, state.demo, !lab {
             Button("Preview controls") {
               state.leave()
               state.loadReplay()
@@ -149,7 +150,7 @@ struct RecorderView: View {
             } else {
               Menu {
                 Button("Try replay") { state.loadReplay() }
-                if let startGame {
+                if let startGame, !lab {
                   Button("Preview controls") {
                     state.leave()
                     state.loadReplay()
@@ -426,7 +427,7 @@ struct RecorderView: View {
       if !Assets.hasDetector {
         Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
       }
-      if step == .aim { ShotDelayMenu() }
+      if step == .aim && !lab { ShotDelayMenu() }
       Button {
         switch step {
         case .camera:
@@ -450,7 +451,8 @@ struct RecorderView: View {
                   systemImage: "ruler")
           case .zone: Label("Use this zone", systemImage: "scope")
           case .aim:
-            Label(state.demo ? "Play example swing" : "Start playing", systemImage: "play.fill")
+            Label(state.demo ? "Play example swing" : lab ? "Start Shot Lab" : "Start playing",
+              systemImage: "play.fill")
           }
         }
       }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(disabled)
