@@ -181,11 +181,13 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["recordFullSwing"].waitForExistence(timeout: 3))
     }
 
-    private func waitForPortraitRead(_ app: XCUIApplication) {
+    private func waitForPortraitRead(
+      _ app: XCUIApplication, count: Int = 1, timeout: TimeInterval = 75
+    ) {
       let status = app.staticTexts["portraitWatchStatus"]
-      let read = expectation(
-        for: NSPredicate(format: "value == %@", "Auto · 1 saved · 1 read"), evaluatedWith: status)
-      wait(for: [read], timeout: 75)
+      let expected = "Auto · \(count) saved · \(count) read"
+      let read = expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: status)
+      wait(for: [read], timeout: timeout)
       let idle = expectation(
         for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["portraitViews"])
       wait(for: [idle], timeout: 35)
@@ -334,7 +336,8 @@ final class RecorderTests: XCTestCase {
       guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
         throw XCTSkip("Requires the portrait kit and a synthetic 7 iron full swing.")
       }
-      waitForPortraitRead(app)
+      // Two full 240 fps decode, encode, and analysis passes run on the simulator.
+      waitForPortraitRead(app, timeout: 240)
       checkLabPanels(app, camera: "Swing")
       exitPortraitGame(app, finish: false)
       XCTAssertTrue(app.buttons["resumeLast"].label.contains("Shot Lab"))
@@ -347,9 +350,7 @@ final class RecorderTests: XCTestCase {
       capture("Shot Lab History")
       app.buttons["resumeSession"].tap()
       XCTAssertTrue(app.segmentedControls["labPanels"].waitForExistence(timeout: 12))
-      let second = expectation(for: NSPredicate(format: "value == %@", "Auto · 2 saved · 2 read"),
-        evaluatedWith: app.staticTexts["portraitWatchStatus"])
-      wait(for: [second], timeout: 75)
+      waitForPortraitRead(app, count: 2, timeout: 240)
       exitPortraitGame(app)
     }
 
