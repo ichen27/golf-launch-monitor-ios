@@ -12,6 +12,16 @@ The solver adjusts face orientation until the two simulated foam angles agree wi
 
 For a reproducible check, run `GameTests.testFoamImpactUsesAnglesAndDeliveryOnly` and `GameTests.testFoamScoringRequiresReliableDelivery`. These test one paired simulator fixture, the score boundary and independence from measured foam speed and spin. Paired real strikes with reference readings are still needed.
 
+## Portrait gameplay
+
+Open a game and choose **Foam** with the portrait bundle and `SWINGSCOPE_EXPERIMENTS=YES` plus `CLUB_MODEL_DIR` pointing to the folder containing `Delivery.bin`. See [automatic sessions](WHOLE-SWING-IOS.md#automatic-portrait-sessions). Regulation remains the default for new rounds.
+
+The portrait detector and path selector locate the ball. The app maps upright crop coordinates back to the native sensor, corrects times for the row sweep, and fits the short foam flight under three spin assumptions. At least five ball positions and a stable fit near the trigger are required. The separate club tracker uses the original pre-impact video and the calibrated viewing direction. The regulation portrait regressors and their launch-based fallback never supply foam delivery. The existing club impact simulation and foam gameplay flight profile supply the game launch and carry.
+
+Each clip stores its own ball profile. In `trail-arm-foam-v1.json` the first three values are fitted foam speed, elevation and direction. The nested foam analysis keeps the delivery, any no-score reason and the simulated projection. A game shot freezes this analysis separately, so manual corrections cannot change a score. Regulation v2 and v3 sidecars remain separate.
+
+Run `PortraitAnalysisTests.testFoamBurstUsesPortraitPixelsAndSensorTime` and `PortraitAnalysisTests.testPortraitFoamAutoSavesOnlyClubImpactAndKeepsOriginalScore` for synthetic geometry and scoring checks. These do not establish live capture coverage, delivery accuracy or the rebound of a particular foam product. Test a separate upright session with a known ball and selected clubs, counting every attempted swing, false trigger and no-read.
+
 ## Simulation inputs
 
 The training and evaluation generator uses `bag-v3`. Club review also retains an independent short-flight refit for inspection.

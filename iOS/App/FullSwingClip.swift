@@ -237,6 +237,7 @@ struct FullSwingClip: Codable, Identifiable {
     var zone: PortraitZone?
   }
   var automatic: Automatic?
+  var foam: PracticeBall?
 
   static let root = URL.documentsDirectory.appending(
     path: "FullSwings", directoryHint: .isDirectory)
@@ -246,7 +247,9 @@ struct FullSwingClip: Codable, Identifiable {
 
   var summary: String {
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
-    let timing = String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    let timing =
+      (foam == nil ? "" : "Foam · ")
+      + String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
     if let automatic {
       let state = interrupted || mountChanged || clock.gapCount > 0 ? " · Check clip" : ""
       return "Auto #\(automatic.sequence) · " + timing + state

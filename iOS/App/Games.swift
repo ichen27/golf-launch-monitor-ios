@@ -74,6 +74,7 @@ struct RoundRecord: Codable, Identifiable {
   var ended: Date?
   var checkpoint: GameCheckpoint?
   var portrait: Bool?
+  var portraitFoam: PracticeBall?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
     guard mode == .course else { return "Range practice" }
@@ -198,10 +199,10 @@ extension Shot {
   var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
-    if let portraitClipID {
-      guard portraitClipID == id, calibration.foam == nil, let l = rangeFlight?.launch else {
-        return nil
-      }
+    if let portraitClipID, portraitClipID != id { return nil }
+    if portraitClipID != nil, calibration.foam == nil {
+      guard let flight = rangeFlight, flight.modelVersion == 0 else { return nil }
+      let l = flight.launch
       let launch = GameLaunch(
         speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
       return launch.valid ? launch : nil
@@ -210,6 +211,12 @@ extension Shot {
       // Saved legacy projections remain viewable, never playable.
       guard let projection = analysis?.regulationProjection,
         projection.modelVersion == ClubImpact.version else { return nil }
+      if portraitClipID != nil {
+        guard calibration.portraitFoam == true, calibration.foam?.isValid == true,
+          capture.fps == 240, analysis?.clubDelivery != nil,
+          analysis?.launch != nil, analysis?.projectionClub != nil
+        else { return nil }
+      }
       let l = projection.launch
       return GameLaunch(
         speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
@@ -223,7 +230,8 @@ extension Shot {
   var summaryName: String {
     if virtual, let g = game { return "\(g.club) · \(g.source.rawValue.capitalized)" }
     if portraitClipID != nil {
-      return reference.club.isEmpty ? "Portrait" : "Portrait · " + reference.club
+      let name = calibration.foam == nil ? "Portrait" : "Portrait · Foam"
+      return reference.club.isEmpty ? name : name + " · " + reference.club
     }
     if capture.demo { return "Synthetic replay · " + capture.camera }
     return [calibration.ballName, reference.player, reference.club, reference.environment].filter {

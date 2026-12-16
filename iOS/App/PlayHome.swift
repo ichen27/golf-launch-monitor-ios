@@ -4,14 +4,7 @@ struct GameHost: View {
   @StateObject private var state = Session()
   var body: some View {
     Group {
-      if let round = state.round, round.portrait == true {
-        FullSwingStudio(resume: round) {
-          state.round = nil
-          state.saved = Store.list()
-          state.rounds = RoundRecord.list()
-          DimpleOrientation.apply(.rear)
-        }.id(round.id)
-      } else if let round = state.round, let map = round.map {
+      if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
         case .web(let resource):
@@ -28,63 +21,52 @@ struct GameHost: View {
   }
 }
 
+/// Setup is transient. A new round only becomes part of history when
+/// the player starts the camera, so backing out never creates an empty round.
+private struct CameraEntry: Identifiable {
+  let id = UUID()
+  var map: GameMap?
+  var resume: RoundRecord?
+  var clips = false
+}
+
 struct PlayHome: View {
   @ObservedObject var state: Session
   @State private var history = false
   @State private var tour = false
   @State private var lab = CommandLine.arguments.contains("-openShotLab")
-  @State private var fullSwing = CommandLine.arguments.contains("-openFullSwing")
+  @State private var camera: CameraEntry? =
+    CommandLine.arguments.contains("-openFullSwing")
+    ? CameraEntry(map: .range) : nil
   @State private var courses = false
   @State private var resume: RoundRecord?
   @State private var detail: RoundRecord?
   var body: some View {
-    VStack(spacing: 14) {
-      HStack(spacing: 10) {
-        Lockup().padding(.leading, 4)
+    VStack(spacing: 12) {
+      HStack {
+        Lockup(height: 26)
         Spacer()
-        #if !targetEnvironment(macCatalyst)
-          if GolfRuntime.available() {
-            Button {
-              tour = true
-            } label: {
-              Label("Tour Range", systemImage: "mountain.2")
-            }.accessibilityIdentifier("tourRange")
-          }
-          Button {
-            fullSwing = true
-          } label: {
-            ViewThatFits(in: .horizontal) {
-              Label("Full swing", systemImage: "person.fill.viewfinder")
-              Image(systemName: "person.fill.viewfinder")
-            }
-          }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
-          Button {
-            lab = true
-          } label: {
-            Label("Shot Lab", systemImage: "slider.horizontal.3")
-          }.accessibilityIdentifier("shotLab")
-        #endif
         Button {
           history = true
         } label: {
           Label("Sessions", systemImage: "clock.arrow.circlepath")
-        }.accessibilityIdentifier("sessions")
-      }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.76)
-      HStack(spacing: 12) {
+        }.buttonStyle(ToolButton()).accessibilityIdentifier("sessions")
+      }
+      VStack(spacing: 12) {
         #if targetEnvironment(macCatalyst)
           card(mode: .range, title: "Recorder", note: "Analyze example clips", id: "range") {
-            state.begin(.range)
+            start(.range)
           }
         #else
           card(mode: .range, title: "Range", note: "Open practice", id: "range") {
-            state.begin(.range)
+            start(.range)
           }
           card(
             mode: .course, title: "Play a Course",
             note: GameMap.courses.first?.name ?? "Choose a course", id: "course"
           ) {
             if GameMap.courses.count == 1, let first = GameMap.courses.first {
-              state.begin(first)
+              start(first)
             } else {
               courses = true
             }
@@ -92,47 +74,63 @@ struct PlayHome: View {
           card(
             mode: .closest, title: GameMap.closest.name, note: "Precision challenge", id: "closest"
           ) {
-            state.begin(.closest)
+            start(.closest)
           }
         #endif
-      }.frame(maxHeight: 380)
+      }.frame(maxHeight: .infinity)
       if let last = state.rounds.first {
         Button {
-          if last.ended == nil && last.map != nil { state.open(last) } else { detail = last }
+          if last.ended == nil && last.map != nil {
+            start(last.map, resume: last)
+          } else {
+            detail = last
+          }
         } label: {
           HStack(spacing: 10) {
             Image(systemName: last.ended == nil ? "play.fill" : "list.bullet")
               .font(.footnote.bold()).foregroundStyle(ink).frame(width: 34, height: 34)
               .background(accent, in: Circle())
-            Text(last.ended == nil ? "Resume" : "Last session").fontWeight(.semibold)
-            Text(last.title).foregroundStyle(quiet)
+            VStack(alignment: .leading, spacing: 1) {
+              Text(last.ended == nil ? "Resume" : "Last session").font(.caption).foregroundStyle(
+                quiet)
+              Text(last.title).fontWeight(.semibold)
+            }
             Spacer()
             Text(
               last.mode == .course
                 ? "Hole \(last.checkpoint?.number ?? 1)  ·  \(state.shots(in:last.id).shotCount)"
                 : "\(state.shots(in:last.id).shotCount)"
-            ).foregroundStyle(quiet)
+            ).foregroundStyle(quiet).font(.caption)
             Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(faint)
           }.font(.subheadline.monospacedDigit()).lineLimit(1).padding(.leading, 9)
             .padding(.trailing, 18).frame(height: 52).frost()
         }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
-      } else {
-        Label("Shots and videos save on this device", systemImage: "internaldrive").font(
-          .footnote
-        ).foregroundStyle(quiet)
       }
-    }.padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: 1050, maxHeight: .infinity)
+      #if !targetEnvironment(macCatalyst)
+        Divider()
+        HStack(spacing: 4) {
+          tool("Record", "video", "fullSwing") { camera = CameraEntry() }
+          tool("Clips", "play.rectangle", "clips") { camera = CameraEntry(clips: true) }
+          tool("Shot Lab", "slider.horizontal.3", "shotLab") { lab = true }
+          if GolfRuntime.available() {
+            tool("Tour Range", "mountain.2", "tourRange") { tour = true }
+          }
+        }
+      #endif
+    }.padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: 620, maxHeight: .infinity)
       .frame(maxWidth: .infinity).background(backdrop).statusBarHidden()
       .confirmationDialog("Choose a course", isPresented: $courses) {
-        ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
+        ForEach(GameMap.courses) { map in Button(map.name) { start(map) } }
       }
       .fullScreenCover(isPresented: $tour) { TourPractice() }
-      .fullScreenCover(isPresented: $fullSwing, onDismiss: {
-        state.saved = Store.list()
-        state.rounds = RoundRecord.list()
-        DimpleOrientation.apply(.rear)
-      }) {
-        FullSwingStudio()
+      .fullScreenCover(
+        item: $camera,
+        onDismiss: {
+          state.saved = Store.list()
+          state.rounds = RoundRecord.list()
+        }
+      ) { entry in
+        FullSwingView(map: entry.map, resume: entry.resume, showClips: entry.clips)
       }
       .fullScreenCover(isPresented: $lab) { ShotLab() }
       .sheet(isPresented: $history, onDismiss: openSelection) {
@@ -148,9 +146,37 @@ struct PlayHome: View {
         Text(state.notice ?? "")
       }
   }
+  private func start(_ map: GameMap?, resume: RoundRecord? = nil) {
+    guard let map else { return }
+    #if targetEnvironment(macCatalyst)
+      if let resume { state.open(resume) } else { state.begin(map) }
+    #else
+      #if targetEnvironment(simulator)
+        // Keep the bundled landscape movie fixtures available to regression
+        // tests without changing the normal simulator or device entry path.
+        if CommandLine.arguments.contains("-exampleRecorder") {
+          if let resume { state.open(resume) } else { state.begin(map) }
+          return
+        }
+      #endif
+      camera = CameraEntry(map: map, resume: resume)
+    #endif
+  }
+
+  private func tool(_ title: String, _ icon: String, _ id: String, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      VStack(spacing: 6) {
+        Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
+        Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+      }.frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier(id)
+  }
+
   func openSelection() {
     if let resume {
-      state.open(resume)
+      start(resume.map, resume: resume)
       self.resume = nil
     }
   }
@@ -159,18 +185,18 @@ struct PlayHome: View {
   {
     Button(action: action) {
       GeometryReader { geo in
-        let compact = geo.size.height < 200
+        let compact = geo.size.height < 135
         ZStack(alignment: .bottom) {
           Image(mode == .range ? "Range" : mode == .course ? "Coast" : "Pin")
             .resizable().scaledToFill()
             .frame(width: geo.size.width, height: geo.size.height)
-            .clipped().accessibilityHidden(true)
+            .clipped().allowsHitTesting(false).accessibilityHidden(true)
           // The art stays bright at the top and fades to warm black under the title.
           LinearGradient(
             stops: [
               .init(color: ink.opacity(0.95), location: 0),
               .init(color: ink.opacity(0.7), location: 0.28),
-              .init(color: ink.opacity(0), location: 0.62),
+              .init(color: ink.opacity(0), location: 0.8),
             ], startPoint: .bottom, endPoint: .top)
           HStack(alignment: .bottom, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
@@ -178,12 +204,12 @@ struct PlayHome: View {
               Text(note).foregroundStyle(quiet).font(.subheadline).minimumScaleFactor(0.8)
             }.lineLimit(1)
             Spacer(minLength: 0)
-            Image(systemName: "arrow.up.right").font(.footnote.bold())
+            Image(systemName: "chevron.right").font(.footnote.bold())
               .foregroundStyle(linen).frame(width: 32, height: 32)
               .background(linen.opacity(0.14), in: Circle())
           }.padding(.horizontal, compact ? 12 : 16).padding(.bottom, compact ? 10 : 14)
         }.surface(radius: 26)
-      }
+      }.contentShape(Rectangle())
     }.buttonStyle(ModePress()).accessibilityIdentifier(id)
   }
 }

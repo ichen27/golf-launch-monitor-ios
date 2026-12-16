@@ -323,9 +323,11 @@ struct ShotReplay: View {
   // A full-swing archive entry does not necessarily belong to a game.
   // Use the same movie and replay controls without saving a new shot.
   init(clip: FullSwingClip) {
+    var setup = Calibration.initial
+    setup.foam = clip.foam
     self.init(
       shot: Shot(
-        id: clip.id, date: clip.requestedAt, calibration: .initial,
+        id: clip.id, date: clip.requestedAt, calibration: setup,
         capture: clip.capture, reference: Reference(club: clip.club), portraitClipID: clip.id))
   }
 
@@ -347,7 +349,7 @@ struct ShotReplay: View {
       let time = transport.position
       VStack(spacing: 0) {
         GeometryReader { geometry in
-          let tall = portrait && geometry.size.height > geometry.size.width
+          let tall = geometry.size.height > geometry.size.width
           let layout =
             tall ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
           let bar =
@@ -360,7 +362,10 @@ struct ShotReplay: View {
               if let trace, showTracer {
                 if let speed = trace.speed {
                   VStack(spacing: 3) {
-                    Text(portrait ? "Ball · est." : "Ball launch").font(.caption2)
+                    Text(
+                      shot.calibration.foam != nil
+                        ? "Foam launch" : (portrait ? "Ball · est." : "Ball launch")
+                    ).font(.caption2)
                     Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
                   }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
                 }
@@ -469,7 +474,7 @@ struct ShotReplay: View {
             }.frame(width: tall ? nil : 78)
           }.padding(.horizontal, tall ? 8 : 0)
         }.padding(.vertical, 8).buttonStyle(ReplayButton())
-        controls(time).padding(.horizontal, portrait ? 8 : 18).frame(height: 50).frost()
+        controls(time).padding(.horizontal, 8).frame(height: 50).frost()
           .padding(.bottom, 6)
       }
       .foregroundStyle(linen).background(backdrop)
@@ -557,7 +562,7 @@ struct ShotReplay: View {
     // Older analyses can follow a club highlight as the ball. Recheck only
     // the saved impact window in memory, leaving the original score intact.
     let result: PortraitAnalysis?
-    if saved.model != PortraitAnalysis.version && PortraitAnalysis.available {
+    if saved.model != PortraitAnalysis.version(for: clip) && PortraitAnalysis.available {
       result = try? await PortraitAnalysis.analyze(clip, at: saved.frame)
     } else {
       result = saved
@@ -577,7 +582,7 @@ struct ShotReplay: View {
   private func controls(_ time: Double) -> some View {
     let running = transport.player.rate > 0
     let end = max(0.001, transport.duration)
-    return HStack(spacing: portrait ? 5 : 12) {
+    return HStack(spacing: 5) {
       if choosingSpeed {
         ForEach([Float(0.03125), 0.0625, 0.125, 0.25, 0.5, 1], id: \.self) { rate in
           Button {

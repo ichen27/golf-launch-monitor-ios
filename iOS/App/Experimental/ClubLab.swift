@@ -57,7 +57,7 @@ enum ClubLab {
     }
   }
 
-  // A driver can cross most of the visible hitting area in just a few frames.
+  // A driver or a foreshortened upright approach can leave few visible samples.
   // Retry only a failed read, with the same impact time and strictly earlier
   // samples. features() also checks the exposure time of each sensor row.
   static func measure(
@@ -66,7 +66,8 @@ enum ClubLab {
   ) async throws -> (ClubTrack.Window, Reading) {
     func read(includeLastFrame: Bool) async throws -> (ClubTrack.Window, Reading) {
       let window = try await ClubTrack.decode(
-        url, ball: setup.ball, impact: launch.impactSeconds, includeLastFrame: includeLastFrame)
+        url, ball: setup.ball, impact: launch.impactSeconds,
+        includeLastFrame: includeLastFrame, portrait: setup.portraitFoam == true)
       let reading = try await estimate(
         window.delivery, setup: setup, launch: launch, spin: spin, track: track)
       return (window, reading)
@@ -75,7 +76,7 @@ enum ClubLab {
       return try await read(includeLastFrame: false)
     } catch {
       try Task.checkCancellation()
-      guard club == "Driver", available else { throw error }
+      guard club == "Driver" || setup.portraitFoam == true, available else { throw error }
       let (window, reading) = try await read(includeLastFrame: true)
       guard let last = window.delivery.last, last.time > launch.impactSeconds - 0.5 / 240,
         reading.count >= 6, reading.speedError <= 8
