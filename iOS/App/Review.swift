@@ -176,7 +176,13 @@ struct Help: View {
 struct ShotEditor: View {
   @ObservedObject var state: Session
   @State var shot: Shot
+  private func refreshImpact() {
+    guard let portrait, let result = PortraitAnalysis.saved(portrait) else { return }
+    portraitImpact = .portrait(result, club: portrait.club)
+  }
+
   @State private var portrait: FullSwingClip?
+  @State private var portraitImpact: ImpactReading?
   @State private var showPortrait = false
   var onSave: ((Shot) -> Void)? = nil
   @State var error: String?
@@ -226,6 +232,9 @@ struct ShotEditor: View {
           if !shot.hasMovie { Text("Video unavailable").foregroundStyle(caution) }
         }.listRowBackground(panel)
         if shot.portraitClipID != nil {
+          if let data = portraitImpact ?? ImpactReading.saved(shot) {
+            ImpactDiagram(data: data).listRowInsets(EdgeInsets()).listRowBackground(panel)
+          }
           Section("Portrait · Experimental") {
             if let portrait {
               Button {
@@ -244,6 +253,8 @@ struct ShotEditor: View {
           }.listRowBackground(panel)
         } else if shot.supportsClubReplay, let launch = shot.analysis?.launch {
           ClubReview(shot: shot, launch: launch).id(shot.id)
+        } else if let data = ImpactReading.saved(shot) {
+          ImpactDiagram(data: data).listRowInsets(EdgeInsets()).listRowBackground(panel)
         }
         if let game = shot.game { GameMetrics(stroke: game) }
         if let projected = shot.rangeFlight, shot.game == nil {
@@ -395,6 +406,7 @@ struct ShotEditor: View {
       .task {
         if shot.portraitClipID != nil {
           portrait = shot.loadPortraitClip()
+          refreshImpact()
           return
         }
         // An interrupted export can be reconstructed from the archived trace.
@@ -408,7 +420,7 @@ struct ShotEditor: View {
           try state.update(shot)
         } catch { self.error = error.localizedDescription }
       }
-      .sheet(isPresented: $showPortrait) {
+      .sheet(isPresented: $showPortrait, onDismiss: refreshImpact) {
         if let portrait { PortraitReview(clip: portrait) }
       }
       .sheet(isPresented: $share) {

@@ -4,6 +4,44 @@ import XCTest
 @testable import SwingScope
 
 final class PortraitAnalysisTests: XCTestCase {
+  func testImpactUsesThreeDimensionalSpinLoftAndSignedPath() throws {
+    let data = ImpactReading(ball: 104.1, speed: 78.3, loft: 26, attack: -3.4, face: 2.4, path: -5.4)
+    XCTAssertEqual(try XCTUnwrap(data.spinLoft), 30.4, accuracy: 0.05)
+    XCTAssertEqual(try XCTUnwrap(data.smash), 1.33, accuracy: 0.005)
+    XCTAssertEqual(ImpactReading.angle(data.relative, lateral: true), "7.8° R")
+    XCTAssertEqual(ImpactReading.angle(data.path, lateral: true), "5.4° L")
+    let partial = ImpactReading(ball: 94, speed: 0, loft: 29, attack: 1)
+    XCTAssertNil(partial.smash)
+    XCTAssertNil(partial.spinLoft)
+    XCTAssertNil(partial.relative)
+  }
+
+  func testTakeawayStopsAtShadowAndDoesNotFollowClothing() {
+    let ball = Pixel(300, 640)
+    func trail(_ points: [Pixel]) -> [ClubTrack.Sample] {
+      ClubTrack.movingTakeaway(points.enumerated().map {
+        ClubTrack.Sample(point: $0.element, time: Double($0.offset) / 240, takeaway: true)
+      }, ball: ball)
+    }
+    let path = (0..<22).map { Pixel(300 - Double($0) * 5, 640) }
+    XCTAssertEqual(trail(path + [Pixel(220, 640)]).count, path.count)
+    XCTAssertEqual(trail(path + [Pixel(183, 750)]).count, path.count)
+    XCTAssertTrue(trail(Array(repeating: ball, count: 40)).isEmpty)
+    XCTAssertLessThan(trail(path + Array(repeating: path.last!, count: 40)).count, 25)
+  }
+
+  func testPortraitRimRequiresMotionAndAdjacentEvidence() {
+    let luma = [UInt8](repeating: 24, count: 540 * 960)
+    let p = Pixel(301, 690)
+    XCTAssertNil(ClubTrack.movingEdge(near: p, luma: luma, background: luma, width: 540))
+    let edge = ClubTrack.Edge(center: p, slope: 0.25)
+    let first = ClubTrack.Sample(point: p, time: 0, edge: edge)
+    XCTAssertNil(ClubTrack.consistentEdges([first])[0].edge)
+    let q = Pixel(312, 680)
+    let next = ClubTrack.Sample(point: q, time: 1.0 / 240, edge: .init(center: q, slope: 0.25))
+    XCTAssertNotNil(ClubTrack.consistentEdges([first, next])[0].edge)
+  }
+
   private func clip(
     club: String = "7 iron", readout: Double? = 0.0025, tee: Int = 0,
     view: FullSwingViewpoint = .trailArm

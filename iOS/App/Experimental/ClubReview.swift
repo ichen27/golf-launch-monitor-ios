@@ -44,6 +44,9 @@ struct ClubReview: View {
   var body: some View {
     Section("Experimental · Club delivery") {
       if let result {
+        if let data = ImpactReading.saved(shot, reading: result.reading) {
+          ImpactDiagram(data: data).listRowInsets(EdgeInsets())
+        }
         if let reading = result.reading {
           HStack {
             Reading(label: "Club speed", value: String(format: "%.1f", reading.speed), unit: "mph")

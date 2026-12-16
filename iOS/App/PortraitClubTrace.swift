@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 
 /// Replay only. Find a moving, head-sized patch near contact in the upright
 /// portrait crop. No club delivery or simulated trajectory enters this search.
@@ -159,10 +160,50 @@ extension ClubReplay {
       address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
       diameter: first[3])
     let samples = positions.sorted { $0.key < $1.key }.map { index, p in
-      ClubTrack.Sample(
-        point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
-        time: times[range.lowerBound + index])
+      // Use a distant frame for contrast so the moving rim cannot be
+      // mistaken for a stationary mat seam. Work in upright image axes.
+      let reference = index < frames.count / 2 ? frames.count - 1 : 0
+      let edge = ClubTrack.movingEdge(
+        near: p, luma: frames[index], background: frames[reference],
+        width: PortraitClubTrace.width)
+      let moving = edge.flatMap { hit -> ClubTrack.Edge? in
+        guard hit.center.distance(ball[index] ?? Pixel(geometry.address[0], geometry.address[1] - shift)) > 0.6 * first[3] else { return nil }
+        return ClubTrack.Edge(
+          center: Pixel(hit.center.x + Double(origin[0]), hit.center.y + Double(origin[1])),
+          slope: hit.slope)
+      }
+      return ClubTrack.Sample(
+        point: Pixel(p.x + Double(origin[0]), p.y + Double(origin[1])),
+        time: times[range.lowerBound + index], edge: moving)
     }
-    return Self(samples: samples, reading: nil, failure: nil)
+    return Self(samples: ClubTrack.consistentEdges(samples), reading: nil, failure: nil)
+  }
+
+  // The launch crop is too short to include the takeaway. Reuse the
+  // horizontal follower on upright full frames, seeded by the impact burst.
+  func extendedPortrait(_ clip: FullSwingClip, address: Pixel, flight: [Detection]) async throws -> Self {
+    guard let first = samples.first else { return self }
+    let asset = AVURLAsset(url: clip.movie)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return self }
+    let start = try await track.load(.timeRange).start.seconds
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+    ])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { return self }
+    reader.add(output)
+    reader.timeRange = CMTimeRange(
+      start: CMTime(seconds: start + max(0, first.time - 0.16), preferredTimescale: 60000),
+      duration: CMTime(seconds: 0.035, preferredTimescale: 60000))
+    guard reader.startReading(), let sample = output.copyNextSampleBuffer(),
+      let pixel = CMSampleBufferGetImageBuffer(sample) else { return self }
+    let background = try ClubTrack.grayscale(pixel, upright: true)
+    reader.cancelReading()
+    try Task.checkCancellation()
+    let expanded = try await ClubTrack.expanded(
+      .init(delivery: samples, background: background), url: clip.movie,
+      ball: address, flight: flight, upright: true)
+    return Self(samples: expanded, reading: nil, failure: nil)
   }
 }
