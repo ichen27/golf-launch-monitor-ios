@@ -10,10 +10,15 @@ enum PortraitSolver {
   private static let model = Result { try PortraitForest("PortraitSolver.bin") }
   private static let zoneModel = Result { try PortraitForest("PortraitZone.bin") }
 
+  private static let residualModel = Result {
+    try PortraitForest("PortraitResidual.bin", residual: true)
+  }
+
   static func solve(
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
-    matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String
-  ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool)? {
+    matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String,
+    teeMM: Int? = nil
+  ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double])? {
     guard eye.count == 3, eye.allSatisfy(\.isFinite),
       matrix.count == 3, matrix.allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isFinite) }),
       offset.count == 2,
@@ -27,7 +32,9 @@ enum PortraitSolver {
     else { return nil }
     let point = XY(address)
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
-    let ball = XYZ(0, 0, radius + (club == "Driver" ? 0.035 : 0))
+    let tee = teeMM ?? (club == "Driver" ? 35 : 0)
+    guard (0...60).contains(tee) else { return nil }
+    let ball = XYZ(0, 0, radius + Double(tee) / 1000)
     let start = rotation * (ball - camera)
     guard start.z > 0.25 else { return nil }
     // The fixed-station forests learned the apparent drift at a 48 cm
@@ -49,12 +56,28 @@ enum PortraitSolver {
     features += clubData + [scan, exposure, diameter]
     features += motion
     guard features.allSatisfy(\.isFinite) else { return nil }
-    let values = try forest.predict(features, geometricLaunch: offStation)
+    var values = try forest.predict(features, geometricLaunch: offStation)
     guard values.allSatisfy(\.isFinite), values[0] > 0, values[3] > 0,
       values[10] >= 0
     else { return nil }
     let track = path.map(\.row)
-    return (values, track, clubFromLaunch)
+    // Compare depth from apparent size with the center-only fit. The second
+    // solution shares the track, clock and projection with the primary fit.
+    let alternate = launch(
+      path, start: start, rotation: rotation, focal: focal,
+      offset: XY(Double(offset[0]), Double(offset[1])), scan: scan, centersOnly: !offStation)
+    var station = values + Array(features.prefix(19))
+    station += [
+      camera.x, camera.y, camera.z, yaw, matrix[2][2], Double(tee), across,
+      offStation ? 1 : 0, clubFromLaunch ? 1 : 0,
+    ]
+    station += Array(alternate.prefix(5))
+    station += (0..<3).map { alternate[$0] - features[$0] }
+    station += motion
+    if PortraitForest.hasResidual {
+      values = try residualModel.get().correct(station)
+    }
+    return (values, track, clubFromLaunch, station)
   }
 
   // Approximate the depth of the club at ground level from the lower edge
@@ -568,11 +591,16 @@ private struct PortraitForest {
   static let hasZone = FileManager.default.fileExists(
     atPath: directory.appendingPathComponent("PortraitZone.bin").path)
 
-  init(_ file: String) throws {
+  static let hasResidual = FileManager.default.fileExists(
+    atPath: directory.appendingPathComponent("PortraitResidual.bin").path)
+
+  init(_ file: String, residual: Bool = false) throws {
     let bytes = try Data(
       contentsOf: Self.directory.appendingPathComponent(file),
       options: .mappedIfSafe)
-    guard bytes.prefix(8) == Data("DTPS0001".utf8) else { throw Failure.invalidModel }
+    guard bytes.prefix(8) == Data((residual ? "DTPR0001" : "DTPS0001").utf8) else {
+      throw Failure.invalidModel
+    }
     var table: [String: [Double]] = [:]
     var sets: [TreeSet] = []
     var mix: [Double] = []
@@ -591,20 +619,29 @@ private struct PortraitForest {
         guard d.isFinite else { throw Failure.invalidModel }
         return d
       }
-      mix = try [number(), number(), number()]
-      let clubCount = try integer()
-      guard mix.allSatisfy({ (0...1).contains($0) }), (1...256).contains(clubCount)
-      else { throw Failure.invalidModel }
-      for _ in 0..<clubCount {
-        let start = try advance(8)
-        let name = String(decoding: buffer[start..<cursor].prefix { $0 != 0 }, as: UTF8.self)
-        guard !name.isEmpty, table[name] == nil else { throw Failure.invalidModel }
-        table[name] = try [number(), number(), number()]
+      if residual {
+        let limits = [12.0, 5, 3, 12, 7, 6, 5, 5, 8, 8, 1800, 15]
+        for limit in limits {
+          let bound = try number()
+          guard (0...limit).contains(bound) else { throw Failure.invalidModel }
+          mix.append(bound)
+        }
+      } else {
+        mix = try [number(), number(), number()]
+        let clubCount = try integer()
+        guard mix.allSatisfy({ (0...1).contains($0) }), (1...256).contains(clubCount)
+        else { throw Failure.invalidModel }
+        for _ in 0..<clubCount {
+          let start = try advance(8)
+          let name = String(decoding: buffer[start..<cursor].prefix { $0 != 0 }, as: UTF8.self)
+          guard !name.isEmpty, table[name] == nil else { throw Failure.invalidModel }
+          table[name] = try [number(), number(), number()]
+        }
       }
       for i in 0..<12 {
         let count = try integer()
         let nodes = try integer()
-        let stride = i == 11 ? 24 : 16
+        let stride = i == 11 && !residual ? 24 : 16
         guard (1...4096).contains(count), nodes >= count else { throw Failure.invalidModel }
         let roots = try (0..<count).map { _ in try integer() }
         guard roots.first == 0, roots.last! < nodes,
@@ -621,37 +658,64 @@ private struct PortraitForest {
     data = bytes
   }
 
+  private func evaluate(_ index: Int, _ x: [Float], _ buffer: UnsafeRawBufferPointer) throws
+    -> SIMD2<Double>
+  {
+    let forest = trees[index]
+    var total = SIMD2<Double>.zero
+    for (tree, root) in forest.roots.enumerated() {
+      var node = root
+      let end = tree + 1 < forest.roots.count ? forest.roots[tree + 1] : forest.count
+      for depth in 0...14 {
+        guard node >= root, node < end else { throw Failure.invalidModel }
+        let at = forest.start + node * forest.stride
+        let feature = Int(buffer.loadUnaligned(fromByteOffset: at, as: Int32.self))
+        let value = buffer.loadUnaligned(fromByteOffset: at + 8, as: Double.self)
+        guard value.isFinite else { throw Failure.invalidModel }
+        if feature == -1 {
+          total.x += value
+          if forest.stride == 24 {
+            total.y += buffer.loadUnaligned(fromByteOffset: at + 16, as: Double.self)
+          }
+          break
+        }
+        guard depth < 14, x.indices.contains(feature) else { throw Failure.invalidModel }
+        node =
+          Double(x[feature]) > value
+          ? Int(buffer.loadUnaligned(fromByteOffset: at + 4, as: Int32.self)) : node + 1
+      }
+    }
+    return total / Double(forest.roots.count)
+  }
+
+  // Inputs: 12 base predictions, 19 camera fit features, nine station
+  // fields, eight alternate fit features and 80 silhouette measurements.
+  func correct(_ station: [Double]) throws -> [Double] {
+    guard station.count == 128, blend.count == 12, station.allSatisfy(\.isFinite)
+    else { throw Failure.invalidModel }
+    var x = station.map(Float.init)
+    if station[39] > 0 {
+      for i in 48..<128 { x[i] = 0 }
+    }
+    var values = Array(station.prefix(12))
+    try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+      for i in 0..<12 where blend[i] > 0 {
+        let delta = try evaluate(i, x, buffer).x
+        guard delta.isFinite else { throw Failure.invalidModel }
+        values[i] += max(-blend[i], min(blend[i], delta))
+      }
+    }
+    guard values[0] > 0, values[0] <= 300, values[1] > 0, values[1] < 90,
+      abs(values[2]) < 45, values[3] > 0, (0...30000).contains(values[10])
+    else { return Array(station.prefix(12)) }
+    values[11] = atan2(sin(values[11] * .pi / 180), cos(values[11] * .pi / 180)) * 180 / .pi
+    return values
+  }
+
   func predict(_ features: [Double], geometricLaunch: Bool) throws -> [Double] {
     try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
-      func evaluate(_ index: Int, _ x: [Float]) throws -> SIMD2<Double> {
-        let forest = trees[index]
-        var total = SIMD2<Double>.zero
-        for (tree, root) in forest.roots.enumerated() {
-          var node = root
-          let end = tree + 1 < forest.roots.count ? forest.roots[tree + 1] : forest.count
-          for depth in 0...14 {
-            guard node >= root, node < end else { throw Failure.invalidModel }
-            let at = forest.start + node * forest.stride
-            let feature = Int(buffer.loadUnaligned(fromByteOffset: at, as: Int32.self))
-            let value = buffer.loadUnaligned(fromByteOffset: at + 8, as: Double.self)
-            guard value.isFinite else { throw Failure.invalidModel }
-            if feature == -1 {
-              total.x += value
-              if forest.stride == 24 {
-                total.y += buffer.loadUnaligned(fromByteOffset: at + 16, as: Double.self)
-              }
-              break
-            }
-            guard depth < 14, x.indices.contains(feature) else { throw Failure.invalidModel }
-            node =
-              Double(x[feature]) > value
-              ? Int(buffer.loadUnaligned(fromByteOffset: at + 4, as: Int32.self)) : node + 1
-          }
-        }
-        return total / Double(forest.roots.count)
-      }
       let x = features.map(Float.init)
-      var head = try (0..<10).map { try evaluate($0, x).x }
+      var head = try (0..<10).map { try evaluate($0, x, buffer).x }
       for i in 0..<3 {
         let weight = geometricLaunch && i < 2 ? 0 : blend[i]
         head[i] = features[i] + weight * (head[i] - features[i])
@@ -673,8 +737,8 @@ private struct PortraitForest {
         speed * sin(loft * .pi / 180), speed * sin(angle * .pi / 180),
         ball / max(speed, 1), launch - dynamic, direction - face,
       ].map(Float.init)
-      let rate = try evaluate(10, contact).x
-      let axis = try evaluate(11, contact)
+      let rate = try evaluate(10, contact, buffer).x
+      let axis = try evaluate(11, contact, buffer)
       return head + [rate, atan2(axis.x, axis.y) * 180 / .pi]
     }
   }

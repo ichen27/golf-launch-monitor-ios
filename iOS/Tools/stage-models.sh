@@ -62,6 +62,10 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
   fi
+  if [[ -f "$PORTRAIT_MODEL_DIR/PortraitResidual.bin" ]]; then
+    test -s "$portrait/PortraitZone.bin" || { echo "error: Station model needs the zone model."; exit 1; }
+    cp "$PORTRAIT_MODEL_DIR/PortraitResidual.bin" "$portrait/"
+  fi
 fi
 
 # This private kit must be explicitly requested independently of regular club

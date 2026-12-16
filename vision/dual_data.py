@@ -59,7 +59,7 @@ def identifiers(event, miss):
     return hashlib.sha256(raw).hexdigest()[:20]
 
 
-def render_window(renderer, event, mode, miss, *, lateral=None):
+def render_window(renderer, event, mode, miss, *, lateral=None, station=None):
     import cv2
 
     key = identifiers(event, miss)
@@ -71,6 +71,10 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
     exposure = rng.uniform(0.00028, 0.0026 if indoor else 0.0012)
     phase = rng.uniform(-1, 1)
     tee = 0.035 if event["club"] == "Driver" else 0.0
+    if station is not None:
+        if mode != "portrait" or lateral is not None:
+            raise ValueError("Station override requires an upright camera")
+        cam, tee = station(cam, tee)
     seed = int(rng.integers(10000, 900000))
     swing = EngineSwing(event, seed, tee, miss)
     address = cam.project(swing.origin)[:2] + rng.normal(0, 0.85, 2)
@@ -102,6 +106,8 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
         scan=scan,
         exposure=exposure,
     )
+    if station is not None:
+        meta["teeMM"] = round(tee * 1000)
     labels = (
         [event["launch"][k] for k in LAUNCH[:3]]
         + [event["delivery"][k] for k in DELIVERY]

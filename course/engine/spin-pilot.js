@@ -201,3 +201,13 @@ if (
     throw Error("Supply a new private output directory");
   console.log(writePilot(process.argv[2]));
 }
+
+// A new namespace keeps all three camera-calibration partitions out of the
+// original pilot and the numerical spin augmentation stream.
+export function stationEvent(split, index) {
+  if (!Object.hasOwn(counts, split) || !Number.isSafeInteger(index) ||
+      index < 0 || index >= 10000) throw RangeError("Invalid station event key");
+  const p = plannedStrike("portrait-station-v1/" + split, index);
+  const result = solve(p.config);
+  return { ...p, ...result, split, version: "portrait-station-v1" };
+}
