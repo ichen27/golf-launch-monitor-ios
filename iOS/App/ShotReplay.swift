@@ -71,6 +71,19 @@ struct CameraTrace {
     )
   }
 
+  // Project a horizontal tangent to the estimated face through the
+  // address point. The setup matrix is in upright camera axes (y up).
+  func faceBearing(_ degrees: Double, setup: PortraitGeometry) -> Double? {
+    guard portrait, degrees.isFinite else { return nil }
+    let a = degrees * .pi / 180
+    let tangent = setup.matrix.map { cos(a) * $0[1] - sin(a) * $0[0] }
+    let p = samples[0].point
+    let dx = setup.focal * tangent[0] - (p.x - 269.5) * tangent[2]
+    let dy = -setup.focal * tangent[1] - (p.y - 479.5) * tangent[2]
+    guard hypot(dx, dy) > 1 else { return nil }
+    return atan2(dy, dx)
+  }
+
   var portrait: Bool { imageSize.height > imageSize.width }
   var impact: Double { samples[0].time }
 
@@ -101,6 +114,9 @@ struct TrackingOverlay: View {
   let club: ClubReplay?
   let time: Double
   var zoom: CGFloat = 1
+  var delivery: ImpactReading?
+  var faceBearing: Double?
+  var zoomAnchor: UnitPoint = .center
 
   static func labelRect(anchor: CGPoint, text: CGSize, size: CGSize, left: Bool) -> CGRect {
     let w = min(text.width + 18, size.width)
@@ -126,19 +142,28 @@ struct TrackingOverlay: View {
         }
       }
       func badge(_ title: String, at p: CGPoint, color: Color, left: Bool) {
-        let text = ctx.resolve(
+        // Draw labels in the visible viewport so close-up keeps the same type size.
+        let x = (1 - 1 / zoom) * zoomAnchor.x * size.width
+        let y = (1 - 1 / zoom) * zoomAnchor.y * size.height
+        let anchor = CGPoint(x: (p.x - x) * zoom, y: (p.y - y) * zoom)
+        guard CGRect(origin: .zero, size: size).contains(anchor) else { return }
+        var canvas = ctx
+        canvas.translateBy(x: x, y: y)
+        canvas.scaleBy(x: 1 / zoom, y: 1 / zoom)
+        let text = canvas.resolve(
           Text(title).font(.caption.bold().monospacedDigit()).foregroundColor(color))
-        let rect = Self.labelRect(anchor: p, text: text.measure(in: size), size: size, left: left)
+        let rect = Self.labelRect(anchor: anchor, text: text.measure(in: size), size: size, left: left)
         var leader = Path()
-        leader.move(to: p)
+        leader.move(to: anchor)
         leader.addLine(to: CGPoint(x: rect.midX, y: rect.midY))
-        ctx.stroke(leader, with: .color(color), lineWidth: 1)
-        ctx.fill(Path(roundedRect: rect, cornerRadius: 7), with: .color(ink.opacity(0.94)))
-        ctx.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
+        canvas.stroke(leader, with: .color(color), lineWidth: 1)
+        canvas.fill(Path(roundedRect: rect, cornerRadius: 7), with: .color(ink.opacity(0.94)))
+        canvas.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
       }
       if let club {
         let visible = club.samples.prefix { $0.time <= time + 0.000001 }
         var solid = Path()
+        var back = Path()
         var filled = Path()
         for (previous, sample) in zip(visible, visible.dropFirst()) {
           guard sample.time - previous.time < 0.005, previous.takeaway == sample.takeaway else {
@@ -147,23 +172,27 @@ struct TrackingOverlay: View {
           let ends = [screen(previous.point), screen(sample.point)]
           if previous.interpolated || sample.interpolated {
             filled.addLines(ends)
+          } else if sample.takeaway {
+            back.addLines(ends)
           } else {
             solid.addLines(ends)
           }
         }
+        line(back, color: Color(red: 0.77, green: 0.67, blue: 1), width: 2)
         line(solid, color: clubColor, width: 2.5)
-        ctx.stroke(filled, with: .color(clubColor), style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+        ctx.stroke(filled, with: .color(clubColor), style: StrokeStyle(lineWidth: 2 / zoom, dash: [3 / zoom, 2 / zoom]))
         if let head = visible.last, time - head.time < 0.0043 {
           let p = screen(head.point)
-          let label =
-            head.interpolated
-            ? "Estimated position"
-            : (head.takeaway ? "Takeaway" : club.speed.map { "Club at strike ≈ " + $0 } ?? "Club")
-          if trace?.portrait != true {
-            badge(label, at: p, color: clubColor, left: true)
+          let speed = delivery?.speed.map { String(format: "%.1f mph", $0) } ?? club.speed
+          var label = speed.map { "Strike ≈ " + $0 } ?? "Club"
+          if head.takeaway { label = "Backswing" }
+          if head.interpolated { label = "Estimated position" }
+          if let face = delivery?.face, let trace, abs(time - trace.impact) < 0.035 {
+            label += "\nFace ≈ " + ImpactReading.angle(face, lateral: true)
           }
+          badge(label, at: p, color: head.takeaway ? Color(red: 0.77, green: 0.67, blue: 1) : clubColor, left: true)
           if let edge = head.edge {
-            line(edge.line(center: screen(edge.center), halfWidth: 15), color: .white, width: 2)
+            line(edge.line(center: screen(edge.center), halfWidth: 15 / zoom), color: .white, width: 2)
           } else {
             let r = 8 / zoom
             line(
@@ -173,13 +202,24 @@ struct TrackingOverlay: View {
         }
       }
       if let trace {
+        if let faceBearing, time >= trace.impact - 0.000001 {
+          // Leave the projected face at contact. The white rim follows
+          // image evidence independently as the head moves past the ball.
+          let p = screen(trace.samples[0].point)
+          let dx = 20 * cos(faceBearing) / zoom
+          let dy = 20 * sin(faceBearing) / zoom
+          var bar = Path()
+          bar.move(to: CGPoint(x: p.x - dx, y: p.y - dy))
+          bar.addLine(to: CGPoint(x: p.x + dx, y: p.y + dy))
+          line(bar, color: .orange, width: 3)
+        }
         guard let head = trace.visible(at: time).last else { return }
         line(trace.path(at: time, size: size), color: accent, width: 3)
         // Keep the trail but remove the marker when the ball leaves the crop.
         guard !trace.portrait || time - head.time < trace.frame else { return }
         let p = trace.screen(head.point, in: size)
-        if !trace.portrait, let speed = trace.speed {
-          badge(String(format: "Ball launch %.1f mph", speed), at: p, color: accent, left: false)
+        if let speed = trace.speed {
+          badge(String(format: "Ball ≈ %.1f mph", speed), at: p, color: accent, left: false)
         }
         let r = 7 / zoom
         line(
@@ -302,6 +342,9 @@ struct ShotReplay: View {
   @State private var checking = false
   @State private var showTracer = true
   @State private var club: ClubReplay?
+  @State private var portraitData: ImpactReading?
+  @State private var faceBearing: Double?
+  @State private var showImpact = false
   @State private var showClub = false
   @State private var closeUp = false
   @State private var choosingSpeed = false
@@ -332,6 +375,10 @@ struct ShotReplay: View {
   }
 
   private var portrait: Bool { shot.portraitClipID != nil }
+
+  private var impactData: ImpactReading? {
+    portraitData ?? ImpactReading.saved(shot, reading: club?.reading)
+  }
 
   private var start: Double { max(0, (trace?.impact ?? 0) - 0.15) }
   private var title: String {
@@ -370,9 +417,23 @@ struct ShotReplay: View {
                   }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
                 }
                 if portrait {
-                  Label(club?.samples.isEmpty == false ? "Club" : "No track", systemImage: "scope")
-                    .font(.caption.bold()).foregroundStyle(clubColor)
-                    .accessibilityIdentifier("portraitClubTrace")
+                  VStack(spacing: 3) {
+                    Text("Club · strike").font(.caption2)
+                    Text(portraitData?.speed.map { String(format: "%.1f mph", $0) }
+                      ?? (club?.samples.isEmpty == false ? "Tracked" : "—"))
+                      .font(.caption.bold().monospacedDigit())
+                  }.foregroundStyle(clubColor).accessibilityIdentifier("portraitClubTrace")
+                  if let face = portraitData?.face {
+                    Button {
+                      transport.seek(trace.impact)
+                    } label: {
+                      VStack(spacing: 3) {
+                        Label("Face", systemImage: "pause.circle").font(.caption2)
+                        Text(ImpactReading.angle(face, lateral: true)).font(.caption.bold().monospacedDigit())
+                      }.foregroundStyle(.orange)
+                    }.accessibilityLabel("Pause at estimated face angle")
+                      .accessibilityIdentifier("inspectFace")
+                  }
                 }
                 if clubEligible {
                   Button {
@@ -420,7 +481,8 @@ struct ShotReplay: View {
                       MovieSurface(player: transport.player)
                         .overlay {
                           if showTracer, let trace {
-                            TrackingOverlay(trace: trace, club: club, time: time, zoom: zoom)
+                            TrackingOverlay(trace: trace, club: club, time: time, zoom: zoom,
+                              delivery: impactData, faceBearing: faceBearing, zoomAnchor: zoomAnchor)
                           }
                         }
                         .frame(width: surface.size.width, height: surface.size.height)
@@ -439,6 +501,17 @@ struct ShotReplay: View {
             bar {
               Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
               Spacer()
+              if impactData != nil {
+                Button {
+                  transport.pause()
+                  showImpact = true
+                } label: {
+                  VStack(spacing: 4) {
+                    Image(systemName: "chart.bar.xaxis")
+                    Text("Analysis")
+                  }
+                }.accessibilityIdentifier("impactAnalysis")
+              }
               if portrait && trace != nil {
                 Button {
                   closeUp.toggle()
@@ -530,6 +603,19 @@ struct ShotReplay: View {
         if let club, let launch { ClubZoom(shot: shot, club: club, launch: launch) }
       }
       .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
+      .sheet(isPresented: $showImpact) {
+        if let data = impactData {
+          VStack(spacing: 0) {
+            HStack {
+              Text(shot.reference.club).font(.headline)
+              Spacer()
+              Button("Done") { showImpact = false }.buttonStyle(ToolButton())
+                .accessibilityIdentifier("closeImpact")
+            }.padding(.horizontal).padding(.vertical, 8)
+            ScrollView { ImpactDiagram(data: data).padding(.horizontal, 10).padding(.bottom) }
+          }.foregroundStyle(linen).background(backdrop)
+        }
+      }
       .sheet(isPresented: $showFlight) {
         if let projection {
           FlightView(projection: projection, foam: shot.calibration.foam != nil, autoplay: true)
@@ -555,6 +641,7 @@ struct ShotReplay: View {
       await transport.load(shot.movie, start: 0, autoplay: true)
       return
     }
+    portraitData = .portrait(saved, club: clip.club)
     checking = true
     await transport.load(shot.movie, start: max(0, times[saved.frame] - 0.15), autoplay: false)
     guard !transport.failed, !Task.isCancelled else { return }
@@ -570,13 +657,22 @@ struct ShotReplay: View {
     if let result, !Task.isCancelled,
       let path = CameraTrace(portrait: result, setup: setup, times: times)
     {
-      let head = await ClubReplay.portrait(clip, result: result, geometry: setup)
-      guard !Task.isCancelled else { return }
       trace = path
-      club = head
+      portraitData = .portrait(result, club: clip.club)
+      faceBearing = portraitData?.face.flatMap { path.faceBearing($0, setup: setup) }
+      club = await ClubReplay.portrait(clip, result: result, geometry: setup)
     }
     checking = false
     if !Task.isCancelled, initial == transport.request { transport.seek(start, play: true) }
+    guard let club, let trace, !Task.isCancelled else { return }
+    let flight = trace.samples.dropFirst().map {
+      Detection(pixel: $0.point, diameter: 0, time: $0.time, probability: 1)
+    }
+    if let longer = try? await club.extendedPortrait(
+      clip, address: trace.samples[0].point, flight: flight), !Task.isCancelled
+    {
+      self.club = longer
+    }
   }
 
   private func controls(_ time: Double) -> some View {
@@ -614,9 +710,14 @@ struct ShotReplay: View {
         }
         .accessibilityLabel(running ? "Pause" : "Play").accessibilityIdentifier("replayPlay")
         Button {
-          transport.seek(0, play: true)
+          closeUp = false
+          let takeaway = club?.samples.first(where: { $0.takeaway })?.time
+          transport.seek(portrait ? max(0, (takeaway ?? 0) - 0.08) : 0, play: true)
         } label: {
-          Image(systemName: "backward.end.fill").frame(width: 30, height: 44)
+          VStack(spacing: 2) {
+            Image(systemName: "backward.end.fill")
+            if portrait { Text("Swing").font(.caption2.bold()) }
+          }.frame(width: 36, height: 44)
         }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
         Slider(
           value: Binding(
