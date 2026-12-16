@@ -334,7 +334,8 @@ struct ShotReplay: View {
             if let trace, showTracer {
               if let speed = trace.speed {
                 VStack(spacing: 3) {
-                  Text(shot.portraitClipID == nil ? "Ball launch" : "Estimated").font(.caption2)
+                  Text(shot.calibration.foam != nil ? "Foam launch" :
+                    (shot.portraitClipID == nil ? "Ball launch" : "Estimated")).font(.caption2)
                   Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
                 }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
               }

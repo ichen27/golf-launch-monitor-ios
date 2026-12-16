@@ -13,6 +13,18 @@ struct PortraitAnalysis: Codable {
   let optical: [Double]?
   let flight: RegulationProjection?
   var clubFromLaunch: Bool?
+  // Foam values contain just the three fitted ball quantities. Club and
+  // simulated regulation outputs stay separate from the recorded launch.
+  var foam: Analysis?
+  var projection: RegulationProjection? {
+    if let foam { return foam.regulationProjection }
+    return flight
+  }
+
+  static let foamVersion = "trail-arm-foam-v1"
+  static func version(for clip: FullSwingClip) -> String {
+    clip.foam == nil ? version : foamVersion
+  }
 
   static let version = "trail-arm-v3"
   static var directory: URL {
@@ -22,13 +34,15 @@ struct PortraitAnalysis: Codable {
     FileManager.default.fileExists(atPath: directory.appending(path: "PortraitSolver.bin").path)
   }
 
-  static func url(_ clip: FullSwingClip) -> URL { clip.folder.appending(path: version + ".json") }
+  static func url(_ clip: FullSwingClip) -> URL {
+    clip.folder.appending(path: version(for: clip) + ".json")
+  }
 
   static func savedURL(_ clip: FullSwingClip) -> URL {
     // Keep archived estimates readable. Never rewrite the old sidecar.
     let current = url(clip)
     let found = FileManager.default.fileExists(atPath: current.path)
-    return found ? current : clip.folder.appending(path: "trail-arm-v2.json")
+    return found || clip.foam != nil ? current : clip.folder.appending(path: "trail-arm-v2.json")
   }
 
   static func saved(_ clip: FullSwingClip) -> Self? {
@@ -36,7 +50,8 @@ struct PortraitAnalysis: Codable {
     guard let data = try? Data(contentsOf: source),
       let r = try? JSONDecoder().decode(Self.self, from: data),
       r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
-      r.values.count == 12,
+      (clip.foam != nil) == (r.foam != nil),
+      r.values.count == (r.foam == nil ? 12 : 3),
       clip.clock?.seconds.indices.contains(r.frame) == true,
       r.optical.map({ $0.count == 3 }) ?? true
     else { return nil }
@@ -96,6 +111,27 @@ struct PortraitAnalysis: Codable {
       let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
       let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
       let rows = try detector.candidates(frames)
+      if clip.foam != nil {
+        let setup = try geometry.foamSetup(clip)
+        let pose = try setup.solve()
+        let diameter = 2 * setup.ballRadius * setup.focal / pose.center.z
+        guard
+          let track = PortraitSolver.ballTrack(
+            frames: frames, candidates: rows, address: address, diameter: diameter)
+        else { continue }
+        let detections = try geometry.foamDetections(track, times: times[range])
+        guard let launch = Estimator.stableFoamFit(detections, setup),
+          abs(launch.impactSeconds - times[center]) <= 2.0 / 240
+        else { continue }
+        let analysis = Analysis(
+          times: Array(times[range]), track: detections, launch: launch, status: "Foam launch")
+        let foam = await ClubLab.projectFoam(
+          analysis, url: clip.movie, setup: setup, club: clip.club, fps: clip.capture.fps)
+        return Self(
+          clipID: clip.id, model: foamVersion, frame: center, manual: manual != nil,
+          addressRefined: mark != nil, values: [launch.mph, launch.elevation, launch.direction],
+          track: track, optical: nil, flight: nil, foam: foam)
+      }
       guard
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
@@ -112,6 +148,9 @@ struct PortraitAnalysis: Codable {
         optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch)
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
+    if clip.foam != nil {
+      throw Issue("No stable foam flight. Check the profile, lighting and visible ball travel.")
+    }
     throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
   }
 }

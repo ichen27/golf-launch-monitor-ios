@@ -20,6 +20,14 @@ final class RecorderTests: XCTestCase {
       profile.tap()
       let frame = app.buttons["frameFullSwing"]
       XCTAssertTrue(frame.waitForExistence(timeout: 5))
+      let ball = app.segmentedControls["portraitBallType"]
+      guard ball.waitForExistence(timeout: 3) else {
+        throw XCTSkip("Optional portrait model assets required.")
+      }
+      ball.buttons["Foam"].tap()
+      let help = app.staticTexts.containing(
+        NSPredicate(format: "label CONTAINS %@", "white foam ball")).firstMatch
+      XCTAssertTrue(help.waitForExistence(timeout: 2))
       frame.tap()
       let start = app.buttons["startPortraitAuto"]
       if !start.waitForExistence(timeout: 4) {
