@@ -4,7 +4,7 @@ Strike is an experimental, unscored Range camera. It tracks a white regulation b
 
 ## Set up a physical trial
 
-1. Open a fresh **Range → Strike · Overhead → Open Strike**. Mount the phone securely outside the swing and flight path. Turn its top edge left. Use the wide rear camera in bright light. The exposure display is the device reading, which can lag the individual frame.
+1. Open a fresh **Range → Strike → Open Strike**. Mount the phone securely outside the swing and flight path. Turn its top edge left. Use the wide rear camera in bright light. The exposure display is the device reading, which can lag the individual frame.
 2. For a starting point, put the lens around 1.6 m above the ball, roughly 1 m across the target line and 40 cm downrange. Aim down about 58°. Keep the phone's long edge parallel to the target line. The camera looks across the line at a point **ahead** of the ball. Turning it back to point directly at the ball changes the direction reference. Use another location if equipment or the player would enter the swing or shot path.
 3. Confirm the arrow points along play. Place the ball about one third of the way across the preview, leaving the other two thirds for flight. Tap the ball. The ring follows the lock. Check for 240 fps, short exposure near 1/6000 s and a level mount. At 120 fps the camera can record fewer positions and optical spin is disabled.
 4. For ordinary balls leave **Asymmetric dots** off. Enable it only for irregular, high-contrast, widely distributed dots. Lines, repeated logos and symmetric patterns can alias. The optical estimator only accepts sufficiently supported rotation tracks. Check the source beside the reading.

@@ -2,9 +2,15 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then tap **Set up camera**. Keep the iPhone upright for [setup and play](../docs/WHOLE-SWING-IOS.md). The camera estimates launch and the game simulates flight, bounce and roll. Accuracy, trigger reliability and latency still need real-device measurements.
+On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then select the camera. The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
 
-A new Range also offers [Strike · Overhead](../docs/STRIKE.md). Select it and tap **Open Strike** for an unscored close-up of the club and ball. Only this camera surface turns sideways for the high front-side mount. Select **Swing · Full body** to use the regular portrait camera.
+| Camera | How to use it | What the recording supports |
+| --- | --- | --- |
+| [Swing](../docs/WHOLE-SWING-IOS.md) | Stand the phone upright near the trail arm. | Full-body replay with optional [motion review](../docs/SWING-MOTION.md). Body points are two-dimensional. Small club and ball details can be hard to resolve. |
+| [Horizontal](#horizontal-setup) | Turn the top edge left and use the angled rear view. | Closer clubhead and ball footage. A rear view cannot directly show the striking surface at contact. Spin can still be estimated or unavailable. |
+| [Strike](../docs/STRIKE.md) | In Range only, tap **Open Strike**. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white ball. Bursts are saved separately. Strike creates no game or score and leaves the last game camera unchanged. |
+
+The two game cameras estimate launch and share the same flight, bounce and roll simulation. Accuracy, trigger reliability and latency still need real-device measurements.
 
 Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
@@ -44,7 +50,7 @@ The [shared engine build](../docs/ENGINE.md#rebuild-and-verify) packages the Jav
 
 For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the game is unavailable during live play, use **… → Change setup** to retry. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
 
-- **Range, Closest to the Pin and Play a Course** use the upright recorder and preserve saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
+- **Range, Closest to the Pin and Play a Course** support both game cameras and preserve saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
 - **More → Arc Lab → Build a shot** opens Shot Lab on the Unity practice field. Choose **Physics Lab** for [offline experiments](../docs/ENGINE.md) and shot export. Launch with `-openShotLab -openEngine` to check the bundled lab.
 - **More → Arc Lab → Watch in 3D** opens the five-target Tour Range when the Unity player is available. Use **Done** to leave. Both lab activities keep experiments out of game scores and session history.
 
@@ -55,6 +61,8 @@ For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` befo
 The Unity export, compiled frameworks, local inference weights and device signing assets stay out of Git. The editable renderer lives in [Unity](../Unity), and the integration contract is in [Game sessions](../docs/GAME-SESSIONS.md#shared-display). [Course and asset credits](../docs/TOUR-RANGE.md#third-party-assets) apply.
 
 ## Play a swing
+
+These steps cover **Swing**. For **Horizontal**, use the [landscape instructions](#horizontal-setup).
 
 1. On **Play**, choose a game. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
 2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the square onto the mat, drag a corner to resize it or tap to reposition. An empty square is fine. Use **Mark aim** in Equipment if the camera points away from the target.
@@ -70,11 +78,13 @@ On a course, tap or drag a point on the map to see the distance from ball to poi
 
 The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring. Without it the camera still saves manual video. The simulator can exercise the upright flow with a provisioned synthetic clip. The `-exampleRecorder` launch argument selects the older movie-based test fixtures on the simulator only.
 
-### Legacy recorder reference
+### Horizontal setup
 
-The following camera controls describe earlier horizontal captures and simulator fixtures. For live iPhone setup use the instructions above.
+Select **Horizontal → Where to place the phone** to compare **Reference** and **Closer · Trial**. The diagram shows the lens position for right-handed play, looking downrange. The reference is 1.77 m behind the ball and 57 cm right of the target line. The trial is 1.65 m behind and 60 cm right. Both use an 89 cm lens height. Use your measured height and recheck aim after every move. The guide does not set calibration or change the estimator. The [matched simulation](../docs/HORIZONTAL-VIEWS.md) found a larger image but fewer usable club tracks at the closer mount.
 
-1. **Camera** — Allow camera access. Put the phone on a steady stand clear of the swing and ball path. Try about 2.5 m from the hitting spot, 45° behind it on the side opposite the golfer. This is a [starting point from simulated trials](../docs/PLACEMENT.md#decision-for-phone-testing). Turn the top edge left. Frame the mat and early flight. Tap **Enter lens height**, enter the measured height from the mat to the center of the rear lens in whole centimeters (10–160), then tap **Set ball zone**.
+Keep the stand in your own bay, clear of the golfer, shot path and divider. Switch to Swing if the stand would obstruct another player.
+
+1. **Camera** — Allow camera access. Put the phone on a steady stand clear of the swing and ball path. Turn the top edge left. Frame the mat and early flight. Tap **Enter lens height**, enter the measured height from the mat to the center of the rear lens in whole centimeters (10–160), then tap **Set ball zone**.
 2. **Zone** — Tap the hitting spot or drag the square over it. Leave room clear of yellow stripes. The pale dots assume level ground. Choose **Ball type** for regulation or foam. **Lens / tee** includes tee height and optional exposure settings. Tap **Use this zone**.
 3. **Aim** — Choose **Mat edge** for a line parallel to play or **Screen edge** for a level line perpendicular to play. For a screen, tap the left and right ends of the physical bottom edge below the horizon. Use **Fit bright screen to dark floor** only with good contrast. For a mat, tap two points more than 0.4 m apart on a straight mat edge parallel to the target line. Tap the near point first, then the far point toward the target. Drag either point or fine-tune point 2 with the arrows. The dashed line previews the direction in the zone. Tap **Start playing**. Place one ball in the clear part of the square and wait for **Ready · swing now**. The app records automatically using the detected ball position and the two fixed mat points. Regulation shots require launch and spin. Foam shots require launch angles and a reliable club estimate.
 4. **Shot delay** — On the Aim screen or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.
@@ -126,7 +136,7 @@ The [7 iron](../examples/ios/impact/7-iron.png) and [driver](../examples/ios/imp
 
 For a landscape 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. For a known club and reliable regulation delivery, the experimental review separately estimates face angle, face-to-path and dynamic loft by inverting a centered collision. An off-center strike can bias all three. The contact point remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
-### Earlier horizontal camera and examples
+### Horizontal camera and examples
 
 In the earlier live camera setup, tap **Club** or the selected club. Tap **Irons** to see 2–9 in two rows. Tap an iron to apply the label and close the grid. For a 56° sand wedge, choose **Wedge loft → SW 56°**. Reopening the grid starts in the selected club’s group. During automatic play the same picker is available at the lower left while placing the ball or waiting to swing. It remembers your last choice across sessions. Use **Clear club** to leave the label blank. The label is saved with each new recording, including a no-read. The club's static loft does not override measured launch angle, speed or spin.
 
@@ -209,7 +219,7 @@ BallNet handles setup, manual clips and 120 fps shots. It also retries an automa
 
 ## Record a paired shot
 
-These steps use the earlier horizontal recorder. See [portrait recording](../docs/WHOLE-SWING-IOS.md) for the current iPhone flow.
+These steps use Horizontal. See [portrait recording](../docs/WHOLE-SWING-IOS.md) for Swing.
 
 1. Place the phone on a stable support behind the ball, with the top edge to the left, on a level hitting surface. Keep the entire setup clear of the swing. Use bright light. Select **Use camera** and grant access. The app requests the rear wide camera at 240 fps or falls back to 120 fps on compatible devices.
 2. Tap **Lens / tee**. Measure the lens center above the hitting surface in cm and the gap from the surface to the bottom of the ball in mm. Enter zero for a ball on the mat. Drag the square over the resting ball. In collection mode without detection, center the square on the ball manually.
