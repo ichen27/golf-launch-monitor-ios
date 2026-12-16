@@ -15,11 +15,14 @@ struct PortraitGeometry {
 
   // Aim the preview at the lower stance line. No digital crop or sensor translation.
   static let stanceRow = 0.75
+  static let zoneStanceRow = 0.86
 
   /// Signed lens tilt at the nominal trail-arm station. Positive points down.
-  static func stancePitch(focal: Double, lensCM: Int, teeMM: Int) -> Double {
+  static func stancePitch(
+    focal: Double, lensCM: Int, teeMM: Int, row: Double = stanceRow
+  ) -> Double {
     let drop = Double(lensCM) / 100 - radius - Double(teeMM) / 1000
-    let belowCenter = (stanceRow - 0.5) * 960
+    let belowCenter = (row - 0.5) * 960
     return (atan2(drop, 2.5) - atan2(belowCenter, focal)) * 180 / .pi
   }
   let alignment: FullSwingAlignment
@@ -102,6 +105,44 @@ struct PortraitGeometry {
     let heading = try zoneForward(nil, up: up, focal: focal, lensCM: lensCM)
     let right = simd_cross(simd_normalize(up), heading)
     return atan2(simd_dot(aim, right), simd_dot(aim, heading)) * 180 / .pi
+  }
+
+  /// Preview only. Intersect the upright anchor with the ball-center plane,
+  /// then draw a six-meter lane on the mat using the measured target heading.
+  /// Keep projected vertices outside the image so the preview can clip edges.
+  static func aimLane(
+    ball: Pixel, line: PortraitTargetLine?, up: V3, focal: Double, lensCM: Int, teeMM: Int
+  ) -> (left: [Pixel], right: [Pixel], end: Pixel)? {
+    guard (0...1).contains(ball.x), (0...1).contains(ball.y), teeRange.contains(teeMM),
+      let forward = try? zoneForward(line, up: up, focal: focal, lensCM: lensCM)
+    else { return nil }
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    let normal = simd_normalize(up)
+    let ray = sensor.ray(FullSwingViewpoint.trailArm.rawPoint(ball))
+    let slope = simd_dot(ray, normal)
+    guard slope < -0.01 else { return nil }
+    let height = Double(lensCM) / 100
+    let elevation = radius + Double(teeMM) / 1000
+    let origin = ray * ((elevation - height) / slope) - normal * elevation
+    let distance = simd_length(origin + normal * height)
+    guard distance > 0.3, distance < 10, simd_dot(origin, forward) > 0 else { return nil }
+    let end = origin + forward * 6
+    let side = simd_normalize(simd_cross(normal, forward)) * 0.30
+    let rise = normal * 0.48
+    func upright(_ point: V3) -> Pixel {
+      let raw = sensor.project(point)
+      return Pixel((539.5 - raw.y) / 540, (raw.x + 0.5) / 960)
+    }
+    func wall(_ offset: V3) -> [Pixel]? {
+      let near = origin + offset
+      let far = end + offset
+      let vertices = [near, far, far + rise, near + rise]
+      guard vertices.allSatisfy({ $0.z > 0.01 }) else { return nil }
+      return vertices.map(upright)
+    }
+    guard let left = wall(-side), let right = wall(side) else { return nil }
+    return (left, right, upright(end))
   }
 
   /// Translate the chosen heading to the detected ball on every swing.

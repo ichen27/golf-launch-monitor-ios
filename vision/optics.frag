@@ -5,6 +5,8 @@ uniform vec2 res,offset;
 uniform sampler2D bodyMap;
 #endif
 uniform bool sideways;
+// Training only. RGB stays identical and the default alpha still labels the ball.
+uniform bool labelHead;
 uniform int marking;
 uniform int markerCount;
 uniform vec4 markerCaps[34];
@@ -288,6 +290,7 @@ vec4 trace(vec3 d){
         t=tube(eye,d,a+shaft*(len-.25),shaft,.25,.014);
         c=vec3(.06,.07,.07);
     }
+    float headDepth=-1.;
     s=sphere(eye,d,head,.115);
     if(s<t){
         vec3 p;
@@ -295,6 +298,7 @@ vec4 trace(vec3 d){
             p=(eye+s*d-head)*face;
             float dist=clubShape(p);
             if(dist<.0001){
+                headDepth=s;
                 t=s;
                 vec2 e=vec2(.00015,0.);
                 vec3 n=face*normalize(vec3(clubShape(p+e.xyy)-dist,clubShape(p+e.yxy)-dist,clubShape(p+e.yyx)-dist));
@@ -335,7 +339,7 @@ vec4 trace(vec3 d){
             c=spare*(.65+.34*dot(normalize(eye+d*t-extra),light));
         }
     }
-    float mask=0.;
+    float mask=labelHead && headDepth==t ? 1. : 0.;
     s=sphere(eye,d,ball,R);
     if(s<t){
         vec3 n=normalize(eye+s*d-ball),rot=n*turn;
@@ -373,7 +377,7 @@ vec4 trace(vec3 d){
         }
         if((marking==0 || marking==2) && abs(rot.z)<.037&&rot.y>.50)c*=vec3(.09,.21,.31);
         if((marking==0 || marking==2) && abs(abs(rot.z)-.067)<.009&&rot.y>.68)c*=vec3(.23,.42,.6);
-        mask=1.;
+        mask=labelHead ? 0. : 1.;
     }
     c*=.91+.15*hash(vec2(seed,5.));
     if(illuminant.g>0.){

@@ -103,7 +103,7 @@ const materials = {
 };
 
 export function simulate(course, start, aim, launch, observeSpeed) {
-  const { speed, loft, direction, spin, axis, wind = 0, bearing = 0, aero } = launch;
+  const { speed, loft, direction, spin, axis, wind = 0, bearing = 0, altitude = 0, aero } = launch;
   if (
     ![speed, loft, direction, spin, axis, wind, bearing, aim, ...start].every(Number.isFinite) ||
     speed < 1 || speed > 230 || loft <= 0 || loft >= 90 ||
@@ -129,7 +129,7 @@ export function simulate(course, start, aim, launch, observeSpeed) {
   // Wind in game records is an absolute map bearing in radians. The lab
   // uses degrees relative to the target. Never save a private air profile.
   const angle = bearing - aim;
-  const options = { aero, wind, bearing: Math.atan2(Math.sin(angle), Math.cos(angle)) / rad };
+  const options = { aero, wind, altitude, bearing: Math.atan2(Math.sin(angle), Math.cos(angle)) / rad };
   const shot = flight(launch, options, terrain);
   let peak = 0;
   const trace = shot.path.map(([t, x, y, clearance, velocity]) => {

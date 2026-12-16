@@ -37,6 +37,8 @@ export function strokeRecord(id, source, club, state, data, result, score) {
     id, source, club, hole: state.number, stroke: state.strokes + 1,
     launch: {speed, loft, direction, spin, axis},
     start: state.pos, aim: state.aim, wind: state.wind, bearing: state.bearing,
+    ...(state.aimDistance == null ? {} : { aimDistance: state.aimDistance }),
+    ...(state.altitude == null ? {} : { altitude: state.altitude }),
     putts: score.putts, picked: score.picked, remaining: score.remaining,
     ...result,
   };

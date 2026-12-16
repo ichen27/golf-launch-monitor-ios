@@ -99,3 +99,14 @@ export function swingInput(enabled, host, available, play, error) {
     finally { waiting = false; }
   };
 }
+
+// The live portrait session retains its one outstanding camera watch. Ask
+// native to pause eligibility before allowing a target or aiming change.
+export async function gameNotice(command) {
+  if (!window.swingScopePortrait) return true;
+  try {
+    return await window.webkit.messageHandlers.swingWatch.postMessage(command);
+  } catch {
+    return false;
+  }
+}

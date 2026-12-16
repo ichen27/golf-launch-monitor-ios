@@ -1,7 +1,7 @@
 import Foundation
 
 struct GameEvent: Decodable {
-  enum Action: String, Decodable { case checkpoint, shot, mulligan, record }
+  enum Action: String, Decodable { case checkpoint, shot, mulligan, record, complete }
   let action: Action
   let state: GameCheckpoint
   let shot: GameStroke?
@@ -14,6 +14,11 @@ extension Session {
       throw Issue("This session is no longer active.")
     }
     try event.state.validate(for: map)
+    if map.mode == .course {
+      guard item.holeNumbers.contains(event.state.number),
+        (event.state.altitude ?? 0) == Double(item.options?.altitudeMeters ?? 0)
+      else { throw Issue("The game changed this round’s holes or altitude.") }
+    }
     let previous = item.checkpoint?.pending
     switch event.action {
     case .shot:
@@ -24,6 +29,10 @@ extension Session {
         previous == nil || previous == stroke.id
       else { throw Issue("Unexpected shot order.") }
       try stroke.validate(for: map)
+      guard stroke.aim == event.state.aim, stroke.aimDistance == event.state.aimDistance,
+        stroke.altitude == event.state.altitude, stroke.wind == event.state.wind,
+        stroke.bearing == event.state.bearing
+      else { throw Issue("Shot conditions do not match this turn.") }
       var shot: Shot
       if let existing = saved.first(where: { $0.id == stroke.id }) {
         guard existing.roundID == roundID, existing.hole == stroke.hole || map.mode != .course,
@@ -63,7 +72,23 @@ extension Session {
         if let message = shot.error { notice = message }
       }
       return
+    case .complete:
+      // Only the accepted final approach can end an itinerary. A replay or
+      // viewing the scorecard must never advance the game.
+      guard map.mode == .course, var last = item.checkpoint,
+        let id = previous, let stroke = currentShots.first(where: { $0.id == id })?.game,
+        event.state.pending == nil, event.state.number == last.number
+      else { throw Issue("No final stroke to accept.") }
+      last.finish(with: stroke)
+      guard last.pending == nil, last.scores == event.state.scores,
+        item.holeNumbers.allSatisfy({ last.scores[$0 - 1] != nil })
+      else { throw Issue("The selected holes are not complete.") }
+      item.checkpoint = last
+      item.ended = Date()
+      try persist(item)
+      return
     case .mulligan:
+      guard item.options?.mulligans != false else { throw Issue("Mulligans are off.") }
       guard let id = previous, event.state.pending == nil,
         var shot = currentShots.first(where: { $0.id == id }), shot.game != nil
       else {
@@ -78,6 +103,22 @@ extension Session {
     item.checkpoint = event.state
     try persist(item)
   }
+
+  func initialGameOptions(_ item: RoundRecord) throws -> String {
+    guard let options = item.options, let map = item.map else { return "null" }
+    try options.validate(for: map)
+    struct Settings: Encodable {
+      let holes: [Int]
+      let mulligans: Bool
+      let windMPH, windDegrees, altitudeMeters, targetYards: Int
+    }
+    let settings = Settings(
+      holes: options.holes.numbers, mulligans: options.mulligans, windMPH: options.windMPH,
+      windDegrees: options.windDegrees, altitudeMeters: options.altitudeMeters,
+      targetYards: options.targetYards)
+    return String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
+  }
+
   func initialGameData(_ item: RoundRecord) throws -> String {
     guard let checkpoint = item.checkpoint else { return "null" }
     struct Mark: Encodable {

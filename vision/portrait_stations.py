@@ -35,12 +35,26 @@ def pose(cam, default_tee, seed):
     return cam, tee
 
 
-FRAMING = ("normal", "level", "high", "lower")
+FRAMING = ("normal", "level", "high", "lower", "inward-level", "inward-low")
 
 
 def frame_pose(cam, tee, framing):
-    """Vary exactly one placement parameter on the same standard impact scene."""
-    if framing == "high":
+    """Compare physical placements without changing the shot, tee or sensor draws."""
+    if framing in ("inward-level", "inward-low"):
+        # Recover the original distance before applying the inward rotation.
+        # Keep the standard camera's pitch and heading jitter in both views.
+        delta = cam.aim - cam.eye
+        direction = delta[:2] / np.linalg.norm(delta[:2])
+        back = -cam.eye[:2] @ direction
+        angle = math.radians(12.1)
+        yaw = math.atan2(direction[1], direction[0]) - angle
+        pitch = math.atan2(delta[2], np.linalg.norm(delta[:2])) + math.radians(3)
+        if framing == "inward-low":
+            depth = 2.5 * math.cos(angle) + 0.15 * math.sin(angle)
+            pitch += math.atan2(0.36 * 960, 677.2727) - math.atan2(0.90 - RADIUS, depth)
+        cam.eye[:2] = [-back, 0.15]
+        cam.aim = cam.eye + [math.cos(yaw), math.sin(yaw), math.tan(pitch)]
+    elif framing == "high":
         cam.eye[2] += 0.2
         cam.aim[2] += 0.2
     elif framing in ("level", "lower"):

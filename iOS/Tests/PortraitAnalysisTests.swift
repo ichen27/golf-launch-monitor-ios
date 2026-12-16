@@ -1,9 +1,48 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 
 @testable import SwingScope
 
 final class PortraitAnalysisTests: XCTestCase {
+  func testImpactUsesThreeDimensionalSpinLoftAndSignedPath() throws {
+    let data = ImpactReading(ball: 104.1, speed: 78.3, loft: 26, attack: -3.4, face: 2.4, path: -5.4)
+    XCTAssertEqual(try XCTUnwrap(data.spinLoft), 30.4, accuracy: 0.05)
+    XCTAssertEqual(try XCTUnwrap(data.smash), 1.33, accuracy: 0.005)
+    XCTAssertEqual(ImpactReading.angle(data.relative, lateral: true), "7.8° R")
+    XCTAssertEqual(ImpactReading.angle(data.path, lateral: true), "5.4° L")
+    let partial = ImpactReading(ball: 94, speed: 0, loft: 29, attack: 1)
+    XCTAssertNil(partial.smash)
+    XCTAssertNil(partial.spinLoft)
+    XCTAssertNil(partial.relative)
+  }
+
+  func testTakeawayStopsAtShadowAndDoesNotFollowClothing() {
+    let ball = Pixel(300, 640)
+    func trail(_ points: [Pixel]) -> [ClubTrack.Sample] {
+      ClubTrack.movingTakeaway(points.enumerated().map {
+        ClubTrack.Sample(point: $0.element, time: Double($0.offset) / 240, takeaway: true)
+      }, ball: ball)
+    }
+    let path = (0..<22).map { Pixel(300 - Double($0) * 5, 640) }
+    XCTAssertEqual(trail(path + [Pixel(220, 640)]).count, path.count)
+    XCTAssertEqual(trail(path + [Pixel(183, 750)]).count, path.count)
+    XCTAssertTrue(trail(Array(repeating: ball, count: 40)).isEmpty)
+    XCTAssertLessThan(trail(path + Array(repeating: path.last!, count: 40)).count, 25)
+  }
+
+  func testPortraitRimRequiresMotionAndAdjacentEvidence() {
+    let luma = [UInt8](repeating: 24, count: 540 * 960)
+    let p = Pixel(301, 690)
+    XCTAssertNil(ClubTrack.movingEdge(near: p, luma: luma, background: luma, width: 540))
+    let edge = ClubTrack.Edge(center: p, slope: 0.25)
+    let first = ClubTrack.Sample(point: p, time: 0, edge: edge)
+    XCTAssertNil(ClubTrack.consistentEdges([first])[0].edge)
+    let q = Pixel(312, 680)
+    let next = ClubTrack.Sample(point: q, time: 1.0 / 240, edge: .init(center: q, slope: 0.25))
+    XCTAssertNotNil(ClubTrack.consistentEdges([first, next])[0].edge)
+  }
+
   private func clip(
     club: String = "7 iron", readout: Double? = 0.0025, tee: Int = 0,
     view: FullSwingViewpoint = .trailArm
@@ -103,6 +142,116 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(points[7])
     frames[14] = []
     XCTAssertTrue(detect().isEmpty)
+  }
+
+  #if targetEnvironment(simulator)
+    /// Render the same geometry against a known inward-facing 7-iron station.
+    /// Optional upright frames from the scene renderer live in the test container only.
+    @MainActor func testPortraitAimPreview() throws {
+      let up = V3(-0.9914555964, 0, 0.1304446257)
+      let anchor = PortraitStanceGuide.zoneBall(low: true)
+      XCTAssertEqual(anchor.y, 0.86)
+      XCTAssertEqual(PortraitStanceGuide.zoneBall(low: false).y, 0.75)
+      let stripe = PortraitTargetLine(
+        nearRaw: Pixel(910.02245, 344.29873), farRaw: Pixel(766.32619, 251.18013))
+      XCTAssertNotNil(UIImage(named: "AddressOutline"))
+      for file in ["empty-mat", "address-7i"] {
+        let url = URL.documentsDirectory.appending(path: "GuideTest/\(file).png")
+        let frame = UIImage(contentsOfFile: url.path)
+        let walls = try XCTUnwrap(
+          PortraitGeometry.aimLane(
+            ball: anchor, line: stripe, up: up, focal: 677.2727, lensCM: 90, teeMM: 0))
+        let view = ZStack {
+          if let frame { Image(uiImage: frame).resizable() } else { Color.black }
+          PortraitAimLane(ball: anchor, walls: walls, marked: true)
+          PortraitStanceGuide(ball: anchor)
+        }.frame(width: 360, height: 640)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 3
+        let image = try XCTUnwrap(renderer.uiImage)
+        XCTAssertEqual(image.cgImage?.width, 1080)
+        XCTAssertEqual(image.cgImage?.height, 1920)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Inward guide \(file)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if frame == nil { break }
+      }
+    }
+  #endif
+
+  func testZoneFramingUsesLowerRowAndKeepsUnmarkedLaneOnHeading() throws {
+    let f = 677.2727
+    XCTAssertEqual(PortraitGeometry.zoneStanceRow, 0.86)
+    for tee in [0, 35, 60] {
+      let angle = PortraitGeometry.stancePitch(
+        focal: f, lensCM: 90, teeMM: tee, row: PortraitGeometry.zoneStanceRow)
+      XCTAssertLessThan(angle, -7)
+      let tilt = angle * Double.pi / 180
+      let up = V3(-cos(tilt), 0, -sin(tilt))
+      let guide = try XCTUnwrap(PortraitGeometry.guide(up: up, focal: f, lensCM: 90, teeMM: tee))
+      XCTAssertEqual(guide.ball.y, 0.86, accuracy: 1e-7)
+      let zone = PortraitZone.drawing(from: guide.ball, to: guide.ball)
+      XCTAssertTrue(zone.contains(FullSwingViewpoint.trailArm.rawPoint(guide.ball)))
+      let lane = try XCTUnwrap(
+        PortraitGeometry.aimLane(
+          ball: guide.ball, line: nil, up: up, focal: f, lensCM: 90, teeMM: tee))
+      let depth = 8.5 * cos(tilt) + 0.9 * sin(tilt)
+      let drop = 0.9 * cos(tilt) - 8.5 * sin(tilt)
+      XCTAssertEqual(lane.end.x, 0.5 + f * 0.48 / (540 * depth), accuracy: 1e-7)
+      XCTAssertEqual(lane.end.y, 0.5 + f * drop / (960 * depth), accuracy: 1e-7)
+    }
+  }
+
+  func testAimLaneFollowsInwardAndOutwardFloorMarks() throws {
+    // Independent, level camera. A floor seam starts to the left of a teed ball.
+    func project(_ depth: Double, _ lateral: Double, _ height: Double = 0) -> Pixel {
+      Pixel(0.5 + 680 * lateral / (540 * depth), 0.5 + 680 * (0.90 - height) / (960 * depth))
+    }
+    let ball = project(2.5, 0.2, radius + 0.035)
+    for degrees in [-11.0, 11.0] {
+      let a = degrees * Double.pi / 180
+      let near = project(2, -0.15)
+      let far = project(2 + 1.5 * cos(a), -0.15 + 1.5 * sin(a))
+      let view = FullSwingViewpoint.trailArm
+      let line = PortraitTargetLine(nearRaw: view.rawPoint(near), farRaw: view.rawPoint(far))
+      let lane = try XCTUnwrap(
+        PortraitGeometry.aimLane(
+          ball: ball, line: line, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 35))
+      let end = project(2.5 + 6 * cos(a), 0.2 + 6 * sin(a))
+      XCTAssertLessThan(lane.end.distance(end), 1e-7)
+      for (points, side) in [(lane.left, -0.30), (lane.right, 0.30)] {
+        XCTAssertEqual(points.count, 4)
+        let d = 2.5 - side * sin(a)
+        let l = 0.2 + side * cos(a)
+        let expected = [
+          project(d, l), project(d + 6 * cos(a), l + 6 * sin(a)),
+          project(d + 6 * cos(a), l + 6 * sin(a), 0.48), project(d, l, 0.48),
+        ]
+        for (p, q) in zip(points, expected) { XCTAssertLessThan(p.distance(q), 1e-7) }
+      }
+    }
+  }
+
+  func testAimLaneRejectsInvalidPoseAndKeepsOffscreenEdges() throws {
+    let ball = Pixel(0.97, 0.80)
+    let lane = try XCTUnwrap(
+      PortraitGeometry.aimLane(
+        ball: ball, line: nil, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    XCTAssertGreaterThan(try XCTUnwrap(lane.right.first).x, 1)
+    for invalid in [Pixel(0.5, 0.4), Pixel(.nan, 0.7), Pixel(-0.1, 0.8)] {
+      XCTAssertNil(
+        PortraitGeometry.aimLane(
+          ball: invalid, line: nil, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    }
+    let mark = Pixel(680, 215)
+    XCTAssertNil(
+      PortraitGeometry.aimLane(
+        ball: ball, line: PortraitTargetLine(nearRaw: mark, farRaw: mark),
+        up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    XCTAssertNil(
+      PortraitGeometry.aimLane(
+        ball: ball, line: nil, up: .zero, focal: 680, lensCM: 90, teeMM: 0))
   }
 
   func testLowerFramingKeepsFloorProjectionAndCrop() throws {

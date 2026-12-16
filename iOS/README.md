@@ -2,11 +2,9 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-The iPhone app stays upright throughout setup, play, review and replay. Choose **Range**, **Play a Course** or **Closest to the Pin** directly on the home screen. Each opens the [portrait camera setup](../docs/WHOLE-SWING-IOS.md) with that game selected. Choose **Record** for unscored capture or **Clips** to open the archive without starting the camera. Older horizontal videos retain their original aspect ratio.
+On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then tap **Set up camera**. Keep the iPhone upright for [setup and play](../docs/WHOLE-SWING-IOS.md). The camera estimates launch and the game simulates flight, bounce and roll. Accuracy, trigger reliability and latency still need real-device measurements.
 
-**Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.
-
-Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
+Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
 
@@ -14,7 +12,9 @@ Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin*
 
 ## Read your range session
 
-After a swing, the left panel shows carry, total distance, lateral offset and ball speed. The upper-right average belongs to the current session. Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.
+Open **Sessions** and choose a Range session. Each dot on the dispersion map shows where a shot landed (**Carry**) or stopped (**Total**). The centerline represents each shot’s saved aim. Filter by club to compare median carry and the width of the group at the selected endpoint. Tap a dot or shot row to open **Impact** and **Data**.
+
+Look under **Recordings without a shot** for clips that have no matching shot record. With two or more carry estimates, tap or drag across **Carry by shot** to inspect distances in order. A cross marks an unscored attempt. The average uses counted shots with a carry estimate.
 
 ## Unity graphics in SwingScope
 
@@ -32,13 +32,13 @@ open iOS/SwingScope.xcodeproj
 
 The [shared engine build](../docs/ENGINE.md#rebuild-and-verify) packages the JavaScriptCore code for native shots and Unity practice. Use the matching player export for this checkout. Select your signing team and run SwingScope on an iPhone. The build embeds the signed Unity framework and matching course data from `Unity/Builds/Player`. Rerun the script after changing the Unity scenes or scripts. For another build location, set the Xcode build setting `GOLF_PLAYER_DIR` to a directory containing both `UnityFramework.framework` and `Data`. Use matching bundles, including both scenes and the SwingScope display bridge. The older standalone 0.6.0 export lacks the bridge.
 
-For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the player cannot start, the app shows **Unity player unavailable** before opening any game controls. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
+For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the game is unavailable during live play, use **… → Change setup** to retry. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
 
 - **Range, Closest to the Pin and Play a Course** use the upright recorder and preserve saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
-- **Shot Lab** previews the simulated path on the same Unity practice field. It never writes a shot to the current session.
-- **Tour Range** on the home screen opens the standalone five-target simulation inside SwingScope. Use **Done** to leave. This optional practice mode uses its own controls and does not record camera swings or create session entries.
+- **More → Arc Lab → Build a shot** opens Shot Lab on the Unity practice field. Choose **Physics Lab** for [offline experiments](../docs/ENGINE.md) and shot export. Launch with `-openShotLab -openEngine` to check the bundled lab.
+- **More → Arc Lab → Watch in 3D** opens the five-target Tour Range when the Unity player is available. Use **Done** to leave. Both lab activities keep experiments out of game scores and session history.
 
-### Simulator captures
+### Earlier simulator captures
 
 [Home](../examples/ios/unity/unified-home.jpg) · [Tour Range](../examples/ios/unity/tour-practice.jpg) · [Range](../examples/ios/unity/range-tee.jpg) · [Pin challenge](../examples/ios/unity/closest-tee.jpg) · [Pebble Beach](../examples/ios/unity/course-tee.jpg) · [Shot Lab](../examples/ios/unity/lab-preview.jpg) · [Simulated flight](../examples/ios/unity/lab-flight.jpg)
 
@@ -46,12 +46,17 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 ## Play a swing
 
-1. Open a game on the home screen and choose Regulation or Foam. Check lens height and shot delay, then tap **Frame swing**. The phone should be upright on a fixed stand with the rear camera looking downrange.
-2. Choose the club, tap the mat for a square or drag to size it. **Mark aim** lets you tap two points along a floor line, near to far. The zone can start empty.
-3. Tap **Start Auto** and place one ball in the zone. Use white for Regulation. Foam detects the ball color at each placement. Keep the ball easy to distinguish from the mat. Wait for **Ready to swing** before each shot. Use the club menu to change clubs, **Setup** to pause or **End** to finish.
-4. Use **Sessions** to review or resume a round. Opening setup and backing out leaves history alone. Starting a previously horizontal round preserves its identity, hole, score and recorded shots. New swings use portrait capture.
+1. On **Play**, choose a game. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
+2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the square onto the mat, drag a corner to resize it or tap to reposition. An empty square is fine. Use **Mark aim** in Equipment if the camera points away from the target.
+3. Tap **Start Range**, **Start challenge** or **Start round**. Place one ball in the square and wait for **Ready to swing**. **Auto** switches from the camera to the game when the tracker and game are ready. Tap **Camera** or **Game** to hold that view until you select **Auto** again.
+4. Use the club menu between swings. The grid button opens **Views** for **Map**, **Impact**, **Data** or **Replay** when available. Scoring pauses during inspection. Wait for a fresh Ready cue on return. **Play now** skips the current playback delay.
+5. Use **… → Change setup** to adjust framing, **Save and exit** to resume later, or **End session** to finish. **Sessions** groups games under **In progress** and **Finished**. Resume an unfinished game to recheck the camera with the saved round and ball profile.
 
-In **Closest to the Pin**, tap the flag distance or corner map between shots to enlarge the targets. Tap a numbered green to change targets. The best distance counts only first landings on that green. In **Range**, tap the map to enlarge it and tap again to set your aim. Use **Done** to close either map without changing your shot.
+### Aim between shots
+
+Tap the small map or choose **Views → Map**. In **Range**, tap the expanded map to set aim within ±8°. In **Closest to the Pin**, tap a numbered green to change flags. Only first landings on the selected green qualify for its best distance.
+
+On a course, tap or drag a point on the map to see the distance from ball to point and from point to pin. The header shows the direct distance to the pin. Drag the 3D scene to look around. **Aim here** saves the new virtual direction. **Cancel** on the map or **Recenter** in 3D restores the previous view. Resolve the last shot before aiming again. The camera’s physical alignment stays fixed.
 
 The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring. Without it the camera still saves manual video. The simulator can exercise the upright flow with a provisioned synthetic clip. The `-exampleRecorder` launch argument selects the older movie-based test fixtures on the simulator only.
 
@@ -73,7 +78,7 @@ The following camera controls describe earlier horizontal captures and simulator
 
 **Tee height** is the clearance under the ball. Use zero on the ground. In **Lens / tee**, choose **Mark ball on mat** with the ball directly on the hitting surface. Tee it up at the same spot, then tap **Use estimate** and check the millimeters. Even a small movement toward or away from the lens can look like a change in height. The stepper accepts a measured value. Use **Reset to ground** before returning to the mat. Selecting a club does not change this setting.
 
-### Capture and recovery
+### Legacy capture and recovery
 
 Wait for **Ready · swing now** before each swing. During automatic play Dimple watches for ball departure and checks for a brief burst of motion around the most recent confirmed position. A short obstruction can trigger an extra video. Only a valid flight can advance the game. The first playable result ends the turn. Wait for Ready again before the next intended shot.
 
@@ -99,7 +104,15 @@ The **…** menu lets you review shots, save and exit, or finish. Open **Session
 
 Open **Sessions**, select a practice session, scroll to the shots and tap the play icon. **Tracer** shows the orange ball path and the pale blue clubhead trail. Each trail grows as the video reaches its tracked positions. Rewinding removes later segments. Tap the rewind icon for the full recording, including any visible takeaway. A dashed pale blue segment bridges one or two uncertain frames. Longer gaps stay open. The labels follow the tracked positions. Ball speed is the estimated launch speed of the ball you hit, including foam. Club speed is the estimated speed at the strike. Both values stay fixed while the labels move. Try **Impact** at **1/32×** or use **Frames** in shot details to step through the recording.
 
-For vertical swings, use **Clips → Play swing**, **Replay swing** in the analysis, or the session play button. **Tracer** shows the orange ball path and a pale blue clubhead trail around impact. **Close-up** magnifies both tracks together. The trail stops when the tracker loses the head. Club delivery estimates never generate positions. The player rechecks older v2 estimates in memory when the current detector is available. Recordings without a usable analysis play as video only. Use **Analyze swing** or **Choose impact frame** to retry. Sharing the original movie keeps it free of overlays.
+For vertical swings, use **Sessions → Clips → Play swing**, **Replay swing** in the analysis, or the session play button. **Tracer** shows a violet backswing, pale blue approach and follow-through, and orange ball flight. Tap **Swing** for the takeaway, **Impact** for slow playback near contact, or **Face** to pause at the estimated strike. A white line tracks the visible rim when adjacent frames agree. The short orange bar at address projects the estimated face angle using the saved camera pose. These are different quantities. Moving labels keep the estimated launch and strike speeds fixed. **Close-up** magnifies both tracks together. The trail stops when the tracker loses the head. Club delivery estimates never generate positions. The player rechecks older v2 estimates in memory when the current detector is available. Recordings without a usable analysis play as video only. Use **Analyze swing** or **Choose impact frame** to retry. Sharing the original movie keeps it free of overlays.
+
+### Read an impact diagram
+
+Select a shot in **Sessions** or use **Views → Impact** during play. The target points up in the top view and right in the side view. Orange shows the ball launch, dashed blue shows club travel and dotted violet shows the direction perpendicular to the clubface. Spin loft is the 3D angle between club travel and that face direction. Smash factor is ball speed divided by club speed.
+
+**Data** separates the saved game flight from available camera estimates, including foam launch. A dash means a value is unavailable. Club delivery, strike position and spin can be inferred. The face diagram shows estimated contact when available. Reanalyzing a clip preserves the score.
+
+The [7 iron](../examples/ios/impact/7-iron.png) and [driver](../examples/ios/impact/driver.png) screenshots show the native [ImpactDiagram](App/ImpactDiagram.swift) with illustrative inputs. For regulation clips, [clubhead review](../docs/PORTRAIT-CLUB.md) explains the tracking evidence and validation limits.
 
 For a landscape 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. For a known club and reliable regulation delivery, the experimental review separately estimates face angle, face-to-path and dynamic loft by inverting a centered collision. An off-center strike can bias all three. The contact point remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
@@ -121,15 +134,13 @@ The [shot library](../docs/SHOTS.md) adds a half-speed 6 iron and a short pitchi
 
 Use **Sessions → select a session → Course replay** to watch a saved shot on the original 3D map. The orange tracer follows the simulated ball through flight, bounce and roll. Jump to **Landing**, drag the timeline, pause or restart. The same button is in the camera player for shots that reached the game. The app stores the game path with each shot and plays it offline without affecting the round.
 
-Tap **Replay last** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
+Tap **Views → Replay** between swings, or open **Sessions**, choose a session and tap the play icon beside a shot. The video opens at ⅛ speed just before impact when a launch is available. Tap **Impact** to watch contact again, drag the timeline to inspect a moment or skip back to see the whole recording. Tap **Tracer** to compare with the original footage. **Simulated flight** shows the estimated regulation ball to first landing when a projection is available.
 
 ## Brand
 
 The app is named Dimple. Its mark is an orange ball with seven dimples, and the wordmark is set in lowercase.
 
-- **Color** — Warm black `#0F0C0A`, linen text `#F4ECDD` and one orange `#FF8A1F` for the mark, every control and a confirmed ball. Yellow marks a caution, red marks recording and pale blue draws the clubhead trail, so none of them reads as the brand orange. The values live in [Theme.swift](App/Theme.swift) for the native screens and in [interface.css](../course/interface.css) for the bundled course pages.
-- **Type** — Headlines and large numbers use Fraunces Soft. Controls and body text use the iPhone system font, so they follow the text size chosen in Settings.
-- **Controls** — Controls over the camera or the course are frosted pills that let the scene show through. One orange button on a screen marks the next thing to do.
+The portrait interface uses a wide course photograph, charcoal surfaces, near-white system type and orange selection accents. Primary buttons use dark text on white. Green signals **Ready to swing**. During play, status and club controls sit below the camera or course. See [Theme.swift](App/Theme.swift) and [interface.css](../course/interface.css).
 
 To regenerate the bundled fonts, wordmark and mark, download the Fraunces, Fraunces Italic and Bricolage Grotesque variable fonts and install `fonttools`, `brotli` and `uharfbuzz`. Then run the generator and redraw the icon.
 
@@ -145,7 +156,7 @@ The Unity Tour Range screen draws its own controls and still uses its earlier co
 
 Open `SwingScope.xcodeproj` in Xcode with the iOS 17 or newer SDK. Follow the [Unity setup](#unity-graphics-in-swingscope) for your iPhone or simulator, then run the SwingScope scheme. For clip analysis alone, choose My Mac (Mac Catalyst) and open Recorder.
 
-For manual analysis in the simulator choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
+For the earlier manual analysis flow, launch the simulator with `-exampleRecorder` and choose **Range → Preview controls → Record swing**. Open the **Outdoor iron** menu. Choose **50% 6 iron**, **PW chip**, a full shot, **Practice swing**, **Dotted drive**, **Foam iron**, **Orange foam**, **Yellow foam** or **Dotted foam**. Leave the default markers in place for a reference run. Press **Lock alignment** and **Run replay**. Inspect **Frames** to step through the track, then **Save** and reopen it from **… → Review shots**. Move the arrow and repeat to see how target choice changes the reported direction. Reset alignment from the example menu.
 
 **Foam at Home** uses the [club-based simulation](../docs/FOAM-PHYSICS.md#club-based-scoring). Select the club before each swing and use 240 fps. A successful estimate can count in the range, pin challenge and course. A missing club selection, short clip, unavailable model or uncertain delivery leaves the shot unscored. The original video and available launch metrics stay in Sessions. The bundled foam examples lack a full club track and demonstrate launch-only behavior. Previous scores and replay files are preserved.
 
@@ -187,6 +198,8 @@ DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines
 BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
 
 ## Record a paired shot
+
+These steps use the earlier horizontal recorder. See [portrait recording](../docs/WHOLE-SWING-IOS.md) for the current iPhone flow.
 
 1. Place the phone on a stable support behind the ball, with the top edge to the left, on a level hitting surface. Keep the entire setup clear of the swing. Use bright light. Select **Use camera** and grant access. The app requests the rear wide camera at 240 fps or falls back to 120 fps on compatible devices.
 2. Tap **Lens / tee**. Measure the lens center above the hitting surface in cm and the gap from the surface to the bottom of the ball in mm. Enter zero for a ball on the mat. Drag the square over the resting ball. In collection mode without detection, center the square on the ball manually.

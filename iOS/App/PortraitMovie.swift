@@ -8,6 +8,7 @@ enum PortraitMovie {
 
   struct Frames {
     var luma = [Patch]()
+    var club = [Patch]()
     var cb = [Patch]()
     var cr = [Patch]()
 
@@ -111,7 +112,7 @@ enum PortraitMovie {
   }
 
   static func readFrames(
-    clip: FullSwingClip, origin: [Int], burst: Range<Int>? = nil, color: Bool
+    clip: FullSwingClip, origin: [Int], burst: Range<Int>? = nil, color: Bool, club: Bool = false
   ) async throws -> Frames {
     guard let clock = clip.clock, !clock.seconds.isEmpty, origin.count == 2 else {
       throw Issue("Missing capture timestamps.")
@@ -168,16 +169,25 @@ enum PortraitMovie {
       }
       let y = ptr.assumingMemoryBound(to: UInt8.self)
       let stride = CVPixelBufferGetBytesPerRowOfPlane(pixel, 0)
-      var image = Patch(repeating: 0, count: h * w)
+      // Early club observations need more space under the ball than the
+      // launch model. Keep exactly the original top 192 rows for launch.
+      let extend = club && burst != nil && images.luma.count < 5
+      let rows = extend ? min(h + 64, 960 - origin[1]) : h
+      var image = Patch(repeating: 0, count: rows * w)
       for u in 0..<w {
         let row = (539 - origin[0] - u) * 2 * stride + origin[1] * 2
-        for v in 0..<h {
+        for v in 0..<rows {
           let j = row + 2 * v
           let sum = Int(y[j]) + Int(y[j + 1]) + Int(y[j + stride]) + Int(y[j + stride + 1])
           image[v * w + u] = UInt8((sum + 2) / 4)
         }
       }
-      images.luma.append(image)
+      if extend {
+        images.club.append(image)
+        images.luma.append(Array(image.prefix(w * h)))
+      } else {
+        images.luma.append(image)
+      }
       // The interleaved 4:2:0 plane already has one Cb/Cr pair per 2 × 2
       // luma sample. Rotate and crop it on the identical sensor grid.
       if color, let chroma = CVPixelBufferGetBaseAddressOfPlane(pixel, 1) {
