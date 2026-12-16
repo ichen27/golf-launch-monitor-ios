@@ -1,0 +1,90 @@
+import XCTest
+
+@testable import SwingScope
+
+final class StrikeClubTests: XCTestCase {
+  // Rasterize a 100 × 32 mm club with a narrow shaft on a horizontal plane.
+  // Include a 3 ms top-to-bottom sensor sweep at 240 fps.
+  private func scene(
+    direction: Double = 1, framesVisible: Int = 8, wobble: Bool = false, arc: Bool = false
+  )
+    -> StrikeCapture
+  {
+    let speed = 30.0
+    let path = 4.0 * .pi / 180
+    let offset = 0.015
+    let s = sin(Double.pi / 3)
+    let tx = -direction * 0.4
+    let center = 479.5 + 400 * tx
+    let ball = StrikeSample(
+      x: center, y: 269.5, diameter: 400 * 0.04267 * pow(1 + pow(tx / 1.875, 2), 0.25),
+      time: 8.0 / 240)
+    var frames = [StrikeCapture.Frame]()
+    for index in 0...9 {
+      let time = Double(index) / 240
+      var image = Data(repeating: 78, count: 960 * 540)
+      if index > 8 - framesVisible && index <= 8 {
+        let face = (wobble && index.isMultiple(of: 2) ? 10.0 : -5.0) * .pi / 180
+        let cf = cos(face)
+        let sf = sin(face)
+        image.withUnsafeMutableBytes { (luma: UnsafeMutableRawBufferPointer) in
+          for row in 180...325 {
+            let v = (Double(row) - 269.5) / 750
+            let depth = 1.875 * s / (s + 0.5 * v)
+            let t = time - 8.5 / 240 + (Double(row) - 269.5) * 0.003 / 540
+            let q = arc ? t * t : 0
+            let x = -0.021335 * cf + offset * sf + speed * t * cos(path) - 180 * q
+            let y = -0.021335 * sf - offset * cf + speed * t * sin(path) - 220 * q
+            let dy = direction * v * depth / s - y
+            for col in 0..<960 {
+              let dx = direction * ((Double(col) - 479.5) * depth / 750 - tx) - x
+              let a = dx * cf + dy * sf
+              let b = dy * cf - dx * sf
+              if (-0.032...0).contains(a), abs(b) < 0.05 {
+                luma[row * 960 + col] = direction > 0 ? 201 : 26
+              } else if abs(a + 0.014) < 0.004, (-0.13 ... -0.04).contains(b) {
+                luma[row * 960 + col] = 195
+              }
+            }
+          }
+        }
+      }
+      frames.append(.init(time: time, pixels: image))
+    }
+    return StrikeCapture(
+      frames: frames, samples: [ball], width: 960, height: 540,
+      fov: 360 * atan(480.0 / 750) / .pi, tilt: 60, roll: 0, direction: direction)
+  }
+
+  func testProjectedApproachAndSignedOffsetWithoutLaunch() throws {
+    for direction in [1.0, -1.0] {
+      let result = try XCTUnwrap(StrikeClub.detect(scene(direction: direction), launch: nil))
+      XCTAssertEqual(result.speedMPS, 30, accuracy: 1)
+      XCTAssertEqual(result.pathDeg, 4, accuracy: 2)
+      XCTAssertEqual(try XCTUnwrap(result.faceDeg), -5, accuracy: 2)
+      XCTAssertEqual(try XCTUnwrap(result.lateralMM), 15, accuracy: 4)
+      XCTAssertGreaterThanOrEqual(result.points.count, 3)
+      XCTAssertEqual(result.points.last?.time, 8.0 / 240)
+    }
+  }
+
+  func testCurvedApproachUsesVelocityAtImpact() throws {
+    let launch = StrikeLaunch(
+      speedMPS: 40, elevationDeg: 17, azimuthDeg: -3, impactSeconds: 8.5 / 240,
+      medianPixelError: 0)
+    let result = try XCTUnwrap(StrikeClub.detect(scene(arc: true), launch: launch))
+    XCTAssertEqual(result.speedMPS, 30, accuracy: 1)
+    XCTAssertEqual(result.pathDeg, 4, accuracy: 2)
+  }
+
+  func testTooFewFramesAndStillMatDoNotReportAClub() {
+    XCTAssertNil(StrikeClub.detect(scene(framesVisible: 2), launch: nil))
+    XCTAssertNil(StrikeClub.detect(scene(framesVisible: 0), launch: nil))
+  }
+
+  func testUnstableEdgeAnglesSuppressFaceAndContact() throws {
+    let result = try XCTUnwrap(StrikeClub.detect(scene(wobble: true), launch: nil))
+    XCTAssertNil(result.faceDeg)
+    XCTAssertNil(result.lateralMM)
+  }
+}

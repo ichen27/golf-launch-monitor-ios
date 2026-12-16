@@ -17,6 +17,23 @@ final class RecorderTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    func testStrikeOpensFromRangeAndReturnsToSwing() {
+      let app = XCUIApplication()
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      app.buttons["range"].tap()
+      let chooser = app.segmentedControls["captureView"]
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      chooser.buttons["Strike · Overhead"].tap()
+      app.buttons["setUpCamera"].tap()
+      let back = app.buttons["returnToSwing"]
+      XCTAssertTrue(back.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["strikeDirection"].exists)
+      back.tap()
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      XCTAssertTrue(chooser.buttons["Swing · Full body"].isSelected)
+    }
+
     func testPortraitAutoSetup() throws {
       let app = XCUIApplication()
       app.launch()

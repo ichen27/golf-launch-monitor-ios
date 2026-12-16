@@ -1,0 +1,284 @@
+import AVFoundation
+import Accelerate
+import CoreImage
+import CoreMotion
+
+/// Strike uses the unrotated rear sensor. The preview, tap coordinates and
+/// tracker all cover the same uncropped 16:9 field with the phone's top at left.
+final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+  /// Synchronous on the capture queue. The luma pointer is borrowed for this
+  /// call only. Geometry follows PTS in seconds, then horizontal FOV, downward
+  /// tilt from horizontal and signed roll, all in degrees.
+  var onFrame:
+    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double) -> Void)?
+  var onPreview: ((CGImage) -> Void)?
+  var onStatus: ((String) -> Void)?
+  var onRate: ((Int) -> Void)?
+
+  private let queue = DispatchQueue(label: "dimple.strike.capture", qos: .userInitiated)
+  private let render = DispatchQueue(label: "dimple.strike.preview")
+  private let previewSlot = DispatchSemaphore(value: 1)
+  private lazy var context = CIContext(options: [.cacheIntermediates: false])
+  private let motion = CMMotionManager()
+  private var requested: UUID?  // Main queue, including while permission is pending.
+  private var running: UUID?  // Capture queue, as is all state below.
+  private var session: AVCaptureSession?
+  private var lens: AVCaptureDevice?
+  private var videoOutput: AVCaptureVideoDataOutput?
+  private var observers: [NSObjectProtocol] = []
+  private var formatFOV = 0.0
+  private var lastPreview = -Double.infinity
+  private var luma = [UInt8](repeating: 0, count: 960 * 540)
+  private var scratch = [UInt8]()
+  private var scratchWidth = 0
+
+  /// Call start and stop on the main queue. Permission can return after the
+  /// player has left the view or chosen a different camera mode.
+  func start() {
+    guard requested == nil else { return }
+    let id = UUID()
+    requested = id
+    AVCaptureDevice.requestAccess(for: .video) { [weak self] allowed in
+      DispatchQueue.main.async {
+        guard let self, self.requested == id else { return }
+        guard allowed else {
+          self.requested = nil
+          self.onStatus?("Allow camera access in Settings to use Strike.")
+          return
+        }
+        self.queue.async { self.open(id) }
+      }
+    }
+  }
+
+  func stop() {
+    requested = nil
+    queue.async { self.close() }
+  }
+
+  private func close() {
+    running = nil
+    for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    observers.removeAll()
+    videoOutput?.setSampleBufferDelegate(nil, queue: nil)
+    videoOutput = nil
+    session?.stopRunning()
+    session = nil
+    lens = nil
+    motion.stopDeviceMotionUpdates()
+  }
+
+  private func fail(_ message: String, id: UUID) {
+    guard running == id else { return }
+    close()
+    DispatchQueue.main.async {
+      guard self.requested == id else { return }
+      self.requested = nil
+      self.onStatus?(message)
+    }
+  }
+
+  private func open(_ id: UUID) {
+    running = id
+    lastPreview = -.infinity
+    do {
+      guard motion.isDeviceMotionAvailable else { throw Issue("Motion sensors unavailable.") }
+      let session = AVCaptureSession()
+      self.session = session
+      let (device, rate) = try configure(session)
+      lens = device
+      try limitExposure(device)
+      for name in [
+        AVCaptureSession.runtimeErrorNotification, AVCaptureSession.wasInterruptedNotification,
+      ] {
+        observers.append(
+          NotificationCenter.default.addObserver(forName: name, object: session, queue: nil) {
+            [weak self] _ in
+            self?.queue.async { [weak self] in
+              self?.fail("Camera interrupted. Reopen Strike to try again.", id: id)
+            }
+          })
+      }
+      motion.deviceMotionUpdateInterval = 1.0 / 60
+      motion.startDeviceMotionUpdates()
+      session.startRunning()
+      guard session.isRunning else {
+        throw Issue("Camera did not start. Check device availability.")
+      }
+      DispatchQueue.main.async {
+        if self.requested == id { self.onRate?(rate) }
+      }
+      queue.asyncAfter(deadline: .now() + 3) { [weak self] in
+        guard let self, self.running == id else { return }
+        if self.motion.deviceMotion == nil {
+          self.fail("Motion data unavailable. Check motion access in Settings.", id: id)
+        } else if !self.lastPreview.isFinite {
+          self.fail("No usable camera frames. Reopen Strike to try again.", id: id)
+        }
+      }
+    } catch {
+      fail(error.localizedDescription, id: id)
+    }
+  }
+
+  // Commit the format first. Changing it resets the auto-exposure ceiling.
+  private func limitExposure(_ device: AVCaptureDevice) throws {
+    let format = device.activeFormat
+    let lower = format.minExposureDuration
+    let upper = min(format.maxExposureDuration, device.activeVideoMaxFrameDuration)
+    guard device.isExposureModeSupported(.continuousAutoExposure),
+      lower.isNumeric, upper.isNumeric, lower > .zero, lower <= upper
+    else { throw Issue("Short auto exposure unavailable on this camera.") }
+    try device.lockForConfiguration()
+    defer { device.unlockForConfiguration() }
+    device.exposureMode = .continuousAutoExposure
+    device.activeMaxExposureDuration = min(upper, max(CMTime(value: 1, timescale: 6000), lower))
+  }
+
+  private func configure(_ session: AVCaptureSession) throws -> (AVCaptureDevice, Int) {
+    guard
+      let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+    else { throw Issue("Rear wide camera unavailable.") }
+    let formats = device.formats.compactMap { format -> (AVCaptureDevice.Format, Int, Int32)? in
+      let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+      guard size.width * 9 == size.height * 16, (1280...1920).contains(size.width),
+        let fps = [240, 120].first(where: { fps in
+          format.videoSupportedFrameRateRanges.contains {
+            $0.minFrameRate <= Double(fps) && $0.maxFrameRate >= Double(fps)
+          }
+        })
+      else { return nil }
+      return (format, fps, size.width)
+    }
+    guard let (format, rate, _) = formats.max(by: { ($0.1, $0.2) < ($1.1, $1.2) })
+    else { throw Issue("Strike requires a 120 or 240 fps rear camera.") }
+
+    let input = try AVCaptureDeviceInput(device: device)
+    let output = AVCaptureVideoDataOutput()
+    session.beginConfiguration()
+    defer { session.commitConfiguration() }
+    session.sessionPreset = .inputPriority
+    guard session.canAddInput(input) else { throw Issue("Camera input unavailable.") }
+    session.addInput(input)
+    guard session.canAddOutput(output) else { throw Issue("Video frames unavailable.") }
+    session.addOutput(output)
+    try device.lockForConfiguration()
+    defer { device.unlockForConfiguration() }
+    device.activeFormat = format
+    device.videoZoomFactor = 1
+    let interval = CMTime(value: 1, timescale: CMTimeScale(rate))
+    device.activeVideoMinFrameDuration = interval
+    device.activeVideoMaxFrameDuration = interval
+    if device.isFocusModeSupported(.continuousAutoFocus) {
+      device.focusMode = .continuousAutoFocus
+    }
+    formatFOV = Double(
+      device.isGeometricDistortionCorrectionEnabled
+        ? format.geometricDistortionCorrectedVideoFieldOfView : format.videoFieldOfView)
+    guard formatFOV > 0 else { throw Issue("Missing camera field of view.") }
+
+    // Avoid BGRA conversion on the 240 fps path. Only preview frames need color.
+    let full = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+    let video = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    guard
+      let type = [full, video].first(where: { output.availableVideoPixelFormatTypes.contains($0) })
+    else { throw Issue("No compatible camera luma format.") }
+    output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: type]
+    output.automaticallyConfiguresOutputBufferDimensions = false
+    output.deliversPreviewSizedOutputBuffers = false
+    output.alwaysDiscardsLateVideoFrames = true
+    videoOutput = output
+    output.setSampleBufferDelegate(self, queue: queue)
+    guard let connection = output.connection(with: .video) else {
+      throw Issue("No rear camera connection.")
+    }
+    if connection.isVideoStabilizationSupported {
+      connection.preferredVideoStabilizationMode = .off
+    }
+    if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
+    if connection.isCameraIntrinsicMatrixDeliverySupported {
+      connection.isCameraIntrinsicMatrixDeliveryEnabled = true
+    }
+    return (device, rate)
+  }
+
+  private func fieldOfView(_ sample: CMSampleBuffer, width: Int) -> Double {
+    // The matrix is column-major. Its first Float is the focal length in
+    // source pixels, including any change as the lens focuses.
+    guard
+      let matrix = CMGetAttachment(
+        sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix, attachmentModeOut: nil)
+        as? Data, matrix.count >= MemoryLayout<Float>.size
+    else { return formatFOV }
+    let focal = Double(matrix.withUnsafeBytes { $0.loadUnaligned(as: Float.self) })
+    guard focal.isFinite, focal > 0 else { return formatFOV }
+    return 360 / .pi * atan(Double(width) / (2 * focal))
+  }
+
+  private func downsample(_ pixel: CVPixelBuffer) -> Bool {
+    guard CVPixelBufferGetPlaneCount(pixel) == 2,
+      CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess
+    else { return false }
+    defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
+    var source = vImage_Buffer(
+      data: CVPixelBufferGetBaseAddressOfPlane(pixel, 0),
+      height: vImagePixelCount(CVPixelBufferGetHeightOfPlane(pixel, 0)),
+      width: vImagePixelCount(CVPixelBufferGetWidthOfPlane(pixel, 0)),
+      rowBytes: CVPixelBufferGetBytesPerRowOfPlane(pixel, 0))
+    guard source.data != nil, source.width * 9 == source.height * 16 else { return false }
+    return luma.withUnsafeMutableBytes { pixels in
+      var dest = vImage_Buffer(data: pixels.baseAddress, height: 540, width: 960, rowBytes: 960)
+      if scratchWidth != source.width {
+        let count = vImageScale_Planar8(&source, &dest, nil, vImage_Flags(kvImageGetTempBufferSize))
+        guard count >= 0 else { return false }
+        scratch = [UInt8](repeating: 0, count: max(1, count))
+        scratchWidth = Int(source.width)
+      }
+      return scratch.withUnsafeMutableBytes { temp in
+        vImageScale_Planar8(&source, &dest, temp.baseAddress, vImage_Flags(kvImageNoFlags))
+          == kvImageNoError
+      }
+    }
+  }
+
+  func captureOutput(
+    _ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
+    from connection: AVCaptureConnection
+  ) {
+    guard let id = running, output === videoOutput,
+      let pixel = CMSampleBufferGetImageBuffer(sample), downsample(pixel)
+    else { return }
+    let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+    guard time.isFinite else { return }
+    if let gravity = motion.deviceMotion?.gravity {
+      // Same raw axes as Camera's up vector (g.y, -g.x, g.z).
+      let tilt = atan2(-gravity.z, hypot(gravity.x, gravity.y)) * 180 / .pi
+      let roll = atan2(gravity.y, -gravity.x) * 180 / .pi
+      let fov = fieldOfView(sample, width: CVPixelBufferGetWidth(pixel))
+      luma.withUnsafeBufferPointer { bytes in
+        if let base = bytes.baseAddress {
+          onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0)
+        }
+      }
+    }
+
+    // At most one preview may be rendering or waiting for the main queue.
+    guard time - lastPreview >= 0.08, previewSlot.wait(timeout: .now()) == .success else { return }
+    lastPreview = time
+    render.async {
+      let scale = 960 / CGFloat(CVPixelBufferGetWidth(pixel))
+      let image = CIImage(cvPixelBuffer: pixel).transformed(by: .init(scaleX: scale, y: scale))
+      let frame = self.context.createCGImage(
+        image, from: CGRect(x: 0, y: 0, width: 960, height: 540))
+      DispatchQueue.main.async {
+        defer { self.previewSlot.signal() }
+        guard self.requested == id else { return }
+        guard let frame else {
+          self.queue.async { self.fail("Camera preview unavailable. Reopen Strike.", id: id) }
+          return
+        }
+        self.onPreview?(frame)
+      }
+    }
+  }
+}
