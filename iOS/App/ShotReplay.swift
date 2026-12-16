@@ -42,9 +42,8 @@ struct CameraTrace {
 
   /// The portrait solver saves crop coordinates and frame indices. It has
   /// already handled rolling shutter in the launch fit. Replay uses movie PTS.
-  init?(portrait shot: Shot) {
-    guard let clip = shot.loadPortraitClip(), let times = clip.clock?.seconds,
-      let result = PortraitAnalysis.saved(clip), let setup = try? PortraitGeometry(clip),
+  init?(portrait result: PortraitAnalysis, setup: PortraitGeometry, times: [Double]) {
+    guard let speedEstimate = result.values.first,
       let window = try? PortraitMovie.window(at: result.frame, times: times), !result.track.isEmpty
     else { return nil }
     var points = [Sample]()
@@ -62,8 +61,8 @@ struct CameraTrace {
     let start = min(times[result.frame], points[0].time)
     samples = [Sample(point: ball, time: start)] + points
     imageSize = CGSize(width: 540, height: 960)
-    frame = 1 / Double(clip.capture.fps)
-    speed = result.values[0] > 0 ? result.values[0] : nil
+    frame = 1 / 240.0
+    speed = speedEstimate > 0 ? speedEstimate : nil
   }
 
   func screen(_ p: Pixel, in size: CGSize) -> CGPoint {
@@ -72,6 +71,7 @@ struct CameraTrace {
     )
   }
 
+  var portrait: Bool { imageSize.height > imageSize.width }
   var impact: Double { samples[0].time }
 
   func visible(at time: Double) -> ArraySlice<Sample> {
@@ -100,6 +100,7 @@ struct TrackingOverlay: View {
   let trace: CameraTrace?
   let club: ClubReplay?
   let time: Double
+  var zoom: CGFloat = 1
 
   static func labelRect(anchor: CGPoint, text: CGSize, size: CGSize, left: Bool) -> CGRect {
     let w = min(text.width + 18, size.width)
@@ -114,13 +115,14 @@ struct TrackingOverlay: View {
   var body: some View {
     Canvas { ctx, size in
       func screen(_ p: Pixel) -> CGPoint {
-        CGPoint(x: (p.x + 0.5) * size.width / 960, y: (p.y + 0.5) * size.height / 540)
+        if let trace { return trace.screen(p, in: size) }
+        return CGPoint(x: (p.x + 0.5) * size.width / 960, y: (p.y + 0.5) * size.height / 540)
       }
       func line(_ path: Path, color: Color, width: CGFloat) {
         for (w, c) in [(width + 2, Color.black.opacity(0.65)), (width, color)] {
           ctx.stroke(
             path, with: .color(c),
-            style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+            style: StrokeStyle(lineWidth: w / zoom, lineCap: .round, lineJoin: .round))
         }
       }
       func badge(_ title: String, at p: CGPoint, color: Color, left: Bool) {
@@ -157,12 +159,15 @@ struct TrackingOverlay: View {
             head.interpolated
             ? "Estimated position"
             : (head.takeaway ? "Takeaway" : club.speed.map { "Club at strike ≈ " + $0 } ?? "Club")
-          badge(label, at: p, color: clubColor, left: true)
+          if trace?.portrait != true {
+            badge(label, at: p, color: clubColor, left: true)
+          }
           if let edge = head.edge {
             line(edge.line(center: screen(edge.center), halfWidth: 15), color: .white, width: 2)
           } else {
+            let r = 8 / zoom
             line(
-              Path(ellipseIn: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16)),
+              Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
               color: clubColor, width: 2)
           }
         }
@@ -170,12 +175,15 @@ struct TrackingOverlay: View {
       if let trace {
         guard let head = trace.visible(at: time).last else { return }
         line(trace.path(at: time, size: size), color: accent, width: 3)
+        // Keep the trail but remove the marker when the ball leaves the crop.
+        guard !trace.portrait || time - head.time < trace.frame else { return }
         let p = trace.screen(head.point, in: size)
-        if let speed = trace.speed {
+        if !trace.portrait, let speed = trace.speed {
           badge(String(format: "Ball launch %.1f mph", speed), at: p, color: accent, left: false)
         }
+        let r = 7 / zoom
         line(
-          Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)),
+          Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
           color: accent, width: 2)
       }
     }.allowsHitTesting(false).accessibilityHidden(true)
@@ -295,6 +303,7 @@ struct ShotReplay: View {
   @State private var showTracer = true
   @State private var club: ClubReplay?
   @State private var showClub = false
+  @State private var closeUp = false
   @State private var choosingSpeed = false
   @State private var launch: Launch?
   private let clubEligible: Bool
@@ -311,6 +320,17 @@ struct ShotReplay: View {
     _projection = State(initialValue: shot.analysis?.regulationProjection ?? shot.rangeFlight)
   }
 
+  // A full-swing archive entry does not necessarily belong to a game.
+  // Use the same movie and replay controls without saving a new shot.
+  init(clip: FullSwingClip) {
+    self.init(
+      shot: Shot(
+        id: clip.id, date: clip.requestedAt, calibration: .initial,
+        capture: clip.capture, reference: Reference(club: clip.club), portraitClipID: clip.id))
+  }
+
+  private var portrait: Bool { shot.portraitClipID != nil }
+
   private var start: Double { max(0, (trace?.impact ?? 0) - 0.15) }
   private var title: String {
     let number = shot.sequence.map { "Shot #\($0)" } ?? "Swing"
@@ -326,101 +346,130 @@ struct ShotReplay: View {
     } else {
       let time = transport.position
       VStack(spacing: 0) {
-        HStack(spacing: 4) {
-          VStack(spacing: 16) {
-            Text(title).multilineTextAlignment(.center).font(.subheadline.bold())
-              .lineLimit(3).minimumScaleFactor(0.75)
-            Spacer()
-            if let trace, showTracer {
-              if let speed = trace.speed {
-                VStack(spacing: 3) {
-                  Text(shot.portraitClipID == nil ? "Ball launch" : "Estimated").font(.caption2)
-                  Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
-                }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
+        GeometryReader { geometry in
+          let tall = portrait && geometry.size.height > geometry.size.width
+          let layout =
+            tall ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
+          let bar =
+            tall ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 12))
+          layout {
+            bar {
+              Text(title).multilineTextAlignment(.center).font(.subheadline.bold())
+                .lineLimit(3).minimumScaleFactor(0.75)
+              Spacer()
+              if let trace, showTracer {
+                if let speed = trace.speed {
+                  VStack(spacing: 3) {
+                    Text(portrait ? "Ball · est." : "Ball launch").font(.caption2)
+                    Text(String(format: "%.1f mph", speed)).font(.caption.bold().monospacedDigit())
+                  }.foregroundStyle(accent).accessibilityIdentifier("launchSpeed")
+                }
+                if portrait {
+                  Label(club?.samples.isEmpty == false ? "Club" : "No track", systemImage: "scope")
+                    .font(.caption.bold()).foregroundStyle(clubColor)
+                    .accessibilityIdentifier("portraitClubTrace")
+                }
+                if clubEligible {
+                  Button {
+                    transport.pause()
+                    showClub = true
+                  } label: {
+                    VStack(spacing: 4) {
+                      Label("Club", systemImage: "scope")
+                      Text(
+                        club?.speed
+                          ?? (club == nil
+                            ? "Tracking…"
+                            : (club?.samples.isEmpty == true ? "No track" : "View track"))
+                      )
+                      .font(.caption2.monospacedDigit())
+                    }
+                  }.foregroundStyle(clubColor).disabled(club == nil)
+                    .accessibilityIdentifier("clubZoom")
+                }
               }
-              if clubEligible {
+              if trace != nil {
                 Button {
-                  transport.pause()
-                  showClub = true
+                  showTracer.toggle()
+                } label: {
+                  VStack(spacing: 6) {
+                    Image(
+                      systemName: showTracer
+                        ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "eye.slash")
+                    Text("Tracer")
+                  }
+                }.foregroundStyle(showTracer ? accent : linen)
+                  .accessibilityIdentifier("toggleTracer")
+                  .accessibilityValue(showTracer ? "On" : "Off")
+              }
+            }.frame(width: tall ? nil : 78)
+            ZStack(alignment: .bottom) {
+              if transport.failed || transport.player.currentItem?.status == .failed {
+                Label("Video unavailable", systemImage: "video.slash")
+              } else {
+                Color.black
+                  .aspectRatio(portrait ? 9 / 16.0 : 16 / 9.0, contentMode: .fit)
+                  .overlay {
+                    GeometryReader { surface in
+                      let zoom: CGFloat = closeUp ? 2.5 : 1
+                      MovieSurface(player: transport.player)
+                        .overlay {
+                          if showTracer, let trace {
+                            TrackingOverlay(trace: trace, club: club, time: time, zoom: zoom)
+                          }
+                        }
+                        .frame(width: surface.size.width, height: surface.size.height)
+                        .scaleEffect(zoom, anchor: zoomAnchor)
+                    }.clipped()
+                  }
+                if transport.duration == 0 {
+                  ProgressView("Preparing replay…").tint(accent).padding(.bottom, 28)
+                } else if trace == nil {
+                  Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
+                    .font(.caption.bold()).padding(9).background(ink.opacity(0.9), in: Capsule())
+                    .padding(.bottom, 8)
+                }
+              }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            bar {
+              Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
+              Spacer()
+              if portrait && trace != nil {
+                Button {
+                  closeUp.toggle()
                 } label: {
                   VStack(spacing: 4) {
-                    Label("Club", systemImage: "scope")
-                    Text(
-                      club?.speed
-                        ?? (club == nil
-                          ? "Tracking…"
-                          : (club?.samples.isEmpty == true ? "No track" : "View track"))
-                    )
-                    .font(.caption2.monospacedDigit())
+                    Image(systemName: closeUp ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                    Text(closeUp ? "Full view" : "Close-up")
                   }
-                }.foregroundStyle(clubColor).disabled(club == nil)
-                  .accessibilityIdentifier("clubZoom")
+                }.foregroundStyle(clubColor).accessibilityIdentifier("portraitZoom")
               }
-            }
-            if trace != nil {
-              Button {
-                showTracer.toggle()
-              } label: {
-                VStack(spacing: 6) {
-                  Image(
-                    systemName: showTracer
-                      ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "eye.slash")
-                  Text("Tracer")
-                }
-              }.foregroundStyle(showTracer ? accent : linen)
-                .accessibilityIdentifier("toggleTracer")
-                .accessibilityValue(showTracer ? "On" : "Off")
-            }
-          }.frame(width: 78)
-          ZStack(alignment: .bottom) {
-            if transport.failed || transport.player.currentItem?.status == .failed {
-              Label("Video unavailable", systemImage: "video.slash")
-            } else {
-              Color.black
-                .aspectRatio(shot.portraitClipID == nil ? 16 / 9.0 : 9 / 16.0, contentMode: .fit)
-                .overlay { MovieSurface(player: transport.player) }
-                .overlay {
-                  if showTracer, let trace {
-                    TrackingOverlay(trace: trace, club: club, time: time)
+              if shot.game != nil && GolfRuntime.available() {
+                Button {
+                  transport.pause()
+                  showCourse = true
+                } label: {
+                  VStack(spacing: 4) {
+                    Image(systemName: "flag.checkered")
+                    Text("Course\nreplay").multilineTextAlignment(.center)
                   }
-                }
-              if transport.duration == 0 {
-                ProgressView("Preparing replay…").tint(accent).padding(.bottom, 28)
-              } else if trace == nil && shot.portraitClipID == nil {
-                Text(checking ? "Checking ball path…" : "No reliable ball path · video only")
-                  .font(.caption.bold()).padding(9).background(ink.opacity(0.9), in: Capsule())
-                  .padding(.bottom, 8)
+                }.foregroundStyle(accent).accessibilityIdentifier("videoCourseReplay")
               }
-            }
-          }.frame(maxWidth: .infinity, maxHeight: .infinity)
-          VStack {
-            Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
-            Spacer()
-            if shot.game != nil && GolfRuntime.available() {
-              Button {
-                transport.pause()
-                showCourse = true
-              } label: {
-                VStack(spacing: 4) {
-                  Image(systemName: "flag.checkered")
-                  Text("Course\nreplay").multilineTextAlignment(.center)
-                }
-              }.foregroundStyle(accent).accessibilityIdentifier("videoCourseReplay")
-            }
-            if projection != nil {
-              Button {
-                transport.pause()
-                showFlight = true
-              } label: {
-                VStack(spacing: 6) {
-                  Image(systemName: "chart.xyaxis.line")
-                  Text("Simulated\nflight").multilineTextAlignment(.center)
-                }
-              }.accessibilityIdentifier("replayFlight")
-            }
-          }.frame(width: 78)
-        }.padding(.vertical, 10).buttonStyle(ReplayButton())
-        controls(time).padding(.horizontal, 18).frame(height: 50).frost()
+              if projection != nil {
+                Button {
+                  transport.pause()
+                  showFlight = true
+                } label: {
+                  VStack(spacing: 6) {
+                    Image(systemName: "chart.xyaxis.line")
+                    Text("Simulated\nflight").multilineTextAlignment(.center)
+                  }
+                }.accessibilityIdentifier("replayFlight")
+              }
+            }.frame(width: tall ? nil : 78)
+          }.padding(.horizontal, tall ? 8 : 0)
+        }.padding(.vertical, 8).buttonStyle(ReplayButton())
+        controls(time).padding(.horizontal, portrait ? 8 : 18).frame(height: 50).frost()
           .padding(.bottom, 6)
       }
       .foregroundStyle(linen).background(backdrop)
@@ -428,8 +477,7 @@ struct ShotReplay: View {
       .task {
         guard transport.duration == 0 else { return }
         if shot.portraitClipID != nil {
-          trace = CameraTrace(portrait: shot)
-          await transport.load(shot.movie, start: start, autoplay: true)
+          await loadPortrait()
           return
         }
         let prepareClub = clubEligible && trace != nil && launch != nil
@@ -485,10 +533,51 @@ struct ShotReplay: View {
     }
   }
 
+  private var zoomAnchor: UnitPoint {
+    guard let trace, let address = trace.samples.first?.point else { return .center }
+    // Anchor the enlarged image so the ball is just below center, leaving
+    // room for both the approaching club and the first part of the flight.
+    let p = trace.screen(address, in: CGSize(width: 1, height: 1))
+    return UnitPoint(
+      x: min(1, max(0, (2.5 * p.x - 0.5) / 1.5)),
+      y: min(1, max(0, (2.5 * p.y - 0.65) / 1.5)))
+  }
+
+  private func loadPortrait() async {
+    guard let clip = shot.loadPortraitClip(), let times = clip.clock?.seconds,
+      let setup = try? PortraitGeometry(clip), let saved = PortraitAnalysis.saved(clip)
+    else {
+      await transport.load(shot.movie, start: 0, autoplay: true)
+      return
+    }
+    checking = true
+    await transport.load(shot.movie, start: max(0, times[saved.frame] - 0.15), autoplay: false)
+    guard !transport.failed, !Task.isCancelled else { return }
+    let initial = transport.request
+    // Older analyses can follow a club highlight as the ball. Recheck only
+    // the saved impact window in memory, leaving the original score intact.
+    let result: PortraitAnalysis?
+    if saved.model != PortraitAnalysis.version && PortraitAnalysis.available {
+      result = try? await PortraitAnalysis.analyze(clip, at: saved.frame)
+    } else {
+      result = saved
+    }
+    if let result, !Task.isCancelled,
+      let path = CameraTrace(portrait: result, setup: setup, times: times)
+    {
+      let head = await ClubReplay.portrait(clip, result: result, geometry: setup)
+      guard !Task.isCancelled else { return }
+      trace = path
+      club = head
+    }
+    checking = false
+    if !Task.isCancelled, initial == transport.request { transport.seek(start, play: true) }
+  }
+
   private func controls(_ time: Double) -> some View {
     let running = transport.player.rate > 0
     let end = max(0.001, transport.duration)
-    return HStack(spacing: 12) {
+    return HStack(spacing: portrait ? 5 : 12) {
       if choosingSpeed {
         ForEach([Float(0.03125), 0.0625, 0.125, 0.25, 0.5, 1], id: \.self) { rate in
           Button {

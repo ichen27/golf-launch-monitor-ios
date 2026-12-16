@@ -7,6 +7,7 @@ struct PortraitReview: View {
   @Environment(\.dismiss) private var dismiss
   @State private var index: Int = 0
   @State private var choosing = false
+  @State private var replay = false
   @State private var preview: CGImage?
 
   private var result: PortraitAnalysis? { library.results[clip.id] }
@@ -48,7 +49,14 @@ struct PortraitReview: View {
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
           }
-          if let result { readings(result) }
+          if let result {
+            Button {
+              replay = true
+            } label: {
+              Label("Replay swing", systemImage: "play.fill")
+            }.buttonStyle(ToolButton()).accessibilityIdentifier("portraitReplay")
+            readings(result)
+          }
           if !running {
             Button(result == nil ? "Analyze swing" : "Find impact again") {
               choosing = false
@@ -68,6 +76,7 @@ struct PortraitReview: View {
       }
     }
     .foregroundStyle(linen).tint(accent).padding(18).background(backdrop)
+    .fullScreenCover(isPresented: $replay) { ShotReplay(clip: clip) }
     .onAppear {
       library.load(clip)
       index = result?.frame ?? times.count / 2

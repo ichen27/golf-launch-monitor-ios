@@ -464,6 +464,7 @@ struct FullSwingView: View {
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
+  @State private var replay: FullSwingClip?
   @State private var studyClip: FullSwingClip?
   @State private var review: FullSwingClip?
   @ObservedObject private var analysis = PortraitLibrary.shared
@@ -595,6 +596,7 @@ struct FullSwingView: View {
     .background(backdrop).foregroundStyle(linen).tint(accent)
     .statusBarHidden().interactiveDismissDisabled(recorder.busy)
     .quickLookPreview($movie)
+    .fullScreenCover(item: $replay) { ShotReplay(clip: $0) }
     .sheet(item: $studyClip) { StudyReview(clip: $0) }
     .sheet(item: $review) { clip in
       PortraitReview(clip: clip)
@@ -902,7 +904,11 @@ struct FullSwingView: View {
                 }.accessibilityLabel("Inspect experimental ball detections")
               }
               Button {
-                movie = clip.movie
+                if clip.viewpoint == .trailArm && clip.mount == .portrait {
+                  replay = clip
+                } else {
+                  movie = clip.movie
+                }
               } label: {
                 Image(systemName: "play.fill").frame(width: 42, height: 44)
               }.accessibilityLabel("Play swing")

@@ -27,6 +27,69 @@ final class PortraitAnalysisTests: XCTestCase {
       upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
   }
 
+  func testPortraitReplayUsesUprightCropAndMovieTimes() throws {
+    let take = try clip()
+    let setup = try PortraitGeometry(take)
+    let times = (0..<24).map { Double($0) / 240.0 }
+    func replay(_ track: [[Double]]) -> CameraTrace? {
+      let result = PortraitAnalysis(
+        clipID: take.id, model: PortraitAnalysis.version, frame: 9, manual: true,
+        addressRefined: false, values: [80], track: track, optical: nil, flight: nil)
+      return CameraTrace(portrait: result, setup: setup, times: times)
+    }
+    let trace = try XCTUnwrap(replay([[7, 310, 114], [8, 305, 90]]))
+    let p = Pixel(Double(setup.offset[0] + 310), Double(setup.offset[1] + 114))
+    XCTAssertEqual(trace.imageSize, CGSize(width: 540, height: 960))
+    XCTAssertEqual(trace.visible(at: times[10]).last?.point, p)
+    XCTAssertEqual(
+      trace.screen(p, in: CGSize(width: 270, height: 480)),
+      CGPoint(x: (p.x + 0.5) / 2, y: (p.y + 0.5) / 2))
+    XCTAssertTrue(trace.visible(at: times[8]).isEmpty)
+    XCTAssertNil(replay([[7, 310, 114], [7, 305, 90]]))
+    XCTAssertNil(replay([[16, 310, 114]]))
+    XCTAssertNil(replay([[7, 464, 114]]))
+  }
+
+  func testPortraitClubFollowsMovingHeadAndRejectsBallAlone() throws {
+    let address = Pixel(218, 120)
+    var frames = Array(repeating: [UInt8](repeating: 120, count: 464 * 192), count: 28)
+    var ball = [Int: Pixel]()
+    func detect() -> [Int: Pixel] {
+      PortraitClubTrace.positions(
+        frames: frames, impact: 14, address: address, ball: ball, diameter: 10)
+    }
+    XCTAssertTrue(detect().isEmpty)
+    for i in 14..<24 {
+      let y = 120 - (i - 13) * 10
+      ball[i] = Pixel(218, Double(y))
+      for v in (y - 4)...(y + 4) {
+        for u in 214...222 { frames[i][v * 464 + u] = 250 }
+      }
+    }
+    XCTAssertTrue(detect().isEmpty)
+    for i in 8...19 {
+      let y = 121 - (i - 14) * 8
+      for v in (y - 5)...(y + 5) {
+        for u in 220...239 { frames[i][v * 464 + u] = (226...233).contains(u) ? 230 : 45 }
+      }
+    }
+    // A dark moving shadow continues beyond the actual head.
+    for i in 20...22 {
+      let y = 121 - (i - 14) * 8
+      for v in (y - 4)...(y + 4) {
+        for u in 220...239 { frames[i][v * 464 + u] = 55 }
+      }
+    }
+    let points = detect()
+    XCTAssertNil(points[20])
+    XCTAssertGreaterThanOrEqual(points.count, 10)
+    XCTAssertLessThan(try XCTUnwrap(points[12]).distance(Pixel(229.5, 137)), 2)
+    XCTAssertLessThan(try XCTUnwrap(points[17]).distance(Pixel(229.5, 97)), 2)
+    XCTAssertNil(points[7])
+    frames[14] = []
+    XCTAssertTrue(detect().isEmpty)
+  }
+
   func testPlacementGuideAndCorrectionsFollowSolverLimits() throws {
     let c = try clip()
     let hint = try XCTUnwrap(

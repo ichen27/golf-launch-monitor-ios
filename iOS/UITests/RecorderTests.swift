@@ -112,6 +112,24 @@ final class RecorderTests: XCTestCase {
       app.buttons["End session"].tap()
       XCTAssertTrue(app.buttons["startPortraitAuto"].waitForExistence(timeout: 8))
       XCTAssertFalse(watch.exists)
+
+      app.buttons["Clips"].tap()
+      let play = app.buttons["Play swing"].firstMatch
+      XCTAssertTrue(play.waitForExistence(timeout: 5))
+      play.tap()
+      let tracer = app.buttons["toggleTracer"]
+      XCTAssertTrue(tracer.waitForExistence(timeout: 12))
+      XCTAssertEqual(tracer.value as? String, "On")
+      tracer.tap()
+      XCTAssertEqual(tracer.value as? String, "Off")
+      tracer.tap()
+      app.buttons["portraitZoom"].tap()
+      app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.95)
+      capture("Portrait impact paths")
+      app.buttons["portraitZoom"].tap()
+      app.buttons["impactReplay"].tap()
+      app.buttons["closeVideo"].tap()
+      XCTAssertTrue(play.waitForExistence(timeout: 5))
     }
 
     func testLandscapeClubSelection() {
