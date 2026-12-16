@@ -292,6 +292,9 @@
       "related": [
         "Tour/TourRange.cs",
         "GolfFlight.cs",
+        "DimplePhysics.cs",
+        "Resources/DimplePhysics.txt",
+        "Editor/DimplePhysicsBuild.cs",
         "PebblePlay.cs"
       ]
     },
