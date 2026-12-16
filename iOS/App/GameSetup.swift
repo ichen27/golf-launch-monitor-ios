@@ -101,6 +101,8 @@ extension GameOptions {
 
 struct GameSetup: View {
   let map: GameMap
+  let openStrike: (() -> Void)?
+  @State private var strike = false
   let proceed: (GameOptions) -> Void
   @State private var options: GameOptions
   @State private var conditions = false
@@ -108,8 +110,9 @@ struct GameSetup: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.dismiss) private var dismiss
 
-  init(map: GameMap, proceed: @escaping (GameOptions) -> Void) {
+  init(map: GameMap, openStrike: (() -> Void)? = nil, proceed: @escaping (GameOptions) -> Void) {
     self.map = map
+    self.openStrike = openStrike
     self.proceed = proceed
     _options = State(initialValue: .saved(for: map))
   }
@@ -133,6 +136,13 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
+            if map.mode == .range && openStrike != nil {
+              Picker("Camera", selection: $strike) {
+                Text("Swing · Full body").tag(false)
+                Text("Strike · Overhead").tag(true)
+              }.pickerStyle(.segmented).accessibilityIdentifier("captureView")
+                .padding(.bottom, 10)
+            }
             if map.mode == .course {
               courseSettings
             } else if map.mode == .closest {
@@ -141,25 +151,31 @@ struct GameSetup: View {
               }.accessibilityIdentifier("targetYards")
               Divider()
             }
-            DelayPicker()
-            Divider()
-            if map.mode == .course {
-              conditionsPanel
+            if strike {
+              Text("Unscored impact review with a white regulation ball. Mount the phone high across from you, top edge left.")
+                .font(.footnote).foregroundStyle(quiet).padding(.top, 6)
             } else {
-              Text("Choose when the flight plays after your swing.")
-                .font(.footnote).foregroundStyle(quiet).padding(.top, 12)
+              DelayPicker()
+              Divider()
+              if map.mode == .course {
+                conditionsPanel
+              } else {
+                Text("Choose when the flight plays after your swing.")
+                  .font(.footnote).foregroundStyle(quiet).padding(.top, 12)
+              }
             }
           }.padding(.horizontal, 23)
         }
       }.scrollBounceBehavior(.basedOnSize)
-      Button("Set up camera") {
+      Button(strike ? "Open Strike" : "Set up camera") {
+        if strike, let openStrike { openStrike(); return }
         options.remember(for: map)
         proceed(options)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
     }
     .presentationDetents(map.mode == .course || typeSize.isAccessibilitySize
-      ? [.large] : [.height(map.mode == .closest ? 338 : 278), .large])
+      ? [.large] : [.height(map.mode == .range && openStrike != nil ? 350 : 338), .large])
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }

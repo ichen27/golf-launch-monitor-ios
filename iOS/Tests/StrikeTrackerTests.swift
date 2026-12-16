@@ -1,0 +1,174 @@
+import XCTest
+
+@testable import SwingScope
+
+final class StrikeTrackerTests: XCTestCase {
+  // Leave bright padding after every row to catch accidental width-based indexing.
+  private struct Image {
+    static let width = 960, height = 540, pitch = 976
+    var data: [UInt8]
+
+    init() {
+      data = [UInt8](repeating: 255, count: Self.pitch * Self.height)
+      for y in 0..<Self.height {
+        for x in 0..<Self.width {
+          data[y * Self.pitch + x] = UInt8(65 + (7 * x + 13 * y) % 17)
+        }
+      }
+    }
+
+    mutating func ball(x: Double, y: Double, diameter: Double = 17) {
+      let r = diameter / 2
+      for v in max(0, Int(y - r - 1))...min(Self.height - 1, Int(y + r + 1)) {
+        for u in max(0, Int(x - r - 1))...min(Self.width - 1, Int(x + r + 1)) {
+          let alpha = min(1, max(0, r + 0.5 - hypot(Double(u) - x, Double(v) - y)))
+          let k = v * Self.pitch + u
+          data[k] = UInt8((Double(data[k]) * (1 - alpha) + 224 * alpha).rounded())
+        }
+      }
+    }
+
+    func observe(_ tracker: StrikeTracker, _ frame: Int, fps: Double = 240) -> [StrikeSample]? {
+      data.withUnsafeBufferPointer { bytes in
+        tracker.process(
+          luma: bytes.baseAddress!, width: Self.width, height: Self.height, stride: Self.pitch,
+          time: Double(frame) / fps)
+      }
+    }
+  }
+
+  func testLaunchFromProjectedPixelsThroughStrikeProcessor() throws {
+    // A 55 m/s shot, 19° up, 4° right. Projected at f=750 px, 60° down,
+    // depth 1.875 m, 0.4 m behind center. Impact is 0.45 frames after rest.
+    // Project the center at each row's exposure time (3 ms top-to-bottom).
+    // Round disks preserve the off-axis projected area of a 42.67 mm ball.
+    let points = [
+      (319.50, 269.50, 17.26), (364.02, 264.14, 17.53), (449.97, 253.81, 18.14),
+      (543.01, 242.66, 18.93), (644.03, 230.61, 19.96), (754.04, 217.52, 21.29),
+      (874.25, 203.26, 22.97),
+    ]
+    let processor = StrikeProcessor()
+    let mat = Image()
+    var shots = [StrikeCapture]()
+    for frame in 0...44 {
+      var image = mat
+      let index = max(0, frame - 22)
+      if index < points.count {
+        let (x, y, diameter) = points[index]
+        image.ball(x: x, y: y, diameter: diameter)
+      }
+      let update = image.data.withUnsafeBufferPointer { bytes in
+        processor.observe(
+          luma: bytes.baseAddress!, width: Image.width, height: Image.height, stride: Image.pitch,
+          time: Double(frame) / 240, fov: 360 * atan(480.0 / 750) / .pi, tilt: 60, roll: 0,
+          aim: .init(x: 321, y: 271, direction: 1), revision: 0)
+      }
+      if let shot = update?.burst { shots.append(shot) }
+    }
+    XCTAssertEqual(shots.count, 1)
+    let shot = try XCTUnwrap(shots.first)
+    XCTAssertEqual(shot.samples.count, 7)
+    XCTAssertEqual(shot.frames[shot.departure].time, 23.0 / 240)
+    let launch = try XCTUnwrap(shot.launch)
+    XCTAssertEqual(launch.speedMPS, 55, accuracy: 1)
+    XCTAssertEqual(launch.elevationDeg, 19, accuracy: 1)
+    XCTAssertEqual(launch.azimuthDeg, 4, accuracy: 1)
+  }
+
+  func testFindsSubpixelBallAndTracksBothDirectionsAt240FPS() throws {
+    let mat = Image()
+    for sign in [-1.0, 1.0] {
+      let x = 480.3 - 180 * sign
+      let y = 288.7
+      let tracker = StrikeTracker(seedX: x + 15, seedY: y - 12, direction: sign)
+      var still = mat
+      still.ball(x: x, y: y)
+      for i in 0...16 { XCTAssertNil(still.observe(tracker, i)) }
+      let lock = try XCTUnwrap(tracker.locked)
+      XCTAssertEqual(lock.x, x, accuracy: 0.25)
+      XCTAssertEqual(lock.y, y, accuracy: 0.25)
+      XCTAssertEqual(lock.diameter, 17, accuracy: 0.35)
+      for i in 1...7 {
+        var moving = mat
+        let step = Double(i)
+        moving.ball(x: x + sign * (75 * step - 30), y: y - 12 * step, diameter: 17 + 0.6 * step)
+        XCTAssertNil(moving.observe(tracker, 16 + i))
+      }
+      let result = try XCTUnwrap((24...40).compactMap { mat.observe(tracker, $0) }.first)
+      XCTAssertEqual(result.count, 8)
+      XCTAssertEqual(result.first?.time, 16.0 / 240.0)
+      for (i, ball) in result.enumerated() where i > 0 {
+        XCTAssertEqual(ball.time, Double(16 + i) / 240)
+        XCTAssertEqual(ball.x, x + sign * (75 * Double(i) - 30), accuracy: 0.35)
+        XCTAssertEqual(ball.y, y - 12 * Double(i), accuracy: 0.35)
+        XCTAssertEqual(ball.diameter, 17 + 0.6 * Double(i), accuracy: 0.35)
+      }
+      XCTAssertNil(tracker.locked)
+    }
+  }
+
+  func testStreakAndUnchangedWhiteSpotDoNotBecomeFlightAt120FPS() throws {
+    let tracker = StrikeTracker(seedX: 380, seedY: 280, direction: 1)
+    var mat = Image()
+    mat.ball(x: 851, y: 269, diameter: 64)
+    var still = mat
+    still.ball(x: 380, y: 280, diameter: 64)
+    for i in 0...12 { XCTAssertNil(still.observe(tracker, i, fps: 120)) }
+    XCTAssertNotNil(tracker.locked)
+    var streak = mat
+    for x in stride(from: 450, through: 720, by: 3) {
+      streak.ball(x: Double(x), y: 270, diameter: 64)
+    }
+    XCTAssertNil(streak.observe(tracker, 13, fps: 120))
+    let shots = (14...26).compactMap { mat.observe(tracker, $0, fps: 120) }
+    XCTAssertEqual(shots.count, 1)
+    XCTAssertEqual(shots.first?.count, 1)
+    XCTAssertEqual(shots.first?.first?.time, 12.0 / 120)
+  }
+
+  func testTemporaryOcclusionAndMissingFramesDoNotTrigger() {
+    let mat = Image()
+    var still = mat
+    still.ball(x: 330, y: 300)
+    let tracker = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    for i in 0...20 { XCTAssertNil(still.observe(tracker, i)) }
+    XCTAssertNotNil(tracker.locked)
+    for i in 21...25 { XCTAssertNil(mat.observe(tracker, i)) }
+    for i in 26...60 { XCTAssertNil(still.observe(tracker, i)) }
+    XCTAssertEqual(tracker.locked?.time, 60.0 / 240)
+    for i in 80...110 { XCTAssertNil(mat.observe(tracker, i)) }
+    XCTAssertNil(tracker.locked)
+  }
+
+  func testAlignmentMarkDoesNotSplitTheBallOrMaskDeparture() throws {
+    let mat = Image()
+    let tracker = StrikeTracker(seedX: 310, seedY: 300, direction: 1)
+    for i in 0...17 {
+      let x = i > 16 ? 390 : 310
+      var image = mat
+      image.ball(x: Double(x), y: 300)
+      for y in 295...305 { image.data[y * Image.pitch + x] = 72 }
+      XCTAssertNil(image.observe(tracker, i))
+    }
+    let shot = try XCTUnwrap((18...40).compactMap { mat.observe(tracker, $0) }.first)
+    XCTAssertEqual(shot.count, 2)
+    XCTAssertEqual(try XCTUnwrap(shot.first).diameter, 17, accuracy: 0.35)
+    XCTAssertEqual(try XCTUnwrap(shot.last).x, 390, accuracy: 0.35)
+  }
+
+  func testIgnoresClippedAndUnstableBalls() {
+    let mat = Image()
+    var edge = mat
+    edge.ball(x: 5, y: 160)
+    let clipped = StrikeTracker(seedX: 7, seedY: 160, direction: 1)
+    let walking = StrikeTracker(seedX: 330, seedY: 160, direction: 1)
+    for i in 0...30 {
+      XCTAssertNil(edge.observe(clipped, i))
+      var moving = mat
+      moving.ball(x: 300 + Double(i) * 2, y: 160)
+      XCTAssertNil(moving.observe(walking, i))
+    }
+    XCTAssertNil(clipped.locked)
+    XCTAssertNil(walking.locked)
+  }
+}

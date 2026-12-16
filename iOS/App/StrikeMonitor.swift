@@ -1,0 +1,163 @@
+import SwiftUI
+
+extension StrikeAttempt {
+  func image(at index: Int) -> CGImage? {
+    guard burst.frames.indices.contains(index),
+      let provider = CGDataProvider(data: burst.frames[index].pixels as CFData)
+    else { return nil }
+    return CGImage(
+      width: burst.width, height: burst.height, bitsPerComponent: 8, bitsPerPixel: 8,
+      bytesPerRow: burst.width, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
+      decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+  }
+}
+
+private final class StrikeConfig {
+  private let lock = NSLock()
+  private var aim: StrikeProcessor.Aim?
+  private var revision = 0
+  private var marked = false
+
+  func snapshot() -> (StrikeProcessor.Aim?, Int, Bool) { lock.withLock { (aim, revision, marked) } }
+  func set(_ value: StrikeProcessor.Aim?, marked: Bool = false) {
+    lock.withLock {
+      revision += 1
+      aim = value
+      self.marked = marked
+    }
+  }
+}
+
+@MainActor final class StrikeMonitor: ObservableObject {
+  private let camera = StrikeCamera()
+  private let config = StrikeConfig()
+  @Published private(set) var preview: CGImage?
+  @Published private(set) var status: String?
+  @Published private(set) var rate = 0
+  @Published private(set) var update: StrikeProcessor.Update?
+  @Published private(set) var aim: StrikeProcessor.Aim?
+  @Published private(set) var attempt: StrikeAttempt?
+  @Published private(set) var reviewing = false
+  @Published private(set) var saveStatus = ""
+  @Published var autoSave = false
+  @Published var opticalEnabled = false {
+    didSet {
+      config.set(aim, marked: opticalEnabled)
+      update = nil
+    }
+  }
+  @Published private(set) var count = 0
+  @Published private(set) var direction = 1.0
+  @Published var index = 0
+  private var active = false
+
+  init() {
+    let processor = StrikeProcessor()
+    camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure in
+      let (aim, revision, marked) = config.snapshot()
+      guard
+        let update = processor.observe(
+          luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
+          tilt: tilt, roll: roll, aim: aim, revision: revision, exposure: exposure)
+      else { return }
+      let result = update.burst.map { StrikeAttempt($0, opticalEnabled: marked) }
+      DispatchQueue.main.async {
+        guard let self, self.active, config.snapshot().1 == revision, !self.reviewing else {
+          return
+        }
+        self.update = update
+        if let result {
+          self.count += 1
+          self.attempt = result
+          self.saveStatus = ""
+          if self.autoSave { self.save() }
+        }
+      }
+    }
+    camera.onPreview = { [weak self] in self?.preview = $0 }
+    camera.onRate = { [weak self] in self?.rate = $0 }
+    camera.onStatus = { [weak self] error in
+      self?.stop()
+      self?.status = error
+    }
+  }
+
+  func start() {
+    guard !active, !reviewing else { return }
+    active = true
+    status = nil
+    config.set(aim, marked: opticalEnabled)
+    camera.start()
+  }
+
+  func stop() {
+    active = false
+    config.set(nil)
+    camera.stop()
+    preview = nil
+    rate = 0
+    update = nil
+  }
+
+  func mark(_ point: CGPoint?) {
+    aim = point.map { StrikeProcessor.Aim(x: $0.x, y: $0.y, direction: direction) }
+    config.set(aim, marked: opticalEnabled)
+    update = nil
+  }
+
+  func turn() {
+    direction *= -1
+    mark(nil)
+  }
+
+  func review() {
+    guard let attempt else { return }
+    stop()
+    reviewing = true
+    index = attempt.burst.departure
+  }
+
+  func resume() {
+    reviewing = false
+    start()
+  }
+
+  func save() {
+    guard let attempt, saveStatus.isEmpty else { return }
+    saveStatus = "Saving…"
+    Task {
+      let error = await Task.detached(priority: .utility) { () -> String? in
+        do {
+          let directory = URL.documentsDirectory
+          if let free = try directory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+            .volumeAvailableCapacity,
+            free < 256 * 1024 * 1024
+          {
+            return "Low storage. Burst not saved."
+          }
+          try attempt.burst.save(
+            in: directory.appendingPathComponent("Strike"), readings: attempt.readings)
+          return nil as String?
+        } catch { return error.localizedDescription }
+      }.value
+      if error != nil { autoSave = false }
+      guard self.attempt?.burst.id == attempt.burst.id else { return }
+      saveStatus = error ?? "Saved in Files · Strike folder"
+    }
+  }
+
+  var guidance: String {
+    if let status { return status }
+    guard let update else { return "Starting camera…" }
+    if let adjustment = StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll) {
+      return adjustment
+    }
+    if let ball = update.ball {
+      if ball.diameter > 26 { return "Ball locked · Move back for more flight" }
+      if ball.diameter < 13 { return "Ball locked · Move closer for detail" }
+      return "Ball locked · Ready"
+    }
+    return aim == nil ? "Tap the ball in the preview" : "Place a white ball on the mark"
+  }
+}
