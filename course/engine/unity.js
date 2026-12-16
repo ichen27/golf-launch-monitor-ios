@@ -7,9 +7,13 @@ export function launch(sample, x, y, east, south, speed, loft, spin, wx, wy, axi
     height: ([u, v]) => sample(u, v),
     surface: ([u, v]) => sample(u, v, true),
   } : { height: () => 0, surface: () => "fairway" };
+  // Unity stores the rotated vector as two floats. Rounding an allowed
+  // 50 mph wind can put its magnitude a few millionths above the limit.
+  const magnitude = Math.hypot(wx, wy);
+  const wind = magnitude > 50 && magnitude < 50.00002 ? 50 : magnitude;
   const shot = simulate(course, [x, y], Math.atan2(south, east), {
     speed, loft, spin, axis, direction: 0,
-    wind: Math.hypot(wx, wy), bearing: Math.atan2(wy, wx),
+    wind, bearing: Math.atan2(wy, wx),
   });
 
   // The two Unity camera sequences advance by sample index. Preserve their

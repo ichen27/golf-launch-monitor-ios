@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionBridge, strokeRecord } from "./session.js";
 import { pinScore, rangeStroke } from "./rangeSession.js";
-import { bag } from "./physics.js";
+import { bag, simulate } from "./physics.js";
 const pin={ yd:150, x:0, z:150, radius:13 };
 const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
 
@@ -51,6 +51,38 @@ test("bridge locks in-flight requests, returns camera response and releases on e
   assert.equal(bridge.saving,false);
   assert.equal(sessionBridge(null).active,false);
 });
+test("only the saved stroke is sampled to fit the native trace limit", async () => {
+  const state = {number: 1, strokes: 0, pos: [0, 0], aim: 0, wind: 50, bearing: Math.PI};
+  const launch = {
+    speed: 230, loft: 11.5, direction: 0, spin: 16000, axis: 0, wind: state.wind,
+    bearing: state.bearing, aero: [0.12, 0, 0, 3, 0.25],
+  };
+  const flat = {height: () => 0, surface: () => "fairway"};
+  const flight = simulate(flat, state.pos, state.aim, launch);
+  const shot = strokeRecord("long", "capture", "Driver", state, launch, flight,
+    {putts: null, picked: false, remaining: 10});
+  assert.ok(shot.trace.length > 3000);
+  const landing = shot.trace.find(([t]) => t === shot.hang);
+  const before = JSON.stringify(shot);
+  const bridge = sessionBridge({postMessage: body => JSON.parse(body)});
+  const saved = (await bridge.send("shot", state, shot)).shot;
+  // This landing falls between the regular sample indices.
+  assert.equal(saved.trace.length, 3000);
+  assert.deepEqual(saved.trace[0], shot.trace[0]);
+  assert.deepEqual(saved.trace.at(-1), shot.trace.at(-1));
+  assert.deepEqual(saved.trace.find(([t]) => t === shot.hang), landing);
+  assert.deepEqual(playback(saved, saved.hang).frame, landing);
+  assert.ok(saved.trace.every(([t], i) => !i || saved.trace[i - 1][0] < t));
+  assert.deepEqual({...saved, trace: shot.trace}, shot);
+  assert.equal(JSON.stringify(shot), before);
+  assert.equal(shot.trace, flight.trace);
+
+  // A shot at the exact limit keeps every sample.
+  const exact = {...shot, trace: [...shot.trace.slice(0, 2998), landing, shot.trace.at(-1)]};
+  assert.equal(exact.trace.length, 3000);
+  assert.deepEqual((await bridge.send("shot", state, exact)).shot, exact);
+});
+
 test("striped range measures side relative to center and keeps carry",()=>{
   const {shot,mark}=rangeStroke("one",null,-2,preset,null,0);
   assert.equal(shot.target,0);

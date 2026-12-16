@@ -42,3 +42,13 @@ test("Unity club selection stays on the same flat fairway as a terrain callback"
   assert.ok(Math.abs(shot[1] / 0.9144 - 164.7631) < 0.001);
   assert.ok(Math.abs(shot[2] / 0.9144 - 190.0724) < 0.001);
 });
+
+test("Unity accepts a rotated 50 mph vector at float precision and rejects excess wind", () => {
+  const inputs = [0, 0, 0, 0, -1, 115, 18, 5600];
+  for (let i = 0; i < 24; i++) {
+    const angle = i * Math.PI / 12;
+    const wx = Math.fround(50 * Math.cos(angle)), wy = Math.fround(50 * Math.sin(angle));
+    assert.ok(player.launch(...inputs, wx, wy, 0).every(Number.isFinite));
+  }
+  assert.throws(() => player.launch(...inputs, 50.01, 0, 0), /Invalid launch/);
+});
