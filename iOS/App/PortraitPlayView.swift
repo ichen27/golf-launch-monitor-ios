@@ -360,7 +360,9 @@ struct PortraitPlayView: View {
           .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
           .padding(14)
       }
-    }.accessibilityIdentifier("portraitCamera")
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("portraitCamera")
   }
 
   private var footer: some View {
