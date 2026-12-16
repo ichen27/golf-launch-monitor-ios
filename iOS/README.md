@@ -24,7 +24,7 @@ Tap the equipment summary and confirm your club, ball type and foam mass. **Done
 
 ## Inspect a full swing
 
-Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). This optional review leaves recorded shots and scoring unchanged.
+Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). The [Motion comparison](../docs/PORTRAIT-MOTION-PREDICTION.md) requires the optional ClubDelivery.json export. Review leaves recorded shots and scoring unchanged.
 
 ## Read your range session
 
