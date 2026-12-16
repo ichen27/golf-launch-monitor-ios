@@ -20,7 +20,7 @@ final class RecorderTests: XCTestCase {
     func testCameraChoiceAndCancellationAcrossGames() {
       let app = XCUIApplication()
       app.launch()
-      for game in ["range", "course", "closest"] {
+      for game in ["range", "course", "closest", "shotLabMode"] {
         XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 10))
         app.buttons[game].tap()
         let chooser = app.segmentedControls["captureView"]
@@ -181,11 +181,13 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["recordFullSwing"].waitForExistence(timeout: 3))
     }
 
-    private func waitForPortraitRead(_ app: XCUIApplication) {
+    private func waitForPortraitRead(
+      _ app: XCUIApplication, count: Int = 1, timeout: TimeInterval = 75
+    ) {
       let status = app.staticTexts["portraitWatchStatus"]
-      let read = expectation(
-        for: NSPredicate(format: "value == %@", "Auto · 1 saved · 1 read"), evaluatedWith: status)
-      wait(for: [read], timeout: 75)
+      let expected = "Auto · \(count) saved · \(count) read"
+      let read = expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: status)
+      wait(for: [read], timeout: timeout)
       let idle = expectation(
         for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["portraitViews"])
       wait(for: [idle], timeout: 35)
@@ -292,6 +294,88 @@ final class RecorderTests: XCTestCase {
         capture("Portrait tour")
         app.buttons["closeTour"].tap()
       }
+    }
+
+    private func checkLabPanels(_ app: XCUIApplication, camera: String) {
+      let panels = app.segmentedControls["labPanels"]
+      guard panels.waitForExistence(timeout: 12) else {
+        capture(camera + " no reading")
+        XCTFail("Shot Lab should show the saved reading")
+        return
+      }
+      XCTAssertFalse(app.webViews.firstMatch.exists)
+      XCTAssertFalse(app.buttons["Game"].exists)
+      XCTAssertTrue(app.buttons["labExpandCamera"].isHittable)
+      capture(camera + " Live")
+      app.buttons["labExpandCamera"].tap()
+      XCTAssertFalse(panels.exists)
+      app.buttons["labExpandCamera"].tap()
+      panels.buttons["Numbers"].tap()
+      XCTAssertTrue(app.staticTexts["Total deviation"].firstMatch.waitForExistence(timeout: 3)
+        || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Total deviation'")).firstMatch.exists)
+      capture(camera + " Numbers")
+      panels.buttons["Impact"].tap()
+      XCTAssertTrue(app.staticTexts["Top view"].waitForExistence(timeout: 3))
+      capture(camera + " Impact")
+      panels.buttons["Live"].tap()
+    }
+
+    func testShotLabSwing() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing", "-portraitAutoReplay", "selected"]
+      app.launch()
+      let entry = app.buttons["shotLabMode"]
+      XCTAssertTrue(entry.waitForExistence(timeout: 10))
+      capture("Shot Lab Play")
+      entry.tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
+      XCTAssertFalse(app.buttons["shotDelay"].exists)
+      XCTAssertFalse(app.segmentedControls["captureView"].buttons["Strike"].exists)
+      capture("Shot Lab Setup")
+      app.buttons["setUpCamera"].tap()
+      guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
+        throw XCTSkip("Requires the portrait kit and a synthetic 7 iron full swing.")
+      }
+      // Two full 240 fps decode, encode, and analysis passes run on the simulator.
+      waitForPortraitRead(app, timeout: 240)
+      checkLabPanels(app, camera: "Swing")
+      exitPortraitGame(app, finish: false)
+      XCTAssertTrue(app.buttons["resumeLast"].label.contains("Shot Lab"))
+      app.buttons["sessions"].tap()
+      let session = app.buttons.matching(identifier: "sessionRow").firstMatch
+      XCTAssertTrue(session.waitForExistence(timeout: 5))
+      XCTAssertTrue(session.label.contains("Shot Lab"))
+      session.tap()
+      XCTAssertTrue(app.buttons["resumeSession"].waitForExistence(timeout: 5))
+      capture("Shot Lab History")
+      app.buttons["resumeSession"].tap()
+      XCTAssertTrue(app.segmentedControls["labPanels"].waitForExistence(timeout: 12))
+      waitForPortraitRead(app, count: 2, timeout: 240)
+      exitPortraitGame(app)
+    }
+
+    func testShotLabHorizontal() throws {
+      let app = XCUIApplication()
+      app.launch()
+      XCTAssertTrue(app.buttons["shotLabMode"].waitForExistence(timeout: 10))
+      app.buttons["shotLabMode"].tap()
+      app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
+      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        throw XCTSkip("Requires the local camera model.")
+      }
+      app.buttons["primary"].tap()
+      XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 60))
+      checkLabPanels(app, camera: "Horizontal")
+      app.buttons["roundMenu"].tap()
+      app.buttons["Save & exit"].tap()
+      XCTAssertTrue(app.buttons["resumeLast"].waitForExistence(timeout: 8))
+      XCTAssertTrue(app.buttons["resumeLast"].label.contains("Shot Lab"))
+      app.buttons["resumeLast"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
+      XCTAssertGreaterThan(app.frame.width, app.frame.height)
+      app.buttons["exitGame"].tap()
     }
 
     func testOptionalPortraitCourseAndPin() throws {

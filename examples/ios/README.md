@@ -4,7 +4,7 @@ The iPhone simulator previews use synthetic footage and preset shots. The distan
 
 ## Choose a camera
 
-Choose **Swing** for full-body replay or **Horizontal** for a closer look at the club and ball. The same choice is available in all three games. **Strike** is an unscored Range experiment. The [placement comparison](../../docs/HORIZONTAL-VIEWS.md) explains the closer trial.
+Choose **Swing** for full-body replay or **Horizontal** for a closer look at the club and ball. The same choice is available in all four modes. **Strike** is an unscored Range experiment. The [placement comparison](../../docs/HORIZONTAL-VIEWS.md) explains the closer trial.
 
 | Range | Horizontal placement | Play a Course | Closest to the Pin |
 | --- | --- | --- | --- |
@@ -14,9 +14,17 @@ Captured on the Dimple iPhone 18 Pro simulator at [93772b6](https://github.com/i
 
 ## Choose a mode
 
-Tap an illustration to start a session. Use **Resume** to return to an unfinished session. Shot Lab opens a separate practice space without changing your history. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
+Choose Range, Play a Course, Closest to the Pin or [Shot Lab](../../iOS/README.md#shot-lab). Use **Resume** to return to an unfinished session with its original camera. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
 
-![Mode selection with three illustrated courses](unity/unified-home.jpg)
+## Shot Lab
+
+The iPhone 18 Pro simulator ran [9438fd2](https://github.com/ichen27/golf-launch-monitor-ios/commit/9438fd2) with synthetic clips. The numbers illustrate the app’s estimates. The installed Unity framework and scene data matched the simulator export. Shot Lab keeps the camera open without starting a 3D scene.
+
+| Play | Live | Numbers | Impact |
+| --- | --- | --- | --- |
+| ![Play menu](shot-lab/play.png) | ![Camera and launch summary](shot-lab/live.png) | ![Landing and roll](shot-lab/numbers.png) | ![Overhead and side angles](shot-lab/impact.png) |
+
+![Horizontal camera and shot data](shot-lab/horizontal.png)
 
 ## Set up and swing
 
@@ -68,7 +76,7 @@ Choose **Course replay** to scrub through a saved flight on the original map.
 
 [Earlier saved-shot controls](course-replay.png)
 
-## Explore Shot Lab
+## Explore Shot Builder in Arc Lab
 
 Move the contact point and adjust delivery to see the predicted launch and [flight](unity/lab-flight.jpg) change. [Model assumptions and controls](../../docs/RANGE.md#shot-lab)
 

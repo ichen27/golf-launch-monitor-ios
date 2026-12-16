@@ -149,7 +149,11 @@ struct GameSetup: View {
               }.accessibilityIdentifier("targetYards")
               Divider()
             }
-            if camera != nil {
+            if map.mode == .shotLab {
+              Divider()
+              Text("See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
+                .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
+            } else if camera != nil {
               DelayPicker()
               Divider()
               if map.mode == .course {
@@ -171,7 +175,7 @@ struct GameSetup: View {
         .padding(.horizontal, 22).padding(.vertical, 16)
     }
     .presentationDetents(map.mode == .course || typeSize.isAccessibilitySize
-      ? [.large] : [.height(map.mode == .range ? 450 : 506), .large])
+      ? [.large] : [.height(map.mode == .shotLab ? 390 : (map.mode == .range ? 450 : 506)), .large])
     .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])

@@ -68,7 +68,7 @@ final class PortraitAnalysisTests: XCTestCase {
 
   @MainActor func testPortraitRoutingAndUnchangedLegacyRoundBeforeStart() throws {
     XCTAssertEqual(PortraitPlay(map: nil).mode, .practice)
-    for map in [GameMap.range, .closest] + GameMap.courses {
+    for map in [GameMap.range, .closest, .shotLab] + GameMap.courses {
       let fresh = PortraitPlay(map: map)
       XCTAssertEqual(fresh.gameMap?.id, map.id)
       XCTAssertNil(fresh.session.round)
@@ -533,6 +533,83 @@ final class PortraitAnalysisTests: XCTestCase {
   func testBadLaunchDoesNotProduceAProjection() throws {
     XCTAssertNil(try PortraitAnalysis.project([1, 2]))
     XCTAssertNil(try PortraitAnalysis.project([Double](repeating: -1, count: 12)))
+  }
+
+  @MainActor func testShotLabSavesWithoutGameAndResumesAfterANoRead() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let setup = try clip()
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let play = PortraitPlay(map: .shotLab)
+    XCTAssertEqual(play.mode, .shotLab)
+    XCTAssertFalse(play.mode.rendersGame)
+    try play.start(setup, recorder: recorder)
+    let round = try XCTUnwrap(play.session.round)
+    var folders = [URL]()
+    defer {
+      play.pause(recorder)
+      for folder in folders { try? FileManager.default.removeItem(at: folder) }
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
+    }
+    func recording(_ sequence: Int) throws -> FullSwingClip {
+      var take = try clip()
+      take.automatic = .init(session: round.id, sequence: sequence, detectedAt: Date())
+      take.clock = try FullSwingClock(times: (0..<60).map { Double($0) / 240 }, requestedFPS: 240)
+      try FileManager.default.createDirectory(at: take.folder, withIntermediateDirectories: true)
+      folders.append(take.folder)
+      try take.write()
+      try Data().write(to: take.movie)
+      return take
+    }
+    XCTAssertTrue(play.canPlay)
+    XCTAssertFalse(play.pending)
+    let first = try recording(1)
+    play.receive(.armed)
+    play.receive(.checking)
+    play.receive(.departure(first.id))
+    XCTAssertEqual(play.reservation, first.id)
+    XCTAssertFalse(play.canPlay)
+    play.receive(.saved(first))
+    let flight = try XCTUnwrap(RegulationFlight.flight(
+      .init(mph: 107, elevation: 18, direction: 2, rpm: 5800, axis: -3), optical: false))
+    let result = PortraitAnalysis(
+      clipID: first.id, model: PortraitAnalysis.version, frame: 29, manual: false,
+      addressRefined: false, values: [107, 18, 2, 78, 24, 1, 1.5, -2, 0, 0, 5800, -3],
+      track: [[7, 220, 120, 10, 1]], optical: nil, flight: flight)
+    play.analyzed(first, .success(result))
+    let saved = try XCTUnwrap(play.displayedLabShot)
+    folders.append(saved.folder)
+    XCTAssertEqual(saved.id, first.id)
+    XCTAssertEqual(saved.mapID, GameMap.shotLab.id)
+    XCTAssertNil(saved.game)
+    XCTAssertNil(play.flightID)
+    XCTAssertTrue(play.canPlay)
+    play.reviewing = true
+    XCTAssertFalse(play.canPlay)
+    play.reviewing = false
+    play.recheckBall(recorder)
+    let missed = try recording(2)
+    play.receive(.armed)
+    play.receive(.departure(missed.id))
+    XCTAssertNil(play.displayedLabShot)
+    play.receive(.saved(missed))
+    play.analyzed(missed, .failure(Issue("No flight")))
+    play.analyzed(first, .success(result))  // A late callback cannot replace the no-read.
+    XCTAssertEqual(play.missedID, missed.id)
+    XCTAssertTrue(play.canPlay)
+    XCTAssertEqual(play.reads, 1)
+    play.pause(recorder)
+
+    let resumed = PortraitPlay(resume: round)
+    try resumed.start(setup, recorder: recorder)
+    defer { resumed.pause(recorder) }
+    XCTAssertEqual(resumed.count, 2)
+    XCTAssertEqual(resumed.reads, 1)
+    XCTAssertEqual(resumed.latestLabShot?.id, first.id)
+    XCTAssertEqual(resumed.missedID, missed.id)
+    XCTAssertEqual(resumed.latest?.id, missed.id)
+    XCTAssertNil(resumed.displayedLabShot)
+    XCTAssertTrue(resumed.canPlay)
   }
 
   @MainActor func testAutoGameReservesOnlyAnAwaitedSwingAndRetriesNoReads() throws {
