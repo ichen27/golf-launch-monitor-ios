@@ -10,16 +10,21 @@ struct PortraitTargetLine: Codable, Equatable {
 }
 
 /// Inclusive limits on the ball center in the unrotated 960 x 540 working image.
-/// A tap creates a default box. A drag can start from any corner of the preview.
+/// New zones are square in image pixels. Older recordings may contain rectangles.
 struct PortraitZone: Codable, Equatable {
+  private static let maximumSide = 320
   let minX, maxX, minY, maxY: Int
   var targetLine: PortraitTargetLine?
   var center: Pixel {
     Pixel((Double(minX) + Double(maxX)) / 2, (Double(minY) + Double(maxY)) / 2)
   }
   var valid: Bool {
-    minX >= 20 && maxX < 940 && minY >= 20 && maxY < 520
-      && minX <= maxX && minY <= maxY && maxX - minX < 250 && maxY - minY < 250
+    guard minX >= 20, maxX < 940, minY >= 20, maxY < 520, minX <= maxX, minY <= maxY else {
+      return false
+    }
+    let width = maxX - minX + 1
+    let height = maxY - minY + 1
+    return width == height ? width <= Self.maximumSide : max(width, height) <= 250
   }
   func contains(_ p: Pixel) -> Bool {
     valid && p.x >= Double(minX) && p.x <= Double(maxX)
@@ -32,9 +37,11 @@ struct PortraitZone: Codable, Equatable {
     }
     let a = clamped(from)
     let b = clamped(to)
-    let tapped = a.distance(b) < 14
+    // Fit the longer drag axis and keep the square centered on the gesture.
+    // Shift the whole square at the edge to leave room for the trigger patch.
+    let span = max(abs(b.x - a.x), abs(b.y - a.y))
+    let size = a.distance(b) < 14 ? 250 : min(maximumSide, max(80, Int(span.rounded())))
     func bounds(_ start: Double, _ finish: Double, limit: Int) -> (Int, Int) {
-      let size = tapped ? 130 : min(250, max(50, Int(abs(finish - start).rounded())))
       let lower = min(
         limit - 20 - size, max(20, Int(((start + finish + 1 - Double(size)) / 2).rounded())))
       return (lower, lower + size - 1)

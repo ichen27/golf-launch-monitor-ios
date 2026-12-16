@@ -5,26 +5,56 @@ import XCTest
 
 final class FullSwingTests: XCTestCase {
   func testPortraitZoneDrawingAndRotation() throws {
-    let point = Pixel(0.735, 0.705)
+    let point = Pixel(0.70, 0.705)
     let tapped = PortraitZone.drawing(from: point, to: point)
     XCTAssertTrue(tapped.contains(FullSwingViewpoint.trailArm.rawPoint(point)))
-    XCTAssertEqual(tapped.maxX - tapped.minX + 1, 130)
-    XCTAssertEqual(tapped.maxY - tapped.minY + 1, 130)
+    XCTAssertEqual(tapped.maxX - tapped.minX + 1, 250)
+    XCTAssertEqual(tapped.maxY - tapped.minY + 1, 250)
     XCTAssertEqual(tapped.displayed.midX, point.x, accuracy: 1.0 / 540)
     XCTAssertEqual(tapped.displayed.midY, point.y, accuracy: 1.0 / 960)
     let a = Pixel(0.55, 0.60)
     let b = Pixel(0.85, 0.77)
     let box = PortraitZone.drawing(from: b, to: a)
     XCTAssertEqual(box, PortraitZone.drawing(from: a, to: b))
-    XCTAssertEqual(box.displayed.minX, a.x, accuracy: 1.0 / 540)
-    XCTAssertEqual(box.displayed.maxY, b.y, accuracy: 1.0 / 960)
+    XCTAssertEqual(box.displayed.midX, (a.x + b.x) / 2, accuracy: 1.0 / 540)
+    XCTAssertEqual(box.displayed.midY, (a.y + b.y) / 2, accuracy: 1.0 / 960)
+    XCTAssertEqual(box.displayed.width * 540, 163, accuracy: 1e-6)
+    XCTAssertEqual(box.displayed.height * 960, 163, accuracy: 1e-6)
     XCTAssertFalse(box.contains(FullSwingViewpoint.trailArm.rawPoint(Pixel(0.30, 0.65))))
     XCTAssertEqual(
       try JSONDecoder().decode(PortraitZone.self, from: JSONEncoder().encode(box)), box)
-    for edge in [Pixel(0, 0), Pixel(1, 1), Pixel(-1, 2)] {
-      XCTAssertTrue(PortraitZone.drawing(from: edge, to: edge).valid)
+  }
+
+  func testPortraitZoneUsesImagePixelsAndKeepsFullSizeAtEdges() {
+    for (start, end, side) in [
+      (Pixel(0, 0), Pixel(0, 0), 250),
+      (Pixel(1, 1), Pixel(1, 1), 250),
+      (Pixel(-1, 2), Pixel(-1, 2), 250),
+      (Pixel(0.50, 0.50), Pixel(0.55, 0.50), 80),
+      (Pixel(0.10, 0.70), Pixel(0.60, 0.70), 270),
+      (Pixel(0.95, 0.50), Pixel(0.95, 0.80), 288),
+      (Pixel(0, 0), Pixel(1, 1), 320),
+    ] {
+      let zone = PortraitZone.drawing(from: start, to: end)
+      XCTAssertTrue(zone.valid)
+      XCTAssertEqual(zone, PortraitZone.drawing(from: end, to: start))
+      XCTAssertEqual(zone.maxX - zone.minX + 1, side)
+      XCTAssertEqual(zone.maxY - zone.minY + 1, side)
+      XCTAssertGreaterThanOrEqual(zone.minX, 20)
+      XCTAssertGreaterThanOrEqual(zone.minY, 20)
+      XCTAssertLessThan(zone.maxX, 940)
+      XCTAssertLessThan(zone.maxY, 520)
     }
-    XCTAssertTrue(PortraitZone.drawing(from: Pixel(0, 0), to: Pixel(1, 1)).valid)
+  }
+
+  func testPortraitZoneKeepsLegacyRectanglesAndRejectsOversizeInput() throws {
+    let old = Data(#"{"minX":580,"maxX":829,"minY":55,"maxY":130}"#.utf8)
+    let zone = try JSONDecoder().decode(PortraitZone.self, from: old)
+    XCTAssertTrue(zone.valid)
+    XCTAssertEqual(zone.displayed.width * 540, 76, accuracy: 1e-6)
+    XCTAssertEqual(zone.displayed.height * 960, 250, accuracy: 1e-6)
+    XCTAssertFalse(PortraitZone(minX: 580, maxX: 830, minY: 55, maxY: 130).valid)
+    XCTAssertFalse(PortraitZone(minX: 580, maxX: 900, minY: 55, maxY: 375).valid)
     XCTAssertFalse(PortraitZone(minX: 0, maxX: 90, minY: 10, maxY: 220).valid)
   }
 

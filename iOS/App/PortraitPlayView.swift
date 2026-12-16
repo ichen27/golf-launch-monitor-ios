@@ -78,7 +78,7 @@ struct PortraitPlayView: View {
               Image(decorative: patch, scale: 1, orientation: .right)
                 .resizable().scaledToFit()
                 .overlay(Rectangle().strokeBorder(ready ? accent : quiet, lineWidth: 1.5))
-                .frame(width: 52, height: 48).accessibilityLabel("Live hitting zone")
+                .frame(width: 64, height: 64).accessibilityLabel("Live hitting zone")
             }
           }
           Circle().fill(ready ? accent : quiet).frame(width: 9, height: 9)

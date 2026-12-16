@@ -10,7 +10,8 @@ final class PortraitTriggerTests: XCTestCase {
 
   // Paint a uniform mat and a local feature in the half-scale sensor grid.
   // The camera delivers native pixels before portrait display rotation.
-  private func frame(ball: Pixel? = nil, mat: UInt8 = 65, line: Bool = false) throws
+  private func frame(ball: Pixel? = nil, mat: UInt8 = 65, line: Bool = false, radius: Double = 5.5)
+    throws
     -> CVPixelBuffer
   {
     var raw: CVPixelBuffer?
@@ -27,9 +28,10 @@ final class PortraitTriggerTests: XCTestCase {
     let x0 = Int((ball ?? mark).x) * 2
     let y0 = Int((ball ?? mark).y) * 2
     for y in (y0 - 40)..<(y0 + 40) {
-      for x in (x0 - 16)..<(x0 + 16) {
+      for x in (x0 - 20)..<(x0 + 20) {
         let p = Pixel((Double(x) - 0.5) / 2, (Double(y) - 0.5) / 2)
-        let white = (ball.map { p.distance($0) < 5.5 } ?? false) || (line && abs(p.x - mark.x) < 2)
+        let white =
+          (ball.map { p.distance($0) < radius } ?? false) || (line && abs(p.x - mark.x) < 2)
         let level: UInt32 = white ? 215 : UInt32(mat)
         base[y * stride + x] = 0xff00_0000 + level * 0x010101
       }
@@ -83,6 +85,59 @@ final class PortraitTriggerTests: XCTestCase {
       let trigger = try PortraitTrigger(zone: zone)
       XCTAssertEqual(observe(trigger, try frame(ball: point), 0..<90).last, .armed)
       XCTAssertEqual(trigger.center, point)
+    }
+  }
+
+  func testZoneReacquiresSmallAndLargeBallsAcrossDepth() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let empty = try frame()
+    var t = 0
+    for (spot, radius) in [
+      (Pixel(583, 58), 3.0), (Pixel(822, 298), 8.5),
+      (Pixel(821, 63), 7.5), (Pixel(591, 294), 3.5),
+    ] {
+      let ball = try frame(ball: spot, radius: radius)
+      let ready = observe(trigger, ball, t..<(t + 80))
+      XCTAssertFalse(ready.prefix(35).contains(.armed))
+      XCTAssertEqual(ready.last, .armed)
+      XCTAssertLessThanOrEqual(try XCTUnwrap(trigger.center).distance(spot), 1.5)
+      let cleared = observe(trigger, empty, (t + 80)..<(t + 145))
+      XCTAssertEqual(cleared.filter { $0 == .departed }.count, 1)
+      t += 145
+    }
+  }
+
+  func testZoneFindsLowContrastBallOnBrightMat() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark, mat: 190)
+    XCTAssertEqual(observe(trigger, ball, 0..<85).last, .armed)
+    XCTAssertLessThanOrEqual(try XCTUnwrap(trigger.center).distance(mark), 1.5)
+    XCTAssertEqual(
+      observe(trigger, try frame(mat: 190), 85..<155).filter { $0 == .departed }.count, 1)
+  }
+
+  func testZoneChecksMatColorBeforeAcceptingDeparture() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let empty = try frame()
+    let covered = try frame()
+    XCTAssertEqual(CVPixelBufferLockBaseAddress(covered, []), kCVReturnSuccess)
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(covered)).assumingMemoryBound(
+      to: UInt32.self)
+    // Luminance is still 65, but the surrounding mat has been covered.
+    base.initialize(repeating: 0xff8c_2800, count: CVPixelBufferGetBytesPerRow(covered) / 4 * 1080)
+    CVPixelBufferUnlockBaseAddress(covered, [])
+    XCTAssertEqual(observe(trigger, ball, 0..<90).last, .armed)
+    XCTAssertFalse(observe(trigger, covered, 90..<180).contains(.departed))
+    XCTAssertEqual(observe(trigger, ball, 180..<270).last, .armed)
+    XCTAssertEqual(observe(trigger, empty, 270..<330).filter { $0 == .departed }.count, 1)
+  }
+
+  func testZoneDoesNotLockPinpointsOrBrightPatches() throws {
+    for radius in [1.5, 13.0] {
+      let trigger = try PortraitTrigger(zone: zone)
+      let highlight = try frame(ball: mark, radius: radius)
+      XCTAssertTrue(observe(trigger, highlight, 0..<90).allSatisfy { $0 == .searching })
     }
   }
 
