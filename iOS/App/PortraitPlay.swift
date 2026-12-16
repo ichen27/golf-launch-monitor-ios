@@ -37,6 +37,11 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var saving = 0
   @Published private(set) var count = 0
   @Published private(set) var reads = 0
+  struct ShotSaveFailure: LocalizedError {
+    let reason: String
+    var errorDescription: String? { "Video saved, but the shot could not be saved. " + reason }
+  }
+
   struct Reading {
     let speed: Double
     let carry: Double
@@ -377,6 +382,12 @@ enum PortraitMode: String, CaseIterable {
       reply = nil
       pending = false
       callback(payload, nil)
+    } catch let error as ShotSaveFailure {
+      // The camera already saved the video. Do not announce a missed detection.
+      if last == clip.id {
+        captureFailure = error.reason
+        feedback = error.localizedDescription
+      }
     } catch {
       if last == clip.id {
         missedID = clip.id
@@ -427,7 +438,11 @@ enum PortraitMode: String, CaseIterable {
       throw Issue("Incomplete portrait reading.")
     }
     try session.link(&shot)
-    try shot.save()
+    do {
+      try shot.save()
+    } catch {
+      throw ShotSaveFailure(reason: error.localizedDescription)
+    }
     session.replace(shot)
     return [
       "id": clip.id.uuidString, "club": clip.club, "speed": launch.speed,
