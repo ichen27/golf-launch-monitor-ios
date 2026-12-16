@@ -7,6 +7,8 @@ struct CoursePhoto: View {
       Image("Links").resizable().scaledToFill()
         .frame(width: geo.size.width, height: height).clipped().accessibilityHidden(true)
     }.frame(height: height)
+      // A filled image can extend beyond its crop and intercept the More button.
+      .allowsHitTesting(false)
   }
 }
 
