@@ -24,7 +24,7 @@ final class PlayAndHistoryTests: XCTestCase {
     XCTAssertEqual(GameCamera.preferred(in: defaults), .swing)
     defaults.set("strike", forKey: GameCamera.preferenceKey)
     XCTAssertEqual(GameCamera.preferred(in: defaults), .swing)
-    for map in [GameMap.range, .closest] + GameMap.courses {
+    for map in [GameMap.range, .closest, .shotLab] + GameMap.courses {
       for camera in GameCamera.allCases {
         camera.remember(in: defaults)
         XCTAssertEqual(GameCamera.preferred(in: defaults), camera)
@@ -98,6 +98,35 @@ final class PlayAndHistoryTests: XCTestCase {
     older.portrait = true
     XCTAssertEqual(SessionSummary(older, shots: [recorded], clips: []).cameraLabel, "Horizontal + Swing")
     XCTAssertEqual(older.camera, .swing)
+  }
+
+  func testLabCountsOnlyMatchingReadsAndNeverRequiresAStroke() throws {
+    let round = RoundRecord(.shotLab, options: GameOptions(), camera: .swing)
+    XCTAssertEqual(round.map?.mode, .shotLab)
+    XCTAssertEqual(PortraitMode(map: round.map).map?.id, round.mapID)
+    XCTAssertFalse(GameMode.shotLab.acceptsTarget(nil))
+    var read = shot(in: round)
+    read.game = nil
+    read.mapID = round.mapID
+    read.portraitClipID = read.id
+    read.rangeFlight = RegulationProjection(
+      launch: .init(mph: 91, elevation: 15, direction: 3, rpm: 4500, axis: 0),
+      usedOpticalSpin: false, carryYards: 120, sideYards: 6, peakFeet: 50, seconds: 5,
+      landingAngle: 42, points: [], stepSeconds: 0.1, modelVersion: 0)
+    XCTAssertNil(SavedPlay(read))
+    XCTAssertTrue(SessionSummary.standalone(read, in: round))
+    var error = read
+    error.error = "Invalid launch"
+    var review = read
+    review.sourceSignal = .overflow
+    var noLaunch = read
+    noLaunch.rangeFlight = nil
+    var wrongMap = read
+    wrongMap.mapID = GameMap.range.id
+    let summary = SessionSummary(round, shots: [read, error, review, noLaunch, wrongMap, shot(in: round)], clips: [])
+    XCTAssertEqual(summary.accepted.map(\.id), [read.id])
+    XCTAssertEqual(summary.accepted.first?.carry, 120)
+    XCTAssertNil(summary.session.checkpoint)
   }
 
   func testResumeSkipsFinishedAndUnavailableRounds() throws {

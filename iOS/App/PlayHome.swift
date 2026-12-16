@@ -7,6 +7,12 @@ struct GameHost: View {
       if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
+        case .analytics:
+          #if targetEnvironment(macCatalyst)
+            RecorderView(state: state)
+          #else
+            HorizontalLab(state: state).id(round.id)
+          #endif
         case .web(let resource):
           #if targetEnvironment(macCatalyst)
             RecorderView(state: state)
@@ -84,7 +90,7 @@ struct PlayHome: View {
         .presentationBackground(panel).presentationCornerRadius(30)
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
-    .fullScreenCover(isPresented: $lab) { ShotLab() }
+    .fullScreenCover(isPresented: $lab) { ShotBuilder() }
     .fullScreenCover(isPresented: $strike, onDismiss: {
       if returnToSwing {
         returnToSwing = false
@@ -125,7 +131,7 @@ struct PlayHome: View {
               }.buttonStyle(.plain).accessibilityLabel("More").accessibilityIdentifier("morePlay")
             #endif
           }.padding(.leading, 24).padding(.trailing, 12).frame(minHeight: 70)
-          CoursePhoto(height: min(315, max(128, height * (resume == nil ? 0.41 : 0.32))))
+          CoursePhoto(height: min(295, max(112, height - (resume == nil ? 402 : 526))))
           VStack(spacing: 0) {
             Text("PLAY").font(.caption2.bold()).tracking(2).foregroundStyle(quiet)
               .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.bottom, 4)
@@ -140,6 +146,10 @@ struct PlayHome: View {
               }
               Divider()
               gameRow(GameMap.closest.name, icon: "scope", id: "closest") { start(.closest) }
+              Divider()
+              gameRow(GameMap.shotLab.name, icon: GameMode.shotLab.icon, id: "shotLabMode") {
+                start(.shotLab)
+              }
             #endif
             if let resume {
               Spacer(minLength: 16)

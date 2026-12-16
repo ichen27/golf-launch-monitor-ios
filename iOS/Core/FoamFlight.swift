@@ -14,6 +14,18 @@ struct RegulationProjection: Codable {
   let stepSeconds: Double
   let modelVersion: Int
   var engine: String?
+  // Earlier records end at first landing. Never infer their roll from a new model.
+  var totalYards: Double?
+  var restMeters: V3?
+  var totalSideYards: Double? { restMeters.map { $0.y / 0.9144 } }
+  var carryDeviationDegrees: Double? { deviation(at: points.last) }
+  var totalDeviationDegrees: Double? { deviation(at: restMeters) }
+
+  private func deviation(at point: V3?) -> Double? {
+    guard let point, hypot(point.x, point.y) > 0.0001 else { return nil }
+    return atan2(point.y, point.x) * 180 / .pi
+  }
+
   var usesLegacyTranslation: Bool { modelVersion == 1 || modelVersion == 2 }
 }
 
@@ -176,6 +188,8 @@ enum RegulationFlight {
 
   private struct Trace: Decodable {
     let carryYards, sideYards, peakFeet, seconds, landingAngle, stepSeconds: Double
+    let totalYards: Double
+    let restMeters: V3
     let points: [V3]
   }
 
@@ -195,6 +209,7 @@ enum RegulationFlight {
       launch: shot, usedOpticalSpin: optical,
       carryYards: trace.carryYards, sideYards: trace.sideYards, peakFeet: trace.peakFeet,
       seconds: trace.seconds, landingAngle: trace.landingAngle, points: trace.points,
-      stepSeconds: trace.stepSeconds, modelVersion: version, engine: NativePhysics.engine)
+      stepSeconds: trace.stepSeconds, modelVersion: version, engine: NativePhysics.engine,
+      totalYards: trace.totalYards, restMeters: trace.restMeters)
   }
 }

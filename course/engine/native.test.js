@@ -11,7 +11,7 @@ const script = readFileSync(
 );
 const native = runInNewContext(script + "\nNativePhysics");
 
-test("The shipped phone adapter matches Physics Lab impact and first landing across the bag", () => {
+test("The shipped phone adapter matches Physics Lab impact, first landing and rest across the bag", () => {
   for (const club of Object.keys(bag)) {
     const config = preset(club, "Draw");
     const { clubSpeed, path, attack, face, dynamicLoft } = config.delivery;
@@ -29,6 +29,8 @@ test("The shipped phone adapter matches Physics Lab impact and first landing acr
       const f = flight(launch, { aero });
       assert.equal(r.carryYards, f.carry);
       assert.equal(r.sideYards, f.offline);
+      assert.equal(r.totalYards, f.total);
+      assert.deepEqual(r.restMeters, f.path.at(-1).slice(1, 4));
       assert.equal(r.peakFeet, f.peak / 0.3048);
       assert.equal(r.seconds, f.hang);
       assert.equal(r.landingAngle, f.landingAngle);
@@ -36,6 +38,18 @@ test("The shipped phone adapter matches Physics Lab impact and first landing acr
       assert.deepEqual(r.points.at(-1), f.path[f.first].slice(1, 4));
       assert.equal(r.points.length, 1 + Math.ceil(f.hang / r.stepSeconds));
     }
+  }
+});
+
+test("Roll changes the finish while the phone review trace still ends at carry", () => {
+  for (const sign of [-1, 1]) {
+    const launch = { speed: 125, loft: 15, direction: 0, spin: 3200, axis: sign * 8 };
+    const r = JSON.parse(native.project(launch));
+    const [forward, right] = r.points.at(-1);
+    const [restForward, restRight] = r.restMeters;
+    assert.ok(restForward > forward);
+    assert.ok(right * sign > 0 && restRight * sign > right * sign);
+    assert.ok(Math.abs(r.totalYards - Math.hypot(restForward, restRight) / 0.9144) < 1e-8);
   }
 });
 
