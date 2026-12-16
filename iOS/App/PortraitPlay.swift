@@ -37,6 +37,11 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var saving = 0
   @Published private(set) var count = 0
   @Published private(set) var reads = 0
+  struct Reading {
+    let speed: Double
+    let carry: Double
+  }
+  @Published private(set) var reading: Reading?
   @Published private(set) var feedback = ""
   @Published private(set) var latest: FullSwingClip?
   @Published private(set) var problem: String?
@@ -68,7 +73,7 @@ enum PortraitMode: String, CaseIterable {
     if let problem { return problem }
     if !canPlay {
       if reservation != nil { return "Checking flight…" }
-      return "Wait for the next turn · Camera running"
+      return reading == nil ? "Waiting for game" : "Shot playback"
     }
     if saving > 0 && !armed { return "Swing detected · Saving…" }
     if armed { return "Ready to swing" }
@@ -161,6 +166,7 @@ enum PortraitMode: String, CaseIterable {
     reads = 0
     latest = nil
     last = nil
+    reading = nil
     feedback = ""
     problem = nil
     self.zone = zone
@@ -191,6 +197,7 @@ enum PortraitMode: String, CaseIterable {
     // A pending analysis still belongs in Clips, never under the next club.
     last = nil
     latest = nil
+    reading = nil
     feedback = ""
     armed = false
     if needsMarks {
@@ -220,6 +227,7 @@ enum PortraitMode: String, CaseIterable {
       last = id
       armed = false
       saving = capturing.count
+      reading = nil
       feedback = "Swing detected"
       if mode != .practice && canPlay { reservation = id }
     case .saved(let clip):
@@ -263,10 +271,8 @@ enum PortraitMode: String, CaseIterable {
       let payload = eligible ? try Self.saveShot(clip, result, in: session) : nil
       reads += 1
       if last == clip.id {
-        feedback = String(
-          format: clip.foam == nil ? "%.1f mph · %.1f yd" : "Simulated · %.1f mph · %.1f yd",
-          flight.launch.mph, flight.carryYards)
-        if mode != .practice && !eligible { feedback += " · Video only" }
+        reading = Reading(speed: flight.launch.mph, carry: flight.carryYards)
+        feedback = mode != .practice && !eligible ? "Video only" : ""
       }
       guard let payload, let callback = reply else { return }
       reply = nil

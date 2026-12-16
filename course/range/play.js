@@ -264,6 +264,7 @@ function chart(current) {
   if (closest) {
     const { count, best } = pinScore(history, pin.yd);
     $("count").textContent = count;
+    $("stats").classList.toggle("empty", count === 0);
     $("score").textContent = best ? (best.miss * 3).toFixed(1) + " ft" : "—";
   }
   $("reset").disabled = !history.length || flying;
@@ -282,7 +283,21 @@ function update() {
   tee();
   chart();
 }
+// The native map is drawn in the chart's actual bounds. Keep the same
+// projection and hit testing when opening the larger target picker.
+function showMap(open) {
+  document.body.classList.toggle("mapOpen", open);
+  $("chart").inert = !open;
+  $("choosePin").setAttribute("aria-expanded", String(open));
+  $("expandMap").setAttribute("aria-expanded", String(open));
+  resize();
+}
+$("expandMap").onclick = $("choosePin").onclick = () => showMap(true);
+$("closeMap").onclick = () => showMap(false);
+
 function select(p) {
+  $("targetYards").textContent = p.yd + " yd";
+  $("choosePin").setAttribute("aria-label", "Choose target, " + p.yd + " yards");
   pin = p;
   clearMap(route);
   aim = 0;
@@ -314,6 +329,7 @@ for (const p of pins) {
   b.setAttribute("aria-label", p.yd + " yards");
   b.onclick = async () => {
     if (flying || bridge.saving) return;
+    if (document.body.classList.contains("mapOpen")) showMap(false);
     select(p);
     if (!closest) return;
     const state = rangeCheckpoint(pin, aim, stored.length);
@@ -346,6 +362,7 @@ $("reset").onclick = () => {
 function lock(state) {
   document.body.classList.toggle("flying", state);
   flying = state;
+  if (state && document.body.classList.contains("mapOpen")) showMap(false);
   for (const control of document.querySelectorAll("button,input,select"))
     control.disabled = state;
   $("hit").textContent = state ? "In flight…" : "Hit shot";
@@ -465,7 +482,11 @@ function finishSwing(event) {
           carry.toFixed(1) + " yd carry",
           (flight.total / yard).toFixed(1) + " yd total",
         ];
-    $("result").replaceChildren(...rows.map((text, index) => {
+    // Swift already shows speed and carry below the scene during auto play.
+    const summary = document.body.classList.contains("upright")
+      ? (range ? [rows[1], rows[2]] : [rows[0], rows[1], rows[3]])
+      : rows;
+    $("result").replaceChildren(...summary.map((text, index) => {
       const row = document.createElement(index === 0 ? "b" : "span");
       // The leading number is set large, with its unit as a caption beside it.
       const [, value, unit] = (index === 0 && text.match(/^([\d.]+) (.+)$/)) || [];
@@ -526,6 +547,7 @@ if (player) $("chart").addEventListener("click", event => {
   const right = (event.clientX - r.left) * 200 / r.width - 100;
   const forward = 340 - (event.clientY - r.top) * 360 / r.height;
   if (forward > 1) {
+    if (document.body.classList.contains("mapOpen")) showMap(false);
     aim = Math.max(-8, Math.min(8, Math.round(Math.atan2(right, forward) * 180 / Math.PI)));
     update();
   }
@@ -545,13 +567,17 @@ const closest = archived ? archived.target > 0 : bridge.active && window.swingSc
 if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {
   document.body.classList.add("embedded");
+  if (automatic && player) {
+    document.body.classList.add("upright");
+    showMap(false);
+  }
   $("mode").value = closest ? "pins" : "range";
   $("mode").hidden = true;
   const title = document.createElement("strong");
   title.textContent = closest ? "Closest to the Pin" : "Driving range";
   $("mode").after(title);
   if (closest) {
-    $("count").previousElementSibling.textContent = "At pin";
+    $("count").previousElementSibling.textContent = "Attempts";
     const rule = document.createElement("small");
     rule.textContent = "First landing on green counts";
     $("capture").after(rule);
