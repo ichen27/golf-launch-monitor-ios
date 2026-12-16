@@ -24,6 +24,8 @@ Motion returned 14 alternatives and the range section qualified on 13. The unfla
 | Dynamic loft, degrees | Range | 3.76 → 3.12 (17) | 3.69 → 3.06 (15) | 10 / 3 |
 | Spin rate, rpm | Range | 1,212 → 864 (17) | 1,072 → 768 (15) | 9 / 4 |
 
+To check whether one unusually good swing explained a gain, remove each labeled shot in turn and recompute the paired mean absolute errors without refitting. All five gains remained positive in both panels. In the full panel the remaining reductions ranged from 1.03° to 1.65° for attack, 1.00 to 1.75 mm for strike, 0.90 to 1.44 mph for speed, 0.39° to 0.77° for loft and 285 to 418 rpm for spin. These ranges describe sensitivity to one observation in this visit. They cannot predict accuracy for a new golfer.
+
 Eleven recorded club selections differed from recollection. No retrospective club selection replacements were made. Some of the largest improvements also come from the existing earlier-range model. That model used 283 shots for fitting and 112 for development, preceding this session. This comparison cannot establish transfer to a new date, golfer, camera placement or set of clubs.
 
 Using the alternative spin in the shared engine raised carry error from 8.60 to 9.13 yards and mean first-landing miss from 13.60 to 13.98 yards. On the unflagged subset those changed from 8.24 to 8.45 and 12.02 to 12.23 yards respectively. A separate trial scaling spin by the change in the sine of spin loft improved synthetic development results but worsened carry on archived footage. Neither trial changes gameplay. The camera still has 4.06 mph ball speed error, 2.20° elevation error and 3.53° direction error on the full set.
