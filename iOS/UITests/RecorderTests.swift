@@ -92,6 +92,11 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       XCTAssertFalse(app.buttons["shotLab"].exists)
       XCTAssertFalse(app.buttons["tourRange"].exists)
+      for id in ["morePlay", "range", "course", "closest", "play", "sessions"] {
+        let button = app.buttons[id]
+        XCTAssertTrue(button.isHittable, id)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44, id)
+      }
       capture("Dimple Play")
       for (id, title) in [("course", "Play a Course"), ("closest", "Closest to the Pin"),
                           ("fullSwing", "Capture only"), ("clips", "Clips")] {
@@ -148,8 +153,17 @@ final class RecorderTests: XCTestCase {
       capture("Range delay")
       app.buttons["closeSetup"].tap()
       XCTAssertTrue(app.buttons["setUpCamera"].waitForNonExistence(timeout: 5))
-      XCTAssertEqual(before, app.buttons["resumeLast"].exists)
+      let resume = app.buttons["resumeLast"]
+      XCTAssertEqual(before, resume.exists)
       XCTAssertFalse(app.buttons["cameraGuide"].exists)
+      if before {
+        XCTAssertTrue(resume.label.hasPrefix("Resume "))
+        resume.tap()
+        XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["setUpCamera"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 6))
+      }
     }
 
     func testPortraitTools() throws {
