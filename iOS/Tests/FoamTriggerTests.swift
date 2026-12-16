@@ -60,6 +60,33 @@ final class FoamTriggerTests: XCTestCase {
     }
   }
 
+  func testAngledMatLabelCannotArmFoamOrHideNextBall() throws {
+    let label = try frame(nil)
+    XCTAssertEqual(CVPixelBufferLockBaseAddress(label, []), kCVReturnSuccess)
+    do {
+      defer { CVPixelBufferUnlockBaseAddress(label, []) }
+      let pixels = try XCTUnwrap(CVPixelBufferGetBaseAddress(label))
+        .assumingMemoryBound(to: UInt32.self)
+      let stride = CVPixelBufferGetBytesPerRow(label) / 4
+      let c = cos(Double.pi / 6)
+      for v in -20...20 {
+        for u in -20...20 {
+          let x = Double(u) - 0.5
+          let y = Double(v) - 0.5
+          if abs(x * c + y * 0.5) < 12, abs(y * c - x * 0.5) < 8 {
+            pixels[(2 * Int(mark.y) + v) * stride + 2 * Int(mark.x) + u] = 0xffeb_ebeb
+          }
+        }
+      }
+    }
+    let tr = try PortraitTrigger(zone: zone, foam: true)
+    XCTAssertTrue(feed(tr, label, 0..<120).allSatisfy { $0 == .searching })
+    XCTAssertNil(tr.center)
+    let placed = try frame(red, at: Pixel(704, 190))
+    XCTAssertEqual(feed(tr, placed, 120..<200).last, .armed)
+    XCTAssertLessThan(try XCTUnwrap(tr.center).distance(Pixel(704, 190)), 2)
+  }
+
   func testRecheckLongWaggleAndRetainMatFlipAtOriginalTime() throws {
     let tr = try PortraitTrigger(zone: zone, foam: true)
     let ball = try frame(red)

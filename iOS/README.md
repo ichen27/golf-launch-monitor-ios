@@ -46,11 +46,13 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 ## Play a swing
 
-1. Open a game on the home screen and choose Regulation or Foam. Check lens height and shot delay, then tap **Frame swing**. The phone should be upright on a fixed stand with the rear camera looking downrange.
+1. Open a game and check the ball type and club. For Foam, verify the weight shown on the club row. Check lens height and shot delay, then tap **Frame swing** to remember these ball and club settings for new portrait sessions. The phone should be upright on a fixed stand with the rear camera looking downrange.
 2. Frame both shoes low in the faint outline. Choose **Level guide** in setup for more space below your feet. The orange ring suggests a ball position. Follow the arrows between the blue left and red right walls. Choose the club and tap or drag anywhere on the mat to set the hitting zone, even while it is empty. **Clear zone** restores the outline. The lane follows camera heading until you use **Mark aim** on a floor line parallel to the shot, near point first. Do this whenever the phone angles inward.
 3. Tap **Start Auto** and place one ball in the zone. Use white for Regulation. Foam detects the ball color at each placement. Keep the ball easy to distinguish from the mat. Wait for **Ready to swing** before each shot. Use the club menu to change clubs, **Setup** to pause or **End** to finish.
 4. For regulation clips, [clubhead review](../docs/PORTRAIT-CLUB.md) shows which tracker supplied the last five approach points and where the detector was tested.
 5. Use **Sessions** to review or resume a round. Opening setup and backing out leaves history alone. Starting a previously horizontal round preserves its identity, hole, score and recorded shots. New swings use portrait capture.
+
+For a configured installation, an optional `Library/Application Support/PortraitSetup.json` can seed new portrait sessions before the first saved choice. For example, `{"club":"7 iron","useFoam":true,"profile":{"material":"EVA","grams":8,"diameterMM":42.6}}` uses an example foam profile. Use the actual ball measurements. Saved portrait choices take precedence. Resumed portrait rounds keep their original ball type and profile.
 
 In **Closest to the Pin**, tap the flag distance or corner map between shots to enlarge the targets. Tap a numbered green to change targets. The best distance counts only first landings on that green. In **Range**, tap the map to enlarge it and tap again to set your aim. Use **Done** to close either map without changing your shot.
 

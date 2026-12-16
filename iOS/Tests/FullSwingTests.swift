@@ -57,6 +57,70 @@ final class FullSwingTests: XCTestCase {
     }
   }
 
+  @MainActor func testPortraitSetupSurvivesNewSessionAndHonorsRoundBall() throws {
+    let suite = "portrait-setup-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("3 wood", forKey: ClubBag.key)
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defer { try? FileManager.default.removeItem(at: preset) }
+    func camera(_ round: RoundRecord? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, resume: round, defaults: defaults, preset: preset)
+    }
+    XCTAssertFalse(camera().useFoam)
+    XCTAssertEqual(camera().club, "3 wood")
+    let foam = PracticeBall(grams: 7)
+    try JSONEncoder().encode(PortraitSetup(club: "PW", useFoam: true, profile: foam))
+      .write(to: preset)
+    let first = camera()
+    XCTAssertTrue(first.useFoam)
+    XCTAssertEqual(first.profile, foam)
+    XCTAssertEqual(first.club, "PW")
+    first.selectClub("7 iron")
+    first.rememberSetup()
+    let next = camera()
+    XCTAssertTrue(next.useFoam)
+    XCTAssertEqual(next.profile, foam)
+    XCTAssertEqual(next.club, "7 iron")
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "3 wood")
+
+    var round = RoundRecord(.range)
+    round.portrait = true
+    let regulation = camera(round)
+    XCTAssertFalse(regulation.useFoam)
+    regulation.rememberSetup()
+    XCTAssertTrue(camera().useFoam)
+    round.portraitFoam = PracticeBall(grams: 5)
+    XCTAssertEqual(camera(round).profile.grams, 5)
+    next.useFoam = false
+    next.selectClub("Driver")
+    next.rememberSetup()
+    XCTAssertFalse(camera().useFoam)
+    XCTAssertEqual(camera().profile, foam)
+    XCTAssertEqual(camera().club, "Driver")
+    XCTAssertEqual(camera().teeMM, 35)
+    XCTAssertTrue(camera(round).useFoam)
+    XCTAssertEqual(camera(round).profile.grams, 5)
+  }
+
+  @MainActor func testInvalidPortraitPresetCannotEnableFoam() throws {
+    let suite = "portrait-setup-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("7 iron", forKey: ClubBag.key)
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defer { try? FileManager.default.removeItem(at: preset) }
+    for invalid in [
+      PortraitSetup(club: "PW", useFoam: true, profile: PracticeBall(grams: 0)),
+      PortraitSetup(club: "unknown", useFoam: true, profile: PracticeBall()),
+    ] {
+      try JSONEncoder().encode(invalid).write(to: preset)
+      let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, preset: preset)
+      XCTAssertFalse(recorder.useFoam)
+      XCTAssertEqual(recorder.club, "7 iron")
+    }
+  }
+
   @MainActor func testTeeAdjustmentKeepsZoneAimAndRemembersEachClub() {
     let recorder = FullSwingRecorder(viewpoint: .trailArm)
     let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
