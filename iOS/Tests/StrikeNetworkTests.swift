@@ -55,4 +55,41 @@ final class StrikeNetworkTests: XCTestCase {
     XCTAssertEqual(Array(x[12...13]), [1, 1])
     XCTAssertEqual(Array(StrikeDeliveryML.inputs(launch, partial)[12...13]), [0, 0])
   }
+
+  func testApproachVectorsUseSpeedAndIgnoreAuxiliaryTargets() throws {
+    let pair = try XCTUnwrap(
+      StrikeDeliveryML.components([1, -1], speedMPS: 50, policy: "standard"))
+    XCTAssertEqual(pair.0, hypot(4000, 600), accuracy: 0.01)
+    XCTAssertEqual(pair.1, -8.531, accuracy: 0.001)
+    let joint = try XCTUnwrap(
+      StrikeDeliveryML.components([1, -1, 5, 7, 9, 3], speedMPS: 25, policy: "standard"))
+    XCTAssertEqual(joint.0, pair.0 / 2, accuracy: 0.001)
+    XCTAssertEqual(joint.1, pair.1, accuracy: 0.001)
+    XCTAssertNil(StrikeDeliveryML.components([0.1, 0], speedMPS: 50, policy: "standard"))
+    XCTAssertNotNil(StrikeDeliveryML.components([0.1, 0], speedMPS: 50, policy: "extended"))
+    XCTAssertNil(StrikeDeliveryML.components([-1, 0], speedMPS: 50, policy: "extended"))
+    XCTAssertNil(StrikeDeliveryML.components([1, 0, 0], speedMPS: 50, policy: "extended"))
+    XCTAssertNil(StrikeDeliveryML.components([1, 0], speedMPS: 50, policy: nil))
+  }
+
+  func testApproachMaskAndSignedTrajectory() {
+    let launch = Launch(
+      mph: 100, elevation: 20, direction: 2, impactSeconds: 1, medianPixelError: 0)
+    let ball = StrikeSample(x: 320, y: 270, diameter: 16, time: 1)
+    let missing = StrikeDeliveryML.approachInputs(launch, nil, rest: ball)
+    XCTAssertEqual(missing.count, 28)
+    XCTAssertEqual(missing[0], 0.89408, accuracy: 0.00001)
+    XCTAssertTrue(missing.dropFirst(3).allSatisfy { $0 == 0 })
+    let points = [
+      StrikeSample(x: 132, y: 225, diameter: 36, time: 0.9875),
+      StrikeSample(x: 192, y: 246, diameter: 35, time: 0.991667),
+      StrikeSample(x: 252, y: 260, diameter: 34, time: 0.995833),
+    ]
+    let head = StrikeClub(speedMPS: 38, pathDeg: 3, faceDeg: nil, lateralMM: nil, points: points)
+    let full = StrikeDeliveryML.approachInputs(launch, head, rest: ball)
+    XCTAssertEqual(full.count, 28)
+    XCTAssertEqual(full[19], 1)
+    XCTAssertLessThan(full[22], 0)
+    XCTAssertGreaterThan(full[25], 0)
+  }
 }

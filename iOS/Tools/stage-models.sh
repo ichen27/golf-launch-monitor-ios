@@ -45,7 +45,13 @@ if [[ -n "${STRIKE_NETWORK_DIR:-}" ]]; then
     fi
   done
 fi
-for net in ball club optical launch spin; do
+if [[ -n "${STRIKE_NETWORK_DIR:-}" && -s "$STRIKE_NETWORK_DIR/approach.json" ]]; then
+  if [[ ! -s "$STRIKE_NETWORK_DIR/launch.json" || ! -s "$STRIKE_NETWORK_DIR/spin.json" ]]; then
+    echo "error: Strike approach requires the launch and spin exports."
+    exit 1
+  fi
+fi
+for net in ball club optical launch spin approach; do
   rm -f "$target/Strike/$net.json"
   if [[ -n "${STRIKE_NETWORK_DIR:-}" && -s "$STRIKE_NETWORK_DIR/$net.json" ]]; then
     mkdir -p "$target/Strike"

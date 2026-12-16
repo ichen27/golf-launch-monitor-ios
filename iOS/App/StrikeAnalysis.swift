@@ -24,7 +24,9 @@ struct StrikeAttempt {
     values["pathDegrees"] = club?.pathDeg
     values["edgeDegrees"] = club?.faceDeg
     values["edgeOffsetMM"] = club?.lateralMM
-    values["clubPoints"] = club?.points.map { ["x": $0.x, "y": $0.y, "time": $0.time] }
+    values["clubPoints"] = club?.points.map {
+      ["x": $0.x, "y": $0.y, "time": $0.time, "width": $0.diameter]
+    }
     values["calculatedSpinRPM"] = calculated.rpm
     values["calculatedAxisDegrees"] = calculated.axisDegrees
     values["calculatedSource"] = calculated.reason
