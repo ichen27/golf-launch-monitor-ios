@@ -4,7 +4,7 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors and type](iOS/README.md#brand) are separate from this research project, which keeps the SwingScope name. So do the Xcode project, scheme and bundle identifier, which lets saved sessions carry over.
 
-[Compare portrait and landscape recordings](docs/WHOLE-SWING.md) with independent calibration, per-view models and held-out shot scoring. Choose **Full swing** in Dimple to record either view. With the optional [trail-arm models](docs/PORTRAIT-TRAINING.md), choose **Side · Portrait → Frame swing**, tap the mat or draw a hitting zone, then choose **Start Auto** for [hands-free capture and experimental gameplay](docs/WHOLE-SWING-IOS.md#automatic-portrait-sessions). Review saved video and launch, club, spin and flight estimates in **Clips**. Comparative evaluation runs offline.
+[Compare portrait and landscape recordings](docs/WHOLE-SWING.md) with independent calibration, per-view models and held-out shot scoring. Choose **More → Record only** for standalone capture. With the optional [trail-arm models](docs/PORTRAIT-TRAINING.md), choose **Range → Set up camera**, confirm your club, ball and hitting area, then choose **Start Range** for [hands-free capture and experimental gameplay](docs/WHOLE-SWING-IOS.md#automatic-portrait-sessions). Review recordings under **Sessions → Clips**. Comparative evaluation runs offline.
 
 [Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin. The optional [Unity replay](docs/ARC-LAB.md#unity-replay) draws both paths on a level version of the Dimple range.
 
@@ -24,11 +24,11 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 
 [Research and third-party sources](#research-and-third-party-sources)
 
-**[Build SwingScope with Unity on iPhone](iOS/README.md#unity-graphics-in-swingscope)** to use the Tour Range scenery in camera sessions, Shot Lab and saved course replays. The same app also includes a separate Tour Range practice screen.
+**[Build SwingScope with Unity on iPhone](iOS/README.md#unity-graphics-in-swingscope)** to use the Tour Range scenery in camera sessions, Shot Lab and saved course replays. Open **More → Arc Lab → Watch in 3D** for standalone practice in a build with Unity.
 
-Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The virtual camera follows the ball in flight and through bounce and roll. Watch the earlier fixed-camera [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
+Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Choose a playback delay or round options, tap **Set up camera**, confirm your equipment and approve the hitting zone. Wait for **Ready**. A tracked swing plays automatically. The virtual camera follows the ball in flight and through bounce and roll. Watch the earlier fixed-camera [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
 
-Open **[Shot Lab](docs/RANGE.md#shot-lab)** on the home screen to explore a simulated swing without the camera. Drag the contact point toward the heel or toe and change clubhead speed, face angle, club path, dynamic loft or attack angle. Play the resulting shot in 3D. Test flights stay out of your sessions.
+Open **More → Arc Lab → [Build a shot](docs/RANGE.md#shot-lab)** to explore a simulated swing without the camera. Drag the contact point toward the heel or toe and change clubhead speed, face angle, club path, dynamic loft or attack angle. Play the resulting shot in 3D. Test flights stay out of your sessions.
 
 The orange tracer follows the simulated path in 3D and on the overhead map. The white ball moves in sync in both views. A ring marks first contact. Club colors show where each ball stopped on the range or current hole. Closest to the Pin uses first contact for its dots and scoring. The key below the map shows the clubs used, with counts for repeated shots. Swipe the key to see additional clubs. Arrows flag shots beyond the map. Choose **Course replay** in a saved session to watch the shot again. These browser previews show a [driver in flight](examples/range/live-tracer.png) and the [three-club dispersion map](examples/range/club-dots.png) using simulated shots.
 
@@ -40,7 +40,9 @@ The [color and lighting study](docs/COLOR.md) compares the original and retraine
 
 [Explore the iPhone interface and shot history](examples/ios/README.md)
 
-![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/unity/unified-home.jpg)
+**[Play](examples/ios/impact/play.png) · [Round setup](examples/ios/impact/round.png) · [7-iron impact](examples/ios/impact/7-iron.png) · [Driver impact](examples/ios/impact/driver.png)**
+
+The first two screens are from the iPhone simulator. The impact examples use illustrative inputs in the native review component. Open a shot in Sessions to see **Impact** and **Data**. The diagrams distinguish the swing path, face orientation and ball launch. Strike location is an estimate where supported. A missing reading stays unavailable. The saved game result remains separate from later analysis of the clip.
 
 **[Browse the golf asset library](examples/kit/README.md)** · Search reusable scenery, materials and camera systems. Download the offline gallery, Unity package or editable project.
 
