@@ -98,12 +98,18 @@ enum StrikeDeliveryML {
     return ball.map(Float.init) + [Float](repeating: 0, count: 25)
   }
 
-  static func spin(_ launch: Launch, head: StrikeClub?, burst: StrikeCapture) -> SpinReading? {
-    guard supports(burst), StrikeFit.current != nil,
+  // Keep existing abstentions. A plausible vector alone is insufficient
+  // evidence for a flight on the margins of the supported launch domain.
+  static func refineSpin(
+    _ prior: SpinReading, launch: Launch, head: StrikeClub?, burst: StrikeCapture,
+    model: StrikeNetwork? = approachNet
+  ) -> SpinReading {
+    guard prior.source == .estimated, prior.rpm != nil, prior.axisDegrees != nil,
+      supports(burst), StrikeFit.current != nil,
       (25...185).contains(launch.mph), (3...45).contains(launch.elevation),
       abs(launch.direction) <= 16
-    else { return nil }
-    if let model = approachNet, model.side == 0, [20, 28].contains(model.inputs),
+    else { return prior }
+    if let model, model.side == 0, [20, 28].contains(model.inputs),
       burst.width == 960, burst.height == 540, let rest = burst.samples.first,
       burst.frames.allSatisfy({ $0.exposure > 0 }),
       let output = model.predict(
@@ -115,6 +121,14 @@ enum StrikeDeliveryML {
       return SpinReading(
         source: .estimated, rpm: rpm, axisDegrees: axis, reason: "Neural estimate · \(evidence)")
     }
+    return prior
+  }
+
+  static func spin(_ launch: Launch, head: StrikeClub?, burst: StrikeCapture) -> SpinReading? {
+    guard supports(burst), StrikeFit.current != nil,
+      (25...185).contains(launch.mph), (3...45).contains(launch.elevation),
+      abs(launch.direction) <= 16
+    else { return nil }
     guard let head, head.woodProbability != nil, let model = spinNet, model.side == 0,
       let output = model.predict(inputs(launch, head)),
       let (rpm, axis) = decode(output, encoding: model.encoding)

@@ -18,7 +18,7 @@ def load(path):
         seed = ref["seed"]
         if split is None:
             split = row["split"]
-        if split not in ("confirm", "approach"):
+        if split not in ("confirm", "approach", "replication"):
             raise ValueError("Expected a frozen confirmation split")
         first = BASE[split] + PANELS.index(ref["panel"]) * 10000
         if row["split"] != split or not first <= seed < first + 10000 or seed in rows:

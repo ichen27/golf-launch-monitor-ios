@@ -92,4 +92,28 @@ final class StrikeNetworkTests: XCTestCase {
     XCTAssertLessThan(full[22], 0)
     XCTAssertGreaterThan(full[25], 0)
   }
+
+  func testApproachPreservesAbstentionsAndOpticalReadings() {
+    let launch = Launch(
+      mph: 152, elevation: 3.2, direction: 0, impactSeconds: 1, medianPixelError: 0)
+    let ball = StrikeSample(x: 320, y: 270, diameter: 16, time: 1)
+    let burst = StrikeCapture(
+      frames: (0..<8).map {
+        StrikeCapture.Frame(time: Double($0) / 240, pixels: Data(), exposure: 1.0 / 6000)
+      }, samples: [ball], width: 960, height: 540, fov: 64, tilt: 58, roll: 0, direction: 1)
+    let model = StrikeNetwork(
+      version: 1, inputs: 28, side: 0, outputs: 2,
+      layers: [
+        .init(
+          op: "dense", weights: [Float](repeating: 0, count: 56), bias: [0.5, 0],
+          kernel: nil, stride: nil, pad: nil)
+      ], encoding: "extended")
+    let rejected = SpinReading.none("Unsupported launch")
+    let measured = SpinReading(source: .optical, rpm: 1190, axisDegrees: 8, reason: "Markers")
+    for prior in [rejected, measured] {
+      XCTAssertEqual(
+        StrikeDeliveryML.refineSpin(
+          prior, launch: launch, head: nil, burst: burst, model: model), prior)
+    }
+  }
 }

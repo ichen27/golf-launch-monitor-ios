@@ -93,11 +93,12 @@ struct StrikeAttempt {
     // Retain the independent prediction for paired marked/unmarked audits.
     // A supported optical reading always controls the displayed flight.
     if let launch {
-      calculated =
+      let prior =
         StrikeDeliveryML.spin(launch, head: club, burst: burst)
         ?? StrikeFit.current?.predict(launch, head)
         ?? SpinModels.current?.estimate(launch)
         ?? .none("No supported spin estimate.")
+      calculated = StrikeDeliveryML.refineSpin(prior, launch: launch, head: club, burst: burst)
     } else {
       calculated = .none("No reliable launch.")
     }
