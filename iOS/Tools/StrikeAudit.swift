@@ -3,6 +3,13 @@ import Foundation
 
 enum Assets {
   static func file(_ name: String) -> URL {
+    if name.hasPrefix("../Experimental/Strike/") {
+      guard let folder = ProcessInfo.processInfo.environment["STRIKE_NETWORK_DIR"] else {
+        return URL(fileURLWithPath: "/dev/null")
+      }
+      return URL(fileURLWithPath: folder).appendingPathComponent(
+        (name as NSString).lastPathComponent)
+    }
     if name == "../Experimental/StrikeFit.json" {
       return URL(fileURLWithPath: ProcessInfo.processInfo.environment["STRIKE_FIT"] ?? "/dev/null")
     }
@@ -15,6 +22,11 @@ enum Assets {
     // Binary records. Each fixed-size header is little-endian doubles, followed
     // by 960 × 540 luma frames in sensor order. A fresh monitor per trial
     // prevents carrying a lock, previous club or learned background across clips.
+    let optical = ProcessInfo.processInfo.environment["STRIKE_OPTICAL"] != "0"
+    let exposure = Double(ProcessInfo.processInfo.environment["STRIKE_EXPOSURE_SECONDS"] ?? "0")
+    guard let exposure, (0...1.0 / 120).contains(exposure) else {
+      throw Issue("Bad Strike exposure.")
+    }
     var header = [Double](repeating: 0, count: 6)
     var pixels = [UInt8](repeating: 0, count: 960 * 540)
     while true {
@@ -36,17 +48,32 @@ enum Assets {
           processor.observe(
             luma: image.baseAddress!, width: 960, height: 540, stride: 960,
             time: Double(index) / header[1], fov: header[2], tilt: header[3], roll: 0, aim: aim,
-            revision: 0)
+            revision: 0, exposure: exposure)
         }
         if let capture = update?.burst {
-          // Evaluate optical detection on every clip, including plain controls.
-          let shot = StrikeAttempt(capture, opticalEnabled: true)
+          // Keep this switch fixed across the entire run, including plain controls.
+          let shot = StrikeAttempt(capture, opticalEnabled: optical)
+          if let p = capture.samples.first {
+            result["rest"] = [p.x, p.y, p.diameter]
+          }
+          result["raw_detections"] = capture.samples.map { [$0.x, $0.y, $0.diameter, $0.time] }
+          #if STRIKE_TRAINING
+            if let raw = capture.launch, let x = StrikeRotation.features(capture, launch: raw) {
+              result["optical_features"] = x
+            }
+          #endif
+          result["ballRefinements"] = shot.ballRefinements
           result["positions"] = capture.samples.count - 1
           result["ballPx"] = capture.samples.first?.diameter
           if let launch = shot.launch {
-            if let raw = capture.launch {
-              result["scale"] = StrikeAttempt.scaleFeatures(capture, raw)
+            // Only the original well-constrained geometric fits supplied
+            // scale supervision. A recovered track still counts in system metrics.
+            if capture.launch != nil {
+              result["scale"] = StrikeAttempt.scaleFeatures(capture, elevation: launch.elevation)
             }
+            result["calculated_rpm"] = shot.calculated.rpm
+            result["calculated_axis"] = shot.calculated.axisDegrees
+            result["calculated_source"] = shot.calculated.reason
             result["speed_mps"] = launch.mph * 0.44704
             result["elevation_deg"] = launch.elevation
             result["azimuth_deg"] = launch.direction
@@ -60,10 +87,13 @@ enum Assets {
             result["optical_axis"] = shot.optical?.axisDeg
           }
           if let club = shot.club {
+            result["woodProbability"] = club.woodProbability
+            result["imageConfidence"] = club.imageConfidence
             result["club_mps"] = club.speedMPS
             result["path_deg"] = club.pathDeg
             result["face_deg"] = club.faceDeg
             result["lateral_mm"] = club.lateralMM
+            result["clubPoints"] = club.points.map { [$0.x, $0.y, $0.time, $0.diameter] }
             result["headCount"] = club.points.count
           }
         }

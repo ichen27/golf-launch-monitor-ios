@@ -2,6 +2,8 @@
 
 Strike is an experimental, unscored Range camera. It tracks a white regulation ball and the approaching clubhead, then replays a short sequence around departure. The camera is across from the player and a little ahead of the ball, looking down at the mat. The existing full-body mode is called Swing.
 
+See [neural refinement and its paired results](STRIKE-NEURAL.md) for the optional ball, club, optical confidence, speed and spin models. The original geometric and ridge baseline is documented below.
+
 ## Set up a physical trial
 
 1. Open a fresh **Range → Strike → Open Strike**. Mount the phone securely outside the swing and flight path. Turn its top edge left. Use the wide rear camera in bright light. The exposure display is the device reading, which can lag the individual frame.
@@ -54,7 +56,7 @@ Start at 58° for the joint club and ball trial. The lower angle returned more m
 
 ## Reproduce the synthetic trial
 
-Use a Mac with Swift, Python 3.13, the project's development requirements and OpenCV from the vision environment. Invoke these commands at the repository root. The executable reads only frames, frame rate, tilt, field of view and a noisy tap. It never reads club, shot ID, spin, impact time or reference launch. The renderer supplies labels for scoring in a separate process. Run and score only fresh output paths.
+Use a Mac with Swift, Python 3.13, the project's development requirements and OpenCV from the vision environment. Invoke these commands at the repository root. The executable reads only frames, frame rate, exposure, tilt, field of view and a noisy tap. It never reads club, shot ID, spin, impact time or reference launch. The renderer supplies labels for scoring in a separate process. Run and score only fresh output paths.
 
 ```sh
 D=private/strike-v1

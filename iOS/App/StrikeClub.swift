@@ -7,6 +7,10 @@ struct StrikeClub {
   let speedMPS, pathDeg: Double
   let faceDeg, lateralMM: Double?
   let points: [StrikeSample]
+  // Conditional silhouette diagnostics only. Neither score identifies the
+  // exact club, nor establishes the accuracy of the delivery estimates.
+  var woodProbability: Double? = nil
+  var imageConfidence: Double? = nil
 
   private struct Edge {
     let point: StrikeSample
@@ -18,11 +22,18 @@ struct StrikeClub {
     let center: SIMD2<Double>
     let origin: SIMD2<Double>
     let depth, focal, s, c, direction: Double
+    let rollSin, rollCos: Double
+
+    static func level(_ p: SIMD2<Double>, _ sine: Double, _ cosine: Double) -> SIMD2<Double> {
+      SIMD2(p.x * cosine + p.y * sine, p.y * cosine - p.x * sine)
+    }
 
     init(_ shot: StrikeCapture, _ rest: StrikeSample) {
       center = SIMD2(Double(shot.width - 1), Double(shot.height - 1)) / 2
       focal = 0.5 * Double(shot.width) / tan(shot.fov * .pi / 360)
-      origin = (SIMD2(rest.x, rest.y) - center) / focal
+      rollSin = sin(shot.roll * .pi / 180)
+      rollCos = cos(shot.roll * .pi / 180)
+      origin = Self.level((SIMD2(rest.x, rest.y) - center) / focal, rollSin, rollCos)
       // Perspective enlarges a sphere's area-equivalent diameter off axis.
       let correction = sqrt(sqrt(1 + (origin * origin).sum()))
       depth = focal * 0.04267 * correction / rest.diameter
@@ -32,7 +43,9 @@ struct StrikeClub {
     }
 
     func project(_ x: Double, _ y: Double) -> SIMD2<Double> {
-      let ray = (SIMD2(x, y) - center) / focal
+      // Use the same gravity-aligned axes as the launch fit while retaining
+      // sensor row coordinates for rolling-shutter timing.
+      let ray = Self.level((SIMD2(x, y) - center) / focal, rollSin, rollCos)
       let z = depth * (s + c * origin.y) / (s + c * ray.y)
       let p = (ray * z - origin * depth) * direction
       return SIMD2(p.x, p.y / s)

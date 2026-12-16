@@ -37,6 +37,27 @@ if [[ -n "${STRIKE_FIT:-}" ]]; then
   mkdir -p "$target"
   cp "$STRIKE_FIT" "$target/StrikeFit.json"
 fi
+if [[ -n "${STRIKE_NETWORK_DIR:-}" ]]; then
+  for required in ball club optical; do
+    if [[ ! -s "$STRIKE_NETWORK_DIR/$required.json" || ! -s "${STRIKE_FIT:-}" ]]; then
+      echo "error: Strike neural builds require StrikeFit and ball, club and optical exports."
+      exit 1
+    fi
+  done
+fi
+if [[ -n "${STRIKE_NETWORK_DIR:-}" && -s "$STRIKE_NETWORK_DIR/approach.json" ]]; then
+  if [[ ! -s "$STRIKE_NETWORK_DIR/launch.json" || ! -s "$STRIKE_NETWORK_DIR/spin.json" ]]; then
+    echo "error: Strike approach requires the launch and spin exports."
+    exit 1
+  fi
+fi
+for net in ball club optical launch spin approach; do
+  rm -f "$target/Strike/$net.json"
+  if [[ -n "${STRIKE_NETWORK_DIR:-}" && -s "$STRIKE_NETWORK_DIR/$net.json" ]]; then
+    mkdir -p "$target/Strike"
+    cp "$STRIKE_NETWORK_DIR/$net.json" "$target/Strike/$net.json"
+  fi
+done
 source_dir="${CLUB_MODEL_DIR:-$SRCROOT/../private/club-lab}"
 # Never carry the deprecated fusion network into an incremental build.
 rm -f "$target/Fusion.json"
