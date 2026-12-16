@@ -98,7 +98,7 @@ The hole number is one-based (1 on the range). Scores has one entry per course h
 
 ### Verify a map change
 
-From the repository root, rebuild the bundled maps and run the physics and bridge tests.
+For solver changes first [regenerate all engine bundles and fixtures](ENGINE.md#rebuild-and-verify). For map-only changes, rebuild the bundled maps and run the physics and bridge tests.
 
 ```sh
 cd course

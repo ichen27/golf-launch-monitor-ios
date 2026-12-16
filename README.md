@@ -12,7 +12,7 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 
 [Test spin from club delivery and strike location](docs/SPIN-EVIDENCE.md) on a [balanced physics pilot](docs/SPIN-PILOT.md) and paired phone replays.
 
-[Physics Lab](docs/ENGINE.md) · Test swing torque, shaft flex, club contact, air and ground in Dimple and Arc Lab. [Generate camera clips](docs/ENGINE-VIDEO.md) for blind replay.
+[Shared physics](docs/ENGINE.md) · Dimple uses Arc Lab’s Physics Lab solver for new regulation trajectories, club-based foam projections, Shot Lab and gameplay. Test swing torque, shaft flex, club contact, air and ground in Physics Lab. [Generate camera clips](docs/ENGINE-VIDEO.md) for blind replay.
 
 [Physics engine build plan](docs/PHYSICS-BUILD-PLAN.md) · Compare two collision models on 14 synthetic strikes, inspect energy and momentum, and replay both predictions in Arc Lab.
 

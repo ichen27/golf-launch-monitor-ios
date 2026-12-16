@@ -164,6 +164,8 @@ struct GameStroke: Codable {
   var evening: Bool?
   var target, power: Double?
   var onGreen: Bool?
+  // Absent on older records. Never infer a current engine for historical samples.
+  var engine: String?
   var pinDistance: String { String(format: "%.1f ft", remaining / 0.3048) }
   var pinName: String? {
     guard let target, target > 0 else { return nil }

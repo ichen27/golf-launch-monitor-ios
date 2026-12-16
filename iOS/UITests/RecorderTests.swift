@@ -440,6 +440,9 @@ final class RecorderTests: XCTestCase {
     let best = web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'New best'"))
       .firstMatch
     XCTAssertTrue(best.waitForExistence(timeout: 18))
+    // Preserve the actual first-contact distance through a save and relaunch.
+    let score = web.staticTexts["3.9 ft"]
+    XCTAssertTrue(score.waitForExistence(timeout: 6))
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.name = "Closest shot"
     shot.lifetime = .keepAlways
@@ -452,7 +455,7 @@ final class RecorderTests: XCTestCase {
     app.buttons["resumeLast"].tap()
     app.buttons["previewMode"].tap()
     XCTAssertTrue(hit.waitForExistence(timeout: 25))
-    XCTAssertTrue(web.staticTexts["1.4 ft"].waitForExistence(timeout: 6))
+    XCTAssertTrue(score.waitForExistence(timeout: 6))
     app.buttons["roundMenu"].tap()
     app.buttons["Review shots"].tap()
     XCTAssertTrue(app.descendants(matching: .any)["pinWinner"].waitForExistence(timeout: 6))

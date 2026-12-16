@@ -579,10 +579,13 @@ const pieces = [
     "related": [
       "Tour/TourRange.cs",
       "GolfFlight.cs",
+      "DimplePhysics.cs",
+      "Resources/DimplePhysics.txt",
+      "Editor/DimplePhysicsBuild.cs",
       "PebblePlay.cs"
     ],
     "kind": "Component",
-    "revision": "8123b34c1a86",
+    "revision": "1831a8c0972b",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
   },
   {
@@ -670,7 +673,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "d862a7a97d7f",
+    "revision": "f778d413227c",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {

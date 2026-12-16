@@ -1,0 +1,46 @@
+// JavaScriptCore entry points. Arguments cross as values, never executable text.
+// Only the simulated regulation launch leaves impact. The camera's observations
+// stay in Swift, including the two foam angles used to infer delivery.
+import { mechanics } from "./mechanics.js";
+import { flight } from "./flight.js";
+
+export function impact(club, clubSpeed, path, attack, face, dynamicLoft) {
+  const { speed, loft, direction, spin, axis } = mechanics({
+    club,
+    clubSpeed,
+    path,
+    attack,
+    face,
+    dynamicLoft,
+    side: 0,
+    height: 0,
+  }).launch;
+  return JSON.stringify({ mph: speed, elevation: loft, direction, rpm: spin, axis });
+}
+
+// Preserve the native review format of a still-air trace every 50 ms, ending
+// exactly at first contact. The simulator owns all bounce, skid and roll.
+export function project(launch, aero) {
+  const f = flight(launch, { aero });
+  const end = f.path[f.first];
+  const stepSeconds = 0.05;
+  const points = [];
+  let i = 1;
+  for (let n = 0; n * stepSeconds < f.hang; n++) {
+    const t = n * stepSeconds;
+    while (i < f.first && f.path[i][0] < t) i++;
+    const a = f.path[i - 1], b = f.path[i];
+    const u = (t - a[0]) / (b[0] - a[0]);
+    points.push([1, 2, 3].map((k) => a[k] + u * (b[k] - a[k])));
+  }
+  points.push(end.slice(1, 4));
+  return JSON.stringify({
+    carryYards: f.carry,
+    sideYards: f.offline,
+    peakFeet: f.peak / 0.3048,
+    seconds: f.hang,
+    landingAngle: f.landingAngle,
+    points,
+    stepSeconds,
+  });
+}
