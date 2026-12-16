@@ -5,11 +5,16 @@ enum PortraitMode: String, CaseIterable {
   case range = "Range"
   case closest = "Closest to the Pin"
   case course = "Play a Course"
+  case shotLab = "Shot Lab"
+
+  var rendersGame: Bool { self != .practice && self != .shotLab }
+
   init(map: GameMap?) {
     switch map?.mode {
     case .range: self = .range
     case .closest: self = .closest
     case .course: self = .course
+    case .shotLab: self = .shotLab
     case nil: self = .practice
     }
   }
@@ -20,6 +25,7 @@ enum PortraitMode: String, CaseIterable {
     case .range: return .range
     case .closest: return .closest
     case .course: return GameMap.courses.first
+    case .shotLab: return .shotLab
     }
   }
 }
@@ -44,6 +50,10 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var reading: Reading?
   @Published private(set) var feedback = ""
   @Published private(set) var latest: FullSwingClip?
+  @Published private(set) var latestLabShot: Shot?
+  // A previous read remains available for inspection, but it must never
+  // appear as the result of a newer attempt, including a no-read.
+  var displayedLabShot: Shot? { latestLabShot?.id == last ? latestLabShot : nil }
   @Published private(set) var problem: String?
   @Published var committing = false
   @Published var inspecting = false {
@@ -87,10 +97,13 @@ enum PortraitMode: String, CaseIterable {
   }
 
   var canPlay: Bool {
-    !paused && !rendererFailed && problem == nil
-      && (mode == .practice
-        || (pending && reservation == nil && !committing && session.round?.ended == nil
-          && session.round?.checkpoint?.pending == nil))
+    guard !paused, problem == nil else { return false }
+    if mode == .practice { return true }
+    // A lab attempt reserves the same capture slot without a renderer watch.
+    let listening = mode == .shotLab
+      ? active && session.round?.mode == .shotLab : pending && !rendererFailed
+    return listening && reservation == nil && !committing && session.round?.ended == nil
+      && session.round?.checkpoint?.pending == nil
   }
 
   /// A map or saved-shot sheet overlays the same live game. Never cancel the
@@ -142,12 +155,9 @@ enum PortraitMode: String, CaseIterable {
     if mode != .practice && zone == nil { _ = try PortraitGeometry(setup) }
     let round: RoundRecord?
     if let map = gameMap {
-      if var existing = session.round, existing.mapID == map.id {
-        // Keep the saved checkpoint and shot sequence on older rounds.
-        // Change the camera flag only after setup and monitor creation succeed.
-        if existing.portrait != true {
-          existing.portrait = true
-          existing.portraitFoam = setup.foam
+      if let existing = session.round, existing.mapID == map.id {
+        guard existing.camera == .swing else {
+          throw Issue("Resume this session with the horizontal camera.")
         }
         guard existing.portraitFoam == setup.foam else {
           throw Issue("Resume with the original ball profile or start a new session.")
@@ -156,8 +166,7 @@ enum PortraitMode: String, CaseIterable {
       } else {
         let choices = options ?? GameOptions()
         try choices.validate(for: map)
-        var new = RoundRecord(map, options: choices)
-        new.portrait = true
+        var new = RoundRecord(map, options: choices, camera: .swing)
         new.portraitFoam = setup.foam
         round = new
       }
@@ -165,14 +174,12 @@ enum PortraitMode: String, CaseIterable {
       round = nil
     }
     let id = round?.id ?? UUID()
-    let prior =
-      FullSwingClip.recent().compactMap { clip -> Int? in
-        guard clip.automatic?.session == id else { return nil }
-        return clip.automatic?.sequence
-      }.max() ?? 0
+    let recordings = FullSwingClip.recent().filter { $0.automatic?.session == id }
+    let prior = recordings.max { ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0) }
     let key = UUID()
     let source = try PortraitMonitor(
-      setup: setup, session: id, sequence: prior, ballOnly: ballOnly, zone: zone
+      setup: setup, session: id, sequence: prior?.automatic?.sequence ?? 0, ballOnly: ballOnly,
+      zone: zone
     ) {
       [weak self, weak recorder] event in
       DispatchQueue.main.async {
@@ -193,7 +200,7 @@ enum PortraitMode: String, CaseIterable {
       }
     }
     if let round {
-      if session.round?.id != round.id || session.round?.portrait != true {
+      if session.round?.id != round.id {
         try session.persist(round)
         if !session.rounds.contains(where: { $0.id == round.id }) {
           session.rounds.insert(round, at: 0)
@@ -209,6 +216,7 @@ enum PortraitMode: String, CaseIterable {
     count = 0
     reads = 0
     latest = nil
+    latestLabShot = nil
     last = nil
     reading = nil
     feedback = ""
@@ -219,6 +227,15 @@ enum PortraitMode: String, CaseIterable {
     rendererFailed = false
     flightID = nil
     missedID = nil
+    if mode == .shotLab, let round {
+      let summary = SessionSummary(round, shots: session.currentShots, clips: recordings)
+      count = summary.recordings.count
+      reads = summary.accepted.count
+      latestLabShot = summary.accepted.first
+      latest = prior
+      last = prior?.id ?? latestLabShot?.id
+      if last != latestLabShot?.id { missedID = last }
+    }
     captureFailure = nil
     self.zone = zone
     monitor = source
@@ -275,7 +292,7 @@ enum PortraitMode: String, CaseIterable {
   }
 
   func watch(_ callback: @escaping GameReply) {
-    guard active, mode != .practice, reply == nil else {
+    guard active, mode.rendersGame, reply == nil else {
       callback(nil, "Inactive or duplicate swing request.")
       return
     }
@@ -322,7 +339,9 @@ enum PortraitMode: String, CaseIterable {
       guard capturing.remove(clip.id) != nil else { return }
       count += 1
       saving = capturing.count
-      if clip.alignment == nil && reservation == clip.id { reservation = nil }
+      if (clip.alignment == nil || clip.automatic?.reviewOnly == true) && reservation == clip.id {
+        reservation = nil
+      }
       if last == clip.id {
         latest = clip
         if clip.automatic?.reviewOnly == true {
@@ -334,6 +353,9 @@ enum PortraitMode: String, CaseIterable {
             clip.automatic?.zone == nil
             ? "Video saved · No target line for estimates"
             : "Video saved · Could not locate the ball on the ground"
+        } else if mode == .shotLab && reservation != clip.id {
+          missedID = clip.id
+          feedback = "Video only"
         } else {
           feedback = "Video saved · Analyzing…"
         }
@@ -352,6 +374,8 @@ enum PortraitMode: String, CaseIterable {
 
   func analyzed(_ clip: FullSwingClip, _ outcome: Result<PortraitAnalysis, Error>) {
     let eligible = reservation == clip.id
+    // Late captures and swings during review stay in Clips only.
+    if mode == .shotLab && !eligible { return }
     if eligible { reservation = nil }
     do {
       let result = try outcome.get()
@@ -362,6 +386,7 @@ enum PortraitMode: String, CaseIterable {
       guard let flight = result.projection else {
         if let foam = result.foam, let launch = foam.launch, launch.mph.isFinite, launch.mph > 0 {
           if last == clip.id {
+            if mode == .shotLab { missedID = clip.id }
             feedback = String(format: "Foam tracked at %.1f mph · %@", launch.mph, foam.status)
           }
           // Leave carry blank and the game watch open for the next shot.
@@ -369,8 +394,13 @@ enum PortraitMode: String, CaseIterable {
         }
         throw Issue(result.foam?.status ?? "No usable trajectory.")
       }
-      guard !eligible || reply != nil else { throw Issue("No pending swing request.") }
-      let payload = eligible ? try Self.saveShot(clip, result, in: session) : nil
+      var payload: [String: Any]?
+      if mode == .shotLab {
+        latestLabShot = try Self.saveReading(clip, result, in: session).shot
+      } else if eligible {
+        guard reply != nil else { throw Issue("No pending swing request.") }
+        payload = try Self.saveShot(clip, result, in: session)
+      }
       reads += 1
       if last == clip.id {
         reading = Reading(speed: flight.launch.mph, carry: flight.carryYards)
@@ -393,7 +423,21 @@ enum PortraitMode: String, CaseIterable {
   static func saveShot(_ clip: FullSwingClip, _ result: PortraitAnalysis, in session: Session)
     throws -> [String: Any]
   {
-    guard let round = session.round, round.portrait == true, round.ended == nil,
+    let coefficients = clip.foam == nil
+      ? try PortraitAnalysis.flightCoefficients() : RegulationFlight.flightProfile
+    let launch = try saveReading(clip, result, in: session).launch
+    return [
+      "id": clip.id.uuidString, "club": clip.club, "speed": launch.speed,
+      "loft": launch.loft, "direction": launch.direction, "spin": launch.spin,
+      "axis": launch.axis, "aero": coefficients,
+    ]
+  }
+
+  /// Persist the same validated launch for both the dashboard and playable courses.
+  private static func saveReading(_ clip: FullSwingClip, _ result: PortraitAnalysis, in session: Session)
+    throws -> (shot: Shot, launch: GameLaunch)
+  {
+    guard let round = session.round, round.camera == .swing, round.ended == nil,
       clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
       clip.id == result.clipID, !result.manual,
       result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
@@ -403,7 +447,6 @@ enum PortraitMode: String, CaseIterable {
       !result.track.isEmpty
     else { throw Issue("This swing cannot be scored in the current round.") }
     let calibration: Calibration
-    let coefficients: [Double]
     if clip.foam != nil {
       guard let foam = result.foam, foam.projectionClub == clip.club, result.flight == nil,
         let observed = foam.launch, let delivery = foam.clubDelivery,
@@ -415,10 +458,8 @@ enum PortraitMode: String, CaseIterable {
         throw Issue("Foam reading does not match the selected club.")
       }
       calibration = try PortraitGeometry(clip).foamSetup(clip, refinedBall: result.refinedFoamBall)
-      coefficients = RegulationFlight.flightProfile
     } else {
       calibration = .initial
-      coefficients = try PortraitAnalysis.flightCoefficients()
     }
     var shot = Shot(
       id: clip.id, date: clip.automatic?.detectedAt ?? clip.requestedAt,
@@ -433,11 +474,7 @@ enum PortraitMode: String, CaseIterable {
     try session.link(&shot)
     try shot.save()
     session.replace(shot)
-    return [
-      "id": clip.id.uuidString, "club": clip.club, "speed": launch.speed,
-      "loft": launch.loft, "direction": launch.direction, "spin": launch.spin,
-      "axis": launch.axis, "aero": coefficients,
-    ]
+    return (shot, launch)
   }
 
   func pause(_ recorder: FullSwingRecorder, finish: Bool = false) {

@@ -54,6 +54,10 @@ final class StudyFlightTests: XCTestCase {
     XCTAssertEqual(loaded.points, p.points)
     XCTAssertEqual(loaded.seconds, p.seconds)
     XCTAssertEqual(loaded.engine, "Dimple engine v1")
+    XCTAssertEqual(try XCTUnwrap(loaded.totalYards), 212.09652, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(loaded.totalSideYards), 10.38456, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(loaded.carryDeviationDegrees), 2.31697, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(loaded.totalDeviationDegrees), 2.80641, accuracy: 0.001)
   }
 
   func testArchivedImpactKeepsItsStoredTrajectoryAndCannotScoreAgain() throws {
@@ -61,10 +65,16 @@ final class StudyFlightTests: XCTestCase {
     var legacy = try XCTUnwrap(
       JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
     legacy["engine"] = nil
+    legacy["totalYards"] = nil
+    legacy["restMeters"] = nil
     legacy["carryYards"] = 123.45
     let data = try JSONSerialization.data(withJSONObject: legacy)
     let archived = try JSONDecoder().decode(RegulationProjection.self, from: data)
     XCTAssertNil(archived.engine)
+    XCTAssertNil(archived.totalYards)
+    XCTAssertNil(archived.totalSideYards)
+    XCTAssertNil(archived.totalDeviationDegrees)
+    XCTAssertEqual(archived.carryDeviationDegrees, p.carryDeviationDegrees)
     XCTAssertEqual(archived.carryYards, 123.45)
     XCTAssertEqual(archived.points, p.points)
     var shot = Shot(

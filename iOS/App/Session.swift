@@ -195,7 +195,8 @@ final class Session: ObservableObject {
   }
 
   var showDetection: Bool {
-    !demo && phase == .ready && (locatingBall || (inspectCamera && readyToSwing))
+    !demo && phase == .ready
+      && (locatingBall || (readyToSwing && (inspectCamera || round?.mode == .shotLab)))
   }
   var candidateUsable: Bool {
     guard let candidate else { return false }
@@ -534,7 +535,8 @@ final class Session: ObservableObject {
               self.calibration.readout = info.savedReadout()
             }
             let show = self.phase == .setup || self.showDetection
-            if show || self.automaticResult == nil {
+            // Shot Lab keeps the viewfinder live while the ball is locked and during analysis.
+            if show || self.automaticResult == nil || self.round?.mode == .shotLab {
               self.preview = frame
               self.format = info
             }
@@ -706,11 +708,14 @@ final class Session: ObservableObject {
           analysis = await ClubLab.projectFoam(
             analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
             fps: item.capture.fps)
-        } else if (study.spin || item.reference.club == "Driver"), analysis.launch != nil {
+        } else if analysis.launch != nil,
+          study.spin || item.reference.club == "Driver" || item.mapID == GameMap.shotLab.id
+        {
           do {
             analysis = try await StudyPipeline.refine(
               analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
-              fps: item.capture.fps, automatic: impactWindow)
+              fps: item.capture.fps, automatic: impactWindow,
+              includeDelivery: item.mapID == GameMap.shotLab.id)
             if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
               log?.record("driver club speed", value: delivery.speed, shot: item.id)
             }
@@ -745,7 +750,9 @@ final class Session: ObservableObject {
           // A late clip stays in history but cannot advance a second lie or a new round.
           guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
-          if writer == nil || shot.launchForPlay?.valid == true {
+          // Lab shots have no turn or flight to wait for. Keep the same tracker
+          // and rolling video buffer running. Examples still advance one at a time.
+          if writer == nil || (round?.mode != .shotLab && shot.launchForPlay?.valid == true) {
             disarm("turn completed")
             phase = .ready
           } else if pendingImpacts == 1 {

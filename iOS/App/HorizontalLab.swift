@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// Use the horizontal recorder and its saved estimates directly. Lab sessions
+/// have no course, pending stroke or renderer to mediate the next swing.
+struct HorizontalLab: View {
+  @ObservedObject var state: Session
+  @Environment(\.scenePhase) private var scene
+  @State private var started = false
+  @State private var paused = false
+  @State private var menu = false
+  @State private var library = false
+  @State private var replay: Shot?
+  @State private var latest: Shot?
+
+  private var suspended: Bool { paused || menu || library || replay != nil }
+  private var unavailable: Bool { state.busy || state.savingHistory }
+
+  var body: some View {
+    Group {
+      if started {
+        dashboard
+      } else {
+        RecorderView(state: state, startGame: { automatic in
+          guard automatic, state.startHorizontal() else {
+            state.phase = .setup
+            return
+          }
+          started = true
+          paused = false
+          listen()
+        })
+      }
+    }
+    .onChange(of: state.alignmentLost) { _, lost in
+      if lost && started { resetCamera() }
+    }
+    .onChange(of: scene) { _, phase in
+      if started && phase == .background { resetCamera() }
+    }
+    .onChange(of: started && !state.demo && !suspended) { _, active in
+      UIApplication.shared.isIdleTimerDisabled = active
+    }
+    .onDisappear {
+      guard replay == nil, !library else { return }
+      UIApplication.shared.isIdleTimerDisabled = false
+      state.leave()
+    }
+  }
+
+  private var dashboard: some View {
+    let result = latest.flatMap { shot -> Shot? in
+      guard let round = state.round, SessionSummary.standalone(shot, in: round) else { return nil }
+      return shot
+    }
+    return VStack(spacing: 0) {
+      header
+      LabDashboard(shot: result, noRead: result == nil ? latest?.status : nil) {
+        if !state.demo && state.showDetection {
+          LivePlacementView(state: state)
+        } else if let frame = state.preview {
+          Image(decorative: frame, scale: 1).resizable().scaledToFit()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          ProgressView("Starting camera…")
+        }
+      }
+    }
+    .background(backdrop).statusBarHidden().persistentSystemOverlays(.hidden)
+    .onReceive(state.$saved) { shots in
+      // Writers can finish out of order. A saved backup video is not a swing.
+      guard let id = state.round?.id else { return }
+      latest = shots.lazy.filter { $0.roundID == id && $0.sourceSignal != .manual }
+        .max { ($0.sequence ?? 0) < ($1.sequence ?? 0) }
+    }
+    .onChange(of: suspended) { _, stop in
+      guard started, !state.demo else { return }
+      if stop { state.disarm("Lab paused") } else { listen() }
+    }
+    .confirmationDialog("Shot Lab", isPresented: $menu) {
+      Button("Camera setup") { resetCamera() }
+      Button("Review shots") { library = true }
+      Button("Save & exit") { state.closeGame(finish: false) }
+      Button("Finish session") { state.closeGame(finish: true) }
+    }
+    .sheet(isPresented: $library) {
+      NavigationStack { SessionDetail(state: state, round: state.round) }
+    }
+    .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
+    .alert(Brand.name, isPresented: Binding(
+      get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
+    )) {
+      Button("OK") {}
+    } message: { Text(state.notice ?? "") }
+  }
+
+  private var status: String {
+    if paused { return "Paused" }
+    if !state.captureMessage.isEmpty { return state.captureMessage }
+    if state.busy { return "Reading swing…" }
+    if state.demo { return "Example · " + state.example.rawValue }
+    return state.locatingBall ? state.placementHint : state.swingStatus
+  }
+
+  private var header: some View {
+    HStack(spacing: 8) {
+      Button { menu = true } label: {
+        Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityLabel("Session menu").accessibilityIdentifier("roundMenu")
+      Text("Shot Lab").font(.headline)
+      Text(status).font(.subheadline.weight(.medium)).foregroundStyle(
+        state.readyToSwing && !state.busy ? accent : quiet
+      ).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6)
+        .accessibilityIdentifier("horizontalLabStatus")
+      if state.demo {
+        if !state.busy {
+          Button("Next example") { listen() }
+            .foregroundStyle(accent).frame(minHeight: 44).accessibilityIdentifier("nextExample")
+        }
+      } else {
+        ClubMenu(state: state).disabled(!state.locatingBall && !state.readyToSwing)
+        Button { state.saveLastSwing() } label: {
+          Image(systemName: "gobackward").frame(width: 44, height: 44)
+        }.disabled(!state.automatic).accessibilityLabel("Keep last six seconds")
+          .accessibilityIdentifier("saveLastSwing")
+        Button { paused.toggle() } label: {
+          Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 44, height: 44)
+        }.accessibilityLabel(paused ? "Resume capture" : "Pause capture")
+          .accessibilityIdentifier("pauseLab")
+      }
+      if let latest, latest.hasMovie {
+        Button { replay = latest } label: {
+          Image(systemName: "play.circle").font(.title2).frame(width: 44, height: 44)
+        }.accessibilityLabel("Replay last swing").accessibilityIdentifier("replayLast")
+      }
+    }.padding(.horizontal, 8).padding(.vertical, 2)
+      .buttonStyle(.plain).disabled(unavailable)
+      .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+  }
+
+  private func listen() {
+    guard started, !suspended, !state.automatic, state.round?.mode == .shotLab else { return }
+    // The dashboard observes saved shots, including captures still finishing on resume.
+    state.watchSwing { _ in }
+  }
+
+  private func resetCamera() {
+    started = false
+    paused = false
+    state.leave()
+    state.phase = .setup
+  }
+}

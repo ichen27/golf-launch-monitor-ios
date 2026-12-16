@@ -4,12 +4,14 @@ import SwiftUI
 enum GameMode: String, Codable {
   case range, course
   case closest = "closest-to-pin"
+  case shotLab = "shot-lab"
 
   var icon: String {
     switch self {
     case .range: return "scope"
     case .course: return "flag.fill"
     case .closest: return "target"
+    case .shotLab: return "chart.xyaxis.line"
     }
   }
 
@@ -17,6 +19,7 @@ enum GameMode: String, Codable {
     switch self {
     case .range: return yards == nil || yards == 0
     case .course: return yards == nil
+    case .shotLab: return false  // No course strokes or game checkpoints.
     case .closest: return yards.map { $0.isFinite && $0 > 0 } ?? false
     }
   }
@@ -31,9 +34,11 @@ struct GameMap: Identifiable {
   let renderer: Renderer
 
   enum Renderer {
-    case practice
+    case practice, analytics
     case web(resource: String)
   }
+  static let shotLab = GameMap(
+    id: "shot-lab", name: "Shot Lab", mode: .shotLab, holes: 0, renderer: .analytics)
   static let range = GameMap(
     id: "range", name: "Range", mode: .range, holes: 0,
     renderer: Bundle.main.url(forResource: "range", withExtension: "html") != nil
@@ -53,7 +58,7 @@ struct GameMap: Identifiable {
       renderer: .web(resource: "index"))
   ]
   static func find(_ id: String) -> GameMap? {
-    ([range, cove, closest] + courses).first { $0.id == id }
+    ([range, cove, closest, shotLab] + courses).first { $0.id == id }
   }
 }
 
@@ -99,8 +104,25 @@ struct GameOptions: Codable, Equatable {
       else { throw Issue("Check the holes, wind and altitude before starting.") }
     case .closest:
       guard Self.targets.contains(targetYards) else { throw Issue("Choose an available flag.") }
-    case .range: break
+    case .range, .shotLab: break
     }
+  }
+}
+
+/// A game camera identifies the capture pipeline, independent of the selected game.
+/// Strike is an unscored Range experiment and cannot become a round preference.
+enum GameCamera: String, Codable, CaseIterable {
+  case swing, horizontal
+
+  var label: String { self == .swing ? "Swing · Full body" : "Horizontal · Club and ball" }
+
+  static let preferenceKey = "Dimple.gameCamera"
+  static func preferred(in defaults: UserDefaults = .standard) -> Self {
+    defaults.string(forKey: preferenceKey).flatMap(Self.init(rawValue:)) ?? .swing
+  }
+
+  func remember(in defaults: UserDefaults = .standard) {
+    defaults.set(rawValue, forKey: Self.preferenceKey)
   }
 }
 
@@ -116,16 +138,23 @@ struct RoundRecord: Codable, Identifiable {
   var options: GameOptions?
   var holeNumbers: [Int] { (options?.holes ?? .all).numbers }
   var currentHole: Int { checkpoint?.number ?? holeNumbers.first ?? 1 }
+  // Previously the angled recorder omitted portrait altogether. Keep writing the
+  // flag for earlier readers, but never infer a saved camera from today's settings.
+  let cameraModel: GameCamera?
+  var camera: GameCamera { cameraModel ?? (portrait == true ? .swing : .horizontal) }
   var portrait: Bool?
   var portraitFoam: PracticeBall?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
+    if mode == .shotLab { return "Shot analysis" }
     guard mode == .course else { return "Range practice" }
     let scores = checkpoint?.scores.compactMap { $0 } ?? []
     return
       "Hole \(currentHole) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
   }
-  init(_ map: GameMap, options: GameOptions? = nil) {
+  init(_ map: GameMap, options: GameOptions? = nil, camera: GameCamera? = nil) {
+    cameraModel = camera
+    portrait = camera.map { $0 == .swing }
     self.options = options
     mapID = map.id
     title = map.name
@@ -312,12 +341,31 @@ extension Session {
     saved.filter { $0.roundID == id }.sorted { ($0.sequence ?? 0) > ($1.sequence ?? 0) }
   }
   func begin(_ map: GameMap) {
-    let new = RoundRecord(map)
+    // The standalone recorder has no separate camera preflight.
+    open(RoundRecord(map, camera: .horizontal))
+    if !startHorizontal() { round = nil }
+  }
+
+  func prepareHorizontal(_ map: GameMap, options: GameOptions) {
     do {
-      try new.save()
-      rounds.insert(new, at: 0)
-      open(new)
+      try options.validate(for: map)
+      open(RoundRecord(map, options: options, camera: .horizontal))
     } catch { notice = error.localizedDescription }
+  }
+
+  /// Only publish a new session once calibration succeeds. A resume or a
+  /// second alignment in the same game must keep the original checkpoint.
+  func startHorizontal() -> Bool {
+    guard let item = round, item.camera == .horizontal, item.ended == nil else { return false }
+    if rounds.contains(where: { $0.id == item.id }) { return true }
+    do {
+      try item.save()
+      rounds.insert(item, at: 0)
+      return true
+    } catch {
+      notice = error.localizedDescription
+      return false
+    }
   }
   func open(_ item: RoundRecord) {
     guard item.ended == nil, item.map != nil, !busy else { return }

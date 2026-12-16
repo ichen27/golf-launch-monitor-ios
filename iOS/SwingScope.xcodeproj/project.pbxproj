@@ -14,6 +14,7 @@
 		05C45F3FD82E428BC31E735D /* PortraitClubTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */; };
 		0665DC6EDB0E795AD4909325 /* StrikeAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B254F6F4C9A9E086F5A9DFF /* StrikeAnalysis.swift */; };
 		0A7628DCE5DAACBA5E179BB0 /* StudySpinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9C7CDBD1BDDF30E8F8804F /* StudySpinTests.swift */; };
+		0B89DBA35964B629F9A94510 /* LabDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8F57D5F648120134924426 /* LabDashboard.swift */; };
 		105F839385FF34803EEDF916 /* Games.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0030176E6283539ED4BEF6E7 /* Games.swift */; };
 		11256BEC345C59CDD2A3FD14 /* StrikeCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAEE49C03A551D07CDD23B9E /* StrikeCaptureTests.swift */; };
 		161AB3AE1508B724F128ED3B /* StrikeRotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24179865F2B8B54D6C99AD18 /* StrikeRotation.swift */; };
@@ -57,6 +58,7 @@
 		627D2E6562EEEE3DB67A977A /* PortraitTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51372E7D8B585FB6D763ECBA /* PortraitTriggerTests.swift */; };
 		65BD601B7C5F0C5F742F499D /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8937947029DE4BC041AA55E /* FlightView.swift */; };
 		6636E0F1A96C76ED8C411425 /* ImpactDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3117F69005BFAA0B6A78E9DA /* ImpactDiagram.swift */; };
+		6CB977B47F3F7FDE5D9C3CD7 /* HorizontalLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8818F83A1E365D9400F02C9 /* HorizontalLab.swift */; };
 		6EDBE74EDE8B78854C91453C /* AccuracyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4148A4FF178F23B9E7C6A511 /* AccuracyTests.swift */; };
 		6F63244194D0D21BCA42E476 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207DDA2D2C3F85370952A5D1 /* Session.swift */; };
 		72076BF7B0A5B1B3756720BC /* Rotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66C80973D3642A6BF669EC2 /* Rotation.swift */; };
@@ -226,6 +228,7 @@
 		8FA7690E99A2A89975AE8E4B /* ScreenHem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHem.swift; sourceTree = "<group>"; };
 		9178126DAD76FD0E963A1B79 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		98B188D357D69325911B6771 /* FoamTrigger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoamTrigger.swift; sourceTree = "<group>"; };
+		9A8F57D5F648120134924426 /* LabDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabDashboard.swift; sourceTree = "<group>"; };
 		9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubTrace.swift; sourceTree = "<group>"; };
 		9AF6F3E54B5E20E3952401F8 /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
 		9BF71A5025A752FB660AB5EC /* SurfaceMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceMap.swift; sourceTree = "<group>"; };
@@ -234,6 +237,7 @@
 		A186362D9B10B60EDAD4576C /* PortraitReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitReview.swift; sourceTree = "<group>"; };
 		A41173A7EB3A0E2603474232 /* SessionHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHistory.swift; sourceTree = "<group>"; };
 		A6F697169AF2AB343635F961 /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calibration.swift; sourceTree = "<group>"; };
+		A8818F83A1E365D9400F02C9 /* HorizontalLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HorizontalLab.swift; sourceTree = "<group>"; };
 		AC7D6FA70A19632FE64D156C /* SensorSweep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorSweep.swift; sourceTree = "<group>"; };
 		AE4194B937C61353E0B41022 /* PortraitMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitMovie.swift; sourceTree = "<group>"; };
 		AF65966A1CCCB9186CC5C5DC /* StudyFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyFlight.swift; sourceTree = "<group>"; };
@@ -332,10 +336,12 @@
 				DB817124EEA30B31FF0C4759 /* GolfRuntime.m */,
 				D50FED3CDE648B6B9915AAF5 /* GolfSurface.swift */,
 				F0BC4023F089B7D2981EEFD2 /* HolePreview.swift */,
+				A8818F83A1E365D9400F02C9 /* HorizontalLab.swift */,
 				B2AFD84DCC9ED1D8226DCBDB /* ImpactBuffer.swift */,
 				3117F69005BFAA0B6A78E9DA /* ImpactDiagram.swift */,
 				6070E4AB432B94DAD924AD80 /* ImpactSignals.swift */,
 				EC8DCA2F2401487370239B0A /* ImpactSound.swift */,
+				9A8F57D5F648120134924426 /* LabDashboard.swift */,
 				11ACC6431C72D62794085970 /* MissEvidence.swift */,
 				45954574783DA0FD93D28744 /* PlacementView.swift */,
 				29B1014A5F19F6E023EEE543 /* PlayHome.swift */,
@@ -702,10 +708,12 @@
 				A294F59A6AB45742F0553F03 /* GolfRuntime.m in Sources */,
 				3525B381B6CFE3008E6113A7 /* GolfSurface.swift in Sources */,
 				D6C8B9CD4521454309500613 /* HolePreview.swift in Sources */,
+				6CB977B47F3F7FDE5D9C3CD7 /* HorizontalLab.swift in Sources */,
 				4681BA5D40C8FBA7D64F263D /* ImpactBuffer.swift in Sources */,
 				6636E0F1A96C76ED8C411425 /* ImpactDiagram.swift in Sources */,
 				DBBCF31DD6A9889C8F34641C /* ImpactSignals.swift in Sources */,
 				DC697145D75213F6D62ABA31 /* ImpactSound.swift in Sources */,
+				0B89DBA35964B629F9A94510 /* LabDashboard.swift in Sources */,
 				4C9AE109472015B65179A021 /* Launch.swift in Sources */,
 				57B5C853EBF11E452C8F2EA2 /* MissEvidence.swift in Sources */,
 				B3FF3273A441014DFE9268AA /* Placement.swift in Sources */,
@@ -838,7 +846,7 @@
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1040,7 +1048,7 @@
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -56,11 +56,11 @@ enum StudyPipeline {
   /// Called only after the recorder has rejected moved cameras and wrong-time impacts.
   static func refine(
     _ input: Analysis, url: URL, setup: Calibration, club: String, fps: Int,
-    automatic: Bool
+    automatic: Bool, includeDelivery: Bool = false
   ) async throws -> Analysis {
     let study = options(setup, fps: fps, automatic: automatic)
     guard setup.foam == nil, fps == 240, let launch = input.launch, ClubLab.available,
-      study.spin || club == "Driver" else { return input }
+      includeDelivery || study.spin || club == "Driver" else { return input }
     var result = input
     let (_, reading) = try await ClubLab.measure(
       url, setup: setup, launch: launch, club: club)

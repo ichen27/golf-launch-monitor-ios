@@ -7,6 +7,12 @@ struct GameHost: View {
       if let round = state.round, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
+        case .analytics:
+          #if targetEnvironment(macCatalyst)
+            RecorderView(state: state)
+          #else
+            HorizontalLab(state: state).id(round.id)
+          #endif
         case .web(let resource):
           #if targetEnvironment(macCatalyst)
             RecorderView(state: state)
@@ -18,6 +24,9 @@ struct GameHost: View {
         PlayHome(state: state)
       }
     }.tint(accent).foregroundStyle(linen).background(ink.ignoresSafeArea())
+      .onChange(of: state.round?.camera, initial: true) { _, camera in
+        DimpleOrientation.apply(camera)
+      }
   }
 }
 
@@ -32,10 +41,10 @@ private struct CameraEntry: Identifiable {
 }
 
 private enum HomeSheet: Identifiable {
-  case game(GameMap), catalog, more, lab, settings
+  case game(GameMap, GameCamera), catalog, more, lab, settings
   var id: String {
     switch self {
-    case .game(let map): return map.id
+    case .game(let map, _): return map.id
     case .catalog: return "catalog"
     case .more: return "more"
     case .lab: return "lab"
@@ -81,11 +90,11 @@ struct PlayHome: View {
         .presentationBackground(panel).presentationCornerRadius(30)
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
-    .fullScreenCover(isPresented: $lab) { ShotLab() }
+    .fullScreenCover(isPresented: $lab) { ShotBuilder() }
     .fullScreenCover(isPresented: $strike, onDismiss: {
       if returnToSwing {
         returnToSwing = false
-        start(.range)
+        sheet = .game(.range, .swing)
       }
     }) {
       StrikeView {
@@ -122,7 +131,7 @@ struct PlayHome: View {
               }.buttonStyle(.plain).accessibilityLabel("More").accessibilityIdentifier("morePlay")
             #endif
           }.padding(.leading, 24).padding(.trailing, 12).frame(minHeight: 70)
-          CoursePhoto(height: min(315, max(128, height * (resume == nil ? 0.41 : 0.32))))
+          CoursePhoto(height: min(295, max(112, height - (resume == nil ? 402 : 526))))
           VStack(spacing: 0) {
             Text("PLAY").font(.caption2.bold()).tracking(2).foregroundStyle(quiet)
               .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.bottom, 4)
@@ -137,6 +146,10 @@ struct PlayHome: View {
               }
               Divider()
               gameRow(GameMap.closest.name, icon: "scope", id: "closest") { start(.closest) }
+              Divider()
+              gameRow(GameMap.shotLab.name, icon: GameMode.shotLab.icon, id: "shotLabMode") {
+                start(.shotLab)
+              }
             #endif
             if let resume {
               Spacer(minLength: 16)
@@ -144,6 +157,7 @@ struct PlayHome: View {
                 HStack {
                   VStack(alignment: .leading, spacing: 3) {
                     Text("Resume " + resume.title).font(.headline)
+                    Text(resume.camera.label).font(.subheadline).foregroundStyle(quiet)
                     Text(resume.mode == .course
                       ? "Hole \(resume.currentHole) · \((resume.options?.holes ?? .all).rawValue)"
                       : resume.started.formatted(date: .abbreviated, time: .shortened))
@@ -204,9 +218,15 @@ struct PlayHome: View {
 
   @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
     switch item {
-    case .game(let map):
-      GameSetup(map: map, openStrike: { advance { strike = true } }) { options in
-        advance { camera = CameraEntry(map: map, options: options) }
+    case .game(let map, let initialCamera):
+      GameSetup(map: map, initialCamera: initialCamera, openStrike: { advance { strike = true } }) {
+        options, model in
+        advance {
+          switch model {
+          case .swing: camera = CameraEntry(map: map, options: options)
+          case .horizontal: state.prepareHorizontal(map, options: options)
+          }
+        }
       }
     case .catalog:
       NavigationStack {
@@ -271,9 +291,12 @@ struct PlayHome: View {
         }
       #endif
       if let resume {
-        camera = CameraEntry(map: map, resume: resume)
+        switch resume.camera {
+        case .swing: camera = CameraEntry(map: map, resume: resume)
+        case .horizontal: state.open(resume)
+        }
       } else {
-        sheet = .game(map)
+        sheet = .game(map, .preferred())
       }
     #endif
   }

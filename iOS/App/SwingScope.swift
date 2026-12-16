@@ -1,6 +1,37 @@
 import SwiftUI
 
+// The root recorder is landscape. Menus, Swing, and the self-rotating
+// Strike pilot stay upright, including when leaving a saved horizontal game.
+@MainActor final class DimpleOrientation: NSObject, UIApplicationDelegate {
+  static var supported: UIInterfaceOrientationMask = .portrait
+
+  func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    // UIKit queries the app before the player window is attached, then asks
+    // again after it is hidden. Only constrain the recorder's own window.
+    guard let window, !GolfRuntime.owns(window) else { return .all }
+    return Self.supported
+  }
+
+  static func apply(_ camera: GameCamera?) {
+    #if !targetEnvironment(macCatalyst)
+      let mask: UIInterfaceOrientationMask = camera == .horizontal ? .landscapeRight : .portrait
+      guard mask != supported else { return }
+      supported = mask
+      for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+        guard let root = scene.keyWindow?.rootViewController else { continue }
+        root.setNeedsUpdateOfSupportedInterfaceOrientations()
+        root.presentedViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask))
+      }
+    #endif
+  }
+}
+
 @main struct SwingScope: App {
+  @UIApplicationDelegateAdaptor(DimpleOrientation.self) private var orientation
   init() { Brand.prepare() }
   var body: some Scene {
     WindowGroup {
@@ -48,6 +79,7 @@ struct RecorderView: View {
   @ObservedObject var state: Session
   var courseReturn: ((Shot?) -> Void)? = nil
   var startGame: ((Bool) -> Void)? = nil
+  private var lab: Bool { state.round?.mode == .shotLab }
   @State private var step: SetupStep = .camera
   @State private var enteringHeight = false
   @State private var lensCM = ""
@@ -76,13 +108,13 @@ struct RecorderView: View {
             }
           } label: {
             Label(
-              state.round?.mode == .course
+              lab ? "Shot Lab" : state.round?.mode == .course
                 ? "Course" : state.round?.mode == .closest ? "Pin" : "Range",
               systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
           if !state.demo && state.phase == .setup { ClubMenu(state: state) }
-          if let startGame, state.demo {
+          if let startGame, state.demo, !lab {
             Button("Preview controls") {
               state.leave()
               state.loadReplay()
@@ -118,7 +150,7 @@ struct RecorderView: View {
             } else {
               Menu {
                 Button("Try replay") { state.loadReplay() }
-                if let startGame {
+                if let startGame, !lab {
                   Button("Preview controls") {
                     state.leave()
                     state.loadReplay()
@@ -283,10 +315,10 @@ struct RecorderView: View {
             Text(
               state.demo
                 ? "This example includes the camera measurements."
-                : "Try a stand 2.5 m away, 45° behind the hitting spot. Set it opposite you, clear of your swing."
+                : "Looking downrange, start 1.77 m behind the ball and 57 cm right. Stay clear of the swing and shot."
             ).font(.subheadline).foregroundStyle(quiet)
             if !state.demo {
-              Text("Top edge left. Keep the mat and early flight in view.")
+              Text("Top edge left. Frame the ball and early flight. See Help for the closer trial.")
                 .font(.subheadline).foregroundStyle(quiet)
             }
             if !ready {
@@ -395,7 +427,7 @@ struct RecorderView: View {
       if !Assets.hasDetector {
         Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
       }
-      if step == .aim { ShotDelayMenu() }
+      if step == .aim && !lab { ShotDelayMenu() }
       Button {
         switch step {
         case .camera:
@@ -419,7 +451,8 @@ struct RecorderView: View {
                   systemImage: "ruler")
           case .zone: Label("Use this zone", systemImage: "scope")
           case .aim:
-            Label(state.demo ? "Play example swing" : "Start playing", systemImage: "play.fill")
+            Label(state.demo ? "Play example swing" : lab ? "Start Shot Lab" : "Start playing",
+              systemImage: "play.fill")
           }
         }
       }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(disabled)

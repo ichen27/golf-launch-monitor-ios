@@ -757,6 +757,7 @@ struct FullSwingView: View {
     case .range: return "Start Range"
     case .course: return "Start round"
     case .closest: return "Start challenge"
+    case .shotLab: return "Start Shot Lab"
     case .practice: return "Start recording"
     }
   }
@@ -842,7 +843,7 @@ struct FullSwingView: View {
             Picker("Ball type", selection: $recorder.useFoam) {
               Text("Regulation").tag(false)
               Text("Foam").tag(true)
-            }.pickerStyle(.segmented).disabled(play.session.round?.portrait == true)
+            }.pickerStyle(.segmented).disabled(play.session.round?.camera == .swing)
               .accessibilityIdentifier("portraitBallType")
             if recorder.useFoam {
               Text(
@@ -851,7 +852,7 @@ struct FullSwingView: View {
               .font(.footnote).foregroundStyle(quiet)
               DisclosureGroup(recorder.profile.summary) {
                 PracticeBallControls(profile: $recorder.profile)
-              }.disabled(play.session.round?.portrait == true)
+              }.disabled(play.session.round?.camera == .swing)
               if !ClubLab.available {
                 Text("Club model missing. Choose Record only.").foregroundStyle(caution)
               }
