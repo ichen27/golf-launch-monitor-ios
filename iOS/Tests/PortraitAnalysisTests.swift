@@ -105,6 +105,29 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertTrue(detect().isEmpty)
   }
 
+  func testLowerFramingKeepsFloorProjectionAndCrop() throws {
+    for height in [82, 90, 98] {
+      for tee in [0, 35, 60] {
+        let f = 677.2727
+        let angle = PortraitGeometry.stancePitch(focal: f, lensCM: height, teeMM: tee)
+        let tilt = angle * Double.pi / 180
+        let up = V3(-cos(tilt), 0, -sin(tilt))
+        let guide = try XCTUnwrap(
+          PortraitGeometry.guide(up: up, focal: f, lensCM: height, teeMM: tee))
+        XCTAssertEqual(guide.ball.y, 0.75, accuracy: 0.0001)
+        XCTAssertLessThan(guide.line.y, guide.ball.y)
+        let ball = FullSwingViewpoint.trailArm.rawPoint(guide.ball)
+        let zone = PortraitZone.drawing(from: guide.ball, to: guide.ball)
+        XCTAssertTrue(zone.valid && zone.contains(ball))
+        XCTAssertGreaterThan(960 - ball.x, 146)
+        if height == 90 { XCTAssertNil(PortraitGeometry.tiltCorrection(up)) }
+        let fix = try PortraitGeometry.zoneAlignment(
+          ballRaw: ball, up: up, focal: f, lensCM: height, teeMM: tee)
+        XCTAssertEqual(fix.radiusMeters, hypot(2.5, 0.48), accuracy: 0.001)
+      }
+    }
+  }
+
   func testPlacementGuideAndCorrectionsFollowSolverLimits() throws {
     let c = try clip()
     let hint = try XCTUnwrap(
@@ -114,10 +137,11 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.ball).distance(fix.ballRaw), 0.01)
     XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.line).distance(fix.targetRaw), 0.01)
     XCTAssertNil(PortraitGeometry.guide(up: .zero, focal: 677, lensCM: 90, teeMM: 0))
-    XCTAssertEqual(FullSwingViewpoint.trailArm.pitch, 3)
+    XCTAssertEqual(FullSwingViewpoint.trailArm.pitch, 0)
     XCTAssertNil(PortraitGeometry.tiltCorrection(V3(c.upRaw)))
+    XCTAssertNil(PortraitGeometry.tiltCorrection(V3(-1, 0, 0)))
     XCTAssertTrue(
-      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-1, 0, 0))).contains("3.0° down"))
+      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0, 0.1))).contains("° down"))
     XCTAssertTrue(
       try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0, -0.1))).contains("° up"))
     XCTAssertTrue(

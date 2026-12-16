@@ -176,6 +176,18 @@ import simd
   var busy: Bool { remaining > 0 || saving || sweeping }
   var ready: Bool { info != nil && mounted && !busy && !club.isEmpty }
   var tiltOK: Bool { PortraitGeometry.tiltCorrection(up) == nil }
+
+  var stanceHint: String {
+    if let zone, zoneMode {
+      return String(format: "Zone center · %.0f%% down", zone.displayed.midY * 100)
+    }
+    let ideal = PortraitGeometry.stancePitch(
+      focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
+    let target = zoneMode ? ideal : max(-3, min(4, ideal))
+    let delta = target - pitch
+    if abs(delta) < 1.2 { return "Check both feet and the top of the swing" }
+    return String(format: "At 2.5 m · tilt lens %.1f° %@", abs(delta), delta < 0 ? "up" : "down")
+  }
   var lean: Double { abs(atan2(up.y, -up.x)) * 180 / .pi }
   var pitch: Double { asin(max(-1, min(1, -up.z))) * 180 / .pi }
   var alignment: FullSwingAlignment? {
@@ -346,7 +358,9 @@ import simd
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
-    if zoneMode && zone == nil { return "Tap the mat for a large square or drag to set its size." }
+    if zoneMode && zone == nil {
+      return "Frame the ball and both feet along the lower guide. Tap or drag on the mat."
+    }
     if markingLine {
       return firstFloorMark == nil
         ? "Tap the near end of a floor line parallel to your target."
@@ -699,10 +713,10 @@ struct FullSwingView: View {
           if recorder.zoneMode {
             Text("Set a hitting zone").font(.serif(29))
             Label(
-              "Mount the phone upright facing the target. Measure from the mat to the camera lens.",
+              "Start 2.5 m back with the lens 90 cm high. Start level. Frame the ball and your feet near the lower guide. Keep your shoes and raised club in view.",
               systemImage: "iphone")
             Label(
-              "Tap the mat for a large square or drag to set its size. The zone can start empty.",
+              "Enter your actual lens height. Tap the mat for a square or drag to set its size. The zone can start empty.",
               systemImage: "viewfinder")
             Label(
               "For better direction, use Mark aim once per setup. Tap two points 1–2 m apart on a floor line parallel to the target, near end first. Re-mark if the phone moves.",
@@ -721,7 +735,7 @@ struct FullSwingView: View {
               "Stand the phone upright on your trail side. Point the rear camera toward the target, parallel to the shot line.",
               systemImage: "iphone")
             Label(
-              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high and tilt it down 3°.",
+              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high. Start level with the ball and both feet near the lower guide.",
               systemImage: "ruler")
             Label(
               "Look for your side profile, with the ball to your right on screen. Check your feet, head and raised club.",
@@ -784,6 +798,20 @@ struct FullSwingView: View {
           RoundedRectangle(cornerRadius: 9)
             .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5]))
             .padding(10)
+          if recorder.mounted && !recorder.busy && recorder.marks.isEmpty
+            && (!recorder.zoneMode || recorder.zone == nil)
+          {
+            HStack(spacing: 8) {
+              Rectangle().frame(width: 20, height: 2)
+              Text("Ball + feet").font(.caption2.bold()).padding(.horizontal, 7)
+                .padding(.vertical, 4).background(.black.opacity(0.68), in: Capsule())
+              Rectangle().frame(height: 1).opacity(0.8)
+            }
+            .padding(.horizontal, 14).foregroundStyle(.white)
+            .shadow(color: .black, radius: 2)
+            .position(x: geo.size.width * 0.5, y: geo.size.height * PortraitGeometry.stanceRow)
+            .allowsHitTesting(false).accessibilityIdentifier("portraitStanceGuide")
+          }
           if !recorder.zoneMode && recorder.remaining == 0,
             let guide = recorder.placement
           {
@@ -813,10 +841,13 @@ struct FullSwingView: View {
             VStack(spacing: 3) {
               Text(info.exposureSummary)
               if recorder.mounted {
+                Text(recorder.stanceHint)
+                  .accessibilityIdentifier("portraitStanceHint")
                 if !recorder.zoneMode {
                   Text(
                     String(
-                      format: "Tilt %.1f° / 3° · Lean %.1f° / 0°", recorder.pitch, recorder.lean)
+                      format: "Tilt %.1f° %@ · Lean %.1f°", abs(recorder.pitch),
+                      recorder.pitch < 0 ? "up" : "down", recorder.lean)
                   )
                   .foregroundStyle(recorder.tiltOK ? linen : caution)
                 }

@@ -160,8 +160,12 @@ final class RecorderTests: XCTestCase {
       wait(for: [upright], timeout: 10)
       let auto = app.buttons["startPortraitAuto"]
       XCTAssertFalse(auto.isEnabled)
+      let hint = app.staticTexts["portraitStanceHint"]
+      XCTAssertTrue(hint.waitForExistence(timeout: 4))
+      capture("Lower camera guide")
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.69)).tap()
       XCTAssertTrue(auto.isEnabled)
+      XCTAssertTrue(hint.label.contains("Zone center"))
       app.buttons["clearPortraitZone"].tap()
       XCTAssertFalse(auto.isEnabled)
       let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.62))

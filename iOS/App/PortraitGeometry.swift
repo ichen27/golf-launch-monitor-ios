@@ -12,6 +12,16 @@ struct PortraitGeometry {
   let club: String
   let teeMM: Int
   static let teeRange = 0...60
+
+  // Aim the preview at the lower stance line. No digital crop or sensor translation.
+  static let stanceRow = 0.75
+
+  /// Signed lens tilt at the nominal trail-arm station. Positive points down.
+  static func stancePitch(focal: Double, lensCM: Int, teeMM: Int) -> Double {
+    let drop = Double(lensCM) / 100 - radius - Double(teeMM) / 1000
+    let belowCenter = (stanceRow - 0.5) * 960
+    return (atan2(drop, 2.5) - atan2(belowCenter, focal)) * 180 / .pi
+  }
   let alignment: FullSwingAlignment
 
   // Detector crops are upright. The foam fit, rolling shutter and club
@@ -152,10 +162,13 @@ struct PortraitGeometry {
         abs(atan2(up.y, -up.x)) * 180 / .pi)
     }
     let pitch = asin(max(-1, min(1, -up.z))) * 180 / .pi
-    guard abs(up.z + sin(3 * Double.pi / 180)) < 0.035 else {
+    // Keep legacy two-mark captures readable. Zone mode uses the actual
+    // measured pose and never gates recording on the framing suggestion.
+    guard (-3.5...5.1).contains(pitch) else {
+      let preferred = FullSwingViewpoint.trailArm.pitch
       return String(
-        format: "Tilt the lens %.1f° %@ to reach 3° down, then re-tap.", abs(pitch - 3),
-        pitch < 3 ? "down" : "up")
+        format: "Tilt the lens %.1f° %@ for lower framing, then re-tap.", abs(pitch - preferred),
+        pitch < preferred ? "down" : "up")
     }
     return nil
   }

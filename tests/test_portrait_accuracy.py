@@ -12,10 +12,23 @@ import numpy as np
 
 from vision.portrait_history import COLUMNS, FIELDS, history, session
 from vision.portrait_residual import choose, dataset, fit, residual
-from vision.portrait_stations import pose
+from vision.portrait_stations import frame_pose, pose
 
 
 class PortraitAccuracyTests(unittest.TestCase):
+    def test_framing_changes_pitch_or_height_without_changing_tee(self):
+        for view in ("normal", "level", "high", "lower"):
+            eye = np.array([-2.5, -0.48, 0.90])
+            aim = eye + [1, 0, -np.tan(np.deg2rad(3))]
+            camera, tee = frame_pose(SimpleNamespace(eye=eye, aim=aim), 0.035, view)
+            self.assertEqual(tee, 0.035)
+            self.assertAlmostEqual(camera.eye[2], 1.1 if view == "high" else 0.9)
+            self.assertAlmostEqual(camera.aim[1], -0.48)
+            pitch = np.degrees(np.arctan(camera.aim[2] - camera.eye[2]))
+            self.assertAlmostEqual(
+                pitch, {"level": 0, "lower": 3.67}.get(view, -3), delta=0.02
+            )
+
     def test_pose_seed_and_limits(self):
         def make(seed):
             cam = SimpleNamespace(eye=np.zeros(3))

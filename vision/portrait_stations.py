@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import math
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
+from flight import RADIUS
 from vision.dual_data import SHAPE, render_window
 from vision.scene import Renderer
 
@@ -33,24 +35,57 @@ def pose(cam, default_tee, seed):
     return cam, tee
 
 
-def render(folder, split, count):
+FRAMING = ("normal", "level", "high", "lower")
+
+
+def frame_pose(cam, tee, framing):
+    """Vary exactly one placement parameter on the same standard impact scene."""
+    if framing == "high":
+        cam.eye[2] += 0.2
+        cam.aim[2] += 0.2
+    elif framing in ("level", "lower"):
+        delta = cam.aim - cam.eye
+        plan = np.linalg.norm(delta[:2])
+        pitch = math.atan2(delta[2], plan)
+        target = 0.0
+        if framing == "lower":
+            target = math.atan2(0.30 * 960, 677.2727) - math.atan2(0.90 - RADIUS, 2.5)
+        cam.aim[2] = cam.eye[2] + plan * math.tan(pitch + math.radians(3) + target)
+    elif framing != "normal":
+        raise ValueError("Unknown framing")
+    return cam, tee
+
+
+def render(folder, split, count, framing=None):
     import cv2
 
     if split not in ("train", "dev", "test") or not 1 <= count <= 10000:
         raise ValueError("Invalid partition")
-    here = folder / split
+    if framing is not None and (
+        split != "test" or framing not in FRAMING or count > 8000
+    ):
+        raise ValueError("Use the separate framing test panels")
+    here = folder / (framing or split)
     data, truth = here / "inputs", here / "answers"
     data.mkdir(parents=True)
     truth.mkdir()
     cv2.setNumThreads(1)
     code = """import {stationEvent} from './course/engine/spin-pilot.js';
     for(let i=0;i<Number(process.argv[2]);i++) {
-      console.log(JSON.stringify(stationEvent(process.argv[1],i)));
+      console.log(JSON.stringify(stationEvent(process.argv[1],Number(process.argv[3])+i)));
     }"""
     renderer = Renderer(SHAPE[1], SHAPE[0], True)
     try:
         with subprocess.Popen(
-            ["node", "--input-type=module", "-e", code, split, str(count)],
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                code,
+                split,
+                str(count),
+                "2000" if framing else "0",
+            ],
             cwd=SOURCE,
             stdout=subprocess.PIPE,
         ) as process:
@@ -64,7 +99,9 @@ def render(folder, split, count):
                         event,
                         "portrait",
                         miss,
-                        station=lambda c, t: pose(c, t, seed),
+                        station=lambda c, t: (
+                            frame_pose(c, t, framing) if framing else pose(c, t, seed)
+                        ),
                     )
                     (data / (key + ".jpg")).write_bytes(jpg.tobytes())
                     (data / (key + ".json")).write_text(
@@ -87,5 +124,6 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("split", choices=["train", "dev", "test"])
     parser.add_argument("count", type=int)
+    parser.add_argument("--framing", choices=FRAMING)
     a = parser.parse_args()
-    render(a.folder, a.split, a.count)
+    render(a.folder, a.split, a.count, a.framing)
