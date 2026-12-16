@@ -18,7 +18,28 @@
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4.5M12 17v-.25"/></svg></button>
 </div></header>
 <div id="hud" class="card"><div class="sub" id="shot"></div><div id="distance"></div><div class="sub" id="delta"></div><button id="capture" hidden>Record swing</button></div>
-<div id="mapbox" class="card"><canvas id="map" width="408" height="700" aria-label="Hole map. Click to aim"></canvas><div id="clubKey" hidden></div><div id="maptext">Click to aim</div></div>
+<div id="mapbox" class="card">
+  <div id="mapFrame">
+    <canvas id="map" width="408" height="700" aria-label="Hole map. Tap or drag to preview an aim point."></canvas>
+    <button id="openMap" aria-label="Expand hole map" aria-controls="map" aria-expanded="false"></button>
+  </div>
+  <div id="clubKey" hidden></div><div id="maptext"></div>
+</div>
+<div id="plan" hidden>
+  <div id="mapHeader">
+    <button id="cancelMap">Cancel</button>
+    <strong id="mapTitle"></strong>
+    <button id="fitMap" aria-label="Fit entire hole">Fit</button>
+  </div>
+  <div id="mapFooter">
+    <div id="legs" aria-live="polite">
+      <div>Ball to point<b id="toPoint"></b></div>
+      <div>Point to pin<b id="toPin"></b></div>
+    </div>
+    <div class="actions"><button id="pinAim">To pin</button><button id="applyAim" class="hot">Aim here</button></div>
+  </div>
+</div>
+<div id="scout" class="card" hidden><button id="recenter">Recenter</button><button id="lookHere" class="hot">Aim here</button></div>
 <div id="result" class="card" hidden><div class="sub" id="land"></div><div id="metrics"></div><div id="spin"></div><div class="actions"><button id="back">Mulligan</button><button class="hot" id="next">Next shot</button></div></div>
 <div id="controls" class="card">
 <label>Club<select id="club" aria-label="Club"></select></label>

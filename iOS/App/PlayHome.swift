@@ -27,199 +27,309 @@ private struct CameraEntry: Identifiable {
   let id = UUID()
   var map: GameMap?
   var resume: RoundRecord?
+  var options: GameOptions?
   var clips = false
+}
+
+private enum HomeSheet: Identifiable {
+  case game(GameMap), catalog, more, lab, settings
+  var id: String {
+    switch self {
+    case .game(let map): return map.id
+    case .catalog: return "catalog"
+    case .more: return "more"
+    case .lab: return "lab"
+    case .settings: return "settings"
+    }
+  }
 }
 
 struct PlayHome: View {
   @ObservedObject var state: Session
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var history = false
   @State private var tour = false
   @State private var lab = CommandLine.arguments.contains("-openShotLab")
   @State private var camera: CameraEntry? =
-    CommandLine.arguments.contains("-openFullSwing")
-    ? CameraEntry(map: .range) : nil
-  @State private var courses = false
-  @State private var resume: RoundRecord?
-  @State private var detail: RoundRecord?
+    CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
+  @State private var sheet: HomeSheet?
+  // Present exactly one controller at a time, even on a slow sheet dismissal.
+  @State private var afterSheet: (() -> Void)?
+
   var body: some View {
-    VStack(spacing: 12) {
-      HStack {
-        Lockup(height: 26)
-        Spacer()
-        Button {
-          history = true
-        } label: {
-          Label("Sessions", systemImage: "clock.arrow.circlepath")
-        }.buttonStyle(ToolButton()).accessibilityIdentifier("sessions")
-      }
-      VStack(spacing: 12) {
-        #if targetEnvironment(macCatalyst)
-          card(mode: .range, title: "Recorder", note: "Analyze example clips", id: "range") {
-            start(.range)
-          }
-        #else
-          card(mode: .range, title: "Range", note: "Open practice", id: "range") {
-            start(.range)
-          }
-          card(
-            mode: .course, title: "Play a Course",
-            note: GameMap.courses.first?.name ?? "Choose a course", id: "course"
-          ) {
-            if GameMap.courses.count == 1, let first = GameMap.courses.first {
-              start(first)
-            } else {
-              courses = true
-            }
-          }
-          card(
-            mode: .closest, title: GameMap.closest.name, note: "Precision challenge", id: "closest"
-          ) {
-            start(.closest)
-          }
-        #endif
-      }.frame(maxHeight: .infinity)
-      if let last = state.rounds.first {
-        Button {
-          if last.ended == nil && last.map != nil {
-            start(last.map, resume: last)
-          } else {
-            detail = last
-          }
-        } label: {
-          HStack(spacing: 10) {
-            Image(systemName: last.ended == nil ? "play.fill" : "list.bullet")
-              .font(.footnote.bold()).foregroundStyle(ink).frame(width: 34, height: 34)
-              .background(accent, in: Circle())
-            VStack(alignment: .leading, spacing: 1) {
-              Text(last.ended == nil ? "Resume" : "Last session").font(.caption).foregroundStyle(
-                quiet)
-              Text(last.title).fontWeight(.semibold)
-            }
-            Spacer()
-            Text(
-              last.mode == .course
-                ? "Hole \(last.checkpoint?.number ?? 1)  ·  \(state.shots(in:last.id).shotCount)"
-                : "\(state.shots(in:last.id).shotCount)"
-            ).foregroundStyle(quiet).font(.caption)
-            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(faint)
-          }.font(.subheadline.monospacedDigit()).lineLimit(1).padding(.leading, 9)
-            .padding(.trailing, 18).frame(height: 52).frost()
-        }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
-      }
-      #if !targetEnvironment(macCatalyst)
-        Divider()
-        HStack(spacing: 4) {
-          tool("Record", "video", "fullSwing") { camera = CameraEntry() }
-          tool("Clips", "play.rectangle", "clips") { camera = CameraEntry(clips: true) }
-          tool("Shot Lab", "slider.horizontal.3", "shotLab") { lab = true }
-          if GolfRuntime.available() {
-            tool("Tour Range", "mountain.2", "tourRange") { tour = true }
-          }
+    Group {
+      if history {
+        NavigationStack {
+          SessionHistory(state: state, resume: { round in
+            start(round.map, resume: round)
+            history = false
+          }, clips: { camera = CameraEntry(clips: true) })
+          .safeAreaInset(edge: .bottom, spacing: 0) { tabs }
         }
-      #endif
-    }.padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: 620, maxHeight: .infinity)
-      .frame(maxWidth: .infinity).background(backdrop).statusBarHidden()
-      .confirmationDialog("Choose a course", isPresented: $courses) {
-        ForEach(GameMap.courses) { map in Button(map.name) { start(map) } }
+      } else {
+        play.safeAreaInset(edge: .bottom, spacing: 0) { tabs }
       }
-      .fullScreenCover(isPresented: $tour) { TourPractice() }
-      .fullScreenCover(
-        item: $camera,
-        onDismiss: {
-          state.saved = Store.list()
-          state.rounds = RoundRecord.list()
-        }
-      ) { entry in
-        FullSwingView(map: entry.map, resume: entry.resume, showClips: entry.clips)
-      }
-      .fullScreenCover(isPresented: $lab) { ShotLab() }
-      .sheet(isPresented: $history, onDismiss: openSelection) {
-        SessionHistory(state: state, resume: $resume)
-      }
-      .sheet(item: $detail) { item in NavigationStack { SessionDetail(state: state, round: item) } }
-      .alert(
-        "Could not open session",
-        isPresented: Binding(get: { state.notice != nil }, set: { if !$0 { state.notice = nil } })
-      ) {
-        Button("OK") {}
-      } message: {
-        Text(state.notice ?? "")
-      }
+    }
+    .background(backdrop)
+    .sheet(item: $sheet, onDismiss: {
+      let launch = afterSheet
+      afterSheet = nil
+      launch?()
+    }) { item in
+      sheetContent(item).foregroundStyle(linen).tint(accent)
+        .presentationBackground(panel).presentationCornerRadius(30)
+    }
+    .fullScreenCover(isPresented: $tour) { TourPractice() }
+    .fullScreenCover(isPresented: $lab) { ShotLab() }
+    .fullScreenCover(item: $camera, onDismiss: {
+      state.saved = Store.list()
+      state.rounds = RoundRecord.list()
+    }) { entry in
+      FullSwingView(map: entry.map, resume: entry.resume, options: entry.options, showClips: entry.clips)
+    }
+    .alert("Could not open session", isPresented: Binding(
+      get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
+    )) {
+      Button("OK") {}
+    } message: { Text(state.notice ?? "") }
   }
+
+  private var play: some View {
+    GeometryReader { geo in
+      let top = geo.safeAreaInsets.top
+      let height = geo.size.height
+      let resume = state.rounds.firstResumable
+      let margin: CGFloat = geo.size.width < 375 ? 18 : 26
+      ScrollView {
+        VStack(spacing: 0) {
+          masthead(top: top, margin: margin)
+          VStack(spacing: 0) {
+            #if targetEnvironment(macCatalyst)
+              gameRow("Recorder", icon: "video", id: "range") { start(.range) }
+            #else
+              let rowHeight = min(96, max(72, height * (resume == nil ? 0.134 : 0.12)))
+              destination("Range", artwork: "PlayDrive", id: "range", height: rowHeight) {
+                start(.range)
+              }
+              Divider()
+              destination("Play a Course", artwork: "PlayCourse", id: "course", height: rowHeight) {
+                if GameMap.courses.count == 1 { start(GameMap.courses.first) }
+                else { sheet = .catalog }
+              }
+              Divider()
+              destination(GameMap.closest.name, artwork: "PlayPrecision", id: "closest", height: rowHeight) {
+                start(.closest)
+              }
+            #endif
+            if let resume {
+              continuation(resume).padding(.top, 18)
+            }
+          }
+          .font((geo.size.width < 375 ? Font.title2 : .title).weight(.medium))
+          .padding(.horizontal, margin).padding(.bottom, 22)
+        }
+        .frame(minHeight: height + top, alignment: .top)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+      .ignoresSafeArea(.container, edges: .top)
+    }
+  }
+
+  // Only the photograph extends under the status bar. On a short display the
+  // photograph gives up space first, then the entire menu can scroll.
+  private func masthead(top: CGFloat, margin: CGFloat) -> some View {
+    HStack {
+      Lockup(height: 31)
+      Spacer()
+      #if !targetEnvironment(macCatalyst)
+        Button { sheet = .more } label: {
+          Image(systemName: "ellipsis").font(.title3.weight(.semibold))
+            .frame(width: 44, height: 44)
+            .background(.white.opacity(0.09), in: Circle())
+            .contentShape(Circle())
+        }.buttonStyle(.plain).accessibilityLabel("More").accessibilityIdentifier("morePlay")
+      #endif
+    }
+    .padding(.horizontal, margin).padding(.top, top + 12)
+    .frame(minHeight: top + 208, maxHeight: .infinity, alignment: .top)
+    .background {
+      GeometryReader { size in
+        Image("TeeBox").resizable().scaledToFill()
+          .frame(width: size.size.width, height: size.size.height + 38)
+          .clipped()
+          .overlay {
+            LinearGradient(stops: [
+              .init(color: .clear, location: 0.63),
+              .init(color: ink.opacity(0.26), location: 0.76),
+              .init(color: ink, location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+          }
+      }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+  }
+
+  private func destination(
+    _ title: String, artwork: String, id: String, height: CGFloat, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 16) {
+        Image(artwork).resizable().frame(width: 34, height: 34).accessibilityHidden(true)
+        Text(title).tracking(-0.65)
+          .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Image(systemName: "arrow.right").font(.title3).foregroundStyle(quiet)
+          .accessibilityHidden(true)
+      }
+      .padding(.vertical, 14).frame(minHeight: height).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier(id)
+  }
+
+  private func continuation(_ round: RoundRecord) -> some View {
+    let detail = round.mode == .course
+      ? "Hole \(round.currentHole) · \((round.options?.holes ?? .all).rawValue)"
+      : round.started.formatted(date: .abbreviated, time: .shortened)
+    let layout = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(spacing: 12))
+    return Button { start(round.map, resume: round) } label: {
+      layout {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(round.title).font(.headline)
+          Text(detail).font(.subheadline).foregroundStyle(quiet)
+        }
+        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+        Label("Resume", systemImage: "play.fill")
+          .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+      }
+      .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 18).padding(.vertical, 15)
+      .background(panel, in: RoundedRectangle(cornerRadius: 18))
+    }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
+      .accessibilityLabel("Resume \(round.title)").accessibilityValue(detail)
+  }
+
+  private func gameRow(_ title: String, icon: String, id: String, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      HStack(spacing: 16) {
+        Image(systemName: icon).frame(width: 26).accessibilityHidden(true)
+        Text(title)
+        Spacer()
+        Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(quiet)
+      }.font(.title3.weight(.medium)).padding(.vertical, 12).frame(minHeight: 67)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier(id)
+  }
+
+  private var tabs: some View {
+    VStack(spacing: 0) {
+      Divider()
+      HStack(spacing: 0) {
+        tab("Play", icon: "figure.golf", selected: !history) { history = false }
+        tab("Sessions", icon: "clock.arrow.circlepath", selected: history) { history = true }
+      }.padding(.vertical, 6)
+    }.background(ink)
+  }
+
+  private func tab(_ name: String, icon: String, selected: Bool, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      VStack(spacing: 5) {
+        Image(systemName: icon).font(.system(size: 21, weight: .medium))
+        Text(name).font(.caption.weight(.semibold))
+      }.foregroundStyle(selected ? accent : quiet).frame(maxWidth: .infinity, minHeight: 49)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier(name.lowercased())
+      .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  private func advance(_ action: @escaping () -> Void) {
+    afterSheet = action
+    sheet = nil
+  }
+
+  @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
+    switch item {
+    case .game(let map):
+      GameSetup(map: map) { options in
+        advance { camera = CameraEntry(map: map, options: options) }
+      }
+    case .catalog:
+      NavigationStack {
+        List(GameMap.courses) { course in
+          Button {
+            advance { start(course) }
+          } label: {
+            VStack(alignment: .leading) {
+              if course.id == "pebble" { CoursePhoto(height: 135).clipShape(.rect(cornerRadius: 14)) }
+              Text(course.name).font(.headline)
+              Text("\(course.holes) holes").foregroundStyle(quiet)
+            }
+          }.buttonStyle(.plain)
+        }.reviewSurface().navigationTitle("Courses")
+      }
+    case .more:
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          SetupTitle(title: "More")
+          gameRow("Record only", icon: "video", id: "fullSwing") {
+            advance { camera = CameraEntry() }
+          }
+          Divider()
+          gameRow("Arc Lab", icon: "slider.horizontal.3", id: "arcLab") {
+            advance { sheet = .lab }
+          }
+          Divider()
+          gameRow("Settings", icon: "gearshape", id: "playSettings") {
+            advance { sheet = .settings }
+          }
+        }.padding(24)
+      }.scrollBounceBehavior(.basedOnSize).presentationDetents([.medium, .large])
+    case .settings:
+      PlaySettings()
+    case .lab:
+      VStack(alignment: .leading, spacing: 0) {
+        SetupTitle(title: "Arc Lab")
+        gameRow("Build a shot", icon: "slider.horizontal.3", id: "shotLab") {
+          advance { lab = true }
+        }
+        if GolfRuntime.available() {
+          Divider()
+          gameRow("Watch in 3D", icon: "mountain.2", id: "tourRange") {
+            advance { tour = true }
+          }
+        }
+        Text("Experiments stay out of your score and session history.")
+          .foregroundStyle(quiet).font(.footnote).padding(.top, 12)
+      }.padding(24).presentationDetents([.medium, .large])
+    }
+  }
+
   private func start(_ map: GameMap?, resume: RoundRecord? = nil) {
     guard let map else { return }
     #if targetEnvironment(macCatalyst)
       if let resume { state.open(resume) } else { state.begin(map) }
     #else
       #if targetEnvironment(simulator)
-        // Keep the bundled landscape movie fixtures available to regression
-        // tests without changing the normal simulator or device entry path.
         if CommandLine.arguments.contains("-exampleRecorder") {
           if let resume { state.open(resume) } else { state.begin(map) }
           return
         }
       #endif
-      camera = CameraEntry(map: map, resume: resume)
+      if let resume {
+        camera = CameraEntry(map: map, resume: resume)
+      } else {
+        sheet = .game(map)
+      }
     #endif
-  }
-
-  private func tool(_ title: String, _ icon: String, _ id: String, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      VStack(spacing: 6) {
-        Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
-        Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-      }.frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityIdentifier(id)
-  }
-
-  func openSelection() {
-    if let resume {
-      start(resume.map, resume: resume)
-      self.resume = nil
-    }
-  }
-  func card(mode: GameMode, title: String, note: String, id: String, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      GeometryReader { geo in
-        let compact = geo.size.height < 135
-        ZStack(alignment: .bottom) {
-          Image(mode == .range ? "Range" : mode == .course ? "Coast" : "Pin")
-            .resizable().scaledToFill()
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipped().allowsHitTesting(false).accessibilityHidden(true)
-          // The art stays bright at the top and fades to warm black under the title.
-          LinearGradient(
-            stops: [
-              .init(color: ink.opacity(0.95), location: 0),
-              .init(color: ink.opacity(0.7), location: 0.28),
-              .init(color: ink.opacity(0), location: 0.8),
-            ], startPoint: .bottom, endPoint: .top)
-          HStack(alignment: .bottom, spacing: 6) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(title).font(.serif(compact ? 22 : 27)).minimumScaleFactor(0.66)
-              Text(note).foregroundStyle(quiet).font(.subheadline).minimumScaleFactor(0.8)
-            }.lineLimit(1)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.bold())
-              .foregroundStyle(linen).frame(width: 32, height: 32)
-              .background(linen.opacity(0.14), in: Circle())
-          }.padding(.horizontal, compact ? 12 : 16).padding(.bottom, compact ? 10 : 14)
-        }.surface(radius: 26)
-      }.contentShape(Rectangle())
-    }.buttonStyle(ModePress()).accessibilityIdentifier(id)
   }
 }
 
-private struct ModePress: ButtonStyle {
-  @Environment(\.accessibilityReduceMotion) var reduceMotion
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-      .opacity(configuration.isPressed ? 0.8 : 1)
-      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+extension Array where Element == RoundRecord {
+  var firstResumable: RoundRecord? {
+    first { $0.ended == nil && $0.map != nil }
   }
 }

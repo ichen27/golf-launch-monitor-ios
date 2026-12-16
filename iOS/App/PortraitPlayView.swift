@@ -22,147 +22,191 @@ struct PortraitPlayView: View {
   @ObservedObject var recorder: FullSwingRecorder
   @ObservedObject var countdown: FlightCountdown
   @ObservedObject var session: Session
+  let leave: () -> Void
+  @AppStorage("Dimple.speakShots") private var speak = false
+  @StateObject private var speech = PortraitCallouts()
   @State private var loading = true
   @State private var failed = false
   @State private var unavailable = false
   @State private var end = false
   @State private var editingTee = false
   @State private var pendingTee = 0
+  @State private var surface = PortraitSurface.automatic
+  @State private var followingBall = false
+  @State private var mapRequest = 0
+  @State private var resultID: UUID?
+  @State private var inspection: Inspection?
+  @State private var mostRecent: Shot?
 
-  init(play: PortraitPlay, recorder: FullSwingRecorder) {
+  private enum Inspection: Identifiable {
+    case shot(Shot, ShotInspection.Page)
+    case clip(FullSwingClip)
+    var id: UUID {
+      switch self {
+      case .shot(let shot, _): return shot.id
+      case .clip(let clip): return clip.id
+      }
+    }
+  }
+
+  init(play: PortraitPlay, recorder: FullSwingRecorder, leave: @escaping () -> Void) {
     self.play = play
     self.recorder = recorder
     self.countdown = play.countdown
     self.session = play.session
+    self.leave = leave
   }
 
-  private var finishing: Bool { play.finishingSwing }
-  private var ready: Bool { play.armed && play.canPlay && !failed && !unavailable }
+  private var finished: Bool { session.round?.ended != nil }
+  private var awaitingChoice: Bool { session.round?.checkpoint?.pending != nil }
+  private var practice: Bool { play.mode == .practice }
+  private var rendererError: Bool { !practice && (failed || unavailable || resource == nil) }
+  private var inFlight: Bool { play.flightID != nil || countdown.remaining > 0 }
+  private var finishing: Bool { play.finishingSwing || play.checking || inFlight }
+  private var ready: Bool {
+    play.armed && play.canPlay && play.captureFailure == nil && !finished && !rendererError
+      && (practice || !loading)
+      && !awaitingChoice && !inFlight
+  }
+  private var resource: URL? {
+    guard let map = session.round?.map, case .web(let file) = map.renderer else { return nil }
+    return Bundle.main.url(forResource: file, withExtension: "html")
+  }
+  private var focus: PortraitFocus {
+    .resolve(
+      available: !practice && !rendererError && !loading, ready: ready,
+      inFlight: inFlight || play.reservation != nil || play.checking,
+      result: resultID != nil, awaitingChoice: awaitingChoice)
+  }
+  private var gameVisible: Bool {
+    !practice
+      && surface.showsGame(
+        followingBall: followingBall, inspectingMap: play.inspecting, finished: finished)
+  }
+  private var title: String {
+    if finished { return "Round complete" }
+    if let round = session.round, round.mode == .course { return "Hole \(round.currentHole)" }
+    return practice ? "Record only" : play.mode.rawValue
+  }
+  private var prompt: String {
+    if let problem = play.problem { return problem }
+    if rendererError { return "Game unavailable · Change setup to retry" }
+    if finished { return "Round saved" }
+    if play.paused { return "Paused" }
+    if inFlight { return countdown.remaining > 0 ? "Shot saved" : "Shot playback" }
+    if awaitingChoice { return gameVisible ? "Review shot" : "Open Game to review shot" }
+    if let failure = play.captureFailure { return "Save failed · " + failure }
+    if ready { return "Ready to swing" }
+    if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
+    if !practice && (loading || !play.pending) { return "Getting ready…" }
+    if play.missedID != nil { return "No read · Hit again" }
+    if resultID != nil { return "Shot complete" }
+    return play.message
+  }
+
   var body: some View {
     VStack(spacing: 0) {
-      HStack {
-        Button { play.pause(recorder) } label: {
-          Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
-        }.accessibilityLabel("Setup").disabled(finishing)
-        Spacer()
-        Text(play.mode.rawValue).font(.serif(21)).lineLimit(1).minimumScaleFactor(0.75)
-        Spacer()
-        Button("End") { end = true }
-          .font(.subheadline.weight(.semibold)).frame(width: 44, height: 44)
-          .disabled(finishing)
-      }.padding(.horizontal, 12).padding(.bottom, 5)
-      if play.mode == .practice {
-        if let frame = recorder.preview {
-          Image(decorative: frame, scale: 1, orientation: .right).resizable().scaledToFit()
-            .overlay {
-              if let zone = play.zone { PortraitZoneBox(zone: zone, locked: play.armed) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-        } else {
-          Spacer()
+      header
+      ZStack {
+        if !practice { game }
+        if !gameVisible { camera }
+        if countdown.remaining > 0 {
+          Button("Play now · \(countdown.remaining) s") { countdown.finish(play: true) }
+            .buttonStyle(GoButton()).fixedSize().accessibilityIdentifier("playNow")
         }
-      } else {
-        ZStack {
-          if let room = session.round, let map = room.map, case .web(let resource) = map.renderer,
-            let file = Bundle.main.url(forResource: resource, withExtension: "html"),
-            !failed, !unavailable
-          {
-            CoursePage(
-              file: file, room: room, state: session,
-              record: { $0(nil, "Use a live swing.") }, automatic: true,
-              countdown: countdown, watch: { play.watch($0) },
-              loading: $loading, failed: $failed, playerFailed: $unavailable,
-              saving: $play.committing
-            )
-            .id(room.id)
-            .allowsHitTesting(countdown.remaining == 0 && play.reservation == nil)
-            if loading {
-              ProgressView("Loading game…").tint(accent).frame(
-                maxHeight: .infinity, alignment: .bottom
-              ).padding(.bottom, 18)
-            }
-          } else {
-            Text("Game unavailable. Clips are still saved. Return to Setup to try again.")
-              .multilineTextAlignment(.center).padding()
-          }
-          if countdown.remaining > 0 {
-            Button("Play now · \(countdown.remaining) s") { countdown.finish(play: true) }
-              .buttonStyle(GoButton()).fixedSize()
-          }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      VStack(spacing: 11) {
-        HStack(spacing: 7) {
-          Circle().fill(ready ? Color.green : (play.problem == nil ? accent : caution))
-            .frame(width: 8, height: 8)
-          Text(failed || unavailable ? "Capture only" : play.message)
-            .font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-            .accessibilityIdentifier("portraitWatchStatus")
-          Spacer(minLength: 0)
-          Text("\(play.count) saved · \(play.reads) read")
-            .accessibilityLabel("Auto · \(play.count) saved · \(play.reads) read")
-            .font(.caption.monospacedDigit()).foregroundStyle(quiet).lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-        Rectangle().fill(linen.opacity(0.14)).frame(height: 1)
-        HStack(spacing: 10) {
-          if let zone = play.zone, play.mode != .practice, let frame = recorder.preview {
-            let rect = CGRect(
-              x: zone.minX * 2, y: zone.minY * 2,
-              width: (zone.maxX - zone.minX + 1) * 2, height: (zone.maxY - zone.minY + 1) * 2)
-            if let patch = frame.cropping(to: rect) {
-              Image(decorative: patch, scale: 1, orientation: .right)
-                .resizable().scaledToFit()
-                .overlay(Rectangle().strokeBorder(ready ? accent : quiet, lineWidth: 1.5))
-                .frame(width: 44, height: 44).accessibilityLabel("Live hitting zone")
-            }
-          }
-          metric("Ball speed", play.reading?.speed, "mph")
-          metric("Carry", play.reading?.carry, "yd")
-          clubMenu
-        }
-        HStack(spacing: 8) {
-          if !play.feedback.isEmpty {
-            Text(play.feedback).font(.caption).lineLimit(3).minimumScaleFactor(0.85)
-          }
-          Spacer(minLength: 0)
-          Text(recorder.useFoam ? "Foam · Simulated" : "Experimental estimates")
-            .font(.caption2).foregroundStyle(quiet).fixedSize()
-        }
-      }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .clipped()
+      footer
     }
-    .background(ink).tint(accent).foregroundStyle(linen)
-    .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-    .sheet(isPresented: $editingTee) {
-      VStack(alignment: .leading, spacing: 16) {
-        Text(recorder.club).font(.headline)
-        Text("Measure from the mat to the bottom of the ball. Use 0 mm on the mat.")
-        PortraitTeeControl(height: $pendingTee)
-        if play.zone == nil && pendingTee != recorder.teeMM {
-          Text("Changing height pauses play for new marks.").font(.footnote)
-        }
-        HStack {
-          Button("Cancel") { editingTee = false }
-          Spacer()
-          Button("Apply height") {
-            editingTee = false
-            play.changeTee(pendingTee, recorder: recorder)
-          }
-          .disabled(finishing)
-          .accessibilityIdentifier("portraitApplyTee")
-        }
-      }.padding(24).presentationDetents([.medium, .large])
+    .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
+    .onAppear {
+      UIApplication.shared.isIdleTimerDisabled = true
+      mostRecent = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
     }
+    .onDisappear {
+      speech.stop()
+      UIApplication.shared.isIdleTimerDisabled = false
+    }
+    .onChange(of: rendererError, initial: true) { _, error in
+      play.rendererFailed = error
+      if error {
+        play.landed()
+        play.inspecting = false
+      }
+    }
+    .onChange(of: play.paused) { _, paused in
+      if paused { speech.stop() } else { play.recheckBall(recorder) }
+    }
+    .onChange(of: speak) { _, enabled in if !enabled { speech.stop() } }
+    .onChange(of: ready) { wasReady, nowReady in
+      if speak && nowReady { speech.ready() }
+      if wasReady && !nowReady { speech.stop() }
+    }
+    .onChange(of: play.missedID) { _, id in
+      if speak && id != nil && !play.paused && !inFlight { speech.say("No read. Try again.") }
+    }
+    .onChange(of: recorder.club) { _, _ in
+      speech.stop()
+      resultID = nil
+    }
+    .onChange(of: play.reservation) { _, id in
+      if id != nil { resultID = nil }
+    }
+    .onChange(of: session.round?.checkpoint?.pending) { prior, current in
+      guard current == nil, let prior, mostRecent?.id == prior,
+        session.saved.first(where: { $0.id == prior })?.game?.mulligan == true
+      else { return }
+      resultID = nil
+      mostRecent = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
+    }
+    .onChange(of: play.pending) { _, waiting in
+      if waiting && play.flightID != nil { landed() }
+    }
+    .task(id: focus) {
+      switch focus {
+      case .camera: followingBall = false
+      case .game: followingBall = true
+      case .waitForBall:
+        // Clear Ready immediately. Keep the scene steady for a brief occlusion.
+        guard followingBall else { return }
+        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+        if !Task.isCancelled { followingBall = false }
+      }
+    }
+    .task(id: resultID) {
+      guard resultID != nil else { return }
+      do { try await Task.sleep(for: .seconds(4)) } catch { return }
+      if !Task.isCancelled { resultID = nil }
+    }
+    .sheet(item: $inspection, onDismiss: { play.reviewing = false }) { item in
+      Group {
+        switch item {
+        case .shot(let shot, let page): ShotInspection(shot: shot, initial: page)
+        case .clip(let clip): ShotReplay(clip: clip)
+        }
+      }.safeAreaInset(edge: .bottom) {
+        Label("Scoring paused", systemImage: "pause.fill")
+          .font(.caption.weight(.medium)).foregroundStyle(quiet).padding(8)
+          .frame(maxWidth: .infinity).background(ink)
+      }.preferredColorScheme(.dark)
+    }
+    .sheet(isPresented: $editingTee, onDismiss: { play.reviewing = false }) { teeEditor }
     .confirmationDialog("End this session?", isPresented: $end, titleVisibility: .visible) {
-      Button("End session") { play.pause(recorder, finish: true) }
+      Button("End session", role: .destructive) {
+        guard !finishing && !awaitingChoice else { return }
+        play.pause(recorder, finish: true)
+        if session.notice == nil {
+          leave()
+        } else {
+          recorder.markFailure(session.notice ?? "Check session storage.")
+        }
+      }
       Button("Keep going", role: .cancel) {}
     }
     .alert(
       "Dimple",
-      isPresented: Binding(
-        get: { session.notice != nil },
-        set: { if !$0 { session.notice = nil } })
+      isPresented: Binding(get: { session.notice != nil }, set: { if !$0 { session.notice = nil } })
     ) {
       Button("OK") {}
     } message: {
@@ -170,24 +214,277 @@ struct PortraitPlayView: View {
     }
   }
 
-  private func metric(_ label: String, _ reading: Double?, _ unit: String) -> some View {
+  private var header: some View {
+    HStack {
+      if finished {
+        Button("Done") {
+          play.pause(recorder)
+          leave()
+        }.frame(minHeight: 44)
+      } else {
+        Menu {
+          Section("\(play.count) saved · \(play.reads) read") {
+            Button {
+              guard !finishing && !play.paused else { return }
+              play.pause(recorder)
+            } label: {
+              Label("Change setup", systemImage: "slider.horizontal.3")
+            }
+            .disabled(finishing || play.inspecting)
+            if !practice {
+              ShotDelayMenu()
+              Button {
+                guard !finishing && !play.paused else { return }
+                play.pause(recorder)
+                leave()
+              } label: {
+                Label("Save and exit", systemImage: "arrow.down.circle")
+              }.disabled(finishing || play.inspecting)
+            }
+          }
+          Button(role: .destructive) {
+            end = true
+          } label: {
+            Label("End session", systemImage: "stop.circle")
+          }.disabled(finishing || awaitingChoice || play.inspecting)
+        } label: {
+          Image(systemName: "ellipsis").frame(width: 44, height: 44)
+        }.accessibilityLabel("Session menu").accessibilityIdentifier("portraitSessionMenu")
+      }
+      Spacer()
+      Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+      Spacer()
+      views
+    }.buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 4)
+  }
+
+  private var views: some View {
+    Menu {
+      if !practice {
+        Button {
+          guard play.canPlay && !finishing && !awaitingChoice && !rendererError else { return }
+          mapRequest += 1
+        } label: {
+          Label("Map", systemImage: "map")
+        }
+        .disabled(!play.canPlay || finishing || loading || rendererError || awaitingChoice)
+      }
+      if let shot = mostRecent {
+        Section("Shot \(shot.sequence ?? 1) · \(shot.reference.club)") {
+          Button {
+            inspect(.shot(shot, .impact))
+          } label: {
+            Label("Impact", systemImage: "scope")
+          }
+          Button {
+            inspect(.shot(shot, .data))
+          } label: {
+            Label("Data", systemImage: "chart.bar")
+          }
+          Button {
+            inspect(.shot(shot, .replay))
+          } label: {
+            Label("Replay", systemImage: "play.circle")
+          }
+          .disabled(!shot.hasMovie)
+        }
+      }
+      if let clip = play.latest, clip.id != mostRecent?.id {
+        Button {
+          inspect(.clip(clip))
+        } label: {
+          Label("Last clip", systemImage: "film")
+        }
+      } else if mostRecent == nil {
+        Text("Swing to see Impact, Data and Replay.")
+      }
+    } label: {
+      Image(systemName: "square.grid.2x2").frame(width: 44, height: 44)
+    }.accessibilityLabel("Views").accessibilityIdentifier("portraitViews")
+      .disabled(finishing || play.inspecting)
+  }
+
+  private func inspect(_ item: Inspection) {
+    guard !finishing && !play.paused else { return }
+    play.reviewing = true
+    inspection = item
+  }
+
+  @ViewBuilder private var game: some View {
+    if let room = session.round, let file = resource, !rendererError {
+      // Always mount one renderer. Hiding the game must not dismiss its watch,
+      // interrupt a flight or allocate another camera/Unity player.
+      CoursePage(
+        file: file, room: room, state: session,
+        record: { $0(nil, "Use a live swing.") }, automatic: true,
+        countdown: countdown, watch: { play.watch($0) },
+        loading: $loading, failed: $failed, playerFailed: $unavailable,
+        saving: $play.committing, inspecting: $play.inspecting,
+        swingBusy: finishing || play.reviewing, mapRequest: mapRequest, onLanding: landed
+      )
+      .id(room.id)
+      .allowsHitTesting(gameVisible && !finishing && !play.reviewing)
+      .accessibilityHidden(!gameVisible)
+      if loading && gameVisible {
+        ProgressView("Loading game…").tint(accent)
+      }
+    } else {
+      Text("Game unavailable. Choose Change setup to try again.")
+        .multilineTextAlignment(.center).padding()
+    }
+  }
+
+  private var camera: some View {
+    Color.black.overlay {
+      if let frame = recorder.preview {
+        Image(decorative: frame, scale: 1, orientation: .right).resizable()
+          .aspectRatio(9.0 / 16, contentMode: .fit)
+          .overlay {
+            if let zone = play.zone {
+              PortraitZoneGuide(recorder: recorder, zone: zone, locked: ready)
+            } else if let mark = recorder.marks.first {
+              GeometryReader { geo in
+                Circle().stroke(ready ? Color.green : .white, lineWidth: 2)
+                  .frame(width: 24, height: 24)
+                  .position(x: mark.x * geo.size.width, y: mark.y * geo.size.height)
+              }
+            }
+          }
+      }
+    }
+    .overlay(alignment: .topLeading) {
+      if !ready && !finishing && !awaitingChoice && !rendererError && !play.paused {
+        Text(play.zone == nil ? "Place the ball on the mark" : "Place one ball in the square")
+          .font(.footnote.weight(.semibold)).foregroundStyle(.white)
+          .padding(.horizontal, 12).padding(.vertical, 9)
+          .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
+          .padding(14)
+      }
+    }.accessibilityIdentifier("portraitCamera")
+  }
+
+  private var footer: some View {
+    VStack(spacing: 4) {
+      if let result = mostRecent?.game,
+        resultID == result.id
+          || (awaitingChoice && !inFlight && session.round?.checkpoint?.pending == result.id)
+      {
+        results(result)
+      } else if practice, let reading = play.reading {
+        HStack {
+          metric("Ball speed", String(format: "%.1f mph", reading.speed))
+          metric("Carry", String(format: "%.1f yd", reading.carry))
+        }
+      }
+      HStack(spacing: 7) {
+        Circle().fill(ready ? Color.green : (play.captureFailure == nil ? quiet : caution))
+          .frame(width: 8, height: 8)
+        Text(prompt).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.8)
+          .accessibilityIdentifier("portraitWatchStatus")
+          .accessibilityValue("Auto · \(play.count) saved · \(play.reads) read")
+        Spacer(minLength: 0)
+        if !finished { clubMenu }
+      }.frame(minHeight: 44)
+      if recorder.useFoam {
+        Text("Foam · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if !practice && !finished {
+        HStack(spacing: 0) {
+          ForEach(PortraitSurface.allCases, id: \.self) { option in
+            Button {
+              surface = option
+            } label: {
+              Text(option.rawValue).font(
+                .subheadline.weight(surface == option ? .semibold : .regular)
+              )
+              .frame(maxWidth: .infinity, minHeight: 44)
+              .background(
+                surface == option ? raised : .clear, in: RoundedRectangle(cornerRadius: 11)
+              )
+              .contentShape(Rectangle())
+            }.accessibilityAddTraits(surface == option ? .isSelected : [])
+          }
+        }.buttonStyle(.plain).padding(3)
+          .background(panel, in: RoundedRectangle(cornerRadius: 14))
+          .disabled(play.inspecting)
+      }
+    }.padding(.horizontal, 19).padding(.vertical, 9).frame(maxWidth: 620)
+  }
+
+  private func landed() {
+    guard let id = play.flightID else { return }
+    play.landed()
+    guard let shot = session.saved.first(where: { $0.id == id && $0.roundID == session.round?.id }),
+      let game = shot.game
+    else { return }
+    mostRecent = shot
+    resultID = id
+    guard speak && !play.paused else { return }
+    let side = game.signedOffline(at: game.end) / 0.9144
+    let miss =
+      abs(side) < 0.5
+      ? "on line" : String(format: "%.0f yards ", abs(side)) + (side < 0 ? "left" : "right")
+    speech.say(String(format: "%.0f yards carry, ", game.carry / 0.9144) + miss + ".")
+  }
+
+  private func results(_ shot: GameStroke) -> some View {
+    HStack {
+      metric("Carry", String(format: "%.0f yd", shot.carry / 0.9144))
+      switch play.mode {
+      case .range, .practice:
+        let side = shot.signedOffline(at: shot.end) / 0.9144
+        metric("Total", String(format: "%.0f yd", shot.total / 0.9144))
+        metric(
+          "Offline",
+          abs(side) < 0.5 ? "0 yd" : String(format: "%.0f yd ", abs(side)) + (side < 0 ? "L" : "R"))
+      case .closest:
+        metric("Landing", shot.onGreen == true ? "Green" : "Missed")
+        metric("To pin", shot.pinDistance)
+      case .course:
+        metric("Lie", shot.lie.capitalized)
+        metric("To pin", String(format: "%.0f yd", shot.remaining / 0.9144))
+      }
+    }.padding(.top, 3)
+  }
+
+  private func metric(_ label: String, _ reading: String) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       Text(label).font(.caption.weight(.medium)).foregroundStyle(quiet)
-      HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(reading.map { String(format: "%.1f", $0) } ?? "—")
-          .font(.serif(25)).monospacedDigit()
-        Text(unit).font(.caption).foregroundStyle(quiet)
-      }
-    }.lineLimit(1).minimumScaleFactor(0.66)
+      Text(reading).font(.title3.weight(.semibold)).monospacedDigit()
+    }.lineLimit(1).minimumScaleFactor(0.65)
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
+  }
+
+  private var teeEditor: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text(recorder.club).font(.headline)
+      Text("Measure from the mat to the bottom of the ball. Use 0 mm on the mat.")
+      PortraitTeeControl(height: $pendingTee)
+      if play.zone == nil && pendingTee != recorder.teeMM {
+        Text("Changing height pauses play for new marks.").font(.footnote)
+      }
+      HStack {
+        Button("Cancel") { editingTee = false }
+        Spacer()
+        Button("Apply height") {
+          editingTee = false
+          play.changeTee(pendingTee, recorder: recorder)
+        }
+        .disabled(finishing)
+        .accessibilityIdentifier("portraitApplyTee")
+      }
+    }.padding(24).presentationDetents([.medium, .large])
   }
 
   private var clubMenu: some View {
     Menu {
       Section("\(recorder.aimStatus) · \(recorder.timingStatus)") {
         Button("Tee height · \(recorder.teeMM) mm") {
+          guard !finishing && !play.paused && !awaitingChoice else { return }
           pendingTee = recorder.teeMM
+          play.reviewing = true
           editingTee = true
         }
         .accessibilityIdentifier("portraitLiveTee")
@@ -201,6 +498,7 @@ struct PortraitPlayView: View {
               let reMark = play.zone == nil && recorder.teeMM != next.teeMM
               let title = club + (reMark ? " · Mark again" : "")
               Button {
+                guard !finishing && !play.paused && !awaitingChoice else { return }
                 play.changeClub(club, recorder: recorder)
               } label: {
                 if next == recorder.selection {
@@ -215,15 +513,11 @@ struct PortraitPlayView: View {
       }
     } label: {
       HStack(spacing: 6) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(recorder.club).font(.subheadline.bold())
-          Text(recorder.selection.problem == nil ? recorder.selection.position : "Video only")
-            .font(.caption)
-        }
-        Image(systemName: "chevron.down").font(.caption).foregroundStyle(accent)
-      }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 12).frame(minHeight: 50).surface(radius: 14)
+        Text(recorder.club).font(.subheadline.weight(.semibold))
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(quiet)
+      }.lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44).contentShape(Rectangle())
     }
-    .disabled(finishing)
+    .disabled(finishing || play.inspecting || awaitingChoice)
     .accessibilityIdentifier("portraitLiveClub")
     .accessibilityLabel("Change club or tee height")
     .accessibilityValue("\(recorder.club), \(recorder.selection.position)")
