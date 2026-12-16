@@ -3,6 +3,34 @@ import XCTest
 @testable import SwingScope
 
 final class StrikeClubTests: XCTestCase {
+  func testTrailExposureRejectsMissingAndBlurredFrames() {
+    XCTAssertTrue(TrailImpact.usableExposure(1.0 / 6000))
+    for exposure in [0, -0.1, .nan, .infinity, 1.0 / 2000] {
+      XCTAssertFalse(TrailImpact.usableExposure(exposure))
+    }
+  }
+
+  func testTrailCalibrationChecksDimensionsAndBounds() throws {
+    let features = [Double](repeating: 2.0, count: 34)
+    func model(column: Int = 0, scale: Double = 0.5) -> TrailFit.Regression {
+      .init(columns: [column], vector: false, center: [0.5], scale: [scale],
+        bias: [Double](repeating: 1, count: 8),
+        weights: [[Double]](repeating: [2], count: 8))
+    }
+    XCTAssertEqual(try XCTUnwrap(model().evaluate(features)).first, 6)
+    let spin = TrailFit.Regression(
+      columns: [0], vector: true, center: [0], scale: [1],
+      bias: [0, 0, 0, 0, 0, 0, 4, -3], weights: [[Double]](repeating: [0], count: 8))
+    let result = try XCTUnwrap(spin.evaluate(features))
+    XCTAssertEqual(result[6], 10, accuracy: 1e-6)
+    XCTAssertEqual(result[7], -36.869898, accuracy: 1e-6)
+    XCTAssertNil(model(column: -1).evaluate(features))
+    XCTAssertNil(model(column: 34).evaluate(features))
+    XCTAssertNil(model(scale: 0).evaluate(features))
+    XCTAssertNil(model().evaluate(Array(features.dropLast())))
+    XCTAssertNil(model().evaluate([Double](repeating: .nan, count: 34)))
+  }
+
   // Rasterize a 100 × 32 mm club with a narrow shaft on a horizontal plane.
   // Include a 3 ms top-to-bottom sensor sweep at 240 fps.
   private func scene(

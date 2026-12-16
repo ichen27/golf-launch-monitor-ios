@@ -50,6 +50,16 @@ final class RecorderTests: XCTestCase {
     func testCameraChoiceAndCancellationAcrossGames() {
       let app = XCUIApplication()
       app.launch()
+      // The first control can appear before UIKit finishes rotating the window.
+      // Inspect both dimensions in one snapshot during each poll.
+      func checkRotation(landscape: Bool) {
+        let oriented = NSPredicate { _, _ in
+          let frame = app.frame
+          return landscape ? frame.width > frame.height : frame.height > frame.width
+        }
+        let ready = XCTNSPredicateExpectation(predicate: oriented, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+      }
       for game in ["range", "course", "closest", "shotLabMode"] {
         XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 10))
         app.buttons[game].tap()
@@ -59,6 +69,7 @@ final class RecorderTests: XCTestCase {
         if game == "range" { trail.tap() }
         XCTAssertTrue(trail.isSelected)
         XCTAssertTrue(app.buttons["horizontalGuide"].exists)
+        XCTAssertEqual(app.buttons["horizontalClose"].exists, game == "range")
         capture("Camera options " + game)
         if game == "range" {
           app.buttons["horizontalGuide"].tap()
@@ -72,16 +83,16 @@ final class RecorderTests: XCTestCase {
         }
         app.buttons["setUpCamera"].tap()
         XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        checkRotation(landscape: true)
         app.buttons["exitGame"].tap()
         XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 8))
-        XCTAssertLessThan(app.frame.width, app.frame.height)
+        checkRotation(landscape: false)
       }
       app.buttons["closest"].tap()
       app.buttons["position.behind"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
-      XCTAssertLessThan(app.frame.width, app.frame.height)
+      checkRotation(landscape: false)
       app.buttons["Done"].tap()
     }
 
@@ -170,6 +181,45 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(behind.isSelected)
       XCTAssertTrue(app.buttons["shotDelay"].exists)
       capture("Behind")
+    }
+
+    func testHorizontalCloseChoosesClubWithoutChangingGameCamera() {
+      let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing"]
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      let resume = app.buttons["resumeLast"]
+      let previous = resume.exists ? resume.value as? String : nil
+      app.buttons["range"].tap()
+      let chooser = app.buttons["position.trail"]
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      chooser.tap()
+      for (choice, club) in [("closeDriver", "Driver"), ("closeIron", "7 iron")] {
+        XCTAssertTrue(app.buttons["horizontalClose"].waitForExistence(timeout: 5))
+        if club == "Driver" { capture("Trail side options") }
+        app.buttons["horizontalClose"].tap()
+        XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["setUpCamera"].exists)
+        XCTAssertFalse(app.staticTexts["strikeGuidance"].exists)
+        capture("Horizontal Close placement")
+        app.buttons[choice].tap()
+        let back = app.buttons["returnToHorizontal"]
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["closeClub"].label, club)
+        XCTAssertFalse(app.buttons["strikeDirection"].exists)
+        XCTAssertFalse(app.switches["Asymmetric dots"].exists)
+        XCTAssertFalse(app.buttons["primary"].exists)
+        capture("Impact " + club)
+        back.tap()
+        XCTAssertTrue(chooser.waitForExistence(timeout: 6))
+        XCTAssertTrue(chooser.isSelected)
+      }
+      app.buttons["closeSetup"].tap()
+      XCTAssertTrue(chooser.waitForNonExistence(timeout: 5))
+      XCTAssertEqual(resume.exists ? resume.value as? String : nil, previous)
+      app.buttons["range"].tap()
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["position.behind"].isSelected)
     }
 
     func testPortraitAutoSetup() throws {

@@ -62,8 +62,8 @@ struct PlayHome: View {
   @State private var camera: CameraEntry? =
     CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
   @State private var sheet: HomeSheet?
-  @State private var strike = false
-  @State private var returnToSwing = false
+  @State private var pilot: ImpactPilot?
+  @State private var returnCamera: GameCamera?
   // Present exactly one controller at a time, even on a slow sheet dismissal.
   @State private var afterSheet: (() -> Void)?
 
@@ -92,16 +92,16 @@ struct PlayHome: View {
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
     .fullScreenCover(isPresented: $lab) { ShotBuilder() }
-    .fullScreenCover(isPresented: $strike, onDismiss: {
-      if returnToSwing {
-        returnToSwing = false
-        sheet = .game(.range, .swing)
+    .fullScreenCover(item: $pilot, onDismiss: {
+      if let camera = returnCamera {
+        returnCamera = nil
+        sheet = .game(.range, camera)
       }
-    }) {
-      StrikeView {
-        returnToSwing = true
-        strike = false
-      } done: { strike = false }
+    }) { trial in
+      StrikeView(pilot: trial) {
+        returnCamera = trial == .strike ? .swing : .horizontal
+        pilot = nil
+      } done: { pilot = nil }
     }
     .fullScreenCover(item: $camera, onDismiss: {
       state.saved = Store.list()
@@ -281,7 +281,9 @@ struct PlayHome: View {
   @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
     switch item {
     case .game(let map, let initialCamera):
-      GameSetup(map: map, initialCamera: initialCamera, openStrike: { advance { strike = true } }) {
+      GameSetup(map: map, initialCamera: initialCamera, openPilot: { trial in
+        advance { pilot = trial }
+      }) {
         options, model in
         advance {
           switch model {

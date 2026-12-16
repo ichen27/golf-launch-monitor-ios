@@ -13,6 +13,21 @@ struct StrikeCapture {
   var samples: [StrikeSample]
   let width, height: Int
   let fov, tilt, roll, direction: Double
+  var close = false
+  var closeDriver = false
+
+  // Horizontal Close uses one fixed, right-moving setup. Gravity measures
+  // tilt and roll only. Yaw depends on following the placement instructions.
+  static let closeYaw = 19.12
+  static let closeTilt = 52.38
+
+  var closeGeometryIsValid: Bool {
+    guard close, direction == 1, width == 960, height == 540,
+      assumedReadoutSeconds > 0, let rest = samples.first,
+      StrikeProcessor.alignment(tilt: tilt, roll: roll, close: true) == nil
+    else { return false }
+    return StrikeTracker.closePlacement(rest, fov: fov) == nil
+  }
 
   // Pilot prior, not a measured sensor calibration. Do not extrapolate it
   // to a different camera mode or a stream with substantial frame loss.
@@ -23,6 +38,7 @@ struct StrikeCapture {
   }
 
   var launch: StrikeLaunch? {
+    guard !close || closeGeometryIsValid else { return nil }
     // Keep original PTS and pixel coordinates for optical matching and replay.
     // Only the fit uses row time and a level camera basis.
     let midX = Double(width - 1) / 2
@@ -38,7 +54,7 @@ struct StrikeCapture {
     }
     return StrikeLaunch.solve(
       samples: corrected, width: width, height: height, horizontalFOVDegrees: fov,
-      downTiltDegrees: tilt, direction: direction)
+      downTiltDegrees: tilt, direction: direction, yaw: close ? Self.closeYaw : 0)
   }
 
   var departure: Int {
@@ -53,7 +69,7 @@ struct StrikeCapture {
     let staging = root.appendingPathComponent(".\(id.uuidString)", isDirectory: true)
     try files.createDirectory(at: staging, withIntermediateDirectories: false)
     defer { try? files.removeItem(at: staging) }
-    let metadata: [String: Any] = [
+    var metadata: [String: Any] = [
       "version": 1, "width": width, "height": height, "horizontalFOVDegrees": fov,
       "downTiltDegrees": tilt, "rollDegrees": roll, "direction": direction,
       "assumedReadoutSeconds": assumedReadoutSeconds,
@@ -65,6 +81,13 @@ struct StrikeCapture {
         ["x": $0.x, "y": $0.y, "diameter": $0.diameter, "time": $0.time]
       },
     ]
+    if close {
+      metadata["cameraModel"] = "horizontalClose"
+      metadata["assumedYawDegrees"] = Self.closeYaw
+      metadata["close"] = true
+      metadata["closeDriver"] = closeDriver
+      metadata["club"] = closeDriver ? "Driver" : "7 iron"
+    }
     let json = try JSONSerialization.data(
       withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
     try json.write(to: staging.appendingPathComponent("capture.json"))
@@ -93,9 +116,11 @@ final class StrikeProcessor {
   struct Update {
     let tilt, roll: Double
     let ball: StrikeSample?
+    let placementError: String?
     let burst: StrikeCapture?
     let exposure: Double
   }
+  let close, closeDriver: Bool
   private var tracker: StrikeTracker?
   private var frames: [StrikeCapture.Frame] = []
   private var lastUpdate = -Double.infinity
@@ -104,9 +129,15 @@ final class StrikeProcessor {
   private var revision: Int?
   private var lastTime = -Double.infinity
 
-  static func alignment(tilt: Double, roll: Double) -> String? {
+  init(close: Bool = false, closeDriver: Bool = false) {
+    self.close = close
+    self.closeDriver = close && closeDriver
+  }
+
+  static func alignment(tilt: Double, roll: Double, close: Bool = false) -> String? {
     guard tilt.isFinite, roll.isFinite else { return "Waiting for motion sensors" }
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
+    if close, abs(tilt - StrikeCapture.closeTilt) > 3 { return "Tilt the camera down to 52°" }
     if !(45...75).contains(tilt) { return "Tilt the camera down 45°–75°" }
     if abs(roll) > 1.5 { return "Level the long edge of the phone" }
     return nil
@@ -135,14 +166,16 @@ final class StrikeProcessor {
       clear()
     }
     var burst: StrikeCapture?
-    if let aim, time >= cooldown, Self.alignment(tilt: tilt, roll: roll) == nil,
+    if let aim, time >= cooldown, !close || aim.direction == 1,
+      Self.alignment(tilt: tilt, roll: roll, close: close) == nil,
       (30...110).contains(fov)
     {
       if tracker == nil {
         tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction)
       }
       let samples = tracker?.process(
-        luma: luma, width: width, height: height, stride: stride, time: time)
+        luma: luma, width: width, height: height, stride: stride, time: time,
+        closeFOV: close ? fov : nil)
       if tracker?.locked != nil || samples != nil || pose != nil {
         if pose == nil { pose = (tilt, roll, fov) }
         var pixels = Data(capacity: width * height)
@@ -157,7 +190,8 @@ final class StrikeProcessor {
       if let samples, let pose {
         burst = StrikeCapture(
           frames: frames, samples: samples, width: width, height: height, fov: pose.fov,
-          tilt: pose.tilt, roll: pose.roll, direction: aim.direction)
+          tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
+          closeDriver: closeDriver)
         clear()
         cooldown = time + 0.65
       }
@@ -166,6 +200,8 @@ final class StrikeProcessor {
     }
     guard burst != nil || time - lastUpdate >= 0.08 else { return nil }
     lastUpdate = time
-    return Update(tilt: tilt, roll: roll, ball: tracker?.locked, burst: burst, exposure: exposure)
+    return Update(
+      tilt: tilt, roll: roll, ball: tracker?.locked, placementError: tracker?.placementError,
+      burst: burst, exposure: exposure)
   }
 }

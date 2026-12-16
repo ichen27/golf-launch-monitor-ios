@@ -18,6 +18,7 @@ final class StrikeTracker {
   private var frameWidth = 0
   private var outgoing = [StrikeSample]()
   private(set) var locked: StrikeSample?
+  private(set) var placementError: String?
 
   init(seedX: Double, seedY: Double, direction: Double) {
     self.seedX = seedX
@@ -29,7 +30,8 @@ final class StrikeTracker {
   /// followed by any airborne observations. An empty flight is still a result,
   /// so the app can explain a no-read and rearm for the next shot.
   func process(
-    luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double
+    luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
+    closeFOV: Double? = nil
   ) -> [StrikeSample]? {
     guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
       (0..<Double(height)).contains(seedY),
@@ -47,7 +49,7 @@ final class StrikeTracker {
     lastTime = time
     let frame = Frame(image: luma, width: width, height: height, pitch: stride, time: time)
     guard let rest = locked else {
-      acquire(frame)
+      acquire(frame, closeFOV: closeFOV)
       return nil
     }
 
@@ -81,7 +83,24 @@ final class StrikeTracker {
     outgoing.removeAll(keepingCapacity: true)
   }
 
-  private func acquire(_ frame: Frame) {
+  // Close uses the same uncropped 960 × 540 frame as the preview. Check
+  // depth using the live focal length, so a different lens FOV doesn't
+  // silently turn a fixed pixel diameter into a different camera distance.
+  static func closePlacement(_ ball: StrikeSample, fov: Double) -> String? {
+    guard (340...460).contains(ball.x), (270...400).contains(ball.y) else {
+      return "Frame the ball just left of and below center"
+    }
+    guard (30...110).contains(fov), ball.diameter > 0 else { return "Check camera framing" }
+    let f = 480 / tan(fov * .pi / 360)
+    let radius = hypot(ball.x - 479.5, ball.y - 269.5) / f
+    let depth = 0.04267 * f * sqrt(sqrt(1 + radius * radius)) / ball.diameter
+    if depth < 1.2 { return "Move the camera farther from the ball" }
+    if depth > 1.6 { return "Move the camera closer to the ball" }
+    return nil
+  }
+
+  private func acquire(_ frame: Frame, closeFOV: Double?) {
+    placementError = nil
     let x = Int(seedX)
     let y = Int(seedY)
     threshold = frame.localThreshold(x: x, y: y)
@@ -106,6 +125,10 @@ final class StrikeTracker {
       diameter: (previous.diameter * 3 + ball.diameter) / 4, time: frame.time)
     candidate = average
     guard frame.time - stableSince >= 0.05 else { return }
+    if let closeFOV, let error = Self.closePlacement(average, fov: closeFOV) {
+      placementError = error
+      return
+    }
     locked = average
     // A single reference keeps bright paint, other balls, etc. out of flight.
     // Never retain the camera's pixel buffer or assume its rows are packed.

@@ -32,6 +32,12 @@ else
   rm -f "$fixtures/FlightProfile.json"
 fi
 target="$resources/Experimental"
+rm -f "$target/TrailFit.json"
+if [[ -n "${TRAIL_FIT:-}" ]]; then
+  test -s "$TRAIL_FIT" || { echo "error: Missing trail-side calibration."; exit 1; }
+  mkdir -p "$target"
+  cp "$TRAIL_FIT" "$target/TrailFit.json"
+fi
 rm -f "$target/StrikeFit.json"
 if [[ -n "${STRIKE_FIT:-}" ]]; then
   mkdir -p "$target"

@@ -7,6 +7,9 @@ struct StrikeClub {
   let speedMPS, pathDeg: Double
   let faceDeg, lateralMM: Double?
   let points: [StrikeSample]
+  // The trail-side model estimates contact height and dynamic loft from motion.
+  var heightMM: Double? = nil
+  var loftDeg: Double? = nil
   // Conditional silhouette diagnostics only. Neither score identifies the
   // exact club, nor establishes the accuracy of the delivery estimates.
   var woodProbability: Double? = nil
@@ -18,7 +21,7 @@ struct StrikeClub {
     let tangent: SIMD2<Double>?  // metres per image row, before rolling-shutter correction
   }
 
-  private struct Plane {
+  struct Plane {
     let center: SIMD2<Double>
     let origin: SIMD2<Double>
     let depth, focal, s, c, direction: Double
