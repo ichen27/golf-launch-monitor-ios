@@ -42,6 +42,8 @@ struct Calibration: Codable {
   var study: StudyOptions?
   // Missing on legacy shots and regulation profiles.
   var foam: PracticeBall?
+  // Only calibrated trail-arm clips opt into the clockwise sensor orientation.
+  var portraitFoam: Bool?
   var ballRadius: Double { foam.map { $0.diameterMM / 2000 } ?? radius }
   var ballName: String { foam == nil ? "Regulation" : "Foam" }
   static let initial = Calibration(
@@ -61,7 +63,10 @@ struct Calibration: Codable {
     return Pixel(479.5 + s * x, 269.5 - s * y)
   }
   func solve() throws -> Pose {
-    guard abs(simd_length(up) - 1) < 0.01, up.y > 0.7, focal > 100, focal < 4000 else {
+    let upright = portraitFoam == true
+    let mounted = upright ? (foam != nil && up.x < -0.7) : up.y > 0.7
+    guard abs(simd_length(up) - 1) < 0.01, mounted, focal > 100, focal < 4000 else {
+      if upright { throw Issue("Check the upright foam camera setup.") }
       throw Issue("Hold the phone level in landscape with the top edge on the left.")
     }
     guard foam?.isValid != false else { throw Issue("Check foam weight and diameter.") }

@@ -92,7 +92,8 @@ struct PortraitPlayView: View {
           Text("Auto · \(play.count) saved · \(play.reads) read")
             .font(.footnote.monospacedDigit()).foregroundStyle(quiet)
           Spacer()
-          Text("Experimental").font(.caption).foregroundStyle(glow)
+          Text(recorder.useFoam ? "Foam · Simulated" : "Experimental").font(.caption)
+            .foregroundStyle(glow)
         }
         if !play.feedback.isEmpty {
           Text(play.feedback).font(.subheadline.monospacedDigit()).lineLimit(2)

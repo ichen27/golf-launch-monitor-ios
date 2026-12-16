@@ -187,7 +187,8 @@ final class PortraitMonitor {
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
       automatic: .init(
-        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone))
+        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone),
+      foam: setup.foam)
   }
 }
 

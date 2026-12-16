@@ -28,6 +28,8 @@ import simd
   @Published private(set) var firstFloorMark: Pixel?
   private var lineUp: V3?
   @Published var useZone = true
+  @Published var useFoam = false
+  @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
   func selectClub(_ name: String) {
     let next = PortraitClubSelection(name)
@@ -113,9 +115,13 @@ import simd
     }
   #endif
 
-  init(viewpoint: FullSwingViewpoint) {
+  init(viewpoint: FullSwingViewpoint, foam: PracticeBall? = nil) {
     self.viewpoint = viewpoint
     lensCM = viewpoint.lensCM
+    if viewpoint == .trailArm {
+      useFoam = foam != nil
+      profile = foam ?? Session.liveProfile() ?? PracticeBall()
+    }
     teeMM = PortraitClubSelection(club).teeMM
   }
 
@@ -245,7 +251,8 @@ import simd
     FullSwingClip(
       id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
-      focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
+      focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout,
+      foam: viewpoint == .trailArm && useFoam ? profile : nil)
   }
 
   var gameProblem: String? {
@@ -480,7 +487,8 @@ struct FullSwingView: View {
     self.switchView = switchView
     _play = StateObject(wrappedValue: PortraitPlay(resume: resume))
     self.viewpoint = viewpoint
-    _recorder = StateObject(wrappedValue: FullSwingRecorder(viewpoint: viewpoint))
+    _recorder = StateObject(
+      wrappedValue: FullSwingRecorder(viewpoint: viewpoint, foam: resume?.portraitFoam))
   }
 
   var body: some View {
@@ -545,9 +553,11 @@ struct FullSwingView: View {
       } else {
         preview
         if vertical, let saved = recorder.savedPortrait { resultButton(saved) }
-        Text(recorder.message(for: play.mode)).font(.footnote.bold().monospacedDigit())
-          .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
-          .lineLimit(3).minimumScaleFactor(0.85)
+        Text((recorder.useFoam ? "Foam · " : "") + recorder.message(for: play.mode)).font(
+          .footnote.bold().monospacedDigit()
+        )
+        .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
+        .lineLimit(3).minimumScaleFactor(0.85)
         if vertical && PortraitAnalysis.available && recorder.remaining == 0 {
           HStack {
             Picker("Auto mode", selection: $play.mode) {
@@ -661,6 +671,23 @@ struct FullSwingView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           if vertical && PortraitAnalysis.available {
+            Picker("Ball type", selection: $recorder.useFoam) {
+              Text("Regulation").tag(false)
+              Text("Foam").tag(true)
+            }.pickerStyle(.segmented).disabled(play.session.round != nil)
+              .accessibilityIdentifier("portraitBallType")
+            if recorder.useFoam {
+              Text(
+                "Use a white foam ball. A clear club track simulates a regulation shot. Unclear swings save video without a score."
+              )
+              .foregroundStyle(quiet)
+              DisclosureGroup(recorder.profile.summary) {
+                PracticeBallControls(profile: $recorder.profile)
+              }.disabled(play.session.round != nil)
+              if !ClubLab.available {
+                Text("Club model missing. Choose Capture only.").foregroundStyle(caution)
+              }
+            }
             Picker("Ball setup", selection: $recorder.useZone) {
               Text("Hitting zone").tag(true)
               Text("Two marks").tag(false)
@@ -738,7 +765,7 @@ struct FullSwingView: View {
               ShotDelayMenu()
               Text("Portrait estimates").font(.headline)
               Text(
-                "Use a white regulation ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
+                "Use a white ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
               )
               Text(
                 "Replace the ball on the same mark each time. Setup pauses the game. Re-mark after changing tee height. Check Clips for saved swings, including no-reads. Game shots use experimental estimates."
@@ -865,8 +892,14 @@ struct FullSwingView: View {
         } else if analysis.errors[clip.id] != nil {
           Label("Check take", systemImage: "exclamationmark.triangle")
         } else if let result = analysis.results[clip.id] {
-          Text(String(format: "%.1f mph", result.values[0]))
-          if let flight = result.flight { Text(String(format: "· %.1f yd", flight.carryYards)) }
+          if let flight = result.projection {
+            Text(
+              String(
+                format: clip.foam == nil ? "%.1f mph · %.1f yd" : "Simulated · %.1f mph · %.1f yd",
+                flight.launch.mph, flight.carryYards))
+          } else {
+            Text(clip.foam == nil ? "No flight" : "Foam · No score")
+          }
         } else {
           Text("Analyze swing")
         }

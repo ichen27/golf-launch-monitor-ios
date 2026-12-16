@@ -68,6 +68,12 @@ enum PortraitMode: String, CaseIterable {
     zone: PortraitZone? = nil
   ) throws {
     guard !active else { return }
+    if let profile = setup.foam {
+      guard profile.isValid else { throw Issue("Check foam weight and diameter.") }
+      guard mode == .practice || ClubLab.available else {
+        throw Issue("Foam scoring needs the club model. Choose Capture only to record.")
+      }
+    }
     guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
     if mode != .practice,
       let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem
@@ -79,10 +85,14 @@ enum PortraitMode: String, CaseIterable {
     let round: RoundRecord?
     if let map = mode.map {
       if let existing = session.round, existing.mapID == map.id {
+        guard existing.portraitFoam == setup.foam else {
+          throw Issue("Resume with the original ball profile or start a new session.")
+        }
         round = existing
       } else {
         var new = RoundRecord(map)
         new.portrait = true
+        new.portraitFoam = setup.foam
         round = new
       }
     } else {
@@ -224,16 +234,23 @@ enum PortraitMode: String, CaseIterable {
     if eligible { reservation = nil }
     do {
       let result = try outcome.get()
-      guard result.clipID == clip.id, !result.manual, let flight = result.flight else {
-        throw Issue("No usable trajectory.")
+      guard result.clipID == clip.id, !result.manual,
+        result.model == PortraitAnalysis.version(for: clip),
+        (clip.foam != nil) == (result.foam != nil)
+      else { throw Issue("No matching automatic reading.") }
+      guard let flight = result.projection else {
+        throw Issue(result.foam?.status ?? "No usable trajectory.")
       }
+      guard !eligible || reply != nil else { throw Issue("No pending swing request.") }
+      let payload = eligible ? try Self.saveShot(clip, result, in: session) : nil
       reads += 1
       if last == clip.id {
-        feedback = String(format: "%.1f mph · %.1f yd", result.values[0], flight.carryYards)
+        feedback = String(
+          format: clip.foam == nil ? "%.1f mph · %.1f yd" : "Simulated · %.1f mph · %.1f yd",
+          flight.launch.mph, flight.carryYards)
         if mode != .practice && !eligible { feedback += " · Video only" }
       }
-      guard eligible, let callback = reply else { return }
-      let payload = try Self.saveShot(clip, result, in: session)
+      guard let payload, let callback = reply else { return }
       reply = nil
       pending = false
       callback(payload, nil)
@@ -248,17 +265,36 @@ enum PortraitMode: String, CaseIterable {
   {
     guard let round = session.round, round.portrait == true, round.ended == nil,
       clip.automatic?.session == round.id, clip.id == result.clipID, !result.manual,
-      result.model == PortraitAnalysis.version, clip.viewpoint == .trailArm,
+      result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
+      round.portraitFoam == clip.foam, (result.foam != nil) == (clip.foam != nil),
       !clip.mountChanged, !clip.interrupted, clip.clock != nil,
-      !session.saved.contains(where: { $0.id == clip.id }), let flight = result.flight,
+      !session.saved.contains(where: { $0.id == clip.id }), result.projection != nil,
       !result.track.isEmpty
     else { throw Issue("This swing cannot be scored in the current round.") }
-    let coefficients = try PortraitAnalysis.flightCoefficients()
+    let calibration: Calibration
+    let coefficients: [Double]
+    if clip.foam != nil {
+      guard let foam = result.foam, foam.projectionClub == clip.club, result.flight == nil,
+        let observed = foam.launch, let delivery = foam.clubDelivery,
+        let simulated = ClubImpact.launch(
+          club: clip.club, delivery: delivery, elevation: observed.elevation,
+          direction: observed.direction),
+        simulated == foam.regulationProjection?.launch
+      else {
+        throw Issue("Foam reading does not match the selected club.")
+      }
+      calibration = try PortraitGeometry(clip).foamSetup(clip)
+      coefficients = RegulationFlight.flightProfile
+    } else {
+      calibration = .initial
+      coefficients = try PortraitAnalysis.flightCoefficients()
+    }
     var shot = Shot(
       id: clip.id, date: clip.automatic?.detectedAt ?? clip.requestedAt,
-      calibration: .initial, capture: clip.capture, reference: Reference(club: clip.club),
-      rangeFlight: flight, portraitClipID: clip.id)
-    guard shot.loadPortraitClip()?.automatic?.session == round.id, let launch = shot.launchForPlay,
+      calibration: calibration, capture: clip.capture, reference: Reference(club: clip.club),
+      analysis: result.foam, rangeFlight: result.flight, portraitClipID: clip.id)
+    guard let saved = shot.loadPortraitClip(), saved.automatic?.session == round.id,
+      saved.foam == clip.foam, saved.club == clip.club, let launch = shot.launchForPlay,
       launch.valid
     else {
       throw Issue("Incomplete portrait reading.")

@@ -14,25 +14,18 @@ enum PortraitSolver {
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String
   ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool)? {
-    guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
-      candidates.count == 16,
-      candidates.allSatisfy({ frame in
-        frame.allSatisfy { $0.count >= 4 && $0.prefix(4).allSatisfy(\.isFinite) }
-      }),
-      eye.count == 3, eye.allSatisfy(\.isFinite),
+    guard eye.count == 3, eye.allSatisfy(\.isFinite),
       matrix.count == 3, matrix.allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isFinite) }),
-      address.count == 2, (0..<Double(width)).contains(address[0]),
-      (0..<Double(height)).contains(address[1]), offset.count == 2,
+      offset.count == 2,
       (0...540 - width).contains(offset[0]), (0...960 - height).contains(offset[1]),
       (0...0.01).contains(scan), (0...0.01).contains(exposure),
       focal.isFinite, focal > 0
     else { return nil }
     let camera = XYZ(eye)
     let diameter = 2 * radius * focal / length(camera)
-    let point = XY(address)
-    guard (2...60).contains(diameter),
-      let path = candidatePath(candidates, frames: frames, address: point, size: diameter)
+    guard let path = trackedBall(frames, candidates, address: address, size: diameter)
     else { return nil }
+    let point = XY(address)
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
     let ball = XYZ(0, 0, radius + (club == "Driver" ? 0.035 : 0))
     let start = rotation * (ball - camera)
@@ -60,7 +53,7 @@ enum PortraitSolver {
     guard values.allSatisfy(\.isFinite), values[0] > 0, values[3] > 0,
       values[10] >= 0
     else { return nil }
-    let track = path.map { [$0.frame, $0.xy.x, $0.xy.y, $0.diameter, $0.confidence] }
+    let track = path.map(\.row)
     return (values, track, clubFromLaunch)
   }
 
@@ -88,7 +81,31 @@ enum PortraitSolver {
     return observed >= 4 && nearest < 1 && farthest < 10 && bottom - top > 3
   }
 
+  // Foam shares the visual tracker only. Its short flight and pre-impact
+  // delivery are fitted independently of the regulation regressors.
+  static func ballTrack(
+    frames: [[UInt8]], candidates: [[[Double]]], address: [Double], diameter: Double
+  ) -> [[Double]]? {
+    trackedBall(frames, candidates, address: address, size: diameter)?.map(\.row)
+  }
+
+  private static func trackedBall(
+    _ frames: [[UInt8]], _ candidates: [[[Double]]], address: [Double], size: Double
+  ) -> [Dot]? {
+    guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
+      candidates.count == 16,
+      candidates.allSatisfy({ frame in
+        frame.allSatisfy { $0.count >= 4 && $0.prefix(4).allSatisfy(\.isFinite) }
+      }),
+      address.count == 2, (0..<Double(width)).contains(address[0]),
+      (0..<Double(height)).contains(address[1]),
+      (2...60).contains(size)
+    else { return nil }
+    return candidatePath(candidates, frames: frames, address: XY(address), size: size)
+  }
+
   private struct Dot {
+    var row: [Double] { [frame, xy.x, xy.y, diameter, confidence] }
     let frame: Double
     let xy: XY
     let diameter: Double
