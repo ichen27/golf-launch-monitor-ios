@@ -26,7 +26,11 @@ struct PortraitAnalysis: Codable {
     clip.foam == nil ? version : foamVersion
   }
 
-  static let version = "trail-arm-v3"
+  var clubApproach: PortraitClubTrace.Approach?
+  var fitErrorPixels: Double?
+  var stationCorrection: Bool?
+
+  static let version = "trail-arm-v4"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -41,8 +45,10 @@ struct PortraitAnalysis: Codable {
   static func savedURL(_ clip: FullSwingClip) -> URL {
     // Keep archived estimates readable. Never rewrite the old sidecar.
     let current = url(clip)
-    let found = FileManager.default.fileExists(atPath: current.path)
-    return found || clip.foam != nil ? current : clip.folder.appending(path: "trail-arm-v2.json")
+    if clip.foam != nil { return current }
+    let previous = clip.folder.appending(path: "trail-arm-v3.json")
+    return [current, previous].first { FileManager.default.fileExists(atPath: $0.path) }
+      ?? clip.folder.appending(path: "trail-arm-v2.json")
   }
 
   static func saved(_ clip: FullSwingClip) -> Self? {
@@ -136,16 +142,21 @@ struct PortraitAnalysis: Codable {
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
-          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club)
+          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club, teeMM: geometry.teeMM)
       else { continue }
       // Optical rotation is supplemental. A no-read never changes contact spin.
       let optical = try? PortraitOptical.estimate(
         frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
         scan: geometry.scan)
+      let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
+      let approach = PortraitClubTrace.approach(
+        frames: frames, address: Pixel(address[0], address[1]), diameter: diameter)
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,
-        optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch)
+        optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch,
+        clubApproach: approach, fitErrorPixels: result.station[16],
+        stationCorrection: result.values != Array(result.station.prefix(12)))
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
     if clip.foam != nil {

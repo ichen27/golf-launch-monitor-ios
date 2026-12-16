@@ -10,6 +10,8 @@ struct PortraitGeometry {
   let address: [Double]
   let focal, scan: Double
   let club: String
+  let teeMM: Int
+  static let teeRange = 0...60
   let alignment: FullSwingAlignment
 
   // Detector crops are upright. The foam fit, rolling shutter and club
@@ -81,13 +83,24 @@ struct PortraitGeometry {
     return forward
   }
 
+  /// Angle of the marked target relative to the camera on the ground plane.
+  /// Positive is right in the upright preview, even with a tilted mount.
+  static func floorAimDegrees(
+    _ line: PortraitTargetLine, up: V3, focal: Double, lensCM: Int
+  ) throws -> Double {
+    let aim = try zoneForward(line, up: up, focal: focal, lensCM: lensCM)
+    let heading = try zoneForward(nil, up: up, focal: focal, lensCM: lensCM)
+    let right = simd_cross(simd_normalize(up), heading)
+    return atan2(simd_dot(aim, right), simd_dot(aim, heading)) * 180 / .pi
+  }
+
   /// Translate the chosen heading to the detected ball on every swing.
   static func zoneAlignment(
     ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int,
     targetLine: PortraitTargetLine? = nil
   ) throws -> FullSwingAlignment {
     let forward = try zoneForward(targetLine, up: up, focal: focal, lensCM: lensCM)
-    guard (0...80).contains(teeMM) else { throw Issue("Check the tee height.") }
+    guard teeRange.contains(teeMM) else { throw Issue("Check the tee height.") }
     guard (20...939).contains(ballRaw.x), (20...519).contains(ballRaw.y) else {
       throw Issue("Keep the ball inside the hitting zone, clear of the frame edges.")
     }
@@ -184,8 +197,10 @@ struct PortraitGeometry {
     guard let label = Self.clubKey(clip.club) else {
       throw Issue("Supported clubs are driver, 3 or 5 wood, 4–9 iron, PW, GW, SW and LW.")
     }
-    let tee = label == "Driver" ? 35 : 0
-    guard clip.teeMM == tee else { throw Issue("Use \(tee) mm tee height for this club.") }
+    guard let tee = clip.teeMM, Self.teeRange.contains(tee) else {
+      throw Issue("Enter the height from the mat to the bottom of the ball, 0–60 mm.")
+    }
+    teeMM = tee
     let zone = clip.automatic?.zone
     guard let saved = clip.alignment, let height = clip.lensCM, clip.upRaw.count == 3 else {
       if zone != nil { throw Issue("Check the hitting zone and lens height.") }

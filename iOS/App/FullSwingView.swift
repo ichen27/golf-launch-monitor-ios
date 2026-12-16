@@ -31,8 +31,23 @@ import simd
   @Published var useFoam = false
   @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
+  private var teeByClub: [String: Int] = [:]
+
+  func selection(for name: String) -> PortraitClubSelection {
+    if name == club { return selection }
+    return PortraitClubSelection(name, teeMM: teeByClub[name])
+  }
+
+  func setTeeHeight(_ height: Int) {
+    guard !busy, viewpoint == .trailArm, PortraitGeometry.teeRange.contains(height) else { return }
+    if teeMM != height { marks = [] }
+    teeMM = height
+    teeByClub[club] = height
+    if info != nil { status = "" }
+  }
+
   func selectClub(_ name: String) {
-    let next = PortraitClubSelection(name)
+    let next = selection(for: name)
     if viewpoint == .trailArm || (club == "Driver") != (name == "Driver") {
       if teeMM != next.teeMM { marks = [] }
       teeMM = next.teeMM
@@ -84,6 +99,21 @@ import simd
       status = error.localizedDescription + " Tap the near point again."
     }
   }
+  var aimStatus: String {
+    if zoneMode { return zone?.targetLine == nil ? "Camera aim" : "Floor aim" }
+    return marks.count == 2 ? "Two marks" : "Aim unmarked"
+  }
+
+  var floorAimSummary: String? {
+    guard zoneMode, let line = zone?.targetLine else { return nil }
+    guard
+      let angle = try? PortraitGeometry.floorAimDegrees(
+        line, up: up, focal: focal / 2, lensCM: lensCM)
+    else { return "Check floor marks" }
+    if abs(angle) < 0.05 { return "Floor aim matches camera" }
+    return String(format: "Aim %.1f° %@ of camera", abs(angle), angle > 0 ? "right" : "left")
+  }
+
   func canStart(_ mode: PortraitMode) -> Bool {
     guard ready, mode == .practice || selection.problem == nil else { return false }
     if zoneMode { return !markingLine && zone?.valid == true }
@@ -92,6 +122,22 @@ import simd
   @Published private(set) var sweeping = false
   @Published private(set) var readout: Double?
   private var sweepID = 0
+
+  // Legacy full-swing preferences do not identify the mount. Keep them for
+  // landscape, but never label them as a measured upright sweep.
+  func timingKey(for info: CaptureInfo) -> String {
+    (viewpoint == .trailArm ? "fullSwing.portrait." : "fullSwing.") + info.timingKey
+  }
+
+  func acceptsTiming(_ value: Double, for info: CaptureInfo) -> Bool {
+    value.isFinite && abs(value) <= info.readoutLimit && (viewpoint != .trailArm || value >= 0)
+  }
+
+  var timingStatus: String {
+    if sweeping { return "Measuring timing…" }
+    if let readout { return String(format: "Timing %.2f ms", readout * 1000) }
+    return "Timing unmeasured"
+  }
 
   #if targetEnvironment(simulator)
     private var zoneFixtureID: UUID?
@@ -155,7 +201,9 @@ import simd
   func sweep() {
     guard let info, mounted && !busy else { return }
     sweeping = true
-    clearLine()
+    // The player moves an edge through the view. Keep an existing floor
+    // line unless the mount moves. An incomplete pair must be started over.
+    if markingLine { clearLine() }
     status = ""
     marks = []
     sweepID += 1
@@ -166,11 +214,13 @@ import simd
       self.camera.setSweep(false) { [weak self] data in
         guard let self, self.sweepID == token else { return }
         self.sweeping = false
-        guard let estimate = data.estimate(limit: info.readoutLimit), self.mounted else {
+        guard let estimate = data.estimate(limit: info.readoutLimit), self.mounted,
+          self.info?.timingKey == info.timingKey, self.acceptsTiming(estimate, for: info)
+        else {
           self.status = "Inconsistent sweep. Timing unchanged."
           return
         }
-        UserDefaults.standard.set(estimate, forKey: "fullSwing." + info.timingKey)
+        UserDefaults.standard.set(estimate, forKey: self.timingKey(for: info))
         self.readout = estimate
         self.status = String(format: "Timing saved · %+.2f ms", estimate * 1000)
       }
@@ -205,10 +255,17 @@ import simd
             self.status = "Phone moved. Check the zone and mark the line again."
           }
           self.focal = f * Double(info.width) / 960
-          if self.info == nil {
-            self.status = ""
-            self.readout =
-              UserDefaults.standard.object(forKey: "fullSwing." + info.timingKey) as? Double
+          if self.info?.timingKey != info.timingKey {
+            if self.info == nil {
+              self.status = ""
+            } else {
+              self.clearLine()
+              self.marks = []
+              self.zone = nil
+              self.status = "Camera format changed. Check the framing again."
+            }
+            let saved = UserDefaults.standard.object(forKey: self.timingKey(for: info)) as? Double
+            self.readout = saved.flatMap { self.acceptsTiming($0, for: info) ? $0 : nil }
           }
           self.info = info
           let pose = FullSwingMount(up: up)
@@ -240,6 +297,7 @@ import simd
     camera.stop()
     preview = nil
     info = nil
+    readout = nil
   }
 
   var placement: (ball: Pixel, line: Pixel)? {
@@ -281,7 +339,8 @@ import simd
     if !status.isEmpty { return status }
     if sweeping {
       return viewpoint == .trailArm
-        ? "Slide a horizontal edge up and down…" : "Slide a vertical edge left and right…"
+        ? "Keep the phone still. Move a horizontal edge up and down across the center for 6 seconds."
+        : "Slide a vertical edge left and right…"
     }
     if !mounted {
       return viewpoint == .trailArm
@@ -535,7 +594,9 @@ struct FullSwingView: View {
             Button("Record 10 s") { recorder.record() }.buttonStyle(GoButton())
               .disabled(!recorder.ready).accessibilityIdentifier("recordFullSwing")
             Button("Timing") { recorder.sweep() }.buttonStyle(ToolButton())
-              .disabled(!recorder.mounted || recorder.busy)
+              .disabled(!recorder.mounted || recorder.busy || recorder.markingLine)
+              .accessibilityHint(
+                vertical ? "Move a horizontal edge up and down for six seconds." : "")
           }
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 530)
       }
@@ -593,8 +654,8 @@ struct FullSwingView: View {
   private var zoneControls: some View {
     let measured = recorder.zone?.targetLine != nil
     return HStack {
-      Label(measured ? "Floor line" : "Camera aim", systemImage: "viewfinder")
-        .foregroundStyle(quiet)
+      Label(recorder.aimStatus, systemImage: measured ? "checkmark.circle" : "viewfinder")
+        .foregroundStyle(measured ? accent : quiet)
       Spacer()
       Button(recorder.markingLine ? "Cancel" : measured ? "Clear aim" : "Mark aim") {
         recorder.toggleLine()
@@ -639,15 +700,21 @@ struct FullSwingView: View {
           if recorder.zoneMode {
             Text("Set a hitting zone").font(.serif(29))
             Label(
-              "Point the upright phone down the target line. For better direction estimates, choose Mark aim and tap two points on a straight floor line toward the target.",
+              "Mount the phone upright facing the target. Measure from the mat to the camera lens.",
               systemImage: "iphone")
             Label(
               "Tap the mat for a large square or drag to set its size. The zone can start empty.",
               systemImage: "viewfinder")
             Label(
+              "For better direction, use Mark aim once per setup. Tap two points 1–2 m apart on a floor line parallel to the target, near end first. Re-mark if the phone moves.",
+              systemImage: "scope")
+            Label(
+              "Optional timing check. Tap Timing and move a straight horizontal edge up and down across the center for six seconds. Keep the phone still.",
+              systemImage: "timer")
+            Label(
               "Pick your club and tap Start Auto. Place one white ball anywhere in the square and wait for Ready to swing.",
               systemImage: "circle.dotted")
-            Text("Measure lens height for better estimates. A steady side view works best.")
+            Text("Without floor marks, Dimple uses the camera’s direction as straight ahead.")
               .foregroundStyle(quiet)
           } else {
             Text("Beside your trail arm").font(.serif(29))
@@ -663,11 +730,16 @@ struct FullSwingView: View {
           }
           VStack(spacing: 6) {
             Stepper("Lens height · \(recorder.lensCM) cm", value: $recorder.lensCM, in: 30...160)
-            Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
+            if vertical {
+              PortraitTeeControl(
+                height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
+            } else {
+              Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
+            }
           }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(12).surface()
           if PortraitAnalysis.available {
             Text(
-              "Choose the club before each swing. Estimates assume a 35 mm tee for Driver and no tee for other clubs."
+              "Measure from the mat to the bottom of the ball. Use 0 mm on the mat. Adjust the height for each club from the club menu during play."
             )
             .foregroundStyle(quiet)
           }
@@ -692,7 +764,7 @@ struct FullSwingView: View {
               ShotDelayMenu()
               Text("Portrait estimates").font(.headline)
               Text(
-                "Use a white ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
+                "Use a white ball against a contrasting mat. Choose a driver, 3 or 5 wood, 4–9 iron, PW, GW, SW or LW. Other clubs save video only."
               )
               Text(
                 "Replace the ball on the same mark each time. Setup pauses the game. Re-mark after changing tee height. Check Clips for saved swings, including no-reads. Game shots use experimental estimates."
@@ -755,6 +827,12 @@ struct FullSwingView: View {
                   .foregroundStyle(recorder.tiltOK ? linen : caution)
                 }
                 Text("Lens \(recorder.lensCM) cm · Tee \(recorder.teeMM) mm")
+                if let aim = recorder.floorAimSummary {
+                  Text(aim).accessibilityIdentifier("portraitFloorAngle")
+                }
+                Text(recorder.timingStatus)
+                  .foregroundStyle(recorder.readout == nil ? caution : linen)
+                  .accessibilityIdentifier("portraitTimingStatus")
               }
             }.font(.caption.monospacedDigit()).padding(7).frost()
           } else {
@@ -784,6 +862,13 @@ struct FullSwingView: View {
 
   private var clubs: some View {
     ScrollView {
+      if vertical {
+        VStack {
+          Text("Tee for " + recorder.club).font(.subheadline.bold())
+          PortraitTeeControl(height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
+          Button("Use \(recorder.club)") { selecting = false }.buttonStyle(ToolButton())
+        }.padding(12).surface()
+      }
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))]) {
         ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
           Button(club) {

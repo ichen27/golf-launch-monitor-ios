@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// The slider covers common changes quickly. The stepper allows 1 mm adjustments.
+struct PortraitTeeControl: View {
+  @Binding var height: Int
+
+  var body: some View {
+    VStack(spacing: 2) {
+      Stepper("Tee height · \(height) mm", value: $height, in: PortraitGeometry.teeRange)
+        .accessibilityIdentifier("portraitTeeHeight")
+      Slider(
+        value: Binding(get: { Double(height) }, set: { height = Int($0.rounded()) }),
+        in: 0...Double(PortraitGeometry.teeRange.upperBound), step: 1
+      )
+      .accessibilityLabel("Tee height in millimeters")
+    }
+  }
+}
+
 struct PortraitPlayView: View {
   @ObservedObject var play: PortraitPlay
   @ObservedObject var recorder: FullSwingRecorder
@@ -9,6 +26,8 @@ struct PortraitPlayView: View {
   @State private var failed = false
   @State private var unavailable = false
   @State private var end = false
+  @State private var editingTee = false
+  @State private var pendingTee = 0
 
   init(play: PortraitPlay, recorder: FullSwingRecorder) {
     self.play = play
@@ -115,6 +134,26 @@ struct PortraitPlayView: View {
     .background(ink).tint(accent).foregroundStyle(linen)
     .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    .sheet(isPresented: $editingTee) {
+      VStack(alignment: .leading, spacing: 16) {
+        Text(recorder.club).font(.headline)
+        Text("Measure from the mat to the bottom of the ball. Use 0 mm on the mat.")
+        PortraitTeeControl(height: $pendingTee)
+        if play.zone == nil && pendingTee != recorder.teeMM {
+          Text("Changing height pauses play for new marks.").font(.footnote)
+        }
+        HStack {
+          Button("Cancel") { editingTee = false }
+          Spacer()
+          Button("Apply height") {
+            editingTee = false
+            play.changeTee(pendingTee, recorder: recorder)
+          }
+          .disabled(finishing)
+          .accessibilityIdentifier("portraitApplyTee")
+        }
+      }.padding(24).presentationDetents([.medium, .large])
+    }
     .confirmationDialog("End this session?", isPresented: $end, titleVisibility: .visible) {
       Button("End session") { play.pause(recorder, finish: true) }
       Button("Keep going", role: .cancel) {}
@@ -146,12 +185,19 @@ struct PortraitPlayView: View {
 
   private var clubMenu: some View {
     Menu {
+      Section("\(recorder.aimStatus) · \(recorder.timingStatus)") {
+        Button("Tee height · \(recorder.teeMM) mm") {
+          pendingTee = recorder.teeMM
+          editingTee = true
+        }
+        .accessibilityIdentifier("portraitLiveTee")
+      }
       ForEach(ClubBag.groups.reversed(), id: \.title) { group in
         let clubs = group.clubs.filter { PortraitGeometry.clubKey($0) != nil }
         if !clubs.isEmpty {
           Section(group.title) {
             ForEach(clubs, id: \.self) { club in
-              let next = PortraitClubSelection(club)
+              let next = recorder.selection(for: club)
               let reMark = play.zone == nil && recorder.teeMM != next.teeMM
               let title = club + (reMark ? " · Mark again" : "")
               Button {
@@ -179,7 +225,7 @@ struct PortraitPlayView: View {
     }
     .disabled(finishing)
     .accessibilityIdentifier("portraitLiveClub")
-    .accessibilityLabel("Change club")
+    .accessibilityLabel("Change club or tee height")
     .accessibilityValue("\(recorder.club), \(recorder.selection.position)")
   }
 }

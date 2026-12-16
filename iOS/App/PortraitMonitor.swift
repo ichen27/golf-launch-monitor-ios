@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import simd
 
-/// Club and physical ball height must change together. The portrait models
-/// support just one tee height per club. Capture only can use other heights.
+/// Snapshot both settings at the same frame boundary. The default is a
+/// suggestion only. Projection uses the height saved with the recording.
 struct PortraitClubSelection: Equatable {
   let name: String
   let teeMM: Int
@@ -19,10 +19,8 @@ struct PortraitClubSelection: Equatable {
     guard PortraitGeometry.clubKey(name) != nil else {
       return "Choose a supported club for estimates or use Capture only."
     }
-    let expected = Self(name)
-    guard teeMM == expected.teeMM else {
-      return
-        "Estimates for \(name) assume \(expected.position.lowercased()). Select the club again to reset the height."
+    guard PortraitGeometry.teeRange.contains(teeMM) else {
+      return "Enter a tee height of 0–60 mm. Use 0 for a ball on the mat."
     }
     return nil
   }
