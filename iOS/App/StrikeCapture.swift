@@ -10,7 +10,7 @@ struct StrikeCapture {
 
   let id = UUID()
   let frames: [Frame]
-  let samples: [StrikeSample]
+  var samples: [StrikeSample]
   let width, height: Int
   let fov, tilt, roll, direction: Double
 
