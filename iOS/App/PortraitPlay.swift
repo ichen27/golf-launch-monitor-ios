@@ -190,10 +190,21 @@ enum PortraitMode: String, CaseIterable {
   }
 
   func changeClub(_ club: String, recorder: FullSwingRecorder) {
-    let next = PortraitClubSelection(club)
+    changeSelection(recorder.selection(for: club), recorder: recorder)
+  }
+
+  func changeTee(_ height: Int, recorder: FullSwingRecorder) {
+    changeSelection(PortraitClubSelection(recorder.club, teeMM: height), recorder: recorder)
+  }
+
+  private func changeSelection(_ next: PortraitClubSelection, recorder: FullSwingRecorder) {
     guard active, !finishingSwing, next.problem == nil, recorder.selection != next else { return }
     let needsMarks = zone == nil && recorder.teeMM != next.teeMM
-    recorder.selectClub(club)
+    if recorder.club == next.name {
+      recorder.setTeeHeight(next.teeMM)
+    } else {
+      recorder.selectClub(next.name)
+    }
     // A pending analysis still belongs in Clips, never under the next club.
     last = nil
     latest = nil

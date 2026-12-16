@@ -87,7 +87,7 @@ enum FullSwingViewpoint: String, Codable {
   var lensCM: Int { self == .trailArm ? 90 : 89 }
   var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : 18 }
   var pitch: Double {
-    if self == .trailArm { return 3 }
+    if self == .trailArm { return 0 }
     let aim = 0.35
     let distance = self == .trailArm ? 2.5 : 1.86
     return atan2(Double(lensCM) / 100 - aim, distance) * 180 / .pi

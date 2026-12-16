@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 
 @testable import SwingScope
@@ -105,6 +106,139 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertTrue(detect().isEmpty)
   }
 
+  #if targetEnvironment(simulator)
+    /// Render the same geometry against a known inward-facing 7-iron station.
+    /// Optional upright frames from the scene renderer live in the test container only.
+    @MainActor func testPortraitAimPreview() throws {
+      let up = V3(-0.9914555964, 0, 0.1304446257)
+      let anchor = PortraitStanceGuide.zoneBall(low: true)
+      XCTAssertEqual(anchor.y, 0.86)
+      XCTAssertEqual(PortraitStanceGuide.zoneBall(low: false).y, 0.75)
+      let stripe = PortraitTargetLine(
+        nearRaw: Pixel(910.02245, 344.29873), farRaw: Pixel(766.32619, 251.18013))
+      XCTAssertNotNil(UIImage(named: "AddressOutline"))
+      for file in ["empty-mat", "address-7i"] {
+        let url = URL.documentsDirectory.appending(path: "GuideTest/\(file).png")
+        let frame = UIImage(contentsOfFile: url.path)
+        let walls = try XCTUnwrap(
+          PortraitGeometry.aimLane(
+            ball: anchor, line: stripe, up: up, focal: 677.2727, lensCM: 90, teeMM: 0))
+        let view = ZStack {
+          if let frame { Image(uiImage: frame).resizable() } else { Color.black }
+          PortraitAimLane(ball: anchor, walls: walls, marked: true)
+          PortraitStanceGuide(ball: anchor)
+        }.frame(width: 360, height: 640)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 3
+        let image = try XCTUnwrap(renderer.uiImage)
+        XCTAssertEqual(image.cgImage?.width, 1080)
+        XCTAssertEqual(image.cgImage?.height, 1920)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Inward guide \(file)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if frame == nil { break }
+      }
+    }
+  #endif
+
+  func testZoneFramingUsesLowerRowAndKeepsUnmarkedLaneOnHeading() throws {
+    let f = 677.2727
+    XCTAssertEqual(PortraitGeometry.zoneStanceRow, 0.86)
+    for tee in [0, 35, 60] {
+      let angle = PortraitGeometry.stancePitch(
+        focal: f, lensCM: 90, teeMM: tee, row: PortraitGeometry.zoneStanceRow)
+      XCTAssertLessThan(angle, -7)
+      let tilt = angle * Double.pi / 180
+      let up = V3(-cos(tilt), 0, -sin(tilt))
+      let guide = try XCTUnwrap(PortraitGeometry.guide(up: up, focal: f, lensCM: 90, teeMM: tee))
+      XCTAssertEqual(guide.ball.y, 0.86, accuracy: 1e-7)
+      let zone = PortraitZone.drawing(from: guide.ball, to: guide.ball)
+      XCTAssertTrue(zone.contains(FullSwingViewpoint.trailArm.rawPoint(guide.ball)))
+      let lane = try XCTUnwrap(
+        PortraitGeometry.aimLane(
+          ball: guide.ball, line: nil, up: up, focal: f, lensCM: 90, teeMM: tee))
+      let depth = 8.5 * cos(tilt) + 0.9 * sin(tilt)
+      let drop = 0.9 * cos(tilt) - 8.5 * sin(tilt)
+      XCTAssertEqual(lane.end.x, 0.5 + f * 0.48 / (540 * depth), accuracy: 1e-7)
+      XCTAssertEqual(lane.end.y, 0.5 + f * drop / (960 * depth), accuracy: 1e-7)
+    }
+  }
+
+  func testAimLaneFollowsInwardAndOutwardFloorMarks() throws {
+    // Independent, level camera. A floor seam starts to the left of a teed ball.
+    func project(_ depth: Double, _ lateral: Double, _ height: Double = 0) -> Pixel {
+      Pixel(0.5 + 680 * lateral / (540 * depth), 0.5 + 680 * (0.90 - height) / (960 * depth))
+    }
+    let ball = project(2.5, 0.2, radius + 0.035)
+    for degrees in [-11.0, 11.0] {
+      let a = degrees * Double.pi / 180
+      let near = project(2, -0.15)
+      let far = project(2 + 1.5 * cos(a), -0.15 + 1.5 * sin(a))
+      let view = FullSwingViewpoint.trailArm
+      let line = PortraitTargetLine(nearRaw: view.rawPoint(near), farRaw: view.rawPoint(far))
+      let lane = try XCTUnwrap(
+        PortraitGeometry.aimLane(
+          ball: ball, line: line, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 35))
+      let end = project(2.5 + 6 * cos(a), 0.2 + 6 * sin(a))
+      XCTAssertLessThan(lane.end.distance(end), 1e-7)
+      for (points, side) in [(lane.left, -0.30), (lane.right, 0.30)] {
+        XCTAssertEqual(points.count, 4)
+        let d = 2.5 - side * sin(a)
+        let l = 0.2 + side * cos(a)
+        let expected = [
+          project(d, l), project(d + 6 * cos(a), l + 6 * sin(a)),
+          project(d + 6 * cos(a), l + 6 * sin(a), 0.48), project(d, l, 0.48),
+        ]
+        for (p, q) in zip(points, expected) { XCTAssertLessThan(p.distance(q), 1e-7) }
+      }
+    }
+  }
+
+  func testAimLaneRejectsInvalidPoseAndKeepsOffscreenEdges() throws {
+    let ball = Pixel(0.97, 0.80)
+    let lane = try XCTUnwrap(
+      PortraitGeometry.aimLane(
+        ball: ball, line: nil, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    XCTAssertGreaterThan(try XCTUnwrap(lane.right.first).x, 1)
+    for invalid in [Pixel(0.5, 0.4), Pixel(.nan, 0.7), Pixel(-0.1, 0.8)] {
+      XCTAssertNil(
+        PortraitGeometry.aimLane(
+          ball: invalid, line: nil, up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    }
+    let mark = Pixel(680, 215)
+    XCTAssertNil(
+      PortraitGeometry.aimLane(
+        ball: ball, line: PortraitTargetLine(nearRaw: mark, farRaw: mark),
+        up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+    XCTAssertNil(
+      PortraitGeometry.aimLane(
+        ball: ball, line: nil, up: .zero, focal: 680, lensCM: 90, teeMM: 0))
+  }
+
+  func testLowerFramingKeepsFloorProjectionAndCrop() throws {
+    for height in [82, 90, 98] {
+      for tee in [0, 35, 60] {
+        let f = 677.2727
+        let angle = PortraitGeometry.stancePitch(focal: f, lensCM: height, teeMM: tee)
+        let tilt = angle * Double.pi / 180
+        let up = V3(-cos(tilt), 0, -sin(tilt))
+        let guide = try XCTUnwrap(
+          PortraitGeometry.guide(up: up, focal: f, lensCM: height, teeMM: tee))
+        XCTAssertEqual(guide.ball.y, 0.75, accuracy: 0.0001)
+        XCTAssertLessThan(guide.line.y, guide.ball.y)
+        let ball = FullSwingViewpoint.trailArm.rawPoint(guide.ball)
+        let zone = PortraitZone.drawing(from: guide.ball, to: guide.ball)
+        XCTAssertTrue(zone.valid && zone.contains(ball))
+        XCTAssertGreaterThan(960 - ball.x, 146)
+        if height == 90 { XCTAssertNil(PortraitGeometry.tiltCorrection(up)) }
+        let fix = try PortraitGeometry.zoneAlignment(
+          ballRaw: ball, up: up, focal: f, lensCM: height, teeMM: tee)
+        XCTAssertEqual(fix.radiusMeters, hypot(2.5, 0.48), accuracy: 0.001)
+      }
+    }
+  }
+
   func testPlacementGuideAndCorrectionsFollowSolverLimits() throws {
     let c = try clip()
     let hint = try XCTUnwrap(
@@ -114,10 +248,11 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.ball).distance(fix.ballRaw), 0.01)
     XCTAssertLessThan(FullSwingViewpoint.trailArm.rawPoint(hint.line).distance(fix.targetRaw), 0.01)
     XCTAssertNil(PortraitGeometry.guide(up: .zero, focal: 677, lensCM: 90, teeMM: 0))
-    XCTAssertEqual(FullSwingViewpoint.trailArm.pitch, 3)
+    XCTAssertEqual(FullSwingViewpoint.trailArm.pitch, 0)
     XCTAssertNil(PortraitGeometry.tiltCorrection(V3(c.upRaw)))
+    XCTAssertNil(PortraitGeometry.tiltCorrection(V3(-1, 0, 0)))
     XCTAssertTrue(
-      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-1, 0, 0))).contains("3.0° down"))
+      try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0, 0.1))).contains("° down"))
     XCTAssertTrue(
       try XCTUnwrap(PortraitGeometry.tiltCorrection(V3(-0.995, 0, -0.1))).contains("° up"))
     XCTAssertTrue(
@@ -174,9 +309,9 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertThrowsError(try PortraitGeometry(clip(view: .rear)))
     XCTAssertThrowsError(try PortraitGeometry(clip(readout: -0.004)))
     XCTAssertThrowsError(try PortraitGeometry(clip(readout: 0.005)))
-    XCTAssertThrowsError(try PortraitGeometry(clip(club: "Driver")))
+    XCTAssertEqual(try PortraitGeometry(clip(club: "Driver")).teeMM, 0)
     XCTAssertThrowsError(try PortraitGeometry(clip(club: "4 hybrid")))
-    XCTAssertThrowsError(try PortraitGeometry(clip(tee: 10)))
+    XCTAssertEqual(try PortraitGeometry(clip(tee: 10)).teeMM, 10)
     XCTAssertEqual(PortraitGeometry.clubKey("GW 50°"), "GW")
     XCTAssertNil(PortraitGeometry.clubKey("GW 52°"))
     var changed = try clip()
@@ -274,7 +409,8 @@ final class PortraitAnalysisTests: XCTestCase {
     let play = PortraitPlay()
     let take = try clip()
     let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
-    XCTAssertThrowsError(try play.start(clip(club: "Driver"), recorder: recorder, zone: zone))
+    XCTAssertThrowsError(
+      try play.start(clip(club: "Driver", tee: 61), recorder: recorder, zone: zone))
     XCTAssertThrowsError(try play.start(clip(club: "4 hybrid"), recorder: recorder, zone: zone))
     try play.start(take, recorder: recorder, zone: zone)
     let round = try XCTUnwrap(play.session.round)
@@ -588,6 +724,31 @@ extension PortraitAnalysisTests {
     XCTAssertNil(mixed.launchForPlay)
   }
 
+  func testShadowCannotOverrideLiveFlightOrLaunch() throws {
+    var station = Array(repeating: 0.0, count: 128)
+    let values = [96.0, 18, 1, 76, 22, -3, 1, -2, 0, 0, 3100, 4]
+    station.replaceSubrange(0..<12, with: values)
+    XCTAssertNil(PortraitSolver.comparison(station))
+    XCTAssertNil(PortraitSolver.comparison([]))
+    station[39] = 1
+    guard
+      FileManager.default.fileExists(
+        atPath: PortraitAnalysis.directory.appending(path: "PortraitShadow.bin").path)
+    else {
+      XCTAssertNil(PortraitSolver.comparison(station))
+      return
+    }
+    let comparison = try XCTUnwrap(PortraitSolver.comparison(station))
+    XCTAssertEqual(Array(comparison.prefix(3)), Array(values.prefix(3)))
+    XCTAssertNotEqual(comparison, values)
+    let result = PortraitAnalysis(
+      clipID: UUID(), model: PortraitAnalysis.version, frame: 9,
+      manual: false, addressRefined: false, values: values, track: [], optical: nil,
+      flight: try PortraitAnalysis.project(values), historyV1: comparison)
+    XCTAssertEqual(result.projection?.launch.rpm, values[10])
+    XCTAssertEqual(result.values, values)
+  }
+
   func testLegacyEstimateSharesOriginalUntilReanalyzed() throws {
     var take = try clip()
     take.clock = try FullSwingClock(times: [0, 1.0 / 240], requestedFPS: 240)
@@ -604,7 +765,14 @@ extension PortraitAnalysisTests {
     try old.write(to: legacy)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), legacy)
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v2")
+    let previous = take.folder.appending(path: "trail-arm-v3.json")
+    let v3 = try data("trail-arm-v3")
+    try v3.write(to: previous)
+    try Data([0]).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v3")
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), previous)
     try data(PortraitAnalysis.version).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(try Data(contentsOf: previous), v3)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, PortraitAnalysis.version)
     XCTAssertEqual(try Data(contentsOf: legacy), old)

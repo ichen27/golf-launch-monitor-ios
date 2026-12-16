@@ -47,7 +47,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 ## Play a swing
 
 1. Open a game on the home screen and choose Regulation or Foam. Check lens height and shot delay, then tap **Frame swing**. The phone should be upright on a fixed stand with the rear camera looking downrange.
-2. Choose the club, tap the mat for a square or drag to size it. **Mark aim** lets you tap two points along a floor line, near to far. The zone can start empty.
+2. Frame both shoes low in the faint outline. Choose **Level guide** in setup for more space below your feet. The orange ring suggests a ball position. Follow the arrows between the blue left and red right walls. Choose the club and tap or drag anywhere on the mat to set the hitting zone, even while it is empty. **Clear zone** restores the outline. The lane follows camera heading until you use **Mark aim** on a floor line parallel to the shot, near point first. Do this whenever the phone angles inward.
 3. Tap **Start Auto** and place one white ball in the zone. Wait for **Ready to swing** before each shot. Use the club menu to change clubs, **Setup** to pause or **End** to finish.
 4. Use **Sessions** to review or resume a round. Opening setup and backing out leaves history alone. Starting a previously horizontal round preserves its identity, hole, score and recorded shots. New swings use portrait capture.
 

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Replay only. Find a moving, head-sized patch near contact in the upright
-/// portrait crop. No club delivery or simulated trajectory enters this search.
+/// Track head-sized patches in upright portrait crops for review and diagnostics.
+/// Neither path infers club delivery or changes a shot score.
 enum PortraitClubTrace {
   static let width = 464
   static let height = 192
@@ -130,39 +130,192 @@ enum PortraitClubTrace {
   }
 }
 
-extension ClubReplay {
-  /// Decode a bounded burst from the original recording. Only observed
-  /// positions get a timestamp. Do not bridge dropped frames or infer speed.
-  static func portrait(_ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry)
-    async -> Self?
-  {
-    guard let times = clip.clock?.seconds,
-      let window = try? PortraitMovie.window(at: result.frame, times: times),
-      let first = result.track.first, first.count >= 4
+extension PortraitClubTrace {
+  /// Five consecutive upright crop centers before the nominal impact window.
+  /// Positions are in working pixels. The fit residual describes smoothness,
+  /// not confidence in a physical club speed, attack angle or face direction.
+  struct Approach: Codable {
+    let points: [Pixel]
+    let rmsPixels: Double
+  }
+
+  /// A 16-frame analysis burst nominally has contact at index 6. Omit the
+  /// immediately preceding frame as well as all subsequent frames so ball
+  /// departure cannot create a club track. This does not require a ball flight.
+  static func approach(frames: [[UInt8]], address: Pixel, diameter d: Double) -> Approach? {
+    guard frames.count == 16, frames.prefix(5).allSatisfy({ $0.count == width * height }),
+      (4...24).contains(d), (0..<Double(width)).contains(address.x),
+      (0..<Double(height)).contains(address.y)
     else { return nil }
-    let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
-    // A teed driver can dip below the launch crop on approach.
-    var origin = geometry.offset
-    origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
-    let shift = Double(origin[1] - geometry.offset[1])
-    var ball = [Int: Pixel]()
-    for row in result.track {
-      guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
-      ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
+    let x = Int(address.x.rounded())
+    let y = Int(address.y.rounded())
+    let half = Int((1.2 * d).rounded())
+    let high = Int((0.65 * d).rounded())
+    let radius = Int((5.5 * d).rounded())
+    let left = max(0, x - radius)
+    let right = min(width - 1, x + radius)
+    let top = max(0, y - 2 * high - 4)
+    let bottom = min(height - 1, y + radius)
+    let w = right - left + 1
+    let h = bottom - top + 1
+    guard w > 2 * half, h > 2 * high else { return nil }
+
+    // In a close rear view the head can overlap its own previous positions.
+    // Score local contrast where the image has changed across the approach.
+    // The temporal mask excludes stationary logos. The gap around address
+    // suppresses the resting ball even if a passing shaft changes its pixels.
+    var moving = [Bool](repeating: false, count: w * h)
+    for j in top...bottom {
+      for i in left...right where Pixel(Double(i), Double(j)).distance(address) > 0.6 * d {
+        let k = j * width + i
+        var lo = frames[0][k]
+        var hi = lo
+        for frame in 1...4 {
+          lo = min(lo, frames[frame][k])
+          hi = max(hi, frames[frame][k])
+        }
+        moving[(j - top) * w + i - left] = hi - lo > 16
+      }
     }
-    guard
-      let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
-      !Task.isCancelled
+    let stride = w + 1
+    var sum = [Int](repeating: 0, count: stride * (h + 1))
+    func total(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int) -> Int {
+      let a = y0 * stride
+      let b = (y1 + 1) * stride
+      return sum[b + x1 + 1] - sum[b + x0] - sum[a + x1 + 1] + sum[a + x0]
+    }
+    var energy = [Int](repeating: 0, count: w * h)
+    var points = [Pixel]()
+    var center = Pixel(address.x, address.y + 1.5 * d)
+    for frame in (0...4).reversed() {
+      let image = frames[frame]
+      func integrate(_ values: [UInt8]?) {
+        for j in 0..<h {
+          var row = 0
+          for i in 0..<w {
+            if let values {
+              row += Int(values[(j + top) * width + left + i])
+            } else {
+              row += energy[j * w + i]
+            }
+            let k = (j + 1) * stride + i + 1
+            sum[k] = sum[k - stride] + row
+          }
+        }
+      }
+      integrate(image)
+      let r = Int((0.85 * d).rounded())
+      for j in 0..<h {
+        for i in 0..<w where moving[j * w + i] {
+          let x0 = max(0, i - r)
+          let x1 = min(w - 1, i + r)
+          let y0 = max(0, j - r)
+          let y1 = min(h - 1, j + r)
+          let mean = total(x0, y0, x1, y1) / ((x1 - x0 + 1) * (y1 - y0 + 1))
+          let k = (j + top) * width + left + i
+          let luma = Int(image[k])
+          let above = Int(image[max(0, j + top - 3) * width + left + i])
+          let below = Int(image[min(height - 1, j + top + 3) * width + left + i])
+          let edge = (abs(luma - above) + abs(luma - below)) * 2 / 5
+          energy[j * w + i] = min(55, max(0, max(abs(luma - mean), edge) - 9))
+        }
+      }
+      integrate(nil)
+      var best = 0.0
+      var head: (Int, Int)?
+      let search = (frame == 4 ? 3.5 : 2.5) * d
+      for j in high..<(h - high) {
+        for i in half..<(w - half) {
+          let dx = Double(i + left) - center.x
+          let dy = Double(j + top) - center.y
+          let dist = (dx * dx + dy * dy) / (search * search)
+          guard dist <= 1 else { continue }
+          let weight = Double(total(i - half, j - high, i + half, j + high))
+          let score = weight / (1 + 2 * dist)
+          guard weight > 6 * d * d, score > best else { continue }
+          best = score
+          head = (i, j)
+        }
+      }
+      guard let (u, v) = head else { return nil }
+      var sx = 0
+      var sy = 0
+      var mass = 0
+      for j in (v - high)...(v + high) {
+        for i in (u - half)...(u + half) {
+          let e = energy[j * w + i]
+          sx += (i + left) * e
+          sy += (j + top) * e
+          mass += e
+        }
+      }
+      let p = Pixel(Double(sx) / Double(mass), Double(sy) / Double(mass))
+      guard p.y + 0.55 * d < Double(height), p.distance(address) < 5.5 * d else { return nil }
+      if let last = points.last {
+        guard p.distance(last) < 2.6 * d else { return nil }
+        center = Pixel(2 * p.x - last.x, 2 * p.y - last.y)
+      } else {
+        center = p
+      }
+      points.append(p)
+    }
+    points.reverse()
+    // A visible swing traces a short arc. Reject stationary texture, crop
+    // edges and tracks jumping between independent moving components.
+    guard points[4].distance(address) < 3.5 * d,
+      points.contains(where: { $0.distance(points[4]) > 0.8 * d }),
+      points[4].y < points[3].y + 0.25 * d
     else { return nil }
-    let positions = PortraitClubTrace.positions(
-      frames: frames, impact: result.frame - range.lowerBound,
-      address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
-      diameter: first[3])
-    let samples = positions.sorted { $0.key < $1.key }.map { index, p in
-      ClubTrack.Sample(
-        point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
-        time: times[range.lowerBound + index])
+    // Orthogonal cubic and quartic contrasts span the residual of a least
+    // squares quadratic on five equally spaced observations.
+    func residual(_ a: [Double]) -> Double {
+      let cubic = a[0] - 2 * a[1] + 2 * a[3] - a[4]
+      let quartic = a[0] - 4 * a[1] + 6 * a[2] - 4 * a[3] + a[4]
+      return cubic * cubic / 10 + quartic * quartic / 70
     }
-    return Self(samples: samples, reading: nil, failure: nil)
+    let rms = sqrt((residual(points.map(\.x)) + residual(points.map(\.y))) / 5)
+    guard rms < 0.16 * d else { return nil }
+    return Approach(points: points, rmsPixels: rms)
   }
 }
+
+#if !CLUB_APPROACH_REPLAY
+  extension ClubReplay {
+    /// Decode a bounded burst from the original recording. Only observed
+    /// positions get a timestamp. Do not bridge dropped frames or infer speed.
+    static func portrait(
+      _ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry
+    )
+      async -> Self?
+    {
+      guard let times = clip.clock?.seconds,
+        let window = try? PortraitMovie.window(at: result.frame, times: times),
+        let first = result.track.first, first.count >= 4
+      else { return nil }
+      let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
+      // A teed driver can dip below the launch crop on approach.
+      var origin = geometry.offset
+      origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
+      let shift = Double(origin[1] - geometry.offset[1])
+      var ball = [Int: Pixel]()
+      for row in result.track {
+        guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
+        ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
+      }
+      guard
+        let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
+        !Task.isCancelled
+      else { return nil }
+      let positions = PortraitClubTrace.positions(
+        frames: frames, impact: result.frame - range.lowerBound,
+        address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
+        diameter: first[3])
+      let samples = positions.sorted { $0.key < $1.key }.map { index, p in
+        ClubTrack.Sample(
+          point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
+          time: times[range.lowerBound + index])
+      }
+      return Self(samples: samples, reading: nil, failure: nil)
+    }
+  }
+#endif

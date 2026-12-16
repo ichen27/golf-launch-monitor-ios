@@ -4,6 +4,118 @@ import XCTest
 @testable import SwingScope
 
 final class FullSwingTests: XCTestCase {
+  private var portraitCapture: CaptureInfo {
+    CaptureInfo(
+      fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+      camera: "Test camera", demo: false)
+  }
+
+  func testMeasuredAimShowsSignedAngleInUprightPreview() throws {
+    // A horizontal camera facing a line 2–4 m ahead. On the upright
+    // display, increasing lateral position decreases the sensor row.
+    for degrees in [-8.0, 0.0, 12.0] {
+      let side = 2 * tan(degrees * .pi / 180)
+      let line = PortraitTargetLine(
+        nearRaw: Pixel(479.5 + 680 * 0.9 / 2, 269.5),
+        farRaw: Pixel(479.5 + 680 * 0.9 / 4, 269.5 - 680 * side / 4))
+      XCTAssertEqual(
+        try PortraitGeometry.floorAimDegrees(line, up: V3(-1, 0, 0), focal: 680, lensCM: 90),
+        degrees, accuracy: 1e-7)
+    }
+  }
+
+  func testPortraitProjectsActualHeightForEveryClubAndKeepsFloorAim() throws {
+    let up = V3(-1, 0, 0)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    for (club, tee) in [("Driver", 0), ("7 iron", 13), ("Driver", 35), ("3 wood", 60)] {
+      // Project a ball 2.5 m ahead of a 90 cm lens. Changing the elevation
+      // should not move the recovered camera or the floor aim.
+      let drop = 0.9 - radius - Double(tee) / 1000
+      let ball = Pixel(479.5 + 680 * drop / 2.5, 269.5 - 680 * 0.2 / 2.5)
+      let fix = try PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: 680, lensCM: 90, teeMM: tee, targetLine: line)
+      let clip = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: club, mount: .portrait, capture: portraitCapture,
+        viewpoint: .trailArm, lensCM: 90, teeMM: tee, alignment: fix, focalPixels: 1360,
+        upRaw: [-1, 0, 0], configuredReadoutSeconds: nil,
+        automatic: .init(
+          session: UUID(), sequence: 1, detectedAt: Date(), ballRaw: ball, zone: zone))
+      let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+      let geometry = try PortraitGeometry(saved)
+      XCTAssertEqual(geometry.teeMM, tee)
+      XCTAssertEqual(geometry.eye[0], -2.5, accuracy: 1e-7)
+      XCTAssertEqual(geometry.eye[1], -0.2, accuracy: 1e-7)
+      XCTAssertEqual(geometry.matrix[0][0], 0, accuracy: 1e-7)
+      XCTAssertNil(PortraitClubSelection(club, teeMM: tee).problem)
+    }
+    for invalid in [-1, 61] {
+      XCTAssertNotNil(PortraitClubSelection("Driver", teeMM: invalid).problem)
+      XCTAssertThrowsError(
+        try PortraitGeometry.zoneAlignment(
+          ballRaw: Pixel(710, 215), up: up, focal: 680, lensCM: 90, teeMM: invalid))
+    }
+  }
+
+  @MainActor func testTeeAdjustmentKeepsZoneAimAndRemembersEachClub() {
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let box = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    recorder.setZone(box)
+    recorder.selectClub("7 iron")
+    recorder.setTeeHeight(12)
+    recorder.selectClub("Driver")
+    XCTAssertEqual(recorder.teeMM, 35)
+    recorder.setTeeHeight(41)
+    recorder.selectClub("7 iron")
+    XCTAssertEqual(recorder.teeMM, 12)
+    recorder.selectClub("Driver")
+    XCTAssertEqual(recorder.teeMM, 41)
+    recorder.setTeeHeight(61)
+    XCTAssertEqual(recorder.teeMM, 41)
+    XCTAssertEqual(recorder.zone, box)
+    recorder.marks = [Pixel(0.5, 0.5), Pixel(0.6, 0.6)]
+    recorder.setTeeHeight(0)
+    XCTAssertTrue(recorder.marks.isEmpty)
+  }
+
+  @MainActor func testLiveTeeChangeRearmsWithoutDiscardingFloorAim() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let play = PortraitPlay()
+    play.mode = .practice
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0,
+      alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    try play.start(setup, recorder: recorder, zone: zone)
+    defer { play.pause(recorder) }
+    play.receive(.armed)
+    play.changeTee(12, recorder: recorder)
+    XCTAssertFalse(play.armed)
+    XCTAssertTrue(play.active)
+    XCTAssertEqual(play.zone, zone)
+    XCTAssertEqual(recorder.selection, PortraitClubSelection("7 iron", teeMM: 12))
+    play.receive(.departure(UUID()))
+    play.changeTee(8, recorder: recorder)
+    XCTAssertEqual(recorder.teeMM, 12)
+  }
+
+  @MainActor func testUprightTimingIsDistinctAndRejectsUnsupportedReadout() {
+    let vertical = FullSwingRecorder(viewpoint: .trailArm)
+    let horizontal = FullSwingRecorder(viewpoint: .rear)
+    let info = portraitCapture
+    XCTAssertNotEqual(vertical.timingKey(for: info), horizontal.timingKey(for: info))
+    XCTAssertEqual(horizontal.timingKey(for: info), "fullSwing." + info.timingKey)
+    XCTAssertTrue(horizontal.acceptsTiming(-0.002, for: info))
+    XCTAssertTrue(vertical.acceptsTiming(0.002, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(-0.002, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(.nan, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(0.005, for: info))
+  }
+
   func testPortraitZoneDrawingAndRotation() throws {
     let point = Pixel(0.70, 0.705)
     let tapped = PortraitZone.drawing(from: point, to: point)

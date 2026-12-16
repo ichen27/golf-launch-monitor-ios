@@ -10,6 +10,21 @@ struct PortraitGeometry {
   let address: [Double]
   let focal, scan: Double
   let club: String
+  let teeMM: Int
+  static let teeRange = 0...60
+
+  // Aim the preview at the lower stance line. No digital crop or sensor translation.
+  static let stanceRow = 0.75
+  static let zoneStanceRow = 0.86
+
+  /// Signed lens tilt at the nominal trail-arm station. Positive points down.
+  static func stancePitch(
+    focal: Double, lensCM: Int, teeMM: Int, row: Double = stanceRow
+  ) -> Double {
+    let drop = Double(lensCM) / 100 - radius - Double(teeMM) / 1000
+    let belowCenter = (row - 0.5) * 960
+    return (atan2(drop, 2.5) - atan2(belowCenter, focal)) * 180 / .pi
+  }
   let alignment: FullSwingAlignment
 
   // Detector crops are upright. The foam fit, rolling shutter and club
@@ -81,13 +96,62 @@ struct PortraitGeometry {
     return forward
   }
 
+  /// Angle of the marked target relative to the camera on the ground plane.
+  /// Positive is right in the upright preview, even with a tilted mount.
+  static func floorAimDegrees(
+    _ line: PortraitTargetLine, up: V3, focal: Double, lensCM: Int
+  ) throws -> Double {
+    let aim = try zoneForward(line, up: up, focal: focal, lensCM: lensCM)
+    let heading = try zoneForward(nil, up: up, focal: focal, lensCM: lensCM)
+    let right = simd_cross(simd_normalize(up), heading)
+    return atan2(simd_dot(aim, right), simd_dot(aim, heading)) * 180 / .pi
+  }
+
+  /// Preview only. Intersect the upright anchor with the ball-center plane,
+  /// then draw a six-meter lane on the mat using the measured target heading.
+  /// Keep projected vertices outside the image so the preview can clip edges.
+  static func aimLane(
+    ball: Pixel, line: PortraitTargetLine?, up: V3, focal: Double, lensCM: Int, teeMM: Int
+  ) -> (left: [Pixel], right: [Pixel], end: Pixel)? {
+    guard (0...1).contains(ball.x), (0...1).contains(ball.y), teeRange.contains(teeMM),
+      let forward = try? zoneForward(line, up: up, focal: focal, lensCM: lensCM)
+    else { return nil }
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    let normal = simd_normalize(up)
+    let ray = sensor.ray(FullSwingViewpoint.trailArm.rawPoint(ball))
+    let slope = simd_dot(ray, normal)
+    guard slope < -0.01 else { return nil }
+    let height = Double(lensCM) / 100
+    let elevation = radius + Double(teeMM) / 1000
+    let origin = ray * ((elevation - height) / slope) - normal * elevation
+    let distance = simd_length(origin + normal * height)
+    guard distance > 0.3, distance < 10, simd_dot(origin, forward) > 0 else { return nil }
+    let end = origin + forward * 6
+    let side = simd_normalize(simd_cross(normal, forward)) * 0.30
+    let rise = normal * 0.48
+    func upright(_ point: V3) -> Pixel {
+      let raw = sensor.project(point)
+      return Pixel((539.5 - raw.y) / 540, (raw.x + 0.5) / 960)
+    }
+    func wall(_ offset: V3) -> [Pixel]? {
+      let near = origin + offset
+      let far = end + offset
+      let vertices = [near, far, far + rise, near + rise]
+      guard vertices.allSatisfy({ $0.z > 0.01 }) else { return nil }
+      return vertices.map(upright)
+    }
+    guard let left = wall(-side), let right = wall(side) else { return nil }
+    return (left, right, upright(end))
+  }
+
   /// Translate the chosen heading to the detected ball on every swing.
   static func zoneAlignment(
     ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int,
     targetLine: PortraitTargetLine? = nil
   ) throws -> FullSwingAlignment {
     let forward = try zoneForward(targetLine, up: up, focal: focal, lensCM: lensCM)
-    guard (0...80).contains(teeMM) else { throw Issue("Check the tee height.") }
+    guard teeRange.contains(teeMM) else { throw Issue("Check the tee height.") }
     guard (20...939).contains(ballRaw.x), (20...519).contains(ballRaw.y) else {
       throw Issue("Keep the ball inside the hitting zone, clear of the frame edges.")
     }
@@ -139,10 +203,13 @@ struct PortraitGeometry {
         abs(atan2(up.y, -up.x)) * 180 / .pi)
     }
     let pitch = asin(max(-1, min(1, -up.z))) * 180 / .pi
-    guard abs(up.z + sin(3 * Double.pi / 180)) < 0.035 else {
+    // Keep legacy two-mark captures readable. Zone mode uses the actual
+    // measured pose and never gates recording on the framing suggestion.
+    guard (-3.5...5.1).contains(pitch) else {
+      let preferred = FullSwingViewpoint.trailArm.pitch
       return String(
-        format: "Tilt the lens %.1f° %@ to reach 3° down, then re-tap.", abs(pitch - 3),
-        pitch < 3 ? "down" : "up")
+        format: "Tilt the lens %.1f° %@ for lower framing, then re-tap.", abs(pitch - preferred),
+        pitch < preferred ? "down" : "up")
     }
     return nil
   }
@@ -184,8 +251,10 @@ struct PortraitGeometry {
     guard let label = Self.clubKey(clip.club) else {
       throw Issue("Supported clubs are driver, 3 or 5 wood, 4–9 iron, PW, GW, SW and LW.")
     }
-    let tee = label == "Driver" ? 35 : 0
-    guard clip.teeMM == tee else { throw Issue("Use \(tee) mm tee height for this club.") }
+    guard let tee = clip.teeMM, Self.teeRange.contains(tee) else {
+      throw Issue("Enter the height from the mat to the bottom of the ball, 0–60 mm.")
+    }
+    teeMM = tee
     let zone = clip.automatic?.zone
     guard let saved = clip.alignment, let height = clip.lensCM, clip.upRaw.count == 3 else {
       if zone != nil { throw Issue("Check the hitting zone and lens height.") }

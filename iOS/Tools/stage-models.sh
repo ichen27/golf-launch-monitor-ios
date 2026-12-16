@@ -62,6 +62,10 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
   fi
+  # Only the separate review comparison may ship. Keep synthetic corrections offline.
+  if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"
+  fi
 fi
 
 # This private kit must be explicitly requested independently of regular club
