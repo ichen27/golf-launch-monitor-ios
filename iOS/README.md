@@ -12,6 +12,10 @@ Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin*
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
+## Inspect a full swing
+
+Open **Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). This optional review leaves recorded shots and scoring unchanged.
+
 ## Read your range session
 
 After a swing, the left panel shows carry, total distance, lateral offset and ball speed. The upper-right average belongs to the current session. Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.

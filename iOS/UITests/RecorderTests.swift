@@ -310,6 +310,19 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.staticTexts["Top view"].exists)
       capture("Portrait delivery")
       app.buttons["closeImpact"].tap()
+      let motion = app.buttons["motionToggle"]
+      XCTAssertTrue(motion.waitForExistence(timeout: 30))
+      motion.tap()
+      let details = app.buttons["motionDetails"]
+      XCTAssertTrue(details.waitForExistence(timeout: 100))
+      app.buttons["Previous sample"].tap()
+      details.tap()
+      XCTAssertTrue(app.buttons["closeMotion"].waitForExistence(timeout: 8))
+      capture("Swing motion measurements")
+      app.buttons["closeMotion"].tap()
+      XCTAssertTrue(motion.waitForExistence(timeout: 10))
+      motion.tap()
+      XCTAssertTrue(details.waitForNonExistence(timeout: 5))
       app.buttons["closeVideo"].tap()
       XCTAssertTrue(play.waitForExistence(timeout: 5))
     }
