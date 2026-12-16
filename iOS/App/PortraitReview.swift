@@ -178,7 +178,8 @@ struct PortraitReview: View {
         if let trace = result.clubApproach {
           Text(
             String(
-              format: "Pre-impact motion · %d frames · %.2f px fit error",
+              format: "%@ · %d frames · %.2f px fit error",
+              trace.detector == "PortraitClub-v1" ? "Clubhead model" : "Motion trace",
               trace.points.count, trace.rmsPixels))
           Text("This 2D trace is for review only. It does not measure club speed or face angle.")
         } else {

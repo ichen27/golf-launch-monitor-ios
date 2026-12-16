@@ -652,6 +652,23 @@ struct ShotReplay: View {
     let result: PortraitAnalysis?
     if saved.model == "trail-arm-v2" && PortraitAnalysis.available {
       result = try? await PortraitAnalysis.analyze(clip, at: saved.frame)
+    } else if ["trail-arm-v3", "trail-arm-v4"].contains(saved.model),
+      let window = try? PortraitMovie.window(at: saved.frame, times: times),
+      let detector = PortraitClubHead.bundled,
+      let frames = try? await PortraitMovie.readFrames(
+        clip: clip, origin: setup.offset, burst: window.lowerBound..<(window.lowerBound + 5),
+        color: false, club: true)
+    {
+      // Add only the pre-impact overlay. Preserve the original launch, flight,
+      // impact and score even when a newer flight model is installed.
+      var copy = saved
+      let d = 0.04267 * setup.focal / sqrt(setup.eye.reduce(0) { $0 + $1 * $1 })
+      if let approach = try? detector.approach(
+        frames: frames.club, address: Pixel(setup.address[0], setup.address[1]), diameter: d)
+      {
+        copy.clubApproach = approach
+      }
+      result = copy
     } else {
       result = saved
     }
