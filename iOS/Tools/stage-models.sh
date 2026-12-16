@@ -92,7 +92,11 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -s "$PORTRAIT_MODEL_DIR/PortraitClub.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitClub.bin" "$portrait/"
   fi
-  # Only the separate review comparison may ship. Keep synthetic corrections offline.
+  # Optional Motion comparison requires a launch-inferred zone estimate.
+  if [[ -s "$PORTRAIT_MODEL_DIR/ClubDelivery.json" && -s "$portrait/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/ClubDelivery.json" "$portrait/"
+  fi
+  # Historical spin and delivery estimates remain separate from gameplay.
   if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"
   fi

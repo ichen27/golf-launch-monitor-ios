@@ -1,6 +1,6 @@
 # Can five clubhead positions predict delivery?
 
-Keep this regressor offline. On archived phone video, the club-only estimate reduced attack angle error and increased errors in club speed, dynamic loft and path. A successful track tells us where the head appeared in the image. It cannot establish impact, face orientation or the full three-dimensional velocity.
+The full seven-output regressor remains an offline diagnostic. [Motion estimates](PORTRAIT-MOTION-PREDICTION.md) test a bounded contribution to attack and horizontal strike in replay. On archived phone video, the club-only estimate reduced attack angle error and increased errors in club speed, dynamic loft and path. A successful track tells us where the head appeared in the image. It cannot establish impact, face orientation or the full three-dimensional velocity.
 
 ## What the model sees
 

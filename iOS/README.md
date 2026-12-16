@@ -2,7 +2,7 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then [select the camera](../examples/ios/README.md#choose-a-camera). The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**, then [select the camera](../examples/ios/README.md#choose-a-camera). The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
 
 | Camera | How to use it | What the recording supports |
 | --- | --- | --- |
@@ -24,7 +24,19 @@ Tap the equipment summary and confirm your club, ball type and foam mass. **Done
 
 ## Inspect a full swing
 
-Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). This optional review leaves recorded shots and scoring unchanged.
+Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). The [Motion comparison](../docs/PORTRAIT-MOTION-PREDICTION.md) requires the optional ClubDelivery.json export. Review leaves recorded shots and scoring unchanged.
+
+## Shot Lab
+
+Choose **Play → Shot Lab → Swing** for an upright, full-body view or **Horizontal** for a closer look at the ball. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
+
+- **Live** pairs the camera with ball speed, launch angle and direction, carry, total, apex, spin, club speed and smash factor. Tap the arrows on the camera to expand it or return to the readings.
+- **Numbers** shows the shot in detail. Carry ends at first landing. Total includes bounce and roll on a simulated level fairway in still air. Offline distance and deviation describe each endpoint relative to the target line. Left and right are from behind the ball looking toward the target.
+- **Impact** draws overhead and side views of the club and launch. Scroll down for contact when available, spin axis, backspin and sidespin. Read the source label before interpreting a number. A dash means that the reading is unavailable.
+
+The player chooses the club. Delivery, contact and spin can be inferred. Foam launch and simulated regulation flight are separate. If no reliable flight is available, the dashboard clears the previous reading. Review recordings in **Sessions**. Only accepted shots contribute to carry statistics. A new clip analysis can change the swing readings while the original simulated flight stays fixed. Older projections without a saved stopping point have no total or total deviation.
+
+The separate **More → Arc Lab → Build a shot** experiment is called **Shot Builder**. Its inputs are hypothetical and never create Shot Lab sessions.
 
 ## Read your range session
 
@@ -48,15 +60,15 @@ open iOS/SwingScope.xcodeproj
 
 The [shared engine build](../docs/ENGINE.md#rebuild-and-verify) packages the JavaScriptCore code for native shots and Unity practice. Use the matching player export for this checkout. Select your signing team and run SwingScope on an iPhone. The build embeds the signed Unity framework and matching course data from `Unity/Builds/Player`. Rerun the script after changing the Unity scenes or scripts. For another build location, set the Xcode build setting `GOLF_PLAYER_DIR` to a directory containing both `UnityFramework.framework` and `Data`. Use matching bundles, including both scenes and the SwingScope display bridge. The older standalone 0.6.0 export lacks the bridge.
 
-For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Lab and the three session modes. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the game is unavailable during live play, use **… → Change setup** to retry. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
+For Apple silicon simulator testing, run `bash iOS/Tools/build-golf.sh sim` before the first build and whenever Unity sources change or the export’s origin is uncertain. Then build and install the SwingScope scheme on the intended simulator. The build uses `Unity/Builds/SimulatorPlayer` or the `GOLF_SIMULATOR_DIR` build setting. Pass `-openShotLab` as an Xcode launch argument for a camera-free startup check. Run `RecorderTests/testEmbeddedDisplay` to check the transition from Tour Range to Shot Builder and the three rendered games. Both iPhone and simulator builds require a Unity export for their platform. The build stops with the appropriate export command if the framework or scene data is missing. If the game is unavailable during live play, use **… → Change setup** to retry. Mac Catalyst supports the clip recorder and session archive. Only standalone browser demos use WebGL.
 
 - **Range, Closest to the Pin and Play a Course** support both game cameras and preserve saved rounds. After camera setup, the embedded Unity player draws the terrain, shot and overhead view. Open **Sessions → Course replay** to draw a previously saved trajectory.
-- **More → Arc Lab → Build a shot** opens Shot Lab on the Unity practice field. Choose **Physics Lab** for [offline experiments](../docs/ENGINE.md) and shot export. Launch with `-openShotLab -openEngine` to check the bundled lab.
+- **More → Arc Lab → Build a shot** opens Shot Builder on the Unity practice field. Choose **Physics Lab** for [offline experiments](../docs/ENGINE.md) and shot export. Launch with `-openShotLab -openEngine` to check the bundled lab.
 - **More → Arc Lab → Watch in 3D** opens the five-target Tour Range when the Unity player is available. Use **Done** to leave. Both lab activities keep experiments out of game scores and session history.
 
 ### Earlier simulator captures
 
-[Home](../examples/ios/unity/unified-home.jpg) · [Tour Range](../examples/ios/unity/tour-practice.jpg) · [Range](../examples/ios/unity/range-tee.jpg) · [Pin challenge](../examples/ios/unity/closest-tee.jpg) · [Pebble Beach](../examples/ios/unity/course-tee.jpg) · [Shot Lab](../examples/ios/unity/lab-preview.jpg) · [Simulated flight](../examples/ios/unity/lab-flight.jpg)
+[Home](../examples/ios/unity/unified-home.jpg) · [Tour Range](../examples/ios/unity/tour-practice.jpg) · [Range](../examples/ios/unity/range-tee.jpg) · [Pin challenge](../examples/ios/unity/closest-tee.jpg) · [Pebble Beach](../examples/ios/unity/course-tee.jpg) · [Shot Builder](../examples/ios/unity/lab-preview.jpg) · [Simulated flight](../examples/ios/unity/lab-flight.jpg)
 
 The Unity export, compiled frameworks, local inference weights and device signing assets stay out of Git. The editable renderer lives in [Unity](../Unity), and the integration contract is in [Game sessions](../docs/GAME-SESSIONS.md#shared-display). [Course and asset credits](../docs/TOUR-RANGE.md#third-party-assets) apply.
 

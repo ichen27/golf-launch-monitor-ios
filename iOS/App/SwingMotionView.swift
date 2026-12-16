@@ -111,11 +111,42 @@ struct SwingMotionDetails: View {
   let time: Double
   let result: PortraitAnalysis
   let data: ImpactReading?
+  let prediction: SwingPrediction?
   let seek: (Double) -> Void
   @Environment(\.dismiss) private var dismiss
 
   private func value(_ number: Double?, _ format: String = "%+.1f°") -> String {
     number.map { String(format: format, $0) } ?? "—"
+  }
+
+  @ViewBuilder
+  private func comparison(_ estimate: SwingPrediction) -> some View {
+    Section("Motion estimates · Experimental") {
+      Text("Original → Estimate").font(.caption).foregroundStyle(.secondary)
+      reading("Attack angle", 7, estimate.values, "%+.1f°")
+      reading("Strike across", 8, estimate.values, "%+.1f mm")
+      Text("The shaft and grip agreed with the club track in \(estimate.support) of 5 frames. These are model estimates. The original flight and score stay unchanged.")
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+    if let prior = estimate.rangeEstimate {
+      Section("Earlier range data · Experimental") {
+        Text("Original → Estimate").font(.caption).foregroundStyle(.secondary)
+        reading("Club speed", 3, prior, "%.1f mph")
+        reading("Dynamic loft", 4, prior, "%.1f°")
+        reading("Spin rate", 10, prior, "%.0f rpm")
+        Text("These estimates use ball launch and earlier range shots. They appear when club speeds agree. Spin is inferred and does not drive the flight.")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func reading(_ title: String, _ index: Int, _ updated: [Double], _ format: String)
+    -> some View
+  {
+    LabeledContent(title) {
+      Text(value(result.values[index], format) + " → " + value(updated[index], format))
+        .monospacedDigit().multilineTextAlignment(.trailing)
+    }
   }
 
   private func jump(_ title: String, _ seconds: Double) -> some View {
@@ -145,6 +176,14 @@ struct SwingMotionDetails: View {
             let near = abs(sample.time - motion.nominal) < 0.04
             jump(near ? "Inspect shaft near impact" : "Inspect visible shaft", sample.time)
           } else if let sample = poses.first { jump("Inspect body position", sample.time) }
+        }
+        if let prediction {
+          comparison(prediction)
+        } else if result.foam == nil && result.clubFromLaunch == true {
+          Section("Motion estimates") {
+            Text("No alternate estimate. This needs the delivery model, a timed contact and a clear view of the club, shaft and hands before impact.")
+              .font(.footnote).foregroundStyle(.secondary)
+          }
         }
         Section("In the camera view") {
           LabeledContent("Shaft from vertical", value: value(frame?.shaft?.tilt))

@@ -4,6 +4,8 @@ Open **Clips → Play swing** on a tracked, upright 240 fps shot. Wait for the c
 
 This is an optional second pass. It never changes the saved analysis, trigger, score, trajectory, physics, or camera setup. It runs on demand and keeps the result only while the replay is open. Horizontal replays and movies without a usable portrait trace keep the normal player.
 
+On eligible swings, [Motion estimates](PORTRAIT-MOTION-PREDICTION.md) compare attack and strike location against the original reading. The optional earlier-range comparison also reports speed, loft and spin.
+
 ## What the camera supports
 
 | Layer | Evidence | What to look for |

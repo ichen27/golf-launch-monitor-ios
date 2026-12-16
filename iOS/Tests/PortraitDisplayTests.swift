@@ -69,6 +69,27 @@ final class PortraitDisplayTests: XCTestCase {
     }
   }
 
+  @MainActor func testShotSaveFailureDoesNotAnnounceAMissedSwing() {
+    let play = PortraitPlay()
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: CaptureInfo(
+        fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+        camera: "Test camera", demo: false),
+      viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil, focalPixels: 1360,
+      upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    play.receive(.departure(setup.id))
+    play.analyzed(setup, .failure(PortraitPlay.ShotSaveFailure(reason: "No storage")))
+    XCTAssertNil(play.missedID)
+    XCTAssertEqual(play.captureFailure, "No storage")
+    XCTAssertEqual(play.reads, 0)
+    play.receive(.armed)
+    XCTAssertNil(play.captureFailure)
+    play.analyzed(setup, .failure(Issue("No usable trajectory.")))
+    XCTAssertEqual(play.missedID, setup.id)
+    XCTAssertNil(play.captureFailure)
+  }
+
   @MainActor func testInspectingPreservesWatchAndRequiresANewLock() throws {
     guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
     let recorder = FullSwingRecorder(viewpoint: .trailArm)

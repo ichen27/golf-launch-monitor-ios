@@ -36,7 +36,7 @@ struct PortraitPlayView: View {
   @State private var mapRequest = 0
   @State private var resultID: UUID?
   @State private var inspection: Inspection?
-  @State private var mostRecent: Shot?
+  @State private var lastGameShot: Shot?
 
   private enum Inspection: Identifiable {
     case shot(Shot, ShotInspection.Page)
@@ -60,12 +60,14 @@ struct PortraitPlayView: View {
   private var finished: Bool { session.round?.ended != nil }
   private var awaitingChoice: Bool { session.round?.checkpoint?.pending != nil }
   private var practice: Bool { play.mode == .practice }
-  private var rendererError: Bool { !practice && (failed || unavailable || resource == nil) }
+  private var lab: Bool { play.mode == .shotLab }
+  private var mostRecent: Shot? { lab ? play.latestLabShot : lastGameShot }
+  private var rendererError: Bool { play.mode.rendersGame && (failed || unavailable || resource == nil) }
   private var inFlight: Bool { play.flightID != nil || countdown.remaining > 0 }
   private var finishing: Bool { play.finishingSwing || play.checking || inFlight }
   private var ready: Bool {
     play.armed && play.canPlay && play.captureFailure == nil && !finished && !rendererError
-      && (practice || !loading)
+      && (!play.mode.rendersGame || !loading)
       && !awaitingChoice && !inFlight
   }
   private var resource: URL? {
@@ -74,12 +76,12 @@ struct PortraitPlayView: View {
   }
   private var focus: PortraitFocus {
     .resolve(
-      available: !practice && !rendererError && !loading, ready: ready,
+      available: play.mode.rendersGame && !rendererError && !loading, ready: ready,
       inFlight: inFlight || play.reservation != nil || play.checking,
       result: resultID != nil, awaitingChoice: awaitingChoice)
   }
   private var gameVisible: Bool {
-    !practice
+    play.mode.rendersGame
       && surface.showsGame(
         followingBall: followingBall, inspectingMap: play.inspecting, finished: finished)
   }
@@ -98,7 +100,7 @@ struct PortraitPlayView: View {
     if let failure = play.captureFailure { return "Save failed · " + failure }
     if ready { return "Ready to swing" }
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
-    if !practice && (loading || !play.pending) { return "Getting ready…" }
+    if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
     if play.missedID != nil { return "No read · Hit again" }
     if resultID != nil { return "Shot complete" }
     return play.message
@@ -108,11 +110,17 @@ struct PortraitPlayView: View {
     VStack(spacing: 0) {
       header
       ZStack {
-        if !practice { game }
-        if !gameVisible { camera }
-        if countdown.remaining > 0 {
-          Button("Play now · \(countdown.remaining) s") { countdown.finish(play: true) }
-            .buttonStyle(GoButton()).fixedSize().accessibilityIdentifier("playNow")
+        if lab {
+          LabDashboard(
+            shot: play.displayedLabShot, noRead: play.missedID == nil ? nil : play.feedback
+          ) { camera }
+        } else {
+          if !practice { game }
+          if !gameVisible { camera }
+          if countdown.remaining > 0 {
+            Button("Play now · \(countdown.remaining) s") { countdown.finish(play: true) }
+              .buttonStyle(GoButton()).fixedSize().accessibilityIdentifier("playNow")
+          }
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,7 +130,9 @@ struct PortraitPlayView: View {
     .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
     .onAppear {
       UIApplication.shared.isIdleTimerDisabled = true
-      mostRecent = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
+      if play.mode.rendersGame {
+        lastGameShot = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
+      }
     }
     .onDisappear {
       speech.stop()
@@ -146,6 +156,12 @@ struct PortraitPlayView: View {
     .onChange(of: play.missedID) { _, id in
       if speak && id != nil && !play.paused && !inFlight { speech.say("No read. Try again.") }
     }
+    .onChange(of: play.displayedLabShot?.id) { _, _ in
+      guard let shot = play.displayedLabShot,
+        let flight = shot.rangeFlight ?? shot.analysis?.regulationProjection
+      else { return }
+      announce(carry: flight.carryYards, side: flight.sideYards)
+    }
     .onChange(of: recorder.club) { _, _ in
       speech.stop()
       resultID = nil
@@ -158,7 +174,7 @@ struct PortraitPlayView: View {
         session.saved.first(where: { $0.id == prior })?.game?.mulligan == true
       else { return }
       resultID = nil
-      mostRecent = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
+      lastGameShot = session.currentShots.first { $0.game != nil && $0.game?.mulligan != true }
     }
     .onChange(of: play.pending) { _, waiting in
       if waiting && play.flightID != nil { landed() }
@@ -186,7 +202,7 @@ struct PortraitPlayView: View {
         case .clip(let clip): ShotReplay(clip: clip)
         }
       }.safeAreaInset(edge: .bottom) {
-        Label("Scoring paused", systemImage: "pause.fill")
+        Label(lab ? "Shot analysis paused" : "Scoring paused", systemImage: "pause.fill")
           .font(.caption.weight(.medium)).foregroundStyle(quiet).padding(8)
           .frame(maxWidth: .infinity).background(ink)
       }.preferredColorScheme(.dark)
@@ -232,7 +248,7 @@ struct PortraitPlayView: View {
             }
             .disabled(finishing || play.inspecting)
             if !practice {
-              ShotDelayMenu()
+              if play.mode.rendersGame { ShotDelayMenu() }
               Button {
                 guard !finishing && !play.paused else { return }
                 play.pause(recorder)
@@ -260,7 +276,7 @@ struct PortraitPlayView: View {
 
   private var views: some View {
     Menu {
-      if !practice {
+      if play.mode.rendersGame {
         Button {
           guard play.canPlay && !finishing && !awaitingChoice && !rendererError else { return }
           mapRequest += 1
@@ -353,14 +369,18 @@ struct PortraitPlayView: View {
       }
     }
     .overlay(alignment: .topLeading) {
-      if !ready && !finishing && !awaitingChoice && !rendererError && !play.paused {
+      if !ready && !finishing && !awaitingChoice && !rendererError && !play.paused
+        && play.displayedLabShot == nil
+      {
         Text(play.zone == nil ? "Place the ball on the mark" : "Place one ball in the square")
           .font(.footnote.weight(.semibold)).foregroundStyle(.white)
           .padding(.horizontal, 12).padding(.vertical, 9)
           .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
           .padding(14)
       }
-    }.accessibilityIdentifier("portraitCamera")
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("portraitCamera")
   }
 
   private var footer: some View {
@@ -389,7 +409,7 @@ struct PortraitPlayView: View {
         Text(recorder.ballLabel + " · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
-      if !practice && !finished {
+      if play.mode.rendersGame && !finished {
         HStack(spacing: 0) {
           ForEach(PortraitSurface.allCases, id: \.self) { option in
             Button {
@@ -418,21 +438,24 @@ struct PortraitPlayView: View {
     guard let shot = session.saved.first(where: { $0.id == id && $0.roundID == session.round?.id }),
       let game = shot.game
     else { return }
-    mostRecent = shot
+    lastGameShot = shot
     resultID = id
+    announce(carry: game.carry / 0.9144, side: game.signedOffline(at: game.end) / 0.9144)
+  }
+
+  private func announce(carry: Double, side: Double) {
     guard speak && !play.paused else { return }
-    let side = game.signedOffline(at: game.end) / 0.9144
     let miss =
       abs(side) < 0.5
       ? "on line" : String(format: "%.0f yards ", abs(side)) + (side < 0 ? "left" : "right")
-    speech.say(String(format: "%.0f yards carry, ", game.carry / 0.9144) + miss + ".")
+    speech.say(String(format: "%.0f yards carry, ", carry) + miss + ".")
   }
 
   private func results(_ shot: GameStroke) -> some View {
     HStack {
       metric("Carry", String(format: "%.0f yd", shot.carry / 0.9144))
       switch play.mode {
-      case .range, .practice:
+      case .range, .practice, .shotLab:
         let side = shot.signedOffline(at: shot.end) / 0.9144
         metric("Total", String(format: "%.0f yd", shot.total / 0.9144))
         metric(
