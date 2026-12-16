@@ -7,12 +7,13 @@ enum PortraitSolver {
   private typealias XY = SIMD2<Double>
   private typealias XYZ = SIMD3<Double>
   private typealias Parameters = SIMD4<Double>
-  private static let model = Result { try PortraitForest() }
+  private static let model = Result { try PortraitForest("PortraitSolver.bin") }
+  private static let zoneModel = Result { try PortraitForest("PortraitZone.bin") }
 
   static func solve(
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String
-  ) throws -> (values: [Double], track: [[Double]])? {
+  ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool)? {
     guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
       candidates.count == 16,
       candidates.allSatisfy({ frame in
@@ -30,25 +31,61 @@ enum PortraitSolver {
     let diameter = 2 * radius * focal / length(camera)
     let point = XY(address)
     guard (2...60).contains(diameter),
-      let path = candidatePath(candidates, address: point, size: diameter)
+      let path = candidatePath(candidates, frames: frames, address: point, size: diameter)
     else { return nil }
-    let forest = try model.get()
-    guard let clubData = forest.clubs[club] else { return nil }
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
     let ball = XYZ(0, 0, radius + (club == "Driver" ? 0.035 : 0))
     let start = rotation * (ball - camera)
     guard start.z > 0.25 else { return nil }
+    // The fixed-station forests learned the apparent drift at a 48 cm
+    // lateral offset. Test the camera position relative to its optical
+    // heading so that marking a different target cannot change the station.
+    let yaw = atan2(matrix[2][1], matrix[2][0])
+    let across = camera.y * cos(yaw) - camera.x * sin(yaw)
+    let offStation = abs(across + 0.48) > 0.08 && PortraitForest.hasZone
     var features = launch(
       path, start: start, rotation: rotation, focal: focal,
-      offset: XY(Double(offset[0]), Double(offset[1])), scan: scan)
+      offset: XY(Double(offset[0]), Double(offset[1])), scan: scan, centersOnly: offStation)
+    // Reject incoherent projections (mean absolute fit residual in pixels)
+    // and tracks crossing the image sideways, before any learned correction.
+    guard features[4] < 3, abs(features[2]) < 45 else { return nil }
+    var motion = silhouette(frames, address: point, diameter: diameter)
+    let clubFromLaunch = offStation && !alignClub(&motion, across: across, height: camera.z)
+    let forest = try (clubFromLaunch ? zoneModel : model).get()
+    guard let clubData = forest.clubs[club] else { return nil }
     features += clubData + [scan, exposure, diameter]
-    features += silhouette(frames, address: point, diameter: diameter)
+    features += motion
     guard features.allSatisfy(\.isFinite) else { return nil }
-    let values = try forest.predict(features)
+    let values = try forest.predict(features, geometricLaunch: offStation)
     guard values.allSatisfy(\.isFinite), values[0] > 0, values[3] > 0,
       values[10] >= 0
     else { return nil }
-    return (values, path.map { [$0.frame, $0.xy.x, $0.xy.y, $0.diameter, $0.confidence] })
+    let track = path.map { [$0.frame, $0.xy.x, $0.xy.y, $0.diameter, $0.confidence] }
+    return (values, track, clubFromLaunch)
+  }
+
+  // Approximate the depth of the club at ground level from the lower edge
+  // of its silhouette. Translate centroid and bounds back to the training
+  // view in ball diameters. A distant leg or stationary blob is a poor cue.
+  static func alignClub(_ motion: inout [Double], across: Double, height: Double) -> Bool {
+    guard motion.count == 80, height > 0, across.isFinite else { return false }
+    let shear = (0.48 + across) / height
+    var nearest = Double.infinity
+    var farthest = 0.0
+    var top = Double.infinity
+    var bottom = -Double.infinity
+    var observed = 0
+    for j in stride(from: 0, to: motion.count, by: 10) where motion[j + 8] > 0 {
+      let base = motion[j + 7]
+      let shift = shear * base
+      for k in [j, j + 5, j + 6] { motion[k] += shift }
+      nearest = min(nearest, abs(motion[j]))
+      farthest = max(farthest, abs(motion[j]))
+      top = min(top, base)
+      bottom = max(bottom, base)
+      observed += 1
+    }
+    return observed >= 4 && nearest < 1 && farthest < 10 && bottom - top > 3
   }
 
   private struct Dot {
@@ -58,8 +95,46 @@ enum PortraitSolver {
     let confidence: Double
   }
 
-  /// Match dual_features.candidate_path, including the still-ball veto for practice swings.
-  private static func candidatePath(_ rows: [[[Double]]], address: XY, size: Double) -> [Dot]? {
+  // A club highlight can score well in every frame and stay in view longer than
+  // the ball. Compare the compact, bright core with its immediate surroundings
+  // and the ball at address. Sample the original luma, before any normalization.
+  private static func appearance(
+    _ pixels: [UInt8], at xy: XY, diameter: Double, reference: Double
+  ) -> (brightness: Double, quality: Double) {
+    let reach = Int(ceil(diameter))
+    let x = Int(xy.x)
+    let y = Int(xy.y)
+    var sum = 0.0
+    var squares = 0.0
+    var count = 0.0
+    var background = 0.0
+    var ring = 0.0
+    for j in max(0, y - reach)...min(height - 1, y + reach) {
+      for i in max(0, x - reach)...min(width - 1, x + reach) {
+        let d = length_squared(XY(Double(i), Double(j)) - xy) / (diameter * diameter)
+        let pixel = Double(pixels[j * width + i])
+        if d <= 0.13 {
+          sum += pixel
+          squares += pixel * pixel
+          count += 1
+        } else if (0.4...0.95).contains(d) {
+          background += pixel
+          ring += 1
+        }
+      }
+    }
+    guard count > 0, ring > 0 else { return (0, 0) }
+    let mean = sum / count
+    let deviation = sqrt(max(0, squares / count - mean * mean))
+    let contrast = min(1, max(0, (mean - background / ring) / 60))
+    let uniformity = min(1, 20 / max(1, deviation))
+    let brightness = min(1, max(0, 1 - (reference - mean - 8) / 45))
+    return (mean, contrast * uniformity * brightness)
+  }
+
+  private static func candidatePath(
+    _ rows: [[[Double]]], frames: [[UInt8]], address: XY, size: Double
+  ) -> [Dot]? {
     func point(_ p: [Double]) -> XY { XY(p[0], p[1]) }
     let rest = rows.prefix(5).compactMap { frame in
       frame.first { $0[3] > 0.18 && distance(address, point($0)) < 5 }
@@ -69,6 +144,7 @@ enum PortraitSolver {
       return (sorted[sorted.count / 2] + sorted[(sorted.count - 1) / 2]) / 2
     }
     let center = rest.isEmpty ? address : XY(median(0), median(1))
+    let reference = appearance(frames[0], at: center, diameter: size, reference: 0).brightness
     var paths: [([Dot], Double)] = []
     var still = 0
     for i in 5..<rows.count {
@@ -86,7 +162,8 @@ enum PortraitSolver {
         let xy = point(p)
         let delta = xy - center
         let r = length(delta)
-        guard p[2] > 0.4 * size, p[2] < 1.53 * size, p[3] >= 0.18,
+        guard (0..<Double(width)).contains(xy.x), (0..<Double(height)).contains(xy.y),
+          p[2] > 0.4 * size, p[2] < 1.53 * size, p[3] >= 0.18,
           r > max(3, size * 0.52), delta.y < 0.35 * r
         else { continue }
         var history: [Dot] = []
@@ -109,17 +186,20 @@ enum PortraitSolver {
           weight = score
         }
         history.append(Dot(frame: tick, xy: xy, diameter: p[2], confidence: p[3]))
-        paths.append((history, weight + p[3] + 0.25))
+        let quality = appearance(frames[i], at: xy, diameter: p[2], reference: reference).quality
+        paths.append((history, weight + (p[3] + 0.25) * (0.15 + 0.85 * quality)))
       }
     }
     guard still < 3, let best = paths.max(by: { $0.1 < $1.1 })?.0,
-      best.count >= 2, best[0].frame <= 9
+      best.count >= 3, best[0].frame <= 9,
+      distance(best[0].xy, best[best.count - 1].xy) >= size
     else { return nil }
     return best
   }
 
   private static func launch(
-    _ path: [Dot], start: XYZ, rotation: simd_double3x3, focal: Double, offset: XY, scan: Double
+    _ path: [Dot], start: XYZ, rotation: simd_double3x3, focal: Double, offset: XY, scan: Double,
+    centersOnly: Bool
   ) -> [Double] {
     let initial = XY(start.x, start.y) * focal / start.z
     let observed = path.map { ($0.xy + offset + 0.5 - XY(270, 480)) * XY(1, -1) }
@@ -134,10 +214,10 @@ enum PortraitSolver {
     let drift = (observed[end] - initial) / last
     let v = rotation.transpose * XYZ(drift.x, drift.y, 0) * (start.z / focal)
     let guess = Parameters(min(95, max(2, v.x)), 0, min(60, max(-6, v.z)), frame)
-    func residual(_ p: Parameters) -> [Double] {
+    func residual(_ p: Parameters, centersOnly: Bool) -> [Double] {
       let velocity = XYZ(p.x, p.y, p.z)
       let drag = 0.003 * length(velocity)
-      var result = [Double](repeating: 0, count: 3 * path.count + 1)
+      var result = [Double](repeating: 0, count: (centersOnly ? 2 : 3) * path.count + 1)
       for i in path.indices {
         let dt = (times[i] - p.w) / 240
         var delta = velocity * (dt * (1 - drag * dt))
@@ -145,13 +225,20 @@ enum PortraitSolver {
         let view = start + rotation * delta
         result[2 * i] = focal * view.x / view.z - observed[i].x
         result[2 * i + 1] = focal * view.y / view.z - observed[i].y
-        result[2 * path.count + i] = 0.88 * (2 * radius * focal / view.z - path[i].diameter)
+        // In the zone the apparent diameter of a blurred ball can bias
+        // depth. Estimate velocity from center motion and perspective alone.
+        if !centersOnly {
+          result[2 * path.count + i] = 0.88 * (2 * radius * focal / view.z - path[i].diameter)
+        }
       }
-      result[3 * path.count] = 0.045 * p.y
+      result[result.count - 1] = 0.045 * p.y
       return result
     }
-    let fit = refine(guess, residual: residual)
-    let errors = residual(fit)
+    // Start from the size-constrained solution. The projected centers alone
+    // admit a near-zero depth solution if initialized in the image plane.
+    let initialFit = refine(guess) { residual($0, centersOnly: false) }
+    let fit = centersOnly ? refine(initialFit) { residual($0, centersOnly: true) } : initialFit
+    let errors = residual(fit, centersOnly: centersOnly)
     let confidence = path.reduce(0.0) { $0 + $1.confidence } / Double(path.count)
     return [
       length(XYZ(fit.x, fit.y, fit.z)) / 0.44704,
@@ -166,7 +253,8 @@ enum PortraitSolver {
   // contributes r*w to the gradient and w^3 to curvature, w = 1/hypot(1,r/0.65).
   private static let lower = Parameters(0.01, -40, -9, 4.4)
   private static let upper = Parameters(110, 40, 70, 7.6)
-  private static func refine(_ guess: Parameters, residual: (Parameters) -> [Double]) -> Parameters {
+  private static func refine(_ guess: Parameters, residual: (Parameters) -> [Double]) -> Parameters
+  {
     func cost(_ errors: [Double]) -> Double {
       errors.reduce(0.0) { $0 + 0.65 * (hypot(0.65, $1) - 0.65) }
     }
@@ -315,7 +403,8 @@ enum PortraitSolver {
     let edge = (sqrt(max(0, b * b - a * c)) - b) / a
     let next = travel(p + boundary * scale, bounce).min()
     if min(edge, next) > 0 {
-      consider(boundary, bounce, (1 - margin) * hit / min(edge, next), next <= edge ? next * margin : edge)
+      consider(
+        boundary, bounce, (1 - margin) * hit / min(edge, next), next <= edge ? next * margin : edge)
     }
     return best
   }
@@ -352,7 +441,9 @@ enum PortraitSolver {
         let v = i / width
         let cols = max(0, u - 1)...min(width - 1, u + 1)
         let rows = max(0, v - 1)...min(base - top - 1, v + 1)
-        guard rows.allSatisfy({ row in cols.allSatisfy { mask[row * width + $0] } }) else { continue }
+        guard rows.allSatisfy({ row in cols.allSatisfy { mask[row * width + $0] } }) else {
+          continue
+        }
         for row in rows {
           for col in cols { opened[row * width + col] = true }
         }
@@ -422,7 +513,9 @@ enum PortraitSolver {
           }
         }
       }
-      if blob.count > best.count || (blob.count == best.count && firstBlock(blob) < firstBlock(best)) {
+      if blob.count > best.count
+        || (blob.count == best.count && firstBlock(blob) < firstBlock(best))
+      {
         best = blob
       }
     }
@@ -443,7 +536,7 @@ private struct PortraitForest {
   let trees: [TreeSet]
   let data: Data
 
-  init() throws {
+  private static let directory: URL = {
     var directory = Bundle.main.bundleURL.appendingPathComponent("Portrait")
     if let resources = Bundle.main.resourceURL {
       directory = resources.appendingPathComponent("Portrait")
@@ -453,8 +546,14 @@ private struct PortraitForest {
         directory = URL(fileURLWithPath: override)
       }
     #endif
+    return directory
+  }()
+  static let hasZone = FileManager.default.fileExists(
+    atPath: directory.appendingPathComponent("PortraitZone.bin").path)
+
+  init(_ file: String) throws {
     let bytes = try Data(
-      contentsOf: directory.appendingPathComponent("PortraitSolver.bin"),
+      contentsOf: Self.directory.appendingPathComponent(file),
       options: .mappedIfSafe)
     guard bytes.prefix(8) == Data("DTPS0001".utf8) else { throw Failure.invalidModel }
     var table: [String: [Double]] = [:]
@@ -505,7 +604,7 @@ private struct PortraitForest {
     data = bytes
   }
 
-  func predict(_ features: [Double]) throws -> [Double] {
+  func predict(_ features: [Double], geometricLaunch: Bool) throws -> [Double] {
     try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
       func evaluate(_ index: Int, _ x: [Float]) throws -> SIMD2<Double> {
         let forest = trees[index]
@@ -536,7 +635,10 @@ private struct PortraitForest {
       }
       let x = features.map(Float.init)
       var head = try (0..<10).map { try evaluate($0, x).x }
-      for i in 0..<3 { head[i] = features[i] + blend[i] * (head[i] - features[i]) }
+      for i in 0..<3 {
+        let weight = geometricLaunch && i < 2 ? 0 : blend[i]
+        head[i] = features[i] + weight * (head[i] - features[i])
+      }
       // The spin regressors consume estimates of delivery and contact only.
       let ball = head[0]
       let launch = head[1]

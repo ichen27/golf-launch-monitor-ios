@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 /// Upright half-resolution calibration for the right-handed trail-arm camera.
-/// Two marks define a measured aim. Zone estimates use the camera heading.
+/// A zone uses camera heading unless the player marked a floor line.
 struct PortraitGeometry {
   let eye: [Double]
   let matrix: [[Double]]
@@ -22,20 +22,51 @@ struct PortraitGeometry {
     }
   }
 
-  /// Raw half-resolution sensor coordinates. Only the ball is observed. The
-  /// second point defines a camera-relative zero, never a measured target.
-  static func zoneAlignment(
-    ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
-  ) throws -> FullSwingAlignment {
+  /// Intersect both rays with the mat before subtracting. A line parallel
+  /// to the intended shot works anywhere on the mat, independent of the tee.
+  static func zoneForward(
+    _ line: PortraitTargetLine?, up: V3, focal: Double, lensCM: Int
+  ) throws -> V3 {
     guard FullSwingMount(up: up) == .portrait, abs(simd_length(up) - 1) < 0.02,
-      (30...160).contains(lensCM), (0...80).contains(teeMM), (655...700).contains(focal)
-    else { throw Issue("Check the portrait camera, lens height and tee height.") }
+      (30...160).contains(lensCM), (655...700).contains(focal)
+    else { throw Issue("Check the portrait camera and lens height.") }
+    let normal = simd_normalize(up)
+    let axis = V3(0, 0, 1)
+    let heading = simd_normalize(axis - normal * simd_dot(axis, normal))
+    guard let line else { return heading }
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    func floorPoint(_ p: Pixel) throws -> V3 {
+      guard (0..<960).contains(p.x), (0..<540).contains(p.y) else {
+        throw Issue("Keep both line marks inside the preview.")
+      }
+      let ray = sensor.ray(p)
+      let slope = simd_dot(ray, normal)
+      guard slope < -0.01 else { throw Issue("Tap the floor below the horizon.") }
+      return ray * (-Double(lensCM) / 100 / slope)
+    }
+    let direction = try floorPoint(line.farRaw) - floorPoint(line.nearRaw)
+    guard simd_length(direction) >= 0.5, line.nearRaw.distance(line.farRaw) >= 20 else {
+      throw Issue("Spread the two floor marks farther apart, ideally 1–2 m.")
+    }
+    let forward = simd_normalize(direction)
+    guard simd_dot(forward, heading) > 0.7 else {
+      throw Issue("Mark the floor from near to far, toward the target.")
+    }
+    return forward
+  }
+
+  /// Translate the chosen heading to the detected ball on every swing.
+  static func zoneAlignment(
+    ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int,
+    targetLine: PortraitTargetLine? = nil
+  ) throws -> FullSwingAlignment {
+    let forward = try zoneForward(targetLine, up: up, focal: focal, lensCM: lensCM)
+    guard (0...80).contains(teeMM) else { throw Issue("Check the tee height.") }
     guard (20...939).contains(ballRaw.x), (20...519).contains(ballRaw.y) else {
       throw Issue("Keep the ball inside the hitting zone, clear of the frame edges.")
     }
     let normal = simd_normalize(up)
-    let axis = V3(0, 0, 1)
-    let forward = simd_normalize(axis - normal * simd_dot(axis, normal))
     var sensor = Calibration.initial
     sensor.focal = focal
     let ray = sensor.ray(ballRaw)
@@ -48,12 +79,9 @@ struct PortraitGeometry {
     guard simd_dot(origin, forward) > 0, target.z > 0 else {
       throw Issue("Aim the camera downrange with the ball in front of the phone.")
     }
-    func display(_ raw: Pixel) -> Pixel {
-      Pixel(1 - (raw.y + 0.5) / 540, (raw.x + 0.5) / 960)
-    }
     do {
       return try FullSwingAlignment(
-        viewpoint: .trailArm, marks: [display(ballRaw), display(sensor.project(target))],
+        ball: ballRaw, projectedTarget: sensor.project(target),
         up: up, focal: focal, lensCM: lensCM, teeMM: teeMM)
     } catch {
       throw Issue("Check the camera height and keep the hitting zone in view.")
@@ -157,10 +185,11 @@ struct PortraitGeometry {
       guard zone.contains(ball), ball.distance(saved.ballRaw) < 0.001 else {
         throw Issue("The detected ball does not match this hitting zone.")
       }
-      // Reconstruct from the actual center. A saved second pixel must never
-      // override camera heading for a zone shot.
+      // A saved alignment's second point is synthetic, even on legacy clips.
+      // Only explicit floor taps are a measured reference.
       fix = try Self.zoneAlignment(
-        ballRaw: ball, up: V3(clip.upRaw), focal: f, lensCM: height, teeMM: tee)
+        ballRaw: ball, up: V3(clip.upRaw), focal: f, lensCM: height, teeMM: tee,
+        targetLine: zone.targetLine)
     } else {
       if let correction = Self.tiltCorrection(V3(clip.upRaw)) { throw Issue(correction) }
       fix = saved

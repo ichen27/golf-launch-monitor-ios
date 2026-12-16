@@ -40,9 +40,11 @@ struct PortraitReview: View {
               .foregroundStyle(caution).font(.subheadline)
             if result != nil { Text("Previous result retained").font(.caption.bold()) }
           }
-          if clip.automatic?.zone != nil {
+          if let zone = clip.automatic?.zone {
             Label(
-              "Hitting zone · Direction and offline estimates assume the camera faces down the target line.",
+              zone.targetLine == nil
+                ? "Hitting zone · Direction and offline estimates assume the camera faces down the target line."
+                : "Hitting zone · Direction and offline estimates use the marked floor line.",
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
           }
@@ -99,7 +101,7 @@ struct PortraitReview: View {
         ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
       ])
     group(
-      "Club at impact",
+      "Estimated club delivery",
       [
         ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
         ("Face", direction(v[6])), ("Attack", degrees(v[7])),
@@ -108,6 +110,14 @@ struct PortraitReview: View {
       ])
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
+      if result.clubFromLaunch == true {
+        Text(
+          "Club motion was unclear. Delivery and strike are inferred from ball launch and the selected club."
+        )
+        .foregroundStyle(caution)
+      } else {
+        Text("Club delivery, strike and spin axis are model estimates.")
+      }
       Text(
         String(
           format: "Impact %.4f s · %@ · %d tracked frames",
@@ -128,7 +138,7 @@ struct PortraitReview: View {
       } else {
         Text("Optical spin unavailable. Spin is estimated from launch and impact.")
       }
-      ShareLink(item: PortraitAnalysis.url(clip)) {
+      ShareLink(item: PortraitAnalysis.savedURL(clip)) {
         Label("Share estimates and ball track", systemImage: "square.and.arrow.up")
       }.foregroundStyle(accent).padding(.top, 4)
     }.font(.footnote).foregroundStyle(quiet)

@@ -67,18 +67,24 @@ def panel(pred, truth):
     ), set(passed)
 
 
-def score(dataset, output, native, baseline, flight):
+def score(dataset, output, native, baseline, flight, *, native_baseline=False):
     truth = keyed(dataset / "answers/test")
     meta = keyed(dataset / "inputs/test")
-    prior = json.loads(baseline.read_text())
-    if not truth or set(truth) != set(meta) or set(truth) != set(prior):
+    if not truth or set(truth) != set(meta):
         raise ValueError("Unpaired inputs")
     profile = json.loads(flight.read_text())
     pred, rows = read_native(native, truth, profile)
-    # Compare with the same still-air calibration, not the pilot's untuned flight.
-    control = {
-        k: v["values"][:12] + v["calibrated"] if v else None for k, v in prior.items()
-    }
+    # Use one still-air profile for both native runs.
+    if native_baseline:
+        control, _ = read_native(baseline, truth, profile)
+    else:
+        prior = json.loads(baseline.read_text())
+        if set(truth) != set(prior):
+            raise ValueError("Unpaired inputs")
+        control = {
+            k: v["values"][:12] + v["calibrated"] if v else None
+            for k, v in prior.items()
+        }
     previous, old = panel(control, truth)
     current, new = panel(pred, truth)
     strikes = sorted(k for k, v in truth.items() if not v["miss"])
@@ -112,4 +118,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ["dataset", "output", "native", "baseline", "flight"]:
         parser.add_argument(arg, type=Path)
+    parser.add_argument(
+        "--native-baseline", action="store_true", help="Compare two native JSONL runs"
+    )
     score(**vars(parser.parse_args()))

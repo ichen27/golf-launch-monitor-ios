@@ -12,8 +12,9 @@ struct PortraitAnalysis: Codable {
   let track: [[Double]]
   let optical: [Double]?
   let flight: RegulationProjection?
+  var clubFromLaunch: Bool?
 
-  static let version = "trail-arm-v2"
+  static let version = "trail-arm-v3"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -23,10 +24,19 @@ struct PortraitAnalysis: Codable {
 
   static func url(_ clip: FullSwingClip) -> URL { clip.folder.appending(path: version + ".json") }
 
+  static func savedURL(_ clip: FullSwingClip) -> URL {
+    // Keep archived estimates readable. Never rewrite the old sidecar.
+    let current = url(clip)
+    let found = FileManager.default.fileExists(atPath: current.path)
+    return found ? current : clip.folder.appending(path: "trail-arm-v2.json")
+  }
+
   static func saved(_ clip: FullSwingClip) -> Self? {
-    guard let data = try? Data(contentsOf: url(clip)),
+    let source = savedURL(clip)
+    guard let data = try? Data(contentsOf: source),
       let r = try? JSONDecoder().decode(Self.self, from: data),
-      r.clipID == clip.id, r.model == version, r.values.count == 12,
+      r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
+      r.values.count == 12,
       clip.clock?.seconds.indices.contains(r.frame) == true,
       r.optical.map({ $0.count == 3 }) ?? true
     else { return nil }
@@ -99,7 +109,7 @@ struct PortraitAnalysis: Codable {
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,
-        optical: optical, flight: try project(result.values))
+        optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch)
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
     throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
@@ -116,8 +126,10 @@ struct PortraitAnalysis: Codable {
     if results[clip.id] == nil { results[clip.id] = PortraitAnalysis.saved(clip) }
   }
 
-  func run(_ clip: FullSwingClip, frame: Int? = nil,
-           completion: ((Result<PortraitAnalysis, Error>) -> Void)? = nil) {
+  func run(
+    _ clip: FullSwingClip, frame: Int? = nil,
+    completion: ((Result<PortraitAnalysis, Error>) -> Void)? = nil
+  ) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
     errors[clip.id] = nil
     Task {

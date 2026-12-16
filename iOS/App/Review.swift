@@ -412,7 +412,7 @@ struct ShotEditor: View {
         if let portrait { PortraitReview(clip: portrait) }
       }
       .sheet(isPresented: $share) {
-        let extra = portrait.map { [$0.sidecar, PortraitAnalysis.url($0)] } ?? []
+        let extra = portrait.map { [$0.sidecar, PortraitAnalysis.savedURL($0)] } ?? []
         Share(
           urls: ([shot.metadata, shot.movie] + extra).filter {
             FileManager.default.fileExists(atPath: $0.path)

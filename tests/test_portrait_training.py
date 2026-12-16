@@ -5,11 +5,21 @@ from pathlib import Path
 
 import numpy as np
 
+from vision.dual_data import setup
 from vision.portrait_score import panel, read_native
 from vision.portrait_training import camera_noise, check_events
 
 
 class PortraitTests(unittest.TestCase):
+    def test_zone_offset_only_translates_the_portrait_camera(self):
+        before = setup("portrait", np.random.default_rng(33), 0.002)
+        after = setup("portrait", np.random.default_rng(33), 0.002, lateral=0.21)
+        self.assertAlmostEqual(after.eye[1], -0.21)
+        np.testing.assert_allclose(after.eye[[0, 2]], before.eye[[0, 2]])
+        np.testing.assert_allclose(after.matrix, before.matrix)
+        with self.assertRaisesRegex(ValueError, "portrait"):
+            setup("horizontal", np.random.default_rng(33), 0.002, lateral=0.21)
+
     def test_camera_augmentation_preserves_correlated_errors_and_training_labels(self):
         x, y = np.zeros((8, 99)), np.zeros((8, 14))
         residuals = np.arange(8)[:, None] + np.arange(10)

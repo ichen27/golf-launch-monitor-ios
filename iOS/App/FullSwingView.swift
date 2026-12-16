@@ -1,6 +1,7 @@
 import AVFoundation
 import QuickLook
 import SwiftUI
+import simd
 
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
@@ -23,17 +24,67 @@ import SwiftUI
   @Published var teeMM = 0
   @Published var marks: [Pixel] = []
   @Published var zone: PortraitZone?
+  @Published private(set) var markingLine = false
+  @Published private(set) var firstFloorMark: Pixel?
+  private var lineUp: V3?
   @Published var useZone = true
+  var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
+  func selectClub(_ name: String) {
+    let next = PortraitClubSelection(name)
+    if viewpoint == .trailArm || (club == "Driver") != (name == "Driver") {
+      if teeMM != next.teeMM { marks = [] }
+      teeMM = next.teeMM
+    }
+    club = next.name
+    if info != nil { status = "" }
+  }
   var zoneMode: Bool { viewpoint == .trailArm && useZone && PortraitAnalysis.available }
   func setZone(_ box: PortraitZone?) {
     guard !busy else { return }
     status = ""
+    let line = box?.targetLine ?? zone?.targetLine
     zone = box
+    if box == nil { clearLine() } else { zone?.targetLine = line }
     marks = []
   }
+  func toggleLine() {
+    guard zone != nil, !busy else { return }
+    status = ""
+    if markingLine || zone?.targetLine != nil {
+      clearLine()
+    } else {
+      markingLine = true
+    }
+  }
+  private func clearLine() {
+    markingLine = false
+    firstFloorMark = nil
+    lineUp = nil
+    zone?.targetLine = nil
+  }
+  func markFloor(_ raw: Pixel) {
+    guard markingLine, mounted, !busy else { return }
+    status = ""
+    guard let start = firstFloorMark else {
+      firstFloorMark = raw
+      lineUp = up
+      return
+    }
+    let line = PortraitTargetLine(nearRaw: start, farRaw: raw)
+    do {
+      _ = try PortraitGeometry.zoneForward(line, up: up, focal: focal / 2, lensCM: lensCM)
+      zone?.targetLine = line
+      markingLine = false
+      firstFloorMark = nil
+    } catch {
+      firstFloorMark = nil
+      lineUp = nil
+      status = error.localizedDescription + " Tap the near point again."
+    }
+  }
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard ready else { return false }
-    if zoneMode { return zone?.valid == true }
+    guard ready, mode == .practice || selection.problem == nil else { return false }
+    if zoneMode { return !markingLine && zone?.valid == true }
     return !marks.isEmpty && (mode == .practice || gameProblem == nil)
   }
   @Published private(set) var sweeping = false
@@ -41,7 +92,7 @@ import SwiftUI
   private var sweepID = 0
 
   #if targetEnvironment(simulator)
-    private var zoneFixture: FullSwingClip?
+    private var zoneFixtureID: UUID?
     func prepareZoneFixture(_ take: FullSwingClip) async throws {
       guard take.capture.camera == "Synthetic preview", take.automatic == nil,
         take.viewpoint == .trailArm, take.upRaw.count == 3
@@ -57,19 +108,15 @@ import SwiftUI
       focal = take.focalPixels
       readout = take.configuredReadoutSeconds
       status = ""
-      // Only pass the movie and sensor setup. No calibration taps or impact time.
-      zoneFixture = FullSwingClip(
-        id: take.id, requestedAt: take.requestedAt, club: club,
-        mount: take.mount, capture: take.capture, viewpoint: take.viewpoint,
-        lensCM: lensCM, teeMM: teeMM, alignment: nil, focalPixels: focal, upRaw: take.upRaw,
-        configuredReadoutSeconds: readout)
+      // Retain only the movie reference. Use the live selection at Start Auto.
+      zoneFixtureID = take.id
     }
   #endif
 
   init(viewpoint: FullSwingViewpoint) {
     self.viewpoint = viewpoint
     lensCM = viewpoint.lensCM
-    teeMM = club == "Driver" ? 35 : 0
+    teeMM = PortraitClubSelection(club).teeMM
   }
 
   var mount: FullSwingMount { viewpoint.mount }
@@ -102,6 +149,7 @@ import SwiftUI
   func sweep() {
     guard let info, mounted && !busy else { return }
     sweeping = true
+    clearLine()
     status = ""
     marks = []
     sweepID += 1
@@ -145,6 +193,11 @@ import SwiftUI
           guard let self, self.requested else { return }
           self.preview = frame
           self.up = up
+          if let lineUp = self.lineUp, simd_distance(up, lineUp) >= 0.035 {
+            self.clearLine()
+            self.zone = nil
+            self.status = "Phone moved. Check the zone and mark the line again."
+          }
           self.focal = f * Double(info.width) / 960
           if self.info == nil {
             self.status = ""
@@ -169,6 +222,7 @@ import SwiftUI
   func stop() {
     guard requested else { return }
     requested = false
+    clearLine()
     sweepID += 1
     camera.setSweep(false)
     sweeping = false
@@ -187,9 +241,9 @@ import SwiftUI
     return PortraitGeometry.guide(up: up, focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
   }
 
-  private func snapshot(_ info: CaptureInfo) -> FullSwingClip {
+  private func snapshot(_ info: CaptureInfo, id: UUID = UUID()) -> FullSwingClip {
     FullSwingClip(
-      id: UUID(), requestedAt: Date(), club: club, mount: mount, capture: info,
+      id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
       focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
   }
@@ -227,12 +281,18 @@ import SwiftUI
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
     if zoneMode && zone == nil { return "Tap the mat or drag a box around your hitting area." }
+    if markingLine {
+      return firstFloorMark == nil
+        ? "Tap the near end of a floor line parallel to your target."
+        : "Tap 1–2 m farther along that line, toward the target."
+    }
     if club.isEmpty { return "Choose the club you’re using." }
+    if viewpoint == .trailArm, PortraitAnalysis.available, let issue = selection.problem {
+      return mode == .practice ? "Video only · No estimates for this club and tee." : issue
+    }
     if zoneMode {
-      if PortraitGeometry.clubKey(club) == nil {
-        return "Video only for this club. Choose a supported club for estimates."
-      }
-      return "Start Auto now. Place one white ball anywhere inside the box."
+      return
+        "\(club) · \(selection.position). Tap Start Auto, then place one white ball inside the box."
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
       if mode == .practice {
@@ -257,18 +317,19 @@ import SwiftUI
 
   func markFailure(_ message: String) {
     marks.removeAll()
+    clearLine()
     status = message
   }
 
   func startAuto(_ play: PortraitPlay) {
     guard canStart(play.mode), viewpoint == .trailArm, let info else { return }
     do {
-      var take = snapshot(info)
+      var id = UUID()
       #if targetEnvironment(simulator)
-        if let zoneFixture, zoneMode { take = zoneFixture }
+        if let zoneFixtureID, zoneMode { id = zoneFixtureID }
       #endif
       try play.start(
-        take, recorder: self,
+        snapshot(info, id: id), recorder: self,
         ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? zone : nil)
       savedPortrait = nil
     } catch { status = error.localizedDescription }
@@ -502,14 +563,7 @@ struct FullSwingView: View {
             .accessibilityIdentifier("startPortraitAuto")
           }.frame(maxWidth: 530)
           if recorder.zoneMode {
-            HStack {
-              Label("Aim follows camera", systemImage: "viewfinder")
-                .font(.footnote).foregroundStyle(quiet)
-              Spacer()
-              Button("Clear zone") { recorder.setZone(nil) }
-                .font(.footnote.bold()).disabled(recorder.zone == nil || recorder.busy)
-                .accessibilityIdentifier("clearPortraitZone")
-            }.frame(maxWidth: 530)
+            zoneControls
           } else if recorder.ready && !recorder.marks.isEmpty {
             HStack {
               Button("Clear marks") { recorder.marks = [] }
@@ -566,7 +620,7 @@ struct FullSwingView: View {
         {
           try? await Task.sleep(for: .milliseconds(650))
           guide = false
-          recorder.club = fixture.club
+          recorder.selectClub(fixture.club)
           play.mode =
             PortraitMode.allCases.first(where: { $0.map?.mode.rawValue == mode }) ?? .practice
           do { try play.start(fixture, recorder: recorder) } catch {
@@ -584,6 +638,24 @@ struct FullSwingView: View {
     #endif
   }
 
+  private var zoneControls: some View {
+    let measured = recorder.zone?.targetLine != nil
+    return HStack {
+      Label(measured ? "Floor line" : "Camera aim", systemImage: "viewfinder")
+        .foregroundStyle(quiet)
+      Spacer()
+      Button(recorder.markingLine ? "Cancel" : measured ? "Clear aim" : "Mark aim") {
+        recorder.toggleLine()
+      }
+      .accessibilityIdentifier("markPortraitAim")
+      Spacer()
+      Button("Clear zone") { recorder.setZone(nil) }
+        .accessibilityIdentifier("clearPortraitZone")
+    }
+    .font(.footnote.bold()).frame(maxWidth: 530)
+    .disabled(recorder.zone == nil || recorder.busy)
+  }
+
   private var setup: some View {
     VStack(spacing: 12) {
       ScrollView {
@@ -598,7 +670,7 @@ struct FullSwingView: View {
           if recorder.zoneMode {
             Text("Set a hitting zone").font(.serif(29))
             Label(
-              "Point the upright phone down the target line. Camera direction is treated as straight ahead.",
+              "Point the upright phone down the target line. For better direction estimates, choose Mark aim and tap two points on a straight floor line toward the target.",
               systemImage: "iphone")
             Label(
               "Tap the mat or draw a box on the preview. You can leave the zone empty.",
@@ -635,6 +707,12 @@ struct FullSwingView: View {
             Stepper("Lens height · \(recorder.lensCM) cm", value: $recorder.lensCM, in: 30...160)
             Stepper("Tee height · \(recorder.teeMM) mm", value: $recorder.teeMM, in: 0...80)
           }.font(.subheadline.weight(.semibold)).monospacedDigit().padding(12).surface()
+          if vertical && PortraitAnalysis.available {
+            Text(
+              "Choose the club before each swing. Estimates assume a 35 mm tee for Driver and no tee for other clubs."
+            )
+            .foregroundStyle(quiet)
+          }
           if recorder.zoneMode {
             ShotDelayMenu()
             Text(
@@ -767,11 +845,7 @@ struct FullSwingView: View {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))]) {
         ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
           Button(club) {
-            if (recorder.club == "Driver") != (club == "Driver") {
-              recorder.teeMM = club == "Driver" ? 35 : 0
-              recorder.marks = []
-            }
-            recorder.club = club
+            recorder.selectClub(club)
             selecting = false
           }.buttonStyle(ToolButton())
         }
@@ -880,17 +954,44 @@ private struct PortraitZonePicker: View {
       ZStack {
         Color.clear
         if let current = drawing ?? recorder.zone { PortraitZoneBox(zone: current) }
+        if let first = recorder.firstFloorMark ?? recorder.zone?.targetLine?.nearRaw {
+          let start = display(first, size: geo.size)
+          Circle().strokeBorder(accent, lineWidth: 2).frame(width: 14, height: 14).position(start)
+          if let line = recorder.zone?.targetLine {
+            let end = display(line.farRaw, size: geo.size)
+            Path { path in
+              path.move(to: start)
+              path.addLine(to: end)
+            }.stroke(accent, lineWidth: 2)
+            Circle().fill(accent).frame(width: 9, height: 9).position(end)
+          }
+        }
       }
       .contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
-          .updating($drawing) { value, state, _ in state = box(value) }
-          .onEnded { value in recorder.setZone(box(value)) }
+          .updating($drawing) { value, state, _ in
+            if !recorder.markingLine { state = box(value) }
+          }
+          .onEnded { value in
+            if recorder.markingLine {
+              let tapped = Pixel(
+                value.location.x / max(1, geo.size.width),
+                value.location.y / max(1, geo.size.height))
+              recorder.markFloor(FullSwingViewpoint.trailArm.rawPoint(tapped))
+            } else {
+              recorder.setZone(box(value))
+            }
+          }
       )
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Hitting zone")
+      .accessibilityLabel(recorder.markingLine ? "Mark floor line" : "Hitting zone")
       .accessibilityValue(recorder.zone == nil ? "Choose area" : "Zone selected")
       .accessibilityIdentifier("portraitZone")
     }
+  }
+
+  private func display(_ p: Pixel, size: CGSize) -> CGPoint {
+    CGPoint(x: (539.5 - p.y) / 540 * size.width, y: (p.x + 0.5) / 960 * size.height)
   }
 }

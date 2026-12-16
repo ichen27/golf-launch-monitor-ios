@@ -199,7 +199,29 @@ let whiff = try solve()
 for i in 12...15 {{ candidates[i] = [] }}
 frames.removeLast()
 let malformed = try solve()
-print(String(decoding: try JSONEncoder().encode([values, whiff, malformed]), as: UTF8.self))
+frames.append([UInt8](repeating: 0, count: 464 * 192))
+// A long high-confidence reflection moves into the follow-through.
+// Make the real ball visible for only the shorter track.
+func draw(_ frame: Int, _ x: Double, _ y: Double, _ d: Double) {{
+    for j in Int(y)-6...Int(y)+6 {{
+        for i in Int(x)-6...Int(x)+6 where hypot(Double(i)-x, Double(j)-y) < d/2 {{
+            frames[frame][464*j+i] = 215
+        }}
+    }}
+}}
+draw(0, address[0], address[1], 11)
+for row in path {{ draw(Int(row[0]), row[1], row[2], row[3]) }}
+for i in 6...15 {{
+    let step = Double(i-5)
+    candidates[i].append([address[0]+7*step, address[1]-9*step, 10, 0.99])
+    candidates[i].append([1e100, -1e100, 10, 1])
+}}
+let recovered = try solve()
+candidates = Array(repeating: [], count: 16)
+for row in path.prefix(2) {{ candidates[Int(row[0])] = [Array(row.dropFirst())] }}
+let flash = try solve()
+let results = [values, whiff, malformed, recovered, flash]
+print(String(decoding: try JSONEncoder().encode(results), as: UTF8.self))
 """
         )
         solver = Path(__file__).resolve().parents[1] / "iOS/App/PortraitSolver.swift"
@@ -208,7 +230,9 @@ print(String(decoding: try JSONEncoder().encode([values, whiff, malformed]), as:
         result = subprocess.check_output(
             [str(exe)], env={**os.environ, "DIMPLE_PORTRAIT_DIR": str(self.folder)}
         )
-        values, whiff, malformed = json.loads(result)
+        values, whiff, malformed, recovered, flash = json.loads(result)
+        np.testing.assert_allclose(recovered[:3], expected, atol=0.001)
+        self.assertIsNone(flash)
         np.testing.assert_allclose(values[:3], expected, atol=0.001)
         np.testing.assert_allclose(values[3:], [70, 23, -1, 2, -3, 1, -2, 5400, -30])
         self.assertIsNone(whiff)

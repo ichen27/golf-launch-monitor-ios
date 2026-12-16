@@ -2,10 +2,18 @@ import AVFoundation
 import Foundation
 import simd
 
+/// A player-marked ground line, ordered toward the target. Both points use
+/// the same raw 960 × 540 pixel centers as the ball. Neither point is a ball.
+struct PortraitTargetLine: Codable, Equatable {
+  let nearRaw: Pixel
+  let farRaw: Pixel
+}
+
 /// Inclusive limits on the ball center in the unrotated 960 x 540 working image.
 /// A tap creates a default box. A drag can start from any corner of the preview.
 struct PortraitZone: Codable, Equatable {
   let minX, maxX, minY, maxY: Int
+  var targetLine: PortraitTargetLine?
   var center: Pixel {
     Pixel((Double(minX) + Double(maxX)) / 2, (Double(minY) + Double(maxY)) / 2)
   }
@@ -99,12 +107,25 @@ struct FullSwingAlignment: Codable {
     lensCM: Int, teeMM: Int
   ) throws {
     guard marks.count == 2, FullSwingMount(up: up) == viewpoint.mount,
-      marks.allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) }),
-      abs(simd_length(up) - 1) < 0.02, focal > 100, focal < 4000,
-      (30...160).contains(lensCM), (0...80).contains(teeMM)
+      marks.allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) })
     else { throw Issue("Check the mount and tap two points.") }
-    ballRaw = viewpoint.rawPoint(marks[0])
-    targetRaw = viewpoint.rawPoint(marks[1])
+    try self.init(
+      ball: viewpoint.rawPoint(marks[0]), projectedTarget: viewpoint.rawPoint(marks[1]),
+      up: up, focal: focal, lensCM: lensCM, teeMM: teeMM)
+  }
+
+  // A direction translated from two visible floor taps may leave the image
+  // when projected forward from a ball near the edge of the hitting zone.
+  init(
+    ball center: Pixel, projectedTarget: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
+  ) throws {
+    guard abs(simd_length(up) - 1) < 0.02, focal > 100, focal < 4000,
+      (30...160).contains(lensCM), (0...80).contains(teeMM),
+      (-0.5...959.5).contains(center.x), (-0.5...539.5).contains(center.y),
+      projectedTarget.x.isFinite, projectedTarget.y.isFinite
+    else { throw Issue("Check the mount and tap two points.") }
+    ballRaw = center
+    targetRaw = projectedTarget
     let height = Double(lensCM) / 100
     let normal = simd_normalize(up)
     var sensor = Calibration.initial

@@ -47,6 +47,13 @@ final class RecorderTests: XCTestCase {
       guard area.waitForExistence(timeout: 10) else {
         throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
       }
+      // The preview can exist during the transition from the landscape menu.
+      // Wait for the actual portrait layout before translating tap coordinates.
+      let upright = expectation(
+        for: NSPredicate { _, _ in
+          app.frame.height > app.frame.width && area.frame.width > app.frame.width * 0.5
+        }, evaluatedWith: app)
+      wait(for: [upright], timeout: 10)
       let auto = app.buttons["startPortraitAuto"]
       XCTAssertFalse(auto.isEnabled)
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.69)).tap()
@@ -57,10 +64,21 @@ final class RecorderTests: XCTestCase {
       let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.78))
       a.press(forDuration: 0.2, thenDragTo: b)
       XCTAssertTrue(auto.isEnabled)
+      let aim = app.buttons["markPortraitAim"]
+      aim.tap()
+      XCTAssertFalse(auto.isEnabled)
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.80)).tap()
+      XCTAssertFalse(auto.isEnabled)
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.68)).tap()
+      XCTAssertTrue(auto.isEnabled)
+      XCTAssertEqual(aim.label, "Clear aim")
+      aim.tap()
+      XCTAssertEqual(aim.label, "Mark aim")
       capture("Portrait zone selected")
       auto.tap()
       XCTAssertTrue(app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 8))
       XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 45))
+      XCTAssertTrue(app.buttons["portraitLiveClub"].exists)
       capture("Portrait zone flight")
       XCTAssertTrue(app.buttons["Setup"].exists)
       let end = app.buttons["End"]

@@ -107,6 +107,54 @@ final class PortraitTriggerTests: XCTestCase {
     XCTAssertEqual(observe(trigger, mat, 500..<560).filter { $0 == .departed }.count, 1)
   }
 
+  func testZoneClubChangesReacquireAndSnapshotTheCorrectTee() throws {
+    let session = UUID()
+    let pitch = Double.pi / 60
+    let up = V3(-cos(pitch), 0, -sin(pitch))
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: CaptureInfo(
+        fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+        camera: "Synthetic test", demo: false),
+      viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
+      focalPixels: 1354.5454, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: 0.002)
+    var measured = zone
+    let line = PortraitTargetLine(nearRaw: Pixel(735, 260), farRaw: Pixel(604, 239))
+    measured.targetLine = line
+    let monitor = try PortraitMonitor(setup: setup, session: session, sequence: 3, zone: measured) {
+      _ in
+    }
+    defer { monitor.stop() }
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    var n = 0
+    func observe(_ image: CVPixelBuffer) -> PortraitTrigger.State {
+      defer { n += 1 }
+      return monitor.observeBall(image, at: Double(n) / 240)
+    }
+    for _ in 0..<80 { _ = observe(ball) }
+    XCTAssertEqual(observe(ball), .armed)
+    for (index, name) in ["Driver", "3 wood", "SW 56°"].enumerated() {
+      monitor.setClub(PortraitClubSelection(name))
+      // Removing a previous ball after changing clubs must not fire a stroke.
+      for _ in 0..<65 { XCTAssertEqual(observe(mat), .searching) }
+      for _ in 0..<80 { _ = observe(ball) }
+      XCTAssertEqual(observe(ball), .armed)
+      let saved = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
+      XCTAssertEqual(saved.club, name)
+      XCTAssertEqual(saved.teeMM, index == 0 ? 35 : 0)
+      XCTAssertEqual(saved.automatic?.zone?.targetLine, line)
+      let expected = try PortraitGeometry.zoneAlignment(
+        ballRaw: mark, up: up, focal: setup.focalPixels / 2, lensCM: 90, teeMM: index == 0 ? 35 : 0,
+        targetLine: line)
+      let alignment = try XCTUnwrap(saved.alignment)
+      XCTAssertEqual(alignment.targetRaw.distance(expected.targetRaw), 0, accuracy: 1e-7)
+      XCTAssertEqual(saved.automatic?.session, session)
+      XCTAssertEqual(saved.automatic?.sequence, 4 + index)
+      XCTAssertEqual(try PortraitGeometry(saved).club, PortraitGeometry.clubKey(name))
+    }
+  }
+
   func testZoneToleratesJitterAndBriefOcclusionWithTransientReflectionAfterImpact() throws {
     let trigger = try PortraitTrigger(zone: zone)
     let first = try frame(ball: mark)
