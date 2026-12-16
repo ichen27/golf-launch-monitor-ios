@@ -74,6 +74,7 @@
 		276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */; };
 		360D7EA34AE8D2852951CC11 /* PortraitMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4194B937C61353E0B41022 /* PortraitMovie.swift */; };
 		56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CD89734830152D19C633B64 /* PortraitSolver.swift */; };
+		05C45F3FD82E428BC31E735D /* PortraitClubTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */; };
 		7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A615B14B812E306829D154E /* PortraitDetector.swift */; };
 		954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F7871232B305A151874FBB /* PortraitGeometry.swift */; };
 		C71D0E5878CA6D6C9A790F15 /* PortraitOptical.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12EAA1C3A78CFD270C0C232 /* PortraitOptical.swift */; };
@@ -179,6 +180,7 @@
 		F42C1C691D9427ABE96C4683 /* PortraitMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitMonitor.swift; sourceTree = "<group>"; };
 		3CD89734830152D19C633B64 /* PortraitSolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitSolver.swift; sourceTree = "<group>"; };
 		46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysis.swift; sourceTree = "<group>"; };
+		9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubTrace.swift; sourceTree = "<group>"; };
 		7A615B14B812E306829D154E /* PortraitDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitDetector.swift; sourceTree = "<group>"; };
 		A186362D9B10B60EDAD4576C /* PortraitReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitReview.swift; sourceTree = "<group>"; };
 		AE4194B937C61353E0B41022 /* PortraitMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitMovie.swift; sourceTree = "<group>"; };
@@ -240,6 +242,7 @@
 				175DF00EA917F580AF576381 /* PortraitPlayView.swift */,
 				638A23DF0E3051341022E3E7 /* PortraitTrigger.swift */,
 				46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */,
+				9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */,
 				7A615B14B812E306829D154E /* PortraitDetector.swift */,
 				F4F7871232B305A151874FBB /* PortraitGeometry.swift */,
 				AE4194B937C61353E0B41022 /* PortraitMovie.swift */,
@@ -571,6 +574,7 @@
 				058C86A7F32A0763FC5254EC /* PortraitPlayView.swift in Sources */,
 				E3CC20BCA36374332156B04A /* PortraitTrigger.swift in Sources */,
 				276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */,
+				05C45F3FD82E428BC31E735D /* PortraitClubTrace.swift in Sources */,
 				7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */,
 				954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */,
 				360D7EA34AE8D2852951CC11 /* PortraitMovie.swift in Sources */,
