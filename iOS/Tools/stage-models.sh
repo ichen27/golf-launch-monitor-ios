@@ -58,6 +58,10 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
     fi
     cp "$PORTRAIT_MODEL_DIR/$asset" "$portrait/$asset"
   done
+  # Older six-file bundles still use the original station model.
+  if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
+  fi
 fi
 
 # This private kit must be explicitly requested independently of regular club
