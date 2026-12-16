@@ -4,12 +4,14 @@ import SwiftUI
 enum GameMode: String, Codable {
   case range, course
   case closest = "closest-to-pin"
+  case shotLab = "shot-lab"
 
   var icon: String {
     switch self {
     case .range: return "scope"
     case .course: return "flag.fill"
     case .closest: return "target"
+    case .shotLab: return "chart.xyaxis.line"
     }
   }
 
@@ -17,6 +19,7 @@ enum GameMode: String, Codable {
     switch self {
     case .range: return yards == nil || yards == 0
     case .course: return yards == nil
+    case .shotLab: return false  // No course strokes or game checkpoints.
     case .closest: return yards.map { $0.isFinite && $0 > 0 } ?? false
     }
   }
@@ -31,9 +34,11 @@ struct GameMap: Identifiable {
   let renderer: Renderer
 
   enum Renderer {
-    case practice
+    case practice, analytics
     case web(resource: String)
   }
+  static let shotLab = GameMap(
+    id: "shot-lab", name: "Shot Lab", mode: .shotLab, holes: 0, renderer: .analytics)
   static let range = GameMap(
     id: "range", name: "Range", mode: .range, holes: 0,
     renderer: Bundle.main.url(forResource: "range", withExtension: "html") != nil
@@ -53,7 +58,7 @@ struct GameMap: Identifiable {
       renderer: .web(resource: "index"))
   ]
   static func find(_ id: String) -> GameMap? {
-    ([range, cove, closest] + courses).first { $0.id == id }
+    ([range, cove, closest, shotLab] + courses).first { $0.id == id }
   }
 }
 
@@ -99,7 +104,7 @@ struct GameOptions: Codable, Equatable {
       else { throw Issue("Check the holes, wind and altitude before starting.") }
     case .closest:
       guard Self.targets.contains(targetYards) else { throw Issue("Choose an available flag.") }
-    case .range: break
+    case .range, .shotLab: break
     }
   }
 }
@@ -141,6 +146,7 @@ struct RoundRecord: Codable, Identifiable {
   var portraitFoam: PracticeBall?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
+    if mode == .shotLab { return "Shot analysis" }
     guard mode == .course else { return "Range practice" }
     let scores = checkpoint?.scores.compactMap { $0 } ?? []
     return

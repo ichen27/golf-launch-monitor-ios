@@ -20,6 +20,7 @@ struct SessionSummary {
     unlinked = videos.filter { !linked.contains($0.id) }
     recordings = Set(videos.map(\.id)).union(items.filter(\.hasMovie).map { $0.portraitClipID ?? $0.id })
     accepted = items.filter { shot in
+      if round.mode == .shotLab { return Self.standalone(shot, in: round) }
       guard let stroke = shot.game else { return Self.standalone(shot, in: round) }
       return stroke.id == shot.id && stroke.mulligan != true && shot.id != round.checkpoint?.pending
     }
@@ -28,7 +29,11 @@ struct SessionSummary {
   // Catalyst and early standalone recorders have no game settings or checkpoint.
   // A late automatic capture can have carry even if the game rejected the shot.
   static func standalone(_ shot: Shot, in round: RoundRecord) -> Bool {
-    round.camera == .horizontal && round.mode == .range && round.options == nil
+    if round.mode == .shotLab {
+      return shot.roundID == round.id && shot.mapID == round.mapID && shot.game == nil
+        && shot.error == nil && shot.launchForPlay?.valid == true && shot.carry?.isFinite == true
+    }
+    return round.camera == .horizontal && round.mode == .range && round.options == nil
       && round.checkpoint == nil && shot.sourceSignal == nil && shot.carry != nil
   }
 
@@ -206,7 +211,7 @@ struct SessionDetail: View {
               }
             }
           }
-          if round.mode == .range {
+          if round.mode == .range || round.mode == .shotLab {
             let distances = plotted.compactMap(\.carry)
             HStack {
               Reading(label: "Shots", value: "\(plotted.count)")
@@ -223,7 +228,11 @@ struct SessionDetail: View {
                 unit: "yd")
             }
             if distances.count > 1 { CarryHistory(shots: filtered, counted: Set(plotted.map(\.id))).id(club) }
-            if !distances.isEmpty {
+            if round.mode == .shotLab {
+              let total = filtered.filter { $0.sourceSignal != .manual }.count + (accepted?.unlinked.count ?? 0)
+              Text("Simulated carry · \(distances.count) of \(total) saved attempts counted")
+                .font(.footnote).foregroundStyle(quiet)
+            } else if !distances.isEmpty {
               let coverage =
                 "Simulated carry · \(distances.count) of \(filtered.count) records counted"
               Text(
