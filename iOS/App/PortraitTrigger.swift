@@ -5,7 +5,7 @@ import Foundation
 /// Camera-queue trigger for the upright trail-arm view. Keep the sensor axes
 /// here (960 × 540). Only a saved clip's analysis can validate an outgoing track.
 final class PortraitTrigger {
-  enum State: Equatable { case searching, armed, departed }
+  enum State: Equatable { case searching, lowContrast, armed, checking, departed }
 
   private(set) var impactTime: Double?
   private(set) var center: Pixel?
@@ -63,6 +63,7 @@ final class PortraitTrigger {
 
   private var x, y: Int
   private let zone: PortraitZone?
+  private let foam: FoamTrigger?
   private var image = [UInt8](repeating: 0, count: side * side)
   private var last: Double?
   private var lastScan = -Double.infinity
@@ -84,21 +85,30 @@ final class PortraitTrigger {
   private var replacement: (point: Pixel, time: Double)?
   private var candidate: Pixel?
 
-  init(ballRaw: Pixel) throws {
+  init(ballRaw: Pixel, foam: Bool = false) throws {
     guard (20..<940).contains(ballRaw.x.rounded()), (20..<520).contains(ballRaw.y.rounded()) else {
       throw Issue("Keep the resting ball farther from the edge of the portrait frame.")
     }
     zone = nil
-    x = Int(ballRaw.x.rounded())
-    y = Int(ballRaw.y.rounded())
+    let u = Int(ballRaw.x.rounded())
+    let v = Int(ballRaw.y.rounded())
+    x = u
+    y = v
+    self.foam =
+      foam
+      ? FoamTrigger(
+        zone: PortraitZone(
+          minX: max(20, u - 9), maxX: min(939, u + 9), minY: max(20, v - 9), maxY: min(519, v + 9)))
+      : nil
   }
 
-  init(zone: PortraitZone) throws {
+  init(zone: PortraitZone, foam: Bool = false) throws {
     guard zone.valid
     else {
       throw Issue("Keep the hitting zone inside the camera frame.")
     }
     self.zone = zone
+    self.foam = foam ? FoamTrigger(zone: zone) : nil
     x = zone.minX
     y = zone.minY
   }
@@ -132,6 +142,7 @@ final class PortraitTrigger {
   }
 
   func reset() {
+    foam?.reset()
     impactTime = nil
     center = nil
     anchor = nil
@@ -146,6 +157,12 @@ final class PortraitTrigger {
   }
 
   func observe(_ pixel: CVPixelBuffer, at seconds: Double) -> State {
+    if let foam {
+      let state = foam.observe(pixel, at: seconds)
+      center = foam.center
+      impactTime = foam.impactTime
+      return state
+    }
     if impactTime != nil || last.map({ seconds <= $0 || seconds - $0 > 0.06 }) == true {
       reset()
     }
