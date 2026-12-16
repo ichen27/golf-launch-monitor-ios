@@ -2,15 +2,17 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**, then [select the camera](../examples/ios/README.md#choose-a-camera). The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. Under [Position](../examples/ios/README.md#choose-a-position), tap a dot to see how to place the phone, then tap **Set up camera**. The diagram shows a right-handed golfer from above.
 
-| Camera | How to use it | What the recording supports |
+Dimple remembers the last position you used for play. **Sessions** and the home screen’s resume card show the position saved for each game. Resume keeps that position, the original round settings and the current lie. Start a new game to change positions.
+
+| Position | Phone placement | What the recording supports |
 | --- | --- | --- |
-| [Swing](../docs/WHOLE-SWING-IOS.md) | Stand the phone upright near the trail arm. | Full-body replay with optional [motion review](../docs/SWING-MOTION.md). Body points are two-dimensional. Small club and ball details can be hard to resolve. |
-| [Horizontal](#horizontal-setup) | Turn the top edge left and use the angled rear view. | Closer clubhead and ball footage. A rear view cannot directly show the striking surface at contact. Spin can still be estimated or unavailable. |
-| [Strike](../docs/STRIKE.md) | In Range only, tap **Open Strike**. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white ball. Bursts are saved separately. Strike creates no game or score and leaves the last game camera unchanged. |
+| [Behind](../docs/WHOLE-SWING-IOS.md) | Stand the phone upright behind you, in line with your hands. | Full-body replay with optional [motion review](../docs/SWING-MOTION.md). Body points are two-dimensional. Small club and ball details can be hard to resolve. |
+| [Trail side](#horizontal-setup) | Place the phone behind the ball, to the right of the target line looking downrange. Turn the top edge left. | Closer clubhead and ball footage. A rear view cannot directly show the striking surface at contact. Spin can still be estimated or unavailable. |
+| [Lead side](../docs/STRIKE.md) | Range only. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white regulation ball. Bursts are saved separately. This position creates no game or score and leaves your last game position unchanged. |
 
-The two game cameras estimate launch and share the same flight, bounce and roll simulation. Accuracy, trigger reliability and latency still need real-device measurements.
+**Behind** and **Trail side** estimate launch and share the same flight, bounce and roll simulation. Accuracy, trigger reliability and latency still need real-device measurements.
 
 Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
@@ -28,7 +30,7 @@ Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. O
 
 ## Shot Lab
 
-Choose **Play → Shot Lab → Swing** for an upright, full-body view or **Horizontal** for a closer look at the ball. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
+Choose **Play → Shot Lab → Behind** for an upright, full-body view or **Trail side** for a closer look at the ball. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
 
 - **Live** pairs the camera with ball speed, launch angle and direction, carry, total, apex, spin, club speed and smash factor. Tap the arrows on the camera to expand it or return to the readings.
 - **Numbers** shows the shot in detail. Carry ends at first landing. Total includes bounce and roll on a simulated level fairway in still air. Offline distance and deviation describe each endpoint relative to the target line. Left and right are from behind the ball looking toward the target.
@@ -74,9 +76,9 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 ## Play a swing
 
-These steps cover **Swing**. For **Horizontal**, use the [landscape instructions](#horizontal-setup).
+These steps cover **Behind**. For **Trail side**, use the [landscape instructions](#horizontal-setup).
 
-1. On **Play**, choose a game. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
+1. On **Play**, choose a game and tap **Behind** under **Position**. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
 2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the square onto the mat, drag a corner to resize it or tap to reposition. An empty square is fine. Use **Mark aim** in Equipment if the camera points away from the target.
 3. Tap **Start Range**, **Start challenge** or **Start round**. Place one ball in the square and wait for **Ready to swing**. **Auto** switches from the camera to the game when the tracker and game are ready. Tap **Camera** or **Game** to hold that view until you select **Auto** again.
 4. Use the club menu between swings. The grid button opens **Views** for **Map**, **Impact**, **Data** or **Replay** when available. Scoring pauses during inspection. Wait for a fresh Ready cue on return. **Play now** skips the current playback delay.
@@ -92,9 +94,9 @@ The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring
 
 ### Horizontal setup
 
-Select **Horizontal → Where to place the phone** to compare **Reference** and **Closer · Trial**. The diagram shows the lens position for right-handed play, looking downrange. The reference is 1.77 m behind the ball and 57 cm right of the target line. The trial is 1.65 m behind and 60 cm right. Both use an 89 cm lens height. Use your measured height and recheck aim after every move. The guide does not set calibration or change the estimator. The [matched simulation](../docs/HORIZONTAL-VIEWS.md) found a larger image but fewer usable club tracks at the closer mount.
+Select **Trail side → Placement guide** to compare **Reference** and **Closer · Trial**. The diagram shows the lens position for right-handed play, looking downrange. The reference is 1.77 m behind the ball and 57 cm right of the target line. The trial is 1.65 m behind and 60 cm right. Both use an 89 cm lens height. Use your measured height and recheck aim after every move. The guide does not set calibration or change the estimator. The [matched simulation](../docs/HORIZONTAL-VIEWS.md) found a larger image but fewer usable club tracks at the closer mount.
 
-Keep the stand in your own bay, clear of the golfer, shot path and divider. Switch to Swing if the stand would obstruct another player.
+Keep the stand in your own bay, clear of the golfer, shot path and divider. Switch to **Behind** if the stand would obstruct another player.
 
 1. **Camera** — Allow camera access. Put the phone on a steady stand clear of the swing and ball path. Turn the top edge left. Frame the mat and early flight. Tap **Enter lens height**, enter the measured height from the mat to the center of the rear lens in whole centimeters (10–160), then tap **Set ball zone**.
 2. **Zone** — Tap the hitting spot or drag the square over it. Leave room clear of yellow stripes. The pale dots assume level ground. Choose **Ball type** for regulation or foam. **Lens / tee** includes tee height and optional exposure settings. Tap **Use this zone**.
@@ -231,7 +233,7 @@ BallNet handles setup, manual clips and 120 fps shots. It also retries an automa
 
 ## Record a paired shot
 
-These steps use Horizontal. See [portrait recording](../docs/WHOLE-SWING-IOS.md) for Swing.
+These steps use **Trail side**. See [portrait recording](../docs/WHOLE-SWING-IOS.md) for **Behind**.
 
 1. Place the phone on a stable support behind the ball, with the top edge to the left, on a level hitting surface. Keep the entire setup clear of the swing. Use bright light. Select **Use camera** and grant access. The app requests the rear wide camera at 240 fps or falls back to 120 fps on compatible devices.
 2. Tap **Lens / tee**. Measure the lens center above the hitting surface in cm and the gap from the surface to the bottom of the ball in mm. Enter zero for a ball on the mat. Drag the square over the resting ball. In collection mode without detection, center the square on the ball manually.

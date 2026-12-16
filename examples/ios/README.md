@@ -2,9 +2,9 @@
 
 The iPhone simulator previews use synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
 
-## Choose a camera
+## Choose a position
 
-Choose **Swing** for full-body replay or **Horizontal** for a closer look at the club and ball. The same choice is available in all four modes. **Strike** is an unscored Range experiment. The [placement comparison](../../docs/HORIZONTAL-VIEWS.md) explains the closer trial.
+Under **Position**, tap a dot to see where to put the phone. The diagram shows a right-handed golfer from above. All four modes offer **Behind** for full-body replay and **Trail side** for a [close-up of the club and ball](../../docs/HORIZONTAL-VIEWS.md). A new Range session also offers **Lead side** for [experimental, unscored impact review](../../docs/STRIKE.md).
 
 | Range | Horizontal placement | Play a Course | Closest to the Pin |
 | --- | --- | --- | --- |

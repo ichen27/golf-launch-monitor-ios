@@ -77,6 +77,7 @@
 		8916D1918391138DB3C452A8 /* FoamAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FBCE2ABE4984D22808424B /* FoamAppearance.swift */; };
 		8B33E3FD6E92B0F9558D10F5 /* layout.json in Resources */ = {isa = PBXBuildFile; fileRef = 111A4BC3DEE2ADF4B39630FC /* layout.json */; };
 		8E454DEEA4A18EE7E08F589B /* PlayHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B1014A5F19F6E023EEE543 /* PlayHome.swift */; };
+		44F9F69F7B099267E4F99E38 /* PositionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B99D4CB2258D7BD5F90A84 /* PositionPicker.swift */; };
 		8F6FBB8EAFBB078B2D04FB81 /* Records.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF6F3E54B5E20E3952401F8 /* Records.swift */; };
 		92BB513FFD58D85961C4FDD6 /* StrikeClubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E291E87CD91DD1974E2AA4 /* StrikeClubTests.swift */; };
 		94CB611E5B372B64B412996C /* SwingScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36612B483C0DE512AB81F76 /* SwingScope.swift */; };
@@ -194,6 +195,7 @@
 		256359FF38C385A9D8B92949 /* FullSwingClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingClip.swift; sourceTree = "<group>"; };
 		2619B9A0DF352E7FD70139C6 /* StrikeApproach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeApproach.swift; sourceTree = "<group>"; };
 		29B1014A5F19F6E023EEE543 /* PlayHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayHome.swift; sourceTree = "<group>"; };
+		16B99D4CB2258D7BD5F90A84 /* PositionPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionPicker.swift; sourceTree = "<group>"; };
 		2AE090B1C984E98FA594B912 /* StudyStrike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyStrike.swift; sourceTree = "<group>"; };
 		3117F69005BFAA0B6A78E9DA /* ImpactDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactDiagram.swift; sourceTree = "<group>"; };
 		325CC8F50E93B401C21082F3 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = SOURCE_ROOT; };
@@ -367,6 +369,7 @@
 				11ACC6431C72D62794085970 /* MissEvidence.swift */,
 				45954574783DA0FD93D28744 /* PlacementView.swift */,
 				29B1014A5F19F6E023EEE543 /* PlayHome.swift */,
+				16B99D4CB2258D7BD5F90A84 /* PositionPicker.swift */,
 				46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */,
 				11B3815282741152ABA200D0 /* SwingBody.swift */,
 				3274EE9B087C1BA7191D3BB3 /* SwingImpact.swift */,
@@ -752,6 +755,7 @@
 				B3FF3273A441014DFE9268AA /* Placement.swift in Sources */,
 				F049A306AC4DD42CA793340E /* PlacementView.swift in Sources */,
 				8E454DEEA4A18EE7E08F589B /* PlayHome.swift in Sources */,
+				44F9F69F7B099267E4F99E38 /* PositionPicker.swift in Sources */,
 				276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */,
 				5CA08A55102AA5D008E3D06F /* SwingBody.swift in Sources */,
 				0595A92D14CFC10D7386D4C0 /* SwingImpact.swift in Sources */,

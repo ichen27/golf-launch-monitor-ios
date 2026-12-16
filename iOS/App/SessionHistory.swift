@@ -14,7 +14,7 @@ struct SessionSummary {
     // Older versions let players continue a horizontal round in Swing.
     let hasEarlierAngle = round.cameraModel == nil && round.camera == .swing
       && items.contains { !$0.virtual && $0.portraitClipID == nil }
-    cameraLabel = hasEarlierAngle ? "Horizontal + Swing" : round.camera.label
+    cameraLabel = hasEarlierAngle ? "Trail side + Behind" : round.camera.label
     let linked = Set(items.map { $0.portraitClipID ?? $0.id })
     let videos = clips.filter { $0.automatic?.session == round.id }
     unlinked = videos.filter { !linked.contains($0.id) }

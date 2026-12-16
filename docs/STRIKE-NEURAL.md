@@ -1,6 +1,6 @@
 # Neural refinement for Strike
 
-Open **Range → Strike → Open Strike** in Dimple. For the tested configuration set the arrow right, point the rear camera 58° below horizontal and keep the long edge level and parallel to the shot. Place a white regulation ball about one third across the preview. Use 240 fps and bright light for a short exposure near 1/6000 s. [Placement and burst export](STRIKE.md) apply to this build. Strike remains unscored.
+In Dimple, open **Range → Lead side → Set up camera**. For the tested configuration set the arrow right, point the rear camera 58° below horizontal and keep the long edge level and parallel to the shot. Place a white regulation ball about one third across the preview. Use 240 fps and bright light for a short exposure near 1/6000 s. [Placement and burst export](STRIKE.md) apply to this build. Strike remains unscored.
 
 In the illustrated 6-iron trial (seed 30300000), the lens was 1.54 m above the resting ball, 0.96 m across the line and 0.39 m downrange. It looked across the line at a spot ahead of the ball. The renderer varies the lens distance and offset. It models a mat, club and ball, without the golfer, other players or real-world reflections.
 

@@ -1,6 +1,6 @@
 # Portrait setup and swing recording
 
-Build the SwingScope scheme with the [iOS instructions](../iOS/README.md) and matching private player and model inputs. On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**. Select **Swing**, check the game settings and tap **Set up camera**. The rear preview opens directly. The back arrow leaves setup without starting a round.
+Build the SwingScope scheme with the [iOS instructions](../iOS/README.md) and matching private player and model inputs. On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**. Under **Position**, tap **Behind**, check the game settings and tap **Set up camera**. The rear preview opens directly. The back arrow leaves setup without starting a round.
 
 For unscored swings, tap **…** on Play and choose **Record only** in **More**. Open **Sessions → Clips** to review saved recordings without starting the camera.
 
@@ -9,7 +9,7 @@ For unscored swings, tap **…** on Play and choose **Record only** in **More**.
 Measure your actual setup. Keep the stand outside the swing and ball path.
 
 - **Portrait**. Place the rear camera beside the golfer’s trail arm, looking toward the target. Measure 2.5 m back from the ball along the shot line, then move 48 cm toward the feet, approximately on the hand line. Set the lens 90 cm above the ground, aimed parallel to the target line. Start level in **Two marks**. In **Hitting zone**, tilt up to bring the shoes and ball lower in the image. The original 3° downward setup is still available. See the [framing comparison](PORTRAIT-ACCURACY.md#framing-tradeoff). Stand the phone upright, charging port down. Check that you see a side profile, with the ball to the right of the player. These dimensions assume a right-handed golfer.
-- **Historical recordings**. Recordings keep their original aspect ratio. Saved games reopen with their original camera. Choose [Horizontal](../iOS/README.md#horizontal-setup) for the angled rear camera in any new game.
+- **Historical recordings**. Recordings keep their original aspect ratio. Saved games reopen with their original camera. Choose [Trail side](../iOS/README.md#horizontal-setup) for the angled rear camera in any new game.
 - **Equipment**. Tap the summary below the camera. Select your club and **Regulation** or **Foam**. For foam, expand the profile to verify material, mass and diameter. Measure lens height from the mat to the lens center and tee height from the mat to the bottom of the ball. Use 0 mm for a ball on the mat. The app remembers approved equipment, including tee height by club. A resumed round retains its ball profile.
 - **Timing**. For an optional check, open **Equipment → Help → Camera and timing → Timing**. Keep the phone fixed and slide a rigid, high-contrast horizontal edge up and down through the middle of the frame for six seconds.
 
