@@ -619,7 +619,9 @@ struct FullSwingView: View {
     }
     #if targetEnvironment(simulator)
       .task {
-        guard !ranFixture else { return }
+        // Opening Sessions → Clips during a replay test must stay read-only.
+        // Launch arguments still apply when the archive creates a fresh view.
+        guard !ranFixture, !library else { return }
         ranFixture = true
         if CommandLine.arguments.contains("-portraitZoneFixture"),
           let take = FullSwingClip.recent().first(where: {
