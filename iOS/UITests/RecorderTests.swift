@@ -27,6 +27,11 @@ final class RecorderTests: XCTestCase {
       guard ball.waitForExistence(timeout: 3) else {
         throw XCTSkip("Optional portrait model assets required.")
       }
+      let framing = app.segmentedControls["portraitFraming"]
+      XCTAssertTrue(framing.buttons["Low guide"].isSelected)
+      framing.buttons["Level guide"].tap()
+      XCTAssertTrue(framing.buttons["Level guide"].isSelected)
+      framing.buttons["Low guide"].tap()
       ball.buttons["Foam"].tap()
       let help = app.staticTexts.containing(
         NSPredicate(format: "label CONTAINS %@", "white foam ball")).firstMatch
@@ -141,6 +146,30 @@ final class RecorderTests: XCTestCase {
       }
     }
 
+    func testOptionalPortraitTwoMarkOutline() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-openFullSwing", "-openTrailArm", "-portraitZoneFixture"]
+      app.launch()
+      let area = app.descendants(matching: .any)["portraitZone"].firstMatch
+      guard area.waitForExistence(timeout: 10) else {
+        throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
+      }
+      app.buttons["cameraGuide"].tap()
+      app.segmentedControls.buttons["Two marks"].tap()
+      app.buttons["frameFullSwing"].tap()
+      let outline = app.descendants(matching: .any)["portraitStanceGuide"].firstMatch
+      XCTAssertTrue(outline.waitForExistence(timeout: 4))
+      capture("Two marks outline")
+      let start = app.buttons["startPortraitAuto"]
+      XCTAssertFalse(start.isEnabled)
+      // The outline is transparent to the tap that marks the actual ball.
+      outline.coordinate(withNormalizedOffset: CGVector(dx: 0.735, dy: 0.70)).tap()
+      XCTAssertFalse(outline.exists)
+      app.buttons["Clear marks"].tap()
+      XCTAssertTrue(outline.waitForExistence(timeout: 3))
+      XCTAssertFalse(start.isEnabled)
+    }
+
     func testOptionalPortraitHittingZone() throws {
       let app = XCUIApplication()
       app.launchArguments += [
@@ -162,25 +191,42 @@ final class RecorderTests: XCTestCase {
       XCTAssertFalse(auto.isEnabled)
       let hint = app.staticTexts["portraitStanceHint"]
       XCTAssertTrue(hint.waitForExistence(timeout: 4))
-      capture("Lower camera guide")
-      area.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.69)).tap()
+      let outline = app.descendants(matching: .any)["portraitStanceGuide"].firstMatch
+      XCTAssertTrue(outline.waitForExistence(timeout: 4))
+      let lane = app.descendants(matching: .any)["portraitAimLane"].firstMatch
+      XCTAssertTrue(lane.waitForExistence(timeout: 4))
+      XCTAssertEqual(lane.value as? String, "Camera aim")
+      capture("Portrait stance outline")
+      // Tap through the ring, then clear and drag a zone away from it.
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.718, dy: 0.86)).tap()
+      XCTAssertTrue(outline.waitForNonExistence(timeout: 4))
       XCTAssertTrue(auto.isEnabled)
       XCTAssertTrue(hint.label.contains("Zone center"))
+      XCTAssertTrue(app.staticTexts.containing(
+        NSPredicate(format: "label CONTAINS %@", "use Mark aim")).firstMatch.exists)
       app.buttons["clearPortraitZone"].tap()
       XCTAssertFalse(auto.isEnabled)
+      XCTAssertTrue(outline.waitForExistence(timeout: 3))
       let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.62))
       let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.78))
       a.press(forDuration: 0.2, thenDragTo: b)
       XCTAssertTrue(auto.isEnabled)
+      XCTAssertFalse(outline.exists)
       let aim = app.buttons["markPortraitAim"]
       aim.tap()
+      XCTAssertFalse(lane.exists)
+      XCTAssertFalse(outline.exists)
       XCTAssertFalse(auto.isEnabled)
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.80)).tap()
       XCTAssertFalse(auto.isEnabled)
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.68)).tap()
       XCTAssertTrue(auto.isEnabled)
       XCTAssertEqual(aim.label, "Clear aim")
+      XCTAssertTrue(lane.waitForExistence(timeout: 3))
+      XCTAssertEqual(lane.value as? String, "Floor aim")
+      capture("Portrait floor aim")
       aim.tap()
+      XCTAssertEqual(lane.value as? String, "Camera aim")
       XCTAssertEqual(aim.label, "Mark aim")
       capture("Portrait zone selected")
       auto.tap()
