@@ -1,6 +1,16 @@
 # Dimple on iPhone
 
-These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
+The iPhone simulator previews use synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
+
+## Choose a camera
+
+Choose **Swing** for full-body replay or **Horizontal** for a closer look at the club and ball. The same choice is available in all three games. **Strike** is an unscored Range experiment. The [placement comparison](../../docs/HORIZONTAL-VIEWS.md) explains the closer trial.
+
+| Range | Horizontal placement | Play a Course | Closest to the Pin |
+| --- | --- | --- | --- |
+| ![Range camera choices](cameras/range.jpg) | ![Closer trial as seen standing behind the ball](cameras/placement.jpg) | ![Course camera and round settings](cameras/course.jpg) | ![Camera choice and target distance](cameras/closest.jpg) |
+
+Captured on the Dimple iPhone 18 Pro simulator at [93772b6](https://github.com/ichen27/golf-launch-monitor-ios/commit/93772b6). The installed Unity framework and scene data matched the simulator export. The older landscape examples below show the horizontal recorder.
 
 ## Choose a mode
 

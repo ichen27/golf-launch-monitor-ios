@@ -2,7 +2,7 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then select the camera. The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
+On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then [select the camera](../examples/ios/README.md#choose-a-camera). The last choice carries over to new games. **Sessions** and the home screen’s resume card show the saved camera. Resume keeps that camera, the original round settings and the current lie. Start a new session to change cameras.
 
 | Camera | How to use it | What the recording supports |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ For a landscape 240 fps swing with a reliable launch, tap **Club** in the replay
 
 ### Horizontal camera and examples
 
-In the earlier live camera setup, tap **Club** or the selected club. Tap **Irons** to see 2–9 in two rows. Tap an iron to apply the label and close the grid. For a 56° sand wedge, choose **Wedge loft → SW 56°**. Reopening the grid starts in the selected club’s group. During automatic play the same picker is available at the lower left while placing the ball or waiting to swing. It remembers your last choice across sessions. Use **Clear club** to leave the label blank. The label is saved with each new recording, including a no-read. The club's static loft does not override measured launch angle, speed or spin.
+In the horizontal camera setup, tap **Club** or the selected club. Tap **Irons** to see 2–9 in two rows. Tap an iron to apply the label and close the grid. For a 56° sand wedge, choose **Wedge loft → SW 56°**. Reopening the grid starts in the selected club’s group. During automatic play the same picker is available at the lower left while placing the ball or waiting to swing. It remembers your last choice across sessions. Use **Clear club** to leave the label blank. The label is saved with each new recording, including a no-read. The club's static loft does not override measured launch angle, speed or spin.
 
 For a driver, choose **Woods → Driver**. Measure the gap from the mat to the bottom of the ball in millimeters, then tap **Apply**. For a ball resting directly on the mat, tap **Ball on mat · 0 mm**. The live button shows the current gap. Check this each time you set up the camera, even when the club is remembered. To change the gap, select Driver again. When switching away from a raised tee, confirm the new gap or return to the mat. Wait for **Ready** after any change.
 
