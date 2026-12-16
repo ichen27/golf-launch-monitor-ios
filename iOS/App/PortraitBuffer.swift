@@ -7,6 +7,7 @@ final class PortraitBuffer {
   private struct Request {
     let url: URL
     let impact: Double
+    let prepare: () throws -> Void
     let done: (Result<Double, Error>) -> Void
     var end: Double { impact + 1.3 }
   }
@@ -47,7 +48,10 @@ final class PortraitBuffer {
 
   /// The result is the event's time in the saved movie, relative to its first
   /// keyframe. It remains valid even when the camera has dropped some frames.
-  func save(to url: URL, impact: Double, done: @escaping (Result<Double, Error>) -> Void) {
+  func save(
+    to url: URL, impact: Double, prepare: @escaping () throws -> Void = {},
+    done: @escaping (Result<Double, Error>) -> Void
+  ) {
     guard !stopped, impact.isFinite, let last, impact <= last else {
       done(.failure(Issue("Impact outside the active video session.")))
       return
@@ -56,7 +60,7 @@ final class PortraitBuffer {
       done(.failure(Issue("Video storage is busy. This swing could not be saved.")))
       return
     }
-    pending.append(Request(url: url, impact: impact, done: done))
+    pending.append(Request(url: url, impact: impact, prepare: prepare, done: done))
     pending.sort { $0.end < $1.end }
     exportReady()
   }
@@ -100,6 +104,9 @@ final class PortraitBuffer {
         .appendingPathComponent(".\(UUID().uuidString).mov")
       defer { try? FileManager.default.removeItem(at: partial) }
       do {
+        // Keep folder and sidecar I/O off the 240 fps sample queue, including
+        // when stop() flushes a swing before the full follow-through arrives.
+        try request.prepare()
         let packets = try Self.window(frames, impact: request.impact, end: request.end)
         let offset = request.impact - packets[0].presentationTimeStamp.seconds
         try await ImpactBuffer.write(packets, to: partial, mount: .portrait)

@@ -44,7 +44,8 @@ struct CameraTrace {
   /// already handled rolling shutter in the launch fit. Replay uses movie PTS.
   init?(portrait result: PortraitAnalysis, setup: PortraitGeometry, times: [Double]) {
     guard let speedEstimate = result.values.first,
-      let window = try? PortraitMovie.window(at: result.frame, times: times), !result.track.isEmpty
+      let window = try? PortraitMovie.window(at: result.frame, times: times, foam: result.foam != nil),
+      !result.track.isEmpty
     else { return nil }
     var points = [Sample]()
     for row in result.track {
@@ -56,8 +57,10 @@ struct CameraTrace {
       let p = Pixel(row[1] + Double(setup.offset[0]), row[2] + Double(setup.offset[1]))
       points.append(Sample(point: p, time: t))
     }
-    let ball = Pixel(
-      setup.address[0] + Double(setup.offset[0]), setup.address[1] + Double(setup.offset[1]))
+    let origin = setup.alignment.ballRaw
+    let raw = result.foam == nil ? origin : result.refinedFoamBall ?? origin
+    guard raw.distance(origin) <= 6 else { return nil }
+    let ball = Pixel(539 - raw.y, raw.x)
     let start = min(times[result.frame], points[0].time)
     samples = [Sample(point: ball, time: start)] + points
     imageSize = CGSize(width: 540, height: 960)
