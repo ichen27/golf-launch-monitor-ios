@@ -26,7 +26,7 @@ final class RecorderTests: XCTestCase {
         throw XCTSkip("Optional portrait model assets required.")
       }
       XCTAssertLessThan(app.frame.width, app.frame.height)
-      XCTAssertFalse(start.isEnabled, "The camera has no valid ball and target yet.")
+      XCTAssertFalse(start.isEnabled, "Select an area before starting.")
       XCTAssertTrue(app.buttons["recordFullSwing"].exists)
       capture("Portrait camera controls")
       app.buttons["portraitMode"].tap()
@@ -35,6 +35,41 @@ final class RecorderTests: XCTestCase {
       }
       app.buttons["Capture only"].tap()
       XCTAssertFalse(start.isEnabled)
+    }
+
+    func testOptionalPortraitHittingZone() throws {
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-openFullSwing", "-openTrailArm", "-portraitZoneFixture", "-SwingScope.shotDisplayDelay", "0",
+      ]
+      app.launch()
+      let area = app.descendants(matching: .any)["portraitZone"].firstMatch
+      guard area.waitForExistence(timeout: 10) else {
+        throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
+      }
+      let auto = app.buttons["startPortraitAuto"]
+      XCTAssertFalse(auto.isEnabled)
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.69)).tap()
+      XCTAssertTrue(auto.isEnabled)
+      app.buttons["clearPortraitZone"].tap()
+      XCTAssertFalse(auto.isEnabled)
+      let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.62))
+      let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.78))
+      a.press(forDuration: 0.2, thenDragTo: b)
+      XCTAssertTrue(auto.isEnabled)
+      capture("Portrait zone selected")
+      auto.tap()
+      XCTAssertTrue(app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 8))
+      XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 45))
+      capture("Portrait zone flight")
+      XCTAssertTrue(app.buttons["Setup"].exists)
+      let end = app.buttons["End"]
+      let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
+      wait(for: [ready], timeout: 15)
+      end.tap()
+      app.buttons["End session"].tap()
+      XCTAssertTrue(auto.waitForExistence(timeout: 8))
+      XCTAssertTrue(auto.isEnabled)
     }
 
     func testOptionalPortraitAutoRange() throws {

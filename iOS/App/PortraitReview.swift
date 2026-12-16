@@ -40,6 +40,12 @@ struct PortraitReview: View {
               .foregroundStyle(caution).font(.subheadline)
             if result != nil { Text("Previous result retained").font(.caption.bold()) }
           }
+          if clip.automatic?.zone != nil {
+            Label(
+              "Hitting zone · Direction and offline estimates assume the camera faces down the target line.",
+              systemImage: "viewfinder"
+            ).font(.footnote).foregroundStyle(quiet)
+          }
           if let result { readings(result) }
           if !running {
             Button(result == nil ? "Analyze swing" : "Find impact again") {

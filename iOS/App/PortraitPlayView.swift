@@ -31,6 +31,9 @@ struct PortraitPlayView: View {
       if play.mode == .practice {
         if let frame = recorder.preview {
           Image(decorative: frame, scale: 1, orientation: .right).resizable().scaledToFit()
+            .overlay {
+              if let zone = play.zone { PortraitZoneBox(zone: zone, locked: play.armed) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 14))
         } else {
           Spacer()
@@ -50,7 +53,11 @@ struct PortraitPlayView: View {
             )
             .id(room.id)
             .allowsHitTesting(countdown.remaining == 0 && play.reservation == nil)
-            if loading { ProgressView("Loading game…").tint(accent) }
+            if loading {
+              ProgressView("Loading game…").tint(accent).frame(
+                maxHeight: .infinity, alignment: .bottom
+              ).padding(.bottom, 18)
+            }
           } else {
             Text("Game unavailable. Clips are still saved. Return to Setup to try again.")
               .multilineTextAlignment(.center).padding()
@@ -63,6 +70,17 @@ struct PortraitPlayView: View {
       }
       VStack(spacing: 7) {
         HStack(spacing: 8) {
+          if let zone = play.zone, play.mode != .practice, let frame = recorder.preview {
+            let rect = CGRect(
+              x: zone.minX * 2, y: zone.minY * 2,
+              width: (zone.maxX - zone.minX + 1) * 2, height: (zone.maxY - zone.minY + 1) * 2)
+            if let patch = frame.cropping(to: rect) {
+              Image(decorative: patch, scale: 1, orientation: .right)
+                .resizable().scaledToFit()
+                .overlay(Rectangle().strokeBorder(ready ? accent : quiet, lineWidth: 1.5))
+                .frame(width: 52, height: 48).accessibilityLabel("Live hitting zone")
+            }
+          }
           Circle().fill(ready ? accent : quiet).frame(width: 9, height: 9)
           Text(failed || unavailable ? "Capture only" : play.message)
             .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
