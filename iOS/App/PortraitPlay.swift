@@ -162,7 +162,7 @@ enum PortraitMode: String, CaseIterable {
     if let map = gameMap {
       if let existing = session.round, existing.mapID == map.id {
         guard existing.camera == .swing else {
-          throw Issue("Resume this session with the horizontal camera.")
+          throw Issue("Resume this session with the trail-side close-up.")
         }
         guard existing.portraitFoam == setup.foam else {
           throw Issue("Resume with the original ball profile or start a new session.")

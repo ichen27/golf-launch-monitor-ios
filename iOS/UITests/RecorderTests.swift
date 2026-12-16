@@ -32,10 +32,11 @@ final class RecorderTests: XCTestCase {
       XCTAssertLessThan(lead.frame.midY, trail.frame.midY)
       XCTAssertLessThan(trail.frame.midY, behind.frame.midY)
       XCTAssertLessThan(behind.frame.midX, trail.frame.midX)
-      for button in [trail, lead, behind] {
+      // Tap the dots directly. The navigation tests also tap their labels.
+      for (button, x) in [(trail, 0.2), (lead, 0.2), (behind, 0.76)] {
         XCTAssertTrue(button.isHittable)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-        button.tap()
+        button.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
         XCTAssertTrue(button.isSelected)
         XCTAssertEqual(app.staticTexts["positionTitle"].label, button.label)
         XCTAssertEqual(app.buttons["horizontalGuide"].exists, trail.isSelected)

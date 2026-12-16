@@ -38,7 +38,7 @@ enum PhonePosition: String {
     case .behind:
       return "Stand the phone upright behind you. Keep your feet, the ball and the top of your swing in frame."
     case .trail:
-      return "Place the phone behind and off to the side of the ball. Turn the top edge left to frame the clubhead and early flight."
+      return "Facing the target, place the phone behind the ball and to the right. Turn the top edge left to frame the clubhead and early flight."
     case .lead:
       return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Use a white regulation ball."
     }
@@ -107,8 +107,13 @@ struct PositionPicker: View {
   private func marker(_ position: PhonePosition, point: CGPoint) -> some View {
     let selected = selection == position
     let left = position == .behind
+    let labelWidth: CGFloat = left ? 82 : 98
+    let diameter: CGFloat = 21
+    let inset: CGFloat = 12
+    // Anchor the dot, not the center of the button (which includes its label).
+    let offset = (labelWidth - diameter - inset) / 2
     let dot = Circle().fill(selected ? accent : ink)
-      .frame(width: 21, height: 21)
+      .frame(width: diameter, height: diameter)
       .overlay(Circle().strokeBorder(selected ? accent : linen, lineWidth: 2))
       .overlay {
         if selected {
@@ -126,15 +131,15 @@ struct PositionPicker: View {
           .foregroundStyle(selected ? accent : linen).lineLimit(1).minimumScaleFactor(0.8)
         if left { dot }
       }
-      .frame(width: left ? 82 : 98, height: 48, alignment: left ? .trailing : .leading)
-      .padding(left ? .trailing : .leading, 12).contentShape(Rectangle())
+      .frame(width: labelWidth, height: 48, alignment: left ? .trailing : .leading)
+      .padding(left ? .trailing : .leading, inset).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier("position." + position.rawValue)
     .accessibilityLabel(position.title)
     .accessibilityHint(position == .lead ? "Experimental, unscored impact review. " + position.instructions : position.instructions)
     .accessibilityAddTraits(selected ? .isSelected : [])
-    .position(x: point.x + (left ? -24.5 : 32.5), y: point.y)
+    .position(x: point.x + (left ? -offset : offset), y: point.y)
   }
 }
 
