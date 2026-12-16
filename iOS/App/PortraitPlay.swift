@@ -48,6 +48,9 @@ enum PortraitMode: String, CaseIterable {
   @Published var committing = false
   @Published private(set) var reservation: UUID?
 
+  @Published private var lowContrast = false
+  // A candidate during playback cannot consume a watch that opens later.
+  @Published private var candidateEligible: Bool?
   private var reply: GameReply?
   private var token = UUID()
   private var monitor: PortraitMonitor?
@@ -75,7 +78,9 @@ enum PortraitMode: String, CaseIterable {
       if reservation != nil { return "Checking flight…" }
       return reading == nil ? "Waiting for game" : "Shot playback"
     }
-    if saving > 0 && !armed { return "Swing detected · Saving…" }
+    if saving > 0 && !armed { return "Saving video…" }
+    if lowContrast { return "Low ball contrast · Try a different mat" }
+    if candidateEligible != nil { return "Checking ball…" }
     if armed { return "Ready to swing" }
     return zone == nil ? "Place ball on the mark" : "Place a ball in the zone"
   }
@@ -133,7 +138,8 @@ enum PortraitMode: String, CaseIterable {
     ) {
       [weak self, weak recorder] event in
       DispatchQueue.main.async {
-        if case .saved(let clip) = event, clip.alignment != nil {
+        if case .saved(let clip) = event, clip.alignment != nil, clip.automatic?.reviewOnly != true
+        {
           // A completed take is always analyzed and archived, even after leaving the game.
           PortraitLibrary.shared.run(clip) { [weak self] result in
             guard let self, self.active, self.token == key else { return }
@@ -231,16 +237,29 @@ enum PortraitMode: String, CaseIterable {
 
   func receive(_ event: PortraitMonitor.Event) {
     switch event {
-    case .armed: armed = true
-    case .searching: armed = false
+    case .armed, .searching, .lowContrast:
+      candidateEligible = nil
+      if case .armed = event { armed = true } else { armed = false }
+      if case .lowContrast = event { lowContrast = true } else { lowContrast = false }
+    case .checking:
+      if candidateEligible == nil { candidateEligible = canPlay }
+      armed = false
+    case .review(let id):
+      candidateEligible = nil
+      capturing.insert(id)
+      saving = capturing.count
+      last = id
+      reading = nil
+      feedback = "Saving video for review"
     case .departure(let id):
       guard capturing.insert(id).inserted else { return }
       last = id
       armed = false
       saving = capturing.count
       reading = nil
-      feedback = "Swing detected"
-      if mode != .practice && canPlay { reservation = id }
+      feedback = "Checking flight…"
+      if mode != .practice && canPlay && candidateEligible != false { reservation = id }
+      candidateEligible = nil
     case .saved(let clip):
       guard capturing.remove(clip.id) != nil else { return }
       count += 1
@@ -248,7 +267,9 @@ enum PortraitMode: String, CaseIterable {
       if clip.alignment == nil && reservation == clip.id { reservation = nil }
       if last == clip.id {
         latest = clip
-        if clip.alignment == nil {
+        if clip.automatic?.reviewOnly == true {
+          feedback = "No score · Check saved video"
+        } else if clip.alignment == nil {
           feedback =
             clip.automatic?.zone == nil
             ? "Video saved · No target line for estimates"
@@ -299,7 +320,8 @@ enum PortraitMode: String, CaseIterable {
     throws -> [String: Any]
   {
     guard let round = session.round, round.portrait == true, round.ended == nil,
-      clip.automatic?.session == round.id, clip.id == result.clipID, !result.manual,
+      clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
+      clip.id == result.clipID, !result.manual,
       result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
       round.portraitFoam == clip.foam, (result.foam != nil) == (clip.foam != nil),
       !clip.mountChanged, !clip.interrupted, clip.clock != nil,
@@ -358,6 +380,8 @@ enum PortraitMode: String, CaseIterable {
     cancel?(NSNull(), nil)
     capturing.removeAll()
     saving = 0
+    lowContrast = false
+    candidateEligible = nil
     armed = false
     committing = false
     if finish { session.closeGame(finish: true) }
