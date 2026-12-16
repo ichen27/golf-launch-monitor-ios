@@ -44,7 +44,8 @@ struct CameraTrace {
   /// already handled rolling shutter in the launch fit. Replay uses movie PTS.
   init?(portrait result: PortraitAnalysis, setup: PortraitGeometry, times: [Double]) {
     guard let speedEstimate = result.values.first,
-      let window = try? PortraitMovie.window(at: result.frame, times: times), !result.track.isEmpty
+      let window = try? PortraitMovie.window(at: result.frame, times: times, foam: result.foam != nil),
+      !result.track.isEmpty
     else { return nil }
     var points = [Sample]()
     for row in result.track {
@@ -56,8 +57,10 @@ struct CameraTrace {
       let p = Pixel(row[1] + Double(setup.offset[0]), row[2] + Double(setup.offset[1]))
       points.append(Sample(point: p, time: t))
     }
-    let ball = Pixel(
-      setup.address[0] + Double(setup.offset[0]), setup.address[1] + Double(setup.offset[1]))
+    let origin = setup.alignment.ballRaw
+    let raw = result.foam == nil ? origin : result.refinedFoamBall ?? origin
+    guard raw.distance(origin) <= 6 else { return nil }
+    let ball = Pixel(539 - raw.y, raw.x)
     let start = min(times[result.frame], points[0].time)
     samples = [Sample(point: ball, time: start)] + points
     imageSize = CGSize(width: 540, height: 960)
@@ -343,6 +346,11 @@ struct ShotReplay: View {
   @State private var showTracer = true
   @State private var club: ClubReplay?
   @State private var portraitData: ImpactReading?
+  @State private var motionSource: PortraitAnalysis?
+  @State private var motion: SwingMotion?
+  @State private var motionEnabled = false
+  @State private var motionFailure: String?
+  @State private var showingMotion = false
   @State private var faceBearing: Double?
   @State private var showImpact = false
   @State private var showClub = false
@@ -480,8 +488,12 @@ struct ShotReplay: View {
                       let zoom: CGFloat = closeUp ? 2.5 : 1
                       MovieSurface(player: transport.player)
                         .overlay {
+                          if motionEnabled, let motion, let trace {
+                            SwingMotionOverlay(motion: motion, trace: trace, time: time, zoom: zoom)
+                          }
                           if showTracer, let trace {
-                            TrackingOverlay(trace: trace, club: club, time: time, zoom: zoom,
+                            let pts = motionEnabled ? (motion?.traceTime(at: time) ?? time) : time
+                            TrackingOverlay(trace: trace, club: club, time: pts, zoom: zoom,
                               delivery: impactData, faceBearing: faceBearing, zoomAnchor: zoomAnchor)
                           }
                         }
@@ -499,6 +511,11 @@ struct ShotReplay: View {
                 }
               }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
+              .overlay(alignment: .topLeading) {
+                if motionSource != nil {
+                  motionButton.padding(6)
+                }
+              }
             bar {
               Button("Done") { dismiss() }.accessibilityIdentifier("closeVideo")
               Spacer()
@@ -548,6 +565,12 @@ struct ShotReplay: View {
             }.frame(width: tall ? nil : 78)
           }.padding(.horizontal, tall ? 8 : 0)
         }.padding(.vertical, 8).buttonStyle(ReplayButton())
+        if motionEnabled, let motion {
+          SwingMotionControls(motion: motion, time: time, seek: { transport.seek($0) }) {
+            transport.pause()
+            showingMotion = true
+          }
+        }
         controls(time).padding(.horizontal, 8).frame(height: 50).frost()
           .padding(.bottom, 6)
       }
@@ -590,6 +613,16 @@ struct ShotReplay: View {
           if transport.request == initialPlayback {
             transport.seek(start, play: true)
           }
+        }
+      }
+      .task(id: motionEnabled) {
+        if motionEnabled, motion == nil { await analyzeMotion() }
+      }
+      .sheet(isPresented: $showingMotion) {
+        if let motion, let result = motionSource {
+          SwingMotionDetails(
+            motion: motion, time: transport.position, result: result, data: impactData,
+            seek: { transport.seek($0) })
         }
       }
       .task(id: launch?.impactSeconds) {
@@ -674,7 +707,9 @@ struct ShotReplay: View {
     }
     checking = false
     if !Task.isCancelled, initial == transport.request { transport.seek(start, play: true) }
-    guard let club, let trace, !Task.isCancelled else { return }
+    guard let trace, let result, !Task.isCancelled else { return }
+    defer { if !Task.isCancelled { motionSource = result } }
+    guard let club else { return }
     let flight = trace.samples.dropFirst().map {
       Detection(pixel: $0.point, diameter: 0, time: $0.time, probability: 1)
     }
@@ -682,6 +717,62 @@ struct ShotReplay: View {
       clip, address: trace.samples[0].point, flight: flight), !Task.isCancelled
     {
       self.club = longer
+    }
+  }
+
+  private var motionButton: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Button {
+        motionFailure = nil
+        motionEnabled.toggle()
+        if motionEnabled {
+          transport.pause()
+          closeUp = false
+          showTracer = true
+          if let motion { transport.seek(motion.reviewTime) }
+        }
+      } label: {
+        HStack(spacing: 6) {
+          if motionEnabled && motion == nil {
+            ProgressView().controlSize(.small).tint(.mint)
+            Text("Tracking…")
+          } else {
+            Label("Motion", systemImage: "figure.golf")
+          }
+        }.font(.caption.bold()).foregroundStyle(motionEnabled ? Color.mint : Color.white)
+          .padding(.horizontal, 12).padding(.vertical, 8).background(.black.opacity(0.78), in: Capsule())
+          .frame(minHeight: 44).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityIdentifier("motionToggle")
+        .accessibilityValue(motionEnabled ? (motion == nil ? "Tracking" : "On") : "Off")
+      if let motionFailure {
+        Text(motionFailure).font(.caption).padding(6).background(.black.opacity(0.85))
+      }
+    }
+  }
+
+  private func analyzeMotion() async {
+    guard let result = motionSource, let trace, let address = trace.samples.first?.point,
+      let clip = shot.loadPortraitClip(), clip.id == result.clipID,
+      let first = result.track.first, first.count >= 4
+    else {
+      motionFailure = "Saved tracking data is incomplete."
+      motionEnabled = false
+      return
+    }
+    let initial = transport.request
+    do {
+      let reading = try await SwingMotion.read(
+        clip: clip, impact: result.frame, address: address, ballDiameter: first[3],
+        ball: trace.samples.dropFirst().map { ($0.time, $0.point) }, club: club?.samples ?? [])
+      guard !Task.isCancelled, motionEnabled else { return }
+      motion = reading
+      if transport.request == initial {
+        transport.seek(reading.reviewTime)
+      }
+    } catch {
+      guard !Task.isCancelled else { return }
+      motionFailure = "Motion unavailable. Tap to retry."
+      motionEnabled = false
     }
   }
 

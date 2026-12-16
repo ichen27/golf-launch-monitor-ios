@@ -12,6 +12,14 @@ Tap **…** to open the **More** sheet. Choose **Record only** for unscored swin
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
+## Remember camera settings
+
+Tap the equipment summary and confirm your club, ball type and foam mass. **Done** saves the selection. New portrait sessions restore it along with the lens height, guide and per-club tee height. Resuming a saved round keeps its ball profile. An existing installation can supply an initial portrait selection in `Library/Application Support/PortraitSetup.json` before these choices are saved.
+
+## Inspect a full swing
+
+Open **Sessions → Clips → Play swing** on a tracked 240 fps portrait shot. Once the paths load, tap **Motion** to analyze the movie on device. Step through samples or use **Contact** where available. Tap the shaft and wrist readout for [measurements and limitations](../docs/SWING-MOTION.md). This optional review leaves recorded shots and scoring unchanged.
+
 ## Read your range session
 
 Open **Sessions** and choose a Range session. Each dot on the dispersion map shows where a shot landed (**Carry**) or stopped (**Total**). The centerline represents each shot’s saved aim. Filter by club to compare median carry and the width of the group at the selected endpoint. Tap a dot or shot row to open **Impact** and **Data**.

@@ -360,7 +360,9 @@ struct PortraitPlayView: View {
           .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
           .padding(14)
       }
-    }.accessibilityIdentifier("portraitCamera")
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("portraitCamera")
   }
 
   private var footer: some View {
@@ -386,7 +388,7 @@ struct PortraitPlayView: View {
         if !finished { clubMenu }
       }.frame(minHeight: 44)
       if recorder.useFoam {
-        Text("Foam · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
+        Text(recorder.ballLabel + " · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       if !practice && !finished {

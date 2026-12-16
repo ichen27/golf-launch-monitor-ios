@@ -480,10 +480,12 @@ function finishSwing(event) {
   plotFlight(route, flight, playback(flight, flight.time), mapPoint, 12, false);
   stored.push({...mark, target: flight.target});
   chart();
-  gameNotice("landed");
   setTimeout(() => {
     lock(false);
     update();
+    // Hide the moving yardage and unlock the map before the native result
+    // strip changes the viewport and makes shot inspection available.
+    gameNotice("landed");
     const rows = range
       ? [
           carry.toFixed(1) + " yd carry",
