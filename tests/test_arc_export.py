@@ -14,6 +14,7 @@ import numpy as np
 
 import arc_export as arc
 import flight
+from flight_calibration import engine
 
 
 def fixture(root):
@@ -116,11 +117,14 @@ class ArcExportTests(unittest.TestCase):
             self.assertEqual(shot["apex"], np.argmax(samples[: shot["first"] + 1, 3]))
             self.assertTrue(np.all(samples[[0, shot["first"], -1], 3] == 0))
             _, x, y, _, _ = samples[shot["first"]]
-            pred = flight.simulate(
-                [97, 18, -3, shot["input"]["spin"], shot["input"]["axis"]]
+            # Run the lab entry point directly with equivalent public weather.
+            # The exported game trace used the five-coefficient profile.
+            pred = engine(
+                np.array([[97, 18, -3, shot["input"]["spin"], shot["input"]["axis"]]]),
+                np.array([[100, 100]]),
             )[0]
             np.testing.assert_allclose(
-                [math.hypot(x, y) / 0.9144, y / 0.9144], pred[:2], atol=0.002
+                [math.hypot(x, y) / 0.9144, x / 0.9144, y / 0.9144], pred, atol=1e-6
             )
         ledger = arc.diagnose(self.attempts, tests)
         s = ledger["summary"]

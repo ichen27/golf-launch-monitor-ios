@@ -1,10 +1,37 @@
-import { contact, controls, presets, profiles, stock, strike } from "./impact.js";
+import { contact, controls, presets as examples, profiles, stock } from "./impact.js";
+import { mechanics } from "../engine/mechanics.js";
+import { preset } from "../engine/model.js";
 import { simulate, yard, foot } from "../physics.js";
 
 const level = { height: () => 0, surface: () => "fairway" };
-const signed = n => (n > 0 ? "+" : "") + n.toFixed(1) + "°";
+const signed = n => Math.abs(n) < .05 ? "0.0°" : (n > 0 ? "+" : "") + n.toFixed(1) + "°";
 const offset = (n, low, high) => n ? Math.abs(n) + " " + (n < 0 ? low : high) : "";
 const $ = id => document.getElementById(id);
+
+// Shot Lab labels use the short club names from the game. Draw, fade,
+// hook, slice and chip use the same deliveries as the Physics Lab controls.
+function sharedPreset(name, club, label = club) {
+  const { clubSpeed, dynamicLoft, ...delivery } = preset(club, name).delivery;
+  return { ...delivery, club: label, speed: clubSpeed, loft: dynamicLoft };
+}
+export const presets = {
+  ...examples,
+  Draw: sharedPreset("Draw", "7 Iron", "7 iron"),
+  Fade: sharedPreset("Fade", "7 Iron", "7 iron"),
+  Hook: sharedPreset("Hook", "Driver"),
+  Slice: sharedPreset("Slice", "Driver"),
+  Chip: sharedPreset("Chip", "Sand wedge", "SW"),
+};
+
+export function labLaunch({ speed, loft, ...delivery }) {
+  // The sliders give angles at face center. Mechanics applies wood curvature once.
+  return mechanics({ ...delivery, clubSpeed: speed, dynamicLoft: loft }).launch;
+}
+
+export function labShot(input) {
+  const launch = labLaunch(input);
+  return { ...simulate(level, [0, 0], 0, launch), launch };
+}
 
 // The lab has no session bridge. Only the physics, tee and animation are shared.
 export function mountLab(preview, play) {
@@ -68,8 +95,8 @@ export function mountLab(preview, play) {
     const spot = [offset(input.side, "heel", "toe"), offset(input.height, "low", "high")];
     $("labPoint").textContent = spot.filter(Boolean).join(" · ") + (spot.some(Boolean) ? " mm" : "Drag to move");
     try {
-      const launch = strike(input);
-      flight = simulate(level, [0, 0], 0, launch);
+      flight = labShot(input);
+      const { launch } = flight;
       const side = flight.first[1] / yard;
       $("labTotals").innerHTML = rows([
         ["Carry", (flight.carry/yard).toFixed(1) + " yd"],

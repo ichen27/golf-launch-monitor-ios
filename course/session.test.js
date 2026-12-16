@@ -74,8 +74,8 @@ test("pin best uses only hits on the selected green and keeps the first tie", ()
 test("pin scoring uses first contact even if roll crosses the green edge", () => {
   const iron = {club: "6 iron", speed: 115, power: 100};
   const play = z => rangeStroke("pin", {yd: z, x: 0, z, radius: 13}, 0, iron, null, 0).shot;
-  // This preset carries 174.5 yards and rolls several yards farther.
-  const hold = play(175);
+  // The shared flight carries 173.7 yd. Select circles that separate first contact from rest.
+  const hold = play(185);
   assert.equal(hold.onGreen, true);
   assert.equal(hold.land, "green");
   assert.equal(hold.lie, "green");
@@ -268,7 +268,7 @@ test("range applies the capture profile without exporting private coefficients",
   const captured = { id:"swing", speed:125, loft:15, direction:0, spin:3200, axis:8,
     aero:[0.2, 0.25, 0.05, 2, 4] };
   const {shot} = rangeStroke("ignored",null,0,preset,captured,0);
-  assert.ok(Math.abs(shot.carry / 0.9144 - 192.8615) < 0.002);
+  assert.ok(Math.abs(shot.carry / 0.9144 - 192.309219) < 0.002);
   assert.equal(shot.launch.aero,undefined);
   assert.equal(shot.aero,undefined);
 });

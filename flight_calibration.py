@@ -17,7 +17,7 @@ BATCH = Path(__file__).resolve().parent / "course/engine/calibration-batch.js"
 
 
 def engine(launch, scales):
-    """Run the lab (two scales) or game (five coefficients) on flat ground."""
+    """Run the shared solver with lab scales or five game coefficients."""
     batch = np.column_stack((launch, scales))
     rows = [r.tolist() if np.isfinite(r).all() else None for r in batch]
     run = subprocess.run(
@@ -131,7 +131,7 @@ def predict(settings, test):
     out["older_default"] = legacy(test, INITIAL)
     for name in ("older_landing", "older_refit"):
         out[name] = legacy(test, settings[name])
-    out["older_js"] = engine(test, np.broadcast_to(settings["older_refit"], (n, 5)))
+    out["shared_refit"] = engine(test, np.broadcast_to(settings["older_refit"], (n, 5)))
     return out
 
 
@@ -160,14 +160,14 @@ def summarize(predictions, landing):
             p90_miss=float(np.percentile(miss, 90)),
             within_5yd=int((miss < 5).sum()),
         )
-    parity = {}
-    if "older_js" in predictions and "older_refit" in predictions and common.any():
-        diff = predictions["older_js"][common] - predictions["older_refit"][common]
-        parity["max_game_vs_python_miss"] = float(
+    comparison = {}
+    if "shared_refit" in predictions and "older_refit" in predictions and common.any():
+        diff = predictions["shared_refit"][common] - predictions["older_refit"][common]
+        comparison["max_game_vs_python_miss"] = float(
             np.linalg.norm(diff[:, 1:], axis=1).max()
         )
     return dict(
-        **parity,
+        **comparison,
         total=len(landing),
         valid_target=int(valid.sum()),
         reads=reads,
