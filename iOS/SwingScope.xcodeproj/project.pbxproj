@@ -120,6 +120,7 @@
 		DC43125F90894CAC2EEA3A7B /* StrikeNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1728126F7E55E4C4D1E5E646 /* StrikeNetwork.swift */; };
 		DC444C370A8927DED8A4B907 /* StudyDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB307AE39D278ADB640C497 /* StudyDetector.swift */; };
 		DC697145D75213F6D62ABA31 /* ImpactSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8DCA2F2401487370239B0A /* ImpactSound.swift */; };
+		DD252DE242F2DE485259FD09 /* StrikeApproach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2619B9A0DF352E7FD70139C6 /* StrikeApproach.swift */; };
 		DD97A6E1B14D9AB29EC14751 /* StrikeTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620501A38696B7A56990A544 /* StrikeTracker.swift */; };
 		DF4651A984C62E9D35485777 /* PortraitClubTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */; };
 		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
@@ -189,6 +190,7 @@
 		24179865F2B8B54D6C99AD18 /* StrikeRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeRotation.swift; sourceTree = "<group>"; };
 		241D686A66A85F7D32B54519 /* Spin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spin.swift; sourceTree = "<group>"; };
 		256359FF38C385A9D8B92949 /* FullSwingClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullSwingClip.swift; sourceTree = "<group>"; };
+		2619B9A0DF352E7FD70139C6 /* StrikeApproach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeApproach.swift; sourceTree = "<group>"; };
 		29B1014A5F19F6E023EEE543 /* PlayHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayHome.swift; sourceTree = "<group>"; };
 		2AE090B1C984E98FA594B912 /* StudyStrike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyStrike.swift; sourceTree = "<group>"; };
 		3117F69005BFAA0B6A78E9DA /* ImpactDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactDiagram.swift; sourceTree = "<group>"; };
@@ -391,6 +393,7 @@
 				4D708BAC4CBC07D5A9D0D41E /* ShotInspection.swift */,
 				BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */,
 				4B254F6F4C9A9E086F5A9DFF /* StrikeAnalysis.swift */,
+				2619B9A0DF352E7FD70139C6 /* StrikeApproach.swift */,
 				A3E1E4F9A1B32595FD1D0010 /* StrikeBallML.swift */,
 				18F5AA01557DFD70C8071578 /* StrikeCamera.swift */,
 				573E7781F6AC1A8633AEDFA4 /* StrikeCapture.swift */,
@@ -775,6 +778,7 @@
 				E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */,
 				9F5DC6B1351F8895A65F63AA /* Spin.swift in Sources */,
 				0665DC6EDB0E795AD4909325 /* StrikeAnalysis.swift in Sources */,
+				DD252DE242F2DE485259FD09 /* StrikeApproach.swift in Sources */,
 				D957A3D6A09871ADA418986D /* StrikeBallML.swift in Sources */,
 				C85160D26B1FC19B4B249021 /* StrikeCamera.swift in Sources */,
 				D063D278FBAD864680184B13 /* StrikeCapture.swift in Sources */,

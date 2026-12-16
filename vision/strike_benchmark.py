@@ -22,6 +22,8 @@ BASE = {
     "dev": 30_200_000,
     "test": 30_300_000,
     "confirm": 30_400_000,
+    "approach": 30_500_000,
+    "replication": 30_700_000,
 }
 LAUNCH = ["speed_mps", "elevation_deg", "azimuth_deg"]
 METRICS = LAUNCH + [

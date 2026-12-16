@@ -11,16 +11,17 @@ from vision.strike_benchmark import BASE, LAUNCH, LIMITS, PANELS, scores
 
 def load(path):
     rows = {}
+    split = None
     for line in path.read_text().splitlines():
         row = json.loads(line)
         ref = row["ref"]
         seed = ref["seed"]
-        first = BASE["confirm"] + PANELS.index(ref["panel"]) * 10000
-        if (
-            row["split"] != "confirm"
-            or not first <= seed < first + 10000
-            or seed in rows
-        ):
+        if split is None:
+            split = row["split"]
+        if split not in ("confirm", "approach", "replication"):
+            raise ValueError("Expected a frozen confirmation split")
+        first = BASE[split] + PANELS.index(ref["panel"]) * 10000
+        if row["split"] != split or not first <= seed < first + 10000 or seed in rows:
             raise ValueError("Expected unique confirmation seeds")
         rows[seed] = row
     return rows
