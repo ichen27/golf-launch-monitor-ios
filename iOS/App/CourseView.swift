@@ -179,7 +179,7 @@ struct CoursePage: UIViewRepresentable {
             replyHandler(true, nil)
           }
         } catch {
-          if active && parent.room.portrait == true {
+          if active && parent.room.camera == .swing {
             parent.state.notice = error.localizedDescription
             parent.failed = true
           }
@@ -203,7 +203,7 @@ struct CoursePage: UIViewRepresentable {
       let data = try state.initialGameData(room)
       let options = try state.initialGameOptions(room)
       let script =
-        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.portrait == true); "
+        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.camera == .swing); "
         + "window.swingScopeDemo = \(state.demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
         + data + ";"
       controller.addUserScript(
@@ -271,6 +271,10 @@ struct CourseView: View {
         RecorderView(
           state: state,
           startGame: { enabled in
+            guard state.startHorizontal() else {
+              state.phase = .setup
+              return
+            }
             loading = true
             automatic = enabled
             samplePlayed = false

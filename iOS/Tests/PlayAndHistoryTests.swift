@@ -17,6 +17,69 @@ final class PlayAndHistoryTests: XCTestCase {
     return shot
   }
 
+  func testSavedCameraIsIndependentOfTheNextGameAndReadsOldSessions() throws {
+    let suite = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    XCTAssertEqual(GameCamera.preferred(in: defaults), .swing)
+    defaults.set("strike", forKey: GameCamera.preferenceKey)
+    XCTAssertEqual(GameCamera.preferred(in: defaults), .swing)
+    for map in [GameMap.range, .closest] + GameMap.courses {
+      for camera in GameCamera.allCases {
+        camera.remember(in: defaults)
+        XCTAssertEqual(GameCamera.preferred(in: defaults), camera)
+        let record = RoundRecord(map, options: GameOptions(), camera: camera)
+        let encoded = try JSONEncoder().encode(record)
+        let other: GameCamera = camera == .swing ? .horizontal : .swing
+        other.remember(in: defaults)
+        let restored = try JSONDecoder().decode(RoundRecord.self, from: encoded)
+        XCTAssertEqual(restored.cameraModel, camera)
+        XCTAssertEqual(restored.camera, camera)
+        XCTAssertEqual(restored.portrait, camera == .swing)
+        XCTAssertEqual(restored.id, record.id)
+        XCTAssertEqual(restored.options, record.options)
+        XCTAssertTrue(SessionSummary(restored, shots: [], clips: []).detail.contains(camera.label))
+        XCTAssertEqual(GameCamera.preferred(in: defaults), other)
+      }
+      var legacy = RoundRecord(map)
+      XCTAssertNil(legacy.cameraModel)
+      XCTAssertEqual(legacy.camera, .horizontal)
+      legacy.portrait = true
+      let data = try JSONEncoder().encode(legacy)
+      XCTAssertEqual(try JSONDecoder().decode(RoundRecord.self, from: data).camera, .swing)
+    }
+  }
+
+  @MainActor func testHorizontalPreflightDoesNotPublishUntilStarted() throws {
+    let state = Session()
+    let before = state.rounds.map(\.id)
+    var options = GameOptions()
+    options.targetYards = 75
+    state.prepareHorizontal(.closest, options: options)
+    let cancelled = try XCTUnwrap(state.round)
+    state.closeGame(finish: false)
+    XCTAssertEqual(state.rounds.map(\.id), before)
+    XCTAssertFalse(RoundRecord.list().contains { $0.id == cancelled.id })
+    state.prepareHorizontal(.closest, options: options)
+    let item = try XCTUnwrap(state.round)
+    defer {
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(item.id.uuidString + ".json"))
+    }
+    XCTAssertTrue(state.startHorizontal())
+    XCTAssertTrue(state.startHorizontal())
+    XCTAssertEqual(state.rounds.filter { $0.id == item.id }.count, 1)
+    let saved = try XCTUnwrap(RoundRecord.list().first { $0.id == item.id })
+    XCTAssertEqual(saved.cameraModel, .horizontal)
+    XCTAssertEqual(saved.options?.targetYards, 75)
+    state.closeGame(finish: false)
+    state.open(saved)
+    XCTAssertEqual(state.round?.id, item.id)
+    XCTAssertEqual(state.round?.camera, .horizontal)
+    state.open(RoundRecord(.range, camera: .swing))
+    XCTAssertFalse(state.startHorizontal())
+  }
+
   func testResumeSkipsFinishedAndUnavailableRounds() throws {
     let prior = RoundRecord(.range)
     var finished = RoundRecord(.closest)

@@ -1,6 +1,34 @@
 import SwiftUI
 
+// The root recorder is landscape. Menus, Swing, and the self-rotating
+// Strike pilot stay upright, including when leaving a saved horizontal game.
+@MainActor final class DimpleOrientation: NSObject, UIApplicationDelegate {
+  static var supported: UIInterfaceOrientationMask = .portrait
+
+  func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    Self.supported
+  }
+
+  static func apply(_ camera: GameCamera?) {
+    #if !targetEnvironment(macCatalyst)
+      let mask: UIInterfaceOrientationMask = camera == .horizontal ? .landscapeRight : .portrait
+      guard mask != supported else { return }
+      supported = mask
+      for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+        guard let root = scene.keyWindow?.rootViewController else { continue }
+        root.setNeedsUpdateOfSupportedInterfaceOrientations()
+        root.presentedViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask))
+      }
+    #endif
+  }
+}
+
 @main struct SwingScope: App {
+  @UIApplicationDelegateAdaptor(DimpleOrientation.self) private var orientation
   init() { Brand.prepare() }
   var body: some Scene {
     WindowGroup {

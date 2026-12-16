@@ -102,16 +102,19 @@ extension GameOptions {
 struct GameSetup: View {
   let map: GameMap
   let openStrike: (() -> Void)?
-  @State private var strike = false
-  let proceed: (GameOptions) -> Void
+  // A nil choice opens Strike without creating a round or replacing the last game camera.
+  @State private var camera: GameCamera?
+  let proceed: (GameOptions, GameCamera) -> Void
   @State private var options: GameOptions
   @State private var conditions = false
   @State private var preview = false
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.dismiss) private var dismiss
 
-  init(map: GameMap, openStrike: (() -> Void)? = nil, proceed: @escaping (GameOptions) -> Void) {
+  init(map: GameMap, initialCamera: GameCamera = .preferred(), openStrike: (() -> Void)? = nil,
+       proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
+    _camera = State(initialValue: initialCamera)
     self.openStrike = openStrike
     self.proceed = proceed
     _options = State(initialValue: .saved(for: map))
@@ -136,13 +139,7 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            if map.mode == .range && openStrike != nil {
-              Picker("Camera", selection: $strike) {
-                Text("Swing · Full body").tag(false)
-                Text("Strike · Overhead").tag(true)
-              }.pickerStyle(.segmented).accessibilityIdentifier("captureView")
-                .padding(.bottom, 10)
-            }
+            cameraChoice
             if map.mode == .course {
               courseSettings
             } else if map.mode == .closest {
@@ -151,10 +148,7 @@ struct GameSetup: View {
               }.accessibilityIdentifier("targetYards")
               Divider()
             }
-            if strike {
-              Text("Unscored impact review with a white regulation ball. Mount the phone high across from you, top edge left.")
-                .font(.footnote).foregroundStyle(quiet).padding(.top, 6)
-            } else {
+            if camera != nil {
               DelayPicker()
               Divider()
               if map.mode == .course {
@@ -167,18 +161,42 @@ struct GameSetup: View {
           }.padding(.horizontal, 23)
         }
       }.scrollBounceBehavior(.basedOnSize)
-      Button(strike ? "Open Strike" : "Set up camera") {
-        if strike, let openStrike { openStrike(); return }
+      Button(camera == nil ? "Open Strike" : "Set up camera") {
+        guard let camera else { openStrike?(); return }
         options.remember(for: map)
-        proceed(options)
+        camera.remember()
+        proceed(options, camera)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
     }
     .presentationDetents(map.mode == .course || typeSize.isAccessibilitySize
-      ? [.large] : [.height(map.mode == .range && openStrike != nil ? 350 : 338), .large])
+      ? [.large] : [.height(map.mode == .range ? 430 : 486), .large])
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }
+  }
+
+  private var cameraChoice: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("CAMERA").font(.caption2.bold()).tracking(1.5).foregroundStyle(quiet)
+      Picker("Camera", selection: $camera) {
+        Text("Swing").tag(GameCamera?.some(.swing))
+        Text("Horizontal").tag(GameCamera?.some(.horizontal))
+        if map.mode == .range && openStrike != nil {
+          Text("Strike").tag(GameCamera?.none)
+        }
+      }.pickerStyle(.segmented).accessibilityIdentifier("captureView")
+      Group {
+        switch camera {
+        case .swing:
+          Text("Stand the phone upright behind you. Keep your full swing and the ball in frame.")
+        case .horizontal:
+          Text("Turn the phone sideways, top edge left. Frame the clubhead, ball and early flight from behind.")
+        case nil:
+          Text("Experimental · Unscored. Mount high across from you for impact review with a white regulation ball.")
+        }
+      }.font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+    }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
   }
 
   private var courseSettings: some View {

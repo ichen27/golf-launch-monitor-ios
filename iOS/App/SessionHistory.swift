@@ -15,13 +15,16 @@ struct SessionSummary {
     unlinked = videos.filter { !linked.contains($0.id) }
     recordings = Set(videos.map(\.id)).union(items.filter(\.hasMovie).map { $0.portraitClipID ?? $0.id })
     accepted = items.filter { shot in
-      guard let stroke = shot.game else { return round.portrait != true && shot.carry != nil }
+      guard let stroke = shot.game else {
+        // Old standalone recordings predate game acknowledgements.
+        return round.cameraModel == nil && round.camera == .horizontal && shot.carry != nil
+      }
       return stroke.id == shot.id && stroke.mulligan != true && shot.id != round.checkpoint?.pending
     }
   }
 
   var detail: String {
-    var info = [session.started.formatted(.dateTime.month(.abbreviated).day().year())]
+    var info = [session.camera.label, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
     if session.mode == .course {
       info.append((session.options?.holes ?? .all).rawValue)
       let scores = session.checkpoint?.scores.compactMap { $0 } ?? []
@@ -133,7 +136,9 @@ struct SessionDetail: View {
             ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
               Text(round.title).font(.headline)
-              if round.portrait == true {
+              Text(round.camera.label).font(.subheadline).foregroundStyle(quiet)
+                .accessibilityIdentifier("sessionCamera")
+              if round.camera == .swing {
                 Text(
                   round.portraitFoam == nil
                     ? "Regulation · Experimental estimates" : "Foam · Experimental estimates"
@@ -276,7 +281,7 @@ struct SessionDetail: View {
                       s.date.formatted(date: .omitted, time: .standard),
                       s.game?.mulligan == true ? "Mulligan" : nil,
                       round?.checkpoint?.pending == s.id ? "Pending" : nil,
-                      s.game == nil && round?.portrait == true ? "Unscored" : nil,
+                      s.game == nil && (round?.cameraModel != nil || round?.camera == .swing) ? "Unscored" : nil,
                       s.hasMovie ? nil : "Video unavailable",
                     ].compactMap { $0 }.joined(separator: " · ")
                   ).font(.caption).foregroundStyle(quiet)
