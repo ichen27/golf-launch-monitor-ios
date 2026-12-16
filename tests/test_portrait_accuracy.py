@@ -29,6 +29,24 @@ class PortraitAccuracyTests(unittest.TestCase):
                 pitch, {"level": 0, "lower": 3.67}.get(view, -3), delta=0.02
             )
 
+    def test_inward_preset_keeps_pose_jitter_and_matches_low_ring(self):
+        from vision.dual_data import setup
+
+        for name, tilt in (("inward-level", 0), ("inward-low", 7.49528628)):
+            rng = np.random.default_rng(24)
+            camera = setup("portrait", rng, 0)
+            forward = camera.matrix[2]
+            pitch = np.degrees(np.arcsin(forward[2]))
+            yaw = np.degrees(np.arctan2(forward[1], forward[0]))
+            distance = -camera.eye[:2] @ forward[:2] / np.linalg.norm(forward[:2])
+            camera, tee = frame_pose(camera, 0.035, name)
+            f = camera.matrix[2]
+            self.assertEqual(tee, 0.035)
+            self.assertAlmostEqual(camera.eye[0], -distance)
+            self.assertEqual(camera.eye[1], 0.15)
+            self.assertAlmostEqual(np.degrees(np.arcsin(f[2])), pitch + 3 + tilt)
+            self.assertAlmostEqual(np.degrees(np.arctan2(f[1], f[0])), yaw - 12.1)
+
     def test_pose_seed_and_limits(self):
         def make(seed):
             cam = SimpleNamespace(eye=np.zeros(3))

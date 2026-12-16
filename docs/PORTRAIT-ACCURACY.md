@@ -2,7 +2,15 @@
 
 ## Using the phone
 
-Start with the rear lens 90 cm above the mat, 2.5 m back and 48 cm toward the player's feet. In **Hitting zone**, put the ball and the shoes near the lower guide. The line sits 75% down the full preview. A level mat, nominal lens, and a ball on the ground give a nearly level phone. The tilt suggestion changes with the entered lens and tee heights. Check that the shoes and top of the swing stay visible before marking the zone. The guide changes neither the recorded pixels nor the sensor coordinates. A zone can be anywhere inside the allowed image bounds. Original two-mark takes at 3° down still work.
+See the native guide components on a synthetic [empty mat](../examples/ios/aim-guide-empty.png) and [7-iron setup](../examples/ios/aim-guide-7-iron.png). The examples combine the framing outline and the marked floor direction for comparison. In the camera the outline clears when you set the zone.
+
+In **Hitting zone**, start with the rear lens 90 cm above the mat and 2.5 m behind the ball. Enter the measured height. Tilt the phone until the ball sits near the small orange ring, about 86% down the preview. With a ground ball and a typical lens this is roughly 7.5° up. The faint outline suggests a right-handed stance. Check both shoes and the raised club without trying to match every joint. Choose **Level guide** for the earlier 75% position with more room below the club. Clear any existing zone before switching. The framing comparison below uses synthetic shots. Neither guide has been validated on paired phone recordings.
+
+Follow the white arrows between the translucent blue left wall and red right wall. Before marking, the arrows show camera heading. **If the phone is right of the ball line and turned toward the player, mark the target independently.** The walls illustrate direction. They have no effect on scoring or flight.
+
+Tap or drag anywhere on the mat to replace the outline with a zone. The directional guide starts from the center of the square, which can be empty. The actual shot uses the detected ball. The walls disappear during floor marking, then turn to match the marked direction. **Clear zone** restores the outline and removes any floor marks. The overlays never enter the recording or tracker.
+
+**Two marks** retains the parallel setup, 48 cm toward the player's feet. It uses the projected ball position, a nearly level initial tilt and the existing height and alignment checks. The first tap hides the outline. Use **Clear marks** to start again. Original two-mark takes at 3° down still work.
 
 Set **Mark aim** using two points 1–2 m apart on a line parallel to the intended shot. Tap the closer point first. A mat seam is usable only if the insert is aligned with the target. The displayed angle is relative to camera heading. Re-mark after moving the phone, including a turn about the vertical axis that gravity cannot detect. Run **Timing** for this camera format. The setup reports an unmeasured sweep separately. Enter the distance from the mat to the bottom of the ball in millimetres. The app remembers tee adjustments for each club while this recorder is open.
 
@@ -81,6 +89,19 @@ All four views use the same 240 new 3D strikes, their sensor noise and exposure 
 All four rejected every whiff. Relative to the original setup, the level camera places the ball and feet lower while preserving similar club-trace coverage. A higher mount reduced mean landing error but increased club-speed and attack errors from 2.01 mph and 0.82° to 2.99 mph and 1.97°. The steep upward view lost 43 passing strikes and gained 25. It places the feet lower at a measurable cost to tracking.
 
 Repeat these panels with `python -m vision.portrait_stations "$D" test 240 --framing level`, replacing `level` with `normal`, `high` and `lower` for the other views. Use the corresponding subdirectory and the original base weights for native inference. Each uses test event indices 2000–2239. Exclude training, development and the original test panel when scoring each view. The four framing views share families by design.
+
+### Inward-facing camera
+
+For the same 240 strikes and 24 whiffs, we put the camera 15 cm right of the target line, 2.5 m behind the ball and 90 cm high. We rotated it 12.1° toward the golfer, then compared a level lens with a 7.5° upward tilt. The estimator received exact camera geometry and timing windows. The two runs differed only in pitch. The guides draw over the preview and cannot alter the measured pixels.
+
+| Setting | Ball row | Both shoes in frame | Launch passes | Pre-impact tracks | Ball speed error | Club speed error |
+|---|---:|---:|---:|---:|---:|---:|
+| Level guide | 74.9% | 237 | 140 | 93 | 3.09 mph | 2.41 mph |
+| Low guide | 85.9% | 230 | 107 | 71 | 3.73 mph | 3.65 mph |
+
+Both read 240 strikes and rejected every whiff. At the lower position the rear sole was 87.6% down the frame. All ten shoe clips were at the left edge. Use the level position for the more accurate of these two simulated setups. Substituting camera heading for the true target in the low view increased mean absolute launch direction error from 0.20° to 4.62°. Manual taps can have additional error.
+
+Repeat this comparison with the same rendering command and `--framing inward-level` or `--framing inward-low`. Use the same 240 events for both.
 
 ## Reproduce privately
 
