@@ -183,7 +183,7 @@ struct PortraitAnalysis: Codable {
     if clip.foam != nil {
       throw Issue("No stable foam flight. Check the profile, lighting and visible ball travel.")
     }
-    throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
+    throw Issue("No clear flight in Regulation. For a foam ball, start a new session in Foam.")
   }
 }
 

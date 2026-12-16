@@ -3,6 +3,30 @@ import QuickLook
 import SwiftUI
 import simd
 
+/// Portrait capture has its own ball and club choices. Never infer the
+/// physical ball from its color or replace a saved round's ball profile.
+struct PortraitSetup: Codable {
+  let club: String
+  let useFoam: Bool
+  let profile: PracticeBall
+
+  static let preset = URL.applicationSupportDirectory.appending(path: "PortraitSetup.json")
+  private static let key = "SwingScope.portraitSetup"
+  private var valid: Bool { ClubBag.valid(club) && profile.isValid }
+
+  static func load(defaults: UserDefaults, preset: URL) -> Self? {
+    guard let data = defaults.data(forKey: key) ?? (try? Data(contentsOf: preset)),
+      let saved = try? JSONDecoder().decode(Self.self, from: data), saved.valid
+    else { return nil }
+    return saved
+  }
+
+  func save(to defaults: UserDefaults) {
+    guard valid, let data = try? JSONEncoder().encode(self) else { return }
+    defaults.set(data, forKey: Self.key)
+  }
+}
+
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
@@ -17,7 +41,9 @@ import simd
   @Published private(set) var savedPortrait: FullSwingClip?
   @Published private(set) var saving = false
   @Published private(set) var status = "Starting camera…"
-  @Published var club = ClubBag.current()
+  @Published var club: String
+  private let defaults: UserDefaults
+  private let resumingPortrait: Bool
 
   let viewpoint: FullSwingViewpoint
   @Published var lensCM: Int
@@ -149,6 +175,8 @@ import simd
       let (image, _) = try await generator.image(at: .zero)
       preview = image
       club = take.club
+      useFoam = take.foam != nil
+      if let foam = take.foam { profile = foam }
       teeMM = take.teeMM ?? 0
       lensCM = take.lensCM ?? 90
       info = take.capture
@@ -161,14 +189,31 @@ import simd
     }
   #endif
 
-  init(viewpoint: FullSwingViewpoint, foam: PracticeBall? = nil) {
+  init(
+    viewpoint: FullSwingViewpoint, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
+    preset: URL = PortraitSetup.preset
+  ) {
     self.viewpoint = viewpoint
+    self.defaults = defaults
+    resumingPortrait = resume?.portrait == true
     lensCM = viewpoint.lensCM
+    let saved = viewpoint == .trailArm ? PortraitSetup.load(defaults: defaults, preset: preset) : nil
+    club = saved?.club ?? ClubBag.current(defaults: defaults)
     if viewpoint == .trailArm {
-      useFoam = foam != nil
-      profile = foam ?? Session.liveProfile() ?? PracticeBall()
+      useFoam = resumingPortrait ? resume?.portraitFoam != nil : saved?.useFoam == true
+      profile = resume?.portraitFoam ?? saved?.profile ?? Session.liveProfile(defaults: defaults)
+        ?? PracticeBall()
     }
     teeMM = PortraitClubSelection(club).teeMM
+  }
+
+  func rememberSetup() {
+    guard viewpoint == .trailArm, !resumingPortrait else { return }
+    PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
+  }
+
+  var ballLabel: String {
+    useFoam ? String(format: "Foam %.1f g", profile.grams) : "Regulation"
   }
 
   var mount: FullSwingMount { viewpoint.mount }
@@ -411,6 +456,7 @@ import simd
       try play.start(
         snapshot(info, id: id), recorder: self,
         ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? zone : nil)
+      rememberSetup()
       savedPortrait = nil
     } catch { status = error.localizedDescription }
   }
@@ -498,7 +544,7 @@ struct FullSwingView: View {
   init(map: GameMap?, resume: RoundRecord? = nil, showClips: Bool = false) {
     _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume))
     _recorder = StateObject(
-      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, foam: resume?.portraitFoam))
+      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, resume: resume))
     _library = State(initialValue: showClips)
     if showClips { _clips = State(initialValue: FullSwingClip.recent()) }
   }
@@ -558,14 +604,14 @@ struct FullSwingView: View {
       }.buttonStyle(ToolButton())
       if library {
         archive
-      } else if guide {
-        setup
       } else if selecting {
         clubs
+      } else if guide {
+        setup
       } else {
         preview
         if let saved = recorder.savedPortrait { resultButton(saved) }
-        Text((recorder.useFoam ? "Foam · " : "") + recorder.message(for: play.mode)).font(
+        Text(recorder.ballLabel + " · " + recorder.message(for: play.mode)).font(
           .footnote.bold().monospacedDigit()
         )
         .foregroundStyle(recorder.remaining > 0 ? live : linen).multilineTextAlignment(.center)
@@ -645,6 +691,8 @@ struct FullSwingView: View {
           try? await Task.sleep(for: .milliseconds(650))
           guide = false
           recorder.selectClub(fixture.club)
+          recorder.useFoam = fixture.foam != nil
+          if let foam = fixture.foam { recorder.profile = foam }
           if mode != "selected" {
             play.mode =
               PortraitMode.allCases.first(where: { $0.map?.mode.rawValue == mode }) ?? .practice
@@ -692,6 +740,17 @@ struct FullSwingView: View {
               Text("Foam").tag(true)
             }.pickerStyle(.segmented).disabled(play.session.round?.portrait == true)
               .accessibilityIdentifier("portraitBallType")
+            Button {
+              selecting = true
+            } label: {
+              HStack {
+                Text(recorder.ballLabel)
+                Spacer()
+                Text(recorder.club.isEmpty ? "Choose club" : recorder.club)
+                Image(systemName: "chevron.down")
+              }.font(.subheadline.bold()).padding(12).surface()
+            }.buttonStyle(.plain).accessibilityIdentifier("portraitSetupClub")
+              .accessibilityHint("Change club or tee height")
             if recorder.useFoam {
               Text(
                 "Dimple learns each foam ball’s color. Use a contrasting mat and keep the club in view. Unclear swings stay unscored."
@@ -784,7 +843,10 @@ struct FullSwingView: View {
           }
         }.font(.subheadline).frame(maxWidth: 630, alignment: .leading)
       }
-      Button("Frame swing") { guide = false }
+      Button("Frame swing") {
+        recorder.rememberSetup()
+        guide = false
+      }
         .buttonStyle(GoButton()).frame(maxWidth: 380).accessibilityIdentifier("frameFullSwing")
     }
   }
@@ -896,6 +958,7 @@ struct FullSwingView: View {
         ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
           Button(club) {
             recorder.selectClub(club)
+            if !guide { recorder.rememberSetup() }
             selecting = false
           }.buttonStyle(ToolButton())
         }

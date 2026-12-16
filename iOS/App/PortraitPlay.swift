@@ -210,6 +210,7 @@ enum PortraitMode: String, CaseIterable {
       recorder.setTeeHeight(next.teeMM)
     } else {
       recorder.selectClub(next.name)
+      recorder.rememberSetup()
     }
     // A pending analysis still belongs in Clips, never under the next club.
     last = nil

@@ -126,7 +126,7 @@ struct PortraitPlayView: View {
             Text(play.feedback).font(.caption).lineLimit(3).minimumScaleFactor(0.85)
           }
           Spacer(minLength: 0)
-          Text(recorder.useFoam ? "Foam · Simulated" : "Experimental estimates")
+          Text(recorder.ballLabel + (recorder.useFoam ? " · Simulated" : " · Estimate"))
             .font(.caption2).foregroundStyle(quiet).fixedSize()
         }
       }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)

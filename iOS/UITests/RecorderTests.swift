@@ -31,6 +31,11 @@ final class RecorderTests: XCTestCase {
       let help = app.staticTexts.containing(
         NSPredicate(format: "label CONTAINS %@", "learns each foam ball")).firstMatch
       XCTAssertTrue(help.waitForExistence(timeout: 2))
+      let setup = app.buttons["portraitSetupClub"]
+      setup.tap()
+      app.buttons["PW"].tap()
+      XCTAssertTrue(setup.label.contains("PW"))
+      XCTAssertTrue(setup.label.contains("Foam"))
       frame.tap()
       let start = app.buttons["startPortraitAuto"]
       if !start.waitForExistence(timeout: 4) {
@@ -46,6 +51,13 @@ final class RecorderTests: XCTestCase {
       }
       app.buttons["Capture only"].tap()
       XCTAssertFalse(start.isEnabled)
+      app.buttons["Done"].tap()
+      XCTAssertTrue(entry.waitForExistence(timeout: 5))
+      entry.tap()
+      XCTAssertTrue(setup.waitForExistence(timeout: 5))
+      XCTAssertTrue(ball.buttons["Foam"].isSelected)
+      XCTAssertTrue(setup.label.contains("PW"))
+      capture("Remembered ball and club")
     }
 
     func testPortraitHomeRoutes() throws {
