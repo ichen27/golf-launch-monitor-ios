@@ -1,10 +1,57 @@
 import AVFoundation
 import Foundation
 
-/// Read luma directly from native 1920 × 1080 sensor frames. Keep only a small
+/// Read native 1920 × 1080 sensor frames. Keep only a small
 /// address patch while looking for departures, then decode one short burst.
 enum PortraitMovie {
   typealias Patch = [UInt8]
+
+  struct Frames {
+    var luma = [Patch]()
+    var cb = [Patch]()
+    var cr = [Patch]()
+
+    // Convert a distinctive resting ball to a bright disk for the existing
+    // grayscale networks. Freeze the mapping before the club reaches the ball.
+    // A neutral ball darker than its mat needs the opposite luma polarity.
+    func foamContrast(address: [Double], diameter: Double) -> [Patch]? {
+      guard address.count == 2, (0..<464).contains(address[0]), (0..<192).contains(address[1]),
+        (2...60).contains(diameter),
+        [luma, cb, cr].allSatisfy({ $0.count == 16 && $0.allSatisfy { $0.count == 464 * 192 } })
+      else { return nil }
+      let x = Int(address[0].rounded()), y = Int(address[1].rounded())
+      let r = Int(ceil(diameter))
+      var core = [Int](), ring = [Int]()
+      for v in max(0, y - r)...min(191, y + r) {
+        for u in max(0, x - r)...min(463, x + r) {
+          let d = hypot(Double(u) - address[0], Double(v) - address[1]) / diameter
+          if d <= 0.3 { core.append(v * 464 + u) }
+          if (0.65...1).contains(d) { ring.append(v * 464 + u) }
+        }
+      }
+      guard !core.isEmpty, !ring.isEmpty else { return nil }
+      func median(_ plane: [Patch], _ indices: [Int]) -> Int {
+        let pixels = plane.prefix(3).flatMap { frame in indices.map { frame[$0] } }.sorted()
+        return Int(pixels[pixels.count / 2])
+      }
+      let blue = median(cb, core), red = median(cr, core)
+      let contrast = max(abs(blue - median(cb, ring)), abs(red - median(cr, ring)))
+      if contrast < 24 {
+        guard median(luma, ring) - median(luma, core) >= 24 else { return nil }
+        return luma.map { frame in frame.map { 255 - $0 } }
+      }
+      // Compare both chroma components. Neither the scene brightness nor
+      // a named paint color is required to match. Bound amplification of noise.
+      let spread = max(32, min(contrast, max(abs(blue - 128), abs(red - 128))))
+      return cb.indices.map { i in
+        let b = cb[i], r = cr[i]
+        return b.indices.map { j in
+          let distance = max(abs(Int(b[j]) - blue), abs(Int(r[j]) - red))
+          return UInt8(max(32, 232 - 200 * distance / spread))
+        }
+      }
+    }
+  }
 
   static func window(at i: Int, times: [Double]) throws -> Range<Int> {
     guard i >= 6, i + 9 < times.count else { throw Issue("Leave more video around impact.") }
@@ -19,16 +66,23 @@ enum PortraitMovie {
 
   // A motion peak alone can be a waggle. Require a changed patch well after
   // the club has passed and a relatively stable view before the transition.
-  static func departures(_ patches: [Patch]) -> [Int] {
+  static func departures(_ patches: [Patch], cb: [Patch] = [], cr: [Patch] = []) -> [Int] {
+    let planes = [patches, cb, cr].filter { !$0.isEmpty }
     guard patches.count > 35, let first = patches.first, !first.isEmpty,
-      patches.allSatisfy({ $0.count == first.count })
+      planes.allSatisfy({ plane in
+        plane.count == patches.count && plane.allSatisfy { $0.count == first.count }
+      })
     else { return [] }
     func diff(_ i: Int, _ j: Int) -> Double {
-      let a = patches[i]
-      let b = patches[j]
-      var sum = 0
-      for k in a.indices { sum += abs(Int(a[k]) - Int(b[k])) }
-      return Double(sum) / Double(a.count)
+      // A colored ball and the exposed mat can have identical luminance.
+      var peak = 0
+      for plane in planes {
+        let a = plane[i], b = plane[j]
+        var sum = 0
+        for k in a.indices { sum += abs(Int(a[k]) - Int(b[k])) }
+        peak = max(peak, sum)
+      }
+      return Double(peak) / Double(first.count)
     }
     var peaks = [(Int, Double)]()
     for i in 10..<(patches.count - 24) {
@@ -53,6 +107,12 @@ enum PortraitMovie {
   static func read(
     clip: FullSwingClip, origin: [Int], burst: Range<Int>? = nil
   ) async throws -> [Patch] {
+    try await readFrames(clip: clip, origin: origin, burst: burst, color: false).luma
+  }
+
+  static func readFrames(
+    clip: FullSwingClip, origin: [Int], burst: Range<Int>? = nil, color: Bool
+  ) async throws -> Frames {
     guard let clock = clip.clock, !clock.seconds.isEmpty, origin.count == 2 else {
       throw Issue("Missing capture timestamps.")
     }
@@ -90,12 +150,12 @@ enum PortraitMovie {
     }
     guard reader.startReading() else { throw reader.error ?? Issue("Movie decoder failed.") }
     defer { reader.cancelReading() }
-    var images: [Patch] = []
-    while images.count < range.count, let sample = output.copyNextSampleBuffer() {
+    var images = Frames()
+    while images.luma.count < range.count, let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
       let t = CMSampleBufferGetPresentationTimeStamp(sample).seconds - start
-      let expected = clock.seconds[range.lowerBound + images.count]
-      if burst != nil && images.isEmpty && t < expected - 0.00002 { continue }
+      let expected = clock.seconds[range.lowerBound + images.luma.count]
+      if burst != nil && images.luma.isEmpty && t < expected - 0.00002 { continue }
       guard abs(t - expected) <= 0.00002,
         let pixel = CMSampleBufferGetImageBuffer(sample),
         CVPixelBufferGetWidth(pixel) == 1920, CVPixelBufferGetHeight(pixel) == 1080,
@@ -117,9 +177,26 @@ enum PortraitMovie {
           image[v * w + u] = UInt8((sum + 2) / 4)
         }
       }
-      images.append(image)
+      images.luma.append(image)
+      // The interleaved 4:2:0 plane already has one Cb/Cr pair per 2 × 2
+      // luma sample. Rotate and crop it on the identical sensor grid.
+      if color, let chroma = CVPixelBufferGetBaseAddressOfPlane(pixel, 1) {
+        let uv = chroma.assumingMemoryBound(to: UInt8.self)
+        let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(pixel, 1)
+        var cb = Patch(repeating: 0, count: h * w)
+        var cr = Patch(repeating: 0, count: h * w)
+        for u in 0..<w {
+          let row = (539 - origin[0] - u) * rowBytes + origin[1] * 2
+          for v in 0..<h {
+            cb[v * w + u] = uv[row + 2 * v]
+            cr[v * w + u] = uv[row + 2 * v + 1]
+          }
+        }
+        images.cb.append(cb)
+        images.cr.append(cr)
+      }
     }
-    guard images.count == range.count else { throw reader.error ?? Issue("Incomplete video.") }
+    guard images.luma.count == range.count else { throw reader.error ?? Issue("Incomplete video.") }
     return images
   }
 }

@@ -143,7 +143,7 @@ import simd
     guard mounted && !busy else { return }
     if marks.count == 2 { marks.removeAll() }
     status = ""
-    if viewpoint == .trailArm, marks.isEmpty, let preview,
+    if viewpoint == .trailArm, !useFoam, marks.isEmpty, let preview,
       let center = PortraitTrigger.snappedBall(in: preview, near: p)
     {
       marks.append(center)
@@ -299,11 +299,11 @@ import simd
     }
     if zoneMode {
       return
-        "\(club) · \(selection.position). Tap Start Auto, then place one white ball in the square."
+        "\(club) · \(selection.position). Tap Start Auto, then place one \(useFoam ? "foam" : "white") ball in the square."
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
       if mode == .practice {
-        if marks.isEmpty { return "Tap the center of the white ball to start Auto." }
+        if marks.isEmpty { return "Tap the center of the ball to start Auto." }
         return gameProblem == nil
           ? "Capture only · Video and estimates" : "Capture only · Video without a score"
       }
@@ -620,7 +620,7 @@ struct FullSwingView: View {
               .accessibilityIdentifier("portraitBallType")
             if recorder.useFoam {
               Text(
-                "Use a white foam ball. A clear club track simulates a regulation shot. Unclear swings save video without a score."
+                "Dimple learns each foam ball’s color. Use a contrasting mat and keep the club in view. Unclear swings stay unscored."
               )
               .foregroundStyle(quiet)
               DisclosureGroup(recorder.profile.summary) {
@@ -645,7 +645,7 @@ struct FullSwingView: View {
               "Tap the mat for a large square or drag to set its size. The zone can start empty.",
               systemImage: "viewfinder")
             Label(
-              "Pick your club and tap Start Auto. Place one white ball anywhere in the square and wait for Ready to swing.",
+              "Pick your club and tap Start Auto. Place one \(recorder.useFoam ? "foam" : "white") ball anywhere in the square and wait for Ready to swing.",
               systemImage: "circle.dotted")
             Text("Measure lens height for better estimates. A steady side view works best.")
               .foregroundStyle(quiet)
@@ -692,7 +692,7 @@ struct FullSwingView: View {
               ShotDelayMenu()
               Text("Portrait estimates").font(.headline)
               Text(
-                "Use a white ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
+                "Use a \(recorder.useFoam ? "foam" : "white") ball against a contrasting mat. Use a driver on a 35 mm tee, or a 3 or 5 wood, 4–9 iron, PW, GW, SW or LW off the ground. Other setups save video only."
               )
               Text(
                 "Replace the ball on the same mark each time. Setup pauses the game. Re-mark after changing tee height. Check Clips for saved swings, including no-reads. Game shots use experimental estimates."

@@ -29,7 +29,7 @@ final class RecorderTests: XCTestCase {
       }
       ball.buttons["Foam"].tap()
       let help = app.staticTexts.containing(
-        NSPredicate(format: "label CONTAINS %@", "white foam ball")).firstMatch
+        NSPredicate(format: "label CONTAINS %@", "learns each foam ball")).firstMatch
       XCTAssertTrue(help.waitForExistence(timeout: 2))
       frame.tap()
       let start = app.buttons["startPortraitAuto"]

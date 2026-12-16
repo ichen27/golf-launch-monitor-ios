@@ -233,6 +233,7 @@ struct FullSwingClip: Codable, Identifiable {
     let detectedAt: Date
     var offsetSeconds: Double?
     var failure: String?
+    var reviewOnly: Bool?
     var ballRaw: Pixel?
     var zone: PortraitZone?
   }
@@ -251,7 +252,9 @@ struct FullSwingClip: Codable, Identifiable {
       (foam == nil ? "" : "Foam · ")
       + String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
     if let automatic {
-      let state = interrupted || mountChanged || clock.gapCount > 0 ? " · Check clip" : ""
+      let state =
+        interrupted || mountChanged || automatic.reviewOnly == true || clock.gapCount > 0
+        ? " · Check clip" : ""
       return "Auto #\(automatic.sequence) · " + timing + state
     }
     if interrupted || mountChanged || duration < 4 { return timing + " · Check clip" }

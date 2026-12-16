@@ -32,8 +32,9 @@ struct PortraitClubSelection: Equatable {
 /// The camera rolls continuously while any earlier movie is being analyzed.
 final class PortraitMonitor {
   enum Event {
-    case searching, armed
+    case searching, armed, lowContrast, checking
     case departure(UUID)
+    case review(UUID)
     case saved(FullSwingClip)
     case failed(UUID, String)
     case stopped(String)
@@ -51,7 +52,16 @@ final class PortraitMonitor {
   private var stopped = false
   private var sequence: Int
   private var firstTime: Double?
-  private var armed = false
+  private var displayed = PortraitTrigger.State.searching
+  private struct Pending {
+    let time: Double
+    let ball: Pixel
+    let up: V3
+    let info: CaptureInfo
+    let date: Date
+  }
+  private var pending: Pending?
+  private var lastFrame: Double?
   private var lastImpact = -Double.infinity
 
   init(
@@ -78,9 +88,9 @@ final class PortraitMonitor {
         _ = try PortraitGeometry.zoneForward(
           line, up: V3(setup.upRaw), focal: setup.focalPixels / 2, lensCM: height)
       }
-      trigger = try PortraitTrigger(zone: zone)
+      trigger = try PortraitTrigger(zone: zone, foam: setup.foam != nil)
     } else if let mark = setup.alignment?.ballRaw ?? ballOnly {
-      trigger = try PortraitTrigger(ballRaw: mark)
+      trigger = try PortraitTrigger(ballRaw: mark, foam: setup.foam != nil)
     } else {
       throw Issue("Select the hitting zone.")
     }
@@ -98,6 +108,7 @@ final class PortraitMonitor {
       defer { pendingClub = nil }
       return pendingClub
     }) {
+      flushPending()
       selected = change
       trigger.reset()
     }
@@ -107,7 +118,16 @@ final class PortraitMonitor {
   func stop() {
     guard !stopped else { return }
     stopped = true
+    flushPending()
     buffer.stop()
+  }
+
+  // A pause or a clock gap can interrupt a long occlusion. Keep the video
+  // for review without making a claim about the missing frames.
+  private func flushPending() {
+    guard let candidate = pending else { return }
+    pending = nil
+    save(candidate, reviewOnly: true)
   }
 
   func observe(
@@ -124,22 +144,44 @@ final class PortraitMonitor {
     let time = sample.presentationTimeStamp.seconds
     buffer.append(sample)
     if firstTime == nil { firstTime = time }
+    if let lastFrame, time - lastFrame > 0.10 { flushPending() }
+    lastFrame = time
     let state = observeBall(pixel, at: time)
-    let ready = state == .armed && time - (firstTime ?? time) >= 2
-    if ready != armed {
-      armed = ready
-      emit(ready ? .armed : .searching)
+    if state == .checking, pending == nil, let ball = trigger.center, let now = info() {
+      pending = Pending(time: time, ball: ball, up: up, info: now, date: Date())
     }
-    guard state == .departed, time - lastImpact > 0.6,
-      let now = info()
-    else { return }
-    let impact = trigger.impactTime ?? time
-    lastImpact = time
-    let date = Date().addingTimeInterval(impact - time)
-    guard let ball = trigger.center, zone?.contains(ball) != false else { return }
-    let clip = makeClip(ball: ball, up: up, info: now, date: date)
+    if state == .departed, let ball = trigger.center, let now = pending?.info ?? info() {
+      let impact = trigger.impactTime ?? time
+      let origin = pending?.time ?? time
+      let date = (pending?.date ?? Date()).addingTimeInterval(impact - origin)
+      save(Pending(time: impact, ball: ball, up: pending?.up ?? up, info: now, date: date))
+    }
+    if state != .checking { pending = nil }
+    let warming = time - (firstTime ?? time) < 2
+    let next: PortraitTrigger.State =
+      state == .departed || (state == .armed && warming)
+      ? .searching : state
+    if next != displayed {
+      displayed = next
+      switch next {
+      case .armed: emit(.armed)
+      case .checking: emit(.checking)
+      case .lowContrast: emit(.lowContrast)
+      case .searching, .departed: emit(.searching)
+      }
+    }
+  }
+
+  private func save(_ candidate: Pending, reviewOnly: Bool = false) {
+    let impact = candidate.time
+    guard impact - lastImpact > 0.6, zone?.contains(candidate.ball) != false else { return }
+    lastImpact = impact
+    let date = candidate.date
+    var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
+    if reviewOnly { take.automatic?.reviewOnly = true }
+    let clip = take
     let id = clip.id
-    emit(.departure(id))
+    emit(reviewOnly ? .review(id) : .departure(id))
     do {
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
       try clip.write()
