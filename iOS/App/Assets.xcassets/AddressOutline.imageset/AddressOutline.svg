@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960" viewBox="0 0 540 960">
+  <!-- Address in the upright preview. The open ball ring is drawn at (375,720). -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">
+    <!-- Lead leg and shoe, behind the near leg. -->
+    <path d="M151 483Q165 512 178 554C184 570 180 580 172 601L151 665
+             L150 671Q140 680 128 672M148 671L164 679C175 684 195 679 198 688
+             Q203 699 178 701L123 702"/>
+    <!-- Back, hips, trail leg and underside of the upper arm. -->
+    <path d="M193 290L181 305C147 322 126 358 108 401Q93 435 71 452
+             L77 460C57 479 65 515 78 541L105 596Q99 609 96 630L82 698
+             Q94 708 116 706L143 631Q157 593 148 571L129 509L151 482
+             Q158 465 175 438L184 429"/>
+    <path d="M84 698C77 706 71 718 76 728L109 733Q135 738 156 732
+             C163 729 161 720 153 718Q132 716 116 705"/>
+    <!-- Head in profile, with a short cap brim. -->
+    <path d="M193 290Q190 280 194 267C205 226 263 241 260 279
+             Q275 296 273 300Q269 305 251 292L246 301L245 310L239 309
+             Q232 323 226 320L210 308L204 320"/>
+    <path d="M251 292Q233 276 218 271L193 272M181 305Q204 311 210 330"/>
+    <!-- Bent elbows, grip and club. -->
+    <path d="M206 388L220 426L242 461M174 397L189 444Q192 452 201 459
+             L235 493C238 504 245 511 254 506L261 501Q264 489 248 473
+             Q241 455 229 436L216 374C211 344 202 321 181 323
+             Q158 326 163 361L174 397Q192 395 218 384"/>
+    <path d="M255 506L327 716M327 716Q338 711 349 716
+             Q354 725 345 729L326 729Q320 723 327 716"/>
+    <path stroke-width="2.6" d="M255 506L263 529"/>
+  </g>
+</svg>

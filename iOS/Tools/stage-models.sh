@@ -62,6 +62,10 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
   fi
+  # The pre-impact detector is independent of flight and optional on older bundles.
+  if [[ -s "$PORTRAIT_MODEL_DIR/PortraitClub.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitClub.bin" "$portrait/"
+  fi
   # Only the separate review comparison may ship. Keep synthetic corrections offline.
   if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"

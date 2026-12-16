@@ -57,6 +57,7 @@
 		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
 		E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764D5B53EC1C8989480BEF91 /* Ball.swift */; };
 		E3DBCC24BAA870B9E8CA670A /* BallSilhouette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62DA876858CD761EFFECFF1E /* BallSilhouette.swift */; };
+		F53297F22694CF4CC6D4A96A /* ImpactDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEFBB8EEDBDED2C9D35391B3 /* ImpactDiagram.swift */; };
 		E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */; };
 		ECC4801CA32B5B89961A811B /* Review.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739B51758B1FB214AFC5AC3 /* Review.swift */; };
 		F049A306AC4DD42CA793340E /* PlacementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45954574783DA0FD93D28744 /* PlacementView.swift */; };
@@ -76,6 +77,7 @@
 		276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */; };
 		360D7EA34AE8D2852951CC11 /* PortraitMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4194B937C61353E0B41022 /* PortraitMovie.swift */; };
 		56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CD89734830152D19C633B64 /* PortraitSolver.swift */; };
+		252E0BA46769B30B800ADE69 /* PortraitClubHead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D65098DC79AE4A1903C4B34 /* PortraitClubHead.swift */; };
 		05C45F3FD82E428BC31E735D /* PortraitClubTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */; };
 		7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A615B14B812E306829D154E /* PortraitDetector.swift */; };
 		954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F7871232B305A151874FBB /* PortraitGeometry.swift */; };
@@ -159,6 +161,7 @@
 		D93E9F388D8685FE91FFAFB8 /* EvidenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvidenceStore.swift; sourceTree = "<group>"; };
 		7F9898D165077280C172A889 /* MissEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissEvidence.swift; sourceTree = "<group>"; };
 		BA192169999C89DD6CCD3C2A /* ContrastTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContrastTrack.swift; sourceTree = "<group>"; };
+		AEFBB8EEDBDED2C9D35391B3 /* ImpactDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactDiagram.swift; sourceTree = "<group>"; };
 		BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotReplay.swift; sourceTree = "<group>"; };
 		C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContrastCandidateTests.swift; sourceTree = "<group>"; };
 		C36612B483C0DE512AB81F76 /* SwingScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingScope.swift; sourceTree = "<group>"; };
@@ -186,6 +189,7 @@
 		F42C1C691D9427ABE96C4683 /* PortraitMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitMonitor.swift; sourceTree = "<group>"; };
 		3CD89734830152D19C633B64 /* PortraitSolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitSolver.swift; sourceTree = "<group>"; };
 		46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysis.swift; sourceTree = "<group>"; };
+		4D65098DC79AE4A1903C4B34 /* PortraitClubHead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubHead.swift; sourceTree = "<group>"; };
 		9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubTrace.swift; sourceTree = "<group>"; };
 		7A615B14B812E306829D154E /* PortraitDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitDetector.swift; sourceTree = "<group>"; };
 		A186362D9B10B60EDAD4576C /* PortraitReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitReview.swift; sourceTree = "<group>"; };
@@ -252,6 +256,7 @@
 				D0C70AC98C3E354FD305329A /* FoamTrigger.swift */,
 				638A23DF0E3051341022E3E7 /* PortraitTrigger.swift */,
 				46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */,
+				4D65098DC79AE4A1903C4B34 /* PortraitClubHead.swift */,
 				9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */,
 				7A615B14B812E306829D154E /* PortraitDetector.swift */,
 				F4F7871232B305A151874FBB /* PortraitGeometry.swift */,
@@ -278,6 +283,7 @@
 				AC7D6FA70A19632FE64D156C /* SensorSweep.swift */,
 				207DDA2D2C3F85370952A5D1 /* Session.swift */,
 				A41173A7EB3A0E2603474232 /* SessionHistory.swift */,
+				AEFBB8EEDBDED2C9D35391B3 /* ImpactDiagram.swift */,
 				BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */,
 				9BF71A5025A752FB660AB5EC /* SurfaceMap.swift */,
 				C36612B483C0DE512AB81F76 /* SwingScope.swift */,
@@ -588,6 +594,7 @@
 				033205845E4C58F7D7BFA7E1 /* FoamTrigger.swift in Sources */,
 				E3CC20BCA36374332156B04A /* PortraitTrigger.swift in Sources */,
 				276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */,
+				252E0BA46769B30B800ADE69 /* PortraitClubHead.swift in Sources */,
 				05C45F3FD82E428BC31E735D /* PortraitClubTrace.swift in Sources */,
 				7AA29F111284B920F3B9BA49 /* PortraitDetector.swift in Sources */,
 				954C37D46A1EFD90967C1AE9 /* PortraitGeometry.swift in Sources */,
@@ -617,6 +624,7 @@
 				82035683966A004D64E0170B /* SensorSweep.swift in Sources */,
 				6F63244194D0D21BCA42E476 /* Session.swift in Sources */,
 				C7B0981DCB383FF7A252677B /* SessionHistory.swift in Sources */,
+				F53297F22694CF4CC6D4A96A /* ImpactDiagram.swift in Sources */,
 				E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */,
 				F05D32C257E79256DEDEC9C8 /* StudyFlight.swift in Sources */,
 				97E422A61671224FEA285DDF /* StudySpin.swift in Sources */,

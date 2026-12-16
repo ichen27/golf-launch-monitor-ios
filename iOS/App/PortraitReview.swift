@@ -109,6 +109,9 @@ struct PortraitReview: View {
       )
       .font(.caption).foregroundStyle(quiet)
     }
+    if let data = ImpactReading.portrait(result, club: clip.club) {
+      ImpactDiagram(data: data)
+    }
     if let foam = result.foam {
       if let launch = foam.regulationProjection?.launch {
         group(
@@ -122,31 +125,13 @@ struct PortraitReview: View {
       } else {
         Text(foam.status).foregroundStyle(caution)
       }
-      group(
-        "Tracked foam launch",
-        [
-          ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
-        ])
       if let club = foam.clubDelivery {
-        group(
-          "Estimated from pre-impact motion",
-          [
-            ("Club speed", mph(club.speed)), ("Path", direction(club.path)),
-            ("Attack", degrees(club.attack)), ("Tracked positions", String(club.count)),
-          ])
+        Text("Tracked club positions · \(club.count)").font(.caption).foregroundStyle(quiet)
       }
     } else {
       group(
-        "Ball launch",
+        "Estimated strike location",
         [
-          ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
-          ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
-        ])
-      group(
-        "Estimated club delivery",
-        [
-          ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
-          ("Face", direction(v[6])), ("Attack", degrees(v[7])),
           ("Strike across face", String(format: "%+.1f mm", v[8])),
           ("Strike height", String(format: "%+.1f mm", v[9])),
         ])
@@ -193,7 +178,8 @@ struct PortraitReview: View {
         if let trace = result.clubApproach {
           Text(
             String(
-              format: "Pre-impact motion · %d frames · %.2f px fit error",
+              format: "%@ · %d frames · %.2f px fit error",
+              trace.detector == "PortraitClub-v1" ? "Clubhead model" : "Motion trace",
               trace.points.count, trace.rmsPixels))
           Text("This 2D trace is for review only. It does not measure club speed or face angle.")
         } else {

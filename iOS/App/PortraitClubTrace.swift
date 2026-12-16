@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Track head-sized patches in upright portrait crops for review and diagnostics.
@@ -137,6 +138,7 @@ extension PortraitClubTrace {
   struct Approach: Codable {
     let points: [Pixel]
     let rmsPixels: Double
+    var detector: String?
   }
 
   /// A 16-frame analysis burst nominally has contact at index 6. Omit the
@@ -266,6 +268,13 @@ extension PortraitClubTrace {
       points.contains(where: { $0.distance(points[4]) > 0.8 * d }),
       points[4].y < points[3].y + 0.25 * d
     else { return nil }
+    let rms = fitResidual(points)
+    guard rms < 0.16 * d else { return nil }
+    return Approach(points: points, rmsPixels: rms)
+  }
+
+  static func fitResidual(_ points: [Pixel]) -> Double {
+    guard points.count == 5 else { return .infinity }
     // Orthogonal cubic and quartic contrasts span the residual of a least
     // squares quadratic on five equally spaced observations.
     func residual(_ a: [Double]) -> Double {
@@ -273,49 +282,94 @@ extension PortraitClubTrace {
       let quartic = a[0] - 4 * a[1] + 6 * a[2] - 4 * a[3] + a[4]
       return cubic * cubic / 10 + quartic * quartic / 70
     }
-    let rms = sqrt((residual(points.map(\.x)) + residual(points.map(\.y))) / 5)
-    guard rms < 0.16 * d else { return nil }
-    return Approach(points: points, rmsPixels: rms)
+    return sqrt((residual(points.map(\.x)) + residual(points.map(\.y))) / 5)
   }
 }
 
 #if !CLUB_APPROACH_REPLAY
-  extension ClubReplay {
-    /// Decode a bounded burst from the original recording. Only observed
-    /// positions get a timestamp. Do not bridge dropped frames or infer speed.
-    static func portrait(
-      _ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry
-    )
-      async -> Self?
-    {
-      guard let times = clip.clock?.seconds,
-        let window = try? PortraitMovie.window(at: result.frame, times: times),
-        let first = result.track.first, first.count >= 4
-      else { return nil }
-      let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
-      // A teed driver can dip below the launch crop on approach.
-      var origin = geometry.offset
-      origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
-      let shift = Double(origin[1] - geometry.offset[1])
-      var ball = [Int: Pixel]()
-      for row in result.track {
-        guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
-        ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
-      }
-      guard
-        let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
-        !Task.isCancelled
-      else { return nil }
-      let positions = PortraitClubTrace.positions(
-        frames: frames, impact: result.frame - range.lowerBound,
-        address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
-        diameter: first[3])
-      let samples = positions.sorted { $0.key < $1.key }.map { index, p in
-        ClubTrack.Sample(
-          point: Pixel(p.x + Double(geometry.offset[0]), p.y + Double(origin[1])),
-          time: times[range.lowerBound + index])
-      }
-      return Self(samples: samples, reading: nil, failure: nil)
+extension ClubReplay {
+  /// Decode a bounded burst from the original recording. Only observed
+  /// positions get a timestamp. Do not bridge dropped frames or infer speed.
+  static func portrait(_ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry)
+    async -> Self?
+  {
+    guard let times = clip.clock?.seconds,
+      let window = try? PortraitMovie.window(at: result.frame, times: times),
+      let first = result.track.first, first.count >= 4
+    else { return nil }
+    let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)
+    // A teed driver can dip below the launch crop on approach.
+    var origin = geometry.offset
+    origin[1] = min(960 - PortraitClubTrace.height, origin[1] + 24)
+    let shift = Double(origin[1] - geometry.offset[1])
+    var ball = [Int: Pixel]()
+    for row in result.track {
+      guard row.count >= 3, (0..<Double(window.count)).contains(row[0]) else { return nil }
+      ball[window.lowerBound + Int(row[0]) - range.lowerBound] = Pixel(row[1], row[2] - shift)
     }
+    guard
+      let frames = try? await PortraitMovie.read(clip: clip, origin: origin, burst: range),
+      !Task.isCancelled
+    else { return nil }
+    var positions = PortraitClubTrace.positions(
+      frames: frames, impact: result.frame - range.lowerBound,
+      address: Pixel(geometry.address[0], geometry.address[1] - shift), ball: ball,
+      diameter: first[3])
+    // Measured centers take precedence over the replay-only motion search.
+    // The launch crop and the shifted replay crop have different origins.
+    if result.foam == nil, let trace = result.clubApproach, trace.points.count == 5 {
+      for (i, point) in trace.points.enumerated() {
+        guard (0..<464).contains(point.x), (0..<256).contains(point.y),
+          point.y + Double(geometry.offset[1]) < 960 else { continue }
+        positions[window.lowerBound + i - range.lowerBound] = Pixel(point.x, point.y - shift)
+      }
+    }
+    let samples = positions.sorted { $0.key < $1.key }.map { index, p in
+      // Use a distant frame for contrast so the moving rim cannot be
+      // mistaken for a stationary mat seam. Work in upright image axes.
+      let reference = index < frames.count / 2 ? frames.count - 1 : 0
+      let edge = ClubTrack.movingEdge(
+        near: p, luma: frames[index], background: frames[reference],
+        width: PortraitClubTrace.width)
+      let moving = edge.flatMap { hit -> ClubTrack.Edge? in
+        guard hit.center.distance(ball[index] ?? Pixel(geometry.address[0], geometry.address[1] - shift)) > 0.6 * first[3] else { return nil }
+        return ClubTrack.Edge(
+          center: Pixel(hit.center.x + Double(origin[0]), hit.center.y + Double(origin[1])),
+          slope: hit.slope)
+      }
+      return ClubTrack.Sample(
+        point: Pixel(p.x + Double(origin[0]), p.y + Double(origin[1])),
+        time: times[range.lowerBound + index], edge: moving)
+    }
+    return Self(samples: ClubTrack.consistentEdges(samples), reading: nil, failure: nil)
   }
+
+  // The launch crop is too short to include the takeaway. Reuse the
+  // horizontal follower on upright full frames, seeded by the impact burst.
+  func extendedPortrait(_ clip: FullSwingClip, address: Pixel, flight: [Detection]) async throws -> Self {
+    guard let first = samples.first else { return self }
+    let asset = AVURLAsset(url: clip.movie)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return self }
+    let start = try await track.load(.timeRange).start.seconds
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+    ])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { return self }
+    reader.add(output)
+    reader.timeRange = CMTimeRange(
+      start: CMTime(seconds: start + max(0, first.time - 0.16), preferredTimescale: 60000),
+      duration: CMTime(seconds: 0.035, preferredTimescale: 60000))
+    guard reader.startReading(), let sample = output.copyNextSampleBuffer(),
+      let pixel = CMSampleBufferGetImageBuffer(sample) else { return self }
+    let background = try ClubTrack.grayscale(pixel, upright: true)
+    reader.cancelReading()
+    try Task.checkCancellation()
+    let expanded = try await ClubTrack.expanded(
+      .init(delivery: samples, background: background), url: clip.movie,
+      ball: address, flight: flight, upright: true)
+    return Self(samples: expanded, reading: nil, failure: nil)
+  }
+}
 #endif

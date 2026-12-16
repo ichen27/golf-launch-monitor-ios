@@ -31,7 +31,7 @@ struct PortraitAnalysis: Codable {
   // Historical correction v1 is never consumed by projection or gameplay.
   var historyV1: [Double]?
 
-  static let version = "trail-arm-v4"
+  static let version = "trail-arm-v5"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -55,7 +55,7 @@ struct PortraitAnalysis: Codable {
   private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
     var files = [url(clip)]
     if clip.foam == nil {
-      files += ["trail-arm-v3.json", "trail-arm-v2.json"].map { clip.folder.appending(path: $0) }
+      files += ["trail-arm-v4.json", "trail-arm-v3.json", "trail-arm-v2.json"].map { clip.folder.appending(path: $0) }
     }
     for source in files {
       guard let data = try? Data(contentsOf: source),
@@ -122,7 +122,8 @@ struct PortraitAnalysis: Codable {
         continue
       }
       let burst = try await PortraitMovie.readFrames(
-        clip: clip, origin: geometry.offset, burst: range, color: clip.foam != nil)
+        clip: clip, origin: geometry.offset, burst: range, color: clip.foam != nil,
+        club: clip.foam == nil && PortraitClubHead.bundled != nil)
       if clip.foam != nil {
         let setup = try geometry.foamSetup(clip)
         let pose = try setup.solve()
@@ -169,9 +170,11 @@ struct PortraitAnalysis: Codable {
         frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
         scan: geometry.scan)
       let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
-      let approach = PortraitClubTrace.approach(
-        frames: frames, address: Pixel(geometry.address[0], geometry.address[1]), diameter: diameter
-      )
+      let markPixel = Pixel(geometry.address[0], geometry.address[1])
+      let detected = try? PortraitClubHead.bundled?.approach(
+        frames: burst.club, address: markPixel, diameter: diameter)
+      let approach = detected ?? PortraitClubTrace.approach(
+        frames: frames, address: markPixel, diameter: diameter)
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,

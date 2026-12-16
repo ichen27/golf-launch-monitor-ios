@@ -54,6 +54,7 @@ struct PortraitSetup: Codable {
   @Published private(set) var firstFloorMark: Pixel?
   private var lineUp: V3?
   @Published var useZone = true
+  @Published var lowFraming = true
   @Published var useFoam = false
   @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
@@ -227,7 +228,8 @@ struct PortraitSetup: Codable {
       return String(format: "Zone center · %.0f%% down", zone.displayed.midY * 100)
     }
     let ideal = PortraitGeometry.stancePitch(
-      focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
+      focal: focal / 2, lensCM: lensCM, teeMM: teeMM,
+      row: zoneMode && lowFraming ? PortraitGeometry.zoneStanceRow : PortraitGeometry.stanceRow)
     let target = zoneMode ? ideal : max(-3, min(4, ideal))
     let delta = target - pitch
     if abs(delta) < 1.2 { return "Check both feet and the top of the swing" }
@@ -287,6 +289,9 @@ struct PortraitSetup: Codable {
   func start() {
     guard !requested else { return }
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
+      #if targetEnvironment(simulator)
+        if zoneFixtureID != nil { return }
+      #endif
       status = "Use an iPhone to record a full swing."
     #else
       requested = true
@@ -362,6 +367,13 @@ struct PortraitSetup: Codable {
     return PortraitGeometry.guide(up: up, focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
   }
 
+  func aimLane(from ball: Pixel, line: PortraitTargetLine? = nil)
+    -> (left: [Pixel], right: [Pixel], end: Pixel)?
+  {
+    PortraitGeometry.aimLane(
+      ball: ball, line: line, up: up, focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
+  }
+
   private func snapshot(_ info: CaptureInfo, id: UUID = UUID()) -> FullSwingClip {
     FullSwingClip(
       id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
@@ -404,7 +416,7 @@ struct PortraitSetup: Codable {
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
     if zoneMode && zone == nil {
-      return "Frame the ball and both feet along the lower guide. Tap or drag on the mat."
+      return "Arrows follow the camera. Tap or drag on the mat, then mark your aim."
     }
     if markingLine {
       return firstFloorMark == nil
@@ -416,6 +428,10 @@ struct PortraitSetup: Codable {
       return mode == .practice ? "Video only · No estimates for this club and tee." : issue
     }
     if zoneMode {
+      if zone?.targetLine == nil {
+        return
+          "\(club) · \(selection.position). If the phone is angled, use Mark aim before Start Auto."
+      }
       return
         "\(club) · \(selection.position). Tap Start Auto, then place one \(useFoam ? "foam" : "white") ball in the square."
     }
@@ -771,14 +787,25 @@ struct FullSwingView: View {
           }
           if recorder.zoneMode {
             Text("Set a hitting zone").font(.serif(29))
+            Picker("Framing", selection: $recorder.lowFraming) {
+              Text("Low guide").tag(true)
+              Text("Level guide").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("portraitFraming")
+            .disabled(recorder.zone != nil)
             Label(
-              "Start 2.5 m back with the lens 90 cm high. Start level. Frame the ball and your feet near the lower guide. Keep your shoes and raised club in view.",
+              recorder.zone != nil
+                ? "Clear the zone before changing the framing or moving the phone."
+                : recorder.lowFraming
+                  ? "Start 2.5 m back with the lens 90 cm high. Tilt up to put both shoes low in frame. Keep the raised club visible."
+                  : "Start 2.5 m back with the lens level and 90 cm high. Leave extra room below both shoes and the clubhead.",
               systemImage: "iphone")
             Label(
               "Enter your actual lens height. Tap the mat for a square or drag to set its size. The zone can start empty.",
               systemImage: "viewfinder")
             Label(
-              "For better direction, use Mark aim once per setup. Tap two points 1–2 m apart on a floor line parallel to the target, near end first. Re-mark if the phone moves.",
+              "Hit between the blue and red walls. If the phone is angled, use Mark aim. Tap a floor line parallel to the target at two points 1–2 m apart, near end first.",
               systemImage: "scope")
             Label(
               "Optional timing check. Tap Timing and move a straight horizontal edge up and down across the center for six seconds. Keep the phone still.",
@@ -786,15 +813,17 @@ struct FullSwingView: View {
             Label(
               "Pick your club and tap Start Auto. Place one \(recorder.useFoam ? "foam" : "white") ball anywhere in the square and wait for Ready to swing.",
               systemImage: "circle.dotted")
-            Text("Without floor marks, Dimple uses the camera’s direction as straight ahead.")
-              .foregroundStyle(quiet)
+            Text(
+              "The arrows follow the camera until you mark your aim. Mark again if you move the phone."
+            )
+            .foregroundStyle(quiet)
           } else {
             Text("Beside your trail arm").font(.serif(29))
             Label(
               "Stand the phone upright on your trail side. Point the rear camera toward the target, parallel to the shot line.",
               systemImage: "iphone")
             Label(
-              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high. Start level with the ball and both feet near the lower guide.",
+              "Start 2.5 m back from the ball and 48 cm toward your feet, in line with your hands. Set the lens 90 cm high. Start level and line up with the outline.",
               systemImage: "ruler")
             Label(
               "Look for your side profile, with the ball to your right on screen. Check your feet, head and raised club.",
@@ -860,36 +889,22 @@ struct FullSwingView: View {
           RoundedRectangle(cornerRadius: 9)
             .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5]))
             .padding(10)
-          if recorder.mounted && !recorder.busy && recorder.marks.isEmpty
-            && (!recorder.zoneMode || recorder.zone == nil)
-          {
-            HStack(spacing: 8) {
-              Rectangle().frame(width: 20, height: 2)
-              Text("Ball + feet").font(.caption2.bold()).padding(.horizontal, 7)
-                .padding(.vertical, 4).background(.black.opacity(0.68), in: Capsule())
-              Rectangle().frame(height: 1).opacity(0.8)
-            }
-            .padding(.horizontal, 14).foregroundStyle(.white)
-            .shadow(color: .black, radius: 2)
-            .position(x: geo.size.width * 0.5, y: geo.size.height * PortraitGeometry.stanceRow)
-            .allowsHitTesting(false).accessibilityIdentifier("portraitStanceGuide")
-          }
-          if !recorder.zoneMode && recorder.remaining == 0,
+          if !recorder.zoneMode && !recorder.busy && recorder.marks.count < 2,
             let guide = recorder.placement
           {
-            let ball = CGPoint(x: geo.size.width * guide.ball.x, y: geo.size.height * guide.ball.y)
-            if recorder.marks.count < 2 && !recorder.sweeping {
-              Path { path in
-                path.move(to: ball)
-                path.addLine(
-                  to: CGPoint(x: geo.size.width * guide.line.x, y: geo.size.height * guide.line.y))
-              }.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
-              if recorder.marks.isEmpty {
-                Circle().strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                  .frame(width: 32, height: 32).position(ball)
-                Text("Ball").font(.caption.bold()).padding(4).frost()
-                  .position(x: ball.x - 40, y: ball.y)
+            Path { path in
+              path.move(
+                to: CGPoint(x: geo.size.width * guide.ball.x, y: geo.size.height * guide.ball.y))
+              path.addLine(
+                to: CGPoint(x: geo.size.width * guide.line.x, y: geo.size.height * guide.line.y))
+            }
+            .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            .allowsHitTesting(false)
+            if recorder.marks.isEmpty {
+              if let walls = recorder.aimLane(from: guide.ball) {
+                PortraitAimLane(ball: guide.ball, walls: walls, marked: false)
               }
+              PortraitStanceGuide(ball: guide.ball)
             }
           }
           ForEach(Array(recorder.marks.enumerated()), id: \.offset) { index, mark in
@@ -931,12 +946,13 @@ struct FullSwingView: View {
         if recorder.zoneMode && !recorder.busy {
           PortraitZonePicker(recorder: recorder)
         }
-      }.contentShape(Rectangle())
-        .onTapGesture { point in
-          if !recorder.zoneMode {
-            recorder.tap(Pixel(point.x / geo.size.width, point.y / geo.size.height))
-          }
+        if !recorder.zoneMode && !recorder.busy {
+          Color.clear.contentShape(Rectangle())
+            .onTapGesture { point in
+              recorder.tap(Pixel(point.x / geo.size.width, point.y / geo.size.height))
+            }
         }
+      }
     }
     .aspectRatio(9.0 / 16, contentMode: .fit)
     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -1043,6 +1059,101 @@ struct FullSwingView: View {
   }
 }
 
+/// Visual reference at address. These points never enter calibration or ball detection.
+struct PortraitStanceGuide: View {
+  // The vector artwork has a 540 × 960 viewBox. Move everything together
+  // when Two marks projects a ball from the phone pose instead.
+  private static let reference = Pixel(375 / 540, 720 / 960)
+  // The ring spans both nominal ball positions, 69% across with the phone
+  // angled inward and 74% across with the lens parallel to the target line.
+  static func zoneBall(low: Bool) -> Pixel {
+    Pixel(0.718, low ? PortraitGeometry.zoneStanceRow : PortraitGeometry.stanceRow)
+  }
+  let ball: Pixel
+
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width
+      let h = geo.size.height
+      let center = CGPoint(x: w * ball.x, y: h * ball.y)
+      let diameter = w * 44 / 540
+      Image("AddressOutline").resizable()
+        .frame(width: w, height: h)
+        .offset(x: w * (ball.x - Self.reference.x), y: h * (ball.y - Self.reference.y))
+        .shadow(color: .black.opacity(0.65), radius: 0.9)
+        .opacity(0.38)
+      Circle().stroke(accent.opacity(0.85), lineWidth: 1.5)
+        .frame(width: diameter, height: diameter)
+        .shadow(color: .black.opacity(0.55), radius: 1)
+        .position(center)
+    }
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(
+      "Framing guide. Keep both shoes low on the left and the ball in the orange ring on the right."
+    )
+    .accessibilityIdentifier("portraitStanceGuide")
+  }
+}
+
+/// A preview aid only. The walls and chevrons are drawn above the image,
+/// never into the buffer seen by the trigger, detector or movie writer.
+struct PortraitAimLane: View {
+  let ball: Pixel
+  let walls: (left: [Pixel], right: [Pixel], end: Pixel)
+  let marked: Bool
+
+  var body: some View {
+    Canvas { context, size in
+      func point(_ p: Pixel) -> CGPoint { CGPoint(x: p.x * size.width, y: p.y * size.height) }
+      func wall(_ corners: [Pixel], color: Color) {
+        let p = corners.map(point)
+        var panel = Path()
+        panel.addLines(p)
+        panel.closeSubpath()
+        context.fill(
+          panel,
+          with: .linearGradient(
+            Gradient(colors: [color.opacity(0.28), color.opacity(0.10)]), startPoint: p[0],
+            endPoint: p[2]))
+        context.stroke(panel, with: .color(color.opacity(0.55)), lineWidth: 0.8)
+        var base = Path()
+        base.addLines([p[0], p[1]])
+        context.stroke(base, with: .color(color.opacity(0.88)), lineWidth: 1.45)
+      }
+      wall(walls.left, color: Color(red: 0.20, green: 0.65, blue: 1))
+      wall(walls.right, color: Color(red: 1, green: 0.32, blue: 0.32))
+
+      let start = point(ball)
+      let end = point(walls.end)
+      let distance = hypot(end.x - start.x, end.y - start.y)
+      guard distance > 30 else { return }
+      context.translateBy(x: start.x, y: start.y)
+      context.rotate(by: .radians(atan2(end.y - start.y, end.x - start.x)))
+      for fraction in [0.34, 0.53, 0.71] {
+        let d = distance * fraction
+        let span = min(distance * 0.10, size.width * 0.045) * (1 - fraction * 0.66)
+        var chevron = Path()
+        chevron.addLines([
+          CGPoint(x: d - span * 0.7, y: -span), CGPoint(x: d, y: 0),
+          CGPoint(x: d - span * 0.7, y: span),
+        ])
+        context.stroke(
+          chevron, with: .color(.black.opacity(0.28)),
+          style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        context.stroke(
+          chevron, with: .color(.white.opacity(0.86)),
+          style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Aim between the blue left wall and red right wall.")
+    .accessibilityValue(marked ? "Floor aim" : "Camera aim")
+    .accessibilityIdentifier("portraitAimLane")
+  }
+}
+
 struct PortraitZoneBox: View {
   let zone: PortraitZone
   var locked = false
@@ -1073,6 +1184,20 @@ private struct PortraitZonePicker: View {
           Pixel(p.x / max(1, geo.size.width), p.y / max(1, geo.size.height))
         }
         return PortraitZone.drawing(from: point(drag.startLocation), to: point(drag.location))
+      }
+      if recorder.preview != nil && recorder.mounted && !recorder.markingLine {
+        let box = recorder.zone?.displayed
+        let origin =
+          box.map { Pixel($0.midX, $0.midY) }
+          ?? PortraitStanceGuide.zoneBall(low: recorder.lowFraming)
+        let line = recorder.zone?.targetLine
+        if let walls = recorder.aimLane(from: origin, line: line) {
+          PortraitAimLane(ball: origin, walls: walls, marked: line != nil)
+            .opacity(drawing == nil ? 1 : 0)
+        }
+        if recorder.zone == nil {
+          PortraitStanceGuide(ball: origin).opacity(drawing == nil ? 1 : 0)
+        }
       }
       ZStack {
         Color.clear
