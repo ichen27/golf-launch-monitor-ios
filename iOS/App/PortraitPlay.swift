@@ -46,6 +46,21 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var latest: FullSwingClip?
   @Published private(set) var problem: String?
   @Published var committing = false
+  @Published var inspecting = false {
+    didSet { if inspecting { needsFreshLock = true } }
+  }
+  @Published var reviewing = false {
+    didSet { if reviewing { needsFreshLock = true } }
+  }
+  private var needsFreshLock = false
+  @Published var rendererFailed = false
+  @Published private(set) var flightID: UUID?
+  @Published private(set) var missedID: UUID?
+  @Published private(set) var captureFailure: String?
+
+  var checking: Bool { candidateEligible != nil }
+  var paused: Bool { inspecting || reviewing }
+  private let options: GameOptions?
   @Published private(set) var reservation: UUID?
 
   @Published private var lowContrast = false
@@ -63,17 +78,38 @@ enum PortraitMode: String, CaseIterable {
     return mode.map
   }
 
-  init(map: GameMap? = .range, resume: RoundRecord? = nil) {
+  init(map: GameMap? = .range, resume: RoundRecord? = nil, options: GameOptions? = nil) {
+    self.options = options
     session.demo = false
     selectedMap = resume?.map ?? map
     mode = PortraitMode(map: selectedMap)
     if let resume, resume.ended == nil { session.open(resume) }
   }
 
-  var canPlay: Bool { mode == .practice || (pending && reservation == nil && !committing) }
+  var canPlay: Bool {
+    !paused && !rendererFailed && problem == nil
+      && (mode == .practice
+        || (pending && reservation == nil && !committing && session.round?.ended == nil
+          && session.round?.checkpoint?.pending == nil))
+  }
+
+  /// A map or saved-shot sheet overlays the same live game. Never cancel the
+  /// watch. Require a fresh lock after inspection, even if the ball did not move.
+  func recheckBall(_ recorder: FullSwingRecorder) {
+    guard active, !paused, reservation == nil else { return }
+    armed = false
+    needsFreshLock = true
+    lowContrast = false
+    if checking { candidateEligible = false }
+    monitor?.setClub(recorder.selection)
+  }
+
+  func landed() { flightID = nil }
+
   var finishingSwing: Bool { committing || reservation != nil || saving > 0 }
   var message: String {
     if let problem { return problem }
+    if paused { return "Paused" }
     if !canPlay {
       if reservation != nil { return "Checking flight…" }
       return reading == nil ? "Waiting for game" : "Shot playback"
@@ -82,7 +118,7 @@ enum PortraitMode: String, CaseIterable {
     if lowContrast { return "Low ball contrast · Try a different mat" }
     if candidateEligible != nil { return "Checking ball…" }
     if armed { return "Ready to swing" }
-    return zone == nil ? "Place ball on the mark" : "Place a ball in the zone"
+    return zone == nil ? "Place ball on the mark" : "Place one ball"
   }
 
   func start(
@@ -118,7 +154,9 @@ enum PortraitMode: String, CaseIterable {
         }
         round = existing
       } else {
-        var new = RoundRecord(map)
+        let choices = options ?? GameOptions()
+        try choices.validate(for: map)
+        var new = RoundRecord(map, options: choices)
         new.portrait = true
         new.portraitFoam = setup.foam
         round = new
@@ -175,6 +213,13 @@ enum PortraitMode: String, CaseIterable {
     reading = nil
     feedback = ""
     problem = nil
+    inspecting = false
+    reviewing = false
+    needsFreshLock = false
+    rendererFailed = false
+    flightID = nil
+    missedID = nil
+    captureFailure = nil
     self.zone = zone
     monitor = source
     active = true
@@ -210,8 +255,10 @@ enum PortraitMode: String, CaseIterable {
       recorder.setTeeHeight(next.teeMM)
     } else {
       recorder.selectClub(next.name)
-      recorder.rememberSetup()
     }
+    recorder.rememberSetup()
+    missedID = nil
+    captureFailure = nil
     // A pending analysis still belongs in Clips, never under the next club.
     last = nil
     latest = nil
@@ -240,7 +287,13 @@ enum PortraitMode: String, CaseIterable {
     switch event {
     case .armed, .searching, .lowContrast:
       candidateEligible = nil
-      if case .armed = event { armed = true } else { armed = false }
+      if case .armed = event, !paused {
+        armed = true
+        needsFreshLock = false
+        captureFailure = nil
+      } else {
+        armed = false
+      }
       if case .lowContrast = event { lowContrast = true } else { lowContrast = false }
     case .checking:
       if candidateEligible == nil { candidateEligible = canPlay }
@@ -255,11 +308,15 @@ enum PortraitMode: String, CaseIterable {
     case .departure(let id):
       guard capturing.insert(id).inserted else { return }
       last = id
+      captureFailure = nil
+      missedID = nil
       armed = false
       saving = capturing.count
       reading = nil
       feedback = "Checking flight…"
-      if mode != .practice && canPlay && candidateEligible != false { reservation = id }
+      if mode != .practice && canPlay && !needsFreshLock && candidateEligible != false {
+        reservation = id
+      }
       candidateEligible = nil
     case .saved(let clip):
       guard capturing.remove(clip.id) != nil else { return }
@@ -269,8 +326,10 @@ enum PortraitMode: String, CaseIterable {
       if last == clip.id {
         latest = clip
         if clip.automatic?.reviewOnly == true {
+          missedID = clip.id
           feedback = "No score · Check saved video"
         } else if clip.alignment == nil {
+          missedID = clip.id
           feedback =
             clip.automatic?.zone == nil
             ? "Video saved · No target line for estimates"
@@ -283,7 +342,10 @@ enum PortraitMode: String, CaseIterable {
       capturing.remove(id)
       saving = capturing.count
       if reservation == id { reservation = nil }
-      feedback = "Capture error · " + error
+      if last == id {
+        captureFailure = error
+        feedback = "Capture error · " + error
+      }
     case .stopped(let error): problem = error
     }
   }
@@ -315,11 +377,15 @@ enum PortraitMode: String, CaseIterable {
         feedback = mode != .practice && !eligible ? "Video only" : ""
       }
       guard let payload, let callback = reply else { return }
+      flightID = clip.id
       reply = nil
       pending = false
       callback(payload, nil)
     } catch {
-      if last == clip.id { feedback = "No score · Video saved · " + error.localizedDescription }
+      if last == clip.id {
+        missedID = clip.id
+        feedback = "No score · Video saved · " + error.localizedDescription
+      }
       // Leave the same watch pending for a legitimate next ball.
     }
   }
@@ -389,6 +455,9 @@ enum PortraitMode: String, CaseIterable {
     capturing.removeAll()
     saving = 0
     lowContrast = false
+    inspecting = false
+    reviewing = false
+    flightID = nil
     candidateEligible = nil
     armed = false
     committing = false

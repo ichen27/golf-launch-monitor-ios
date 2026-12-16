@@ -943,3 +943,88 @@ dialog { background: var(--raised); border-radius: 26px; }
   background: linear-gradient(90deg, rgba(15, 12, 10, .46), rgba(15, 12, 10, 0) 44%);
 }
 .unity body.flying::before { display: none; }
+
+#mapFrame { position: relative; }
+#openMap {
+  position: absolute; inset: 0; height: 100%; width: 100%; min-height: 44px;
+  border-radius: 12px; background: transparent; cursor: zoom-in;
+}
+#world { cursor: grab; }
+#world:active { cursor: grabbing; }
+#scout {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 6px;
+}
+#scout button, #plan button {
+  min-height: 44px; min-width: 44px; white-space: nowrap; padding: 8px 14px;
+}
+body:has(#scout:not([hidden])) #controls,
+body:has(#scout:not([hidden])) header { display: none; }
+#plan {
+  position: fixed; inset: 0; pointer-events: none; z-index: 7;
+  display: flex; flex-direction: column; justify-content: space-between;
+  color: #fafafa;
+}
+#mapHeader, #mapFooter {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 10px; pointer-events: auto; background: #111214;
+}
+#mapHeader { font-size: clamp(12px, 3.8vw, 16px); }
+#mapHeader button { padding: 8px; color: #ff9048; }
+#mapFooter { flex-direction: column; gap: 10px; padding: 12px; }
+#mapFooter > div { display: flex; justify-content: space-evenly; width: min(100%, 420px); }
+#mapFooter button { flex: 1; }
+#legs { font-size: 13px; color: #c5c6c9; }
+#legs b { display: block; font-size: 20px; color: white; margin-top: 2px; }
+.mapOpen header, .mapOpen #hud, .mapOpen footer, .mapOpen #openMap, .mapOpen #controls,
+.mapOpen #maptext, .mapOpen #mapbox #clubKey { display: none; }
+.mapOpen #world { pointer-events: none; }
+body.mapOpen #mapbox {
+  position: fixed; inset: 56px 0 126px; display: grid; place-items: center;
+  padding: 0; border: 0; background: none; z-index: 6;
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.mapOpen #mapFrame {
+  overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 110vmax #111214;
+  height: min(100dvh - 182px, (100vw - 20px) * 700 / 408);
+  aspect-ratio: 408 / 700; touch-action: none;
+}
+body.mapOpen #map { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+@media (max-height: 510px) {
+  #mapFooter { flex-direction: row; gap: 6px; padding: 8px; }
+  #legs { font-size: 11px; }
+  #legs b { font-size: 16px; }
+  #plan .actions { gap: 2px; }
+  #mapFooter button { padding: 6px 8px; font-size: 14px; }
+  body.mapOpen #mapbox { bottom: 64px; }
+  .mapOpen #mapFrame { height: min(100dvh - 120px, (100vw - 20px) * 700 / 408); }
+}
+
+.portrait .tools, .portrait #controls, .portrait footer, .portrait #metrics,
+.portrait #spin, .portrait #mapbox #clubKey, .portrait #num, .portrait .heading b { display: none; }
+.portrait:not(.mapOpen) #mapbox { top: 14px; right: 12px; padding: 3px; }
+.portrait:not(.mapOpen) #map { height: min(25dvh, 145px); margin: auto; }
+.portrait #maptext { font-size: 12px; padding: 5px 8px; }
+.portrait header {
+  left: 14px; top: 12px; right: auto; gap: 8px; flex-direction: column;
+  align-items: flex-start;
+}
+.portrait .heading { padding: 0 12px; min-height: 44px; }
+.portrait #par { margin: 0; font-size: 13px; font-weight: 600; color: white; letter-spacing: 0; }
+.portrait .wind { position: fixed; top: auto; left: 14px; bottom: 14px; transform: none; }
+.portrait .wind:has(#arrow[hidden]), .portrait:has(#result:not([hidden])) .wind,
+.portrait:has(#result:not([hidden])) #hud,
+.portrait:has(#scout:not([hidden])) .wind { display: none; }
+.portrait #hud { left: 14px; top: 70px; }
+.portrait #distance { font: 600 clamp(34px, 8dvh, 48px)/1 -apple-system, sans-serif; }
+.portrait #distance small { font-size: 16px; font-style: normal; }
+.portrait #result {
+  bottom: 12px; padding: 11px; min-width: 0; width: min(94vw, 360px);
+  gap: 8px; border-radius: 16px;
+}
+.portrait #result .actions { width: 100%; }
+.portrait #result button { flex: 1; min-height: 44px; white-space: nowrap; padding: 8px; }
+.portrait #land { font-size: 14px; color: white; }
+.portrait dialog { padding: 18px; }
+.portrait .score { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.portrait .score button:disabled { opacity: 1; cursor: default; }

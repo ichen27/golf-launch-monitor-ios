@@ -8,7 +8,32 @@ final class RecorderTests: XCTestCase {
     add(image)
   }
 
+  private func openLabChooser(_ app: XCUIApplication) {
+    let menu = app.buttons["morePlay"]
+    XCTAssertTrue(menu.waitForExistence(timeout: 8))
+    menu.tap()
+    XCTAssertTrue(app.buttons["arcLab"].waitForExistence(timeout: 4))
+    app.buttons["arcLab"].tap()
+  }
+
   #if targetEnvironment(simulator)
+    func testStrikeOpensFromRangeAndReturnsToSwing() {
+      let app = XCUIApplication()
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      app.buttons["range"].tap()
+      let chooser = app.segmentedControls["captureView"]
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      chooser.buttons["Strike · Overhead"].tap()
+      app.buttons["setUpCamera"].tap()
+      let back = app.buttons["returnToSwing"]
+      XCTAssertTrue(back.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["strikeDirection"].exists)
+      back.tap()
+      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+      XCTAssertTrue(chooser.buttons["Swing · Full body"].isSelected)
+    }
+
     func testPortraitAutoSetup() throws {
       let app = XCUIApplication()
       app.launch()
@@ -17,10 +42,18 @@ final class RecorderTests: XCTestCase {
       XCTAssertLessThan(app.frame.width, app.frame.height)
       capture("Portrait home")
       entry.tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 6))
+      XCTAssertTrue(app.buttons["shotDelay"].exists)
+      XCTAssertFalse(app.buttons["cameraGuide"].exists)
+      app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 6))
       XCTAssertEqual(app.buttons["cameraGuide"].label, "Range setup")
+      XCTAssertTrue(app.buttons["portraitEquipment"].exists)
+      XCTAssertFalse(app.buttons["frameFullSwing"].exists)
+      XCTAssertFalse(app.buttons["portraitMode"].exists)
       XCTAssertFalse(app.segmentedControls.buttons["Angled · Landscape"].exists)
       capture("Range setup")
+      app.buttons["portraitEquipment"].tap()
       let frame = app.buttons["frameFullSwing"]
       XCTAssertTrue(frame.waitForExistence(timeout: 5))
       let ball = app.segmentedControls["portraitBallType"]
@@ -28,73 +61,118 @@ final class RecorderTests: XCTestCase {
         throw XCTSkip("Optional portrait model assets required.")
       }
       let framing = app.segmentedControls["portraitFraming"]
-      XCTAssertTrue(framing.buttons["Low guide"].isSelected)
+      if !framing.buttons["Level guide"].isHittable { app.swipeUp() }
       framing.buttons["Level guide"].tap()
       XCTAssertTrue(framing.buttons["Level guide"].isSelected)
       framing.buttons["Low guide"].tap()
+      if !ball.buttons["Foam"].isHittable { app.swipeDown() }
       ball.buttons["Foam"].tap()
       let help = app.staticTexts.containing(
         NSPredicate(format: "label CONTAINS %@", "learns each foam ball")).firstMatch
       XCTAssertTrue(help.waitForExistence(timeout: 2))
-      let setup = app.buttons["portraitSetupClub"]
-      setup.tap()
-      app.buttons["PW"].tap()
-      XCTAssertTrue(setup.label.contains("PW"))
-      XCTAssertTrue(setup.label.contains("Foam"))
       frame.tap()
       let start = app.buttons["startPortraitAuto"]
-      if !start.waitForExistence(timeout: 4) {
-        throw XCTSkip("Optional portrait model assets required.")
-      }
-      XCTAssertLessThan(app.frame.width, app.frame.height)
-      XCTAssertFalse(start.isEnabled, "Select an area before starting.")
-      XCTAssertTrue(app.buttons["recordFullSwing"].exists)
+      XCTAssertTrue(start.waitForExistence(timeout: 4))
+      XCTAssertEqual(start.label, "Start Range")
+      XCTAssertFalse(start.isEnabled, "No live camera on the simulator.")
       capture("Portrait camera controls")
-      app.buttons["portraitMode"].tap()
-      for label in ["Capture only", "Closest to the Pin", "Play a Course", "Range"] {
-        XCTAssertTrue(app.buttons[label].waitForExistence(timeout: 2), label)
+      app.buttons["cameraOptions"].tap()
+      XCTAssertTrue(app.buttons["recordFullSwing"].waitForExistence(timeout: 3))
+    }
+
+    private func waitForPortraitRead(_ app: XCUIApplication) {
+      let status = app.staticTexts["portraitWatchStatus"]
+      let read = expectation(
+        for: NSPredicate(format: "value == %@", "Auto · 1 saved · 1 read"), evaluatedWith: status)
+      wait(for: [read], timeout: 75)
+      let idle = expectation(
+        for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["portraitViews"])
+      wait(for: [idle], timeout: 35)
+    }
+
+    private func exitPortraitGame(_ app: XCUIApplication, finish: Bool = true) {
+      app.buttons["portraitSessionMenu"].tap()
+      if finish {
+        app.buttons["End session"].tap()
+        let confirm = app.buttons["End session"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+      } else {
+        app.buttons["Save and exit"].tap()
       }
-      app.buttons["Capture only"].tap()
-      XCTAssertFalse(start.isEnabled)
-      app.buttons["Done"].tap()
-      XCTAssertTrue(entry.waitForExistence(timeout: 5))
-      entry.tap()
-      XCTAssertTrue(setup.waitForExistence(timeout: 5))
-      XCTAssertTrue(ball.buttons["Foam"].isSelected)
-      XCTAssertTrue(setup.label.contains("PW"))
-      capture("Remembered ball and club")
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 8))
     }
 
     func testPortraitHomeRoutes() throws {
       let app = XCUIApplication()
       app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      XCTAssertFalse(app.buttons["shotLab"].exists)
+      XCTAssertFalse(app.buttons["tourRange"].exists)
+      capture("Dimple Play")
       for (id, title) in [("course", "Play a Course"), ("closest", "Closest to the Pin"),
                           ("fullSwing", "Capture only"), ("clips", "Clips")] {
+        if id == "fullSwing" { app.buttons["morePlay"].tap() }
+        if id == "clips" { app.buttons["sessions"].tap() }
         let entry = app.buttons[id]
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), id)
+        XCTAssertTrue(entry.waitForExistence(timeout: 8), id)
         entry.tap()
+        if id == "course" || id == "closest" {
+          XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 6))
+          XCTAssertFalse(app.buttons["cameraGuide"].exists)
+          XCTAssertEqual(app.buttons["roundHoles"].exists, id == "course")
+          XCTAssertEqual(app.buttons["roundMulligans"].exists, id == "course")
+          XCTAssertEqual(app.buttons["targetYards"].exists, id == "closest")
+          capture("Options " + title)
+          if id == "course" {
+            app.buttons["previewHoles"].tap()
+            XCTAssertTrue(app.buttons["Next hole"].waitForExistence(timeout: 5))
+            app.buttons["Next hole"].tap()
+            capture("Hole preview")
+            app.buttons["Done"].tap()
+          }
+          app.buttons["setUpCamera"].tap()
+        }
         let guide = app.buttons["cameraGuide"]
         XCTAssertTrue(guide.waitForExistence(timeout: 8))
         XCTAssertEqual(guide.label, id == "clips" ? title : title + " setup")
         XCTAssertLessThan(app.frame.width, app.frame.height)
         if id == "clips" {
-          XCTAssertTrue(app.buttons["Camera"].exists)
+          XCTAssertTrue(app.buttons["cameraClips"].exists)
         } else {
-          XCTAssertTrue(app.buttons["frameFullSwing"].exists)
+          XCTAssertFalse(app.buttons["frameFullSwing"].exists)
           XCTAssertFalse(app.segmentedControls.buttons["Side · Portrait"].exists)
         }
         capture("Portrait " + title)
         app.buttons["Done"].tap()
       }
-      app.buttons["sessions"].tap()
       XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 6))
       XCTAssertLessThan(app.frame.width, app.frame.height)
       capture("Portrait sessions")
+      app.buttons["play"].tap()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 5))
+    }
+
+    func testPreflightCancellation() {
+      let app = XCUIApplication()
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      let before = app.buttons["resumeLast"].exists
+      app.buttons["range"].tap()
+      XCTAssertTrue(app.buttons["shotDelay"].waitForExistence(timeout: 5))
+      XCTAssertFalse(app.buttons["roundHoles"].exists)
+      XCTAssertFalse(app.buttons["targetYards"].exists)
+      capture("Range delay")
+      app.buttons["closeSetup"].tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForNonExistence(timeout: 5))
+      XCTAssertEqual(before, app.buttons["resumeLast"].exists)
+      XCTAssertFalse(app.buttons["cameraGuide"].exists)
     }
 
     func testPortraitTools() throws {
       let app = XCUIApplication()
       app.launch()
+      openLabChooser(app)
       XCTAssertTrue(app.buttons["shotLab"].waitForExistence(timeout: 10))
       app.buttons["shotLab"].tap()
       XCTAssertTrue(app.buttons["switchPhysicsLab"].waitForExistence(timeout: 10))
@@ -104,6 +182,7 @@ final class RecorderTests: XCTestCase {
       app.buttons["switchPhysicsLab"].tap()
       XCTAssertTrue(app.staticTexts["Physics Lab"].waitForExistence(timeout: 8))
       app.buttons["closeLab"].tap()
+      openLabChooser(app)
       if app.buttons["tourRange"].waitForExistence(timeout: 4) {
         app.buttons["tourRange"].tap()
         XCTAssertTrue(app.buttons["closeTour"].waitForExistence(timeout: 30))
@@ -120,20 +199,26 @@ final class RecorderTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 10))
         app.buttons[id].tap()
+        XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
+        app.buttons["setUpCamera"].tap()
         guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
           throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
         }
-        XCTAssertTrue(app.staticTexts[name].exists)
+        if id == "course" {
+          XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Hole '")).firstMatch.exists)
+        } else {
+          XCTAssertTrue(app.staticTexts[name].exists)
+        }
         XCTAssertLessThan(app.frame.width, app.frame.height)
-        XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 75))
+        waitForPortraitRead(app)
+        app.buttons["Game"].tap()
         capture("Portrait flight " + id)
         if id == "closest" {
           let page = app.webViews.firstMatch
           let expand = page.buttons["Expand map"]
           XCTAssertTrue(expand.waitForExistence(timeout: 8))
           XCTAssertLessThan(expand.frame.width, app.frame.width * 0.3)
-          let aim = page.buttons["Aim left"]
-          XCTAssertTrue(aim.waitForExistence(timeout: 25))
+          XCTAssertTrue(expand.isHittable)
           capture("Portrait pin result")
           expand.tap()
           let target = page.switches["125 yards"]
@@ -148,12 +233,7 @@ final class RecorderTests: XCTestCase {
           XCTAssertTrue(page.buttons["Choose target, 125 yards"].waitForExistence(timeout: 4))
           capture("Portrait pin address")
         }
-        let end = app.buttons["End"]
-        let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
-        wait(for: [ready], timeout: 25)
-        end.tap()
-        app.buttons["End session"].tap()
-        XCTAssertTrue(app.buttons["startPortraitAuto"].waitForExistence(timeout: 8))
+        exitPortraitGame(app, finish: id != "course")
         app.terminate()
       }
     }
@@ -167,7 +247,10 @@ final class RecorderTests: XCTestCase {
         throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
       }
       app.buttons["cameraGuide"].tap()
-      app.segmentedControls.buttons["Two marks"].tap()
+      let twoMarks = app.segmentedControls.buttons["Two marks"]
+      XCTAssertTrue(twoMarks.waitForExistence(timeout: 4))
+      if !twoMarks.isHittable { app.swipeUp() }
+      twoMarks.tap()
       app.buttons["frameFullSwing"].tap()
       let outline = app.descendants(matching: .any)["portraitStanceGuide"].firstMatch
       XCTAssertTrue(outline.waitForExistence(timeout: 4))
@@ -192,40 +275,34 @@ final class RecorderTests: XCTestCase {
       guard area.waitForExistence(timeout: 10) else {
         throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
       }
-      // The preview can exist during the transition from the landscape menu.
-      // Wait for the actual portrait layout before translating tap coordinates.
       let upright = expectation(
         for: NSPredicate { _, _ in
           app.frame.height > app.frame.width && area.frame.width > app.frame.width * 0.5
         }, evaluatedWith: app)
       wait(for: [upright], timeout: 10)
       let auto = app.buttons["startPortraitAuto"]
-      XCTAssertFalse(auto.isEnabled)
-      let hint = app.staticTexts["portraitStanceHint"]
-      XCTAssertTrue(hint.waitForExistence(timeout: 4))
       let outline = app.descendants(matching: .any)["portraitStanceGuide"].firstMatch
       XCTAssertTrue(outline.waitForExistence(timeout: 4))
       let lane = app.descendants(matching: .any)["portraitAimLane"].firstMatch
       XCTAssertTrue(lane.waitForExistence(timeout: 4))
       XCTAssertEqual(lane.value as? String, "Camera aim")
+      XCTAssertTrue(auto.isEnabled, "A suggested square can be approved without a ball.")
       capture("Portrait stance outline")
-      // Tap through the ring, then clear and drag a zone away from it.
-      area.coordinate(withNormalizedOffset: CGVector(dx: 0.718, dy: 0.86)).tap()
-      XCTAssertTrue(outline.waitForNonExistence(timeout: 4))
-      XCTAssertTrue(auto.isEnabled)
-      XCTAssertTrue(hint.label.contains("Zone center"))
-      XCTAssertTrue(app.staticTexts.containing(
-        NSPredicate(format: "label CONTAINS %@", "use Mark aim")).firstMatch.exists)
-      app.buttons["clearPortraitZone"].tap()
-      XCTAssertFalse(auto.isEnabled)
-      XCTAssertTrue(outline.waitForExistence(timeout: 3))
-      let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.62))
-      let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.78))
+      let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.718, dy: 0.85))
+      let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.735, dy: 0.70))
       a.press(forDuration: 0.2, thenDragTo: b)
       XCTAssertTrue(auto.isEnabled)
-      XCTAssertFalse(outline.exists)
-      let aim = app.buttons["markPortraitAim"]
-      aim.tap()
+      XCTAssertTrue(outline.exists)
+      func editAim(_ label: String) {
+        app.buttons["portraitEquipment"].tap()
+        let aim = app.buttons["markPortraitAim"]
+        XCTAssertTrue(aim.waitForExistence(timeout: 4))
+        if !aim.isHittable { app.swipeUp() }
+        XCTAssertEqual(aim.label, label)
+        aim.tap()
+        XCTAssertTrue(app.buttons["frameFullSwing"].waitForNonExistence(timeout: 4))
+      }
+      editAim("Mark aim")
       XCTAssertFalse(lane.exists)
       XCTAssertFalse(outline.exists)
       XCTAssertFalse(auto.isEnabled)
@@ -233,27 +310,28 @@ final class RecorderTests: XCTestCase {
       XCTAssertFalse(auto.isEnabled)
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.68)).tap()
       XCTAssertTrue(auto.isEnabled)
-      XCTAssertEqual(aim.label, "Clear aim")
       XCTAssertTrue(lane.waitForExistence(timeout: 3))
       XCTAssertEqual(lane.value as? String, "Floor aim")
       capture("Portrait floor aim")
-      aim.tap()
+      editAim("Clear aim")
       XCTAssertEqual(lane.value as? String, "Camera aim")
-      XCTAssertEqual(aim.label, "Mark aim")
+      b.tap()
       capture("Portrait zone selected")
       auto.tap()
       XCTAssertTrue(app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 8))
-      XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 45))
+      waitForPortraitRead(app)
       XCTAssertTrue(app.buttons["portraitLiveClub"].exists)
       capture("Portrait zone flight")
-      XCTAssertTrue(app.buttons["Setup"].exists)
-      let end = app.buttons["End"]
-      let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
-      wait(for: [ready], timeout: 15)
-      end.tap()
-      app.buttons["End session"].tap()
-      XCTAssertTrue(auto.waitForExistence(timeout: 8))
-      XCTAssertTrue(auto.isEnabled)
+      app.buttons["Camera"].tap()
+      XCTAssertTrue(app.buttons["Camera"].isSelected)
+      XCTAssertTrue(lane.waitForExistence(timeout: 3))
+      XCTAssertFalse(area.exists, "The live zone must be read-only.")
+      app.buttons["Game"].tap()
+      XCTAssertTrue(app.buttons["Game"].isSelected)
+      XCTAssertFalse(lane.exists)
+      app.buttons["Auto"].tap()
+      XCTAssertTrue(app.buttons["Auto"].isSelected)
+      exitPortraitGame(app)
     }
 
     func testOptionalPortraitAutoRange() throws {
@@ -265,32 +343,38 @@ final class RecorderTests: XCTestCase {
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       app.buttons["range"].tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
+      app.buttons["setUpCamera"].tap()
       let watch = app.staticTexts["portraitWatchStatus"]
       guard watch.waitForExistence(timeout: 9) else {
         throw XCTSkip("Provision the portrait kit and a synthetic 7 iron full swing.")
       }
-      XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 75))
+      waitForPortraitRead(app)
       XCTAssertTrue(app.staticTexts["Range"].exists)
-      XCTAssertTrue(app.buttons["Setup"].exists)
+      XCTAssertTrue(app.buttons["portraitSessionMenu"].exists)
       capture("Automatic range shot")
+      app.buttons["Game"].tap()
       let page = app.webViews.firstMatch
       let expand = page.buttons["Expand map"]
-      XCTAssertTrue(page.buttons["Aim left"].waitForExistence(timeout: 25))
+      XCTAssertTrue(expand.waitForExistence(timeout: 25))
       XCTAssertLessThan(expand.frame.width, app.frame.width * 0.3)
       expand.tap()
       XCTAssertTrue(page.buttons["Close map"].waitForExistence(timeout: 4))
+      XCTAssertEqual(watch.label, "Paused")
       page.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.35)).tap()
       XCTAssertTrue(expand.waitForExistence(timeout: 4))
       capture("Portrait range aim")
-      let end = app.buttons["End"]
-      let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
-      wait(for: [ready], timeout: 15)
-      end.tap()
-      app.buttons["End session"].tap()
-      XCTAssertTrue(app.buttons["startPortraitAuto"].waitForExistence(timeout: 8))
+      app.buttons["portraitViews"].tap()
+      app.buttons["Data"].tap()
+      XCTAssertTrue(app.segmentedControls["inspectionView"].waitForExistence(timeout: 8))
+      XCTAssertTrue(app.segmentedControls.buttons["Data"].isSelected)
+      app.buttons["closeImpact"].tap()
+      XCTAssertTrue(app.buttons["Game"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["Game"].isSelected)
+      exitPortraitGame(app)
       XCTAssertFalse(watch.exists)
-
-      app.buttons["cameraClips"].tap()
+      app.buttons["sessions"].tap()
+      app.buttons["clips"].tap()
       let play = app.buttons["Play swing"].firstMatch
       XCTAssertTrue(play.waitForExistence(timeout: 5))
       play.tap()
@@ -342,6 +426,7 @@ final class RecorderTests: XCTestCase {
     func testOptionalSavedPortraitReplay() throws {
       let app = XCUIApplication()
       app.launch()
+      app.buttons["sessions"].tap()
       app.buttons["clips"].tap()
       let play = app.buttons["Play swing"].firstMatch
       guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires an analyzed portrait clip.") }
@@ -405,6 +490,7 @@ final class RecorderTests: XCTestCase {
       let app = XCUIApplication()
       app.launchArguments.append("-exampleRecorder")
       app.launch()
+      openLabChooser(app)
       let tour = app.buttons["tourRange"]
       XCTAssertTrue(tour.waitForExistence(timeout: 10), "The simulator must include Unity")
       capture("Unified home")
@@ -415,6 +501,7 @@ final class RecorderTests: XCTestCase {
       sleep(12)
       capture("Tour practice")
       done.tap()
+      openLabChooser(app)
       let lab = app.buttons["shotLab"]
       XCTAssertTrue(lab.waitForExistence(timeout: 8))
       lab.tap()
@@ -449,6 +536,7 @@ final class RecorderTests: XCTestCase {
         app.buttons["roundMenu"].tap()
         app.buttons["Save & exit"].tap()
       }
+      openLabChooser(app)
       XCTAssertTrue(tour.waitForExistence(timeout: 10))
     #endif
   }
@@ -457,9 +545,10 @@ final class RecorderTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments.append("-exampleRecorder")
     app.launch()
+    let hasSession = app.buttons["resumeLast"].exists
+    openLabChooser(app)
     let lab = app.buttons["shotLab"]
     XCTAssertTrue(lab.waitForExistence(timeout: 10))
-    let hasSession = app.buttons["resumeLast"].exists
     lab.tap()
     let web = app.webViews.firstMatch
     let play = web.buttons["Play shot"]

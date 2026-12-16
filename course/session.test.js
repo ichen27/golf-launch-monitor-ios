@@ -304,3 +304,69 @@ test("range applies the capture profile without exporting private coefficients",
   assert.equal(shot.launch.aero,undefined);
   assert.equal(shot.aero,undefined);
 });
+
+import { itinerary, lookTarget, mapTarget } from "./round.js";
+import { courseProjection } from "./display.js";
+import { readFileSync } from "node:fs";
+
+test("round subsets retain full-course score slots and finish at the selected boundary", () => {
+  assert.deepEqual(itinerary(null).holes, Array.from({length: 18}, (_, i) => i + 1));
+  assert.equal(itinerary(null).mulligans, true);
+  assert.equal(itinerary().par, 72);
+  for (const first of [1, 10]) {
+    const holes = Array.from({length: 9}, (_, i) => first + i);
+    const round = itinerary({holes, mulligans: false});
+    assert.equal(round.mulligans, false);
+    assert.equal(round.holes[0], first);
+    assert.equal(round.par, 36);
+    const scores = Array(18).fill(null);
+    for (const n of holes) {
+      scores[n - 1] = 4;
+      assert.equal(round.next(n, scores), n < first + 8 ? n + 1 : null);
+    }
+    assert.equal(scores.filter(x => x == null).length, 9);
+    scores[first - 1] = null;
+    assert.equal(round.next(first + 8, scores), first);
+  }
+  for (const holes of [[], [1, 1], [0], [19], [1.5]]) {
+    assert.throws(() => itinerary({holes}), /itinerary/);
+  }
+});
+
+test("the first dogleg uses real distances, independent of display scale or look direction", () => {
+  const [tee, bend, flag] = JSON.parse(readFileSync(new URL("layout.json", import.meta.url))).paths[0];
+  const accepted = mapTarget(tee, bend, flag);
+  const direct = mapTarget(tee, flag, flag);
+  const yd = d => Math.round(d / .9144);
+  assert.deepEqual([yd(accepted.distance), yd(accepted.left), yd(direct.distance)], [221, 157, 359]);
+  const scout = lookTarget(tee, accepted.heading + .4, accepted.distance, flag);
+  assert.notEqual(scout.heading, accepted.heading);
+  assert.deepEqual(accepted, mapTarget(tee, bend, flag));
+  const projection = courseProjection(tee, flag);
+  for (const [left, top, width] of [[60, 80, 70], [5, 12, 250], [-85, -10, 500]]) {
+    const k = width / 408;
+    const [x, y] = projection.point(bend);
+    const dragged = projection.back(((left + x * k) - left) / k, ((top + y * k) - top) / k);
+    const target = mapTarget(tee, dragged, flag);
+    assert.ok(Math.abs(target.distance - accepted.distance) < 1e-7);
+    assert.ok(Math.abs(target.left - accepted.left) < 1e-7);
+  }
+});
+
+test("atmospheric altitude changes new shots while stored traces and headings stay fixed", () => {
+  const launch = {speed:125, loft:15, direction:0, spin:3200, axis:0};
+  const flat = { height: () => 0, surface: () => "fairway" };
+  const state = {number:10, strokes:0, pos:[12, 13], aim:1, aimDistance:174,
+    altitude:0, wind:8, bearing:1};
+  const play = altitude => simulate(flat, state.pos, state.aim, {...launch, ...state, altitude});
+  const sea = play(0);
+  const shot = strokeRecord("recorded", "capture", "Driver", state, launch, sea, {remaining:108});
+  const saved = JSON.stringify(shot);
+  const mountain = play(2200);
+  assert.ok(mountain.carry > sea.carry);
+  assert.throws(() => play(4501), /Elevation/);
+  assert.equal(shot.altitude, 0);
+  assert.equal(shot.aimDistance, 174);
+  assert.equal(shot.wind, 8);
+  assert.equal(JSON.stringify(shot), saved);
+});

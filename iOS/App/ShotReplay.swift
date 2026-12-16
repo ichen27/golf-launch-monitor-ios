@@ -639,15 +639,7 @@ struct ShotReplay: View {
       .fullScreenCover(isPresented: $showCourse) { CourseReplay(shot: shot) }
       .sheet(isPresented: $showImpact) {
         if let data = impactData {
-          VStack(spacing: 0) {
-            HStack {
-              Text(shot.reference.club).font(.headline)
-              Spacer()
-              Button("Done") { showImpact = false }.buttonStyle(ToolButton())
-                .accessibilityIdentifier("closeImpact")
-            }.padding(.horizontal).padding(.vertical, 8)
-            ScrollView { ImpactDiagram(data: data).padding(.horizontal, 10).padding(.bottom) }
-          }.foregroundStyle(linen).background(backdrop)
+          ShotInspection(shot: shot, initial: .impact, replayReading: data)
         }
       }
       .sheet(isPresented: $showFlight) {

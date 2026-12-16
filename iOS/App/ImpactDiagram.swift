@@ -13,7 +13,25 @@ struct ImpactReading {
   var attack: Double?
   var face: Double?
   var path: Double?
+  var club = ""
+  var strikeAcross: Double?
+  var strikeHeight: Double?
+  var inferred = false
+  var spinSource = "Estimated spin"
   var note = "Estimated from video. Angles are relative to the target line."
+
+  // Orthogonal components of the same spin vector, in the launch frame.
+  // A missing axis is not evidence of pure backspin.
+  var spinComponents: (back: Double, side: Double)? {
+    guard let spin, let axis, spin.isFinite, spin >= 0, axis.isFinite else { return nil }
+    let radians = axis * .pi / 180
+    return (spin * cos(radians), spin * sin(radians))
+  }
+
+  var wood: Bool {
+    let name = club.lowercased()
+    return name.contains("wood") || name.contains("driver") || name.contains("hybrid")
+  }
 
   var smash: Double? {
     guard let speed, let ball, speed > 0, ball > 0 else { return nil }
@@ -39,12 +57,14 @@ struct ImpactReading {
       return camera(launch, club: club, delivery: foam.clubDelivery, spin: foam.spin, foam: true)
     }
     guard v.count == 12, v[0] > 0 else { return nil }
+    let inferred = result.clubFromLaunch == true
     var data = Self(
       ball: v[0], launch: v[1], direction: v[2], spin: v[10], axis: v[11],
-      speed: v[3] > 0 ? v[3] : nil, loft: v[4], attack: v[7], face: v[6], path: v[5])
-    data.note = result.clubFromLaunch == true
-      ? "Club delivery inferred from launch and club choice. Spin is estimated."
-      : "Face angle and spin are estimates. The orange bar shows the estimated face at impact. White marks the visible edge in the video."
+      speed: v[3] > 0 ? v[3] : nil, loft: v[4], attack: v[7], face: v[6], path: v[5],
+      club: club, strikeAcross: v[8], strikeHeight: v[9], inferred: inferred)
+    data.note = inferred
+      ? "Club delivery and contact are inferred from launch and club choice. Spin is estimated."
+      : "Club delivery, contact and spin are model estimates. The clubhead shows orientation at impact."
     return data
   }
 
@@ -61,7 +81,13 @@ struct ImpactReading {
       ball: launch.mph, launch: launch.elevation, direction: launch.direction,
       spin: spin?.rpm, axis: spin?.axisDegrees, speed: delivery?.speed,
       loft: angles?.loft, attack: delivery?.attack, face: angles?.face, path: delivery?.path)
-    data.note = foam ? "Foam ball launch. No simulated regulation values are mixed in." : "Camera estimates."
+    data.club = club
+    switch spin?.source {
+    case .optical: data.spinSource = "Optical spin"
+    case .estimated: data.spinSource = "Estimated spin"
+    default: data.spinSource = "Spin unavailable"
+    }
+    data.note = foam ? "Foam ball launch from video." : "Camera estimates."
     if angles != nil { data.note += " Face and loft assume centered contact." }
     if delivery == nil { data.note += " No reliable club delivery." }
     return data
@@ -75,7 +101,8 @@ struct ImpactReading {
     }
     guard let l = shot.game?.launch ?? shot.launchForPlay else { return nil }
     return Self(ball: l.speed, launch: l.loft, direction: l.direction, spin: l.spin, axis: l.axis,
-      note: "Saved game launch. Club delivery was not recorded with this result.")
+      club: shot.game?.club ?? shot.reference.club, spinSource: "Saved spin",
+      note: "Saved launch only. Club delivery and strike position are unavailable.")
   }
 
   static func angle(_ value: Double?, lateral: Bool = false) -> String {
@@ -85,152 +112,330 @@ struct ImpactReading {
   }
 }
 
-/// The target points right. Positive elevation goes up, positive lateral
-/// angles go down in the overhead view. All three rays share one origin.
+/// In the overhead view the target is up and right is positive. From the
+/// side, positive loft and attack point up. No visual angle multiplier.
+enum ImpactPlane {
+  case top, side
+
+  func bearing(_ degrees: Double) -> Double { self == .top ? degrees - 90 : -degrees }
+
+  func vector(_ degrees: Double) -> CGVector {
+    let radians = bearing(degrees) * .pi / 180
+    return CGVector(dx: cos(radians), dy: sin(radians))
+  }
+}
+
+private let faceTint = Color(red: 0.78, green: 0.69, blue: 1)
+
+/// Schematic equipment. Only the angle of the face is taken from the
+/// reading. The face-on view below shows strike location separately.
+private enum ImpactArt {
+  static func line(
+    _ ctx: inout GraphicsContext, _ start: CGPoint, _ end: CGPoint, _ tint: Color,
+    _ width: CGFloat, dash: [CGFloat] = []
+  ) {
+    var path = Path()
+    path.move(to: start)
+    path.addLine(to: end)
+    ctx.stroke(path, with: .color(tint),
+      style: StrokeStyle(lineWidth: width, lineCap: .round, dash: dash))
+  }
+
+  static func ball(_ ctx: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
+    let outline = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+      width: 2 * radius, height: 2 * radius))
+    ctx.fill(outline, with: .radialGradient(
+      Gradient(colors: [.white, Color(white: 0.88), Color(white: 0.52)]),
+      center: CGPoint(x: center.x - radius * 0.4, y: center.y - radius * 0.45),
+      startRadius: 0, endRadius: radius * 1.65))
+    let d = radius * 0.135
+    for row in -5...5 {
+      for col in -5...5 {
+        let x = (CGFloat(col) + (row.isMultiple(of: 2) ? 0 : 0.5)) * radius * 0.18
+        let y = CGFloat(row) * radius * 0.16
+        guard hypot(x, y) < radius * 0.91 else { continue }
+        let pit = CGRect(x: center.x + x - d / 2, y: center.y + y - d / 2, width: d, height: d)
+        ctx.fill(Path(ellipseIn: pit), with: .linearGradient(
+          Gradient(colors: [.black.opacity(0.25), .white.opacity(0.6)]),
+          startPoint: CGPoint(x: pit.midX, y: pit.minY), endPoint: CGPoint(x: pit.midX, y: pit.maxY)))
+      }
+    }
+  }
+
+  // Local +x points out of the face. The face is tangent to the ball.
+  static func club(
+    _ context: GraphicsContext, origin: CGPoint, radius: CGFloat, bearing: Double,
+    top: Bool, wood: Bool
+  ) {
+    var ctx = context
+    ctx.translateBy(x: origin.x, y: origin.y)
+    ctx.rotate(by: .degrees(bearing))
+    ctx.translateBy(x: -radius, y: 0)
+    ctx.scaleBy(x: radius / 16, y: radius / 16)
+    let height: CGFloat = top ? (wood ? 41 : 33) : (wood ? 21 : 17)
+    let depth: CGFloat = wood ? 60 : (top ? 17 : 15)
+    let heel = CGPoint(x: -8, y: -height * 0.85)
+    let shaft = CGPoint(x: top ? -14 : -32, y: -height - (top ? 72 : 38))
+    line(&ctx, shaft, heel, .black, 7)
+    line(&ctx, shaft, heel, Color(white: 0.56), 4.5)
+    line(&ctx, shaft, heel, Color(white: 0.94), 1.2)
+    line(&ctx, heel, CGPoint(x: -11, y: -height - 6), Color(white: 0.5), 8)
+    var head = Path()
+    head.move(to: CGPoint(x: 0, y: -height))
+    head.addLine(to: CGPoint(x: 0, y: height))
+    if wood {
+      head.addCurve(to: CGPoint(x: -depth, y: height * 0.12),
+        control1: CGPoint(x: -depth * 0.55, y: height * 1.28),
+        control2: CGPoint(x: -depth, y: height * 0.82))
+      head.addCurve(to: CGPoint(x: 0, y: -height),
+        control1: CGPoint(x: -depth, y: -height * 0.84),
+        control2: CGPoint(x: -depth * 0.5, y: -height * 1.15))
+    } else {
+      head.addQuadCurve(to: CGPoint(x: -depth, y: height * 0.7),
+        control: CGPoint(x: -depth * 0.9, y: height * 1.2))
+      head.addLine(to: CGPoint(x: -depth * 0.55, y: -height * 0.86))
+      head.addQuadCurve(to: CGPoint(x: 0, y: -height),
+        control: CGPoint(x: -depth * 0.45, y: -height * 1.06))
+    }
+    head.closeSubpath()
+    let shades: [Color] = wood
+      ? [Color(white: 0.46), Color(white: 0.21), Color(white: 0.07), Color(white: 0.26)]
+      : [.white, Color(white: 0.48), Color(white: 0.76), Color(white: 0.36)]
+    ctx.fill(head, with: .linearGradient(Gradient(colors: shades),
+      startPoint: CGPoint(x: -depth * 0.8, y: -height), endPoint: CGPoint(x: 0, y: height)))
+    ctx.stroke(head, with: .color(.white.opacity(0.55)), lineWidth: 0.85)
+    line(&ctx, CGPoint(x: -4, y: -height + 2), CGPoint(x: -4, y: height - 2), .black.opacity(0.55), 1.4)
+    line(&ctx, CGPoint(x: 0, y: -height), CGPoint(x: 0, y: height), faceTint, 3)
+  }
+}
+
 private struct ImpactPlot: View {
-  let side: Bool
-  let normal: Double?
-  let travel: Double?
-  let launch: Double?
-  let faceColor: Color
-  let launchColor: Color
+  let plane: ImpactPlane
+  let data: ImpactReading
 
   var body: some View {
     Canvas { ctx, size in
+      let top = plane == .top
       let w = size.width, h = size.height
-      let origin = CGPoint(x: w * 0.40, y: h * 0.56)
-      func point(_ theta: Double, _ length: CGFloat, from p: CGPoint) -> CGPoint {
-        let t = theta * .pi / 180
-        return CGPoint(x: p.x + cos(t) * length, y: p.y + sin(t) * length)
+      let ball = CGPoint(x: w * (top ? 0.5 : 0.39), y: h * (top ? 0.56 : 0.65))
+      let radius = min(18, w * 0.055)
+      let face = top ? data.face : data.loft
+      let path = top ? data.path : data.attack
+      let launch = top ? data.direction : data.launch
+      func point(_ angle: Double, _ length: CGFloat) -> CGPoint {
+        let v = plane.vector(angle)
+        return CGPoint(x: ball.x + v.dx * length, y: ball.y + v.dy * length)
       }
-      func stroke(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ thickness: CGFloat, dash: [CGFloat] = []) {
-        var line = Path()
-        line.move(to: a)
-        line.addLine(to: b)
-        ctx.stroke(line, with: .color(color),
-          style: StrokeStyle(lineWidth: thickness, lineCap: .round, dash: dash))
+      func extent(_ angle: Double) -> CGFloat {
+        let v = plane.vector(angle)
+        let spanX = (v.dx > 0 ? w - ball.x : ball.x) / max(abs(v.dx), 0.0001)
+        let spanY = (v.dy > 0 ? h - ball.y : ball.y) / max(abs(v.dy), 0.0001)
+        return max(0, min(spanX, spanY) - 7)
       }
-      for x in stride(from: origin.x.truncatingRemainder(dividingBy: 19), to: w, by: 19) {
-        stroke(CGPoint(x: x, y: 0), CGPoint(x: x, y: h), .white.opacity(0.06), 0.7)
+      func arrow(_ angle: Double, _ tint: Color, _ factor: CGFloat, _ dash: [CGFloat]) {
+        let length = extent(angle) * factor
+        let tip = point(angle, length)
+        let base = point(angle, length - 9)
+        let v = plane.vector(angle)
+        var cap = Path()
+        cap.addLines([tip, CGPoint(x: base.x + 4 * v.dy, y: base.y - 4 * v.dx),
+                      CGPoint(x: base.x - 4 * v.dy, y: base.y + 4 * v.dx)])
+        cap.closeSubpath()
+        ImpactArt.line(&ctx, ball, base, tint, 2.3, dash: dash)
+        ctx.fill(cap, with: .color(tint))
       }
-      for y in stride(from: origin.y.truncatingRemainder(dividingBy: 19), to: h, by: 19) {
-        stroke(CGPoint(x: 0, y: y), CGPoint(x: w, y: y), .white.opacity(0.06), 0.7)
+      for offset in [-2, -1, 1, 2] {
+        let shift = CGFloat(offset) * 35
+        let a = top ? CGPoint(x: ball.x + shift, y: 0) : CGPoint(x: 0, y: ball.y + shift)
+        let b = top ? CGPoint(x: a.x, y: h) : CGPoint(x: w, y: a.y)
+        ImpactArt.line(&ctx, a, b, linen.opacity(0.055), 1)
       }
-      stroke(CGPoint(x: 0, y: origin.y), CGPoint(x: w, y: origin.y), .white.opacity(0.4), 1, dash: [4,5])
-      stroke(CGPoint(x: origin.x, y: 0), CGPoint(x: origin.x, y: h), .white.opacity(0.3), 1, dash: [4,5])
-      func arrow(_ degrees: Double?, _ color: Color, _ fraction: CGFloat, dashed: Bool = false) {
-        guard let degrees else { return }
-        let t = side ? -degrees : degrees
-        let vertical = (sin(t * .pi / 180) < 0 ? origin.y : h - origin.y) - 7
-        let length = min(w * fraction, vertical / max(0.01, abs(sin(t * .pi / 180))))
-        let end = point(t, length, from: origin)
-        stroke(origin, point(t, -7, from: end), color, 2.3, dash: dashed ? [5,4] : [])
-        var tip = Path()
-        tip.addLines([end, point(t + 157, 10, from: end), point(t - 157, 10, from: end)])
-        tip.closeSubpath()
-        ctx.fill(tip, with: .color(color))
+      ImpactArt.line(&ctx, point(0, -w), point(0, w), linen.opacity(0.55), 1, dash: [4, 5])
+      if let path {
+        ImpactArt.line(&ctx, point(path, -extent(path + 180)), ball, clubColor, 2, dash: [4, 4])
       }
-      if let travel {
-        stroke(point(side ? -travel : travel, -0.32 * w, from: origin), origin, clubColor, 2)
-      }
-      arrow(travel, clubColor, 0.55)
-      if let normal {
-        let a = side ? -normal : normal
-        let contact = point(a, -9, from: origin)
-        let top = point(a - 90, side ? 20 : 27, from: contact)
-        let bottom = point(a + 90, side ? 13 : 27, from: contact)
-        let hosel = point(a, -9, from: top)
-        stroke(hosel, CGPoint(x: hosel.x - 39, y: -8), Color.gray, 6)
-        stroke(hosel, CGPoint(x: hosel.x - 39, y: -8), .white.opacity(0.7), 1.5)
-        var head = Path()
-        head.move(to: top)
-        head.addLine(to: bottom)
-        head.addQuadCurve(to: point(a, -15, from: bottom), control: point(a + 90, 7, from: bottom))
-        head.addQuadCurve(to: hosel, control: point(a, -13, from: contact))
-        head.closeSubpath()
-        ctx.fill(head, with: .linearGradient(Gradient(colors: [.gray, .white, .gray]), startPoint: hosel, endPoint: bottom))
-        stroke(top, bottom, faceColor, 3)
-        arrow(normal, faceColor, 0.43)
-        if let travel {
-          var arc = Path()
-          arc.addArc(center: origin, radius: min(w * 0.20, h * 0.38),
-            startAngle: .degrees(min(a, side ? -travel : travel)),
-            endAngle: .degrees(max(a, side ? -travel : travel)), clockwise: false)
-          ctx.stroke(arc, with: .color(.white.opacity(0.6)), lineWidth: 1)
+      if let face {
+        ImpactArt.club(ctx, origin: ball, radius: radius, bearing: plane.bearing(face),
+          top: top, wood: data.wood)
+        if let path, abs(path - face) < 90 {
+          var sector = Path()
+          sector.move(to: ball)
+          sector.addArc(center: ball, radius: min(extent(face), extent(path)) * 0.57,
+            startAngle: .degrees(plane.bearing(face)), endAngle: .degrees(plane.bearing(path)),
+            clockwise: plane.bearing(face) > plane.bearing(path))
+          sector.closeSubpath()
+          ctx.fill(sector, with: .color(faceTint.opacity(0.15)))
         }
       }
-      arrow(launch, launchColor, 0.34, dashed: true)
-      let ball = CGRect(x: origin.x - 8, y: origin.y - 8, width: 16, height: 16)
-      ctx.fill(Path(ellipseIn: ball), with: .radialGradient(
-        Gradient(colors: [.white, .white, .gray]), center: CGPoint(x: origin.x - 3, y: origin.y - 4),
-        startRadius: 0, endRadius: 14))
-      ctx.draw(Text("Target →").font(.caption2).foregroundColor(quiet),
-        at: CGPoint(x: w - 8, y: h - 6), anchor: .bottomTrailing)
-    }.frame(height: 122).background(Color(red: 0.07, green: 0.11, blue: 0.125), in: RoundedRectangle(cornerRadius: 12))
-      .accessibilityHidden(true)
+      if let launch { arrow(launch, accent, 1, []) }
+      if let path { arrow(path, clubColor, 0.81, [5, 4]) }
+      if let face { arrow(face, faceTint, 0.62, [1, 4]) }
+      ImpactArt.ball(&ctx, center: ball, radius: radius)
+    }
+    .frame(height: plane == .top ? 212 : 150)
+    .background(ink.opacity(0.48), in: RoundedRectangle(cornerRadius: 12))
+    .clipShape(RoundedRectangle(cornerRadius: 12))
+    .accessibilityHidden(true)
+  }
+}
+
+/// A face-on schematic in millimetres. The shape is illustrative and never
+/// used to infer contact, club size or a score. Omit points outside the face.
+private struct StrikeFace: View {
+  let across: Double
+  let height: Double
+  let wood: Bool
+
+  var body: some View {
+    Canvas { ctx, size in
+      let scale = min(size.width / 128, size.height / 64)
+      ctx.translateBy(x: size.width / 2, y: size.height / 2)
+      ctx.scaleBy(x: scale, y: scale)
+      let outline: Path
+      if wood {
+        outline = Path(roundedRect: CGRect(x: -49, y: -25, width: 98, height: 50), cornerRadius: 23)
+      } else {
+        var iron = Path()
+        iron.move(to: CGPoint(x: -43, y: -8))
+        iron.addCurve(to: CGPoint(x: 37, y: -24), control1: CGPoint(x: -15, y: -10),
+          control2: CGPoint(x: 25, y: -33))
+        iron.addQuadCurve(to: CGPoint(x: 41, y: 15), control: CGPoint(x: 49, y: -15))
+        iron.addQuadCurve(to: CGPoint(x: -41, y: 15), control: CGPoint(x: 10, y: 22))
+        iron.closeSubpath()
+        outline = iron
+      }
+      ImpactArt.line(&ctx, CGPoint(x: -51, y: -30), CGPoint(x: -40, y: 9), Color(white: 0.54), 9)
+      ctx.fill(outline, with: .linearGradient(
+        Gradient(colors: [Color(white: 0.56), Color(white: 0.26), Color(white: 0.44)]),
+        startPoint: CGPoint(x: -45, y: -8), endPoint: CGPoint(x: 43, y: 8)))
+      ctx.stroke(outline, with: .color(linen.opacity(0.85)), lineWidth: 0.8)
+      ctx.clip(to: outline)
+      for y in stride(from: -22, through: 22, by: 4) {
+        ImpactArt.line(&ctx, CGPoint(x: -35, y: y), CGPoint(x: 35, y: y), .black.opacity(0.52), 1)
+      }
+      ImpactArt.line(&ctx, CGPoint(x: -47, y: 0), CGPoint(x: 47, y: 0), .white.opacity(0.6), 0.55, dash: [2, 2])
+      ImpactArt.line(&ctx, CGPoint(x: 0, y: -25), CGPoint(x: 0, y: 25), .white.opacity(0.6), 0.55, dash: [2, 2])
+      guard outline.contains(CGPoint(x: across, y: -height)) else { return }
+      let mark = Path(ellipseIn: CGRect(x: across - 3.7, y: -height - 3.7, width: 7.4, height: 7.4))
+      ctx.fill(mark, with: .color(accent))
+      ctx.stroke(mark, with: .color(.white), lineWidth: 1)
+    }.frame(height: 144).accessibilityHidden(true)
+  }
+}
+
+private struct SpinAxis: View {
+  let axis: Double
+  var body: some View {
+    Canvas { ctx, size in
+      let center = CGPoint(x: size.width / 2, y: size.height / 2)
+      ImpactArt.ball(&ctx, center: center, radius: 25)
+      ctx.translateBy(x: center.x, y: center.y)
+      ImpactArt.line(&ctx, CGPoint(x: -53, y: 0), CGPoint(x: 53, y: 0), quiet, 1, dash: [3, 3])
+      ctx.rotate(by: .degrees(axis))
+      ImpactArt.line(&ctx, CGPoint(x: -42, y: 0), CGPoint(x: 42, y: 0), .black.opacity(0.65), 4)
+      ImpactArt.line(&ctx, CGPoint(x: -42, y: 0), CGPoint(x: 42, y: 0), accent, 2.3)
+    }.frame(height: 88).accessibilityHidden(true)
+  }
+}
+
+extension ImpactReading {
+  static func number(_ value: Double?, _ unit: String, places: Int = 1, lateral: Bool = false) -> String {
+    guard let value, value.isFinite else { return "—" }
+    let nonzero = abs(value) >= 0.5 * pow(10.0, -Double(places))
+    let side = lateral && nonzero ? (value < 0 ? " L" : " R") : ""
+    let suffix = unit.isEmpty ? "" : " " + unit
+    return String(format: "%.*f", places, lateral || !nonzero ? abs(value) : value) + suffix + side
+  }
+
+  static func strike(_ value: Double?, vertical: Bool) -> String {
+    guard let value, value.isFinite else { return "—" }
+    let label = vertical ? (value < 0 ? "low" : "high") : (value < 0 ? "heel" : "toe")
+    return number(abs(value), "mm") + (abs(value) < 0.05 ? "" : " " + label)
   }
 }
 
 struct ImpactDiagram: View {
   let data: ImpactReading
-  private let face = Color(red: 1, green: 0.62, blue: 0.42)
-  private let launch = Color(red: 0.75, green: 0.96, blue: 0.46)
+  @Environment(\.dynamicTypeSize) private var textSize
 
-  private func value(_ label: String, _ text: String, _ shade: Color = linen) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(label).font(.caption).foregroundStyle(shade)
-      Text(text).font(.headline.monospacedDigit())
-    }.lineLimit(1).minimumScaleFactor(0.64).frame(maxWidth: .infinity, alignment: .leading)
+  private func field(_ label: String, _ text: String, _ color: Color = quiet) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(label).font(.caption.weight(.medium)).foregroundStyle(color)
+      Text(text).font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.68)
+    }.frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
   }
 
-  private func plane(side: Bool) -> some View {
-    let normal = side ? data.loft : data.face
-    let travel = side ? data.attack : data.path
-    return VStack(alignment: .leading, spacing: 9) {
-      Text(side ? "Side view" : "Top view").font(.subheadline.bold())
-      ImpactPlot(side: side, normal: normal, travel: travel,
-        launch: side ? data.launch : data.direction, faceColor: face, launchColor: launch)
-      HStack(spacing: 6) {
-        value(side ? "Dynamic loft" : "Face angle", ImpactReading.angle(normal, lateral: !side), face)
-        value(side ? "Attack angle" : "Club path", ImpactReading.angle(travel, lateral: !side), clubColor)
-        value(side ? "Spin loft · 3D" : "Face to path",
-          ImpactReading.angle(side ? data.spinLoft : data.relative, lateral: !side))
+  private var pair: AnyLayout {
+    textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+  }
+
+  private func diagram(_ plane: ImpactPlane) -> some View {
+    let top = plane == .top
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Text(top ? "Top view" : "Side view").font(.headline)
+        Spacer()
+        Text(top ? "Target ↑" : "Target →").font(.caption).foregroundStyle(quiet)
+      }
+      ImpactPlot(plane: plane, data: data)
+      pair {
+        field(top ? "Club path" : "Attack angle",
+          ImpactReading.angle(top ? data.path : data.attack, lateral: top), clubColor)
+        field(top ? "Launch direction" : "Launch angle",
+          ImpactReading.angle(top ? data.direction : data.launch, lateral: top), accent)
+      }
+      pair {
+        field(top ? "Face angle" : "Dynamic loft",
+          ImpactReading.angle(top ? data.face : data.loft, lateral: top), faceTint)
+        field(top ? "Face to path" : "Spin loft · 3D",
+          ImpactReading.angle(top ? data.relative : data.spinLoft, lateral: top))
+      }
+      if top, let delta = data.relative {
+        Text(abs(delta) < 0.05 ? "Square to path" : (delta > 0 ? "Open to path" : "Closed to path"))
+          .font(.caption).foregroundStyle(quiet)
       }
     }
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 15) {
-      HStack(spacing: 10) {
-        Text("Impact").font(.serif(23))
-        Spacer()
-        Text("━ Face").foregroundStyle(face)
-        Text("━ Path").foregroundStyle(clubColor)
-        Text("┄ Launch").foregroundStyle(launch)
-      }.font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75)
-      plane(side: true)
+    VStack(alignment: .leading, spacing: 14) {
+      Text(data.note).font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+      diagram(.top)
       Divider()
-      plane(side: false)
-      Divider()
-      HStack {
-        value("Ball speed", data.ball.map { String(format: "%.1f mph", $0) } ?? "—")
-        value("Club speed", data.speed.map { String(format: "%.1f mph", $0) } ?? "—")
-        value("Smash factor", data.smash.map { String(format: "%.2f", $0) } ?? "—")
-      }
-      HStack {
-        value("Launch angle", ImpactReading.angle(data.launch), launch)
-        value("Direction", ImpactReading.angle(data.direction, lateral: true), launch)
-        value("Spin rate", data.spin.map { String(format: "%.0f rpm", $0) } ?? "—")
-      }
-      HStack {
-        value("Spin axis", ImpactReading.angle(data.axis, lateral: true))
-        if let delta = data.relative {
-          Text(abs(delta) < 0.05 ? "Square to path" : (delta > 0 ? "Open to path" : "Closed to path"))
-            .font(.caption).foregroundStyle(quiet)
+      diagram(.side)
+      if let x = data.strikeAcross, let y = data.strikeHeight {
+        Divider()
+        Text(data.inferred ? "Inferred contact" : "Estimated contact").font(.headline)
+        StrikeFace(across: x, height: y, wood: data.wood)
+        pair {
+          field("Across face", ImpactReading.strike(x, vertical: false))
+          field("Strike height", ImpactReading.strike(y, vertical: true))
         }
+        Text("The face is schematic. Contact is an estimate from the model.")
+          .font(.caption).foregroundStyle(quiet)
       }
-      Text(data.note).font(.caption).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+      Divider()
+      Text(data.spinSource).font(.headline)
+      pair {
+        field("Spin rate", ImpactReading.number(data.spin, "rpm", places: 0))
+        field("Spin axis", ImpactReading.angle(data.axis, lateral: true))
+      }
+      if let components = data.spinComponents, let axis = data.axis {
+        SpinAxis(axis: axis)
+        pair {
+          field("Backspin", ImpactReading.number(components.back, "rpm", places: 0))
+          field("Sidespin", ImpactReading.number(components.side, "rpm", places: 0, lateral: true))
+        }
+        Text("Components calculated from the spin rate and axis.")
+          .font(.caption).foregroundStyle(quiet)
+      }
+      Divider()
+      pair {
+        field("Ball speed", ImpactReading.number(data.ball, "mph"))
+        field("Club speed", ImpactReading.number(data.speed, "mph"))
+      }
+      field("Smash factor", ImpactReading.number(data.smash, "", places: 2))
     }.foregroundStyle(linen).padding(14).surface().accessibilityIdentifier("impactDiagram")
   }
 }

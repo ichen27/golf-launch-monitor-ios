@@ -32,6 +32,11 @@ else
   rm -f "$fixtures/FlightProfile.json"
 fi
 target="$resources/Experimental"
+rm -f "$target/StrikeFit.json"
+if [[ -n "${STRIKE_FIT:-}" ]]; then
+  mkdir -p "$target"
+  cp "$STRIKE_FIT" "$target/StrikeFit.json"
+fi
 source_dir="${CLUB_MODEL_DIR:-$SRCROOT/../private/club-lab}"
 # Never carry the deprecated fusion network into an incremental build.
 rm -f "$target/Fusion.json"

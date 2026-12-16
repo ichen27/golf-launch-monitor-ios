@@ -65,6 +65,45 @@ extension Array where Element == Shot {
   }
 }
 
+/// Chosen before a session. Angles are relative to the first tee direction
+/// until the course fixes the wind in its own coordinate system.
+struct GameOptions: Codable, Equatable {
+  enum Holes: String, CaseIterable, Codable {
+    case front = "Front 9"
+    case back = "Back 9"
+    case all = "All 18"
+
+    var numbers: [Int] {
+      switch self {
+      case .front: return Array(1...9)
+      case .back: return Array(10...18)
+      case .all: return Array(1...18)
+      }
+    }
+  }
+
+  static let targets = [50, 75, 100, 125, 150, 175, 200, 225, 250, 300]
+  var holes: Holes = .all
+  var mulligans = true
+  var windMPH = 0
+  var windDegrees = 0
+  var altitudeMeters = 0
+  var targetYards = 150
+
+  func validate(for map: GameMap) throws {
+    switch map.mode {
+    case .course:
+      guard holes.numbers.allSatisfy({ (1...map.holes).contains($0) }),
+        (0...35).contains(windMPH), (-180...180).contains(windDegrees),
+        (-400...4500).contains(altitudeMeters)
+      else { throw Issue("Check the holes, wind and altitude before starting.") }
+    case .closest:
+      guard Self.targets.contains(targetYards) else { throw Issue("Choose an available flag.") }
+    case .range: break
+    }
+  }
+}
+
 struct RoundRecord: Codable, Identifiable {
   var id = UUID()
   let mapID: String
@@ -73,6 +112,10 @@ struct RoundRecord: Codable, Identifiable {
   var started = Date()
   var ended: Date?
   var checkpoint: GameCheckpoint?
+  // Missing on legacy rounds. Preserve their original hole numbering and rules.
+  var options: GameOptions?
+  var holeNumbers: [Int] { (options?.holes ?? .all).numbers }
+  var currentHole: Int { checkpoint?.number ?? holeNumbers.first ?? 1 }
   var portrait: Bool?
   var portraitFoam: PracticeBall?
   var map: GameMap? { GameMap.find(mapID) }
@@ -80,9 +123,10 @@ struct RoundRecord: Codable, Identifiable {
     guard mode == .course else { return "Range practice" }
     let scores = checkpoint?.scores.compactMap { $0 } ?? []
     return
-      "Hole \(checkpoint?.number ?? 1) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
+      "Hole \(currentHole) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
   }
-  init(_ map: GameMap) {
+  init(_ map: GameMap, options: GameOptions? = nil) {
+    self.options = options
     mapID = map.id
     title = map.name
     mode = map.mode
@@ -118,6 +162,7 @@ struct GameCheckpoint: Codable {
   let aim, wind, bearing: Double
   var pending: UUID?
   var target, offset: Double?
+  var aimDistance, altitude: Double?
 
   mutating func finish(with last: GameStroke) {
     guard pending == last.id, last.hole == number, scores.indices.contains(number - 1),
@@ -132,7 +177,9 @@ struct GameCheckpoint: Codable {
       scores.allSatisfy({ $0 == nil || (1...99).contains($0!) }),
       strokes >= 0, strokes < Int.max, map.mode != .course || strokes < 100, pos.count == 2,
       pos.allSatisfy({ $0.isFinite }),
-      aim.isFinite, (0...50).contains(wind), bearing.isFinite
+      aim.isFinite, (0...50).contains(wind), bearing.isFinite,
+      aimDistance.map({ $0.isFinite && $0 >= 0 }) ?? true,
+      (-400...4500).contains(altitude ?? 0)
     else { throw Issue("Invalid game position.") }
   }
 }
@@ -166,6 +213,14 @@ struct GameStroke: Codable {
   var onGreen: Bool?
   // Absent on older records. Never infer a current engine for historical samples.
   var engine: String?
+  var aimDistance, altitude: Double?
+
+  /// Signed perpendicular distance in metres. Right of this shot’s aim is positive.
+  func signedOffline(at point: [Double]) -> Double {
+    guard start.count == 2, point.count == 2 else { return .nan }
+    return (point[1] - start[1]) * cos(aim) - (point[0] - start[0]) * sin(aim)
+  }
+
   var pinDistance: String { String(format: "%.1f ft", remaining / 0.3048) }
   var pinName: String? {
     guard let target, target > 0 else { return nil }
@@ -183,7 +238,9 @@ struct GameStroke: Codable {
   func validate(for map: GameMap) throws {
     guard map.mode.acceptsTarget(target), (map.mode == .closest) == (onGreen != nil),
       hole >= 1, hole <= max(1, map.holes), stroke > 0, map.mode != .course || stroke <= 100,
-      launch.valid,
+      launch.valid, aim.isFinite, bearing.isFinite,
+      aimDistance.map({ $0.isFinite && $0 >= 0 }) ?? true,
+      (-400...4500).contains(altitude ?? 0),
       putts.map({ (0...99).contains($0) }) ?? true,
       club.count <= 80, lie.count <= 80, land.count <= 80, (0...50).contains(wind),
       [start, first, end].allSatisfy({ $0.count == 2 && $0.allSatisfy(\.isFinite) }),
@@ -297,6 +354,6 @@ extension Session {
     shot.roundID = round.id
     shot.mapID = round.mapID
     shot.sequence = nextSequence(in: round.id)
-    shot.hole = round.mode == .course ? round.checkpoint?.number ?? 1 : nil
+    shot.hole = round.mode == .course ? round.currentHole : nil
   }
 }
