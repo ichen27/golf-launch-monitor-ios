@@ -471,6 +471,108 @@ extension PortraitAnalysisTests {
         up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
   }
 
+  func testFoamBurstUsesPortraitPixelsAndSensorTime() throws {
+    var take = try clip(readout: 0)
+    take.foam = PracticeBall(grams: 7)
+    let geometry = try PortraitGeometry(take)
+    let setup = try geometry.foamSetup(take)
+    let pose = try setup.solve()
+    XCTAssertEqual(pose.range, hypot(2.5, 0.48), accuracy: 0.002)
+    var wrong = setup
+    wrong.portraitFoam = nil
+    XCTAssertThrowsError(try wrong.solve())
+    let times = (0..<60).map { Double($0) / 240 }
+    let window = times[30..<46]
+    let velocity = V3(32, 1, 10)
+    let path = FoamBurst(ball: try XCTUnwrap(take.foam), rpm: 4000, tilt: 0)
+      .positions(velocity, times: (1...8).map { Double($0) / 240 })
+    var rows = [[Double]]()
+    for (i, step) in path.enumerated() {
+      let center = pose.center + pose.forward * step.x + pose.right * step.y + pose.up * step.z
+      let sensor = setup.project(center)
+      rows.append([
+        Double(i + 7), 539 - sensor.y - Double(geometry.offset[0]),
+        sensor.x - Double(geometry.offset[1]), 2 * setup.ballRadius * setup.focal / center.z, 1,
+      ])
+    }
+    let track = try geometry.foamDetections(rows, times: window)
+    let launch = try XCTUnwrap(Estimator.stableFoamFit(track, setup))
+    XCTAssertEqual(launch.mph, simd_length(velocity) / 0.44704, accuracy: 0.05)
+    XCTAssertEqual(launch.impactSeconds, times[36], accuracy: 0.00001)
+    XCTAssertEqual(launch.direction, atan2(1.0, 32.0) * 180 / .pi, accuracy: 0.01)
+    let sweep = try PortraitGeometry(clip())
+    let shifted = try sweep.foamDetections(rows, times: window)
+    XCTAssertEqual(
+      shifted[0].time, times[37] + 0.0025 * ((track[0].pixel.y + 0.5) / 540 - 0.5),
+      accuracy: 1e-10)
+    XCTAssertThrowsError(try geometry.foamDetections([[16, 20, 30, 10, 1]], times: window))
+  }
+
+  @MainActor func testPortraitFoamAutoSavesOnlyClubImpactAndKeepsOriginalScore() throws {
+    var setup = try clip(club: "6 iron")
+    setup.foam = PracticeBall(grams: 7)
+    let session = Session()
+    var round = RoundRecord(.range)
+    round.portrait = true
+    round.portraitFoam = setup.foam
+    session.open(round)
+    let zone = PortraitZone.drawing(from: Pixel(0.7, 0.7), to: Pixel(0.8, 0.8))
+    let monitor = try PortraitMonitor(
+      setup: setup, session: round.id, sequence: 0,
+      ballOnly: nil, zone: zone
+    ) { _ in }
+    var take = monitor.makeClip(
+      ball: try XCTUnwrap(setup.alignment).ballRaw, up: V3(setup.upRaw),
+      info: setup.capture, date: Date())
+    XCTAssertEqual(take.foam, setup.foam)
+    take.clock = try FullSwingClock(times: (0..<60).map { Double($0) / 240 }, requestedFPS: 240)
+    try FileManager.default.createDirectory(at: take.folder, withIntermediateDirectories: true)
+    defer {
+      try? FileManager.default.removeItem(at: take.folder)
+      if let shot = session.saved.first(where: { $0.id == take.id }) {
+        try? FileManager.default.removeItem(at: shot.folder)
+      }
+    }
+    try take.write()
+    try Data().write(to: take.movie)
+    func estimate(_ error: Double, manual: Bool = false) -> PortraitAnalysis {
+      let launch = Launch(
+        mph: 74, elevation: 22.654, direction: 0.410,
+        impactSeconds: 0.12, medianPixelError: 0.4)
+      let raw = Analysis(times: [], track: [], launch: launch, status: "Foam launch")
+      let foam = ClubLab.project(
+        raw, club: take.club,
+        delivery: .init(speed: 84, path: 2, attack: -4, speedError: error, count: 10))
+      return PortraitAnalysis(
+        clipID: take.id, model: PortraitAnalysis.foamVersion,
+        frame: 29, manual: manual, addressRefined: false, values: [74, 22.654, 0.410],
+        track: [[7, 220, 120, 10, 1]], optical: nil, flight: nil, foam: foam)
+    }
+    XCTAssertThrowsError(try PortraitPlay.saveShot(take, estimate(9), in: session))
+    XCTAssertThrowsError(try PortraitPlay.saveShot(take, estimate(4, manual: true), in: session))
+    XCTAssertTrue(session.currentShots.isEmpty)
+    let result = estimate(4)
+    var mismatched = result
+    mismatched.foam?.clubDelivery = .init(
+      speed: 70, path: 2, attack: -4, speedError: 4, count: 10)
+    XCTAssertThrowsError(try PortraitPlay.saveShot(take, mismatched, in: session))
+    let payload = try PortraitPlay.saveShot(take, result, in: session)
+    XCTAssertEqual(try XCTUnwrap(payload["speed"] as? Double), 106.252, accuracy: 0.02)
+    XCTAssertEqual(payload["aero"] as? [Double], RegulationFlight.flightProfile)
+    XCTAssertThrowsError(try PortraitPlay.saveShot(take, result, in: session))
+    try JSONEncoder().encode(estimate(9, manual: true)).write(to: PortraitAnalysis.url(take))
+    let reviewed = try XCTUnwrap(PortraitAnalysis.saved(take))
+    XCTAssertNil(reviewed.projection)
+    let original = try XCTUnwrap(Store.list().first { $0.id == take.id })
+    XCTAssertEqual(original.calibration.foam, setup.foam)
+    XCTAssertEqual(original.analysis?.launch?.mph, 74)
+    XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 106.252, accuracy: 0.02)
+    XCTAssertNil(original.rangeFlight)
+    var mixed = original
+    mixed.analysis?.clubDelivery = nil
+    XCTAssertNil(mixed.launchForPlay)
+  }
+
   func testLegacyEstimateSharesOriginalUntilReanalyzed() throws {
     var take = try clip()
     take.clock = try FullSwingClock(times: [0, 1.0 / 240], requestedFPS: 240)

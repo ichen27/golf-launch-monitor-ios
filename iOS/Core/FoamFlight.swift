@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 struct RegulationProjection: Codable {
-  struct LaunchState: Codable {
+  struct LaunchState: Codable, Equatable {
     let mph, elevation, direction, rpm, axis: Double
   }
   let launch: LaunchState

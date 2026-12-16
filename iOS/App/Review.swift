@@ -589,20 +589,7 @@ struct BallSettings: View {
                 "The replay matches this fixed ball. In camera mode, set the material, weight and diameter of your own ball."
               )
             } else {
-              Picker("Material", selection: $profile.material) {
-                ForEach(PracticeBall.Material.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
-              }.onChange(of: profile.material) { _, material in profile.grams = material.typicalMass
-              }
-              Stepper(
-                String(format: "Mass   %.1f g", profile.grams), value: $profile.grams, in: 3...14,
-                step: 0.5)
-              Slider(value: $profile.grams, in: 3...14, step: 0.5).accessibilityLabel("Ball mass")
-              Stepper(
-                String(format: "Diameter   %.1f mm", profile.diameterMM),
-                value: $profile.diameterMM, in: 40...45, step: 0.1)
-              Text(
-                "Use the listed weight or weigh one ball. Material selects a starting weight. Diameter sets the scale."
-              ).font(.footnote)
+              PracticeBallControls(profile: $profile)
             }
           } else {
             Text("Regulation · 45.93 g · 42.67 mm")
@@ -675,5 +662,25 @@ struct SpinSummary: View {
       }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
       Text(reading.reason).font(.caption).foregroundStyle(.secondary)
     }
+  }
+}
+
+struct PracticeBallControls: View {
+  @Binding var profile: PracticeBall
+  var body: some View {
+    Picker("Material", selection: $profile.material) {
+      ForEach(PracticeBall.Material.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
+    }.onChange(of: profile.material) { _, material in profile.grams = material.typicalMass
+    }
+    Stepper(
+      String(format: "Mass   %.1f g", profile.grams), value: $profile.grams, in: 3...14,
+      step: 0.5)
+    Slider(value: $profile.grams, in: 3...14, step: 0.5).accessibilityLabel("Ball mass")
+    Stepper(
+      String(format: "Diameter   %.1f mm", profile.diameterMM),
+      value: $profile.diameterMM, in: 40...45, step: 0.1)
+    Text(
+      "Use the listed weight or weigh one ball. Material selects a starting weight. Diameter sets the scale."
+    ).font(.footnote)
   }
 }

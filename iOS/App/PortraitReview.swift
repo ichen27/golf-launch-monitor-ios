@@ -69,7 +69,7 @@ struct PortraitReview: View {
             }
           }
           Text(
-            "Experimental estimates for a regulation ball. The original video stays on this phone. Reanalysis does not change a saved game score."
+            "The original video stays on this phone. Reanalysis does not change a saved game score."
           )
           .font(.footnote).foregroundStyle(quiet)
         }.frame(maxWidth: 540, alignment: .leading)
@@ -88,7 +88,13 @@ struct PortraitReview: View {
 
   @ViewBuilder private func readings(_ result: PortraitAnalysis) -> some View {
     let v = result.values
-    if let flight = result.flight {
+    if let profile = clip.foam {
+      Text("Foam · " + profile.summary).font(.subheadline.bold())
+      if result.projection != nil {
+        Text("Simulated regulation flight · Assumes centered contact").foregroundStyle(quiet)
+      }
+    }
+    if let flight = result.projection {
       HStack(alignment: .firstTextBaseline) {
         Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
         Text("yd carry")
@@ -103,23 +109,53 @@ struct PortraitReview: View {
       )
       .font(.caption).foregroundStyle(quiet)
     }
-    group(
-      "Ball launch",
-      [
-        ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
-        ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
-      ])
-    group(
-      "Estimated club delivery",
-      [
-        ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
-        ("Face", direction(v[6])), ("Attack", degrees(v[7])),
-        ("Strike across face", String(format: "%+.1f mm", v[8])),
-        ("Strike height", String(format: "%+.1f mm", v[9])),
-      ])
+    if let foam = result.foam {
+      if let launch = foam.regulationProjection?.launch {
+        group(
+          "Simulated regulation launch",
+          [
+            ("Speed", mph(launch.mph)), ("Estimated spin", String(format: "%.0f rpm", launch.rpm)),
+            ("Spin axis", direction(launch.axis)),
+          ])
+      } else {
+        Text(foam.status).foregroundStyle(caution)
+      }
+      group(
+        "Tracked foam launch",
+        [
+          ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
+        ])
+      if let club = foam.clubDelivery {
+        group(
+          "Estimated from pre-impact motion",
+          [
+            ("Club speed", mph(club.speed)), ("Path", direction(club.path)),
+            ("Attack", degrees(club.attack)), ("Tracked positions", String(club.count)),
+          ])
+      }
+    } else {
+      group(
+        "Ball launch",
+        [
+          ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
+          ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
+        ])
+      group(
+        "Estimated club delivery",
+        [
+          ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
+          ("Face", direction(v[6])), ("Attack", degrees(v[7])),
+          ("Strike across face", String(format: "%+.1f mm", v[8])),
+          ("Strike height", String(format: "%+.1f mm", v[9])),
+        ])
+    }
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
-      if result.clubFromLaunch == true {
+      if result.foam != nil {
+        Text(
+          "The simulation uses club motion and both launch angles. Foam speed and spin are excluded from the impact calculation."
+        )
+      } else if result.clubFromLaunch == true {
         Text(
           "Club motion was unclear. Delivery and strike are inferred from ball launch and the selected club."
         )
@@ -144,7 +180,7 @@ struct PortraitReview: View {
             format:
               "Optical check · %.0f rpm · %@. Shown separately from the spin used for flight.",
             spin[0], direction(spin[1])))
-      } else {
+      } else if result.foam == nil {
         Text("Optical spin unavailable. Spin is estimated from launch and impact.")
       }
       ShareLink(item: PortraitAnalysis.savedURL(clip)) {

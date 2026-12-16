@@ -10,6 +10,31 @@ struct PortraitGeometry {
   let address: [Double]
   let focal, scan: Double
   let club: String
+  let alignment: FullSwingAlignment
+
+  // Detector crops are upright. The foam fit, rolling shutter and club
+  // tracker all operate in the original 960 × 540 sensor coordinates.
+  func foamSetup(_ clip: FullSwingClip) throws -> Calibration {
+    guard let profile = clip.foam, profile.isValid, clip.upRaw.count == 3,
+      let height = clip.lensCM, let tee = clip.teeMM
+    else { throw Issue("Check the foam ball and camera setup.") }
+    return Calibration(
+      up: V3(clip.upRaw), focal: focal, height: Double(height) / 100,
+      tee: Double(tee) / 1000, k1: 0, readout: scan, ball: alignment.ballRaw,
+      target: alignment.targetRaw, foam: profile, portraitFoam: true)
+  }
+
+  func foamDetections(_ rows: [[Double]], times: ArraySlice<Double>) throws -> [Detection] {
+    try rows.map { row in
+      guard row.count == 5, row.allSatisfy(\.isFinite), let index = Int(exactly: row[0]),
+        (0..<times.count).contains(index), (0..<464).contains(row[1]),
+        (0..<192).contains(row[2]), row[3] > 0
+      else { throw Issue("Invalid portrait ball track.") }
+      let p = Pixel(Double(offset[1]) + row[2], 539 - Double(offset[0]) - row[1])
+      let seconds = times[times.startIndex + index] + scan * ((p.y + 0.5) / 540 - 0.5)
+      return Detection(pixel: p, diameter: row[3], time: seconds, probability: row[4])
+    }
+  }
 
   static func clubKey(_ name: String) -> String? {
     switch name {
@@ -218,6 +243,7 @@ struct PortraitGeometry {
     {
       throw Issue(correction)
     }
+    alignment = fix
     let xy = [539 - fix.ballRaw.y, fix.ballRaw.x]
     guard (16..<524).contains(xy[0]), (16..<944).contains(xy[1]) else {
       throw Issue("The resting ball is too close to the edge of the picture.")

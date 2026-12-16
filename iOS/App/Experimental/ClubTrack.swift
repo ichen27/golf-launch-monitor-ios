@@ -33,7 +33,8 @@ enum ClubTrack {
   }
 
   static func decode(
-    _ url: URL, ball: Pixel, impact: Double, includeLastFrame: Bool = false
+    _ url: URL, ball: Pixel, impact: Double, includeLastFrame: Bool = false,
+    portrait: Bool = false
   ) async throws -> Window {
     let asset = AVURLAsset(url: url)
     guard impact.isFinite, impact > 0.01, ball.x.isFinite, ball.y.isFinite,
@@ -49,14 +50,18 @@ enum ClubTrack {
       ])
     guard reader.canAdd(output) else { throw Issue("Unable to decode this video.") }
     reader.add(output)
+    // Full-swing clocks are relative to the first video sample.
+    let origin = portrait ? try await video.load(.timeRange).start.seconds : 0
     let end = includeLastFrame ? impact : impact - 0.5 / 240
     let start = max(0, end - 0.14)
     reader.timeRange = CMTimeRange(
-      start: CMTime(seconds: start, preferredTimescale: 60000),
+      start: CMTime(seconds: origin + start, preferredTimescale: 60000),
       duration: CMTime(seconds: end - start, preferredTimescale: 60000))
     guard reader.startReading() else { throw Issue("Video unavailable.") }
     defer { reader.cancelReading() }
-    let x0 = max(0, min(960 - width * 4, Int(ball.x) - 320))
+    // In the upright view the club approaches from below the ball,
+    // toward decreasing sensor x. Leave most of the crop on that side.
+    let x0 = max(0, min(960 - width * 4, Int(ball.x) - (portrait ? 164 : 320)))
     let y0 = max(0, min(540 - height * 4, Int(ball.y) - 132))
     var image = [UInt8](repeating: 0, count: 960 * 540 * 4)
     var frames = [[Int]]()
@@ -65,7 +70,7 @@ enum ClubTrack {
     var closeups = [[UInt8]]()
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
-      let t = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+      let t = CMSampleBufferGetPresentationTimeStamp(sample).seconds - origin
       guard t >= start, t <= end, t < impact, let buffer = CMSampleBufferGetImageBuffer(sample) else {
         continue
       }

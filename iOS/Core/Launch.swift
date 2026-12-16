@@ -184,7 +184,8 @@ enum Estimator {
       guard let first = points.first, let last = points.last, points.count >= 10,
         last.time - first.time >= 0.035, last.pixel.distance(first.pixel) >= 22,
         median < 1.5, sizeErrors[points.count / 2] < 2,
-        last.pixel.y < first.pixel.y - 8
+        (setup.portraitFoam == true
+          ? last.pixel.x < first.pixel.x - 8 : last.pixel.y < first.pixel.y - 8)
       else { return nil }
     }
     guard (3...205).contains(speed), abs(az) < 30, (0.1...60).contains(elevation),
