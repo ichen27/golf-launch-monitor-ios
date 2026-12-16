@@ -28,21 +28,21 @@ final class StudyFlightTests: XCTestCase {
       .init(mph: 100, elevation: 10, direction: 0, rpm: -1, axis: 0), optical: true))
   }
 
-  func testStudyProjectionAndSavedTraceMatchPython() throws {
-    // Synthetic profile and launch, evaluated using flight.simulate at 10 ms.
+  func testStudyProjectionAndSavedTraceMatchSharedEngine() throws {
+    // Synthetic profile and launch evaluated by course/engine/flight.js.
     let study = try XCTUnwrap(profile(synthetic))
     let p = try XCTUnwrap(study.project(launch, optical: true))
     XCTAssertTrue(p.usedOpticalSpin)
     XCTAssertEqual(p.modelVersion, StudyFlight.version)
     XCTAssertFalse(p.usesLegacyTranslation)
-    XCTAssertEqual(p.carryYards, 180.49192, accuracy: 0.001)
-    XCTAssertEqual(p.sideYards, 7.20881, accuracy: 0.001)
-    XCTAssertEqual(p.peakFeet, 60.60315, accuracy: 0.001)
-    XCTAssertEqual(p.seconds, 4.98080, accuracy: 0.0001)
-    XCTAssertEqual(p.landingAngle, 32.67629, accuracy: 0.001)
+    XCTAssertEqual(p.carryYards, 179.93970, accuracy: 0.001)
+    XCTAssertEqual(p.sideYards, 7.27457, accuracy: 0.001)
+    XCTAssertEqual(p.peakFeet, 60.90656, accuracy: 0.001)
+    XCTAssertEqual(p.seconds, 4.99705, accuracy: 0.0001)
+    XCTAssertEqual(p.landingAngle, 32.99942, accuracy: 0.001)
     XCTAssertEqual(p.stepSeconds, 0.05)
     XCTAssertEqual(p.points.first, .zero)
-    XCTAssertEqual(p.points[1].x, 2.679027, accuracy: 0.00001)
+    XCTAssertEqual(p.points[1].x, 2.678589, accuracy: 0.00001)
     let end = try XCTUnwrap(p.points.last)
     XCTAssertEqual(hypot(end.x, end.y), p.carryYards * 0.9144, accuracy: 1e-8)
     XCTAssertEqual(end.y, p.sideYards * 0.9144, accuracy: 1e-8)
@@ -53,6 +53,26 @@ final class StudyFlightTests: XCTestCase {
     XCTAssertEqual(loaded.modelVersion, StudyFlight.version)
     XCTAssertEqual(loaded.points, p.points)
     XCTAssertEqual(loaded.seconds, p.seconds)
+    XCTAssertEqual(loaded.engine, "Dimple engine v1")
+  }
+
+  func testArchivedImpactKeepsItsStoredTrajectoryAndCannotScoreAgain() throws {
+    let p = try XCTUnwrap(RegulationFlight.flight(launch, optical: false, version: 3))
+    var legacy = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+    legacy["engine"] = nil
+    legacy["carryYards"] = 123.45
+    let data = try JSONSerialization.data(withJSONObject: legacy)
+    let archived = try JSONDecoder().decode(RegulationProjection.self, from: data)
+    XCTAssertNil(archived.engine)
+    XCTAssertEqual(archived.carryYards, 123.45)
+    XCTAssertEqual(archived.points, p.points)
+    var shot = Shot(
+      calibration: try Assets.replay("Foam/"), capture: FlightMovie.format,
+      reference: Reference(club: "6 iron"))
+    shot.analysis = Analysis(times: [], track: [], status: "Saved", regulationProjection: archived)
+    XCTAssertNil(shot.launchForPlay)
+    XCTAssertEqual(shot.carry, 123.45)
   }
 
   func testGameUsesTheCapturedProjectionAndNeverReplacesMissingStudyData() throws {

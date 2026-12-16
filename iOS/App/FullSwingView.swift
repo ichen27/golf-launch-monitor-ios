@@ -203,7 +203,7 @@ import simd
     guard mounted && !busy else { return }
     if marks.count == 2 { marks.removeAll() }
     status = ""
-    if viewpoint == .trailArm, marks.isEmpty, let preview,
+    if viewpoint == .trailArm, !useFoam, marks.isEmpty, let preview,
       let center = PortraitTrigger.snappedBall(in: preview, near: p)
     {
       marks.append(center)
@@ -388,11 +388,11 @@ import simd
           "\(club) · \(selection.position). If the phone is angled, use Mark aim before Start Auto."
       }
       return
-        "\(club) · \(selection.position). Tap Start Auto, then place one white ball in the square."
+        "\(club) · \(selection.position). Tap Start Auto, then place one \(useFoam ? "foam" : "white") ball in the square."
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
       if mode == .practice {
-        if marks.isEmpty { return "Tap the center of the white ball to start Auto." }
+        if marks.isEmpty { return "Tap the center of the ball to start Auto." }
         return gameProblem == nil
           ? "Capture only · Video and estimates" : "Capture only · Video without a score"
       }
@@ -710,7 +710,7 @@ struct FullSwingView: View {
               .accessibilityIdentifier("portraitBallType")
             if recorder.useFoam {
               Text(
-                "Use a white foam ball. A clear club track simulates a regulation shot. Unclear swings save video without a score."
+                "Dimple learns each foam ball’s color. Use a contrasting mat and keep the club in view. Unclear swings stay unscored."
               )
               .foregroundStyle(quiet)
               DisclosureGroup(recorder.profile.summary) {
@@ -752,7 +752,7 @@ struct FullSwingView: View {
               "Optional timing check. Tap Timing and move a straight horizontal edge up and down across the center for six seconds. Keep the phone still.",
               systemImage: "timer")
             Label(
-              "Pick your club and tap Start Auto. Place one white ball anywhere in the square and wait for Ready to swing.",
+              "Pick your club and tap Start Auto. Place one \(recorder.useFoam ? "foam" : "white") ball anywhere in the square and wait for Ready to swing.",
               systemImage: "circle.dotted")
             Text(
               "The arrows follow the camera until you mark your aim. Mark again if you move the phone."
@@ -801,7 +801,7 @@ struct FullSwingView: View {
               ShotDelayMenu()
               Text("Portrait estimates").font(.headline)
               Text(
-                "Use a white ball against a contrasting mat. Choose a driver, 3 or 5 wood, 4–9 iron, PW, GW, SW or LW. Other clubs save video only."
+                "Use a \(recorder.useFoam ? "foam" : "white") ball against a contrasting mat. Choose a driver, 3 or 5 wood, 4–9 iron, PW, GW, SW or LW. Other clubs save video only."
               )
               Text(
                 "Replace the ball on the same mark each time. Setup pauses the game. Re-mark after changing tee height. Check Clips for saved swings, including no-reads. Game shots use experimental estimates."

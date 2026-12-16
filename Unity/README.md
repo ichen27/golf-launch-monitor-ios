@@ -77,7 +77,7 @@ Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes
 
 [Headland](../docs/TOUR-RANGE.md) computes its contours directly. For the other layouts, [the generator](../course/links.js) measures distance to the original polygon and SVG edges. Each compressed grid stores green, sand, fairway and tee or shoreline distances. Negative values are inside a shape. Grid spacing is one metre on Pebble and half a yard in practice. These fields drive the terrain mesh, material transitions, grass and surf. The course mesh becomes coarser beyond the current hole.
 
-The mapped games preserve the original carry, lie, roll, penalties and score calculations. The drawn ball follows the visible contours near impact. New bunker lips, rough undulations and practice slopes are visual approximations. They do not add slope or collision effects to those calculations. Tour Range retains its own terrain contact model.
+[Dimple’s shared solver](../docs/ENGINE.md) runs locally through JavaScriptCore on macOS and iPhone. Standalone games supply elevation and turf to that solver. The embedded session renderer draws the supplied game trace and the WebGL replay draws browser samples. The mapped course uses its elevation grid. The separate Tour Range uses its own terrain function. Bunker lips and other cosmetic details can differ from those surfaces. Earlier downloadable builds predate the shared engine.
 
 ## Edit and build
 
@@ -94,7 +94,7 @@ Logs are under Unity/Logs. The Mac player is under Unity/Builds/Mac. The iOS exp
 
 ## Rebuild the layers and verify
 
-The player includes the generated assets. To change them, use Node 22.14 or newer and run `npm ci`, `npm run unity`, `npm run range` and `npm test` in course. Commit regenerated resources with their source changes. The generator reads layout.json and height.gz. Run `npm run unity` after changing practice outlines as well. It regenerates all three Links contour resources.
+The player includes the generated assets. To change them, use Node 22.14 or newer and run `npm ci`, `node engine/build.js`, `npm run unity`, `npm run range` and `npm test` in course. Commit regenerated resources with their source changes. The generator reads layout.json and height.gz. Run `npm run unity` after changing practice outlines as well. It regenerates all three Links contour resources.
 
 Run the native checks from a graphical Mac session.
 

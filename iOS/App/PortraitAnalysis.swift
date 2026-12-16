@@ -71,8 +71,8 @@ struct PortraitAnalysis: Codable {
     return nil
   }
 
-  // Preserve the phone's game integrator. Scale its aerodynamic coefficients
-  // only for this study with the frozen still-air drag and lift calibration.
+  // Supply the same still-air calibration to native review and gameplay.
+  // Keep the measured launch and estimated spin independent of flight settings.
   static func project(_ values: [Double]) throws -> RegulationProjection? {
     guard values.count == 12, values.allSatisfy(\.isFinite), values[1] > 0, values[1] < 90,
       abs(values[2]) < 90, values[0] > 0, values[0] <= 300, (0...30000).contains(values[10])
@@ -107,8 +107,9 @@ struct PortraitAnalysis: Codable {
       centers = [manual]
     } else {
       let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
-      let patches = try await PortraitMovie.read(clip: clip, origin: start)
-      centers = PortraitMovie.departures(patches)
+      let patches = try await PortraitMovie.readFrames(
+        clip: clip, origin: start, color: clip.foam != nil)
+      centers = PortraitMovie.departures(patches.luma, cb: patches.cb, cr: patches.cr)
       if let t = clip.automatic?.offsetSeconds {
         // An unrelated waggle or the previous swing must not score for this trigger.
         centers = centers.filter { abs(times[$0] - t) < 0.05 }
@@ -120,31 +121,42 @@ struct PortraitAnalysis: Codable {
         gap = true
         continue
       }
-      let frames = try await PortraitMovie.read(clip: clip, origin: geometry.offset, burst: range)
-      let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
-      let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
-      let rows = try detector.candidates(frames)
+      let burst = try await PortraitMovie.readFrames(
+        clip: clip, origin: geometry.offset, burst: range, color: clip.foam != nil)
       if clip.foam != nil {
         let setup = try geometry.foamSetup(clip)
         let pose = try setup.solve()
         let diameter = 2 * setup.ballRadius * setup.focal / pose.center.z
-        guard
-          let track = PortraitSolver.ballTrack(
-            frames: frames, candidates: rows, address: address, diameter: diameter)
-        else { continue }
-        let detections = try geometry.foamDetections(track, times: times[range])
-        guard let launch = Estimator.stableFoamFit(detections, setup),
-          abs(launch.impactSeconds - times[center]) <= 2.0 / 240
-        else { continue }
-        let analysis = Analysis(
-          times: Array(times[range]), track: detections, launch: launch, status: "Foam launch")
-        let foam = await ClubLab.projectFoam(
-          analysis, url: clip.movie, setup: setup, club: clip.club, fps: clip.capture.fps)
-        return Self(
-          clipID: clip.id, model: foamVersion, frame: center, manual: manual != nil,
-          addressRefined: mark != nil, values: [launch.mph, launch.elevation, launch.direction],
-          track: track, optical: nil, flight: nil, foam: foam)
+        // Use one consistent image representation for a whole path. Both
+        // passes must independently satisfy the same timing and fit checks.
+        let contrast = burst.foamContrast(address: geometry.address, diameter: diameter)
+        for frames in [contrast, burst.luma].compactMap({ $0 }) {
+          let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+          let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
+          let rows = try detector.candidates(frames)
+          guard
+            let track = PortraitSolver.ballTrack(
+              frames: frames, candidates: rows, address: address, diameter: diameter)
+          else { continue }
+          let detections = try geometry.foamDetections(track, times: times[range])
+          guard let launch = Estimator.stableFoamFit(detections, setup),
+            abs(launch.impactSeconds - times[center]) <= 2.0 / 240
+          else { continue }
+          let analysis = Analysis(
+            times: Array(times[range]), track: detections, launch: launch, status: "Foam launch")
+          let foam = await ClubLab.projectFoam(
+            analysis, url: clip.movie, setup: setup, club: clip.club, fps: clip.capture.fps)
+          return Self(
+            clipID: clip.id, model: foamVersion, frame: center, manual: manual != nil,
+            addressRefined: mark != nil, values: [launch.mph, launch.elevation, launch.direction],
+            track: track, optical: nil, flight: nil, foam: foam)
+        }
+        continue
       }
+      let frames = burst.luma
+      let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+      let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
+      let rows = try detector.candidates(frames)
       guard
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,

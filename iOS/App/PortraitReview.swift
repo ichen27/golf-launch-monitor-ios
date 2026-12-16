@@ -114,7 +114,9 @@ struct PortraitReview: View {
         group(
           "Simulated regulation launch",
           [
-            ("Speed", mph(launch.mph)), ("Estimated spin", String(format: "%.0f rpm", launch.rpm)),
+            ("Speed", mph(launch.mph)), ("Elevation", degrees(launch.elevation)),
+            ("Direction", direction(launch.direction)),
+            ("Estimated spin", String(format: "%.0f rpm", launch.rpm)),
             ("Spin axis", direction(launch.axis)),
           ])
       } else {

@@ -337,6 +337,78 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertThrowsError(try PortraitMovie.window(at: 98, times: times))
   }
 
+  func testFoamDepartureAtEqualBrightnessRejectsAQuickReturn() throws {
+    let mat = [UInt8](repeating: 128, count: 144)
+    let ball = [UInt8](repeating: 205, count: 144)
+    let y = Array(repeating: mat, count: 90)
+    var cr = Array(repeating: ball, count: 90)
+    cr[14] = mat
+    XCTAssertTrue(PortraitMovie.departures(y, cr: cr).isEmpty)
+    for i in 48..<90 { cr[i] = mat }
+    XCTAssertTrue(PortraitMovie.departures(y).isEmpty)
+    let departure = try XCTUnwrap(PortraitMovie.departures(y, cr: cr).first)
+    XCTAssertLessThanOrEqual(abs(departure - 48), 1)
+    XCTAssertEqual(PortraitMovie.departures(y, cb: cr), [departure])
+    cr.removeLast()
+    XCTAssertTrue(PortraitMovie.departures(y, cr: cr).isEmpty)
+  }
+
+  private func foamFrames(_ paint: SIMD3<UInt8>, moving: Bool = true) -> PortraitMovie.Frames {
+    var frames = PortraitMovie.Frames()
+    for i in 0..<16 {
+      var y = [UInt8](repeating: 120, count: 464 * 192)
+      var b = [UInt8](repeating: 128, count: y.count)
+      var r = b
+      let v = 124 - (moving ? 11 * max(0, i - 6) : 0)
+      for dy in -5...5 {
+        for dx in -5...5 where dx * dx + dy * dy <= 25 {
+          let k = (v + dy) * 464 + 210 + dx
+          y[k] = paint.x
+          b[k] = paint.y
+          r[k] = paint.z
+        }
+      }
+      frames.luma.append(y)
+      frames.cb.append(b)
+      frames.cr.append(r)
+    }
+    return frames
+  }
+
+  func testFoamContrastUsesAddressColorAcrossTheBurst() throws {
+    let address = [210.0, 124.0]
+    let neutral = foamFrames([120, 128, 128])
+    XCTAssertNil(neutral.foamContrast(address: address, diameter: 10))
+    let bright = foamFrames([230, 128, 128])
+    XCTAssertNil(bright.foamContrast(address: address, diameter: 10))
+    let paints: [SIMD3<UInt8>] = [[120, 94, 205], [120, 200, 115], [25, 128, 128]]
+    for paint in paints {
+      let clip = foamFrames(paint)
+      let frames = try XCTUnwrap(clip.foamContrast(address: address, diameter: 10))
+      let rest = 124 * 464 + 210, flight = 80 * 464 + 210
+      XCTAssertGreaterThan(frames[0][rest], frames[0][flight])
+      XCTAssertGreaterThan(frames[10][flight], frames[10][rest])
+    }
+  }
+
+  func testFoamContrastFeedsExistingDetectorAndRejectsStationaryBall() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let detector = try PortraitDetector()
+    let address = [210.0, 124.0]
+    func track(_ burst: PortraitMovie.Frames) throws -> [[Double]]? {
+      let frames = try XCTUnwrap(burst.foamContrast(address: address, diameter: 10))
+      return try PortraitSolver.ballTrack(
+        frames: frames, candidates: detector.candidates(frames), address: address, diameter: 10)
+    }
+    XCTAssertNil(try track(foamFrames([120, 94, 205], moving: false)))
+    let moving = try XCTUnwrap(track(foamFrames([120, 94, 205])))
+    XCTAssertGreaterThanOrEqual(moving.count, 5)
+    for row in moving {
+      XCTAssertEqual(row[1], 210, accuracy: 2)
+      XCTAssertEqual(row[2], 124 - (row[0] - 6) * 11, accuracy: 2)
+    }
+  }
+
   func testBadLaunchDoesNotProduceAProjection() throws {
     XCTAssertNil(try PortraitAnalysis.project([1, 2]))
     XCTAssertNil(try PortraitAnalysis.project([Double](repeating: -1, count: 12)))
@@ -401,6 +473,37 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertFalse(play.pending)
     XCTAssertFalse(play.active)
     XCTAssertEqual(PortraitPlay(resume: round).session.round?.id, round.id)
+  }
+
+  @MainActor func testDelayedFoamCandidateCannotConsumeANewerWatch() throws {
+    guard PortraitAnalysis.available, ClubLab.available else {
+      throw XCTSkip("Optional portrait or club weights absent.")
+    }
+    let play = PortraitPlay()
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    var take = try clip()
+    take.foam = PracticeBall(grams: 7)
+    try play.start(take, recorder: recorder)
+    let round = try XCTUnwrap(play.session.round)
+    defer {
+      play.pause(recorder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
+    }
+    play.receive(.armed)
+    play.receive(.checking)
+    play.watch { _, _ in }
+    play.receive(.departure(take.id))
+    XCTAssertNil(play.reservation)
+    play.receive(.saved(take))
+    play.receive(.lowContrast)
+    XCTAssertTrue(play.message.contains("Low ball contrast"))
+    play.receive(.armed)
+    play.receive(.checking)
+    XCTAssertNil(play.reservation)
+    let next = UUID()
+    play.receive(.departure(next))
+    XCTAssertEqual(play.reservation, next)
   }
 
   @MainActor func testZoneChangesClubWithoutRestartingOrDisplayingThePreviousReading() throws {
@@ -703,12 +806,17 @@ extension PortraitAnalysisTests {
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, estimate(4, manual: true), in: session))
     XCTAssertTrue(session.currentShots.isEmpty)
     let result = estimate(4)
+    var review = take
+    review.automatic?.reviewOnly = true
+    XCTAssertThrowsError(try PortraitPlay.saveShot(review, result, in: session))
     var mismatched = result
     mismatched.foam?.clubDelivery = .init(
       speed: 70, path: 2, attack: -4, speedError: 4, count: 10)
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, mismatched, in: session))
     let payload = try PortraitPlay.saveShot(take, result, in: session)
-    XCTAssertEqual(try XCTUnwrap(payload["speed"] as? Double), 106.252, accuracy: 0.02)
+    XCTAssertEqual(try XCTUnwrap(payload["speed"] as? Double), 109.652, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(payload["loft"] as? Double), 23.5381, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(payload["direction"] as? Double), 0.3526, accuracy: 0.001)
     XCTAssertEqual(payload["aero"] as? [Double], RegulationFlight.flightProfile)
     XCTAssertThrowsError(try PortraitPlay.saveShot(take, result, in: session))
     try JSONEncoder().encode(estimate(9, manual: true)).write(to: PortraitAnalysis.url(take))
@@ -717,7 +825,7 @@ extension PortraitAnalysisTests {
     let original = try XCTUnwrap(Store.list().first { $0.id == take.id })
     XCTAssertEqual(original.calibration.foam, setup.foam)
     XCTAssertEqual(original.analysis?.launch?.mph, 74)
-    XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 106.252, accuracy: 0.02)
+    XCTAssertEqual(try XCTUnwrap(original.launchForPlay).speed, 109.652, accuracy: 0.001)
     XCTAssertNil(original.rangeFlight)
     var mixed = original
     mixed.analysis?.clubDelivery = nil
