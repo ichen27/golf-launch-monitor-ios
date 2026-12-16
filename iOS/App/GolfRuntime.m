@@ -49,8 +49,14 @@ static id<GolfEngine> engine;
         engine = [factory getInstance];
         [engine setExecuteHeader:&_mh_execute_header];
         [engine runEmbeddedWithArgc:*_NSGetArgc() argv:*_NSGetArgv() appLaunchOpts:nil];
-        // Return focus immediately. SwingScope owns camera setup, sheets and navigation.
-        engine.appController.window.hidden = YES;
+        // UIKit checks even hidden windows when the scene rotates. The player's
+        // controller is landscape-only. Keep its view for GolfSurface, but
+        // disconnect its startup window before restoring the portrait host.
+        UIWindow *playerWindow = engine.appController.window;
+        if (playerWindow != host) {
+            playerWindow.hidden = YES;
+            playerWindow.windowScene = nil;
+        }
         [host makeKeyAndVisible];
     }
     return engine.appController.rootView;

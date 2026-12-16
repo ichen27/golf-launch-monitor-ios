@@ -17,6 +17,21 @@ final class RecorderTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    // Exercise the same embedded player as Behind games without requiring a
+    // private camera model or a swing fixture. A warm landscape player can
+    // mask a startup crash when UIKit checks the hidden Unity window.
+    func testColdPortraitPlayerStartup() {
+      let app = XCUIApplication()
+      app.launchArguments.append("-openShotLab")
+      app.launch()
+      let play = app.webViews.firstMatch.buttons["Play shot"]
+      XCTAssertTrue(play.waitForExistence(timeout: 30))
+      XCTAssertLessThan(app.frame.width, app.frame.height)
+      app.buttons["closeLab"].tap()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      XCTAssertLessThan(app.frame.width, app.frame.height)
+    }
+
     func testPositionDiagramSwitchesBeforeStarting() {
       let app = XCUIApplication()
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
