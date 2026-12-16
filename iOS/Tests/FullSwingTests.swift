@@ -103,6 +103,38 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(camera(round).profile.grams, 5)
   }
 
+  @MainActor func testUpgradeKeepsEquipmentAndDistinguishesRegulationFromMissingSettings() throws {
+    let suite = "equipment-upgrade-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defaults.set("7 iron", forKey: ClubBag.key)
+    // The earlier Strike build omitted the foam key for regulation.
+    let old = #"{"lens":112,"heights":{"7 iron":4,"Driver":33},"low":false}"#
+    defaults.set(Data(old.utf8), forKey: "Dimple.portraitEquipment.v1")
+    PortraitSetup(club: "PW", useFoam: true, profile: PracticeBall(grams: 7)).save(to: defaults)
+    func camera() -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, preset: preset)
+    }
+    let first = camera()
+    XCTAssertEqual(first.club, "7 iron")
+    XCTAssertFalse(first.useFoam)
+    XCTAssertEqual(first.lensCM, 112)
+    XCTAssertFalse(first.lowFraming)
+    XCTAssertEqual(first.teeMM, 4)
+    first.useFoam = true
+    first.selectClub("Driver")
+    first.rememberSetup()
+    let next = camera()
+    XCTAssertEqual(next.teeMM, 33)
+    XCTAssertEqual(next.club, "Driver")
+    XCTAssertTrue(next.useFoam)
+    XCTAssertEqual(next.profile.grams, 7)
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "7 iron")
+    XCTAssertNil(next.zone)
+    XCTAssertTrue(next.marks.isEmpty)
+  }
+
   @MainActor func testInvalidPortraitPresetCannotEnableFoam() throws {
     let suite = "portrait-setup-" + UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
