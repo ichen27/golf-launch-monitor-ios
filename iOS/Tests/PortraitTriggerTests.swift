@@ -6,9 +6,10 @@ import XCTest
 
 final class PortraitTriggerTests: XCTestCase {
   private let mark = Pixel(678, 142)
+  private let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
 
-  // The tap is in the original half-scale sensor grid, with portrait display
-  // rotation applied later. Paint only the neighborhood sampled by the trigger.
+  // Paint a uniform mat and a local feature in the half-scale sensor grid.
+  // The camera delivers native pixels before portrait display rotation.
   private func frame(ball: Pixel? = nil, mat: UInt8 = 65, line: Bool = false) throws
     -> CVPixelBuffer
   {
@@ -22,8 +23,11 @@ final class PortraitTriggerTests: XCTestCase {
     let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(image)).assumingMemoryBound(
       to: UInt32.self)
     let stride = CVPixelBufferGetBytesPerRow(image) / 4
-    for y in 240..<330 {
-      for x in 1310..<1400 {
+    base.initialize(repeating: 0xff00_0000 + UInt32(mat) * 0x010101, count: stride * 1080)
+    let x0 = Int((ball ?? mark).x) * 2
+    let y0 = Int((ball ?? mark).y) * 2
+    for y in (y0 - 40)..<(y0 + 40) {
+      for x in (x0 - 16)..<(x0 + 16) {
         let p = Pixel((Double(x) - 0.5) / 2, (Double(y) - 0.5) / 2)
         let white = (ball.map { p.distance($0) < 5.5 } ?? false) || (line && abs(p.x - mark.x) < 2)
         let level: UInt32 = white ? 215 : UInt32(mat)
@@ -64,6 +68,61 @@ final class PortraitTriggerTests: XCTestCase {
     -> [PortraitTrigger.State]
   {
     range.map { trigger.observe(frame, at: Double($0) / 240) }
+  }
+
+  func testZoneRequiresBallCenterInsideAllFourEdges() throws {
+    XCTAssertThrowsError(
+      try PortraitTrigger(zone: PortraitZone(minX: 19, maxX: 70, minY: 25, maxY: 50)))
+    for point in [Pixel(579, 130), Pixel(830, 131), Pixel(685, 54), Pixel(683, 305)] {
+      let trigger = try PortraitTrigger(zone: zone)
+      XCTAssertTrue(
+        observe(trigger, try frame(ball: point), 0..<90).allSatisfy { $0 == .searching })
+      XCTAssertNil(trigger.center)
+    }
+    for point in [Pixel(580, 55), Pixel(829, 304)] {
+      let trigger = try PortraitTrigger(zone: zone)
+      XCTAssertEqual(observe(trigger, try frame(ball: point), 0..<90).last, .armed)
+      XCTAssertEqual(trigger.center, point)
+    }
+  }
+
+  func testZoneRearmsAcrossPositionsAndIgnoresRepositioning() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let mat = try frame()
+    let a = Pixel(603, 70)
+    let b = Pixel(810, 282)
+    let first = try frame(ball: a)
+    let second = try frame(ball: b)
+    XCTAssertTrue(observe(trigger, mat, 0..<80).allSatisfy { $0 == .searching })
+    XCTAssertTrue(observe(trigger, try frame(line: true), 80..<160).allSatisfy { $0 == .searching })
+    XCTAssertEqual(observe(trigger, first, 160..<240).last, .armed)
+    XCTAssertEqual(trigger.center, a)
+    let moved = observe(trigger, second, 240..<360)
+    XCTAssertFalse(moved.contains(.departed))
+    XCTAssertEqual(moved.last, .armed)
+    XCTAssertEqual(trigger.center, b)
+    XCTAssertEqual(observe(trigger, mat, 360..<420).filter { $0 == .departed }.count, 1)
+    XCTAssertEqual(observe(trigger, first, 420..<500).last, .armed)
+    XCTAssertEqual(trigger.center, a)
+    XCTAssertEqual(observe(trigger, mat, 500..<560).filter { $0 == .departed }.count, 1)
+  }
+
+  func testZoneToleratesJitterAndBriefOcclusionWithTransientReflectionAfterImpact() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let first = try frame(ball: mark)
+    let second = try frame(ball: Pixel(679, 141), mat: 68)
+    for n in 0..<80 {
+      let state = trigger.observe((n / 12).isMultiple(of: 2) ? first : second, at: Double(n) / 240)
+      if n < 35 { XCTAssertEqual(state, .searching) }
+      if n >= 70 { XCTAssertEqual(state, .armed) }
+    }
+    let mat = try frame()
+    XCTAssertTrue(observe(trigger, mat, 80..<96).allSatisfy { $0 == .armed })
+    XCTAssertEqual(observe(trigger, first, 96..<150).last, .armed)
+    let glare = try frame(ball: Pixel(808, 115))
+    XCTAssertFalse(observe(trigger, mat, 150..<180).contains(.departed))
+    XCTAssertFalse(observe(trigger, glare, 180..<185).contains(.departed))
+    XCTAssertEqual(observe(trigger, mat, 185..<220).filter { $0 == .departed }.count, 1)
   }
 
   func testConsecutiveSwingsReacquireBallAtNewPosition() throws {

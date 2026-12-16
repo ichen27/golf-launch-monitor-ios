@@ -1,8 +1,8 @@
 import Foundation
 import simd
 
-/// Upright half-resolution calibration for a single, right-handed trail-arm setup.
-/// Aiming and range use the two taps, gravity and lens height. No shot outcome is used.
+/// Upright half-resolution calibration for the right-handed trail-arm camera.
+/// Two marks define a measured aim. Zone estimates use the camera heading.
 struct PortraitGeometry {
   let eye: [Double]
   let matrix: [[Double]]
@@ -22,8 +22,45 @@ struct PortraitGeometry {
     }
   }
 
-  // Project the nominal station onto the live portrait preview. This reference
-  // is for framing only. The solver uses the actual two marks for every shot.
+  /// Raw half-resolution sensor coordinates. Only the ball is observed. The
+  /// second point defines a camera-relative zero, never a measured target.
+  static func zoneAlignment(
+    ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
+  ) throws -> FullSwingAlignment {
+    guard FullSwingMount(up: up) == .portrait, abs(simd_length(up) - 1) < 0.02,
+      (30...160).contains(lensCM), (0...80).contains(teeMM), (655...700).contains(focal)
+    else { throw Issue("Check the portrait camera, lens height and tee height.") }
+    guard (20...939).contains(ballRaw.x), (20...519).contains(ballRaw.y) else {
+      throw Issue("Keep the ball inside the hitting zone, clear of the frame edges.")
+    }
+    let normal = simd_normalize(up)
+    let axis = V3(0, 0, 1)
+    let forward = simd_normalize(axis - normal * simd_dot(axis, normal))
+    var sensor = Calibration.initial
+    sensor.focal = focal
+    let ray = sensor.ray(ballRaw)
+    let slope = simd_dot(ray, normal)
+    guard slope < -0.01 else { throw Issue("Keep the ball below the horizon.") }
+    let elevation = radius + Double(teeMM) / 1000
+    let center = ray * ((elevation - Double(lensCM) / 100) / slope)
+    let origin = center - normal * elevation
+    let target = origin + forward * 1.5
+    guard simd_dot(origin, forward) > 0, target.z > 0 else {
+      throw Issue("Aim the camera downrange with the ball in front of the phone.")
+    }
+    func display(_ raw: Pixel) -> Pixel {
+      Pixel(1 - (raw.y + 0.5) / 540, (raw.x + 0.5) / 960)
+    }
+    do {
+      return try FullSwingAlignment(
+        viewpoint: .trailArm, marks: [display(ballRaw), display(sensor.project(target))],
+        up: up, focal: focal, lensCM: lensCM, teeMM: teeMM)
+    } catch {
+      throw Issue("Check the camera height and keep the hitting zone in view.")
+    }
+  }
+
+  // Project the nominal station onto the live portrait preview for framing only.
   static func guide(up: V3, focal: Double, lensCM: Int, teeMM: Int) -> (ball: Pixel, line: Pixel)? {
     guard FullSwingMount(up: up) == .portrait, focal.isFinite, focal > 100 else { return nil }
     let normal = simd_normalize(V3(up.y, -up.x, up.z))
@@ -96,7 +133,9 @@ struct PortraitGeometry {
     }
     let tee = label == "Driver" ? 35 : 0
     guard clip.teeMM == tee else { throw Issue("Use \(tee) mm tee height for this club.") }
-    guard let fix = clip.alignment, let height = clip.lensCM, clip.upRaw.count == 3 else {
+    let zone = clip.automatic?.zone
+    guard let saved = clip.alignment, let height = clip.lensCM, clip.upRaw.count == 3 else {
+      if zone != nil { throw Issue("Check the hitting zone and lens height.") }
       throw Issue("Before recording, tap the ball and then a ground mark along the target line.")
     }
     let f = clip.focalPixels / 2
@@ -112,7 +151,20 @@ struct PortraitGeometry {
       throw Issue("Unsupported sensor timing. Repeat the timing sweep with the phone upright.")
     }
     let up = V3(clip.upRaw[1], -clip.upRaw[0], clip.upRaw[2])
-    if let correction = Self.tiltCorrection(V3(clip.upRaw)) { throw Issue(correction) }
+    let fix: FullSwingAlignment
+    if let zone {
+      let ball = clip.automatic?.ballRaw ?? saved.ballRaw
+      guard zone.contains(ball), ball.distance(saved.ballRaw) < 0.001 else {
+        throw Issue("The detected ball does not match this hitting zone.")
+      }
+      // Reconstruct from the actual center. A saved second pixel must never
+      // override camera heading for a zone shot.
+      fix = try Self.zoneAlignment(
+        ballRaw: ball, up: V3(clip.upRaw), focal: f, lensCM: height, teeMM: tee)
+    } else {
+      if let correction = Self.tiltCorrection(V3(clip.upRaw)) { throw Issue(correction) }
+      fix = saved
+    }
     let n = simd_normalize(up)
     func ground(_ p: Pixel, elevation: Double) throws -> V3 {
       let ray = V3((269.5 - p.y) / f, (479.5 - p.x) / f, 1)
@@ -132,7 +184,9 @@ struct PortraitGeometry {
     let y = -simd_dot(origin, right)
     let back = -(x * cos(yaw) + y * sin(yaw))
     let across = y * cos(yaw) - x * sin(yaw)
-    if let correction = Self.correction(height: height, back: back, across: across, yaw: yaw) {
+    if zone == nil,
+      let correction = Self.correction(height: height, back: back, across: across, yaw: yaw)
+    {
       throw Issue(correction)
     }
     let xy = [539 - fix.ballRaw.y, fix.ballRaw.x]

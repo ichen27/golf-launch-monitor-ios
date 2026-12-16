@@ -207,3 +207,60 @@ final class PortraitAnalysisTests: XCTestCase {
     }
   #endif
 }
+
+extension PortraitAnalysisTests {
+  func testZoneUsesDetectedCenterAndCameraHeadingAwayFromStation() throws {
+    for (degrees, tee) in [(12.0, 35), (0.0, 0)] {
+      let angle = degrees * Double.pi / 180
+      let up = V3(-cos(angle), 0, -sin(angle))
+      // Independently project a point 3.1 m ahead and 18 cm to camera right.
+      func raw(depth: Double, level: Double) -> Pixel {
+        let drop = 1.15 - level
+        let scale = 680 / (depth * cos(angle) + drop * sin(angle))
+        return Pixel(
+          479.5 + scale * (drop * cos(angle) - depth * sin(angle)), 269.5 - scale * 0.18)
+      }
+      let ball = raw(depth: 3.1, level: radius + Double(tee) / 1000)
+      let fix = try PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: 680, lensCM: 115, teeMM: tee)
+      XCTAssertEqual(fix.ballRaw.distance(ball), 0, accuracy: 1e-7)
+      XCTAssertEqual(fix.targetRaw.distance(raw(depth: 4.6, level: 0)), 0, accuracy: 1e-7)
+      var take = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: tee == 35 ? "Driver" : "7 iron", mount: .portrait,
+        capture: try clip().capture, viewpoint: .trailArm, lensCM: 115, teeMM: tee,
+        alignment: fix, focalPixels: 1360, upRaw: [up.x, up.y, up.z],
+        configuredReadoutSeconds: 0.002)
+      take.automatic = .init(session: UUID(), sequence: 1, detectedAt: Date(), ballRaw: ball)
+      XCTAssertThrowsError(try PortraitGeometry(take))
+      take.automatic?.zone = PortraitZone(minX: 535, maxX: 770, minY: 150, maxY: 300)
+      let g = try PortraitGeometry(take)
+      XCTAssertEqual(g.eye[0], -3.1, accuracy: 1e-7)
+      XCTAssertEqual(g.eye[1], -0.18, accuracy: 1e-7)
+      XCTAssertEqual(g.eye[2], 1.15, accuracy: 1e-7)
+      XCTAssertEqual(g.matrix[2][1], 0, accuracy: 1e-7)
+      XCTAssertEqual(g.address[0] + Double(g.offset[0]), 539 - ball.y, accuracy: 1e-7)
+      XCTAssertEqual(g.address[1] + Double(g.offset[1]), ball.x, accuracy: 1e-7)
+      take.automatic?.ballRaw = Pixel(ball.x + 1, ball.y)
+      XCTAssertThrowsError(try PortraitGeometry(take))
+      take.automatic?.ballRaw = ball
+      take.automatic?.zone = PortraitZone(minX: 100, maxX: 340, minY: 150, maxY: 300)
+      XCTAssertThrowsError(try PortraitGeometry(take))
+    }
+  }
+
+  func testZoneRejectsInvalidPoseAndBall() throws {
+    func solve(_ ball: Pixel, up: V3 = V3(-1, 0, 0), height: Int = 90) throws -> FullSwingAlignment
+    {
+      try PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: 680, lensCM: height, teeMM: 0)
+    }
+    let ball = Pixel(650, 200)
+    XCTAssertThrowsError(try solve(ball, up: .zero))
+    XCTAssertThrowsError(try solve(ball, up: V3(0, 1, 0)))
+    XCTAssertThrowsError(try solve(ball, up: V3(-1, 0, .nan)))
+    XCTAssertThrowsError(try solve(ball, height: 0))
+    XCTAssertThrowsError(try solve(Pixel(450, 200)))
+    XCTAssertThrowsError(try solve(Pixel(.nan, 200)))
+    XCTAssertThrowsError(try solve(Pixel(650, -10)))
+  }
+}

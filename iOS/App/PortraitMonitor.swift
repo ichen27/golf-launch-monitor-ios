@@ -15,7 +15,7 @@ final class PortraitMonitor {
 
   private let setup: FullSwingClip
   private let session: UUID
-  private let mark: Pixel
+  private let zone: PortraitZone?
   private let emit: (Event) -> Void
   private let trigger: PortraitTrigger
   private let buffer: PortraitBuffer
@@ -29,19 +29,27 @@ final class PortraitMonitor {
 
   init(
     setup: FullSwingClip, session: UUID, sequence: Int, ballOnly: Pixel? = nil,
+    zone: PortraitZone? = nil,
     emit: @escaping (Event) -> Void
   ) throws {
-    guard let mark = setup.alignment?.ballRaw ?? ballOnly, setup.viewpoint == .trailArm,
+    guard setup.viewpoint == .trailArm,
       setup.mount == .portrait,
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
-    else { throw Issue("For Auto, use 1080p at 240 fps and mark the ball.") }
+    else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
     self.setup = setup
     self.session = session
     self.sequence = sequence
     self.club = setup.club
     self.emit = emit
-    self.mark = mark
-    trigger = try PortraitTrigger(ballRaw: mark)
+    self.zone = zone
+    if let zone {
+      guard zone.valid else { throw Issue("Redraw the hitting zone.") }
+      trigger = try PortraitTrigger(zone: zone)
+    } else if let mark = setup.alignment?.ballRaw ?? ballOnly {
+      trigger = try PortraitTrigger(ballRaw: mark)
+    } else {
+      throw Issue("Select the hitting zone.")
+    }
     buffer = try PortraitBuffer(fps: setup.capture.fps) { message in emit(.stopped(message)) }
   }
 
@@ -60,10 +68,10 @@ final class PortraitMonitor {
   ) {
     guard !stopped else { return }
     guard FullSwingMount(up: up) == .portrait, setup.upRaw.count == 3,
-      simd_distance(up, V3(setup.upRaw)) < 0.035
+      zone != nil || simd_distance(up, V3(setup.upRaw)) < 0.035
     else {
       stop()
-      emit(.stopped("Phone moved. Check the mount and tap both marks again."))
+      emit(.stopped("Phone moved. Stand it upright and check the hitting area."))
       return
     }
     let time = sample.presentationTimeStamp.seconds
@@ -83,18 +91,26 @@ final class PortraitMonitor {
     sequence += 1
     let id = UUID()
     let date = Date().addingTimeInterval(impact - time)
-    // Preserve the user's target. Recompute the ground geometry when the next
-    // ball is replaced a few pixels from the original setup mark.
-    let ball = trigger.center ?? mark
-    let aligned = try? setup.alignment?.translatedBall(
-      to: ball, up: up,
-      focal: setup.focalPixels / 2, lensCM: setup.lensCM ?? 90, teeMM: setup.teeMM ?? 0)
+    // Never use a preview anchor as the ball. Zone sessions derive their
+    // camera-relative aim from the actual resting position on each swing.
+    guard let ball = trigger.center, zone?.contains(ball) != false else { return }
+    let aligned: FullSwingAlignment?
+    if zone != nil {
+      aligned = try? PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: setup.focalPixels / 2,
+        lensCM: setup.lensCM ?? 90, teeMM: setup.teeMM ?? 0)
+    } else {
+      aligned = try? setup.alignment?.translatedBall(
+        to: ball, up: up, focal: setup.focalPixels / 2,
+        lensCM: setup.lensCM ?? 90, teeMM: setup.teeMM ?? 0)
+    }
     let clip = FullSwingClip(
       id: id, requestedAt: date, club: lock.withLock { club }, mount: .portrait,
       capture: now, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: setup.teeMM,
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
-      automatic: .init(session: session, sequence: sequence, detectedAt: date, ballRaw: ball))
+      automatic: .init(
+        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone))
     emit(.departure(id))
     do {
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)

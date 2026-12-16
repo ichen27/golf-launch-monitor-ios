@@ -21,6 +21,7 @@ enum PortraitMode: String, CaseIterable {
   let session = Session()
   let countdown = FlightCountdown()
   @Published var mode = PortraitMode.range
+  @Published private(set) var zone: PortraitZone?
   @Published private(set) var active = false
   @Published private(set) var armed = false
   @Published private(set) var pending = false
@@ -57,13 +58,18 @@ enum PortraitMode: String, CaseIterable {
       return "Wait for the next turn · Camera running"
     }
     if saving > 0 && !armed { return "Swing detected · Saving…" }
-    return armed ? "Ready to swing" : "Place ball on the mark"
+    if armed { return "Ready to swing" }
+    return zone == nil ? "Place ball on the mark" : "Place a ball in the zone"
   }
 
-  func start(_ setup: FullSwingClip, recorder: FullSwingRecorder, ballOnly: Pixel? = nil) throws {
+  func start(
+    _ setup: FullSwingClip, recorder: FullSwingRecorder, ballOnly: Pixel? = nil,
+    zone: PortraitZone? = nil
+  ) throws {
     guard !active else { return }
     guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
-    if mode != .practice { _ = try PortraitGeometry(setup) }
+    // A zone may be empty. Solve geometry only after a real ball has been found.
+    if mode != .practice && zone == nil { _ = try PortraitGeometry(setup) }
     let round: RoundRecord?
     if let map = mode.map {
       if let existing = session.round, existing.mapID == map.id {
@@ -83,8 +89,9 @@ enum PortraitMode: String, CaseIterable {
         return clip.automatic?.sequence
       }.max() ?? 0
     let key = UUID()
-    let source = try PortraitMonitor(setup: setup, session: id, sequence: prior, ballOnly: ballOnly)
-    {
+    let source = try PortraitMonitor(
+      setup: setup, session: id, sequence: prior, ballOnly: ballOnly, zone: zone
+    ) {
       [weak self, weak recorder] event in
       DispatchQueue.main.async {
         if case .saved(let clip) = event, clip.alignment != nil {
@@ -120,6 +127,7 @@ enum PortraitMode: String, CaseIterable {
     last = nil
     feedback = ""
     problem = nil
+    self.zone = zone
     monitor = source
     active = true
     #if targetEnvironment(simulator)
@@ -171,11 +179,14 @@ enum PortraitMode: String, CaseIterable {
       guard capturing.remove(clip.id) != nil else { return }
       count += 1
       saving = capturing.count
+      if clip.alignment == nil && reservation == clip.id { reservation = nil }
       if last == clip.id {
         latest = clip
         if clip.alignment == nil {
-          if reservation == clip.id { reservation = nil }
-          feedback = "Video saved · No target line for estimates"
+          feedback =
+            clip.automatic?.zone == nil
+            ? "Video saved · No target line for estimates"
+            : "Video saved · Could not locate the ball on the ground"
         } else {
           feedback = "Video saved · Analyzing…"
         }

@@ -2,6 +2,46 @@ import AVFoundation
 import Foundation
 import simd
 
+/// Inclusive limits on the ball center in the unrotated 960 x 540 working image.
+/// A tap creates a default box. A drag can start from any corner of the preview.
+struct PortraitZone: Codable, Equatable {
+  let minX, maxX, minY, maxY: Int
+  var center: Pixel {
+    Pixel((Double(minX) + Double(maxX)) / 2, (Double(minY) + Double(maxY)) / 2)
+  }
+  var valid: Bool {
+    minX >= 20 && maxX < 940 && minY >= 20 && maxY < 520
+      && minX <= maxX && minY <= maxY && maxX - minX < 250 && maxY - minY < 250
+  }
+  func contains(_ p: Pixel) -> Bool {
+    valid && p.x >= Double(minX) && p.x <= Double(maxX)
+      && p.y >= Double(minY) && p.y <= Double(maxY)
+  }
+  static func drawing(from: Pixel, to: Pixel) -> Self {
+    let view = FullSwingViewpoint.trailArm
+    func clamped(_ p: Pixel) -> Pixel {
+      view.rawPoint(Pixel(min(1, max(0, p.x)), min(1, max(0, p.y))))
+    }
+    let a = clamped(from)
+    let b = clamped(to)
+    let tapped = a.distance(b) < 14
+    func bounds(_ start: Double, _ finish: Double, limit: Int) -> (Int, Int) {
+      let size = tapped ? 130 : min(250, max(50, Int(abs(finish - start).rounded())))
+      let lower = min(
+        limit - 20 - size, max(20, Int(((start + finish + 1 - Double(size)) / 2).rounded())))
+      return (lower, lower + size - 1)
+    }
+    let x = bounds(a.x, b.x, limit: 960)
+    let y = bounds(a.y, b.y, limit: 540)
+    return Self(minX: x.0, maxX: x.1, minY: y.0, maxY: y.1)
+  }
+  var displayed: CGRect {
+    CGRect(
+      x: Double(539 - maxY) / 540, y: Double(minX) / 960,
+      width: Double(maxY - minY + 1) / 540, height: Double(maxX - minX + 1) / 960)
+  }
+}
+
 /// The phone writes the native landscape raster at high speed. A track transform
 /// presents it upright without rotating or cropping individual pixel buffers.
 enum FullSwingMount: String, Codable {
@@ -166,6 +206,7 @@ struct FullSwingClip: Codable, Identifiable {
     var offsetSeconds: Double?
     var failure: String?
     var ballRaw: Pixel?
+    var zone: PortraitZone?
   }
   var automatic: Automatic?
 

@@ -4,6 +4,30 @@ import XCTest
 @testable import SwingScope
 
 final class FullSwingTests: XCTestCase {
+  func testPortraitZoneDrawingAndRotation() throws {
+    let point = Pixel(0.735, 0.705)
+    let tapped = PortraitZone.drawing(from: point, to: point)
+    XCTAssertTrue(tapped.contains(FullSwingViewpoint.trailArm.rawPoint(point)))
+    XCTAssertEqual(tapped.maxX - tapped.minX + 1, 130)
+    XCTAssertEqual(tapped.maxY - tapped.minY + 1, 130)
+    XCTAssertEqual(tapped.displayed.midX, point.x, accuracy: 1.0 / 540)
+    XCTAssertEqual(tapped.displayed.midY, point.y, accuracy: 1.0 / 960)
+    let a = Pixel(0.55, 0.60)
+    let b = Pixel(0.85, 0.77)
+    let box = PortraitZone.drawing(from: b, to: a)
+    XCTAssertEqual(box, PortraitZone.drawing(from: a, to: b))
+    XCTAssertEqual(box.displayed.minX, a.x, accuracy: 1.0 / 540)
+    XCTAssertEqual(box.displayed.maxY, b.y, accuracy: 1.0 / 960)
+    XCTAssertFalse(box.contains(FullSwingViewpoint.trailArm.rawPoint(Pixel(0.30, 0.65))))
+    XCTAssertEqual(
+      try JSONDecoder().decode(PortraitZone.self, from: JSONEncoder().encode(box)), box)
+    for edge in [Pixel(0, 0), Pixel(1, 1), Pixel(-1, 2)] {
+      XCTAssertTrue(PortraitZone.drawing(from: edge, to: edge).valid)
+    }
+    XCTAssertTrue(PortraitZone.drawing(from: Pixel(0, 0), to: Pixel(1, 1)).valid)
+    XCTAssertFalse(PortraitZone(minX: 0, maxX: 90, minY: 10, maxY: 220).valid)
+  }
+
   func testPhysicalMountAndPreviewAxes() {
     XCTAssertEqual(FullSwingMount(up: V3(-0.99, 0.10, 0)), .portrait)
     XCTAssertEqual(FullSwingMount(up: V3(0.12, 0.97, -0.16)), .landscape)
