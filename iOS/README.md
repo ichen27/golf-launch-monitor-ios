@@ -51,6 +51,8 @@ The Unity export, compiled frameworks, local inference weights and device signin
 3. Tap **Start Auto** and place one white ball in the zone. Wait for **Ready to swing** before each shot. Use the club menu to change clubs, **Setup** to pause or **End** to finish.
 4. Use **Sessions** to review or resume a round. Opening setup and backing out leaves history alone. Starting a previously horizontal round preserves its identity, hole, score and recorded shots. New swings use portrait capture.
 
+In **Closest to the Pin**, tap the flag distance or corner map between shots to enlarge the targets. Tap a numbered green to change targets. The best distance counts only first landings on that green. In **Range**, tap the map to enlarge it and tap again to set your aim. Use **Done** to close either map without changing your shot.
+
 The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring. Without it the camera still saves manual video. The simulator can exercise the upright flow with a provisioned synthetic clip. The `-exampleRecorder` launch argument selects the older movie-based test fixtures on the simulator only.
 
 ### Legacy recorder reference

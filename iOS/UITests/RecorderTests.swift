@@ -110,6 +110,27 @@ final class RecorderTests: XCTestCase {
         XCTAssertLessThan(app.frame.width, app.frame.height)
         XCTAssertTrue(app.staticTexts["Auto · 1 saved · 1 read"].waitForExistence(timeout: 75))
         capture("Portrait flight " + id)
+        if id == "closest" {
+          let page = app.webViews.firstMatch
+          let expand = page.buttons["Expand map"]
+          XCTAssertTrue(expand.waitForExistence(timeout: 8))
+          XCTAssertLessThan(expand.frame.width, app.frame.width * 0.3)
+          let aim = page.buttons["Aim left"]
+          XCTAssertTrue(aim.waitForExistence(timeout: 25))
+          capture("Portrait pin result")
+          expand.tap()
+          let target = page.switches["125 yards"]
+          XCTAssertTrue(target.waitForExistence(timeout: 4))
+          capture("Portrait pin map")
+          target.tap()
+          XCTAssertTrue(page.buttons["Choose target, 125 yards"].waitForExistence(timeout: 5))
+          XCTAssertTrue(expand.isHittable)
+          page.buttons["Choose target, 125 yards"].tap()
+          XCTAssertTrue(target.waitForExistence(timeout: 4))
+          page.buttons["Close map"].tap()
+          XCTAssertTrue(page.buttons["Choose target, 125 yards"].waitForExistence(timeout: 4))
+          capture("Portrait pin address")
+        }
         let end = app.buttons["End"]
         let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
         wait(for: [ready], timeout: 25)
@@ -190,6 +211,15 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.staticTexts["Range"].exists)
       XCTAssertTrue(app.buttons["Setup"].exists)
       capture("Automatic range shot")
+      let page = app.webViews.firstMatch
+      let expand = page.buttons["Expand map"]
+      XCTAssertTrue(page.buttons["Aim left"].waitForExistence(timeout: 25))
+      XCTAssertLessThan(expand.frame.width, app.frame.width * 0.3)
+      expand.tap()
+      XCTAssertTrue(page.buttons["Close map"].waitForExistence(timeout: 4))
+      page.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.35)).tap()
+      XCTAssertTrue(expand.waitForExistence(timeout: 4))
+      capture("Portrait range aim")
       let end = app.buttons["End"]
       let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: end)
       wait(for: [ready], timeout: 15)

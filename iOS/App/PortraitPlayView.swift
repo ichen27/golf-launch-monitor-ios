@@ -20,14 +20,18 @@ struct PortraitPlayView: View {
   private var finishing: Bool { play.finishingSwing }
   private var ready: Bool { play.armed && play.canPlay && !failed && !unavailable }
   var body: some View {
-    VStack(spacing: 9) {
+    VStack(spacing: 0) {
       HStack {
-        Button("Setup") { play.pause(recorder) }.buttonStyle(ToolButton()).disabled(finishing)
+        Button { play.pause(recorder) } label: {
+          Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+        }.accessibilityLabel("Setup").disabled(finishing)
         Spacer()
-        Text(play.mode.rawValue).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
+        Text(play.mode.rawValue).font(.serif(21)).lineLimit(1).minimumScaleFactor(0.75)
         Spacer()
-        Button("End") { end = true }.buttonStyle(ToolButton()).disabled(finishing)
-      }.padding(.horizontal, 12)
+        Button("End") { end = true }
+          .font(.subheadline.weight(.semibold)).frame(width: 44, height: 44)
+          .disabled(finishing)
+      }.padding(.horizontal, 12).padding(.bottom, 5)
       if play.mode == .practice {
         if let frame = recorder.preview {
           Image(decorative: frame, scale: 1, orientation: .right).resizable().scaledToFit()
@@ -68,8 +72,21 @@ struct PortraitPlayView: View {
           }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      VStack(spacing: 7) {
-        HStack(spacing: 8) {
+      VStack(spacing: 11) {
+        HStack(spacing: 7) {
+          Circle().fill(ready ? Color.green : (play.problem == nil ? accent : caution))
+            .frame(width: 8, height: 8)
+          Text(failed || unavailable ? "Capture only" : play.message)
+            .font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+            .accessibilityIdentifier("portraitWatchStatus")
+          Spacer(minLength: 0)
+          Text("\(play.count) saved · \(play.reads) read")
+            .accessibilityLabel("Auto · \(play.count) saved · \(play.reads) read")
+            .font(.caption.monospacedDigit()).foregroundStyle(quiet).lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        Rectangle().fill(linen.opacity(0.14)).frame(height: 1)
+        HStack(spacing: 10) {
           if let zone = play.zone, play.mode != .practice, let frame = recorder.preview {
             let rect = CGRect(
               x: zone.minX * 2, y: zone.minY * 2,
@@ -78,28 +95,22 @@ struct PortraitPlayView: View {
               Image(decorative: patch, scale: 1, orientation: .right)
                 .resizable().scaledToFit()
                 .overlay(Rectangle().strokeBorder(ready ? accent : quiet, lineWidth: 1.5))
-                .frame(width: 64, height: 64).accessibilityLabel("Live hitting zone")
+                .frame(width: 44, height: 44).accessibilityLabel("Live hitting zone")
             }
           }
-          Circle().fill(ready ? accent : quiet).frame(width: 9, height: 9)
-          Text(failed || unavailable ? "Capture only" : play.message)
-            .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-            .accessibilityIdentifier("portraitWatchStatus")
-          Spacer()
+          metric("Ball speed", play.reading?.speed, "mph")
+          metric("Carry", play.reading?.carry, "yd")
           clubMenu
         }
-        HStack {
-          Text("Auto · \(play.count) saved · \(play.reads) read")
-            .font(.footnote.monospacedDigit()).foregroundStyle(quiet)
-          Spacer()
-          Text(recorder.useFoam ? "Foam · Simulated" : "Experimental").font(.caption)
-            .foregroundStyle(glow)
+        HStack(spacing: 8) {
+          if !play.feedback.isEmpty {
+            Text(play.feedback).font(.caption).lineLimit(3).minimumScaleFactor(0.85)
+          }
+          Spacer(minLength: 0)
+          Text(recorder.useFoam ? "Foam · Simulated" : "Experimental estimates")
+            .font(.caption2).foregroundStyle(quiet).fixedSize()
         }
-        if !play.feedback.isEmpty {
-          Text(play.feedback).font(.subheadline.monospacedDigit()).lineLimit(2)
-            .minimumScaleFactor(0.82).frame(maxWidth: .infinity, alignment: .leading)
-        }
-      }.padding(.horizontal, 16).padding(.bottom, 6)
+      }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
     }
     .background(ink).tint(accent).foregroundStyle(linen)
     .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -118,6 +129,19 @@ struct PortraitPlayView: View {
     } message: {
       Text(session.notice ?? "")
     }
+  }
+
+  private func metric(_ label: String, _ reading: Double?, _ unit: String) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(label).font(.caption.weight(.medium)).foregroundStyle(quiet)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text(reading.map { String(format: "%.1f", $0) } ?? "—")
+          .font(.serif(25)).monospacedDigit()
+        Text(unit).font(.caption).foregroundStyle(quiet)
+      }
+    }.lineLimit(1).minimumScaleFactor(0.66)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
   }
 
   private var clubMenu: some View {
@@ -150,8 +174,8 @@ struct PortraitPlayView: View {
           Text(recorder.selection.problem == nil ? recorder.selection.position : "Video only")
             .font(.caption)
         }
-        Image(systemName: "chevron.up.chevron.down").font(.caption)
-      }.lineLimit(1).minimumScaleFactor(0.8).padding(9).frost()
+        Image(systemName: "chevron.down").font(.caption).foregroundStyle(accent)
+      }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 12).frame(minHeight: 50).surface(radius: 14)
     }
     .disabled(finishing)
     .accessibilityIdentifier("portraitLiveClub")
