@@ -1,0 +1,261 @@
+import SwiftUI
+
+/// A shared, read-only inspector. It never sends a game event or writes a clip.
+/// Saved simulation and current camera analysis can be different versions.
+struct ShotInspection: View {
+  enum Page { case impact, data, replay }
+  let shot: Shot
+  private let replayReading: ImpactReading?
+  @Environment(\.dismiss) private var dismiss
+  @State private var page: Page
+  @State private var review: ImpactReading?
+  @State private var playVideo = false
+  @State private var loading = true
+
+  init(shot: Shot, initial: Page = .impact, replayReading: ImpactReading? = nil) {
+    self.shot = shot
+    self.replayReading = replayReading
+    _page = State(initialValue: initial)
+    _review = State(initialValue: replayReading ?? ImpactReading.saved(shot))
+  }
+
+  private var title: String {
+    let club = shot.game?.club ?? shot.reference.club
+    let order = shot.sequence.map { "Shot \($0)" } ?? "Swing"
+    return club.isEmpty ? order : "\(club) · \(order)"
+  }
+
+  private var canReplay: Bool { shot.hasMovie || (shot.game != nil && GolfRuntime.available()) }
+
+  var body: some View {
+    if page == .replay && canReplay {
+      ShotReplay(shot: shot)
+    } else {
+      VStack(spacing: 0) {
+        HStack(spacing: 10) {
+          if replayReading == nil && canReplay {
+            Button {
+              playVideo = true
+            } label: {
+              Image(systemName: "play.circle").font(.title2).frame(width: 48, height: 44)
+            }.accessibilityLabel(shot.hasMovie && !shot.virtual ? "Replay swing" : "Replay flight")
+              .accessibilityIdentifier("inspectionReplay")
+          }
+          Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Button("Done") { dismiss() }.font(.body.weight(.medium)).frame(minWidth: 52, minHeight: 44)
+            .accessibilityIdentifier("closeImpact")
+        }.padding(.top, 6)
+        Picker("Shot view", selection: $page) {
+          Text("Impact").tag(Page.impact)
+          Text("Data").tag(Page.data)
+          if page == .replay { Text("Replay").tag(Page.replay) }
+        }.pickerStyle(.segmented).padding(.top, 4).padding(.bottom, 12)
+          .accessibilityIdentifier("inspectionView")
+        ScrollView {
+          VStack(alignment: .leading, spacing: 12) {
+            if shot.game?.mulligan == true {
+              Label("Mulligan · excluded from score", systemImage: "arrow.uturn.backward")
+                .font(.footnote).foregroundStyle(caution)
+            }
+            if shot.capture.demo && !shot.virtual {
+              Text("Example footage").font(.footnote).foregroundStyle(quiet)
+            }
+            switch page {
+            case .replay:
+              ContentUnavailableView("Replay unavailable", systemImage: "video.slash")
+            case .impact:
+              if let review {
+                ImpactDiagram(data: review)
+              } else if !loading {
+                ContentUnavailableView("No impact reading", systemImage: "scope",
+                  description: Text("This shot has no usable launch or club delivery."))
+              }
+            case .data:
+              InspectionData(shot: shot, reading: review)
+            }
+            if loading && page != .replay {
+              ProgressView("Checking swing analysis…").font(.footnote)
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 24)
+        }.id(page)
+      }.frame(maxWidth: 600).padding(.horizontal, 16)
+        .frame(maxWidth: .infinity).foregroundStyle(linen).background(backdrop)
+        .preferredColorScheme(.dark).tint(accent)
+        .fullScreenCover(isPresented: $playVideo) { ShotReplay(shot: shot) }
+        .task(id: shot.id) {
+          defer { loading = false }
+          guard replayReading == nil else { return }
+          if let clip = shot.loadPortraitClip(), let result = PortraitAnalysis.saved(clip),
+            let reading = ImpactReading.portrait(result, club: clip.club)
+          {
+            review = reading
+          } else if shot.portraitClipID == nil, shot.analysis?.clubDelivery == nil,
+            let launch = shot.analysis?.launch, shot.supportsClubReplay, ClubLab.available
+          {
+            // Older recordings may have a launch and a movie but no saved club track.
+            let club = await ClubReplay.load(shot, launch: launch)
+            guard !Task.isCancelled else { return }
+            review = ImpactReading.saved(shot, reading: club.reading)
+          }
+        }
+    }
+  }
+}
+
+extension GameStroke {
+  /// Direction of the endpoint relative to this stroke's aim, not the map axes.
+  func deviation(at point: [Double]) -> Double? {
+    guard start.count == 2, point.count == 2 else { return nil }
+    let x = point[0] - start[0], y = point[1] - start[1]
+    let forward = x * cos(aim) + y * sin(aim)
+    guard hypot(x, y) > 0.0001 else { return nil }
+    return atan2(signedOffline(at: point), forward) * 180 / .pi
+  }
+}
+
+private struct InspectionData: View {
+  let shot: Shot
+  let reading: ImpactReading?
+  @Environment(\.dynamicTypeSize) private var textSize
+
+  private func heading(_ title: String) -> some View {
+    Text(title).font(.headline).foregroundStyle(linen).padding(.top, 8)
+  }
+
+  private func field(_ label: String, _ value: String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(label).font(.subheadline).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+      Text(value).font(.title2.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+      Divider().padding(.top, 5)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+  }
+
+  private var pair: AnyLayout {
+    textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+      : AnyLayout(HStackLayout(alignment: .bottom, spacing: 18))
+  }
+
+  @ViewBuilder private func game(_ stroke: GameStroke) -> some View {
+    let units = 0.9144
+    heading(shot.calibration.foam == nil ? "Simulated flight" : "Simulated regulation flight")
+    pair {
+      field("Carry", ImpactReading.number(stroke.carry / units, "yd"))
+      field("Total", ImpactReading.number(stroke.total / units, "yd"))
+    }
+    pair {
+      field("Carry offline", ImpactReading.number(stroke.signedOffline(at: stroke.first) / units, "yd", lateral: true))
+      field("Total offline", ImpactReading.number(stroke.signedOffline(at: stroke.end) / units, "yd", lateral: true))
+    }
+    pair {
+      field("Carry deviation", ImpactReading.angle(stroke.deviation(at: stroke.first), lateral: true))
+      field("Total deviation", ImpactReading.angle(stroke.deviation(at: stroke.end), lateral: true))
+    }
+    pair {
+      field("Peak height", ImpactReading.number(stroke.peak / 0.3048, "ft"))
+      field("Hang time", ImpactReading.number(stroke.hang, "s", places: 2))
+    }
+    if let hit = stroke.onGreen {
+      pair {
+        field("First landing", hit ? "On green" : "Off green")
+        field("To pin", stroke.pinDistance)
+      }
+    } else if stroke.target == nil {
+      pair {
+        field("Lie", stroke.lie.capitalized)
+        field("To pin", ImpactReading.number(stroke.remaining / units, "yd"))
+      }
+    }
+    Text("Offline and deviation are relative to the saved aim. Carry ends at first landing. Total includes roll.")
+      .font(.footnote).foregroundStyle(quiet)
+    heading("Saved launch · " + stroke.source.rawValue.capitalized)
+    pair {
+      field("Ball speed", ImpactReading.number(stroke.launch.speed, "mph"))
+      field("Launch angle", ImpactReading.angle(stroke.launch.loft))
+    }
+    pair {
+      field("Launch direction", ImpactReading.angle(stroke.launch.direction, lateral: true))
+      field("Spin rate", ImpactReading.number(stroke.launch.spin, "rpm", places: 0))
+    }
+    pair {
+      field("Spin axis", ImpactReading.angle(stroke.launch.axis, lateral: true))
+      field("Wind", ImpactReading.number(stroke.wind, "mph"))
+    }
+    if let altitude = stroke.altitude {
+      field("Altitude", ImpactReading.number(altitude, "m", places: 0))
+    }
+  }
+
+  @ViewBuilder private func analysis(_ data: ImpactReading) -> some View {
+    heading(shot.calibration.foam == nil ? "Swing analysis" : "Foam ball analysis")
+    Text(data.note).font(.footnote).foregroundStyle(quiet)
+    pair {
+      field("Ball speed", ImpactReading.number(data.ball, "mph"))
+      field("Club speed", ImpactReading.number(data.speed, "mph"))
+    }
+    pair {
+      field("Launch angle", ImpactReading.angle(data.launch))
+      field("Launch direction", ImpactReading.angle(data.direction, lateral: true))
+    }
+    pair {
+      field("Club face", ImpactReading.angle(data.face, lateral: true))
+      field("Club path", ImpactReading.angle(data.path, lateral: true))
+    }
+    pair {
+      field("Face to path", ImpactReading.angle(data.relative, lateral: true))
+      field("Attack angle", ImpactReading.angle(data.attack))
+    }
+    pair {
+      field("Dynamic loft", ImpactReading.angle(data.loft))
+      field("Spin loft · 3D", ImpactReading.angle(data.spinLoft))
+    }
+    pair {
+      field("Smash factor", ImpactReading.number(data.smash, "", places: 2))
+      field("Spin axis", ImpactReading.angle(data.axis, lateral: true))
+    }
+    pair {
+      field("Strike across face", ImpactReading.strike(data.strikeAcross, vertical: false))
+      field("Strike height", ImpactReading.strike(data.strikeHeight, vertical: true))
+    }
+    field(data.spinSource, ImpactReading.number(data.spin, "rpm", places: 0))
+    if let components = data.spinComponents {
+      pair {
+        field("Backspin", ImpactReading.number(components.back, "rpm", places: 0))
+        field("Sidespin", ImpactReading.number(components.side, "rpm", places: 0, lateral: true))
+      }
+      Text("Backspin and sidespin are components of the same spin rate.")
+        .font(.footnote).foregroundStyle(quiet)
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      if let stroke = shot.game {
+        game(stroke)
+      } else if let estimate = shot.rangeFlight ?? shot.analysis?.regulationProjection {
+        heading("Still-air regulation estimate")
+        pair {
+          field("Carry", ImpactReading.number(estimate.carryYards, "yd"))
+          field("Offline", ImpactReading.number(estimate.sideYards, "yd", lateral: true))
+        }
+        pair {
+          field("Peak height", ImpactReading.number(estimate.peakFeet, "ft"))
+          field("Hang time", ImpactReading.number(estimate.seconds, "s", places: 2))
+        }
+      }
+      if let reading, shot.game == nil || reading.speed != nil || shot.analysis?.launch != nil {
+        analysis(reading)
+        if shot.game != nil && shot.portraitClipID != nil {
+          Text("This is the latest clip analysis. The saved game keeps its original result.")
+            .font(.footnote).foregroundStyle(quiet)
+        }
+        Text("A dash means the reading is unavailable.").font(.footnote).foregroundStyle(quiet)
+      } else if shot.game != nil {
+        Text("No club delivery was saved with this launch.").font(.footnote).foregroundStyle(quiet)
+      } else {
+        Text(shot.status).foregroundStyle(quiet)
+      }
+    }.accessibilityIdentifier("inspectionData")
+  }
+}

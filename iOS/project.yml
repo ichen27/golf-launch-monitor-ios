@@ -16,6 +16,8 @@ targets:
     platform: iOS
     sources:
       - App
+      - path: ../course/layout.json
+        buildPhase: resources
       - path: ../examples/pebble/index.html
         buildPhase: resources
       - path: ../examples/range/range.html
