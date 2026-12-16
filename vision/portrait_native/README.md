@@ -4,7 +4,7 @@ This command runs the iOS portrait Core ML models and Swift solver on a folder o
 
 ## Build and run
 
-From the repository root, point `INPUTS` at a split of JSON metadata and grayscale JPEG pairs produced by `vision.dual_data`. Each JPEG stacks 16 frames vertically for a total of 464 × 3072 pixels. Point `MODELS` at a private export directory containing `PortraitSetup.bin`, `PortraitDense.bin`, `PortraitPrecision.bin` and `PortraitSolver.bin`. Follow the [detector](../../docs/PortraitDetector.md) and [solver](../../docs/PortraitSolver.md) instructions to produce a matching set. Keep the frozen model hashes with the evaluation.
+From the repository root, point `INPUTS` at a split of JSON metadata and grayscale JPEG pairs produced by `vision.dual_data`. Each JPEG stacks 16 frames vertically for a total of 464 × 3072 pixels. Point `MODELS` at a private export directory containing `PortraitSetup.bin`, `PortraitDense.bin`, `PortraitPrecision.bin` and `PortraitSolver.bin`. For v3 add `PortraitZone.bin` from the same training run. A six-file app bundle without that model retains fixed-station estimation. Follow the [detector](../../docs/PortraitDetector.md) and [solver](../../docs/PortraitSolver.md) instructions to produce a matching set. Keep the frozen model hashes with the evaluation.
 
 ```sh
 INPUTS=private/trail-arm/portrait/inputs/dev
