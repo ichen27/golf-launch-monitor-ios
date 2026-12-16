@@ -348,6 +348,7 @@ struct ShotReplay: View {
   @State private var portraitData: ImpactReading?
   @State private var motionSource: PortraitAnalysis?
   @State private var motion: SwingMotion?
+  @State private var motionPrediction: SwingPrediction?
   @State private var motionEnabled = false
   @State private var motionFailure: String?
   @State private var showingMotion = false
@@ -622,6 +623,7 @@ struct ShotReplay: View {
         if let motion, let result = motionSource {
           SwingMotionDetails(
             motion: motion, time: transport.position, result: result, data: impactData,
+            prediction: motionPrediction,
             seek: { transport.seek($0) })
         }
       }
@@ -765,6 +767,10 @@ struct ShotReplay: View {
         clip: clip, impact: result.frame, address: address, ballDiameter: first[3],
         ball: trace.samples.dropFirst().map { ($0.time, $0.point) }, club: club?.samples ?? [])
       guard !Task.isCancelled, motionEnabled else { return }
+      if let geometry = try? PortraitGeometry(clip), let times = clip.clock?.seconds {
+        motionPrediction = SwingPrediction.estimate(
+          result: result, geometry: geometry, motion: reading, times: times)
+      }
       motion = reading
       if transport.request == initial {
         transport.seek(reading.reviewTime)
