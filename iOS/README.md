@@ -4,6 +4,8 @@ The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, c
 
 On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**, then tap **Set up camera**. Keep the iPhone upright for [setup and play](../docs/WHOLE-SWING-IOS.md). The camera estimates launch and the game simulates flight, bounce and roll. Accuracy, trigger reliability and latency still need real-device measurements.
 
+A new Range also offers [Strike · Overhead](../docs/STRIKE.md). Select it and tap **Open Strike** for an unscored close-up of the club and ball. Only this camera surface turns sideways for the high front-side mount. Select **Swing · Full body** to use the regular portrait camera.
+
 Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
