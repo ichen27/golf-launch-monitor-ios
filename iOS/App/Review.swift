@@ -141,7 +141,7 @@ struct Help: View {
       Form {
         Section("1   Position") {
           Text(
-            "Use a stable stand outside your swing. Try about 2.5 m from the hitting spot, 45° behind it on the side opposite you. Turn the top edge left and frame the mat and early flight. Enter the height from the mat to the center of the rear lens in centimeters."
+            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer trial is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then enter the measured height to the rear lens."
           )
         }.listRowBackground(panel)
         Section("2   Calibrate") {

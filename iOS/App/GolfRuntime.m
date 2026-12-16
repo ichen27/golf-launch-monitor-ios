@@ -32,6 +32,14 @@ static id<GolfEngine> engine;
             [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Data/globalgamemanagers"]];
 }
 
++ (BOOL)owns:(UIWindow *)window {
+    if (!engine) return NO;
+    // The controller may be installed before Unity publishes its window.
+    UIViewController *root = window.rootViewController;
+    return engine.appController.window == window ||
+        (root && [NSBundle bundleForClass:root.class] == [self framework]);
+}
+
 + (UIView *)startInWindow:(UIWindow *)host {
     if (!engine) {
         NSBundle *bundle = [self framework];

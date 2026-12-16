@@ -86,7 +86,7 @@ struct StrikeView: View {
         if state.exposure > 0 {
           Text(String(format: "Shutter 1/%.0f s", 1 / state.exposure))
             .font(.caption.monospacedDigit())
-            .foregroundStyle(state.exposure > 1.0 / 3000 ? caution : quiet)
+            .foregroundStyle(state.exposure > 1.0 / 4000 ? caution : quiet)
         }
       }
       Toggle("Save every burst", isOn: $monitor.autoSave).font(.caption.bold())
@@ -181,6 +181,12 @@ struct StrikeView: View {
       .font(.headline).foregroundStyle(linen)
     let count = max(0, shot.burst.samples.count - 1)
     Text("\(count) airborne detections").monospacedDigit()
+    if shot.ballRefinements > 0 || (shot.club?.imageConfidence ?? 0) >= 0.85 {
+      let ball = shot.ballRefinements > 0
+      let head = (shot.club?.imageConfidence ?? 0) >= 0.85
+      Text(ball && head ? "CNN · Ball and club" : (head ? "CNN · Club" : "CNN · Ball"))
+        .font(.caption2.bold()).foregroundStyle(accent)
+    }
     if let launch = shot.launch {
       Text(String(format: "%.1f mph", launch.mph)).font(.serif(27)).foregroundStyle(linen)
       Text(String(format: "%.1f° launch   %+.1f° direction", launch.elevation, launch.direction))

@@ -1,0 +1,110 @@
+{
+  "split": "dev",
+  "scope": "synthetic core, 58 degrees, 240 fps, 1/6000 s",
+  "task": "recheck three aligned crops from existing club tracks",
+  "controls": "one nearby off-head stack per track, no full-frame search",
+  "selection": "lower score wins, prefer small within 0.01",
+  "family_labels": [
+    "iron including wedge",
+    "driver"
+  ],
+  "train_attempts": 1600,
+  "train_tracked": 1450,
+  "dev_attempts": 160,
+  "epochs": 16,
+  "candidates": {
+    "small": {
+      "parameters": 4757,
+      "tracked": 149,
+      "accepted": 149,
+      "negative_crops_accepted": 0,
+      "wood": 33,
+      "wood_correct": 33,
+      "iron": 116,
+      "iron_correct": 116,
+      "metrics": {
+        "club_mps": {
+          "readings": 149,
+          "baseline_mae": 0.8478077054023743,
+          "cnn_mae": 0.7986873388290405,
+          "baseline_p90": 1.8826196193695068,
+          "cnn_p90": 1.7189894914627075,
+          "enabled": true
+        },
+        "path_deg": {
+          "readings": 149,
+          "baseline_mae": 1.1859952211380005,
+          "cnn_mae": 1.1499967575073242,
+          "baseline_p90": 2.3824641704559326,
+          "cnn_p90": 2.252465009689331,
+          "enabled": false
+        },
+        "face_deg": {
+          "readings": 116,
+          "baseline_mae": 0.7556515336036682,
+          "cnn_mae": 0.7054137587547302,
+          "baseline_p90": 1.5725388526916504,
+          "cnn_p90": 1.5947587490081787,
+          "enabled": true
+        },
+        "lateral_mm": {
+          "readings": 112,
+          "baseline_mae": 3.3699095249176025,
+          "cnn_mae": 2.9512364864349365,
+          "baseline_p90": 6.184156894683838,
+          "cnn_p90": 6.125767707824707,
+          "enabled": true
+        }
+      },
+      "proposal_errors": 0,
+      "score": -0.0621648711327632
+    },
+    "large": {
+      "parameters": 21823,
+      "tracked": 149,
+      "accepted": 149,
+      "negative_crops_accepted": 0,
+      "wood": 33,
+      "wood_correct": 33,
+      "iron": 116,
+      "iron_correct": 116,
+      "metrics": {
+        "club_mps": {
+          "readings": 149,
+          "baseline_mae": 0.8478077054023743,
+          "cnn_mae": 0.7506210207939148,
+          "baseline_p90": 1.8826196193695068,
+          "cnn_p90": 1.5161018371582031,
+          "enabled": true
+        },
+        "path_deg": {
+          "readings": 149,
+          "baseline_mae": 1.1859952211380005,
+          "cnn_mae": 1.1322588920593262,
+          "baseline_p90": 2.3824641704559326,
+          "cnn_p90": 2.2494349479675293,
+          "enabled": false
+        },
+        "face_deg": {
+          "readings": 116,
+          "baseline_mae": 0.7556515336036682,
+          "cnn_mae": 0.7205042839050293,
+          "baseline_p90": 1.5725388526916504,
+          "cnn_p90": 1.5598536729812622,
+          "enabled": false
+        },
+        "lateral_mm": {
+          "readings": 112,
+          "baseline_mae": 3.3699095249176025,
+          "cnn_mae": 2.934037446975708,
+          "baseline_p90": 6.184156894683838,
+          "cnn_p90": 6.247048377990723,
+          "enabled": true
+        }
+      },
+      "proposal_errors": 0,
+      "score": -0.060993825464989215
+    }
+  },
+  "selected": "small"
+}

@@ -12,11 +12,11 @@ Only the existing session and camera handlers can persist a score or request a c
 
 ## Play and review
 
-1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Follow [camera setup](../iOS/README.md#play-a-swing). Enter the lens height, confirm the zone and set the target line. Tap **Start playing**, place one ball in the zone, then wait for Ready and swing. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
+1. Choose **Range**, **Play a Course** or **Closest to the Pin**. Pick **Swing** or **Horizontal**. Leaving the setup screen before starting creates no session. Starting play saves the session even before the first swing. Back 9 begins on hole 10.
+2. Follow [camera setup](../iOS/README.md#play-a-swing). For Swing, frame the body, set the square and start the selected game. For Horizontal, enter lens height, confirm the zone, mark aim and tap **Start playing**. Place one ball in the zone and wait for Ready. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
-5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
+5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores the camera and unfinished session, including a course result awaiting a decision. Check alignment again before swinging. Recordings from before session support appear in **Earlier shots**.
 
 ## Saved course replays
 
@@ -53,6 +53,8 @@ The map accepts the saved speed, elevation, direction, spin and axis. For foam i
 When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../course/playback.js) with `window.webkit.messageHandlers.swingWatch` to wait for one capture while the map is ready. Pass its ID and launch values unchanged in a capture stroke. Await the shot acknowledgement before starting the animation. The app saves the stroke first and holds the reply for the chosen display delay. Keep preset controls hidden and rearm only when ready for the next stroke. No-read handling stays native. Preview controls continue to use the manual record event.
 
 ## What gets saved
+
+New iPhone games record `cameraModel` as `swing` or `horizontal`. The field identifies the capture pipeline. Each shot keeps its own available analysis and calibration. For older rounds, `portrait: true` restores Swing and an absent or false flag restores Horizontal. Older app versions could change the flag when continuing a round in portrait, so an old flag alone cannot establish the camera for every historical shot. Existing files are not rewritten on launch. Strike is a separate unscored capture tool.
 
 Under the app's Documents/SwingScope directory, Sessions/&lt;session UUID&gt;.json holds the stable map ID, mode, title, start and optional end time, and latest game checkpoint. Each &lt;shot UUID&gt; directory holds shot.json and swing.mov. JSON writes use atomic replacement. Timestamps are ISO 8601. Shots refer to the session by roundID and have an independent sequence number, so incomplete swings and mulligans remain identifiable.
 

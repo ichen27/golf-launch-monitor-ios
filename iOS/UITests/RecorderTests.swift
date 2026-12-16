@@ -17,6 +17,106 @@ final class RecorderTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    func testCameraChoiceAndCancellationAcrossGames() {
+      let app = XCUIApplication()
+      app.launch()
+      for game in ["range", "course", "closest"] {
+        XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 10))
+        app.buttons[game].tap()
+        let chooser = app.segmentedControls["captureView"]
+        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+        XCTAssertEqual(chooser.buttons["Strike"].exists, game == "range")
+        if game == "range" { chooser.buttons["Horizontal"].tap() }
+        XCTAssertTrue(chooser.buttons["Horizontal"].isSelected)
+        capture("Camera options " + game)
+        if game == "range" {
+          app.buttons["horizontalGuide"].tap()
+          let guide = app.segmentedControls["comparePositions"]
+          XCTAssertTrue(guide.waitForExistence(timeout: 5))
+          guide.buttons["Closer · Trial"].tap()
+          XCTAssertTrue(guide.buttons["Closer · Trial"].isSelected)
+          capture("Closer horizontal mount")
+          app.buttons["closeSetup"].firstMatch.tap()
+          XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        }
+        app.buttons["setUpCamera"].tap()
+        XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        app.buttons["exitGame"].tap()
+        XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 8))
+        XCTAssertLessThan(app.frame.width, app.frame.height)
+      }
+      app.buttons["closest"].tap()
+      app.segmentedControls["captureView"].buttons["Swing"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
+      XCTAssertLessThan(app.frame.width, app.frame.height)
+      app.buttons["Done"].tap()
+    }
+
+    func testHorizontalCourseAndPin() throws {
+      for game in ["course", "closest"] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
+        app.launch()
+        XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 12))
+        app.buttons[game].tap()
+        app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+        app.buttons["setUpCamera"].tap()
+        XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
+        if app.staticTexts["Capture only · BallNet unavailable"].exists {
+          throw XCTSkip("Requires the local camera model.")
+        }
+        app.buttons["primary"].tap()
+        let web = app.webViews.firstMatch
+        let result = game == "course" ? web.buttons["Mulligan"] : app.buttons["nextExample"]
+        XCTAssertTrue(result.waitForExistence(timeout: 70), game)
+        XCTAssertFalse(web.buttons["Hit shot"].exists)
+        capture("Horizontal result " + game)
+        app.terminate()
+      }
+    }
+
+    func testHorizontalSessionKeepsCameraOnResume() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      app.buttons["range"].tap()
+      app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+        throw XCTSkip("Requires the local camera model.")
+      }
+      capture("Horizontal alignment")
+      app.buttons["primary"].tap()
+      XCTAssertTrue(app.buttons["nextExample"].waitForExistence(timeout: 55))
+      capture("Horizontal range")
+      app.buttons["roundMenu"].tap()
+      app.buttons["Save & exit"].tap()
+      XCTAssertTrue(app.buttons["resumeLast"].waitForExistence(timeout: 8))
+      app.buttons["closest"].tap()
+      app.segmentedControls["captureView"].buttons["Swing"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
+      app.buttons["Done"].tap()
+      app.buttons["resumeLast"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+      XCTAssertGreaterThan(app.frame.width, app.frame.height)
+      app.buttons["exitGame"].tap()
+      app.buttons["sessions"].tap()
+      let row = app.buttons.matching(identifier: "sessionRow").firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 6))
+      XCTAssertTrue(row.label.contains("Horizontal"))
+      capture("Saved camera choices")
+      row.tap()
+      XCTAssertTrue(app.staticTexts["sessionCamera"].waitForExistence(timeout: 6))
+      XCTAssertTrue(app.staticTexts["sessionCamera"].label.contains("Horizontal"))
+      app.buttons["resumeSession"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+    }
+
     func testStrikeOpensFromRangeAndReturnsToSwing() {
       let app = XCUIApplication()
       app.launch()
@@ -24,18 +124,19 @@ final class RecorderTests: XCTestCase {
       app.buttons["range"].tap()
       let chooser = app.segmentedControls["captureView"]
       XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-      chooser.buttons["Strike · Overhead"].tap()
+      chooser.buttons["Strike"].tap()
       app.buttons["setUpCamera"].tap()
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
       XCTAssertTrue(app.buttons["strikeDirection"].exists)
       back.tap()
       XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-      XCTAssertTrue(chooser.buttons["Swing · Full body"].isSelected)
+      XCTAssertTrue(chooser.buttons["Swing"].isSelected)
     }
 
     func testPortraitAutoSetup() throws {
       let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launch()
       let entry = app.buttons["range"]
       XCTAssertTrue(entry.waitForExistence(timeout: 10))
@@ -105,6 +206,7 @@ final class RecorderTests: XCTestCase {
 
     func testPortraitHomeRoutes() throws {
       let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       XCTAssertFalse(app.buttons["shotLab"].exists)
@@ -195,6 +297,7 @@ final class RecorderTests: XCTestCase {
     func testOptionalPortraitCourseAndPin() throws {
       for (id, name) in [("course", "Play a Course"), ("closest", "Closest to the Pin")] {
         let app = XCUIApplication()
+        app.launchArguments += ["-Dimple.gameCamera", "swing"]
         app.launchArguments += ["-portraitAutoReplay", "selected", "-SwingScope.shotDisplayDelay", "0"]
         app.launch()
         XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 10))
@@ -336,6 +439,7 @@ final class RecorderTests: XCTestCase {
 
     func testOptionalPortraitAutoRange() throws {
       let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing"]
       app.launchArguments += [
         "-portraitAutoReplay", "selected",
         "-SwingScope.shotDisplayDelay", "0",

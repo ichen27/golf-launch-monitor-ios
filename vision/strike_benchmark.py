@@ -17,7 +17,12 @@ import numpy as np
 from flight import simulate
 from vision.strike_scene import FPS, FRAMES, PANELS, make_shot, render
 
-BASE = {"train": 30_100_000, "dev": 30_200_000, "test": 30_300_000}
+BASE = {
+    "train": 30_100_000,
+    "dev": 30_200_000,
+    "test": 30_300_000,
+    "confirm": 30_400_000,
+}
 LAUNCH = ["speed_mps", "elevation_deg", "azimuth_deg"]
 METRICS = LAUNCH + [
     "club_mps",
@@ -57,12 +62,22 @@ def run(args):
     import cv2
 
     cv2.setNumThreads(1)
+    offset = getattr(args, "offset", 0)
+    if offset < 0 or offset + args.core > 10000:
+        raise ValueError("Trials must stay within the panel seed range")
     if not 1 <= args.core <= 9000 or not 45 <= args.tilt <= 75 or args.shutter <= 0:
         raise ValueError("Invalid size, tilt or exposure")
     env = os.environ.copy()
     env.pop("STRIKE_FIT", None)
+    env["STRIKE_OPTICAL"] = "0" if getattr(args, "no_optical", False) else "1"
+    env["STRIKE_EXPOSURE_SECONDS"] = str(1.0 / args.shutter)
+    env.pop("STRIKE_NETWORK_DIR", None)
+    if getattr(args, "networks", None):
+        if args.split == "train" and not args.downstream:
+            raise ValueError("Neural training inputs require --downstream")
+        env["STRIKE_NETWORK_DIR"] = str(args.networks.resolve(strict=True))
     if args.fit:
-        if args.split == "train":
+        if args.split == "train" and not getattr(args, "downstream", False):
             raise ValueError("Training requires uncorrected detections")
         env["STRIKE_FIT"] = str(args.fit.resolve(strict=True))
     with (
@@ -80,13 +95,14 @@ def run(args):
                     continue
                 count = args.core if panel == "core" else max(1, args.core // 4)
                 for i in range(count):
-                    seed = BASE[args.split] + panel_id * 10_000 + i
+                    seed = BASE[args.split] + panel_id * 10_000 + offset + i
                     shot = make_shot(seed, panel)
                     pred = predict(process, shot, args.tilt, 1 / args.shutter)
                     row = dict(
                         split=args.split,
                         tilt=args.tilt,
                         shutter=args.shutter,
+                        optical=env["STRIKE_OPTICAL"] == "1",
                         ref=asdict(shot),
                         pred=pred,
                     )
@@ -254,10 +270,22 @@ def main():
     trial.add_argument("exe", type=Path)
     trial.add_argument("rows", type=Path)
     trial.add_argument("--split", choices=BASE, required=True)
+    trial.add_argument("--offset", type=int, default=0)
     trial.add_argument("--core", type=int, default=120)
     trial.add_argument("--tilt", type=float, default=58)
     trial.add_argument("--shutter", type=float, default=6000)
     trial.add_argument("--fit", type=Path)
+    trial.add_argument("--networks", type=Path)
+    trial.add_argument(
+        "--no-optical",
+        action="store_true",
+        help="Use calculated spin on every attempt, including marked balls",
+    )
+    trial.add_argument(
+        "--downstream",
+        action="store_true",
+        help="Collect training inputs from a frozen upstream StrikeFit",
+    )
     for op in ("fit", "score"):
         commands.add_parser(op).add_argument("files", nargs="+", type=Path)
     args = parser.parse_args()

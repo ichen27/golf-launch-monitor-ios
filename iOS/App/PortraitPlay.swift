@@ -142,12 +142,9 @@ enum PortraitMode: String, CaseIterable {
     if mode != .practice && zone == nil { _ = try PortraitGeometry(setup) }
     let round: RoundRecord?
     if let map = gameMap {
-      if var existing = session.round, existing.mapID == map.id {
-        // Keep the saved checkpoint and shot sequence on older rounds.
-        // Change the camera flag only after setup and monitor creation succeed.
-        if existing.portrait != true {
-          existing.portrait = true
-          existing.portraitFoam = setup.foam
+      if let existing = session.round, existing.mapID == map.id {
+        guard existing.camera == .swing else {
+          throw Issue("Resume this session with the horizontal camera.")
         }
         guard existing.portraitFoam == setup.foam else {
           throw Issue("Resume with the original ball profile or start a new session.")
@@ -156,8 +153,7 @@ enum PortraitMode: String, CaseIterable {
       } else {
         let choices = options ?? GameOptions()
         try choices.validate(for: map)
-        var new = RoundRecord(map, options: choices)
-        new.portrait = true
+        var new = RoundRecord(map, options: choices, camera: .swing)
         new.portraitFoam = setup.foam
         round = new
       }
@@ -193,7 +189,7 @@ enum PortraitMode: String, CaseIterable {
       }
     }
     if let round {
-      if session.round?.id != round.id || session.round?.portrait != true {
+      if session.round?.id != round.id {
         try session.persist(round)
         if !session.rounds.contains(where: { $0.id == round.id }) {
           session.rounds.insert(round, at: 0)
@@ -393,7 +389,7 @@ enum PortraitMode: String, CaseIterable {
   static func saveShot(_ clip: FullSwingClip, _ result: PortraitAnalysis, in session: Session)
     throws -> [String: Any]
   {
-    guard let round = session.round, round.portrait == true, round.ended == nil,
+    guard let round = session.round, round.camera == .swing, round.ended == nil,
       clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
       clip.id == result.clipID, !result.manual,
       result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,

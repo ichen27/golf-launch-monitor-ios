@@ -1,6 +1,37 @@
 import SwiftUI
 
+// The root recorder is landscape. Menus, Swing, and the self-rotating
+// Strike pilot stay upright, including when leaving a saved horizontal game.
+@MainActor final class DimpleOrientation: NSObject, UIApplicationDelegate {
+  static var supported: UIInterfaceOrientationMask = .portrait
+
+  func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    // UIKit queries the app before the player window is attached, then asks
+    // again after it is hidden. Only constrain the recorder's own window.
+    guard let window, !GolfRuntime.owns(window) else { return .all }
+    return Self.supported
+  }
+
+  static func apply(_ camera: GameCamera?) {
+    #if !targetEnvironment(macCatalyst)
+      let mask: UIInterfaceOrientationMask = camera == .horizontal ? .landscapeRight : .portrait
+      guard mask != supported else { return }
+      supported = mask
+      for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+        guard let root = scene.keyWindow?.rootViewController else { continue }
+        root.setNeedsUpdateOfSupportedInterfaceOrientations()
+        root.presentedViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask))
+      }
+    #endif
+  }
+}
+
 @main struct SwingScope: App {
+  @UIApplicationDelegateAdaptor(DimpleOrientation.self) private var orientation
   init() { Brand.prepare() }
   var body: some Scene {
     WindowGroup {
@@ -283,10 +314,10 @@ struct RecorderView: View {
             Text(
               state.demo
                 ? "This example includes the camera measurements."
-                : "Try a stand 2.5 m away, 45° behind the hitting spot. Set it opposite you, clear of your swing."
+                : "Looking downrange, start 1.77 m behind the ball and 57 cm right. Stay clear of the swing and shot."
             ).font(.subheadline).foregroundStyle(quiet)
             if !state.demo {
-              Text("Top edge left. Keep the mat and early flight in view.")
+              Text("Top edge left. Frame the ball and early flight. See Help for the closer trial.")
                 .font(.subheadline).foregroundStyle(quiet)
             }
             if !ready {

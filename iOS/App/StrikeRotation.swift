@@ -142,7 +142,83 @@ struct StrikeRotation {
     return result
   }
 
+  /// The network judges an existing peak. It cannot invent an RPM or axis.
+  /// The original rule remains sufficient, including with no model installed.
+  private struct Match {
+    let fit: StrikeRotation
+    let support: Evidence
+    let count, views: Int
+    let period, turns, best, rival, alternateRate, residual: Double
+
+    var supported: Bool {
+      fit.rpm >= 600 && fit.rpm < 0.47 * period && abs(fit.axisDeg) <= 60
+        && support.frames.nonzeroBitCount >= 4 && support.seen.nonzeroBitCount >= max(8, count / 2)
+        && support.lags.nonzeroBitCount >= 2 && turns >= 1
+    }
+
+    var adjacent: Bool { support.lags & 2 != 0 }
+    var spread: Double { support.high - support.low }
+
+    var original: Bool {
+      supported && adjacent && spread > 0.24 && support.score >= max(5, 0.33 * Double(count))
+        && rival <= 0.72 * best
+    }
+
+    // If rapid rotation hides all adjacent matches, four distinct intervals
+    // over seven frame steps cannot all be multiples of the same larger lag.
+    // Never promote a short arc or a competing rate close to the main peak.
+    var eligible: Bool {
+      supported && support.score >= 4 && spread > 0.45
+        && (adjacent || (support.lags.nonzeroBitCount >= 4 && turns * period / fit.rpm < 7.5))
+        && rival < 0.96 * best && alternateRate < 0.8 * best
+    }
+
+    // The same candidate diagnostics and scaling as vision.strike_optical_ml.
+    var diagnostics: [Double] {
+      [
+        fit.rpm, fit.axisDeg, original ? 1 : 0,
+        support.score, best, Double(count), Double(support.frames.nonzeroBitCount),
+        Double(support.seen.nonzeroBitCount), spread, Double(support.lags.nonzeroBitCount),
+        adjacent ? 1 : 0, turns, rival / best, alternateRate / best, Double(views),
+        period, residual,
+      ]
+    }
+
+    var inputs: [Float] {
+      [
+        abs(fit.axisDeg) / 45, support.score / Double(count), best / support.score,
+        Double(count) / 32, Double(support.frames.nonzeroBitCount) / Double(views),
+        Double(support.seen.nonzeroBitCount) / Double(count), spread,
+        Double(support.lags.nonzeroBitCount) / 7, adjacent ? 1 : 0,
+        turns / 3, rival / best, alternateRate / best, residual,
+      ].map(Float.init)
+    }
+  }
+
+  private static let gate = StrikeNetwork.load("optical")
+
   static func measure(_ burst: StrikeCapture, launch: StrikeLaunch) -> StrikeRotation? {
+    measure(burst, launch: launch, network: gate)
+  }
+
+  static func measure(
+    _ burst: StrikeCapture, launch: StrikeLaunch, network: StrikeNetwork?
+  ) -> StrikeRotation? {
+    guard let match = match(burst, launch: launch) else { return nil }
+    if match.original { return match.fit }
+    guard match.eligible, let network, network.side == 0, network.outputs == 1,
+      let confidence = network.predict(match.inputs)?.first, (0.75...1).contains(confidence)
+    else { return nil }
+    return match.fit
+  }
+
+  #if STRIKE_TRAINING
+    static func features(_ burst: StrikeCapture, launch: StrikeLaunch) -> [Double]? {
+      match(burst, launch: launch)?.diagnostics
+    }
+  #endif
+
+  private static func match(_ burst: StrikeCapture, launch: StrikeLaunch) -> Match? {
     let samples = Array(burst.samples.dropFirst().prefix(8))
     guard samples.count >= 4, (16...4096).contains(burst.width), (16...4096).contains(burst.height),
       abs(burst.direction) == 1, abs(burst.roll) <= 1.5,
@@ -223,24 +299,21 @@ struct StrikeRotation {
         }
       }
     }
-    // A match every third frame can also be explained by a rate ~4800 rpm
-    // away. Require support at adjacent frames and at a different interval.
-    guard fit.rpm >= 600, fit.rpm < 0.47 * period, abs(fit.axisDeg) <= 60,
-      support.score >= max(5, 0.33 * Double(count)), support.frames.nonzeroBitCount >= 4,
-      support.seen.nonzeroBitCount >= max(8, count / 2), support.high - support.low > 0.24,
-      support.lags & 2 != 0, support.lags.nonzeroBitCount >= 2
-    else { return nil }
-    // A short visible arc of symmetric print can mimic much slower spin.
-    // Require a full revolution between frames with supported matches.
+    guard support.frames.nonzeroBitCount >= 2 else { return nil }
     let first = support.frames.trailingZeroBitCount
     let last = Int.bitWidth - 1 - support.frames.leadingZeroBitCount
-    guard fit.rpm * (views[last].time - views[first].time) >= 60 else { return nil }
-    // Compare peaks at the same grid resolution, before sub-bin refinement.
-    for trial in trials where trial.score > 0.72 * best.score {
-      if abs(trial.rotation.rpm - fit.rpm) > 300 || abs(trial.rotation.axisDeg - fit.axisDeg) > 10 {
-        return nil
+    let turns = fit.rpm * (views[last].time - views[first].time) / 60
+    var rival = 0.0
+    var otherRate = 0.0
+    for trial in trials {
+      let diff = abs(trial.rotation.rpm - fit.rpm)
+      if diff > 300 || abs(trial.rotation.axisDeg - fit.axisDeg) > 10 {
+        rival = max(rival, trial.score)
       }
+      if diff > 700 { otherRate = max(otherRate, trial.score) }
     }
-    return fit
+    return Match(
+      fit: fit, support: support, count: count, views: views.count, period: period, turns: turns,
+      best: best.score, rival: rival, alternateRate: otherRate, residual: launch.medianPixelError)
   }
 }

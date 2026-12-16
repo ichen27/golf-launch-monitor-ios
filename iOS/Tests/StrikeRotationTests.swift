@@ -105,4 +105,34 @@ final class StrikeRotationTests: XCTestCase {
       XCTAssertNil(StrikeRotation.measure(burst, launch: launch))
     }
   }
+
+  func testOptionalGateCanOnlyRecoverASupportedPeak() throws {
+    func fixedConfidence(_ p: Float) -> StrikeNetwork {
+      StrikeNetwork(
+        version: 1, inputs: 13, side: 0, outputs: 1,
+        layers: [
+          .init(
+            op: "dense", weights: [Float](repeating: 0, count: 13), bias: [p],
+            kernel: nil, stride: nil, pad: nil)
+        ])
+    }
+    let marked = shot(rpm: 4950, axis: -2)
+    let launch = try XCTUnwrap(marked.launch)
+    XCTAssertNil(StrikeRotation.measure(marked, launch: launch, network: nil))
+    XCTAssertNil(StrikeRotation.measure(marked, launch: launch, network: fixedConfidence(0.74)))
+    let recovered = try XCTUnwrap(
+      StrikeRotation.measure(marked, launch: launch, network: fixedConfidence(0.99)))
+    XCTAssertEqual(recovered.rpm, 4950, accuracy: 100)
+    XCTAssertEqual(recovered.axisDeg, -2, accuracy: 3)
+
+    // A low network score cannot suppress an original high-confidence read.
+    XCTAssertNotNil(StrikeRotation.measure(shot(), launch: launch, network: fixedConfidence(0)))
+    for burst in [
+      shot(pattern: .plain), shot(pattern: .shuffled),
+      shot(rpm: 8250, axis: -2, pattern: .repeated),
+      shot(rpm: 0), shot(fps: 120), shot(count: 3),
+    ] {
+      XCTAssertNil(StrikeRotation.measure(burst, launch: launch, network: fixedConfidence(1)))
+    }
+  }
 }

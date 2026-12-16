@@ -3,14 +3,19 @@ import Foundation
 /// A captured attempt is deliberately independent of the scored session.
 struct StrikeAttempt {
   let burst: StrikeCapture
+  let ballRefinements: Int
   let launch: Launch?
   let club: StrikeClub?
   let optical: StrikeRotation?
   let spin: SpinReading
+  let calculated: SpinReading
   let flight: RegulationProjection?
 
   var readings: [String: Any] {
     var values = [String: Any]()
+    values["ballRefinements"] = ballRefinements
+    values["woodProbability"] = club?.woodProbability
+    values["clubImageConfidence"] = club?.imageConfidence
     values["ballMPH"] = launch?.mph
     values["launchDegrees"] = launch?.elevation
     values["directionDegrees"] = launch?.direction
@@ -20,6 +25,9 @@ struct StrikeAttempt {
     values["edgeDegrees"] = club?.faceDeg
     values["edgeOffsetMM"] = club?.lateralMM
     values["clubPoints"] = club?.points.map { ["x": $0.x, "y": $0.y, "time": $0.time] }
+    values["calculatedSpinRPM"] = calculated.rpm
+    values["calculatedAxisDegrees"] = calculated.axisDegrees
+    values["calculatedSource"] = calculated.reason
     values["spinRPM"] = spin.rpm
     values["axisDegrees"] = spin.axisDegrees
     values["spinSource"] = spin.source.rawValue
@@ -32,6 +40,10 @@ struct StrikeAttempt {
   // Texture and local brightness affect the apparent resting-ball diameter.
   // Extract a few scale cues before discarding the pre-impact frames.
   static func scaleFeatures(_ burst: StrikeCapture, _ launch: StrikeLaunch) -> [Double]? {
+    scaleFeatures(burst, elevation: launch.elevationDeg)
+  }
+
+  static func scaleFeatures(_ burst: StrikeCapture, elevation: Double) -> [Double]? {
     guard let ball = burst.samples.first, let frame = burst.frames.first,
       frame.pixels.count == burst.width * burst.height, (10...40).contains(ball.diameter)
     else { return nil }
@@ -49,34 +61,50 @@ struct StrikeAttempt {
     let spread = sqrt(values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count))
     let texture = min(1, spread / 32)
     let light = (mean - 180) / 60
-    return [1, 16 / ball.diameter, texture, light, texture * light, launch.elevationDeg / 30]
+    return [1, 16 / ball.diameter, texture, light, texture * light, elevation / 30]
   }
 
   init(_ burst: StrikeCapture, opticalEnabled: Bool = false) {
-    self.burst = burst
-    let estimate = burst.launch
-    let head = StrikeClub.detect(burst, launch: estimate)
-    // The spin regressions are fit to raw club detections. Do not chain their
-    // inputs through a second fit that already incorporates launch evidence.
-    club = StrikeFit.current?.refine(head, estimate, tilt: burst.tilt) ?? head
+    self.burst = burst  // Persist original positions and sensor times for independent replay.
+    let refined = StrikeBallML.refine(burst)
+    let changed = zip(burst.samples, refined.samples).filter {
+      $0.x != $1.x || $0.y != $1.y || $0.diameter != $1.diameter
+    }.count
+    ballRefinements = changed
+    let raw = burst.launch
+    let estimate = changed == 0 ? raw : refined.launch
+    // Keep the scale, club and marker models in their original coordinate system.
+    // Their training assumed unmodified ball contours and timestamps.
+    let head = StrikeClub.detect(burst, launch: raw)
+    let delivery = StrikeFit.current?.refine(head, raw, tilt: burst.tilt) ?? head
+    club = StrikeClubML.refine(burst, delivery, raw)
+    let correctedScale = refined.samples.first?.diameter != burst.samples.first?.diameter
     launch = estimate.map {
-      let ratio = StrikeFit.current?.scale(burst, $0) ?? 1
+      let ratio = correctedScale ? 1.0 : (StrikeFit.current?.scale(burst, $0) ?? 1)
+      let speed = StrikeDeliveryML.speed($0, ratio: ratio, burst: burst)
       return Launch(
-        mph: $0.speedMPS * ratio / 0.44704, elevation: $0.elevationDeg, direction: $0.azimuthDeg,
+        mph: speed / 0.44704, elevation: $0.elevationDeg, direction: $0.azimuthDeg,
         impactSeconds: $0.impactSeconds, medianPixelError: $0.medianPixelError)
     }
-    optical = opticalEnabled ? estimate.flatMap { StrikeRotation.measure(burst, launch: $0) } : nil
+    optical =
+      opticalEnabled ? (raw ?? estimate).flatMap { StrikeRotation.measure(burst, launch: $0) } : nil
+    // Retain the independent prediction for paired marked/unmarked audits.
+    // A supported optical reading always controls the displayed flight.
+    if let launch {
+      calculated =
+        StrikeDeliveryML.spin(launch, head: club, burst: burst)
+        ?? StrikeFit.current?.predict(launch, head)
+        ?? SpinModels.current?.estimate(launch)
+        ?? .none("No supported spin estimate.")
+    } else {
+      calculated = .none("No reliable launch.")
+    }
     if let optical {
       spin = SpinReading(
         source: .optical, rpm: optical.rpm, axisDegrees: optical.axisDeg,
         reason: "Experimental · optical markers")
-    } else if let launch {
-      let baseline = SpinModels.current?.estimate(launch)
-      spin =
-        StrikeFit.current?.predict(launch, head) ?? baseline
-        ?? .none("No supported spin estimate.")
     } else {
-      spin = .none("No reliable launch.")
+      spin = calculated
     }
     if let launch, let rpm = spin.rpm, let axis = spin.axisDegrees {
       flight = RegulationFlight.flight(
