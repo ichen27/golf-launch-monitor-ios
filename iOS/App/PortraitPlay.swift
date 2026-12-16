@@ -51,6 +51,7 @@ enum PortraitMode: String, CaseIterable {
   }
 
   var canPlay: Bool { mode == .practice || (pending && reservation == nil && !committing) }
+  var finishingSwing: Bool { committing || reservation != nil || saving > 0 }
   var message: String {
     if let problem { return problem }
     if !canPlay {
@@ -68,6 +69,11 @@ enum PortraitMode: String, CaseIterable {
   ) throws {
     guard !active else { return }
     guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
+    if mode != .practice,
+      let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem
+    {
+      throw Issue(issue)
+    }
     // A zone may be empty. Solve geometry only after a real ball has been found.
     if mode != .practice && zone == nil { _ = try PortraitGeometry(setup) }
     let round: RoundRecord?
@@ -121,6 +127,8 @@ enum PortraitMode: String, CaseIterable {
       session.round = nil
     }
     token = key
+    recorder.club = setup.club
+    recorder.teeMM = setup.teeMM ?? PortraitClubSelection(setup.club).teeMM
     count = 0
     reads = 0
     latest = nil
@@ -148,11 +156,22 @@ enum PortraitMode: String, CaseIterable {
   }
 
   func changeClub(_ club: String, recorder: FullSwingRecorder) {
-    guard active, PortraitGeometry.clubKey(club) != nil,
-      (club == "Driver") == (recorder.club == "Driver")
-    else { return }
-    recorder.club = club
-    monitor?.setClub(club)
+    let next = PortraitClubSelection(club)
+    guard active, !finishingSwing, next.problem == nil, recorder.selection != next else { return }
+    let needsMarks = zone == nil && recorder.teeMM != next.teeMM
+    recorder.selectClub(club)
+    // A pending analysis still belongs in Clips, never under the next club.
+    last = nil
+    latest = nil
+    feedback = ""
+    armed = false
+    if needsMarks {
+      // The old measured aim depends on the original ball height. A pause
+      // preserves this round and lets the player mark the new position.
+      pause(recorder)
+    } else {
+      monitor?.setClub(next)
+    }
   }
 
   func watch(_ callback: @escaping GameReply) {

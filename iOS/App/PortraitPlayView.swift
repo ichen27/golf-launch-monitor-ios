@@ -17,7 +17,7 @@ struct PortraitPlayView: View {
     self.session = play.session
   }
 
-  private var finishing: Bool { play.committing || play.reservation != nil || play.saving > 0 }
+  private var finishing: Bool { play.finishingSwing }
   private var ready: Bool { play.armed && play.canPlay && !failed && !unavailable }
   var body: some View {
     VStack(spacing: 9) {
@@ -86,20 +86,7 @@ struct PortraitPlayView: View {
             .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
             .accessibilityIdentifier("portraitWatchStatus")
           Spacer()
-          Menu {
-            ForEach(
-              ClubBag.groups.flatMap(\.clubs).filter {
-                PortraitGeometry.clubKey($0) != nil
-                  && ($0 == "Driver") == (recorder.club == "Driver")
-              }, id: \.self
-            ) { club in
-              Button(club) { play.changeClub(club, recorder: recorder) }
-            }
-            Button("Change tee in Setup") { play.pause(recorder) }
-          } label: {
-            Label(recorder.club, systemImage: "chevron.up.chevron.down")
-              .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75).padding(10).frost()
-          }.disabled(finishing)
+          clubMenu
         }
         HStack {
           Text("Auto · \(play.count) saved · \(play.reads) read")
@@ -130,5 +117,44 @@ struct PortraitPlayView: View {
     } message: {
       Text(session.notice ?? "")
     }
+  }
+
+  private var clubMenu: some View {
+    Menu {
+      ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+        let clubs = group.clubs.filter { PortraitGeometry.clubKey($0) != nil }
+        if !clubs.isEmpty {
+          Section(group.title) {
+            ForEach(clubs, id: \.self) { club in
+              let next = PortraitClubSelection(club)
+              let reMark = play.zone == nil && recorder.teeMM != next.teeMM
+              let title = club + (reMark ? " · Mark again" : "")
+              Button {
+                play.changeClub(club, recorder: recorder)
+              } label: {
+                if next == recorder.selection {
+                  Label(title, systemImage: "checkmark")
+                } else {
+                  Text(title)
+                }
+              }
+            }
+          }
+        }
+      }
+    } label: {
+      HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(recorder.club).font(.subheadline.bold())
+          Text(recorder.selection.problem == nil ? recorder.selection.position : "Video only")
+            .font(.caption)
+        }
+        Image(systemName: "chevron.up.chevron.down").font(.caption)
+      }.lineLimit(1).minimumScaleFactor(0.8).padding(9).frost()
+    }
+    .disabled(finishing)
+    .accessibilityIdentifier("portraitLiveClub")
+    .accessibilityLabel("Change club")
+    .accessibilityValue("\(recorder.club), \(recorder.selection.position)")
   }
 }

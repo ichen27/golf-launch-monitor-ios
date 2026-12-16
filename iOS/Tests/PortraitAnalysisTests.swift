@@ -175,15 +175,65 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertEqual(play.count, 2)
     XCTAssertEqual(play.saving, 0)
     XCTAssertEqual(callbacks, 0)
-    play.changeClub("Driver", recorder: recorder)
-    XCTAssertEqual(recorder.club, "7 iron")
     play.changeClub("8 iron", recorder: recorder)
     XCTAssertEqual(recorder.club, "8 iron")
-    play.pause(recorder)
+    XCTAssertTrue(play.active)
+    recorder.marks = [Pixel(0.4, 0.8), Pixel(0.4, 0.5)]
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertEqual(recorder.club, "Driver")
+    XCTAssertEqual(recorder.teeMM, 35)
+    XCTAssertTrue(recorder.marks.isEmpty)
+    XCTAssertEqual(play.session.round?.id, round.id)
     XCTAssertEqual(callbacks, 1)
     XCTAssertFalse(play.pending)
     XCTAssertFalse(play.active)
     XCTAssertEqual(PortraitPlay(resume: round).session.round?.id, round.id)
+  }
+
+  @MainActor func testZoneChangesClubWithoutRestartingOrDisplayingThePreviousReading() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let play = PortraitPlay()
+    let take = try clip()
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
+    XCTAssertThrowsError(try play.start(clip(club: "Driver"), recorder: recorder, zone: zone))
+    XCTAssertThrowsError(try play.start(clip(club: "4 hybrid"), recorder: recorder, zone: zone))
+    try play.start(take, recorder: recorder, zone: zone)
+    let round = try XCTUnwrap(play.session.round)
+    defer {
+      play.pause(recorder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
+    }
+    play.receive(.departure(take.id))
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertEqual(recorder.club, "7 iron")
+    play.receive(.saved(take))
+    XCTAssertEqual(play.latest?.id, take.id)
+    play.watch { _, _ in }
+    play.receive(.armed)
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertEqual(recorder.club, "Driver")
+    XCTAssertEqual(recorder.teeMM, 35)
+    XCTAssertFalse(play.armed)
+    XCTAssertNil(play.latest)
+    play.analyzed(take, .failure(Issue("Late analysis")))
+    XCTAssertTrue(play.feedback.isEmpty)
+    play.changeClub("4 hybrid", recorder: recorder)
+    XCTAssertEqual(recorder.club, "Driver")
+    play.changeClub("SW 56°", recorder: recorder)
+    XCTAssertEqual(recorder.club, "SW 56°")
+    XCTAssertEqual(recorder.teeMM, 0)
+    XCTAssertTrue(play.active)
+    XCTAssertTrue(play.canPlay)
+    XCTAssertEqual(play.session.round?.id, round.id)
+    XCTAssertEqual(play.count, 1)
+    let next = try clip(club: "SW 56°")
+    play.receive(.departure(next.id))
+    play.receive(.saved(next))
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertEqual(recorder.club, "SW 56°")
+    XCTAssertEqual(play.reservation, next.id)
   }
 
   #if targetEnvironment(simulator)
@@ -209,6 +259,65 @@ final class PortraitAnalysisTests: XCTestCase {
 }
 
 extension PortraitAnalysisTests {
+  func testZoneFloorLineUsesBothTapsOnceAndIgnoresSyntheticTargets() throws {
+    let pitch = 12.0 * Double.pi / 180
+    let up = V3(-cos(pitch), 0, -sin(pitch))
+    let height = 1.15
+    // Project a ground line offset from the ball, independent of the solver.
+    func raw(_ depth: Double, _ lateral: Double, level: Double = 0) -> Pixel {
+      let drop = height - level
+      let scale = 680 / (depth * cos(pitch) + drop * sin(pitch))
+      return Pixel(
+        479.5 + scale * (drop * cos(pitch) - depth * sin(pitch)), 269.5 - scale * lateral)
+    }
+    let ball = raw(3.1, 0.18, level: radius + 0.035)
+    let oldJSON = Data(#"{"minX":535,"maxX":770,"minY":150,"maxY":300}"#.utf8)
+    let legacy = try JSONDecoder().decode(PortraitZone.self, from: oldJSON)
+    XCTAssertNil(legacy.targetLine)
+    XCTAssertFalse(
+      String(decoding: try JSONEncoder().encode(legacy), as: UTF8.self).contains("targetLine"))
+    for degrees in [-6.0, 7.0] {
+      let yaw = degrees * Double.pi / 180
+      let line = PortraitTargetLine(
+        nearRaw: raw(2.1, -0.24), farRaw: raw(2.1 + 1.5 * cos(yaw), -0.24 + 1.5 * sin(yaw)))
+      var zone = legacy
+      zone.targetLine = line
+      let fix = try PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: 680, lensCM: 115, teeMM: 35, targetLine: line)
+      let projected = raw(3.1 + 1.5 * cos(yaw), 0.18 + 1.5 * sin(yaw))
+      XCTAssertEqual(fix.targetRaw.distance(projected), 0, accuracy: 1e-7)
+      var take = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: "Driver", mount: .portrait,
+        capture: try clip().capture, viewpoint: .trailArm, lensCM: 115, teeMM: 35,
+        alignment: fix, focalPixels: 1360, upRaw: [up.x, up.y, up.z],
+        configuredReadoutSeconds: 0.002)
+      take.automatic = .init(
+        session: UUID(), sequence: 1, detectedAt: Date(), ballRaw: ball, zone: zone)
+      let copy = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(take))
+      XCTAssertEqual(copy.automatic?.zone?.targetLine, line)
+      let g = try PortraitGeometry(copy)
+      XCTAssertEqual(g.matrix[0][0], sin(yaw), accuracy: 1e-7)
+      XCTAssertEqual(g.matrix[0][1], cos(yaw), accuracy: 1e-7)
+      // Replaying the same saved second point without taps must give camera aim.
+      take.automatic?.zone = legacy
+      XCTAssertEqual(try PortraitGeometry(take).matrix[0][0], 0, accuracy: 1e-7)
+      take.automatic?.zone?.targetLine = .init(nearRaw: line.farRaw, farRaw: line.nearRaw)
+      XCTAssertThrowsError(try PortraitGeometry(take))
+    }
+  }
+
+  func testZoneRejectsInvalidFloorLines() {
+    let near = Pixel(720, 240)
+    for far in [
+      near, Pixel(715, 244), Pixel(410, 200), Pixel(620, -1), Pixel(.nan, 200), Pixel(820, 240),
+    ] {
+      let line = PortraitTargetLine(nearRaw: near, farRaw: far)
+      XCTAssertThrowsError(
+        try PortraitGeometry.zoneForward(
+          line, up: V3(-1, 0, 0), focal: 680, lensCM: 90))
+    }
+  }
+
   func testZoneUsesDetectedCenterAndCameraHeadingAwayFromStation() throws {
     for (degrees, tee) in [(12.0, 35), (0.0, 0)] {
       let angle = degrees * Double.pi / 180
@@ -262,5 +371,62 @@ extension PortraitAnalysisTests {
     XCTAssertThrowsError(try solve(Pixel(450, 200)))
     XCTAssertThrowsError(try solve(Pixel(.nan, 200)))
     XCTAssertThrowsError(try solve(Pixel(650, -10)))
+  }
+}
+
+extension PortraitAnalysisTests {
+  func testZoneCompensatesForClubPerspectiveAndRejectsUnrelatedMotion() {
+    func blocks(_ x: Double, travel: Double) -> [Double] {
+      (0..<8).flatMap { i -> [Double] in
+        [x, 0, 0, 0, 0, x - 1, x + 1, travel * Double(i) / 7, 1, 0.3]
+      }
+    }
+    var club = blocks(0, travel: 4)
+    XCTAssertTrue(PortraitSolver.alignClub(&club, across: -0.21, height: 0.90))
+    XCTAssertEqual(club[70], 1.2, accuracy: 1e-6)
+    XCTAssertEqual(club[75], 0.2, accuracy: 1e-6)
+    XCTAssertEqual(club[76], 2.2, accuracy: 1e-6)
+    var person = blocks(-15, travel: 6)
+    XCTAssertFalse(PortraitSolver.alignClub(&person, across: -0.21, height: 0.90))
+    var stationary = blocks(0.1, travel: 0.8)
+    XCTAssertFalse(PortraitSolver.alignClub(&stationary, across: -0.21, height: 0.90))
+    var absent = [Double](repeating: 0, count: 80)
+    XCTAssertFalse(PortraitSolver.alignClub(&absent, across: -0.21, height: 0.90))
+  }
+}
+
+extension PortraitAnalysisTests {
+  func testZoneAllowsProjectedAimOffscreenButRejectsOffscreenTaps() throws {
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(669, 88))
+    let fix = try PortraitGeometry.zoneAlignment(
+      ballRaw: Pixel(718.5, 41), up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0,
+      targetLine: line)
+    XCTAssertLessThan(fix.targetRaw.y, 0)
+    XCTAssertThrowsError(
+      try FullSwingAlignment(
+        viewpoint: .trailArm, marks: [Pixel(0.92, 0.75), Pixel(1.1, 0.63)],
+        up: V3(-1, 0, 0), focal: 680, lensCM: 90, teeMM: 0))
+  }
+
+  func testLegacyEstimateSharesOriginalUntilReanalyzed() throws {
+    var take = try clip()
+    take.clock = try FullSwingClock(times: [0, 1.0 / 240], requestedFPS: 240)
+    try FileManager.default.createDirectory(at: take.folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: take.folder) }
+    func data(_ model: String) throws -> Data {
+      try JSONEncoder().encode(
+        PortraitAnalysis(
+          clipID: take.id, model: model, frame: 1, manual: false, addressRefined: false,
+          values: Array(repeating: 1, count: 12), track: [], optical: nil, flight: nil))
+    }
+    let legacy = take.folder.appending(path: "trail-arm-v2.json")
+    let old = try data("trail-arm-v2")
+    try old.write(to: legacy)
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), legacy)
+    XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v2")
+    try data(PortraitAnalysis.version).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
+    XCTAssertEqual(PortraitAnalysis.saved(take)?.model, PortraitAnalysis.version)
+    XCTAssertEqual(try Data(contentsOf: legacy), old)
   }
 }

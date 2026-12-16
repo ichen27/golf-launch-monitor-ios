@@ -2,6 +2,32 @@ import AVFoundation
 import Foundation
 import simd
 
+/// Club and physical ball height must change together. The portrait models
+/// support just one tee height per club. Capture only can use other heights.
+struct PortraitClubSelection: Equatable {
+  let name: String
+  let teeMM: Int
+
+  init(_ name: String, teeMM: Int? = nil) {
+    self.name = name
+    self.teeMM = teeMM ?? (name == "Driver" ? 35 : 0)
+  }
+
+  var position: String { teeMM == 0 ? "No tee" : "\(teeMM) mm tee" }
+
+  var problem: String? {
+    guard PortraitGeometry.clubKey(name) != nil else {
+      return "Choose a supported club for estimates or use Capture only."
+    }
+    let expected = Self(name)
+    guard teeMM == expected.teeMM else {
+      return
+        "Estimates for \(name) assume \(expected.position.lowercased()). Select the club again to reset the height."
+    }
+    return nil
+  }
+}
+
 /// Called exclusively on the camera's sample queue, except for setClub.
 /// The camera rolls continuously while any earlier movie is being analyzed.
 final class PortraitMonitor {
@@ -20,7 +46,8 @@ final class PortraitMonitor {
   private let trigger: PortraitTrigger
   private let buffer: PortraitBuffer
   private let lock = NSLock()
-  private var club: String
+  private var pendingClub: PortraitClubSelection?
+  private var selected: PortraitClubSelection
   private var stopped = false
   private var sequence: Int
   private var firstTime: Double?
@@ -39,11 +66,18 @@ final class PortraitMonitor {
     self.setup = setup
     self.session = session
     self.sequence = sequence
-    self.club = setup.club
+    self.selected = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
     self.emit = emit
     self.zone = zone
     if let zone {
       guard zone.valid else { throw Issue("Redraw the hitting zone.") }
+      if let line = zone.targetLine {
+        guard setup.upRaw.count == 3, let height = setup.lensCM else {
+          throw Issue("Check the phone position and lens height.")
+        }
+        _ = try PortraitGeometry.zoneForward(
+          line, up: V3(setup.upRaw), focal: setup.focalPixels / 2, lensCM: height)
+      }
       trigger = try PortraitTrigger(zone: zone)
     } else if let mark = setup.alignment?.ballRaw ?? ballOnly {
       trigger = try PortraitTrigger(ballRaw: mark)
@@ -53,8 +87,21 @@ final class PortraitMonitor {
     buffer = try PortraitBuffer(fps: setup.capture.fps) { message in emit(.stopped(message)) }
   }
 
-  func setClub(_ name: String) {
-    lock.withLock { club = name }
+  func setClub(_ selection: PortraitClubSelection) {
+    lock.withLock { pendingClub = selection }
+  }
+
+  // Apply changes at a frame boundary on the sample queue. Require a fresh
+  // resting-ball lock before accepting a departure with the new club.
+  func observeBall(_ pixel: CVPixelBuffer, at time: Double) -> PortraitTrigger.State {
+    if let change = lock.withLock({
+      defer { pendingClub = nil }
+      return pendingClub
+    }) {
+      selected = change
+      trigger.reset()
+    }
+    return trigger.observe(pixel, at: time)
   }
 
   func stop() {
@@ -68,7 +115,7 @@ final class PortraitMonitor {
   ) {
     guard !stopped else { return }
     guard FullSwingMount(up: up) == .portrait, setup.upRaw.count == 3,
-      zone != nil || simd_distance(up, V3(setup.upRaw)) < 0.035
+      (zone != nil && zone?.targetLine == nil) || simd_distance(up, V3(setup.upRaw)) < 0.035
     else {
       stop()
       emit(.stopped("Phone moved. Stand it upright and check the hitting area."))
@@ -77,7 +124,7 @@ final class PortraitMonitor {
     let time = sample.presentationTimeStamp.seconds
     buffer.append(sample)
     if firstTime == nil { firstTime = time }
-    let state = trigger.observe(pixel, at: time)
+    let state = observeBall(pixel, at: time)
     let ready = state == .armed && time - (firstTime ?? time) >= 2
     if ready != armed {
       armed = ready
@@ -88,29 +135,10 @@ final class PortraitMonitor {
     else { return }
     let impact = trigger.impactTime ?? time
     lastImpact = time
-    sequence += 1
-    let id = UUID()
     let date = Date().addingTimeInterval(impact - time)
-    // Never use a preview anchor as the ball. Zone sessions derive their
-    // camera-relative aim from the actual resting position on each swing.
     guard let ball = trigger.center, zone?.contains(ball) != false else { return }
-    let aligned: FullSwingAlignment?
-    if zone != nil {
-      aligned = try? PortraitGeometry.zoneAlignment(
-        ballRaw: ball, up: up, focal: setup.focalPixels / 2,
-        lensCM: setup.lensCM ?? 90, teeMM: setup.teeMM ?? 0)
-    } else {
-      aligned = try? setup.alignment?.translatedBall(
-        to: ball, up: up, focal: setup.focalPixels / 2,
-        lensCM: setup.lensCM ?? 90, teeMM: setup.teeMM ?? 0)
-    }
-    let clip = FullSwingClip(
-      id: id, requestedAt: date, club: lock.withLock { club }, mount: .portrait,
-      capture: now, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: setup.teeMM,
-      alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
-      configuredReadoutSeconds: setup.configuredReadoutSeconds,
-      automatic: .init(
-        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone))
+    let clip = makeClip(ball: ball, up: up, info: now, date: date)
+    let id = clip.id
     emit(.departure(id))
     do {
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
@@ -138,6 +166,28 @@ final class PortraitMonitor {
         }
       }
     }
+  }
+
+  func makeClip(ball: Pixel, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
+    sequence += 1
+    // Never use a preview anchor or a floor-line endpoint as the ball.
+    let aligned: FullSwingAlignment?
+    if zone != nil {
+      aligned = try? PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: setup.focalPixels / 2,
+        lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM, targetLine: zone?.targetLine)
+    } else {
+      aligned = try? setup.alignment?.translatedBall(
+        to: ball, up: up, focal: setup.focalPixels / 2,
+        lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM)
+    }
+    return FullSwingClip(
+      id: UUID(), requestedAt: date, club: selected.name, mount: .portrait,
+      capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: selected.teeMM,
+      alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
+      configuredReadoutSeconds: setup.configuredReadoutSeconds,
+      automatic: .init(
+        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone))
   }
 }
 
