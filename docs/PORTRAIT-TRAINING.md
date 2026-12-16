@@ -1,6 +1,6 @@
 # Trail-arm portrait analysis in Dimple
 
-Open **Full swing → Side · Portrait**. Follow the [mount guide](WHOLE-SWING-IOS.md) and choose **Frame swing**. Use the rear lens in portrait beside the right-handed golfer’s trail arm, looking toward the target. The training setup was 2.5 m back, 48 cm toward the feet and 90 cm above the ground, parallel to the target line and about 3° down.
+Choose a game or **Record** on the home screen. Follow the [mount guide](WHOLE-SWING-IOS.md) and choose **Frame swing**. Use the rear lens in portrait beside the right-handed golfer’s trail arm, looking toward the target. The training setup was 2.5 m back, 48 cm toward the feet and 90 cm above the ground, parallel to the target line and about 3° down.
 
 1. Choose the ball type and the club used. Use driver with a 35 mm tee, or 3 and 5 woods, 4–9 irons and PW, GW, SW or LW off the ground. The standard loft aliases are 46°, 50°, 56° and 60°. Other clubs can still be recorded.
 2. Optionally run **Timing** before selecting the hitting area. A signed, camera-specific sweep is a timing estimate. Without it the result flags the 0 ms assumption. The model accepts a nonnegative readout up to one frame along native sensor rows. Independently check the sweep before using results for validation.

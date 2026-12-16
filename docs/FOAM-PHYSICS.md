@@ -14,7 +14,7 @@ For a reproducible check, run `GameTests.testFoamImpactUsesAnglesAndDeliveryOnly
 
 ## Portrait gameplay
 
-Choose **Full swing → Side · Portrait → Foam** with the portrait bundle and `SWINGSCOPE_EXPERIMENTS=YES` plus `CLUB_MODEL_DIR` pointing to the folder containing `Delivery.bin`. See [automatic sessions](WHOLE-SWING-IOS.md#automatic-portrait-sessions). Regulation remains the default for new rounds.
+Open a game and choose **Foam** with the portrait bundle and `SWINGSCOPE_EXPERIMENTS=YES` plus `CLUB_MODEL_DIR` pointing to the folder containing `Delivery.bin`. See [automatic sessions](WHOLE-SWING-IOS.md#automatic-portrait-sessions). Regulation remains the default for new rounds.
 
 The portrait detector and path selector locate the ball. The app maps upright crop coordinates back to the native sensor, corrects times for the row sweep, and fits the short foam flight under three spin assumptions. At least five ball positions and a stable fit near the trigger are required. The separate club tracker uses the original pre-impact video and the calibrated viewing direction. The regulation portrait regressors and their launch-based fallback never supply foam delivery. The existing club impact simulation and foam gameplay flight profile supply the game launch and carry.
 

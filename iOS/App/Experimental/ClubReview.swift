@@ -143,7 +143,7 @@ struct ClubZoom: View {
           description: Text(club.failure ?? "Clubhead unavailable"))
       } else {
         let sample = club.samples[index]
-        HStack(spacing: 16) {
+        VStack(spacing: 12) {
           VStack {
             GeometryReader { geo in
               if let frame {
@@ -231,7 +231,7 @@ struct ClubZoom: View {
               )
               .font(.caption).foregroundStyle(quiet)
             }.font(.subheadline.bold()).monospacedDigit()
-          }.frame(width: 245)
+          }.frame(maxWidth: .infinity, maxHeight: 265)
         }
         .task(id: index) {
           frame = nil

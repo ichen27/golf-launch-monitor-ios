@@ -5,6 +5,15 @@ enum PortraitMode: String, CaseIterable {
   case range = "Range"
   case closest = "Closest to the Pin"
   case course = "Play a Course"
+  init(map: GameMap?) {
+    switch map?.mode {
+    case .range: self = .range
+    case .closest: self = .closest
+    case .course: self = .course
+    case nil: self = .practice
+    }
+  }
+
   var map: GameMap? {
     switch self {
     case .practice: return nil
@@ -40,14 +49,17 @@ enum PortraitMode: String, CaseIterable {
   private var capturing = Set<UUID>()
   private var last: UUID?
 
-  init(resume: RoundRecord? = nil) {
+  private let selectedMap: GameMap?
+  var gameMap: GameMap? {
+    if let selectedMap, PortraitMode(map: selectedMap) == mode { return selectedMap }
+    return mode.map
+  }
+
+  init(map: GameMap? = .range, resume: RoundRecord? = nil) {
     session.demo = false
-    if let resume, resume.portrait == true, resume.ended == nil,
-      let choice = PortraitMode.allCases.first(where: { $0.map?.id == resume.mapID })
-    {
-      mode = choice
-      session.open(resume)
-    }
+    selectedMap = resume?.map ?? map
+    mode = PortraitMode(map: selectedMap)
+    if let resume, resume.ended == nil { session.open(resume) }
   }
 
   var canPlay: Bool { mode == .practice || (pending && reservation == nil && !committing) }
@@ -83,8 +95,14 @@ enum PortraitMode: String, CaseIterable {
     // A zone may be empty. Solve geometry only after a real ball has been found.
     if mode != .practice && zone == nil { _ = try PortraitGeometry(setup) }
     let round: RoundRecord?
-    if let map = mode.map {
-      if let existing = session.round, existing.mapID == map.id {
+    if let map = gameMap {
+      if var existing = session.round, existing.mapID == map.id {
+        // Keep the saved checkpoint and shot sequence on older rounds.
+        // Change the camera flag only after setup and monitor creation succeed.
+        if existing.portrait != true {
+          existing.portrait = true
+          existing.portraitFoam = setup.foam
+        }
         guard existing.portraitFoam == setup.foam else {
           throw Issue("Resume with the original ball profile or start a new session.")
         }
@@ -126,7 +144,7 @@ enum PortraitMode: String, CaseIterable {
       }
     }
     if let round {
-      if session.round?.id != round.id {
+      if session.round?.id != round.id || session.round?.portrait != true {
         try session.persist(round)
         if !session.rounds.contains(where: { $0.id == round.id }) {
           session.rounds.insert(round, at: 0)

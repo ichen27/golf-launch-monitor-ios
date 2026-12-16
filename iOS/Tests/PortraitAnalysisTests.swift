@@ -27,6 +27,21 @@ final class PortraitAnalysisTests: XCTestCase {
       upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
   }
 
+  @MainActor func testPortraitRoutingAndUnchangedLegacyRoundBeforeStart() throws {
+    XCTAssertEqual(PortraitPlay(map: nil).mode, .practice)
+    for map in [GameMap.range, .closest] + GameMap.courses {
+      let fresh = PortraitPlay(map: map)
+      XCTAssertEqual(fresh.gameMap?.id, map.id)
+      XCTAssertNil(fresh.session.round)
+      let legacy = RoundRecord(map)
+      let resumed = PortraitPlay(resume: legacy)
+      XCTAssertEqual(resumed.session.round?.id, legacy.id)
+      XCTAssertEqual(resumed.gameMap?.id, legacy.mapID)
+      XCTAssertNil(resumed.session.round?.portrait)
+      XCTAssertEqual(resumed.mode, fresh.mode)
+    }
+  }
+
   func testPortraitReplayUsesUprightCropAndMovieTimes() throws {
     let take = try clip()
     let setup = try PortraitGeometry(take)

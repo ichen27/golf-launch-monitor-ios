@@ -1,7 +1,6 @@
 import SwiftUI
 
 @main struct SwingScope: App {
-  @UIApplicationDelegateAdaptor(DimpleOrientation.self) var orientation
   init() { Brand.prepare() }
   var body: some Scene {
     WindowGroup {
