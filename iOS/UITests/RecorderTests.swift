@@ -17,17 +17,48 @@ final class RecorderTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    func testPositionDiagramSwitchesBeforeStarting() {
+      let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing"]
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
+      app.buttons["range"].tap()
+      let behind = app.buttons["position.behind"]
+      let trail = app.buttons["position.trail"]
+      let lead = app.buttons["position.lead"]
+      XCTAssertTrue(behind.waitForExistence(timeout: 5))
+      XCTAssertTrue(behind.isSelected)
+      XCTAssertTrue(app.staticTexts["Position"].exists)
+      XCTAssertLessThan(lead.frame.midY, trail.frame.midY)
+      XCTAssertLessThan(trail.frame.midY, behind.frame.midY)
+      XCTAssertLessThan(behind.frame.midX, trail.frame.midX)
+      // Tap the dots directly. The navigation tests also tap their labels.
+      for (button, x) in [(trail, 0.2), (lead, 0.2), (behind, 0.76)] {
+        XCTAssertTrue(button.isHittable)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        button.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+        XCTAssertTrue(button.isSelected)
+        XCTAssertEqual(app.staticTexts["positionTitle"].label, button.label)
+        XCTAssertEqual(app.buttons["horizontalGuide"].exists, trail.isSelected)
+        XCTAssertEqual(app.staticTexts["leadNotice"].exists, lead.isSelected)
+        XCTAssertEqual(app.buttons["shotDelay"].exists, !lead.isSelected)
+        XCTAssertFalse(app.buttons["cameraGuide"].exists)
+        capture("Range " + button.label)
+      }
+    }
+
     func testCameraChoiceAndCancellationAcrossGames() {
       let app = XCUIApplication()
       app.launch()
       for game in ["range", "course", "closest", "shotLabMode"] {
         XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 10))
         app.buttons[game].tap()
-        let chooser = app.segmentedControls["captureView"]
-        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-        XCTAssertEqual(chooser.buttons["Strike"].exists, game == "range")
-        if game == "range" { chooser.buttons["Horizontal"].tap() }
-        XCTAssertTrue(chooser.buttons["Horizontal"].isSelected)
+        let trail = app.buttons["position.trail"]
+        XCTAssertTrue(trail.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["position.lead"].exists, game == "range")
+        if game == "range" { trail.tap() }
+        XCTAssertTrue(trail.isSelected)
+        XCTAssertTrue(app.buttons["horizontalGuide"].exists)
         capture("Camera options " + game)
         if game == "range" {
           app.buttons["horizontalGuide"].tap()
@@ -47,7 +78,7 @@ final class RecorderTests: XCTestCase {
         XCTAssertLessThan(app.frame.width, app.frame.height)
       }
       app.buttons["closest"].tap()
-      app.segmentedControls["captureView"].buttons["Swing"].tap()
+      app.buttons["position.behind"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
       XCTAssertLessThan(app.frame.width, app.frame.height)
@@ -61,7 +92,7 @@ final class RecorderTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 12))
         app.buttons[game].tap()
-        app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+        app.buttons["position.trail"].tap()
         app.buttons["setUpCamera"].tap()
         XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
         if app.staticTexts["Capture only · BallNet unavailable"].exists {
@@ -83,7 +114,7 @@ final class RecorderTests: XCTestCase {
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       app.buttons["range"].tap()
-      app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+      app.buttons["position.trail"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
       if app.staticTexts["Capture only · BallNet unavailable"].exists {
@@ -97,7 +128,7 @@ final class RecorderTests: XCTestCase {
       app.buttons["Save & exit"].tap()
       XCTAssertTrue(app.buttons["resumeLast"].waitForExistence(timeout: 8))
       app.buttons["closest"].tap()
-      app.segmentedControls["captureView"].buttons["Swing"].tap()
+      app.buttons["position.behind"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
       app.buttons["Done"].tap()
@@ -108,11 +139,11 @@ final class RecorderTests: XCTestCase {
       app.buttons["sessions"].tap()
       let row = app.buttons.matching(identifier: "sessionRow").firstMatch
       XCTAssertTrue(row.waitForExistence(timeout: 6))
-      XCTAssertTrue(row.label.contains("Horizontal"))
+      XCTAssertTrue(row.label.contains("Trail-side close-up"))
       capture("Saved camera choices")
       row.tap()
       XCTAssertTrue(app.staticTexts["sessionCamera"].waitForExistence(timeout: 6))
-      XCTAssertTrue(app.staticTexts["sessionCamera"].label.contains("Horizontal"))
+      XCTAssertTrue(app.staticTexts["sessionCamera"].label.contains("Trail-side close-up"))
       app.buttons["resumeSession"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
     }
@@ -122,16 +153,23 @@ final class RecorderTests: XCTestCase {
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       app.buttons["range"].tap()
-      let chooser = app.segmentedControls["captureView"]
-      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-      chooser.buttons["Strike"].tap()
+      let lead = app.buttons["position.lead"]
+      XCTAssertTrue(lead.waitForExistence(timeout: 5))
+      lead.tap()
+      XCTAssertTrue(lead.isSelected)
+      XCTAssertTrue(app.staticTexts["leadNotice"].exists)
+      XCTAssertFalse(app.buttons["shotDelay"].exists)
+      capture("Lead side")
       app.buttons["setUpCamera"].tap()
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
       XCTAssertTrue(app.buttons["strikeDirection"].exists)
       back.tap()
-      XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-      XCTAssertTrue(chooser.buttons["Swing"].isSelected)
+      let behind = app.buttons["position.behind"]
+      XCTAssertTrue(behind.waitForExistence(timeout: 5))
+      XCTAssertTrue(behind.isSelected)
+      XCTAssertTrue(app.buttons["shotDelay"].exists)
+      capture("Behind")
     }
 
     func testPortraitAutoSetup() throws {
@@ -280,8 +318,8 @@ final class RecorderTests: XCTestCase {
       if before {
         XCTAssertTrue(resume.label.hasPrefix("Resume "))
         let camera = try XCTUnwrap(resume.value as? String)
-        let horizontal = camera.hasPrefix("Horizontal")
-        XCTAssertTrue(horizontal || camera.hasPrefix("Swing"))
+        let horizontal = camera.hasPrefix("Trail-side")
+        XCTAssertTrue(horizontal || camera.hasPrefix("Behind"))
         resume.tap()
         let setup = app.buttons[horizontal ? "primary" : "cameraGuide"]
         XCTAssertTrue(setup.waitForExistence(timeout: 8))
@@ -348,7 +386,7 @@ final class RecorderTests: XCTestCase {
       entry.tap()
       XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
       XCTAssertFalse(app.buttons["shotDelay"].exists)
-      XCTAssertFalse(app.segmentedControls["captureView"].buttons["Strike"].exists)
+      XCTAssertFalse(app.buttons["position.lead"].exists)
       capture("Shot Lab Setup")
       app.buttons["setUpCamera"].tap()
       guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
@@ -377,7 +415,7 @@ final class RecorderTests: XCTestCase {
       app.launch()
       XCTAssertTrue(app.buttons["shotLabMode"].waitForExistence(timeout: 10))
       app.buttons["shotLabMode"].tap()
-      app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+      app.buttons["position.trail"].tap()
       app.buttons["setUpCamera"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
       if app.staticTexts["Capture only · BallNet unavailable"].exists {

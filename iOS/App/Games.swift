@@ -114,7 +114,7 @@ struct GameOptions: Codable, Equatable {
 enum GameCamera: String, Codable, CaseIterable {
   case swing, horizontal
 
-  var label: String { self == .swing ? "Swing · Full body" : "Horizontal · Club and ball" }
+  var label: String { PhonePosition(self).title }
 
   static let preferenceKey = "Dimple.gameCamera"
   static func preferred(in defaults: UserDefaults = .standard) -> Self {

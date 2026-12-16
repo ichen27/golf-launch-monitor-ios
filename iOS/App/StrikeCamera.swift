@@ -43,7 +43,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         guard let self, self.requested == id else { return }
         guard allowed else {
           self.requested = nil
-          self.onStatus?("Allow camera access in Settings to use Strike.")
+          self.onStatus?("Allow camera access in Settings to use this position.")
           return
         }
         self.queue.async { self.open(id) }
@@ -95,7 +95,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
           NotificationCenter.default.addObserver(forName: name, object: session, queue: nil) {
             [weak self] _ in
             self?.queue.async { [weak self] in
-              self?.fail("Camera interrupted. Reopen Strike to try again.", id: id)
+              self?.fail("Camera interrupted. Reopen the camera to try again.", id: id)
             }
           })
       }
@@ -113,7 +113,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         if self.motion.deviceMotion == nil {
           self.fail("Motion data unavailable. Check motion access in Settings.", id: id)
         } else if !self.lastPreview.isFinite {
-          self.fail("No usable camera frames. Reopen Strike to try again.", id: id)
+          self.fail("No usable camera frames. Reopen the camera to try again.", id: id)
         }
       }
     } catch {
@@ -151,7 +151,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       return (format, fps, size.width)
     }
     guard let (format, rate, _) = formats.max(by: { ($0.1, $0.2) < ($1.1, $1.2) })
-    else { throw Issue("Strike requires a 120 or 240 fps rear camera.") }
+    else { throw Issue("This position requires a 120 or 240 fps rear camera.") }
 
     let input = try AVCaptureDeviceInput(device: device)
     let output = AVCaptureVideoDataOutput()
@@ -274,7 +274,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         defer { self.previewSlot.signal() }
         guard self.requested == id else { return }
         guard let frame else {
-          self.queue.async { self.fail("Camera preview unavailable. Reopen Strike.", id: id) }
+          self.queue.async { self.fail("Camera preview unavailable. Reopen the camera.", id: id) }
           return
         }
         self.onPreview?(frame)

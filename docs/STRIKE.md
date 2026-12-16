@@ -1,19 +1,19 @@
-# Strike · high front-side camera
+# Lead-side close-up
 
-Strike is an experimental, unscored Range camera. It tracks a white regulation ball and the approaching clubhead, then replays a short sequence around departure. The camera is across from the player and a little ahead of the ball, looking down at the mat. The existing full-body mode is called Swing.
+Choose **Lead side** in Range for experimental, unscored impact review. It tracks a white regulation ball and the approaching clubhead, then replays a short sequence around departure. The camera is across from the player and a little ahead of the ball, looking down at the mat. For full-body replay, select [Behind](WHOLE-SWING-IOS.md).
 
 See [neural refinement and its paired results](STRIKE-NEURAL.md) for the optional ball, club, optical confidence, speed and spin models. The original geometric and ridge baseline is documented below.
 
 ## Set up a physical trial
 
-1. Open a fresh **Range → Strike → Open Strike**. Mount the phone securely outside the swing and flight path. Turn its top edge left. Use the wide rear camera in bright light. The exposure display is the device reading, which can lag the individual frame.
+1. On **Play**, choose **Range**. Under **Position**, tap **Lead side**, then **Set up camera**. Mount the phone securely outside the swing and flight path. Turn its top edge left. Use the wide rear camera in bright light. The exposure display is the device reading, which can lag the individual frame.
 2. For a starting point, put the lens around 1.6 m above the ball, roughly 1 m across the target line and 40 cm downrange. Aim down about 58°. Keep the phone's long edge parallel to the target line. The camera looks across the line at a point **ahead** of the ball. Turning it back to point directly at the ball changes the direction reference. Use another location if equipment or the player would enter the swing or shot path.
 3. Confirm the arrow points along play. Place the ball about one third of the way across the preview, leaving the other two thirds for flight. Tap the ball. The ring follows the lock. Check for 240 fps, short exposure near 1/6000 s and a level mount. At 120 fps the camera can record fewer positions and optical spin is disabled.
 4. For ordinary balls leave **Asymmetric dots** off. Enable it only for irregular, high-contrast, widely distributed dots. Lines, repeated logos and symmetric patterns can alias. The optical estimator only accepts sufficiently supported rotation tracks. Check the source beside the reading.
-5. For field data, enable **Save every burst** once, then replace the ball near the original mark after each swing. Allow about 27 MB per event. Unclear departures are saved too. When off, only the latest burst is available until **Review frames → Save burst to Files**. Leaving Strike discards an unsaved attempt. Review pauses the camera. Return to live before hitting again.
+5. For field data, enable **Save every burst** once, then replace the ball near the original mark after each swing. Allow about 27 MB per event. Unclear departures are saved too. When off, only the latest burst is available until **Review frames → Save burst to Files**. Leaving this view discards an unsaved attempt. Review pauses the camera. Return to live before hitting again.
 6. Match every attempt against an independent launch monitor in order, including misses and practice swings. Note the club, ball markings, mount, lighting and any swing without an event. Check the horizontal offset against impact tape or another independent mark. Keep several shots from a later session for validation.
 
-A shot with no event produces no file. A departure without enough sharp samples shows **No read**. Moving the phone, a large timestamp gap or a misaligned mount clears tracking. A ball pickup can also cause a no-read. No Strike shot changes course scores, session history or the portrait detector.
+A shot with no event produces no file. A departure without enough sharp samples shows **No read**. Moving the phone, a large timestamp gap or a misaligned mount clears tracking. A ball pickup can also cause a no-read. Lead-side shots leave course scores, session history and the portrait detector unchanged.
 
 ## Reading the result
 

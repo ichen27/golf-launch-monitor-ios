@@ -17,6 +17,16 @@ final class PlayAndHistoryTests: XCTestCase {
     return shot
   }
 
+  func testPhonePositionsPreserveTheTwoExistingGameCameras() {
+    XCTAssertEqual(PhonePosition(.swing), .behind)
+    XCTAssertEqual(PhonePosition(.horizontal), .trail)
+    XCTAssertEqual(PhonePosition.behind.camera, .swing)
+    XCTAssertEqual(PhonePosition.trail.camera, .horizontal)
+    XCTAssertNil(PhonePosition.lead.camera)
+    XCTAssertEqual(GameCamera.swing.label, "Behind · Full body")
+    XCTAssertEqual(GameCamera.horizontal.label, "Trail-side close-up")
+  }
+
   func testSavedCameraIsIndependentOfTheNextGameAndReadsOldSessions() throws {
     let suite = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -96,7 +106,7 @@ final class PlayAndHistoryTests: XCTestCase {
     recorded.sourceSignal = .motion
     XCTAssertTrue(SessionSummary(older, shots: [recorded], clips: []).accepted.isEmpty)
     older.portrait = true
-    XCTAssertEqual(SessionSummary(older, shots: [recorded], clips: []).cameraLabel, "Horizontal + Swing")
+    XCTAssertEqual(SessionSummary(older, shots: [recorded], clips: []).cameraLabel, "Trail side + Behind")
     XCTAssertEqual(older.camera, .swing)
   }
 

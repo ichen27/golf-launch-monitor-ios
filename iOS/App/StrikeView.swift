@@ -17,10 +17,10 @@ struct StrikeView: View {
               monitor.stop()
               swing()
             } label: {
-              Label("Swing", systemImage: "chevron.left")
+              Label("Behind", systemImage: "chevron.left")
             }.accessibilityIdentifier("returnToSwing")
             Spacer()
-            Text("Strike").font(.serif(23))
+            Text("Lead side").font(.serif(23))
             Text("PILOT").foregroundStyle(accent).font(.caption2.bold())
             Spacer()
             Button("Done") {

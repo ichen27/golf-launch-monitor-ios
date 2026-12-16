@@ -2,15 +2,19 @@
 
 The iPhone simulator previews use synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
 
-## Choose a camera
+## Choose a position
 
-Choose **Swing** for full-body replay or **Horizontal** for a closer look at the club and ball. The same choice is available in all four modes. **Strike** is an unscored Range experiment. The [placement comparison](../../docs/HORIZONTAL-VIEWS.md) explains the closer trial.
+Under **Position**, tap a dot to see where to put the phone. The diagram shows a right-handed golfer from above. All four modes offer **Behind** for full-body replay and **Trail side** for a [close-up of the club and ball](../../docs/HORIZONTAL-VIEWS.md). A new Range session also offers **Lead side** for [experimental, unscored impact review](../../docs/STRIKE.md).
 
-| Range | Horizontal placement | Play a Course | Closest to the Pin |
-| --- | --- | --- | --- |
-| ![Range camera choices](cameras/range.jpg) | ![Closer trial as seen standing behind the ball](cameras/placement.jpg) | ![Course camera and round settings](cameras/course.jpg) | ![Camera choice and target distance](cameras/closest.jpg) |
+| Behind | Trail side | Lead side |
+| --- | --- | --- |
+| ![Behind for full-body replay](cameras/range.jpg) | ![Trail-side clubhead and ball view](cameras/trail.jpg) | ![Lead-side impact trial](cameras/lead.jpg) |
 
-Captured on the Dimple iPhone 18 Pro simulator at [93772b6](https://github.com/ichen27/golf-launch-monitor-ios/commit/93772b6). The installed Unity framework and scene data matched the simulator export. The older landscape examples below show the horizontal recorder.
+[Download the interactive Range preview](cameras/position.html?raw=1) and open it in a browser. The dots switch between simulator screenshots. Only the position selector is interactive in this preview.
+
+[Trail-side placement guide](cameras/placement.jpg) · [Play a Course](cameras/course.jpg) · [Closest to the Pin](cameras/closest.jpg) · [Shot Lab](cameras/lab.jpg)
+
+Captured on the Dimple Mat Alignment simulator at [8508a8c](https://github.com/ichen27/golf-launch-monitor-ios/commit/8508a8c69b0fd53d78c65be0e9d65a21f0ae12cf). The installed Unity frameworks and scene data matched the simulator export.
 
 ## Choose a mode
 

@@ -102,8 +102,7 @@ extension GameOptions {
 struct GameSetup: View {
   let map: GameMap
   let openStrike: (() -> Void)?
-  // A nil choice opens Strike without creating a round or replacing the last game camera.
-  @State private var camera: GameCamera?
+  @State private var position: PhonePosition
   let proceed: (GameOptions, GameCamera) -> Void
   @State private var options: GameOptions
   @State private var conditions = false
@@ -115,7 +114,7 @@ struct GameSetup: View {
   init(map: GameMap, initialCamera: GameCamera = .preferred(), openStrike: (() -> Void)? = nil,
        proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
-    _camera = State(initialValue: initialCamera)
+    _position = State(initialValue: PhonePosition(initialCamera))
     self.openStrike = openStrike
     self.proceed = proceed
     _options = State(initialValue: .saved(for: map))
@@ -140,7 +139,9 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            cameraChoice
+            PositionPicker(selection: $position, allowsLead: map.mode == .range && openStrike != nil) {
+              placement = true
+            }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
             if map.mode == .course {
               courseSettings
             } else if map.mode == .closest {
@@ -153,7 +154,7 @@ struct GameSetup: View {
               Divider()
               Text("See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
                 .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
-            } else if camera != nil {
+            } else if position.camera != nil {
               DelayPicker()
               Divider()
               if map.mode == .course {
@@ -166,49 +167,20 @@ struct GameSetup: View {
           }.padding(.horizontal, 23)
         }
       }.scrollBounceBehavior(.basedOnSize)
-      Button(camera == nil ? "Open Strike" : "Set up camera") {
-        guard let camera else { openStrike?(); return }
+      Button("Set up camera") {
+        guard let camera = position.camera else { openStrike?(); return }
         options.remember(for: map)
         camera.remember()
         proceed(options, camera)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
     }
-    .presentationDetents(map.mode == .course || typeSize.isAccessibilitySize
-      ? [.large] : [.height(map.mode == .shotLab ? 390 : (map.mode == .range ? 450 : 506)), .large])
+    .presentationDetents(map.mode == .course || typeSize > .large
+      ? [.large] : [.height(map.mode == .closest ? 688 : 630), .large])
     .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }
-  }
-
-  private var cameraChoice: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text("CAMERA").font(.caption2.bold()).tracking(1.5).foregroundStyle(quiet)
-      Picker("Camera", selection: $camera) {
-        Text("Swing").tag(GameCamera?.some(.swing))
-        Text("Horizontal").tag(GameCamera?.some(.horizontal))
-        if map.mode == .range && openStrike != nil {
-          Text("Strike").tag(GameCamera?.none)
-        }
-      }.pickerStyle(.segmented).accessibilityIdentifier("captureView")
-      Group {
-        switch camera {
-        case .swing:
-          Text("Stand the phone upright behind you for full-body replay. Keep your feet, club and ball in frame.")
-        case .horizontal:
-          VStack(alignment: .leading, spacing: 0) {
-            Text("Turn the phone sideways, top edge left. Frame the clubhead, ball and early flight from behind.")
-            Button { placement = true } label: {
-              Label("Where to place the phone", systemImage: "viewfinder")
-                .font(.footnote.weight(.semibold)).frame(minHeight: 44)
-            }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("horizontalGuide")
-          }
-        case nil:
-          Text("Experimental · Unscored. Mount high across from you for impact review with a white regulation ball.")
-        }
-      }.font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
-    }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
   }
 
   private var courseSettings: some View {
@@ -277,7 +249,7 @@ struct HorizontalGuide: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
-        SetupTitle(title: "Horizontal")
+        SetupTitle(title: "Trail-side close-up")
         Text("Stand behind the ball and look toward the target. Measure from the ball to the rear lens.")
           .foregroundStyle(quiet)
         Picker("Compare positions", selection: $closer) {
@@ -313,7 +285,7 @@ struct HorizontalGuide: View {
         Text("Lens height · 89 cm").font(.headline)
         Text(closer
           ? "Move 12 cm forward and 3 cm right from the reference. The ball looks larger, but the club can leave the frame sooner. Spin accuracy is unverified."
-          : "Keep the stand in your own bay, clear of the swing and ball path. If there’s no room, use Swing.")
+          : "Keep the stand in your own bay, clear of the swing and ball path. If there’s no room, choose Behind.")
         Text("Enter the actual lens height and mark aim again after every move. These positions are guides for right-handed play.")
           .font(.footnote).foregroundStyle(quiet)
       }.padding(22)
