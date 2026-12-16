@@ -298,6 +298,13 @@ enum PortraitMode: String, CaseIterable {
         (clip.foam != nil) == (result.foam != nil)
       else { throw Issue("No matching automatic reading.") }
       guard let flight = result.projection else {
+        if let foam = result.foam, let launch = foam.launch, launch.mph.isFinite, launch.mph > 0 {
+          if last == clip.id {
+            feedback = String(format: "Foam tracked at %.1f mph · %@", launch.mph, foam.status)
+          }
+          // Leave carry blank and the game watch open for the next shot.
+          return
+        }
         throw Issue(result.foam?.status ?? "No usable trajectory.")
       }
       guard !eligible || reply != nil else { throw Issue("No pending swing request.") }
@@ -341,7 +348,7 @@ enum PortraitMode: String, CaseIterable {
       else {
         throw Issue("Foam reading does not match the selected club.")
       }
-      calibration = try PortraitGeometry(clip).foamSetup(clip)
+      calibration = try PortraitGeometry(clip).foamSetup(clip, refinedBall: result.refinedFoamBall)
       coefficients = RegulationFlight.flightProfile
     } else {
       calibration = .initial

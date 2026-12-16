@@ -29,10 +29,19 @@ struct PortraitGeometry {
 
   // Detector crops are upright. The foam fit, rolling shutter and club
   // tracker all operate in the original 960 × 540 sensor coordinates.
-  func foamSetup(_ clip: FullSwingClip) throws -> Calibration {
+  func foamSetup(_ clip: FullSwingClip, refinedBall: Pixel? = nil) throws -> Calibration {
     guard let profile = clip.foam, profile.isValid, clip.upRaw.count == 3,
       let height = clip.lensCM, let tee = clip.teeMM
     else { throw Issue("Check the foam ball and camera setup.") }
+    var alignment = self.alignment
+    if let refinedBall {
+      guard let zone = clip.automatic?.zone, zone.contains(refinedBall),
+        refinedBall.distance(alignment.ballRaw) <= 6
+      else { throw Issue("Invalid refined foam position.") }
+      alignment = try Self.zoneAlignment(
+        ballRaw: refinedBall, up: V3(clip.upRaw), focal: focal, lensCM: height,
+        teeMM: tee, targetLine: zone.targetLine)
+    }
     return Calibration(
       up: V3(clip.upRaw), focal: focal, height: Double(height) / 100,
       tee: Double(tee) / 1000, k1: 0, readout: scan, ball: alignment.ballRaw,

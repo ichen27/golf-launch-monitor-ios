@@ -54,13 +54,25 @@ enum PortraitMovie {
     }
   }
 
-  static func window(at i: Int, times: [Double]) throws -> Range<Int> {
-    guard i >= 6, i + 9 < times.count else { throw Issue("Leave more video around impact.") }
+  // The regulation model expects a fixed 240 fps burst. The foam solver fits
+  // actual timestamps, so it can cross one short gap after the club has passed.
+  // Require continuous samples through impact and the first two outgoing ticks.
+  static func window(at i: Int, times: [Double], foam: Bool = false) throws -> Range<Int> {
+    guard i >= 6, i < times.count - 9 else { throw Issue("Leave more video around impact.") }
     let range = i - 6..<i + 10
+    var missing = 0.0
     for j in range {
-      guard abs((times[j] - times[i]) * 240 - Double(j - i)) <= 0.15,
-        j == range.lowerBound || abs((times[j] - times[j - 1]) * 240 - 1) <= 0.05
-      else { throw Issue("Dropped frames near impact. Try another take.") }
+      if j > range.lowerBound {
+        let step = (times[j] - times[j - 1]) * 240
+        let ticks = step.rounded()
+        guard abs(step - ticks) <= 0.05,
+          ticks == 1 || (foam && j > i + 2 && missing == 0 && (2...4).contains(ticks))
+        else { throw Issue("Dropped frames near impact. Try another take.") }
+        missing += ticks - 1
+      }
+      guard abs((times[j] - times[i]) * 240 - Double(j - i) - missing) <= 0.15 else {
+        throw Issue("Irregular camera timing near impact. Try another take.")
+      }
     }
     return range
   }
