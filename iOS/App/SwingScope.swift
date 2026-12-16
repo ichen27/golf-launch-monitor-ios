@@ -9,7 +9,10 @@ import SwiftUI
     _ application: UIApplication,
     supportedInterfaceOrientationsFor window: UIWindow?
   ) -> UIInterfaceOrientationMask {
-    Self.supported
+    // Unity keeps its own landscape-only controller after its window is hidden.
+    // Restricting that window to portrait on exit raises an orientation exception.
+    if let window, GolfRuntime.owns(window) { return [.portrait, .landscapeRight] }
+    return Self.supported
   }
 
   static func apply(_ camera: GameCamera?) {
@@ -311,10 +314,10 @@ struct RecorderView: View {
             Text(
               state.demo
                 ? "This example includes the camera measurements."
-                : "Try a stand 2.5 m away, 45° behind the hitting spot. Set it opposite you, clear of your swing."
+                : "Looking downrange, start 1.77 m behind the ball and 57 cm right. Stay clear of the swing and shot."
             ).font(.subheadline).foregroundStyle(quiet)
             if !state.demo {
-              Text("Top edge left. Keep the mat and early flight in view.")
+              Text("Top edge left. Frame the ball and early flight. See Help for the closer trial.")
                 .font(.subheadline).foregroundStyle(quiet)
             }
             if !ready {

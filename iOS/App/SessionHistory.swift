@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SessionSummary {
   let session: RoundRecord
+  let cameraLabel: String
   let accepted: [Shot]
   let recordings: Set<UUID>
   let unlinked: [FullSwingClip]
@@ -10,21 +11,29 @@ struct SessionSummary {
   init(_ round: RoundRecord, shots: [Shot], clips: [FullSwingClip]) {
     session = round
     let items = shots.filter { $0.roundID == round.id }
+    // Older versions let players continue a horizontal round in Swing.
+    let hasEarlierAngle = round.cameraModel == nil && round.camera == .swing
+      && items.contains { !$0.virtual && $0.portraitClipID == nil }
+    cameraLabel = hasEarlierAngle ? "Horizontal + Swing" : round.camera.label
     let linked = Set(items.map { $0.portraitClipID ?? $0.id })
     let videos = clips.filter { $0.automatic?.session == round.id }
     unlinked = videos.filter { !linked.contains($0.id) }
     recordings = Set(videos.map(\.id)).union(items.filter(\.hasMovie).map { $0.portraitClipID ?? $0.id })
     accepted = items.filter { shot in
-      guard let stroke = shot.game else {
-        // Old standalone recordings predate game acknowledgements.
-        return round.cameraModel == nil && round.camera == .horizontal && shot.carry != nil
-      }
+      guard let stroke = shot.game else { return Self.standalone(shot, in: round) }
       return stroke.id == shot.id && stroke.mulligan != true && shot.id != round.checkpoint?.pending
     }
   }
 
+  // Catalyst and early standalone recorders have no game settings or checkpoint.
+  // A late automatic capture can have carry even if the game rejected the shot.
+  static func standalone(_ shot: Shot, in round: RoundRecord) -> Bool {
+    round.camera == .horizontal && round.mode == .range && round.options == nil
+      && round.checkpoint == nil && shot.sourceSignal == nil && shot.carry != nil
+  }
+
   var detail: String {
-    var info = [session.camera.label, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
+    var info = [cameraLabel, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
     if session.mode == .course {
       info.append((session.options?.holes ?? .all).rawValue)
       let scores = session.checkpoint?.scores.compactMap { $0 } ?? []
@@ -136,7 +145,7 @@ struct SessionDetail: View {
             ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
               Text(round.title).font(.headline)
-              Text(round.camera.label).font(.subheadline).foregroundStyle(quiet)
+              Text(accepted?.cameraLabel ?? round.camera.label).font(.subheadline).foregroundStyle(quiet)
                 .accessibilityIdentifier("sessionCamera")
               if round.camera == .swing {
                 Text(
@@ -281,7 +290,7 @@ struct SessionDetail: View {
                       s.date.formatted(date: .omitted, time: .standard),
                       s.game?.mulligan == true ? "Mulligan" : nil,
                       round?.checkpoint?.pending == s.id ? "Pending" : nil,
-                      s.game == nil && (round?.cameraModel != nil || round?.camera == .swing) ? "Unscored" : nil,
+                      s.game == nil && round.map({ !SessionSummary.standalone(s, in: $0) }) == true ? "Unscored" : nil,
                       s.hasMovie ? nil : "Video unavailable",
                     ].compactMap { $0 }.joined(separator: " · ")
                   ).font(.caption).foregroundStyle(quiet)

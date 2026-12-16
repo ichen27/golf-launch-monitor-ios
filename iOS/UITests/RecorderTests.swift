@@ -29,6 +29,16 @@ final class RecorderTests: XCTestCase {
         if game == "range" { chooser.buttons["Horizontal"].tap() }
         XCTAssertTrue(chooser.buttons["Horizontal"].isSelected)
         capture("Camera options " + game)
+        if game == "range" {
+          app.buttons["horizontalGuide"].tap()
+          let guide = app.segmentedControls["comparePositions"]
+          XCTAssertTrue(guide.waitForExistence(timeout: 5))
+          guide.buttons["Closer · Trial"].tap()
+          XCTAssertTrue(guide.buttons["Closer · Trial"].isSelected)
+          capture("Closer horizontal mount")
+          app.buttons["closeSetup"].firstMatch.tap()
+          XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        }
         app.buttons["setUpCamera"].tap()
         XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
@@ -42,6 +52,29 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
       XCTAssertLessThan(app.frame.width, app.frame.height)
       app.buttons["Done"].tap()
+    }
+
+    func testHorizontalCourseAndPin() throws {
+      for game in ["course", "closest"] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
+        app.launch()
+        XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 12))
+        app.buttons[game].tap()
+        app.segmentedControls["captureView"].buttons["Horizontal"].tap()
+        app.buttons["setUpCamera"].tap()
+        XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
+        if app.staticTexts["Capture only · BallNet unavailable"].exists {
+          throw XCTSkip("Requires the local camera model.")
+        }
+        app.buttons["primary"].tap()
+        let web = app.webViews.firstMatch
+        let result = game == "course" ? web.buttons["Mulligan"] : app.buttons["nextExample"]
+        XCTAssertTrue(result.waitForExistence(timeout: 70), game)
+        XCTAssertFalse(web.buttons["Hit shot"].exists)
+        capture("Horizontal result " + game)
+        app.terminate()
+      }
     }
 
     func testHorizontalSessionKeepsCameraOnResume() throws {

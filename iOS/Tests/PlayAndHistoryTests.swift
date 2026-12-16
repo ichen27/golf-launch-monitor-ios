@@ -80,6 +80,26 @@ final class PlayAndHistoryTests: XCTestCase {
     XCTAssertFalse(state.startHorizontal())
   }
 
+  func testStandaloneCarryAndUnacknowledgedGameCaptureStayDistinct() {
+    let standalone = RoundRecord(.range, camera: .horizontal)
+    var recorded = shot(in: standalone)
+    recorded.game = nil
+    recorded.rangeFlight = RegulationProjection(
+      launch: .init(mph: 90, elevation: 20, direction: 0, rpm: 4500, axis: 0),
+      usedOpticalSpin: false, carryYards: 120, sideYards: 0, peakFeet: 50, seconds: 5,
+      landingAngle: 42, points: [], stepSeconds: 0.1, modelVersion: 0)
+    XCTAssertTrue(SessionSummary.standalone(recorded, in: standalone))
+    let game = RoundRecord(.range, options: GameOptions(), camera: .horizontal)
+    XCTAssertFalse(SessionSummary.standalone(recorded, in: game))
+    var older = RoundRecord(.range)
+    recorded.roundID = older.id
+    recorded.sourceSignal = .motion
+    XCTAssertTrue(SessionSummary(older, shots: [recorded], clips: []).accepted.isEmpty)
+    older.portrait = true
+    XCTAssertEqual(SessionSummary(older, shots: [recorded], clips: []).cameraLabel, "Horizontal + Swing")
+    XCTAssertEqual(older.camera, .swing)
+  }
+
   func testResumeSkipsFinishedAndUnavailableRounds() throws {
     let prior = RoundRecord(.range)
     var finished = RoundRecord(.closest)

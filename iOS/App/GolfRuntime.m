@@ -32,6 +32,10 @@ static id<GolfEngine> engine;
             [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Data/globalgamemanagers"]];
 }
 
++ (BOOL)owns:(UIWindow *)window {
+    return engine != nil && engine.appController.window == window;
+}
+
 + (UIView *)startInWindow:(UIWindow *)host {
     if (!engine) {
         NSBundle *bundle = [self framework];

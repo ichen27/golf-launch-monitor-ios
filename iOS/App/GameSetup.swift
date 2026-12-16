@@ -108,6 +108,7 @@ struct GameSetup: View {
   @State private var options: GameOptions
   @State private var conditions = false
   @State private var preview = false
+  @State private var placement = false
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.dismiss) private var dismiss
 
@@ -170,7 +171,8 @@ struct GameSetup: View {
         .padding(.horizontal, 22).padding(.vertical, 16)
     }
     .presentationDetents(map.mode == .course || typeSize.isAccessibilitySize
-      ? [.large] : [.height(map.mode == .range ? 430 : 486), .large])
+      ? [.large] : [.height(map.mode == .range ? 450 : 506), .large])
+    .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }
@@ -189,9 +191,15 @@ struct GameSetup: View {
       Group {
         switch camera {
         case .swing:
-          Text("Stand the phone upright behind you. Keep your full swing and the ball in frame.")
+          Text("Stand the phone upright behind you for full-body replay. Keep your feet, club and ball in frame.")
         case .horizontal:
-          Text("Turn the phone sideways, top edge left. Frame the clubhead, ball and early flight from behind.")
+          VStack(alignment: .leading, spacing: 0) {
+            Text("Turn the phone sideways, top edge left. Frame the clubhead, ball and early flight from behind.")
+            Button { placement = true } label: {
+              Label("Where to place the phone", systemImage: "viewfinder")
+                .font(.footnote.weight(.semibold)).frame(minHeight: 44)
+            }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("horizontalGuide")
+          }
         case nil:
           Text("Experimental · Unscored. Mount high across from you for impact review with a white regulation ball.")
         }
@@ -253,5 +261,58 @@ struct GameSetup: View {
       Text("Blue tees · Automatic putting").font(.footnote).foregroundStyle(quiet)
         .padding(.top, 12)
     }
+  }
+}
+
+/// A placement comparison, independent of the measured calibration used for a shot.
+struct HorizontalGuide: View {
+  @State private var closer = false
+  private var back: Double { closer ? 1.65 : 1.77 }
+  private var right: Double { closer ? 0.60 : 0.57 }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        SetupTitle(title: "Horizontal")
+        Text("Stand behind the ball and look toward the target. Measure from the ball to the rear lens.")
+          .foregroundStyle(quiet)
+        Picker("Compare positions", selection: $closer) {
+          Text("Reference").tag(false)
+          Text("Closer · Trial").tag(true)
+        }.pickerStyle(.segmented).accessibilityIdentifier("comparePositions")
+        GeometryReader { geo in
+          let x = geo.size.width * 0.45
+          let ball = CGPoint(x: x, y: 78)
+          let lens = CGPoint(x: x + right * 96, y: 78 + back * 96)
+          Path { path in
+            path.move(to: CGPoint(x: x, y: 24))
+            path.addLine(to: CGPoint(x: x, y: lens.y))
+            path.addLine(to: lens)
+          }.stroke(quiet, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+          Path { path in
+            path.move(to: ball)
+            path.addLine(to: lens)
+          }.stroke(accent, lineWidth: 1.5)
+          Image(systemName: "arrow.up").position(x: x, y: 24)
+          Text("Target").position(x: x + 40, y: 24)
+          Image(systemName: "figure.golf").font(.title).position(x: x - 77, y: 78)
+          Circle().fill(linen).frame(width: 13, height: 13).position(ball)
+          Text("Ball").position(x: x + 25, y: 78)
+          Text(String(format: "%.2f m back", back)).position(x: x - 50, y: (78 + lens.y) / 2)
+          Image(systemName: "iphone.landscape").font(.title2).foregroundStyle(accent)
+            .rotationEffect(.radians(-atan2(right, back))).position(lens)
+          Text(String(format: "%.0f cm right", right * 100)).position(x: x + 28, y: lens.y + 28)
+        }.frame(height: 300).font(.caption.weight(.medium)).monospacedDigit()
+          .background(ink, in: RoundedRectangle(cornerRadius: 16))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(String(format: "Lens %.2f meters back, %.0f centimeters right", back, right * 100))
+        Text("Lens height · 89 cm").font(.headline)
+        Text(closer
+          ? "Move 12 cm forward and 3 cm right from the reference. The ball looks larger, but the club can leave the frame sooner. Spin accuracy is unverified."
+          : "Keep the stand in your own bay, clear of the swing and ball path. If there’s no room, use Swing.")
+        Text("Enter the actual lens height and mark aim again after every move. These positions are guides for right-handed play.")
+          .font(.footnote).foregroundStyle(quiet)
+      }.padding(22)
+    }.foregroundStyle(linen).background(panel.ignoresSafeArea())
   }
 }
