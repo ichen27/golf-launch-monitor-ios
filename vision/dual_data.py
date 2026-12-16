@@ -17,7 +17,7 @@ TICKS = np.arange(-6, 10)
 METRICS = (*LAUNCH[:3], *DELIVERY, *LAUNCH[3:], "carry", "offline")
 
 
-def setup(mode, rng, scan):
+def setup(mode, rng, scan, *, lateral=None):
     if mode not in FORMATS:
         raise ValueError(mode)
     portrait = mode == "portrait"
@@ -37,6 +37,13 @@ def setup(mode, rng, scan):
     m = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
     cam.eye[:2] = m @ cam.eye[:2]
     cam.aim[:2] = m @ cam.aim[:2]
+    if lateral is not None:
+        if not portrait or not 0 < lateral < 1:
+            raise ValueError("Expected a portrait lateral offset in meters")
+        # Translate the lens and aim together, preserving the original yaw.
+        shift = -lateral - cam.eye[1]
+        cam.eye[1] += shift
+        cam.aim[1] += shift
     return cam
 
 
@@ -52,14 +59,14 @@ def identifiers(event, miss):
     return hashlib.sha256(raw).hexdigest()[:20]
 
 
-def render_window(renderer, event, mode, miss):
+def render_window(renderer, event, mode, miss, *, lateral=None):
     import cv2
 
     key = identifiers(event, miss)
     rng = np.random.default_rng(int(key[:15], 16))
     # Only nuisance settings depend on this seed. Neither key nor seed enters a predictor.
     scan = rng.uniform(0, 0.00415)
-    cam = setup(mode, rng, scan)
+    cam = setup(mode, rng, scan, lateral=lateral)
     indoor = bool(rng.integers(2))
     exposure = rng.uniform(0.00028, 0.0026 if indoor else 0.0012)
     phase = rng.uniform(-1, 1)

@@ -50,7 +50,7 @@ def check_events(folder, split):
         raise ValueError("Incomplete event partition")
 
 
-def render(folder, output):
+def render(folder, output, *, zone=False):
     import cv2
 
     from vision.dual_data import SHAPE, render_window
@@ -60,11 +60,18 @@ def render(folder, output):
     inputs, answers = (output / k / "test" for k in ("inputs", "answers"))
     for d in (inputs, answers):
         d.mkdir(parents=True)
+    # Keep the renderer's random stream and the family pairing unchanged.
+    offsets = (
+        np.random.default_rng(39178291).uniform(0.16, 0.27, 1000) if zone else None
+    )
     renderer = Renderer(SHAPE[1], SHAPE[0], True)
     try:
         for r in check_events(folder, "test"):
             for miss in [False, True] if r["index"] % 10 == 0 else [False]:
-                key, meta, image, truth = render_window(renderer, r, "portrait", miss)
+                lateral = offsets[r["index"]] if zone else None
+                key, meta, image, truth = render_window(
+                    renderer, r, "portrait", miss, lateral=lateral
+                )
                 (inputs / (key + ".jpg")).write_bytes(image.tobytes())
                 dump(inputs / (key + ".json"), meta)
                 dump(answers / (key + ".json"), truth)
@@ -162,8 +169,12 @@ if __name__ == "__main__":
         a.add_argument("output", type=Path)
         if name == "fit":
             a.add_argument("portrait", type=Path)
+        else:
+            a.add_argument(
+                "--zone", action="store_true", help="Use the 16–27 cm offset panel"
+            )
     args = p.parse_args()
     if args.action == "render":
-        render(args.events, args.output)
+        render(args.events, args.output, zone=args.zone)
     else:
         fit(args.portrait, args.events, args.output)
