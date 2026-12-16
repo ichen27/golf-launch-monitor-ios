@@ -487,6 +487,7 @@ struct ShotReplay: View {
                         }
                         .frame(width: surface.size.width, height: surface.size.height)
                         .scaleEffect(zoom, anchor: zoomAnchor)
+                        .allowsHitTesting(false)
                     }.clipped()
                   }
                 if transport.duration == 0 {
@@ -718,7 +719,7 @@ struct ShotReplay: View {
             Image(systemName: "backward.end.fill")
             if portrait { Text("Swing").font(.caption2.bold()) }
           }.frame(width: 36, height: 44)
-        }.accessibilityLabel("Full swing").accessibilityIdentifier("fullSwing")
+        }.accessibilityLabel("Full swing").accessibilityIdentifier("replayFullSwing")
         Slider(
           value: Binding(
             get: { min(end, max(0, time)) },
