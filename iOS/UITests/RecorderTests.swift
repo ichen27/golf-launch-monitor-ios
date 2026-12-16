@@ -291,10 +291,46 @@ final class RecorderTests: XCTestCase {
       app.buttons["portraitZoom"].tap()
       app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.95)
       capture("Portrait impact paths")
-      app.buttons["portraitZoom"].tap()
+      inspectContact(app)
       app.buttons["impactReplay"].tap()
+      app.buttons["impactAnalysis"].tap()
+      XCTAssertTrue(app.buttons["closeImpact"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.staticTexts["Top view"].exists)
+      capture("Portrait delivery")
+      app.buttons["closeImpact"].tap()
       app.buttons["closeVideo"].tap()
       XCTAssertTrue(play.waitForExistence(timeout: 5))
+    }
+
+    private func inspectContact(_ app: XCUIApplication) {
+      let clock = app.staticTexts["replayClock"]
+      let end = clock.label
+      app.buttons["inspectFace"].tap()
+      let changed = expectation(for: NSPredicate(format: "label != %@", end), evaluatedWith: clock)
+      wait(for: [changed], timeout: 5)
+      XCTAssertEqual(app.buttons["replayPlay"].label, "Play")
+      capture("Portrait face")
+      app.buttons["replayFullSwing"].tap()
+      XCTAssertEqual(app.buttons["portraitZoom"].label, "Close-up")
+    }
+
+    func testOptionalSavedPortraitReplay() throws {
+      let app = XCUIApplication()
+      app.launch()
+      app.buttons["clips"].tap()
+      let play = app.buttons["Play swing"].firstMatch
+      guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires an analyzed portrait clip.") }
+      play.tap()
+      guard app.buttons["inspectFace"].waitForExistence(timeout: 12) else {
+        throw XCTSkip("Requires a saved result with a face estimate.")
+      }
+      app.buttons["portraitZoom"].tap()
+      app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.95)
+      inspectContact(app)
+      app.buttons["impactAnalysis"].tap()
+      XCTAssertTrue(app.buttons["closeImpact"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.staticTexts["Top view"].exists)
+      capture("Portrait delivery")
     }
 
     func testPortraitClubSelection() {
