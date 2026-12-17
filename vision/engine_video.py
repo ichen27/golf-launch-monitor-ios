@@ -404,13 +404,13 @@ def treatment(code, cameras, readout_ms=None, marking="mixed"):
     )
 
 
-def scan_projection(cam, swing, t):
-    """Center at the exposure midpoint of its own sensor row (optics.frag)."""
-    center = cam.project(swing.pose(t)[0])
+def scan_projection(cam, swing, t, *, pose_index=0):
+    """Pose landmark at the exposure midpoint of its own sensor row (optics.frag)."""
+    center = cam.project(swing.pose(t)[pose_index])
     if cam.readout:
         for _ in range(5):
             row = np.clip((center[1] + 0.5) / cam.height, 0, 1)
-            center = cam.project(swing.pose(t + cam.readout * (row - 0.5))[0])
+            center = cam.project(swing.pose(t + cam.readout * (row - 0.5))[pose_index])
     return center
 
 
