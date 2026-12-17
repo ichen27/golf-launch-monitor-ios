@@ -189,7 +189,7 @@ def build_stage(stage, plan):
         for r in range(rings - 1):
             for i in range(sides):
                 a, b = r * sides + i, r * sides + (i + 1) % sides
-                faces.append([a, b, b + sides, a + sides])
+                faces.append([a, a + sides, b + sides, b])
         faces.append(list(reversed(range((rings - 1) * sides, rings * sides))))
         mesh("Head/Crown", points.reshape(-1, 3), faces, carbon)
         mesh("Head/Face", points[0], [range(sides)], brushed)

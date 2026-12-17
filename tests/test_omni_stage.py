@@ -106,6 +106,17 @@ class OmniStageTests(unittest.TestCase):
             self.assertEqual(UsdGeom.GetStageUpAxis(stage), UsdGeom.Tokens.z)
             cover = UsdGeom.Sphere.Get(stage, "/World/Ball/Cover")
             self.assertEqual(cover.GetRadiusAttr().Get(), RADIUS)
+            if club == "Driver":
+                crown = UsdGeom.Mesh.Get(stage, "/World/Head/Crown")
+                vertices = np.asarray(crown.GetPointsAttr().Get())
+                triangles = np.asarray(crown.GetFaceVertexIndicesAttr().Get())[
+                    :-40
+                ].reshape(-1, 4)
+                a, b, c = vertices[triangles[:, :3]].transpose(1, 0, 2)
+                normals = np.cross(b - a, c - a)
+                self.assertTrue(
+                    np.all(np.sum(normals * (a + [0.041, 0, 0]), axis=1) > 0)
+                )
             frustum = UsdGeom.Camera.Get(stage, "/World/Camera").GetCamera().frustum
             vp = frustum.ComputeViewMatrix() * frustum.ComputeProjectionMatrix()
             for t in [-0.003, 0.005]:
