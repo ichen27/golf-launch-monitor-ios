@@ -150,3 +150,20 @@ test("Portrait augmentation has its own checked, reproducible streams", () => {
   assert.throws(() => portraitEvent("test", 1000), RangeError);
   assert.throws(() => portraitEvent("dev", 0), RangeError);
 });
+
+test("camera calibration draws have distinct keys and repeatable delivery", async () => {
+  const { cameraEvent } = await import("./spin-pilot.js");
+  const unique = uniqueEvents();
+  for (const index of [0, 1, 499]) {
+    unique(spinEvent("dev", index));
+    for (const split of ["train", "test"]) {
+      const e = cameraEvent(split, index);
+      assert.equal(e.version, "camera-accuracy-v1");
+      assert.equal(e.split, split);
+      assert.deepEqual(cameraEvent(split, index).delivery, e.delivery);
+      unique(e);
+    }
+  }
+  assert.throws(() => cameraEvent("dev", 0), RangeError);
+  assert.throws(() => cameraEvent("train", 500), RangeError);
+});

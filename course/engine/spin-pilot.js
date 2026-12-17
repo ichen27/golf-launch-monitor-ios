@@ -211,3 +211,12 @@ export function stationEvent(split, index) {
   const result = solve(p.config);
   return { ...p, ...result, split, version: "portrait-station-v1" };
 }
+
+// Independent draws for fitting and checking camera calibration on native returns.
+export function cameraEvent(split, index) {
+  if (!["train", "test"].includes(split) || !Number.isSafeInteger(index) ||
+      index < 0 || index >= 500) throw RangeError("Invalid calibration event key");
+  const version = "camera-accuracy-v1";
+  const p = plannedStrike(version + "/" + split, index);
+  return { ...p, ...solve(p.config), split, version };
+}
