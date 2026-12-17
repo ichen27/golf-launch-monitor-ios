@@ -257,6 +257,49 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(tracker.placement?.ball, moved)
   }
 
+  func testTrailNeedsARepeatSightingAfterOneMissDuringWarmup() throws {
+    let c = try Assets.replay()
+    let ball = try floorFrame(center: c.ball)
+    let zone = PlacementZone(c.ball)
+    var tracker = PlacementTracker(zone: zone, setup: c)
+    // The first eligible preview after 78 ms is frame 19 at 240 fps. A
+    // missed scan can land 158 ms into a 160 ms rest check.
+    for i in 0..<76 {
+      let t = Double(i) / 240
+      if i % 19 == 0 { tracker.scan(i == 57 ? [] : [c.ball], at: t) }
+      XCTAssertEqual(tracker.observe(ball, at: t), .waiting)
+    }
+    let time = 76.0 / 240
+    var repeatedMiss = tracker
+    repeatedMiss.scan([], at: time)
+    XCTAssertNil(repeatedMiss.placement)
+    repeatedMiss.scan([c.ball], at: time + 0.08)
+    XCTAssertNil(repeatedMiss.placement)
+
+    var moved = tracker
+    moved.scan([Pixel(c.ball.x + 12, c.ball.y)], at: time)
+    XCTAssertNil(moved.placement)
+
+    var expired = tracker
+    XCTAssertEqual(expired.observe(ball, at: 1), .waiting)
+    XCTAssertNil(expired.placement)
+
+    tracker.scan([c.ball], at: time)
+    XCTAssertEqual(tracker.observe(ball, at: time), .armed)
+  }
+
+  func testTrailDoesNotBridgeAMissOnTentativePlacement() throws {
+    let c = try Assets.replay()
+    var tracker = PlacementTracker(zone: PlacementZone(c.ball), setup: c)
+    tracker.scan([c.ball], at: 0)
+    tracker.scan([c.ball], at: 0.08)
+    XCTAssertNotNil(tracker.placement)
+    tracker.scan([], at: 0.16)
+    XCTAssertNil(tracker.placement)
+    tracker.scan([c.ball], at: 0.24)
+    XCTAssertNil(tracker.placement)
+  }
+
   func testTrailPreflightDetectsFoamAndRejectsStaleScans() throws {
     let state = Session()
     state.demo = false
