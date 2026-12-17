@@ -1,5 +1,7 @@
 # Omniverse impact pilot
 
+See the [swing and camera study](SCENE-FIDELITY.md) for the later OpenUSD scenes, video and phone sample workflow.
+
 This experiment asks whether both renderers put the club and ball in the expected place during an exposure. It uses one [shared engine](ENGINE.md) delivery at a time. It changes no model weights, shot decisions or phone builds.
 
 See the [animated golfer and scene study](SWING-SCENES.md) for the later driving range, course and simulator examples. That study uses Blender previews of new OpenUSD stages. The NVIDIA results below apply only to the original bay.
