@@ -1,7 +1,8 @@
-"""Render Dimple's spin-pilot-v1 Arc Lab Physics Lab development events in matched multi-view sets. No learning or fitting."""
+"""Render Dimple's spin-pilot-v1 development events or disjoint calibration events in matched multi-view sets. No learning or fitting."""
 
 import argparse
 import json
+import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,6 +18,7 @@ from vision.scene import Camera
 from vision.whole_swing import projected_ball
 
 ROOT = Path(".")
+SPLIT = "dev"
 VIEWS = ["Behind", "Trail", "Lead"]
 
 
@@ -40,8 +42,9 @@ class Trial:
 
 def get_event(i):
     e = json.loads((ROOT / "events" / f"{i}.json").read_text())
-    if e["index"] != i or e["split"] != "dev" or e["version"] != "spin-pilot-v1":
-        raise ValueError("Expected the ordered spin pilot development split")
+    version = "spin-pilot-v1" if SPLIT == "dev" else "camera-accuracy-v1"
+    if e["index"] != i or e["split"] != SPLIT or e["version"] != version:
+        raise ValueError("Mismatched paired rendering schedule")
     return e
 
 
@@ -57,6 +60,11 @@ def plans():
             exposure = g.uniform(0.00028, 0.0026 if indoor else 0.0012)
             phase = g.uniform(-1, 1)
             seed = int(g.integers(10000, 900000))
+            if SPLIT != "dev":
+                # Disjoint from each other, development and the reserved launch ranges.
+                seed = (
+                    (11_500_000 if SPLIT == "train" else 11_600_000) + 2 * i + int(miss)
+                )
             yield Trial(
                 seed,
                 "control" if miss else "core",
@@ -102,6 +110,7 @@ def roster():
                 family=t.family,
                 ordinal=t.ordinal,
                 body=e["config"]["settings"]["body"],
+                **({"split": SPLIT, "version": e["version"]} if SPLIT != "dev" else {}),
             )
         )
     assert len(rows) == len(set(r["id"] for r in rows)) == 550
@@ -263,8 +272,9 @@ def render(idx):
 SHORT = False
 
 
-def initialize(root, short):
-    global ROOT, CASES, SHORT
+def initialize(root, short, split="dev"):
+    global ROOT, CASES, SHORT, SPLIT
+    SPLIT = split
     ROOT = root
     CASES = list(plans())
     SHORT = short
@@ -277,8 +287,28 @@ def main():
         "--short", action="store_true", help="Lead exposure control at 1/6000 second"
     )
     parser.add_argument("--workers", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--calibration-split", choices=("train", "test"))
     args = parser.parse_args()
-    initialize(args.root, args.short)
+    split = args.calibration_split or "dev"
+    if split != "dev":
+        if args.short or args.root.exists():
+            parser.error("Use a fresh directory and standard exposures for calibration")
+        code = """
+        import {cameraEvent, uniqueEvents} from './course/engine/spin-pilot.js';
+        import {writeFileSync} from 'node:fs';
+        const check=uniqueEvents();
+        for (let i=0;i<500;i++) {
+          const event=cameraEvent(process.argv[1],i);
+          check(event);
+          writeFileSync(process.argv[2]+'/'+i+'.json',JSON.stringify(event),{flag:'wx'});
+        }
+        """
+        events = args.root / "events"
+        events.mkdir(parents=True)
+        subprocess.run(
+            ["node", "--input-type=module", "-e", code, split, str(events)], check=True
+        )
+    initialize(args.root, args.short, split)
     if not args.short:
         if (args.root / "roster.json").exists():
             raise FileExistsError("Use a fresh development run directory")
@@ -286,7 +316,7 @@ def main():
     with ProcessPoolExecutor(
         max_workers=args.workers,
         initializer=initialize,
-        initargs=(args.root, args.short),
+        initargs=(args.root, args.short, split),
     ) as pool:
         for i in pool.map(render, range(len(CASES))):
             print(i, flush=True)

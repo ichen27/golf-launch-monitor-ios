@@ -1,4 +1,4 @@
-"""Adapt frozen spin-pilot-v1 development renders to the measurement scorecard."""
+"""Adapt frozen paired renders to the measurement scorecard."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 
 from vision import paired_score
 from vision.measurement_score import score
+from vision.measurement_splits import paired_panel
 from vision.paired_score import FIELDS
 from vision.paired_spin_review import evidence
 
@@ -100,8 +101,8 @@ def prediction(event_id, view, raw):
 def documents(render, results, run):
     """Keep all three cameras per event, including failed fits and unstruck controls."""
     cases = paired_score.read(render / "roster.json")
-    if not isinstance(cases, list) or len(cases) != 550:
-        raise ValueError("expected the full paired development roster")
+    version, split = paired_panel(cases)
+    header = dict(HEADER, version=version, split=split)
     predictions = []
     for i, case in enumerate(cases):
         if case["grams"] != 45.93:
@@ -136,7 +137,7 @@ def documents(render, results, run):
                 reference=reference,
             )
         )
-    return dict(HEADER, rows=roster), dict(HEADER, run=run, rows=predictions)
+    return dict(header, rows=roster), dict(header, run=run, rows=predictions)
 
 
 def main():

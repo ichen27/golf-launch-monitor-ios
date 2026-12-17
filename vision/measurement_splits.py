@@ -159,18 +159,35 @@ def check(
     )
 
 
-def paired_rows(roster, assets=None):
-    """Project the full spin-pilot-v1 development roster into planned camera views."""
+def paired_panel(roster):
+    """Reject mixed partitions and never label calibration inputs as development."""
     if not isinstance(roster, list) or len(roster) != 550:
-        raise ValueError("expected the full paired development roster")
+        raise ValueError("expected the full paired roster")
+    if any(not isinstance(row, dict) for row in roster):
+        raise ValueError("invalid paired roster entry")
+    panels = {
+        (row.get("version", "spin-pilot-v1"), row.get("split", "dev")) for row in roster
+    }
+    if len(panels) != 1:
+        raise ValueError("mixed paired panels")
+    version, split = panels.pop()
+    if (version, split) not in {
+        ("spin-pilot-v1", "dev"),
+        ("camera-accuracy-v1", "train"),
+        ("camera-accuracy-v1", "test"),
+    }:
+        raise ValueError("unknown paired panel")
+    return version, split
+
+
+def paired_rows(roster, assets=None):
+    version, split = paired_panel(roster)
     for index, trial in enumerate(roster):
-        if not isinstance(trial, dict):
-            raise ValueError("invalid paired roster entry")
         for view in PAIRED_VIEWS:
             row = dict(
                 dataset="paired",
-                version="spin-pilot-v1",
-                split="dev",
+                version=version,
+                split=split,
                 modality="rendered",
                 view=view,
                 event_id=trial.get("id"),
@@ -216,9 +233,7 @@ def read_rows(paths, paired_roster=None, paired_assets=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifests", nargs="*", type=Path)
-    parser.add_argument(
-        "--paired-roster", type=Path, help="full paired development roster.json"
-    )
+    parser.add_argument("--paired-roster", type=Path, help="full paired roster.json")
     parser.add_argument(
         "--paired-assets",
         action="store_true",
