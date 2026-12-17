@@ -36,13 +36,31 @@ def masks(packet, shape):
     return result
 
 
+def build_scene(stage, plan):
+    """Keep the original three-file render package usable for club-only scenes."""
+    move_club = build_stage(stage, plan)
+    if "golfer" not in plan.get("scene", {}):
+        return move_club
+    if __package__:
+        from .omni_golfer import attach_golfer
+    else:
+        from omni_golfer import attach_golfer
+    move_player = attach_golfer(stage, plan)
+
+    def update(pose, time=None):
+        move_club(pose, time)
+        move_player(pose, time)
+
+    return update
+
+
 def capture(plan, output, app):
     import omni.replicator.core as rep
     import omni.usd
     from isaacsim.core.utils.semantics import add_labels
 
     stage = omni.usd.get_context().get_stage()
-    update = build_stage(stage, plan)
+    update = build_scene(stage, plan)
     for name in CLASSES:
         add_labels(
             stage.GetPrimAtPath("/World/" + name.title()),
