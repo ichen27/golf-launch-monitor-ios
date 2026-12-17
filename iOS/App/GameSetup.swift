@@ -130,11 +130,15 @@ struct GameSetup: View {
       }
     }
     .presentationDetents(closeSetup || map.mode == .course || typeSize > .large
-      ? [.large] : [.height(map.mode == .closest ? 688 : (map.mode == .range && position == .trail ? 704 : 630)), .large])
+      ? [.large] : [.height(map.mode == .closest ? 688 : (supportsImpactReview && position == .trail ? 704 : 630)), .large])
     .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }
+  }
+
+  private var supportsImpactReview: Bool {
+    openPilot != nil && (map.mode == .range || map.mode == .shotLab)
   }
 
   private var gameSettings: some View {
@@ -156,10 +160,10 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            PositionPicker(selection: $position, allowsLead: map.mode == .range && openPilot != nil) {
+            PositionPicker(selection: $position, allowsLead: supportsImpactReview) {
               placement = true
             }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
-            if map.mode == .range && position == .trail && openPilot != nil {
+            if supportsImpactReview && position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
                   VStack(alignment: .leading, spacing: 3) {
@@ -181,7 +185,9 @@ struct GameSetup: View {
             }
             if map.mode == .shotLab {
               Divider()
-              Text("See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
+              Text(position == .lead
+                ? "Review the ball and club frame by frame. Find saved attempts in Sessions → Saved impacts."
+                : "See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
                 .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
             } else if position.camera != nil {
               DelayPicker()

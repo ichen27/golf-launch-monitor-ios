@@ -63,6 +63,7 @@ struct PlayHome: View {
     CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
   @State private var sheet: HomeSheet?
   @State private var pilot: ImpactPilot?
+  @State private var impactMap = GameMap.range
   @State private var returnCamera: GameCamera?
   // Present exactly one controller at a time, even on a slow sheet dismissal.
   @State private var afterSheet: (() -> Void)?
@@ -95,10 +96,10 @@ struct PlayHome: View {
     .fullScreenCover(item: $pilot, onDismiss: {
       if let camera = returnCamera {
         returnCamera = nil
-        sheet = .game(.range, camera)
+        sheet = .game(impactMap, camera)
       }
     }) { trial in
-      StrikeView(pilot: trial) {
+      StrikeView(pilot: trial, lab: impactMap.mode == .shotLab) {
         returnCamera = trial == .strike ? .swing : .horizontal
         pilot = nil
       } done: { pilot = nil }
@@ -282,7 +283,7 @@ struct PlayHome: View {
     switch item {
     case .game(let map, let initialCamera):
       GameSetup(map: map, initialCamera: initialCamera, openPilot: { trial in
-        advance { pilot = trial }
+        advance { impactMap = map; pilot = trial }
       }) {
         options, model in
         advance {

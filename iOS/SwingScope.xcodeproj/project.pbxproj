@@ -110,6 +110,7 @@
 		C51A856F51476DE7EC31E1C7 /* CaptureLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F98DF918F32FD604060B072 /* CaptureLog.swift */; };
 		C71D0E5878CA6D6C9A790F15 /* PortraitOptical.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12EAA1C3A78CFD270C0C232 /* PortraitOptical.swift */; };
 		C7B0981DCB383FF7A252677B /* SessionHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A41173A7EB3A0E2603474232 /* SessionHistory.swift */; };
+		329A465580B540209054FE9B /* ImpactHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2CC88AA3E642CBB60039AD /* ImpactHistory.swift */; };
 		C85160D26B1FC19B4B249021 /* StrikeCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F5AA01557DFD70C8071578 /* StrikeCamera.swift */; };
 		CB978A7E58A5F8E105E685B7 /* PortraitPlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2F11B180BB2681BCCC2026 /* PortraitPlay.swift */; };
 		CC2D9A33435BB55C77DDF1E8 /* FrauncesSoft-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 753965D9F827DE149849B8D7 /* FrauncesSoft-Regular.ttf */; };
@@ -259,6 +260,7 @@
 		A186362D9B10B60EDAD4576C /* PortraitReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitReview.swift; sourceTree = "<group>"; };
 		A3E1E4F9A1B32595FD1D0010 /* StrikeBallML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeBallML.swift; sourceTree = "<group>"; };
 		A41173A7EB3A0E2603474232 /* SessionHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHistory.swift; sourceTree = "<group>"; };
+		2A2CC88AA3E642CBB60039AD /* ImpactHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactHistory.swift; sourceTree = "<group>"; };
 		A6F697169AF2AB343635F961 /* Calibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calibration.swift; sourceTree = "<group>"; };
 		A8818F83A1E365D9400F02C9 /* HorizontalLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HorizontalLab.swift; sourceTree = "<group>"; };
 		AC7D6FA70A19632FE64D156C /* SensorSweep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorSweep.swift; sourceTree = "<group>"; };
@@ -401,6 +403,7 @@
 				AC7D6FA70A19632FE64D156C /* SensorSweep.swift */,
 				207DDA2D2C3F85370952A5D1 /* Session.swift */,
 				A41173A7EB3A0E2603474232 /* SessionHistory.swift */,
+				2A2CC88AA3E642CBB60039AD /* ImpactHistory.swift */,
 				4D708BAC4CBC07D5A9D0D41E /* ShotInspection.swift */,
 				BDFBB8EEDBDED2C9D35391B3 /* ShotReplay.swift */,
 				4B254F6F4C9A9E086F5A9DFF /* StrikeAnalysis.swift */,
@@ -789,6 +792,7 @@
 				82035683966A004D64E0170B /* SensorSweep.swift in Sources */,
 				6F63244194D0D21BCA42E476 /* Session.swift in Sources */,
 				C7B0981DCB383FF7A252677B /* SessionHistory.swift in Sources */,
+				329A465580B540209054FE9B /* ImpactHistory.swift in Sources */,
 				249E822F35D344D5A932268E /* ShotInspection.swift in Sources */,
 				E53297722694CF4CC6D4A96A /* ShotReplay.swift in Sources */,
 				9F5DC6B1351F8895A65F63AA /* Spin.swift in Sources */,

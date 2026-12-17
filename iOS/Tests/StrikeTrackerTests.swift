@@ -201,6 +201,84 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertNil(tracker.locked)
   }
 
+  func testShadedBallWithBrightClutterAndPartialClubCoverage() throws {
+    // Bright paint can make a global threshold higher than a shaded ball.
+    var mat = Image()
+    for y in 192...221 {
+      for x in 300...380 { mat.data[y * Image.pitch + x] = 245 }
+    }
+    var resting = mat
+    for y in 260...280 {
+      for x in 375...395 where hypot(Double(x - 385), Double(y - 270)) <= 10 {
+        resting.data[y * Image.pitch + x] = 122
+      }
+    }
+    var covered = resting
+    for y in 245...295 {
+      for x in 360...383 { covered.data[y * Image.pitch + x] = 180 }
+    }
+    for foam in [false, true] {
+      let tracker = StrikeTracker(seedX: 320, seedY: 270, direction: 1, zoneRadius: 84, foam: foam)
+      for i in 0...20 { XCTAssertNil(mat.observe(tracker, i)) }
+      XCTAssertNil(tracker.locked)
+      for i in 21...50 { XCTAssertNil(resting.observe(tracker, i)) }
+      XCTAssertEqual(try XCTUnwrap(tracker.locked).x, 385, accuracy: 1)
+      for i in 51...95 { XCTAssertNil(covered.observe(tracker, i)) }
+      XCTAssertNotNil(tracker.locked)
+      var moving = mat
+      moving.ball(x: 457, y: 267, diameter: 20)
+      XCTAssertNil(moving.observe(tracker, 96))
+      let events = (97...120).compactMap { mat.observe(tracker, $0) }
+      XCTAssertEqual(events.count, 1)
+      let track = try XCTUnwrap(events.first)
+      XCTAssertEqual(track.count, 2)
+      XCTAssertEqual(try XCTUnwrap(track.last).x, 457, accuracy: 1)
+    }
+  }
+
+  func testSavingDoesNotRearmOnSameDeparture() throws {
+    let mat = Image()
+    var ball = mat
+    ball.ball(x: 320, y: 270)
+    let processor = StrikeProcessor()
+    let sessionID = UUID()
+    var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84,
+      editing: true, club: "7 iron", sessionID: sessionID)
+    var bursts = [StrikeCapture]()
+    var state: StrikeProcessor.Update?
+    func send(_ frames: ClosedRange<Int>, _ image: Image, revision: Int) {
+      image.data.withUnsafeBufferPointer { data in
+        for frame in frames {
+          let update = processor.observe(luma: data.baseAddress!, width: Image.width,
+            height: Image.height, stride: Image.pitch, time: Double(frame) / 240, fov: 65,
+            tilt: 58, roll: 0, aim: aim, revision: revision)
+          if let update { state = update }
+          if let burst = update?.burst { bursts.append(burst) }
+        }
+      }
+    }
+    send(0...25, ball, revision: 0)
+    XCTAssertNotNil(state?.detected)
+    XCTAssertNil(state?.ball)
+    send(26...50, mat, revision: 0)
+    XCTAssertTrue(bursts.isEmpty)
+    aim.editing = false
+    send(51...80, ball, revision: 1)
+    XCTAssertNotNil(state?.ball)
+    send(81...105, mat, revision: 1)
+    XCTAssertEqual(bursts.count, 1)
+    XCTAssertEqual(bursts.first?.club, "7 iron")
+    XCTAssertEqual(bursts.first?.sessionID, sessionID)
+    aim.club = "PW"
+    send(106...150, ball, revision: 2)
+    send(151...180, mat, revision: 2)
+    XCTAssertEqual(bursts.count, 1)
+    send(181...300, ball, revision: 2)
+    send(301...340, mat, revision: 2)
+    XCTAssertEqual(bursts.count, 2)
+    XCTAssertEqual(bursts.last?.club, "PW")
+  }
+
   func testFoamRemainsLockedBehindClubUntilTheBallLeaves() throws {
     let mat = Image()
     var still = mat

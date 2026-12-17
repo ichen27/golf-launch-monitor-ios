@@ -80,7 +80,7 @@ struct RecorderView: View {
   var courseReturn: ((Shot?) -> Void)? = nil
   var startGame: ((Bool) -> Void)? = nil
   private var lab: Bool { state.round?.mode == .shotLab }
-  @State private var step: SetupStep = .camera
+  @State private var step: SetupStep = .zone
   @State private var enteringHeight = false
   @State private var lensCM = ""
   @State private var heightEntered = false
@@ -177,7 +177,11 @@ struct RecorderView: View {
         HStack(alignment: .center, spacing: 12) {
           AlignmentView(step: startGame == nil ? nil : step, aimStage: $aimStage, state: state)
           Group {
-            if let startGame { setup(startGame) } else { controls }
+            if let startGame {
+              if state.demo { exampleSetup(startGame) } else { trailSetup(startGame) }
+            } else {
+              controls
+            }
           }.padding(16).frame(width: min(330, max(246, geo.size.width * 0.36)))
             .frost(radius: 26)
         }
@@ -194,8 +198,12 @@ struct RecorderView: View {
     }
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
-    .onChange(of: state.zone) { _, _ in
-      if !state.demo { clearAim() }
+    .onChange(of: aimStage) { _, stage in
+      // Ground marks stay fixed as the square moves to a different hitting spot.
+      if !state.demo && stage == .aligned { step = .zone }
+    }
+    .onChange(of: state.calibration.height) { _, _ in
+      if height && !state.demo { heightEntered = true }
     }
     .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
@@ -231,11 +239,10 @@ struct RecorderView: View {
     .alert("Lens height", isPresented: $enteringHeight) {
       TextField("10–160 cm", text: $lensCM).keyboardType(.numberPad)
       Button("Cancel", role: .cancel) {}
-      Button("Set ball zone") {
+      Button("Set height") {
         guard let measuredHeight else { return }
         state.calibration.height = measuredHeight
         heightEntered = true
-        step = .zone
       }.disabled(measuredHeight == nil)
     } message: {
       Text("Measure from the hitting surface to the center of the rear lens in centimeters.")
@@ -262,7 +269,7 @@ struct RecorderView: View {
   }
   private func resetGuide() {
     heightEntered = false
-    step = state.demo ? .aim : .camera
+    step = state.demo ? .aim : .zone
     if state.demo {
       aimStage = state.calibration.matStart == nil ? .example : .aligned
     } else {
@@ -281,12 +288,12 @@ struct RecorderView: View {
   }
 
   private var aimIssue: String? {
-    guard let setup = state.gameSetup else { return "Go back to Zone and move the square onto the mat." }
+    guard let setup = state.gameSetup else { return "Move the square onto the mat and check lens height." }
     if aimStage == .first || (aimStage != .example && state.calibration.matStart == nil) {
       if state.calibration.screenEdge == true {
-        return "Tap the left end of a level bottom screen edge square to your target."
+        return "Tap the left end of the screen’s level bottom edge."
       }
-      return "Tap the near end of a mat edge along your target line."
+      return "Tap the near end of a mat edge parallel to play."
     }
     if aimStage == .second {
       return state.calibration.screenEdge == true
@@ -306,65 +313,149 @@ struct RecorderView: View {
       set: { state.selectBall($0 ? SetupBallPreference.foamProfile() : nil) }))
   }
 
-  private var zoneInstructions: String {
-    if state.slowScan { return state.placementHint }
-    if state.outsideBall != nil { return "Move the ball inside the square or drag the square over it." }
-    if state.candidate != nil && !state.candidateUsable {
-      return "Move the ball off the stripes. Check lens height and phone tilt."
+  private var startLabel: String {
+    switch state.round?.mode {
+    case .course: return "Start round"
+    case .closest: return "Start challenge"
+    case .shotLab: return "Start Shot Lab"
+    default: return "Start Range"
     }
-    if state.canStartTracking { return "Ball found. Keep the phone still and mark your aim." }
-    return "Tap or drag to move the square. To test detection, place a ball inside and keep the club clear."
   }
 
-  private func setup(_ startGame: @escaping (Bool) -> Void) -> some View {
+  private var trailHint: String {
+    if !Assets.hasDetector { return "Capture only · BallNet unavailable" }
+    if state.preview == nil { return "Starting camera…" }
+    if state.calibration.up.y <= 0.7 { return "Level the phone with the top edge left." }
+    if step == .aim { return aimIssue ?? "Drag either point to adjust." }
+    if !heightEntered { return "Drag the square over the mat. Enter the rear lens height." }
+    if state.gameSetup == nil { return "Move the square off the stripes or check lens height." }
+    if aimStage == .aligned, let issue = aimIssue { return issue }
+    if state.slowScan || state.outsideBall != nil || (state.candidate != nil && !state.candidateUsable) {
+      return state.placementHint
+    }
+    if state.format?.lightWarning == true { return "Add light around the hitting spot." }
+    if aimStage != .aligned { return "Use Mark aim to set the line with two taps." }
+    return state.canStartTracking
+      ? "Ball found. Wait for Ready after starting."
+      : "Start with an empty mat or test one ball in the square."
+  }
+
+  private var trailEquipment: some View {
+    let tee = Int((state.calibration.tee * 1000).rounded())
+    let club = state.reference.club.isEmpty ? "Club" : state.reference.club
+    let aim = aimStage == .aligned
+      ? (state.calibration.screenEdge == true ? "Screen edge" : "Mat edge") : "Aim unset"
+    return Menu {
+      Button("Ball settings") { ballSheet = true }
+        .accessibilityIdentifier("ballProfile")
+      Button("Lens / tee") { height = true }
+      if aimStage == .aligned {
+        Menu("Adjust point 2") {
+          nudge("left", -1, 0)
+          nudge("right", 1, 0)
+          nudge("up", 0, -1)
+          nudge("down", 0, 1)
+        }
+        if state.calibration.screenEdge == true {
+          Button("Fit bright screen to dark floor") {
+            guard let frame = state.preview, let left = state.calibration.matStart,
+              let line = ScreenHem.fit(frame, left: left, right: state.calibration.target)
+            else {
+              state.notice = "No consistent edge. Points unchanged."
+              return
+            }
+            state.calibration.matStart = line.0
+            state.calibration.target = line.1
+          }
+        }
+      }
+      Button("Reset ball zone") { state.findBall() }
+    } label: {
+      HStack {
+        VStack(alignment: .leading, spacing: 3) {
+          Text(club + " · " + state.calibration.ballName).font(.headline)
+          Text((tee == 0 ? "Mat" : "\(tee) mm tee") + " · " + aim)
+            .font(.subheadline).foregroundStyle(quiet)
+        }
+        Spacer()
+        Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(quiet)
+      }.frame(minHeight: 48).lineLimit(1).minimumScaleFactor(0.8).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityIdentifier("trailEquipment")
+  }
+
+  private func trailSetup(_ startGame: @escaping (Bool) -> Void) -> some View {
+    let marking = step == .aim
+    let aligned = aimStage == .aligned
+    let ready = heightEntered && aligned && aimIssue == nil && Assets.hasDetector
+      && state.preview != nil && state.format != nil && !state.busy
+    return VStack(alignment: .leading, spacing: 7) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(trailHint).font(.subheadline).foregroundStyle(marking ? linen : quiet)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .accessibilityIdentifier("trailSetupHint")
+          if marking {
+            Picker("Alignment", selection: Binding(
+              get: { state.calibration.screenEdge == true },
+              set: { value in
+                state.calibration.screenEdge = value
+                clearAim()
+              })
+            ) {
+              Text("Mat edge").tag(false)
+              Text("Screen edge").tag(true)
+            }.pickerStyle(.segmented)
+          } else {
+            ballPicker.accessibilityIdentifier("trailQuickBall")
+          }
+          HStack {
+            Button {
+              lensCM = heightEntered ? String(Int((state.calibration.height * 100).rounded())) : ""
+              enteringHeight = true
+            } label: {
+              Label(heightEntered
+                ? String(format: "Lens %.0f cm", state.calibration.height * 100) : "Lens height",
+                systemImage: "ruler")
+            }.frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
+            Spacer(minLength: 4)
+            Button(marking ? "Cancel" : aligned ? "Clear aim" : "Mark aim") {
+              clearAim()
+              step = marking || aligned ? .zone : .aim
+            }.frame(minHeight: 44).accessibilityIdentifier("trailQuickAim")
+          }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(accent)
+          trailEquipment
+          if !lab { ShotDelayMenu() }
+        }
+      }.scrollBounceBehavior(.basedOnSize)
+      Button(startLabel) {
+        state.lockForPlay()
+        if state.phase == .ready { startGame(true) }
+      }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(!ready)
+    }
+  }
+
+  private func exampleSetup(_ startGame: @escaping (Bool) -> Void) -> some View {
     let issue = step == .aim ? aimIssue : nil
-    let ready = state.preview != nil && (state.demo || state.calibration.up.y > 0.7)
-    let invalidZone = step == .zone && state.gameSetup == nil
-    let disabled = !ready || invalidZone || (step == .aim && (issue != nil || !Assets.hasDetector))
+    let disabled = state.preview == nil || (step == .aim && (issue != nil || !Assets.hasDetector))
     return VStack(alignment: .leading, spacing: 9) {
-      StepBar(step: $step, guided: !state.demo)
+      StepBar(step: $step)
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
           switch step {
           case .camera:
             Text("Position your phone").font(.serif(24)).lineLimit(1).minimumScaleFactor(0.8)
-            if !state.demo { ballPicker }
-            Text(
-              state.demo
-                ? "This example includes the camera measurements."
-                : "Looking downrange, start 1.77 m behind the ball and 57 cm right. Stay clear of the swing and shot."
-            ).font(.subheadline).foregroundStyle(quiet)
-            if !state.demo {
-              Text("Top edge left. Frame the ball and early flight. See Help for the closer trial.")
-                .font(.subheadline).foregroundStyle(quiet)
-            }
-            if !ready {
-              Text(state.preview == nil ? "Starting camera…" : "Level the phone in landscape.")
-                .foregroundStyle(caution).font(.footnote)
-            }
-            if let info = state.format, !info.demo, info.lightWarning {
-              Text("Add light around the hitting spot.").foregroundStyle(caution).font(.footnote)
-            }
+            Text("This example includes the camera measurements.")
+              .font(.subheadline).foregroundStyle(quiet)
           case .zone:
-            HStack {
-              Text(state.demo ? "Check the ball" : "Ball zone").font(.serif(25))
-              Spacer()
-              if !state.demo {
-                Button("Reset") { state.findBall() }.font(.subheadline.bold()).foregroundStyle(accent)
-                  .accessibilityLabel("Reset ball zone")
-              }
-            }
-            if !state.demo { ballPicker }
-            Text(
-              state.demo ? "Tap the ball or drag the ring to its center."
-                : invalidZone ? "Move the square off the yellow stripes. Check the lens height and tilt."
-                : zoneInstructions
-            ).font(.subheadline).foregroundStyle(invalidZone ? caution : quiet)
+            Text("Check the ball").font(.serif(25))
+            Text("Tap the ball or drag the ring to its center.")
+              .font(.subheadline).foregroundStyle(quiet)
             Button {
               ballSheet = true
             } label: {
               HStack {
-                Label(state.demo ? "Ball type" : "Ball settings", systemImage: "circle.dotted")
+                Label("Ball type", systemImage: "circle.dotted")
                 Spacer()
                 Text(state.calibration.ballName).foregroundStyle(linen)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(quiet)
@@ -372,19 +463,6 @@ struct RecorderView: View {
             }.buttonStyle(.plain).accessibilityIdentifier("ballProfile")
             if let foam = state.calibration.foam {
               Text(foam.summary).font(.caption).foregroundStyle(quiet)
-            }
-            if !state.demo {
-              Button {
-                height = true
-              } label: {
-                HStack {
-                  Label("Lens / tee", systemImage: "ruler")
-                  Spacer()
-                  Text(String(format: "%.0f cm / %.0f mm", state.calibration.height * 100,
-                              state.calibration.tee * 1000))
-                  Image(systemName: "chevron.right")
-                }.font(.footnote.weight(.semibold)).monospacedDigit().field(height: 40)
-              }.foregroundStyle(linen)
             }
           case .aim:
             HStack {
@@ -394,30 +472,6 @@ struct RecorderView: View {
                 Button(aimStage == .example ? "Two points" : "Reset", action: clearAim)
                   .font(.subheadline.bold()).foregroundStyle(accent)
                   .accessibilityIdentifier("resetMatAim")
-              }
-            }
-            if !state.demo {
-              Picker("Alignment", selection: Binding(
-                get: { state.calibration.screenEdge == true },
-                set: { value in
-                  state.calibration.screenEdge = value
-                  clearAim()
-                })
-              ) {
-                Text("Mat edge").tag(false)
-                Text("Screen edge").tag(true)
-              }.pickerStyle(.segmented)
-              if state.calibration.screenEdge == true, aimStage == .aligned {
-                Button("Fit bright screen to dark floor") {
-                  guard let frame = state.preview, let left = state.calibration.matStart,
-                    let line = ScreenHem.fit(frame, left: left, right: state.calibration.target)
-                  else {
-                    state.notice = "No consistent edge. Points unchanged."
-                    return
-                  }
-                  state.calibration.matStart = line.0
-                  state.calibration.target = line.1
-                }.foregroundStyle(accent)
               }
             }
             Text(
@@ -448,13 +502,7 @@ struct RecorderView: View {
       if step == .aim && !lab { ShotDelayMenu() }
       Button {
         switch step {
-        case .camera:
-          if state.demo {
-            step = .zone
-          } else {
-            lensCM = heightEntered ? String(Int((state.calibration.height * 100).rounded())) : ""
-            enteringHeight = true
-          }
+        case .camera: step = .zone
         case .zone: step = .aim
         case .aim:
           guard aimIssue == nil, Assets.hasDetector else { return }
@@ -464,13 +512,9 @@ struct RecorderView: View {
       } label: {
         Group {
           switch step {
-          case .camera:
-            Label(state.demo ? "Check ball" : heightEntered ? "Check lens height" : "Enter lens height",
-                  systemImage: "ruler")
+          case .camera: Label("Check ball", systemImage: "ruler")
           case .zone: Label("Use this zone", systemImage: "scope")
-          case .aim:
-            Label(state.demo ? "Play example swing" : lab ? "Start Shot Lab" : "Start playing",
-              systemImage: "play.fill")
+          case .aim: Label("Play example swing", systemImage: "play.fill")
           }
         }
       }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(disabled)
@@ -653,7 +697,7 @@ struct AlignmentView: View {
               }
           }
           // Keep the ball status and measurement above the projected walls.
-          if step == .aim, aimStage == .aligned, state.calibration.matStart != nil,
+          if step != nil, aimStage == .aligned, state.calibration.matStart != nil,
             let setup = state.gameSetup
           {
             aimLane(setup, scale: scale)
@@ -667,7 +711,9 @@ struct AlignmentView: View {
             )
             .allowsHitTesting(step != .aim)
           }
-          if step == .aim, let start = state.calibration.matStart, aimStage != .first {
+          if step == .aim || (step == .zone && !state.demo),
+            let start = state.calibration.matStart, aimStage != .first
+          {
             let near = CGPoint(x: (start.x + 0.5) * scale, y: (start.y + 0.5) * scale)
             if aimStage == .aligned {
               Path { path in
@@ -919,7 +965,6 @@ private struct ClubPicker: View {
 /// The three setup steps, shown as a short progress rail that also switches step.
 struct StepBar: View {
   @Binding var step: SetupStep
-  let guided: Bool
   var body: some View {
     let current = SetupStep.allCases.firstIndex(of: step) ?? 0
     HStack(spacing: 5) {
@@ -933,7 +978,7 @@ struct StepBar: View {
             Text(item.rawValue).font(.caption.weight(.semibold)).foregroundStyle(color)
           }.frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(guided && index > current)
+        }.buttonStyle(.plain)
           .accessibilityAddTraits(index == current ? .isSelected : [])
       }
     }

@@ -9,12 +9,17 @@ enum ImpactPilot: String, Identifiable {
 /// The app stays portrait-locked. Only this camera surface rotates to match the
 /// sensor so it can use the full width of the hitting area without a crop.
 struct StrikeView: View {
+  let lab: Bool
   let back: () -> Void
+  @State private var equipment = false
+  @State private var leaving = false
+  @State private var returningToSetup = false
   let done: () -> Void
   @StateObject private var monitor: StrikeMonitor
   @Environment(\.scenePhase) private var scene
 
-  init(pilot: ImpactPilot = .strike, back: @escaping () -> Void, done: @escaping () -> Void) {
+  init(pilot: ImpactPilot = .strike, lab: Bool = false, back: @escaping () -> Void, done: @escaping () -> Void) {
+    self.lab = lab
     self.back = back
     self.done = done
     _monitor = StateObject(wrappedValue: StrikeMonitor(
@@ -27,21 +32,20 @@ struct StrikeView: View {
         VStack(spacing: 8) {
           HStack {
             Button {
-              monitor.stop()
-              back()
+              leave(returning: true)
             } label: {
-              Label(monitor.close ? "Range" : "Behind", systemImage: "chevron.left")
+              Label(lab ? "Shot Lab" : "Range", systemImage: "chevron.left")
             }.accessibilityIdentifier(monitor.close ? "returnToHorizontal" : "returnToSwing")
             Spacer()
-            Text(monitor.close ? "Trail-side impact" : "Lead side").font(.serif(monitor.close ? 19 : 23))
+            Text(monitor.watching ? (monitor.close ? "Trail impact" : "Lead side") : "Camera setup").font(.serif(20))
               .lineLimit(1).minimumScaleFactor(0.75)
             Text("UNSCORED").foregroundStyle(accent).font(.caption2.bold())
             Spacer()
             Button("Done") {
-              monitor.stop()
-              done()
+              leave(returning: false)
             }
           }.font(.subheadline.bold()).buttonStyle(.plain)
+            .disabled(monitor.processing || monitor.keeping)
           preview
           if monitor.reviewing, let burst = monitor.attempt?.burst {
             scrubber(burst)
@@ -52,96 +56,187 @@ struct StrikeView: View {
               .accessibilityIdentifier("strikeGuidance")
           }
         }.frame(maxWidth: .infinity)
-        ScrollView {
-          VStack(alignment: .leading, spacing: 12) {
-            if !monitor.reviewing { setup }
-            if monitor.close && !monitor.useFoam && TrailFit.current == nil {
-              Text("Impact calibration missing. Launch only.").foregroundStyle(caution)
-            }
-            if let attempt = monitor.attempt {
-              result(attempt)
-            } else if monitor.close {
-              Text("Keep the target to the right.")
-              Text("Rear lens 10 cm back, 75 cm right and 1.20 m high. Keep the top edge left.")
-              Text("Aim 16 cm past the ball and 17 cm up. Set 19.12° forward from square and 52.38° down.")
-              if !monitor.useFoam { Text("Experimental · Spin is estimated").fontWeight(.bold).foregroundStyle(accent) }
+        VStack(spacing: 8) {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+              if !monitor.reviewing {
+                if monitor.watching { liveTools } else { setup }
+              }
+              if monitor.close && !monitor.useFoam && TrailFit.current == nil {
+                Text("Impact calibration missing. Launch only.").foregroundStyle(caution)
+              }
+              if monitor.reviewing || monitor.watching, let attempt = monitor.attempt {
+                result(attempt)
+              }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+              .font(.footnote).foregroundStyle(quiet)
+          }.scrollBounceBehavior(.basedOnSize)
+          if !monitor.reviewing {
+            if monitor.status != nil {
+              Button("Retry camera") { monitor.start() }.buttonStyle(GoButton())
+            } else if monitor.saveFailed {
+              Button("Retry save") { monitor.save() }.buttonStyle(GoButton())
+            } else if monitor.watching {
+              Button("Camera setup") { monitor.setWatching(false) }
+                .frame(minHeight: 44).disabled(monitor.processing)
             } else {
-              Text(
-                "Mount high across from the golfer, clear of the swing and shot. Turn the phone’s top edge left. Aim down about 58° in bright light."
-              )
-              Text(
-                "Align the long edge with the target. Leave two thirds of the frame for flight."
-              )
-              Text("Practice only · No score").fontWeight(.bold).foregroundStyle(accent)
+              Button(lab ? "Start Shot Lab" : "Start Range") {
+                equipment = false
+                monitor.setWatching(true)
+              }.buttonStyle(GoButton()).disabled(!monitor.canStart)
+                .accessibilityIdentifier("startImpact")
             }
-          }.frame(maxWidth: .infinity, alignment: .leading)
-            .font(.footnote).foregroundStyle(quiet).padding(14)
-        }.frame(width: min(260, geometry.size.height * 0.37)).surface()
+          }
+        }.padding(14).frame(width: min(278, geometry.size.height * 0.37)).surface()
       }
       .padding(12).frame(width: geometry.size.height, height: geometry.size.width)
       .rotationEffect(.degrees(90))
       .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
     }.background(backdrop).foregroundStyle(linen).tint(accent)
+      .confirmationDialog("Leave without saving the last burst?", isPresented: $leaving,
+        titleVisibility: .visible) {
+          Button("Save burst") { monitor.save() }
+          Button("Discard and leave", role: .destructive) { exitCamera() }
+          Button("Cancel", role: .cancel) {}
+        }
       .onChange(of: scene, initial: true) { _, phase in
         if phase == .active { monitor.start() } else { monitor.stop() }
       }
-      .onDisappear { monitor.stop() }
+      .onChange(of: scene == .active && !monitor.reviewing && monitor.status == nil, initial: true) {
+        _, active in UIApplication.shared.isIdleTimerDisabled = active
+      }
+      .onDisappear {
+        UIApplication.shared.isIdleTimerDisabled = false
+        monitor.stop()
+      }
+  }
+
+  private func leave(returning: Bool) {
+    returningToSetup = returning
+    if monitor.unsaved {
+      monitor.setWatching(false)
+      leaving = true
+    } else {
+      exitCamera()
+    }
+  }
+
+  private func exitCamera() {
+    monitor.stop()
+    if returningToSetup { back() } else { done() }
+  }
+
+  private var clubLabel: String { monitor.club.isEmpty ? "Choose club" : monitor.club }
+
+  @ViewBuilder private var club: some View {
+    if monitor.close {
+      Text(monitor.club).accessibilityIdentifier("closeClub")
+    } else {
+      Menu {
+        ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+          Menu(group.title) {
+            ForEach(group.clubs, id: \.self) { name in
+              Button(name) { monitor.selectClub(name) }
+            }
+          }
+        }
+        Button("Clear club") { monitor.selectClub("") }
+      } label: {
+        Label(clubLabel, systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.7)
+      }.accessibilityIdentifier("impactClub")
+    }
   }
 
   private var setup: some View {
-    VStack(alignment: .leading, spacing: 9) {
+    VStack(alignment: .leading, spacing: 6) {
       SetupBallPicker(useFoam: $monitor.useFoam)
         .accessibilityIdentifier("strikeBall")
       HStack {
         if monitor.close {
-          HStack(spacing: 6) {
-            Text(monitor.closeDriver ? "Driver" : "7 iron").accessibilityIdentifier("closeClub")
-            Image(systemName: "arrow.right").accessibilityLabel("Target right")
-          }
+          club
         } else {
-          Button {
-            monitor.turn()
-          } label: {
+          Button { monitor.turn() } label: {
             Label("Target", systemImage: monitor.direction > 0 ? "arrow.right" : "arrow.left")
           }.accessibilityIdentifier("strikeDirection")
         }
         Spacer()
         Button(monitor.marking ? "Cancel" : monitor.target == nil ? "Mark aim" : "Clear aim") {
           monitor.toggleAim()
-        }.frame(minHeight: 44).accessibilityIdentifier("strikeAim")
+        }.frame(minHeight: 42).accessibilityIdentifier("strikeAim")
       }.font(.subheadline.bold()).foregroundStyle(accent)
-      if monitor.status != nil {
-        Button("Retry") { monitor.start() }.foregroundStyle(accent)
-      }
-      if !monitor.marking {
-        Text("Tap or drag to move the box. Mark two points along the target line.")
-        if monitor.useFoam {
-          Text("Foam · Detection and replay only").foregroundStyle(accent).fontWeight(.semibold)
-        }
-      }
-      if let state = monitor.update {
-        Text(
-          String(format: "%d fps   %.0f° down   %+.1f° roll", monitor.rate, state.tilt, state.roll)
-        )
-        .monospacedDigit().font(.caption).minimumScaleFactor(0.75).lineLimit(1)
-        if state.exposure > 0 {
-          Text(String(format: "Shutter 1/%.0f s", 1 / state.exposure))
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(!monitor.useFoam && state.exposure > 1.0 / 4000 ? caution : quiet)
-        }
-      }
+      HStack {
+        if !monitor.close { club }
+        Spacer()
+        Button { equipment.toggle() } label: {
+          Label("Setup", systemImage: "slider.horizontal.3")
+        }.accessibilityLabel("Equipment and help").accessibilityIdentifier("impactEquipment")
+      }.font(.subheadline.bold()).frame(minHeight: 36)
+      cameraReadout
       Toggle("Save every burst", isOn: $monitor.autoSave).font(.caption.bold())
-      if !monitor.close && !monitor.useFoam {
-        Toggle("Asymmetric dots", isOn: $monitor.opticalEnabled).font(.caption.bold())
-        if monitor.opticalEnabled {
-          Text("Optical test for irregular dots only. Lines or repeating marks can give false spin.")
-            .font(.caption2).foregroundStyle(caution)
-        }
+        .foregroundStyle(linen).accessibilityIdentifier("impactAutosave")
+      Text(monitor.autoSave ? "Includes no-reads · Up to 27 MB each"
+        : "Only the latest burst stays in memory. Save before the next swing.")
+        .font(.caption2).foregroundStyle(monitor.autoSave ? quiet : caution)
+      if monitor.useFoam {
+        Text("Foam · Detection and replay only").foregroundStyle(accent).fontWeight(.semibold)
       }
-      if monitor.autoSave && monitor.attempt == nil {
-        Text("Up to 27 MB per attempt in Files. Includes no-reads.").font(.caption2)
+      if equipment {
+        Divider()
+        Text("Tap or drag the square. Mark two points toward the target. You can start on an empty mat.")
+        if monitor.close {
+          Text("Target right. Lens 10 cm back, 75 cm right and 1.20 m high. Turn the top edge left.")
+          Text("Aim 16 cm past the ball and 17 cm up. Set 19.12° forward from square and 52.38° down.")
+        } else {
+          Text("Mount across from the golfer, clear of the swing and shot. Turn the top edge left and tilt down about 58° in bright light.")
+          Text("Keep the long edge parallel to the target. Leave two thirds of the view for flight.")
+          if !monitor.useFoam {
+            Toggle("Asymmetric dots", isOn: $monitor.opticalEnabled).font(.caption.bold())
+            if monitor.opticalEnabled {
+              Text("Use irregular dots only. Lines and repeating marks can give false spin.")
+                .foregroundStyle(caution)
+            }
+          }
+        }
       }
     }
+  }
+
+  @ViewBuilder private var cameraReadout: some View {
+    if let state = monitor.update {
+      Text(String(format: "%d fps · %.0f° down · %+.1f° roll", monitor.rate, state.tilt, state.roll))
+        .font(.caption.monospacedDigit()).minimumScaleFactor(0.75).lineLimit(1)
+      if state.exposure > 0 {
+        Text(String(format: "Shutter 1/%.0f s", 1 / state.exposure))
+          .font(.caption.monospacedDigit())
+          .foregroundStyle(!monitor.useFoam && state.exposure > 1.0 / 4000 ? caution : quiet)
+      }
+    }
+  }
+
+  @ViewBuilder private var liveTools: some View {
+    HStack {
+      club.disabled(monitor.processing)
+      Spacer()
+      Text(monitor.useFoam ? "Foam" : "Regulation").font(.caption)
+    }.font(.subheadline.bold()).foregroundStyle(linen)
+    Button { monitor.keepHistory() } label: {
+      Label("Keep last 6s", systemImage: "gobackward").frame(minHeight: 40)
+    }.disabled(monitor.keeping || monitor.historyError != nil)
+      .accessibilityIdentifier("impactKeepRecent")
+    if let error = monitor.historyError {
+      Text(error).foregroundStyle(caution)
+    } else if !monitor.historyStatus.isEmpty {
+      Text(monitor.historyStatus).foregroundStyle(linen)
+    }
+    if !monitor.saveStatus.isEmpty {
+      Text(monitor.saveStatus).foregroundStyle(monitor.saveFailed ? caution : accent)
+    } else if !monitor.autoSave, monitor.attempt != nil {
+      Button("Save burst before next swing") { monitor.save() }
+        .disabled(monitor.processing).foregroundStyle(caution)
+    } else {
+      Text(monitor.autoSave ? "Saving every burst" : "Automatic saving off")
+    }
+    cameraReadout
   }
 
   private var preview: some View {
@@ -173,7 +268,7 @@ struct StrikeView: View {
           guides(in: box.size).allowsHitTesting(false)
           Color.clear.contentShape(Rectangle()).gesture(
             DragGesture(minimumDistance: 0).onEnded { drag in
-              guard monitor.preview != nil, w > 0, h > 0 else { return }
+              guard !monitor.watching, monitor.preview != nil, w > 0, h > 0 else { return }
               monitor.mark(CGPoint(
                 x: min(959, max(0, drag.location.x * 960 / w - 0.5)),
                 y: min(539, max(0, drag.location.y * 540 / h - 0.5))))
@@ -193,20 +288,27 @@ struct StrikeView: View {
     let radius = CGFloat(StrikeMonitor.zoneRadius) * scale
     let zone = CGRect(x: center.x - radius, y: center.y - radius,
                       width: radius * 2, height: radius * 2)
-    let origin = monitor.firstMark.map(project) ?? center
-    let target = monitor.target.map(project) ?? CGPoint(
-      x: center.x + monitor.direction * 340 * scale,
-      y: center.y - (monitor.close ? 95 * scale : 0))
+    let start = monitor.firstMark.map(project)
+    let end = monitor.target.map(project)
+    // Floor marks may be on a mat seam well away from the ball.
+    let dx = (end?.x ?? 0) - (start?.x ?? 0)
+    let dy = (end?.y ?? 0) - (start?.y ?? 0)
+    let target = CGPoint(x: center.x + monitor.direction * 340 * scale,
+      y: center.y + (abs(dx) > 1 ? dy / abs(dx) * 340 : (monitor.close ? -95 : 0)) * scale)
     return ZStack {
       if !monitor.marking {
-        SetupLane(origin: origin, target: target, width: zone.width)
+        SetupLane(origin: center, target: target, width: zone.width)
       }
-      SetupBox(rect: zone, locked: monitor.update?.ball != nil)
-      if monitor.firstMark != nil {
-        Circle().fill(linen).frame(width: 9, height: 9).position(origin)
-      }
-      if monitor.target != nil {
-        Circle().fill(accent).frame(width: 9, height: 9).position(target)
+      SetupBox(rect: zone, locked: monitor.update?.detected != nil && monitor.update?.placementError == nil)
+      if let start {
+        if let end {
+          Path { line in line.move(to: start); line.addLine(to: end) }
+            .stroke(accent, lineWidth: 2)
+          Text("2").font(.caption.bold()).foregroundStyle(ink)
+            .frame(width: 22, height: 22).background(accent, in: Circle()).position(end)
+        }
+        Text("1").font(.caption.bold()).foregroundStyle(ink)
+          .frame(width: 22, height: 22).background(accent, in: Circle()).position(start)
       }
       if let ball = monitor.update?.detected { ring(ball, in: size) }
     }.frame(width: size.width, height: size.height)
@@ -319,7 +421,7 @@ struct StrikeView: View {
     }
     if monitor.reviewing {
       Button("Back to live") { monitor.resume() }.font(.headline).foregroundStyle(accent)
-      if monitor.saveStatus.isEmpty {
+      if monitor.saveStatus.isEmpty || monitor.saveFailed {
         Button("Save burst to Files") { monitor.save() }.foregroundStyle(accent)
       }
       Text(shot.burst.foam != nil ? "Orange marks detected ball positions." : monitor.close
@@ -327,8 +429,9 @@ struct StrikeView: View {
         : "Orange tracks the ball. Blue marks the club edge. Contact height is unknown.")
     } else {
       Button("Review frames") { monitor.review() }.font(.headline).foregroundStyle(accent)
+        .disabled(monitor.processing)
     }
-    if !monitor.saveStatus.isEmpty { Text(monitor.saveStatus).font(.caption) }
+    if monitor.reviewing && !monitor.saveStatus.isEmpty { Text(monitor.saveStatus).font(.caption) }
   }
 
   private func offsetLabel(_ value: Double, positive: String, negative: String) -> String {

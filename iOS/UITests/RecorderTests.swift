@@ -80,11 +80,11 @@ final class RecorderTests: XCTestCase {
         app.buttons[game].tap()
         let trail = app.buttons["position.trail"]
         XCTAssertTrue(trail.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["position.lead"].exists, game == "range")
+        XCTAssertEqual(app.buttons["position.lead"].exists, game == "range" || game == "shotLabMode")
         if game == "range" { trail.tap() }
         XCTAssertTrue(trail.isSelected)
         XCTAssertTrue(app.buttons["horizontalGuide"].exists)
-        XCTAssertEqual(app.buttons["horizontalClose"].exists, game == "range")
+        XCTAssertEqual(app.buttons["horizontalClose"].exists, game == "range" || game == "shotLabMode")
         capture("Camera options " + game)
         if game == "range" {
           app.buttons["horizontalGuide"].tap()
@@ -172,6 +172,29 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.staticTexts["sessionCamera"].label.contains("Trail-side close-up"))
       app.buttons["resumeSession"].tap()
       XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
+    }
+
+    func testShotLabImpactSetupAndSavedImpacts() {
+      let app = XCUIApplication()
+      app.launch()
+      XCTAssertTrue(app.buttons["shotLabMode"].waitForExistence(timeout: 10))
+      app.buttons["shotLabMode"].tap()
+      XCTAssertTrue(app.buttons["position.lead"].waitForExistence(timeout: 5))
+      app.buttons["position.lead"].tap()
+      app.buttons["setUpCamera"].tap()
+      // With no live camera, the unavailable device must offer recovery.
+      XCTAssertTrue(app.buttons["Retry camera"].waitForExistence(timeout: 8))
+      XCTAssertFalse(app.buttons["startImpact"].exists)
+      XCTAssertTrue(app.buttons["impactEquipment"].exists)
+      XCTAssertTrue(app.switches["impactAutosave"].exists)
+      capture("Shot Lab impact setup")
+      app.buttons["Done"].tap()
+      XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
+      app.buttons["sessions"].tap()
+      XCTAssertTrue(app.buttons["impactHistory"].waitForExistence(timeout: 5))
+      app.buttons["impactHistory"].tap()
+      XCTAssertTrue(app.navigationBars["Saved impacts"].waitForExistence(timeout: 5))
+      capture("Saved impact library")
     }
 
     func testStrikeOpensFromRangeAndReturnsToSwing() {
@@ -462,7 +485,7 @@ final class RecorderTests: XCTestCase {
       entry.tap()
       XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
       XCTAssertFalse(app.buttons["shotDelay"].exists)
-      XCTAssertFalse(app.buttons["position.lead"].exists)
+      XCTAssertTrue(app.buttons["position.lead"].exists)
       capture("Shot Lab Setup")
       app.buttons["setUpCamera"].tap()
       guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
@@ -1452,13 +1475,14 @@ extension RecorderTests {
       if app.staticTexts["Capture only · BallNet unavailable"].exists {
         throw XCTSkip("Requires the local camera model.")
       }
-      XCTAssertFalse(app.buttons["Zone"].isEnabled)
-      XCTAssertFalse(app.buttons["Aim"].isEnabled)
+      XCTAssertTrue(app.otherElements["setupFrame"].exists)
+      XCTAssertTrue(app.segmentedControls["trailQuickBall"].exists)
+      XCTAssertFalse(next.isEnabled)
       capture("Live camera setup")
-      next.tap()
+      app.buttons["trailLensHeight"].tap()
       let height = app.alerts.textFields.firstMatch
       XCTAssertTrue(height.waitForExistence(timeout: 3))
-      let confirm = app.alerts.buttons["Set ball zone"]
+      let confirm = app.alerts.buttons["Set height"]
       XCTAssertFalse(confirm.isEnabled)
       height.typeText("6")
       XCTAssertFalse(confirm.isEnabled)
@@ -1468,11 +1492,10 @@ extension RecorderTests {
       let frame = app.otherElements["setupFrame"]
       XCTAssertTrue(frame.waitForExistence(timeout: 4))
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.81, dy: 0.79)).tap()
-      XCTAssertFalse(app.buttons["Aim"].isEnabled)
-      XCTAssertTrue(next.isEnabled)
+      XCTAssertFalse(next.isEnabled)
       XCTAssertEqual(app.staticTexts["trailZoneStatus"].label, "No ball yet")
       capture("Empty zone")
-      next.tap()
+      app.buttons["trailQuickAim"].tap()
       XCTAssertFalse(next.isEnabled)
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.945)).tap()
       XCTAssertFalse(next.isEnabled)

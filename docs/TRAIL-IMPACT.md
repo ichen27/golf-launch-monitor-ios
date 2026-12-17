@@ -1,6 +1,6 @@
 # Trail-side impact
 
-**Range → Trail side → Impact review** opens a separate, unscored camera for a right-handed swing with a plain white regulation ball. Choose **Driver** or **7 iron**. Choose **Foam** on the camera screen for detection and replay only. Use **Set up camera** on the normal [Trail side screen](../iOS/README.md#horizontal-setup) for regular play. Impact review leaves the saved game, club and preferred camera alone.
+In Range or Shot Lab, **Trail side → Impact review** opens a separate, unscored camera for a right-handed swing with a plain white regulation ball. Choose **Driver** or **7 iron**. Choose **Foam** on the camera screen for detection and replay only. Use **Set up camera** on the normal [Trail side screen](../iOS/README.md#horizontal-setup) for regular play. Impact review leaves the saved game, club and preferred camera alone.
 
 <img src="../examples/trail-impact/range.jpg" alt="Trail side selected in Range" width="250"> <img src="../examples/trail-impact/setup.jpg" alt="Trail-side impact placement and club choice" width="250">
 
@@ -10,9 +10,9 @@ Setup screens from the iPhone 18 Pro simulator on iOS 27.0, app revision `9576e5
 
 1. Look toward the target. Set the rear lens **10 cm behind the ball, 75 cm to the right and 1.20 m above the mat**. The stand needs to clear the entire swing and shot path and stay inside the bay. Skip the test if it cannot.
 2. Turn the top edge left, level the long edge and aim at a point **16 cm downrange and 17 cm above the mat** on the target line. These offsets imply about 19.1° forward from square and 52.4° down. Gravity supplies tilt and roll. The forward angle is assumed, so an aim error biases direction and face estimates.
-3. Use bright light and the rear wide camera at 240 fps. Move the square over the hitting area. The ball should sit just left of and below center and depart toward screen right. Move the camera if prompted. Wait for the ball to lock.
+3. Use bright light and the rear wide camera at 240 fps. Move the square over the hitting area. The ball should sit just left of and below center and depart toward screen right. Move the camera if prompted. Tap **Start** and wait for the ball to lock and **Ready** to appear.
 4. Review the frames. Orange marks detected ball positions and blue marks club positions. Estimates include speed, path, face angle, face to path, dynamic loft, heel/toe and vertical contact, spin rate and axis. A rejected shot can have launch alone or no read at all. Spin is inferred. The camera cannot see through the club and ball.
-5. Use **Save burst to Files** for a single attempt, or **Save every burst** for a series. Each exported folder under **Horizontal Close** contains original gray frames and `capture.json` with timing, calibration assumptions, club, camera ID `horizontalClose` and available estimates. Missing estimates stay absent. A swing that never triggers a burst needs a separate entry in a field log.
+5. Leave **Save every burst** on for a series or choose **Save burst to Files** during review if automatic saving is off. Reopen bursts in **Sessions → Saved impacts**. If detection misses, use **Keep last 6s** immediately and look under **Sessions → Clips**. Each exported folder under **Horizontal Close** contains original gray frames and `capture.json` with timing, calibration assumptions, club, camera ID `horizontalClose` and available estimates. Missing estimates stay absent. A swing that never triggers a burst needs a separate entry in a field log.
 
 ## What carries over
 

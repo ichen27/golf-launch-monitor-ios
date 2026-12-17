@@ -182,11 +182,90 @@ final class PlayAndHistoryTests: XCTestCase {
         automatic: .init(session: round.id, sequence: number, detectedAt: Date()))
     }
     let unscored = clip(UUID(), 2)
+    var kept = clip(UUID(), 3)
+    kept.automatic = .init(session: round.id, sequence: 3, detectedAt: nil, reviewOnly: true)
     let summary = SessionSummary(round, shots: [scored, discarded, pending, review, shot(in: RoundRecord(.range))],
-                                 clips: [clip(scored.id, 1), unscored])
+                                 clips: [clip(scored.id, 1), unscored, kept])
     XCTAssertEqual(summary.accepted.map(\.id), [scored.id])
-    XCTAssertEqual(summary.recordings, Set([scored.id, unscored.id]))
-    XCTAssertEqual(summary.unlinked.map(\.id), [unscored.id])
+    XCTAssertEqual(summary.recordings, Set([scored.id, unscored.id, kept.id]))
+    XCTAssertEqual(summary.unlinked.map(\.id), [unscored.id, kept.id])
+    XCTAssertEqual(summary.unlinkedAttempts, 1)
+  }
+
+  private func impact(close: Bool = false, foam: Bool = false) -> StrikeCapture {
+    let frames = [11, 17].enumerated().map {
+      StrikeCapture.Frame(time: 5 + Double($0.offset) / 240,
+                          pixels: Data(repeating: UInt8($0.element), count: 960 * 540))
+    }
+    return StrikeCapture(
+      frames: frames, samples: [.init(x: 320, y: 270, diameter: 18, time: 5)],
+      width: 960, height: 540, fov: 66, tilt: 58, roll: 0, direction: 1,
+      close: close, closeDriver: close, foam: foam ? PracticeBall(grams: 7) : nil)
+  }
+
+  func testSavedImpactsOpenBothPositionsIncludingLegacyAndNoReads() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    XCTAssertEqual(SavedImpact.list(in: root).unreadable, 0)
+    let lead = root.appendingPathComponent("Strike")
+    try impact().save(in: lead)
+    let session = UUID()
+    var foam = impact(foam: true)
+    foam.sessionID = session
+    foam.club = "PW"
+    try foam.save(in: lead)
+    var shot = impact()
+    shot.sessionID = session
+    try shot.save(in: lead, readings: ["ballMPH": 91.2])
+    let club = [["time": 5.0, "x": 295, "y": 270, "width": 40]]
+    try impact(close: true).save(in: root.appendingPathComponent("Horizontal Close"),
+                                 readings: ["ballMPH": 114.3, "clubPoints": club])
+    let listing = SavedImpact.list(in: root)
+    XCTAssertEqual(listing.unreadable, 0)
+    XCTAssertEqual(listing.items.count, 4)
+    let groups = SavedImpactSession.grouped(listing.items)
+    XCTAssertEqual(groups.count, 2)
+    let recent = try XCTUnwrap(groups.first { $0.id == session })
+    XCTAssertEqual(recent.items.count, 2)
+    XCTAssertTrue(recent.summary.contains("1/1 launch reads · 1 foam"))
+    XCTAssertTrue(recent.items.contains { $0.metadata.club == "PW" })
+    let trail = try XCTUnwrap(listing.items.first { $0.camera == "Trail side" })
+    XCTAssertEqual(trail.metadata.club, "Driver")
+    XCTAssertEqual(trail.metadata.estimates.ballMPH, 114.3)
+    XCTAssertEqual(trail.metadata.estimates.clubPoints?.first?.x, 295)
+    let regulation = try XCTUnwrap(listing.items.first {
+      $0.camera == "Lead side" && $0.metadata.sessionID == nil
+    })
+    XCTAssertEqual(regulation.reading, "No read")
+    XCTAssertEqual(regulation.departure, 1)
+    XCTAssertEqual(listing.items.first { $0.metadata.practiceBall != nil }?.reading, "Replay only")
+    let data = try regulation.frames()
+    XCTAssertEqual(data.count, 2 * 960 * 540)
+    XCTAssertEqual(data[960 * 540], 17)
+    XCTAssertEqual(regulation.image(data, at: 1)?.width, 960)
+    XCTAssertNil(regulation.image(data, at: 2))
+  }
+
+  func testSavedImpactsKeepGoodMetadataAndRejectInvalidFramesAndClocks() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let lead = root.appendingPathComponent("Strike")
+    try impact().save(in: lead)
+    let item = try XCTUnwrap(SavedImpact.list(in: root).items.first)
+    let frames = item.id.appendingPathComponent("frames.gray")
+    try Data([10]).write(to: frames)
+    XCTAssertEqual(SavedImpact.list(in: root).items.count, 1)
+    XCTAssertThrowsError(try item.frames())
+    let json = item.id.appendingPathComponent("capture.json")
+    var metadata = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: json)) as? [String: Any])
+    metadata["timesSeconds"] = [5.0, 5.0]
+    try JSONSerialization.data(withJSONObject: metadata).write(to: json)
+    try impact(foam: true).save(in: lead)
+    let listing = SavedImpact.list(in: root)
+    XCTAssertEqual(listing.items.count, 1)
+    XCTAssertEqual(listing.unreadable, 1)
+    XCTAssertEqual(listing.items.first?.metadata.practiceBall?.grams, 7)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: frames.path))
   }
 
   func testDispersionUsesEndpointAndAimWithOneScale() throws {

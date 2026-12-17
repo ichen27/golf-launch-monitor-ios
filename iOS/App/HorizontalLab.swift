@@ -105,7 +105,7 @@ struct HorizontalLab: View {
     HStack(spacing: 8) {
       Button { menu = true } label: {
         Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
-      }.accessibilityLabel("Session menu").accessibilityIdentifier("roundMenu")
+      }.disabled(unavailable).accessibilityLabel("Session menu").accessibilityIdentifier("roundMenu")
       Text("Shot Lab").font(.headline)
       Text(status).font(.subheadline.weight(.medium)).foregroundStyle(
         state.readyToSwing && !state.busy ? accent : quiet
@@ -117,23 +117,23 @@ struct HorizontalLab: View {
             .foregroundStyle(accent).frame(minHeight: 44).accessibilityIdentifier("nextExample")
         }
       } else {
-        ClubMenu(state: state).disabled(!state.locatingBall && !state.readyToSwing)
+        ClubMenu(state: state).disabled(unavailable || (!state.locatingBall && !state.readyToSwing))
         Button { state.saveLastSwing() } label: {
           Image(systemName: "gobackward").frame(width: 44, height: 44)
-        }.disabled(!state.automatic).accessibilityLabel("Keep last six seconds")
+        }.disabled(!state.automatic || state.savingHistory).accessibilityLabel("Keep last six seconds")
           .accessibilityIdentifier("saveLastSwing")
         Button { paused.toggle() } label: {
           Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 44, height: 44)
-        }.accessibilityLabel(paused ? "Resume capture" : "Pause capture")
+        }.disabled(unavailable).accessibilityLabel(paused ? "Resume capture" : "Pause capture")
           .accessibilityIdentifier("pauseLab")
       }
       if let latest, latest.hasMovie {
         Button { replay = latest } label: {
           Image(systemName: "play.circle").font(.title2).frame(width: 44, height: 44)
-        }.accessibilityLabel("Replay last swing").accessibilityIdentifier("replayLast")
+        }.disabled(unavailable).accessibilityLabel("Replay last swing").accessibilityIdentifier("replayLast")
       }
     }.padding(.horizontal, 8).padding(.vertical, 2)
-      .buttonStyle(.plain).disabled(unavailable)
+      .buttonStyle(.plain)
       .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
   }
 

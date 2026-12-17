@@ -33,6 +33,15 @@ private final class StrikeConfig {
   let close, closeDriver: Bool
   private let camera: StrikeCamera
   private let config = StrikeConfig()
+  private let sessionID = UUID()
+  private static let saveKey = "Dimple.impact.autoSave"
+  @Published private(set) var watching = false
+  @Published private(set) var keeping = false
+  @Published private(set) var historyStatus = ""
+  @Published private(set) var historyError: String?
+  @Published private(set) var club: String
+  @Published private(set) var processing = false
+  @Published private(set) var saveFailed = false
   @Published private(set) var preview: CGImage?
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
@@ -53,7 +62,9 @@ private final class StrikeConfig {
   @Published private(set) var attempt: StrikeAttempt?
   @Published private(set) var reviewing = false
   @Published private(set) var saveStatus = ""
-  @Published var autoSave = false
+  @Published var autoSave = UserDefaults.standard.object(forKey: saveKey) as? Bool ?? true {
+    didSet { UserDefaults.standard.set(autoSave, forKey: Self.saveKey) }
+  }
   @Published var opticalEnabled = false {
     didSet { refresh() }
   }
@@ -63,6 +74,7 @@ private final class StrikeConfig {
   private var active = false
 
   init(close: Bool = false, closeDriver: Bool = false) {
+    club = close ? (closeDriver ? "Driver" : "7 iron") : ClubBag.current()
     self.close = close
     self.closeDriver = close && closeDriver
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
@@ -75,19 +87,18 @@ private final class StrikeConfig {
           luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
           tilt: tilt, roll: roll, aim: aim, revision: revision, exposure: exposure, chroma: chroma)
       else { return }
-      let result = update.burst.map { StrikeAttempt($0, opticalEnabled: marked) }
+      // As soon as the processor commits an attempt the frames are owned.
+      // Never run the launch and club networks on the 240 fps capture queue.
       DispatchQueue.main.async {
-        guard let self, self.active, config.snapshot().1 == revision, !self.reviewing else {
-          return
+        guard let self else { return }
+        if self.active, config.snapshot().1 == revision, !self.reviewing {
+          self.update = update
         }
-        self.update = update
-        if let result {
-          self.count += 1
-          self.attempt = result
-          self.saveStatus = ""
-          if self.autoSave { self.save() }
-        }
+        if let burst = update.burst { self.receive(burst, marked: marked) }
       }
+    }
+    camera.onHistoryError = { [weak self] message in
+      self?.historyError = message
     }
     camera.onPreview = { [weak self] in self?.preview = $0 }
     camera.onRate = { [weak self] in self?.rate = $0 }
@@ -100,30 +111,93 @@ private final class StrikeConfig {
   func start() {
     guard !active, !reviewing else { return }
     active = true
+    historyError = nil
     status = nil
     camera.setFoamExposure(useFoam)
     refresh()
     camera.start()
+    camera.setHistoryEnabled(watching)
   }
 
   func stop() {
     active = false
     config.set(nil)
+    camera.setHistoryEnabled(false)
     camera.stop()
     preview = nil
     rate = 0
     update = nil
   }
 
+  var canStart: Bool {
+    guard !marking, !processing, !saveFailed, status == nil, let update else { return false }
+    return StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) == nil
+      && update.placementError == nil
+  }
+
+  func setWatching(_ value: Bool) {
+    guard !value || canStart else { return }
+    watching = value
+    historyError = nil
+    historyStatus = ""
+    camera.setHistoryEnabled(value)
+    refresh()
+  }
+
+  func selectClub(_ name: String) {
+    guard !close, ClubBag.valid(name), name != club else { return }
+    UserDefaults.standard.set(name, forKey: ClubBag.key)
+    club = name
+    refresh()
+  }
+
+  func keepHistory() {
+    guard active, watching, !keeping, historyError == nil else { return }
+    keeping = true
+    historyStatus = "Saving video…"
+    camera.keepHistory(club: club, foam: useFoam ? SetupBallPreference.foamProfile() : nil) {
+      [weak self] result in
+      guard let self else { return }
+      self.keeping = false
+      switch result {
+      case .success(let seconds): self.historyStatus = String(format: "Saved %.1f s in Clips", seconds)
+      case .failure(let error): self.historyStatus = error.localizedDescription
+      }
+    }
+  }
+
+  private func receive(_ burst: StrikeCapture, marked: Bool) {
+    let keep = autoSave
+    processing = true
+    attempt = nil
+    count += 1
+    saveStatus = ""
+    refresh()
+    Task {
+      let result = await Task.detached(priority: .userInitiated) {
+        StrikeAttempt(burst, opticalEnabled: marked)
+      }.value
+      attempt = result
+      processing = false
+      if keep { save() } else { refresh() }
+    }
+  }
+
   private func refresh() {
+    update = nil
+    guard !processing, !saveFailed else {
+      config.set(nil)
+      return
+    }
     let aim = StrikeProcessor.Aim(
       x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
-      foam: useFoam ? SetupBallPreference.foamProfile() : nil, editing: marking)
+      foam: useFoam ? SetupBallPreference.foamProfile() : nil,
+      editing: !watching || marking, club: club, sessionID: sessionID)
     config.set(aim, marked: !close && !useFoam && opticalEnabled)
-    update = nil
   }
 
   func toggleAim() {
+    guard !watching else { return }
     marking = !marking && target == nil
     firstMark = nil
     target = nil
@@ -132,6 +206,7 @@ private final class StrikeConfig {
   }
 
   func mark(_ point: CGPoint) {
+    guard !watching else { return }
     if marking {
       guard let firstMark else {
         self.firstMark = point
@@ -161,7 +236,7 @@ private final class StrikeConfig {
   }
 
   func turn() {
-    guard !close else { return }
+    guard !close, !watching else { return }
     direction *= -1
     zoneCenter.x = 959 - zoneCenter.x
     firstMark = nil
@@ -183,8 +258,15 @@ private final class StrikeConfig {
     start()
   }
 
+  var unsaved: Bool {
+    attempt != nil && !processing && (saveStatus.isEmpty || saveFailed)
+  }
+
   func save() {
-    guard let attempt, saveStatus.isEmpty else { return }
+    guard let attempt, !processing, saveStatus.isEmpty || saveFailed else { return }
+    processing = true
+    saveFailed = false
+    refresh()
     let folder = close ? "Horizontal Close" : "Strike"
     saveStatus = "Saving…"
     Task {
@@ -202,14 +284,17 @@ private final class StrikeConfig {
           return nil as String?
         } catch { return error.localizedDescription }
       }.value
-      if error != nil { autoSave = false }
-      guard self.attempt?.burst.id == attempt.burst.id else { return }
-      saveStatus = error ?? "Saved in Files · \(folder) folder"
+      processing = false
+      saveFailed = error != nil
+      saveStatus = error ?? "Saved in Sessions → Saved impacts"
+      refresh()
     }
   }
 
   var guidance: String {
     if let status { return status }
+    if processing { return "Saving and analyzing · Wait for Ready" }
+    if saveFailed { return "Save failed · Retry before the next swing" }
     if marking {
       return markError ?? (firstMark == nil
         ? "Tap a point on the mat near the ball."
@@ -223,6 +308,10 @@ private final class StrikeConfig {
       return found + adjustment
     }
     if let error = update.placementError { return found + error }
+    if !watching {
+      return update.detected == nil ? "Move the square over the hitting area."
+        : "Ball found · Start to arm the camera"
+    }
     if let ball = update.ball {
       if useFoam { return "Ball locked · Ready for foam review" }
       if close {

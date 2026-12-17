@@ -37,6 +37,8 @@ struct SessionSummary {
       && round.checkpoint == nil && shot.sourceSignal == nil && shot.carry != nil
   }
 
+  var unlinkedAttempts: Int { unlinked.filter { !$0.manuallyKept }.count }
+
   var detail: String {
     var info = [cameraLabel, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
     if session.mode == .course {
@@ -70,19 +72,30 @@ struct SessionHistory: View {
     let grouped = Dictionary(grouping: state.saved, by: \.roundID)
     let known = Set(state.rounds.map(\.id))
     List {
+      NavigationLink {
+        ImpactHistory()
+      } label: {
+        Label {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Saved impacts").font(.headline)
+            Text("Lead and Trail side · Unscored").font(.subheadline).foregroundStyle(quiet)
+          }.padding(.vertical, 6)
+        } icon: {
+          Image(systemName: "film.stack").foregroundStyle(accent)
+        }
+      }.listRowBackground(panel).accessibilityIdentifier("impactHistory")
       section("In progress", rounds: state.rounds.filter { $0.ended == nil }, groups: grouped)
       section("Finished", rounds: state.rounds.filter { $0.ended != nil }, groups: grouped)
       if grouped.keys.contains(where: { $0.map { !known.contains($0) } ?? true }) {
         NavigationLink("Earlier shots") { SessionDetail(state: state, round: nil) }
           .listRowBackground(ink)
       }
-    }.listStyle(.plain).reviewSurface()
-      .overlay {
-        if state.saved.isEmpty && state.rounds.isEmpty {
-          ContentUnavailableView("No sessions yet", systemImage: "clock.arrow.circlepath",
-            description: Text("Play a game to see your results here. Recordings are in Clips."))
-        }
+      if state.saved.isEmpty && state.rounds.isEmpty {
+        ContentUnavailableView("No sessions yet", systemImage: "clock.arrow.circlepath",
+          description: Text("Play a game to see your results here. Recordings are in Clips."))
+          .listRowBackground(ink).listRowSeparator(.hidden)
       }
+    }.listStyle(.plain).reviewSurface()
       .navigationTitle("Sessions")
       .toolbar {
         #if !targetEnvironment(macCatalyst)
@@ -229,7 +242,7 @@ struct SessionDetail: View {
             }
             if distances.count > 1 { CarryHistory(shots: filtered, counted: Set(plotted.map(\.id))).id(club) }
             if round.mode == .shotLab {
-              let total = filtered.filter { $0.sourceSignal != .manual }.count + (accepted?.unlinked.count ?? 0)
+              let total = filtered.filter { $0.sourceSignal != .manual }.count + (accepted?.unlinkedAttempts ?? 0)
               Text("Simulated carry · \(distances.count) of \(total) saved attempts counted")
                 .font(.footnote).foregroundStyle(quiet)
             } else if !distances.isEmpty {
@@ -266,7 +279,8 @@ struct SessionDetail: View {
         Section("Recordings without a shot") {
           ForEach(unlinked) { clip in
             Button { clipReplay = clip } label: {
-              Label("Clip #\(clip.automatic?.sequence ?? 0) · \(clip.club)", systemImage: "play.circle")
+              let title = clip.manuallyKept ? "Kept video" : "Clip #\(clip.automatic?.sequence ?? 0)"
+              Label(title + " · " + clip.club, systemImage: "play.circle")
             }
           }
         }.listRowBackground(panel)
