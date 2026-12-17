@@ -39,6 +39,47 @@ namespace SwingScope
                 pos += n;
             }
         }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Keep 1 m surface boundaries even where distant terrain uses a coarse
+        // mesh. A 20 m triangle alone can miss an entire bunker or green.
+        public void BindContours(Material land)
+        {
+            if (Mathf.Max(width, height) > SystemInfo.maxTextureSize)
+                return; // Older GPUs can still show the mesh's interpolated cuts.
+            var cuts = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
+            {
+                name = "Course contours", wrapMode = TextureWrapMode.Clamp
+            };
+            cuts.LoadRawTextureData(field);
+            cuts.Apply(false, true);
+            land.SetTexture("_ArcCuts", cuts);
+            land.SetVector("_ArcScale", new Vector4(1f / width, -1f / height, 0, 0));
+        }
+
+#endif
+#if UNITY_WEBGL
+        List<float> eastAxis, southAxis;
+
+        // The full-resolution elevation can dip under a long triangle on a
+        // cliff far from the active hole. Follow the same diagonal as Build.
+        public Vector3 CameraGround(float east, float south)
+        {
+            static int Lower(List<float> axis, float at)
+            {
+                int i = axis.BinarySearch(at);
+                return Mathf.Clamp(i < 0 ? ~i - 1 : i, 0, axis.Count - 2);
+            }
+            int x = Lower(eastAxis, east), y = Lower(southAxis, south);
+            float u = Mathf.InverseLerp(eastAxis[x], eastAxis[x + 1], east);
+            float v = Mathf.InverseLerp(southAxis[y], southAxis[y + 1], south);
+            float H(int col, int row) => At(eastAxis[col], -southAxis[row]).y;
+            float topRight = H(x + 1, y), bottomLeft = H(x, y + 1);
+            float floor = u + v <= 1
+                ? (1 - u - v) * H(x, y) + u * topRight + v * bottomLeft
+                : (u + v - 1) * H(x + 1, y + 1) + (1 - v) * topRight + (1 - u) * bottomLeft;
+            return new Vector3(east, Mathf.Max(floor, water), -south);
+        }
+#endif
         Vector4 Read(int i) => new Vector4(field[i] - 128, field[i + 1] - 128, field[i + 2] - 128,
                                            field[i + 3] - 128);
         public Vector4 Cuts(float x, float z)
@@ -101,6 +142,13 @@ namespace SwingScope
         public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees,
                           Vector3 daylightRay)
         {
+#if UNITY_WEBGL
+            if (Course)
+            {
+                eastAxis = xs;
+                southAxis = ys;
+            }
+#endif
             int w = xs.Count, h = ys.Count;
             var grid = new Vector3[w * h];
             var cuts = new Vector4[grid.Length];

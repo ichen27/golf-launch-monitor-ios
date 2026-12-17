@@ -118,6 +118,86 @@ namespace SwingScope
             }
         }
 
+        [Serializable]
+        sealed class CourseView
+        {
+            public int hole;
+            public float east, south, height, yaw, pitch, fov;
+        }
+
+        // This is a separate camera feed. Never enter round play, load player
+        // preferences, simulate a shot or convert metres to range yards here.
+        [Preserve]
+        public void ShowCourse(string json)
+        {
+            if (string.IsNullOrEmpty(json) || json.Length > 1024)
+                return;
+            CourseView view;
+            try
+            {
+                view = JsonUtility.FromJson<CourseView>(json);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            if (view == null || !(view.hole >= 1 && view.hole <= 18 &&
+                                  view.height >= 1.7f && view.height <= 5000 &&
+                                  view.fov >= 25 && view.fov <= 80 &&
+                                  view.pitch >= -90 && view.pitch <= 90 &&
+                                  Mathf.Abs(view.yaw) <= 360000 &&
+                                  view.east >= 0 && view.south >= 0))
+                return;
+
+            if (coast == null)
+            {
+                LoadCoast();
+                coastline.SetActive(false);
+                round = new Round();
+                fairways.BindContours(landMaterial);
+            }
+            if (!(view.east <= coast.width && view.south <= coast.height))
+                return;
+            if (!coastline.activeSelf)
+            {
+                range.SetActive(false);
+                mat.SetActive(false);
+                portrait.SetActive(false);
+                ball.gameObject.SetActive(false);
+                pinnedBall.gameObject.SetActive(false);
+                trace.enabled = pinnedTrace.enabled = pinnedRing.enabled = landingDiamond.enabled = false;
+                ArcGolfer.Apply(null);
+                Shader.SetGlobalFloat("_ArcRange", 0);
+                coastline.SetActive(true);
+                eye.farClipPlane = 8500;
+            }
+            round.number = view.hole - 1;
+            BuildHole(); // Cached while the camera travels across this hole.
+            var position = fairways.CameraGround(view.east, view.south) + Vector3.up * view.height;
+            eye.enabled = true;
+            eye.nearClipPlane = Mathf.Clamp(view.height * .01f, .075f, 10);
+            eye.orthographic = view.pitch == -90;
+            eye.fieldOfView = view.fov;
+            eye.orthographicSize = view.height * Mathf.Tan(view.fov * Mathf.Deg2Rad * .5f);
+            eye.transform.SetPositionAndRotation(position, Quaternion.Euler(-view.pitch, view.yaw, 0));
+            Shader.SetGlobalFloat("_ArcHeight", view.height);
+        }
+
+        void ReturnToRange()
+        {
+            if (!coastline || !coastline.activeSelf)
+                return;
+            coastline.SetActive(false);
+            range.SetActive(true);
+            mat.SetActive(true);
+            ball.gameObject.SetActive(true);
+            Shader.SetGlobalFloat("_ArcHeight", 0);
+            Shader.SetGlobalFloat("_ArcRange", 1);
+            eye.orthographic = false;
+            eye.farClipPlane = 2100;
+            eye.nearClipPlane = .025f;
+        }
+
         [Preserve]
         public void Suspend() => eye.enabled = false;
 
@@ -150,6 +230,7 @@ namespace SwingScope
             var forward = ReplayPoint(frame.aim) - position;
             if (forward.sqrMagnitude < .0000001f)
                 return;
+            ReturnToRange();
             eye.enabled = true;
             eye.fieldOfView = frame.fov;
             eye.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));

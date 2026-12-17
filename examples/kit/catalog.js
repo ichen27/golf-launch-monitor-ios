@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "ff0e2ea41eaa",
+    "revision": "465fa30b1fbf",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "8f45369b642c",
+    "revision": "125d3b69042e",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7cb8bc875d1a",
+    "revision": "fabb18f3193a",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "af718404c543",
+    "revision": "15315c230d35",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "c8255e461fe5",
+    "revision": "138e50f7bd82",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "d3de7f126f02",
+    "revision": "47cfa9f256ec",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -321,7 +321,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Daylight.mat",
       "CoastalKit/SkyDome.jpg"
     ],
-    "revision": "cc2b574c2335",
+    "revision": "759503bc8b58",
     "guid": "b0644c6999456492bb82e42142bdfe4b"
   },
   {
@@ -342,7 +342,7 @@ const pieces = [
       "CoastalKit/Finish.shader",
       "CoastalKit/Generated/Materials/Swell.mat"
     ],
-    "revision": "779635cf20a0",
+    "revision": "412815a1ea78",
     "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
   },
   {
@@ -364,7 +364,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Pearl.mat",
       "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
     ],
-    "revision": "5efe925c5b14",
+    "revision": "cd87577549de",
     "guid": "7f9998482f5004301ad5d5eeed19cde6"
   },
   {
@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "e273dba45719",
+    "revision": "358dea10e62e",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "e3f53c0fc908",
+    "revision": "efad1bab5591",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "db2f9c593478",
+    "revision": "fe72fc32728e",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "e10b3d2538bc",
+    "revision": "2b7fb206ce91",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "8cd0b14ba284",
+    "revision": "96860c481d8a",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -508,7 +508,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "fbf4fd2c5e4c",
+    "revision": "bbf1bf765252",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "f2c7c5fcd8c3",
+    "revision": "51c45755d63d",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "a92505536b78",
+    "revision": "fc4d102b703b",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "5c6df3ddec03",
+    "revision": "9e2b9a87a2f8",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -623,7 +623,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "bc8806663056",
+    "revision": "3b3eb0973f57",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "4a82f92cc925",
+    "revision": "c0b71003c5d4",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -670,7 +670,33 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "d862a7a97d7f",
+    "revision": "db6faa95af5d",
+    "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
+  },
+  {
+    "name": "Arc Lab course explorer",
+    "category": "Rendering",
+    "source": "ArcReplay.cs",
+    "description": "A web camera over the 18 Pebble Beach holes, with a north-up map and terrain following.",
+    "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. Selecting a hole brings its flag, trees and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
+    "views": [
+      "pebble/unity/arc-map.png",
+      "pebble/unity/arc-course.png"
+    ],
+    "related": [
+      "Editor/ArcChart.cs",
+      "Editor/CoveBuild.cs",
+      "PebbleCourse.cs",
+      "PebbleWorld.cs",
+      "GolfScaleValidation.cs",
+      "GolfTurf.cs",
+      "Tour/LinksTerrain.cs",
+      "Tour/Links.shader",
+      "CoastalKit/Finish.shader",
+      "CoastalKit/Grove.shader"
+    ],
+    "kind": "Component",
+    "revision": "216e661e9ca6",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -690,7 +716,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "aab7da24da94",
+    "revision": "71be73fbd722",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];

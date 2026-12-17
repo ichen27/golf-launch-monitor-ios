@@ -104,6 +104,21 @@ namespace SwingScope
         [MenuItem("SwingScope/Build Tour Range sample for Mac")]
         public static void Tour() => Build(BuildTarget.StandaloneOSX, "Builds/Mac/Tour Range.app", true);
 
+        // Export navigation only. The player owns terrain, scenery and physics.
+        [Serializable]
+        sealed class Navigation
+        {
+            public int width, height;
+            public Route[] holes;
+
+            [Serializable]
+            public sealed class Route
+            {
+                public int par, yards;
+                public Vector2[] route;
+            }
+        }
+
         [MenuItem("SwingScope/Build Arc Lab web replay")]
         public static void Web()
         {
@@ -120,6 +135,11 @@ namespace SwingScope
                 Build(BuildTarget.WebGL, "Builds/range");
                 File.WriteAllText("Builds/range/Build/portrait-v1", "Static finish\n");
                 File.WriteAllText("Builds/range/Build/woods-v1", "Articulated player\n");
+                var nav = JsonUtility.FromJson<Navigation>(File.ReadAllText("Assets/Resources/Pebble.json"));
+                if (nav.holes.Length != 18)
+                    throw new InvalidDataException("Expected 18 Pebble Beach routes.");
+                ArcChart.Write("Builds/range/Build/pebble.png");
+                File.WriteAllText("Builds/range/Build/pebble-v1", JsonUtility.ToJson(nav));
             }
             finally
             {

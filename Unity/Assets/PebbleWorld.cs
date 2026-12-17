@@ -137,6 +137,10 @@ namespace SwingScope
 
         void DisposeCoast()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (landMaterial)
+                Destroy(landMaterial.GetTexture("_ArcCuts"));
+#endif
             foreach (Object asset in new Object[] { terrain, sea, pines, coastSky, landMaterial, seaMaterial })
                 if (asset)
                     Destroy(asset);
