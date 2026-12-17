@@ -286,6 +286,9 @@ struct ShotEditor: View {
         } else if let data = ImpactReading.saved(shot) {
           ImpactDiagram(data: data).listRowInsets(EdgeInsets()).listRowBackground(panel)
         }
+        if let impact = shot.sharedImpact {
+          Section { ImpactComparison(impact: impact) }.listRowBackground(panel)
+        }
         if let game = shot.game { GameMetrics(stroke: game) }
         if let projected = shot.rangeFlight, shot.game == nil {
           Section("Still-air estimate") {

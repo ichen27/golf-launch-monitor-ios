@@ -69,6 +69,7 @@ extension StudySpin {
 /// The camera and head-shape assumptions make these estimates, in millimetres.
 struct TrailContact {
   let lateralMM, heightMM: Double?
+  var disagreementMM: SIMD2<Double>?
 
   var source: String {
     switch (lateralMM, heightMM) {
@@ -162,7 +163,8 @@ struct TrailContact {
     let lateral = abs(before.x - after.x) <= 8 && abs(mid.x) <= 35 ? mid.x : nil
     let height = abs(before.y - after.y) <= 6 && abs(mid.y) <= 18 ? mid.y : nil
     guard lateral != nil || height != nil else { return nil }
-    return Self(lateralMM: lateral, heightMM: height)
+    return Self(lateralMM: lateral, heightMM: height,
+      disagreementMM: SIMD2(abs(before.x - after.x), abs(before.y - after.y)))
   }
 
   static func estimate(

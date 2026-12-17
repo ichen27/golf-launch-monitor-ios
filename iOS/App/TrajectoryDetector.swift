@@ -147,9 +147,12 @@ final class TrajectoryDetector {
     let diameter = 12 + result[2].doubleValue
     guard (0..<960).contains(point.x), (0..<540).contains(point.y), diameter > 3, diameter < 36
     else { return nil }
+    let errors = (3...5).map { result[$0].doubleValue }
+    let precision = errors.allSatisfy(\.isFinite)
+      ? SIMD3<Double>(errors.map { exp(max(-4.5, min(2, $0))) }) : nil
     return Detection(
       pixel: point, diameter: diameter,
-      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: peak.score)
+      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: peak.score, pixelErrors: precision)
   }
 
   func detections(_ buffer: CVPixelBuffer, at time: Double, readout: Double) throws -> [Detection] {

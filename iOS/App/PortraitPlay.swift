@@ -521,6 +521,7 @@ enum PortraitMode: String, CaseIterable {
     else {
       throw Issue("Incomplete portrait reading.")
     }
+    shot.sharedImpact = SharedImpactCapture.behind(result, club: clip.club)
     try session.link(&shot)
     do {
       try shot.save()

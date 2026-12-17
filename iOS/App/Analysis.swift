@@ -424,6 +424,10 @@ struct Analysis: Codable {
   var partialClubMPH: Double?
   var partialClubErrorMPH: Double?
   var diagnosticSpin: SpinReading?
+  // Predicted absolute errors in degrees for a supported pre-impact track.
+  // The corresponding speed error in mph lives on clubDelivery.
+  var clubPathError, clubAttackError: Double?
+  var contactDisagreementMM: SIMD2<Double>?
   var horizontalDelivery: HorizontalDelivery?
   var projectionClub: String?
 }

@@ -67,6 +67,27 @@ struct HorizontalDelivery: Codable, Equatable {
     Head(club).map { ($0.mass, $0.depth) }
   }
 
+  private static let attacksSupported = -15.0...12.0
+
+  private static func head(_ club: String, speed: Double, path: Double) -> Head? {
+    guard (5...150).contains(speed), abs(path) <= 20 else { return nil }
+    return Head(club)
+  }
+
+  /// One dry collision from a complete delivery. No ball observations or
+  /// spin prior enter this prediction. A missing input is not a center hit.
+  static func forward(
+    club: String, speed: Double, path: Double, attack: Double, face: Double,
+    loft: Double, lateralMM: Double, heightMM: Double
+  ) -> (mph: Double, elevation: Double, direction: Double, rpm: Double, axis: Double)? {
+    guard let head = head(club, speed: speed, path: path), attacksSupported.contains(attack),
+      Contact.supports(side: lateralMM, high: heightMM),
+      let hit = Contact(head, side: lateralMM, high: heightMM).match(
+        speed: speed, path: path, attack: attack, face: face, loft: loft)
+    else { return nil }
+    return (hit.mph, hit.elevation, hit.direction, hit.rpm, hit.axis)
+  }
+
   static func fit(
     launch: Launch, club: String, speed: Double, path: Double, attack: Double?, face: Double?,
     loft: Double?, lateralMM: Double?, heightMM: Double?, source: String,
@@ -76,7 +97,7 @@ struct HorizontalDelivery: Codable, Equatable {
     // A failed collision fit must not erase independently tracked cues. Retain
     // projected edge measurements even outside the modeled area of the face.
     let observed = Self(
-      speed: speed, path: path, attack: attack.flatMap { (-15...12).contains($0) ? $0 : nil },
+      speed: speed, path: path, attack: attack.flatMap { attacksSupported.contains($0) ? $0 : nil },
       face: face.flatMap { abs($0) <= 30 ? $0 : nil },
       loft: loft.flatMap { (3...75).contains($0) ? $0 : nil },
       lateralMM: lateralMM.flatMap { abs($0) <= 55 ? $0 : nil },
@@ -84,7 +105,7 @@ struct HorizontalDelivery: Codable, Equatable {
       source: source, inferred: [], usesOpticalSpin: false, rotation: nil)
     // An image edge has no calibrated transform to the physical face center.
     guard !projectedEdge else { return observed }
-    guard let head = Head(club), (5...150).contains(speed), abs(path) <= 20,
+    guard let head = head(club, speed: speed, path: path),
       (1...230).contains(launch.mph), (0.1...60).contains(launch.elevation),
       abs(launch.direction) < 30, (0...3).contains(launch.medianPixelError),
       launch.impactSeconds.isFinite, attack == observed.attack, face == observed.face,
@@ -111,7 +132,7 @@ struct HorizontalDelivery: Codable, Equatable {
     let elevationScale = fullFace ? 0.75 : 1.0
     var best = Double.infinity
     for side in sides {
-      for high in heights where hypot(side / 32, high / 17) <= 1.04 {
+      for high in heights where Contact.supports(side: side, high: high) {
         let contact = Contact(head, side: side, high: high)
         let prior = (lateralMM == nil ? square(side / 9) : 0)
           + (heightMM == nil ? square(high / 5) : 0)
@@ -229,6 +250,10 @@ struct HorizontalDelivery: Codable, Equatable {
     let ball = 0.04593
     let rad = Double.pi / 180
 
+    static func supports(side: Double, high: Double) -> Bool {
+      hypot(side / 32, high / 17) <= 1.04
+    }
+
     init(_ head: Head, side: Double, high: Double) {
       bulge = head.wood ? atan(side / 310) / rad : 0
       roll = head.wood ? atan(high / 330) / rad : 0
@@ -254,12 +279,15 @@ struct HorizontalDelivery: Codable, Equatable {
     }
 
     func match(
-      _ launch: Launch, speed: Double, path: Double, attack: Double, face: Double?, loft: Double?
+      _ launch: Launch? = nil, speed: Double, path: Double, attack: Double, face: Double?, loft: Double?
     ) -> Hit? {
       // Iterate only unobserved local angles. Subtract wood curvature once
-      // when reporting the face center. Supplied angles stay fixed.
-      var yaw = face.map { $0 + bulge } ?? launch.direction
-      var pitch = loft.map { $0 + roll } ?? launch.elevation
+      // when reporting the face center. Supplied angles stay fixed, so a
+      // complete delivery returns on the first pass through the contact law.
+      let targetYaw = face == nil ? launch?.direction : nil
+      let targetPitch = loft == nil ? launch?.elevation : nil
+      guard var yaw = face.map({ $0 + bulge }) ?? targetYaw,
+        var pitch = loft.map({ $0 + roll }) ?? targetPitch else { return nil }
       let horizontal = speed * 0.44704 * cos(attack * rad)
       let vertical = speed * 0.44704 * sin(attack * rad)
       for _ in 0..<16 {
@@ -282,8 +310,8 @@ struct HorizontalDelivery: Codable, Equatable {
         guard normal > 0, flat > 0 else { return nil }
         let direction = yaw - atan2(l, forward) / rad
         let elevation = atan2(rise, flat) / rad
-        let dy = face == nil ? launch.direction - direction : 0
-        let dp = loft == nil ? launch.elevation - elevation : 0
+        let dy = targetYaw.map { $0 - direction } ?? 0
+        let dp = targetPitch.map { $0 - elevation } ?? 0
         if max(abs(dy), abs(dp)) < 0.001 {
           guard abs(yaw - bulge) <= 30, (4...75).contains(pitch - roll),
             abs(yaw) <= 30, (4...75).contains(pitch) else { return nil }

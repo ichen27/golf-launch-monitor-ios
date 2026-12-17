@@ -2,6 +2,14 @@ import AVFoundation
 
 extension StudyDetector: BurstDetector {}
 
+extension Analysis {
+  mutating func recordClub(_ reading: ClubLab.Reading) {
+    clubDelivery = reading.delivery
+    clubPathError = reading.hasSupportedAngles ? reading.pathError : nil
+    clubAttackError = reading.hasSupportedAngles ? reading.attackError : nil
+  }
+}
+
 /// Both the recorder and the offline comparison call these same stages. A
 /// rejected network pair is discarded as a unit, including its spin patches.
 enum StudyPipeline {
@@ -80,7 +88,7 @@ enum StudyPipeline {
       return trail(input, setup: setup, club: club, reading: reading, contact: contact)
     }
     var result = input
-    result.clubDelivery = delivery
+    result.recordClub(reading)
     guard study.spin, setup.opticalOnly != true, input.spin?.source == .estimated,
       StudySpin.available, StudySpin.reliable(delivery) else { return result }
     let toe = await StudySpin.toeMM(
@@ -109,7 +117,7 @@ enum StudyPipeline {
       result.partialClubErrorMPH = reading.speedError
       return result
     }
-    result.clubDelivery = reading.delivery
+    result.recordClub(reading)
     guard let fit = HorizontalDelivery.fit(
       launch: launch, club: club, speed: reading.speed, path: reading.path,
       attack: reading.attack, face: nil, loft: nil, lateralMM: contact?.lateralMM,
@@ -117,6 +125,7 @@ enum StudyPipeline {
       opticalSpin: input.spin?.source == .optical ? input.spin : nil)
     else { return result }
     result.horizontalDelivery = fit
+    result.contactDisagreementMM = contact?.disagreementMM
     // Keep optical results, abstentions and any previous correction intact.
     guard setup.opticalOnly != true, input.priorSpin == nil, input.spin?.source == .estimated,
       let spin = fit.adjustedSpin(launch: launch, club: club, baseline: input.spin)

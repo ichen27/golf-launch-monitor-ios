@@ -202,6 +202,12 @@ def validate(source, name):
             "expected the exported Core ML input and output signature",
         )
         return
+    if name == "SharedImpact.json":
+        from shared_schema import validate as validate_shared
+
+        require(source.stat().st_size <= 1_000_000, "oversized shared impact export")
+        validate_shared(json.loads(source.read_bytes()))
+        return
     if name == "TrailFit.json":
         require(source.stat().st_size <= 512_000, "oversized calibration")
     if Path(name).stem in STRIKE:
@@ -232,7 +238,8 @@ def stage(root, resources, env):
         legacy in (None, "", "YES", "NO"), "SWINGSCOPE_EXPERIMENTS must be YES or NO"
     )
     ball_dir = Path(pack) if pack else fixtures
-    exports = {}
+    shared = env.get("DIMPLE_SHARED_IMPACT")
+    exports = {target / "SharedImpact.json": Path(shared) if shared else None}
 
     # Analysis only runs the trajectory pair with the BallNet fallback available.
     detectors = ("BallNet.bin", "DenseBall.bin", "PrecisionNet.bin")

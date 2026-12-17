@@ -101,6 +101,9 @@ struct Shot: Identifiable, Codable {
   var impactCamera: GameCamera?
   // Equipment used by inference stays independent of editable session notes.
   var impactClub: String?
+  // Optional, capture-time comparison. Editing notes or reopening an old shot
+  // must not rerun a model or change the launch used by the game.
+  var sharedImpact: SharedImpact?
   var status: String {
     if let error { return error }
     if portraitClipID != nil {
