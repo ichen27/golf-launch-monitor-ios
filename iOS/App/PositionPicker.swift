@@ -40,7 +40,7 @@ enum PhonePosition: String {
     case .trail:
       return "Facing the target, place the phone behind the ball and to the right. Turn the top edge left to frame the clubhead and early flight."
     case .lead:
-      return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Use a white regulation ball."
+      return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Choose your ball and check for a lock in the square."
     }
   }
 }
@@ -234,5 +234,118 @@ private struct AddressDiagram: View {
     oval(-42, 0, 8, 7, skin)
     stroke([CGPoint(x: -4, y: 11), CGPoint(x: 7, y: 11)], ink, 6)
     stroke([CGPoint(x: -5, y: 9), CGPoint(x: 6, y: 9)], quiet, 1.5)
+  }
+}
+
+/// One choice for the physical ball in new camera sessions. The last foam
+/// measurements survive a trip to the range with regulation balls.
+struct SetupBallPreference: Codable {
+  private static let key = "Dimple.setupBall.v1"
+  let useFoam: Bool
+  let profile: PracticeBall
+
+  static func current(_ defaults: UserDefaults = .standard) -> Self? {
+    guard let data = defaults.data(forKey: key),
+      let choice = try? JSONDecoder().decode(Self.self, from: data), choice.profile.isValid
+    else { return nil }
+    return choice
+  }
+
+  static func foamProfile(_ defaults: UserDefaults = .standard) -> PracticeBall {
+    current(defaults)?.profile ?? Session.liveProfile(defaults: defaults)
+      ?? PortraitSetup.load(defaults: defaults, preset: PortraitSetup.preset)?.profile
+      ?? PracticeBall()
+  }
+
+  static func save(
+    _ ball: PracticeBall?, remembering profile: PracticeBall? = nil,
+    defaults: UserDefaults = .standard
+  ) {
+    let choice = Self(useFoam: ball != nil, profile: ball ?? profile ?? foamProfile(defaults))
+    guard choice.profile.isValid, let data = try? JSONEncoder().encode(choice) else { return }
+    defaults.set(data, forKey: key)
+  }
+}
+
+struct SetupBallPicker: View {
+  @Binding var useFoam: Bool
+  var body: some View {
+    Picker("Ball type", selection: $useFoam) {
+      Text("Regulation").tag(false)
+      Text("Foam").tag(true)
+    }.pickerStyle(.segmented)
+  }
+}
+
+let setupBlue = Color(red: 0.20, green: 0.65, blue: 1)
+let setupRed = Color(red: 1, green: 0.32, blue: 0.30)
+
+/// Receives the exact search bounds in preview coordinates. Only a measured
+/// lock can turn the dashed search boundary solid.
+struct SetupBox: View {
+  let rect: CGRect
+  let locked: Bool
+
+  var body: some View {
+    Canvas { context, _ in
+      let color = locked ? Color.mint : .white
+      let box = Path(roundedRect: rect, cornerRadius: 7)
+      context.fill(box, with: .color(color.opacity(locked ? 0.10 : 0.05)))
+      context.stroke(box, with: .color(.black.opacity(0.36)), lineWidth: 3.6)
+      context.stroke(box, with: .color(color),
+        style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: locked ? [] : [7, 5]))
+    }.allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+/// Horizontal previews supply the direction in their displayed coordinate
+/// system. The projected floor line and the search box remain independent.
+struct SetupLane: View {
+  let origin: CGPoint
+  let target: CGPoint
+  let width: CGFloat
+
+  var body: some View {
+    Canvas { context, size in
+      let dx = target.x - origin.x
+      let dy = target.y - origin.y
+      let distance = hypot(dx, dy)
+      guard distance.isFinite, distance > 1, width.isFinite, width > 0 else { return }
+      context.clip(to: Path(CGRect(origin: .zero, size: size)))
+      context.translateBy(x: origin.x, y: origin.y)
+      context.rotate(by: .radians(atan2(dy, dx)))
+      let edge = width / 2
+      func wall(_ side: CGFloat, _ color: Color) {
+        let start = CGPoint(x: 0, y: side * edge)
+        let end = CGPoint(x: distance, y: side * edge * 0.52)
+        let depth = min(edge * 0.32, 18) * side
+        var shape = Path()
+        shape.addLines([start, end, CGPoint(x: distance, y: end.y + depth * 0.55),
+          CGPoint(x: 0, y: start.y + depth)])
+        shape.closeSubpath()
+        context.fill(shape, with: .linearGradient(
+          Gradient(colors: [color.opacity(0.36), color.opacity(0.12)]),
+          startPoint: start, endPoint: end))
+        context.stroke(shape, with: .color(color.opacity(0.65)), lineWidth: 1)
+        var base = Path()
+        base.addLines([start, end])
+        context.stroke(base, with: .color(color), lineWidth: 1.8)
+      }
+      wall(-1, setupBlue)
+      wall(1, setupRed)
+      var line = Path()
+      line.addLines([.zero, CGPoint(x: distance, y: 0)])
+      context.stroke(line, with: .color(.white.opacity(0.86)),
+        style: StrokeStyle(lineWidth: 1.5, dash: [5, 6]))
+      let span = min(9, edge / 3, distance * 0.09)
+      for fraction: CGFloat in [0.37, 0.60, 0.83] {
+        let x = distance * fraction
+        var arrow = Path()
+        arrow.addLines([CGPoint(x: x - span, y: -span), CGPoint(x: x, y: 0),
+          CGPoint(x: x - span, y: span)])
+        context.stroke(arrow, with: .color(.black.opacity(0.45)), lineWidth: 3.5)
+        context.stroke(arrow, with: .color(.white), lineWidth: 1.8)
+      }
+    }.allowsHitTesting(false).accessibilityHidden(true)
   }
 }

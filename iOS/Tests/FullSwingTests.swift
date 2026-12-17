@@ -119,6 +119,7 @@ final class FullSwingTests: XCTestCase {
     let first = camera()
     XCTAssertEqual(first.club, "7 iron")
     XCTAssertFalse(first.useFoam)
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
     XCTAssertEqual(first.lensCM, 112)
     XCTAssertFalse(first.lowFraming)
     XCTAssertEqual(first.teeMM, 4)
@@ -133,6 +134,49 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(ClubBag.current(defaults: defaults), "7 iron")
     XCTAssertNil(next.zone)
     XCTAssertTrue(next.marks.isEmpty)
+  }
+
+  @MainActor func testSharedBallMigratesFoamAndKeepsRegulationAndSavedRoundsDistinct() throws {
+    let suite = "camera-ball-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let foam = PracticeBall(grams: 7)
+    let next = PracticeBall(material: .sponge, grams: 5, diameterMM: 42)
+    defaults.set("Regulation", forKey: "SwingScope.practiceBall")
+    defaults.set(true, forKey: "SwingScope.opticalOnly")
+    PortraitSetup(club: "PW", useFoam: true, profile: foam).save(to: defaults)
+    XCTAssertEqual(Session.liveProfile(defaults: defaults), foam)
+
+    func behind(_ round: RoundRecord? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, resume: round, defaults: defaults)
+    }
+    behind().rememberSetup()
+    let trail = Session()
+    trail.demo = false
+    trail.calibration = Session.liveSetup(defaults: defaults)
+    XCTAssertEqual(trail.calibration.foam, foam)
+    XCTAssertEqual(trail.calibration.opticalOnly, false)
+    trail.selectBall(nil, defaults: defaults)
+    XCTAssertEqual(trail.calibration.opticalOnly, true)
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
+    XCTAssertFalse(behind().useFoam)
+    XCTAssertEqual(SetupBallPreference.foamProfile(defaults), foam)
+    trail.selectBall(next, defaults: defaults)
+    XCTAssertEqual(trail.calibration.opticalOnly, false)
+    XCTAssertTrue(behind().useFoam)
+    XCTAssertEqual(behind().profile, next)
+    var round = RoundRecord(.range)
+    round.portrait = true
+    XCTAssertFalse(behind(round).useFoam)
+    round.portraitFoam = foam
+    XCTAssertEqual(behind(round).profile, foam)
+    behind(round).rememberSetup()
+    XCTAssertEqual(Session.liveProfile(defaults: defaults), next)
+    let camera = behind()
+    camera.useFoam = false
+    camera.rememberSetup()
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
+    XCTAssertEqual(SetupBallPreference.foamProfile(defaults), next)
   }
 
   @MainActor func testInvalidPortraitPresetCannotEnableFoam() throws {

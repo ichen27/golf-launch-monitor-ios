@@ -6,11 +6,11 @@ import CoreMotion
 /// Strike uses the unrotated rear sensor. The preview, tap coordinates and
 /// tracker all cover the same uncropped 16:9 field with the phone's top at left.
 final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-  /// Synchronous on the capture queue. The luma pointer is borrowed for this
+  /// Synchronous on the capture queue. Luma and chroma are borrowed for this
   /// call only. Geometry follows PTS in seconds, then horizontal FOV, downward
   /// tilt from horizontal and signed roll, all in degrees.
   var onFrame:
-    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double) -> Void)?
+    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma) -> Void)?
   var onPreview: ((CGImage) -> Void)?
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
@@ -27,6 +27,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var lens: AVCaptureDevice?
   private var videoOutput: AVCaptureVideoDataOutput?
   private var observers: [NSObjectProtocol] = []
+  private var foamExposure = false
   private var formatFOV = 0.0
   private var lastPreview = -Double.infinity
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
@@ -127,6 +128,22 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
   }
 
+  // Foam review can trade motion detail for a brighter stationary ball.
+  // Regulation measurements depend on the original short exposure.
+  static func exposureLimit(foam: Bool) -> CMTime {
+    CMTime(value: 1, timescale: foam ? 1000 : 6000)
+  }
+
+  func setFoamExposure(_ foam: Bool) {
+    queue.async {
+      guard self.foamExposure != foam else { return }
+      self.foamExposure = foam
+      guard let device = self.lens, let id = self.running else { return }
+      do { try self.limitExposure(device) }
+      catch { self.fail(error.localizedDescription, id: id) }
+    }
+  }
+
   // Commit the format first. Changing it resets the auto-exposure ceiling.
   private func limitExposure(_ device: AVCaptureDevice) throws {
     let format = device.activeFormat
@@ -138,7 +155,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     try device.lockForConfiguration()
     defer { device.unlockForConfiguration() }
     device.exposureMode = .continuousAutoExposure
-    device.activeMaxExposureDuration = min(upper, max(CMTime(value: 1, timescale: 6000), lower))
+    device.activeMaxExposureDuration = min(upper, max(Self.exposureLimit(foam: foamExposure), lower))
   }
 
   private func configure(_ session: AVCaptureSession) throws -> (AVCaptureDevice, Int) {
@@ -226,10 +243,6 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   }
 
   private func downsample(_ pixel: CVPixelBuffer) -> Bool {
-    guard CVPixelBufferGetPlaneCount(pixel) == 2,
-      CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess
-    else { return false }
-    defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
     var source = vImage_Buffer(
       data: CVPixelBufferGetBaseAddressOfPlane(pixel, 0),
       height: vImagePixelCount(CVPixelBufferGetHeightOfPlane(pixel, 0)),
@@ -256,18 +269,26 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     from connection: AVCaptureConnection
   ) {
     guard let id = running, output === videoOutput,
-      let pixel = CMSampleBufferGetImageBuffer(sample), downsample(pixel)
+      let pixel = CMSampleBufferGetImageBuffer(sample), CVPixelBufferGetPlaneCount(pixel) == 2
     else { return }
     let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
     guard time.isFinite else { return }
     if let gravity = motion.deviceMotion?.gravity {
+      guard CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess else { return }
+      defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
+      guard downsample(pixel),
+        let bytes = CVPixelBufferGetBaseAddressOfPlane(pixel, 1)?.assumingMemoryBound(to: UInt8.self)
+      else { return }
+      let chroma = StrikeProcessor.Chroma(bytes: bytes,
+        width: CVPixelBufferGetWidthOfPlane(pixel, 1), height: CVPixelBufferGetHeightOfPlane(pixel, 1),
+        pitch: CVPixelBufferGetBytesPerRowOfPlane(pixel, 1))
       // Same raw axes as Camera's up vector (g.y, -g.x, g.z).
       let tilt = atan2(-gravity.z, hypot(gravity.x, gravity.y)) * 180 / .pi
       let roll = atan2(gravity.y, -gravity.x) * 180 / .pi
       let fov = fieldOfView(sample, width: CVPixelBufferGetWidth(pixel))
       luma.withUnsafeBufferPointer { bytes in
         if let base = bytes.baseAddress {
-          onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0)
+          onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0, chroma)
         }
       }
     }

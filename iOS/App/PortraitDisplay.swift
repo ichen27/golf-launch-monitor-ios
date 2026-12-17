@@ -28,7 +28,7 @@ enum PortraitFocus: Equatable {
 /// in sensor pixels. Moving or resizing must never rotate the physical axis.
 extension PortraitZone {
   static func suggested(low: Bool) -> Self {
-    let point = PortraitStanceGuide.zoneBall(low: low)
+    let point = Pixel(0.718, low ? PortraitGeometry.zoneStanceRow : PortraitGeometry.stanceRow)
     return drawing(from: point, to: point)
   }
 

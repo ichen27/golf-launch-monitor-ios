@@ -76,6 +76,18 @@ struct StrikeAttempt {
 
   init(_ burst: StrikeCapture, opticalEnabled: Bool = false) {
     self.burst = burst  // Persist original positions and sensor times for independent replay.
+    if burst.foam != nil {
+      // The impact fits assume regulation equipment. Keep foam as an
+      // unscored detection and replay check, even with a long track.
+      optical = nil
+      launch = nil
+      ballRefinements = 0
+      club = nil
+      calculated = .none("Foam practice · Detection only")
+      spin = calculated
+      flight = nil
+      return
+    }
     if burst.close {
       // Close uses different optics, club projections and a plain ball.
       // Never run a front-trained CNN or the optical marker fallback here.

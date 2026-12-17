@@ -105,6 +105,14 @@ final class Session: ObservableObject {
     defaults: UserDefaults = .standard,
     preset: URL = URL.applicationSupportDirectory.appendingPathComponent("DefaultPracticeBall.json")
   ) -> PracticeBall? {
+    if let shared = SetupBallPreference.current(defaults) {
+      return shared.useFoam ? shared.profile : nil
+    }
+    // Older builds had separate choices. Carry over a confirmed Behind
+    // foam setup when the horizontal camera was still set to Regulation.
+    if defaults.data(forKey: profileKey) == nil, let ball = PortraitSetup.confirmedFoam(in: defaults) {
+      return ball
+    }
     if defaults.string(forKey: profileKey) == "Regulation" { return nil }
     guard let data = defaults.data(forKey: profileKey) ?? (try? Data(contentsOf: preset)),
       let profile = try? JSONDecoder().decode(PracticeBall.self, from: data), profile.isValid
@@ -112,7 +120,7 @@ final class Session: ObservableObject {
     return profile
   }
 
-  func selectBall(_ foam: PracticeBall?) {
+  func selectBall(_ foam: PracticeBall?, defaults: UserDefaults = .standard) {
     guard phase == .setup, foam?.isValid != false else { return }
     if demo {
       if example.isFoam != (foam != nil) {
@@ -121,12 +129,11 @@ final class Session: ObservableObject {
       }
       return
     }
-    if let foam {
-      UserDefaults.standard.set(try? JSONEncoder().encode(foam), forKey: Self.profileKey)
-    } else {
-      UserDefaults.standard.set("Regulation", forKey: Self.profileKey)
-    }
+    SetupBallPreference.save(foam, defaults: defaults)
     if calibration.foam != foam {
+      let saved = Self.liveSetup(defaults: defaults)
+      calibration.opticalOnly = saved.opticalOnly
+      calibration.study = saved.study
       calibration.foam = foam
       clearDetection()
       reference.ballType = ""
@@ -134,6 +141,7 @@ final class Session: ObservableObject {
   }
   @Published var hasBall = false
   @Published private(set) var ballConfirmed = false
+  @Published private(set) var slowScan = false
   @Published private(set) var zone = PlacementZone()
   @Published private(set) var candidate: Pixel?
   @Published private(set) var surface = SurfaceMap()
@@ -157,6 +165,7 @@ final class Session: ObservableObject {
     outsideBall = nil
     hasBall = false
     ballConfirmed = false
+    slowScan = false
     confirmedAt = -Double.infinity
   }
 
@@ -178,7 +187,9 @@ final class Session: ObservableObject {
     hasBall = true
   }
 
-  func updateBall(_ candidates: [Pixel]) {
+  func updateBall(_ points: [Pixel], age: TimeInterval = 0) {
+    slowScan = age >= BallAlignment.freshness
+    let candidates = slowScan ? [] : points
     let match = alignment.update(candidates, in: zone)
     candidate = alignment.candidate
     outsideBall =
@@ -190,7 +201,7 @@ final class Session: ObservableObject {
     if let match, ballConfirmed {
       if phase == .setup { calibration.ball = match }
       hasBall = true
-      confirmedAt = ProcessInfo.processInfo.systemUptime
+      confirmedAt = ProcessInfo.processInfo.systemUptime - age
     }
   }
 
@@ -203,12 +214,22 @@ final class Session: ObservableObject {
     if phase == .setup { return calibration.inRange(candidate) }
     return calibration.placed(at: candidate) != nil
   }
+  // A preview is only a placement check. SwingTrigger independently verifies
+  // the actual resting footprint at sensor cadence before inviting a swing.
+  var zoneStatus: String {
+    if slowScan { return "Slow scan" }
+    guard candidate != nil else { return outsideBall == nil ? "No ball yet" : "Outside box" }
+    guard candidateUsable else { return "Out of range" }
+    return canStartTracking ? "Ball found" : "Hold still"
+  }
+
   var placementHint: String {
+    if slowScan { return "Detection delayed · wait for a fresh scan" }
     guard candidate != nil else {
       return outsideBall == nil ? swingStatus : "Move the ball inside the square"
     }
     if !candidateUsable { return "Move ball off stripes or adjust setup" }
-    return "Hold the ball still"
+    return canStartTracking ? "Ball found · checking stability" : "Hold the ball still"
   }
   func updateTrigger(_ event: SwingTrigger.Event) {
     readyToSwing = event == .armed
@@ -237,7 +258,7 @@ final class Session: ObservableObject {
   }
 
   var canStartTracking: Bool {
-    demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < 0.85)
+    demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < BallAlignment.freshness)
   }
   @Published var movement = false
   private var timer: Timer?
@@ -556,7 +577,7 @@ final class Session: ObservableObject {
               }
             }
             if show, let marks {
-              self.updateBall(marks)
+              self.updateBall(marks.points, age: ProcessInfo.processInfo.systemUptime - marks.began)
               if self.phase == .setup, info.width == 1920, info.height == 1080,
                 self.ballConfirmed, self.calibration.foam == nil
               {

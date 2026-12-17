@@ -44,6 +44,8 @@ struct PlacementZone: Equatable {
 
 /// Two consistent scans are needed before sampling a new point for impact.
 struct BallAlignment {
+  // The live preview and trigger must agree on the age of usable evidence.
+  static let freshness = 0.55
   private(set) var candidate: Pixel?
   mutating func update(_ points: [Pixel], in zone: PlacementZone) -> Pixel? {
     let previous = candidate

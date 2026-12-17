@@ -167,12 +167,12 @@ final class PortraitAnalysisTests: XCTestCase {
     /// Optional upright frames from the scene renderer live in the test container only.
     @MainActor func testPortraitAimPreview() throws {
       let up = V3(-0.9914555964, 0, 0.1304446257)
-      let anchor = PortraitStanceGuide.zoneBall(low: true)
-      XCTAssertEqual(anchor.y, 0.86)
-      XCTAssertEqual(PortraitStanceGuide.zoneBall(low: false).y, 0.75)
+      let zone = PortraitZone.suggested(low: true)
+      let anchor = Pixel(zone.displayed.midX, zone.displayed.midY)
+      XCTAssertEqual(anchor.y, 0.86, accuracy: 0.012)
+      XCTAssertEqual(PortraitZone.suggested(low: false).displayed.midY, 0.75)
       let stripe = PortraitTargetLine(
         nearRaw: Pixel(910.02245, 344.29873), farRaw: Pixel(766.32619, 251.18013))
-      XCTAssertNotNil(UIImage(named: "AddressOutline"))
       for file in ["empty-mat", "address-7i"] {
         let url = URL.documentsDirectory.appending(path: "GuideTest/\(file).png")
         let frame = UIImage(contentsOfFile: url.path)
@@ -182,7 +182,7 @@ final class PortraitAnalysisTests: XCTestCase {
         let view = ZStack {
           if let frame { Image(uiImage: frame).resizable() } else { Color.black }
           PortraitAimLane(ball: anchor, walls: walls, marked: true)
-          PortraitStanceGuide(ball: anchor)
+          PortraitZoneBox(zone: zone)
         }.frame(width: 360, height: 640)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3

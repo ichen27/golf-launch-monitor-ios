@@ -286,18 +286,34 @@ struct RecorderView: View {
       if state.calibration.screenEdge == true {
         return "Tap the left end of a level bottom screen edge square to your target."
       }
-      return "Tap point 1 on a mat edge parallel to your target line."
+      return "Tap the near end of a mat edge along your target line."
     }
     if aimStage == .second {
       return state.calibration.screenEdge == true
         ? "Tap the right end of the same physical edge below the horizon."
-        : "Tap point 2 farther along that edge toward your target."
+        : "Tap the far end toward the target."
     }
     do {
       let pose = try setup.solve()
       return pose.sensitivity <= 2
         ? nil : "Spread the points farther apart for a more precise line."
     } catch { return error.localizedDescription }
+  }
+
+  private var ballPicker: some View {
+    SetupBallPicker(useFoam: Binding(
+      get: { state.calibration.foam != nil },
+      set: { state.selectBall($0 ? SetupBallPreference.foamProfile() : nil) }))
+  }
+
+  private var zoneInstructions: String {
+    if state.slowScan { return state.placementHint }
+    if state.outsideBall != nil { return "Move the ball inside the square or drag the square over it." }
+    if state.candidate != nil && !state.candidateUsable {
+      return "Move the ball off the stripes. Check lens height and phone tilt."
+    }
+    if state.canStartTracking { return "Ball found. Keep the phone still and mark your aim." }
+    return "Tap or drag to move the square. To test detection, place a ball inside and keep the club clear."
   }
 
   private func setup(_ startGame: @escaping (Bool) -> Void) -> some View {
@@ -312,6 +328,7 @@ struct RecorderView: View {
           switch step {
           case .camera:
             Text("Position your phone").font(.serif(24)).lineLimit(1).minimumScaleFactor(0.8)
+            if !state.demo { ballPicker }
             Text(
               state.demo
                 ? "This example includes the camera measurements."
@@ -337,16 +354,17 @@ struct RecorderView: View {
                   .accessibilityLabel("Reset ball zone")
               }
             }
+            if !state.demo { ballPicker }
             Text(
               state.demo ? "Tap the ball or drag the ring to its center."
                 : invalidZone ? "Move the square off the yellow stripes. Check the lens height and tilt."
-                : "Tap or drag to set the square. No ball needed yet."
+                : zoneInstructions
             ).font(.subheadline).foregroundStyle(invalidZone ? caution : quiet)
             Button {
               ballSheet = true
             } label: {
               HStack {
-                Label("Ball type", systemImage: "circle.dotted")
+                Label(state.demo ? "Ball type" : "Ball settings", systemImage: "circle.dotted")
                 Spacer()
                 Text(state.calibration.ballName).foregroundStyle(linen)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(quiet)
@@ -406,7 +424,7 @@ struct RecorderView: View {
               issue
                 ?? (aimStage == .example
                   ? "Example aligned. Try marking a mat edge."
-                  : "Drag either point. The dashed line shows your aim.")
+                  : "Drag to adjust. Hit along the arrow.")
             )
             .font(.subheadline).foregroundStyle(
               issue != nil && aimStage == .aligned ? caution : quiet)
@@ -634,12 +652,18 @@ struct AlignmentView: View {
                 }
               }
           }
+          // Keep the ball status and measurement above the projected walls.
+          if step == .aim, aimStage == .aligned, state.calibration.matStart != nil,
+            let setup = state.gameSetup
+          {
+            aimLane(setup, scale: scale)
+          }
           if state.demo {
             marker(a, ball: true, scale: scale)
           } else {
             PlacementOverlay(
               state: state, scale: scale, interactive: state.phase == .setup,
-              draggable: step != .aim, showBall: step == nil
+              draggable: step != .aim, manualMark: step == nil
             )
             .allowsHitTesting(step != .aim)
           }
@@ -650,17 +674,6 @@ struct AlignmentView: View {
                 path.move(to: near)
                 path.addLine(to: b)
               }.stroke(accent, lineWidth: 2).allowsHitTesting(false)
-              if let setup = state.gameSetup, let pose = try? setup.solve() {
-                let ground =
-                  pose.center - pose.up * (state.calibration.tee + state.calibration.ballRadius)
-                let end = state.calibration.project(ground + pose.forward * 2)
-                let foot = state.calibration.project(ground)
-                Path { path in
-                  path.move(to: CGPoint(x: (foot.x + 0.5) * scale, y: (foot.y + 0.5) * scale))
-                  path.addLine(to: CGPoint(x: (end.x + 0.5) * scale, y: (end.y + 0.5) * scale))
-                }.stroke(linen, style: StrokeStyle(lineWidth: 2, dash: [7, 4]))
-                  .allowsHitTesting(false)
-              }
               matMarker(b, first: false, scale: scale)
             }
             matMarker(near, first: true, scale: scale)
@@ -703,6 +716,25 @@ struct AlignmentView: View {
         .position(x: geo.size.width / 2, y: geo.size.height / 2)
     }
   }
+  @ViewBuilder private func aimLane(_ setup: Calibration, scale: CGFloat) -> some View {
+    // A screen edge is transverse and a mat edge may be well to the side.
+    // Project the calibrated direction through the ball or empty zone instead.
+    let placed = state.canStartTracking ? state.candidate.flatMap { setup.placed(at: $0) } : nil
+    if let pose = try? (placed ?? setup).solve() {
+      let ground = pose.center - pose.up * (setup.tee + setup.ballRadius)
+      let end = ground + pose.forward * 2
+      if ground.z > 0, end.z > 0 {
+        let foot = setup.project(ground)
+        let target = setup.project(end)
+        SetupLane(
+          origin: CGPoint(x: (foot.x + 0.5) * scale, y: (foot.y + 0.5) * scale),
+          target: CGPoint(x: (target.x + 0.5) * scale, y: (target.y + 0.5) * scale),
+          width: 2 * PlacementZone.half * scale
+        ).allowsHitTesting(false)
+      }
+    }
+  }
+
   private func matMarker(_ point: CGPoint, first: Bool, scale: CGFloat) -> some View {
     Text(first ? "1" : "2").font(.callout.bold()).foregroundStyle(.black)
       .frame(width: 24, height: 24).background(accent, in: Circle())

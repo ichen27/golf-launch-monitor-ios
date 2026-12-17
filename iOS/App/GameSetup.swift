@@ -278,7 +278,7 @@ private struct HorizontalCloseSetup: View {
         VStack(alignment: .leading, spacing: 16) {
           Text("Trail-side impact").font(.title.bold()).accessibilityAddTraits(.isHeader)
           Text("Experimental · Unscored").font(.subheadline.bold()).foregroundStyle(accent)
-          Text("Use a plain white regulation ball and a right-handed swing. Spin and contact are estimates.")
+          Text("For a right-handed swing. Choose Foam to check detection and replay a burst. Use a plain white regulation ball for spin and contact estimates.")
           placement
           Text("Place the rear lens").font(.headline)
           Text("Looking downrange, measure 10 cm behind the ball and 75 cm right. Set the lens 1.20 m above the mat. Keep the stand in your bay, clear of your swing and the ball path.")

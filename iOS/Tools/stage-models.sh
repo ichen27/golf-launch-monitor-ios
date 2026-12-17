@@ -1,6 +1,9 @@
 #!/bin/bash
 # Keep study checkpoints out of normal builds and remove stale optional exports.
 set -eu
+if [[ "${PLATFORM_NAME:-}" == iphoneos && "${SWIFT_OPTIMIZATION_LEVEL:-}" == -Onone ]]; then
+  echo "warning: Live camera scans can expire before Dimple arms. Use the project default -O for phone testing."
+fi
 : "${TARGET_BUILD_DIR:?}" "${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}" "${SRCROOT:?}"
 # Fixtures is an Xcode folder reference. Reject stray model exports before shipping.
 while IFS= read -r -d '' path; do

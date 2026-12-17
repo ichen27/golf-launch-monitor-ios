@@ -3,12 +3,36 @@ import QuickLook
 import SwiftUI
 import simd
 
-/// Portrait capture has its own ball and club choices. Never infer the
-/// physical ball from its color or replace a saved round's ball profile.
+/// Keep legacy portrait setup and club presets readable. A resumed round
+/// always uses the ball with which it started.
 struct PortraitSetup: Codable {
   let club: String
   let useFoam: Bool
   let profile: PracticeBall
+
+  static let setupKey = "Dimple.portraitEquipment.v1"
+  struct Equipment: Codable {
+    var club: String?
+    var lens: Int
+    var heights: [String: Int]
+    var foam: PracticeBall?
+    var low: Bool
+  }
+
+  static func equipment(in defaults: UserDefaults) -> Equipment? {
+    guard let data = defaults.data(forKey: setupKey) else { return nil }
+    return try? JSONDecoder().decode(Equipment.self, from: data)
+  }
+
+  static func confirmedFoam(in defaults: UserDefaults) -> PracticeBall? {
+    if let newer = equipment(in: defaults) {
+      return newer.foam?.isValid == true ? newer.foam : nil
+    }
+    guard let data = defaults.data(forKey: key),
+      let saved = try? JSONDecoder().decode(Self.self, from: data), saved.valid, saved.useFoam
+    else { return nil }
+    return saved.profile
+  }
 
   static let preset = URL.applicationSupportDirectory.appending(path: "PortraitSetup.json")
   private static let key = "SwingScope.portraitSetup"
@@ -31,6 +55,44 @@ struct PortraitSetup: Codable {
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
   private var requested = false
+  private var probe: PortraitTrigger?
+  @Published private(set) var detection = PortraitTrigger.Preview.searching
+
+  enum Search: Equatable {
+    case zone(PortraitZone, foam: Bool)
+    case mark(Pixel, foam: Bool)
+  }
+
+  private var supportsAuto: Bool {
+    info?.fps == 240 && info?.width == 1920 && info?.height == 1080
+  }
+
+  var search: Search? {
+    guard viewpoint == .trailArm, mounted, !busy, !markingLine, preview != nil,
+      supportsAuto, PortraitAnalysis.available
+    else { return nil }
+    if zoneMode { return zone.map { .zone($0, foam: useFoam) } }
+    return marks.first.map { .mark(viewpoint.rawPoint($0), foam: useFoam) }
+  }
+
+  var displayedBall: Pixel? {
+    detection.center.map { Pixel((539.5 - $0.y) / 540, ($0.x + 0.5) / 960) }
+  }
+
+  func checkPlacement(_ search: Search?) {
+    if detection != .searching { detection = .searching }
+    switch search {
+    case .zone(let area, let foam): probe = try? PortraitTrigger(zone: area, foam: foam)
+    case .mark(let point, let foam): probe = try? PortraitTrigger(ballRaw: point, foam: foam)
+    case nil: probe = nil
+    }
+    camera.setPortraitPreview(probe) { [weak self, weak probe] result in
+      // A queued callback for the previous square or material is obsolete.
+      guard let self, let probe, self.probe === probe else { return }
+      self.detection = result
+    }
+  }
+
   private var timer: Task<Void, Never>?
   private var up = V3.zero
   private var focal = 0.0
@@ -59,26 +121,18 @@ struct PortraitSetup: Codable {
   private var teeByClub: [String: Int] = [:]
   private let resumingPortrait: Bool
   private let defaults: UserDefaults
-  private static let setupKey = "Dimple.portraitEquipment.v1"
-  private struct Equipment: Codable {
-    var club: String?
-    var lens: Int
-    var heights: [String: Int]
-    var foam: PracticeBall?
-    var low: Bool
-  }
-
   // Remember approved equipment only. A previous square or floor line must
   // never be treated as a measured reference after the device has moved.
   func rememberSetup() {
     guard viewpoint == .trailArm, !resumingPortrait, selection.problem == nil,
       profile.isValid else { return }
+    SetupBallPreference.save(useFoam ? profile : nil, remembering: profile, defaults: defaults)
     PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
     teeByClub[club] = teeMM
-    let equipment = Equipment(
+    let equipment = PortraitSetup.Equipment(
       club: club, lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
     if let data = try? JSONEncoder().encode(equipment) {
-      defaults.set(data, forKey: Self.setupKey)
+      defaults.set(data, forKey: PortraitSetup.setupKey)
     }
   }
 
@@ -169,7 +223,7 @@ struct PortraitSetup: Codable {
   }
 
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard ready, mode == .practice || selection.problem == nil else { return false }
+    guard ready, supportsAuto, mode == .practice || selection.problem == nil else { return false }
     if zoneMode { return !markingLine && zone?.valid == true }
     return !marks.isEmpty && (mode == .practice || gameProblem == nil)
   }
@@ -232,9 +286,7 @@ struct PortraitSetup: Codable {
       profile = resume?.portraitFoam ?? saved?.profile ?? Session.liveProfile(defaults: defaults)
         ?? PracticeBall()
     }
-    if viewpoint == .trailArm, let data = defaults.data(forKey: Self.setupKey),
-      let equipment = try? JSONDecoder().decode(Equipment.self, from: data)
-    {
+    if viewpoint == .trailArm, let equipment = PortraitSetup.equipment(in: defaults) {
       // Strike builds saved the latest club globally. Prefer the new
       // portrait-only choice once the equipment sheet has saved it.
       let name = equipment.club ?? ClubBag.current(defaults: defaults)
@@ -248,6 +300,10 @@ struct PortraitSetup: Codable {
         if let ball = equipment.foam, ball.isValid { profile = ball }
       }
       lowFraming = equipment.low
+    }
+    if viewpoint == .trailArm, !resumingPortrait, let shared = SetupBallPreference.current(defaults) {
+      useFoam = shared.useFoam
+      profile = shared.profile
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
   }
@@ -386,6 +442,7 @@ struct PortraitSetup: Codable {
   func stop() {
     guard requested else { return }
     requested = false
+    checkPlacement(nil)
     clearLine()
     sweepID += 1
     camera.setSweep(false)
@@ -425,7 +482,7 @@ struct PortraitSetup: Codable {
     guard let info, mounted else { return "Mount the phone upright." }
     if let correction = PortraitGeometry.tiltCorrection(up) { return correction }
     if marks.isEmpty {
-      return "Frame the ball inside the ring. Tap the ball’s center."
+      return "Tap the center of the ball in the square."
     }
     if marks.count == 1 {
       return "Tap the floor 1–2 m beyond the ball, straight toward the target."
@@ -462,6 +519,9 @@ struct PortraitSetup: Codable {
         ? "Tap the near end of a floor line parallel to your target."
         : "Tap 1–2 m farther along that line, toward the target."
     }
+    if viewpoint == .trailArm, PortraitAnalysis.available, !supportsAuto {
+      return "Auto needs 1080p at 240 fps. Use Record 10 s for video."
+    }
     if club.isEmpty { return "Choose the club you’re using." }
     if viewpoint == .trailArm, PortraitAnalysis.available, let issue = selection.problem {
       return mode == .practice ? "Video only · No estimates for this club and tee." : issue
@@ -471,7 +531,11 @@ struct PortraitSetup: Codable {
       if useFoam && mode != .practice && !ClubLab.available {
         return "Foam scoring unavailable. Use Record only."
       }
-      return "Drag the square onto the mat."
+      switch detection {
+      case .found: return "Ball found · Start before swinging."
+      case .lowContrast: return "Low contrast · Try brighter light or a different mat."
+      case .searching: return "Move the square onto the mat. Place one ball inside to check."
+      }
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
       if mode == .practice {
@@ -480,7 +544,11 @@ struct PortraitSetup: Codable {
           ? "Capture only · Video and estimates" : "Capture only · Video without a score"
       }
       if let gameProblem { return gameProblem }
-      return readout == nil ? "Ready for Auto · Sensor timing unmeasured" : "Ready for Auto"
+      switch detection {
+      case .found: return "Ball found · Start before swinging."
+      case .lowContrast: return "Low contrast · Try brighter light or a different mat."
+      case .searching: return "Place one ball on the first mark to check."
+      }
     }
     if viewpoint == .trailArm && mode != .practice && !PortraitAnalysis.available {
       return "Game tracking unavailable. Record video only."
@@ -648,6 +716,10 @@ struct FullSwingView: View {
       _, ready in
       if ready && recorder.zone == nil { recorder.setZone(.suggested(low: recorder.lowFraming)) }
     }
+    .onChange(of: recorder.search, initial: true) { _, search in
+      recorder.checkPlacement(search)
+    }
+    .onDisappear { recorder.checkPlacement(nil) }
     .sheet(isPresented: $guide) { equipment }
     .quickLookPreview($movie)
     .fullScreenCover(item: $replay) { ShotReplay(clip: $0) }
@@ -770,8 +842,26 @@ struct FullSwingView: View {
     return "Lens \(recorder.lensCM) cm · \(tee) · \(aim)"
   }
 
+  private var ballChoice: Binding<Bool> {
+    Binding(get: { recorder.useFoam }) { useFoam in
+      recorder.useFoam = useFoam
+      recorder.rememberSetup()
+    }
+  }
+
   private var setupFooter: some View {
     VStack(spacing: 8) {
+      if recorder.zoneMode && !recorder.busy && !recorder.markingLine {
+        HStack(spacing: 14) {
+          SetupBallPicker(useFoam: ballChoice)
+            .disabled(play.session.round?.camera == .swing)
+            .accessibilityIdentifier("portraitQuickBall")
+          Button(recorder.zone?.targetLine == nil ? "Mark aim" : "Clear aim") {
+            recorder.toggleLine()
+          }.font(.subheadline.bold()).frame(minHeight: 44)
+            .disabled(recorder.zone == nil).accessibilityIdentifier("portraitQuickAim")
+        }
+      }
       if recorder.markingLine {
         Button("Cancel floor marks") { recorder.toggleLine() }
           .frame(minHeight: 44).accessibilityIdentifier("markPortraitAim")
@@ -840,10 +930,8 @@ struct FullSwingView: View {
             }
           }.accessibilityIdentifier("portraitSetupClub")
           if PortraitAnalysis.available {
-            Picker("Ball type", selection: $recorder.useFoam) {
-              Text("Regulation").tag(false)
-              Text("Foam").tag(true)
-            }.pickerStyle(.segmented).disabled(play.session.round?.camera == .swing)
+            SetupBallPicker(useFoam: ballChoice)
+              .disabled(play.session.round?.camera == .swing)
               .accessibilityIdentifier("portraitBallType")
             if recorder.useFoam {
               Text(
@@ -903,7 +991,7 @@ struct FullSwingView: View {
               "Stand the phone upright outside the swing path, about 2.5 m behind the ball and 48 cm toward your feet. Point the rear lens along the target line."
             )
             Text(
-              "Use the right-handed outline as a guide. Keep both shoes and the raised club in view. Start level or tilt up slightly for the low guide."
+              "Aim between the blue and red walls. Keep both shoes and the raised club in view. Start level or tilt up slightly for the low guide."
             )
             Text(
               recorder.zoneMode
@@ -950,9 +1038,6 @@ struct FullSwingView: View {
         Color.black
         if let frame = recorder.preview {
           Image(decorative: frame, scale: 1, orientation: .right).resizable()
-          RoundedRectangle(cornerRadius: 9)
-            .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [5]))
-            .padding(10)
           if !recorder.zoneMode && !recorder.busy && recorder.marks.count < 2,
             let guide = recorder.placement
           {
@@ -968,8 +1053,18 @@ struct FullSwingView: View {
               if let walls = recorder.aimLane(from: guide.ball) {
                 PortraitAimLane(ball: guide.ball, walls: walls, marked: false)
               }
-              PortraitStanceGuide(ball: guide.ball)
+              PortraitZoneBox(zone: .drawing(from: guide.ball, to: guide.ball))
             }
+          }
+          if recorder.marks.count == 2 {
+            Path { line in
+              line.addLines(recorder.marks.map {
+                CGPoint(x: $0.x * geo.size.width, y: $0.y * geo.size.height)
+              })
+            }.stroke(accent, lineWidth: 2).allowsHitTesting(false)
+          }
+          if !recorder.zoneMode, !recorder.busy, let center = recorder.displayedBall {
+            PortraitBallConfirmation(point: center, size: geo.size)
           }
           ForEach(Array(recorder.marks.enumerated()), id: \.offset) { index, mark in
             Circle().stroke(index == 0 ? accent : clubColor, lineWidth: 2)
@@ -1085,44 +1180,6 @@ struct FullSwingView: View {
   }
 }
 
-/// Visual reference at address. These points never enter calibration or ball detection.
-struct PortraitStanceGuide: View {
-  // The vector artwork has a 540 × 960 viewBox. Move everything together
-  // when Two marks projects a ball from the phone pose instead.
-  private static let reference = Pixel(375 / 540, 720 / 960)
-  // The ring spans both nominal ball positions, 69% across with the phone
-  // angled inward and 74% across with the lens parallel to the target line.
-  nonisolated static func zoneBall(low: Bool) -> Pixel {
-    Pixel(0.718, low ? PortraitGeometry.zoneStanceRow : PortraitGeometry.stanceRow)
-  }
-  let ball: Pixel
-  var marker: Pixel?
-
-  var body: some View {
-    GeometryReader { geo in
-      let w = geo.size.width
-      let h = geo.size.height
-      let center = CGPoint(x: w * (marker ?? ball).x, y: h * (marker ?? ball).y)
-      let diameter = w * 44 / 540
-      Image("AddressOutline").resizable()
-        .frame(width: w, height: h)
-        .offset(x: w * (ball.x - Self.reference.x), y: h * (ball.y - Self.reference.y))
-        .shadow(color: .black.opacity(0.65), radius: 0.9)
-        .opacity(0.54)
-      Circle().stroke(accent.opacity(0.85), lineWidth: 1.5)
-        .frame(width: diameter, height: diameter)
-        .shadow(color: .black.opacity(0.55), radius: 1)
-        .position(center)
-    }
-    .allowsHitTesting(false)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(
-      "Right-handed framing guide. Keep both shoes and the raised club in view."
-    )
-    .accessibilityIdentifier("portraitStanceGuide")
-  }
-}
-
 /// A preview aid only. The walls and chevrons are drawn above the image,
 /// never into the buffer seen by the trigger, detector or movie writer.
 struct PortraitAimLane: View {
@@ -1148,8 +1205,8 @@ struct PortraitAimLane: View {
         base.addLines([p[0], p[1]])
         context.stroke(base, with: .color(color.opacity(0.88)), lineWidth: 1.45)
       }
-      wall(walls.left, color: Color(red: 0.20, green: 0.65, blue: 1))
-      wall(walls.right, color: Color(red: 1, green: 0.63, blue: 0.20))
+      wall(walls.left, color: setupBlue)
+      wall(walls.right, color: setupRed)
 
       let start = point(ball)
       let end = point(walls.end)
@@ -1180,7 +1237,7 @@ struct PortraitAimLane: View {
     }
     .allowsHitTesting(false)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Aim between the blue left wall and amber right wall.")
+    .accessibilityLabel("Aim between the blue left wall and red right wall.")
     .accessibilityValue(marked ? "Floor aim" : "Camera aim")
     .accessibilityIdentifier("portraitAimLane")
   }
@@ -1191,23 +1248,33 @@ struct PortraitZoneBox: View {
   var locked = false
   var body: some View {
     GeometryReader { geo in
-      let rect = zone.displayed
-      let color = locked ? accent : Color.white
-      RoundedRectangle(cornerRadius: 7)
-        .fill(color.opacity(locked ? 0.16 : 0.07))
-        .overlay(
-          RoundedRectangle(cornerRadius: 7).strokeBorder(
-            color, style: StrokeStyle(lineWidth: 2, dash: locked ? [] : [6, 3]))
-        )
-        .shadow(color: .black.opacity(0.7), radius: 2)
-        .frame(width: geo.size.width * rect.width, height: geo.size.height * rect.height)
-        .position(x: geo.size.width * rect.midX, y: geo.size.height * rect.midY)
-    }.allowsHitTesting(false)
+      let rect = zone.displayed.applying(
+        CGAffineTransform(scaleX: geo.size.width, y: geo.size.height))
+      SetupBox(rect: rect, locked: locked)
+    }
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Ball placement square")
+    .accessibilityIdentifier("portraitStanceGuide")
   }
 }
 
-/// The live version is deliberately read-only. The ring marks the zone center,
-/// never a measured ball position. Capture uses the detector's own coordinates.
+private struct PortraitBallConfirmation: View {
+  let point: Pixel
+  let size: CGSize
+
+  var body: some View {
+    Image(systemName: "checkmark.circle.fill")
+      .font(.system(size: 17, weight: .bold)).foregroundStyle(ink, accent)
+      .shadow(color: .black.opacity(0.7), radius: 2)
+      .position(x: point.x * size.width, y: max(12, point.y * size.height - 20))
+      .accessibilityLabel("Ball found").accessibilityIdentifier("portraitBallFound")
+      .allowsHitTesting(false)
+  }
+}
+
+/// The aim lane follows a measured resting ball during setup. If the mat is
+/// empty, its origin is only a visual guide at the middle of the square.
 struct PortraitZoneGuide: View {
   @ObservedObject var recorder: FullSwingRecorder
   let zone: PortraitZone?
@@ -1216,18 +1283,15 @@ struct PortraitZoneGuide: View {
 
   var body: some View {
     GeometryReader { geo in
-      let stance = PortraitStanceGuide.zoneBall(low: recorder.lowFraming)
-      let center = zone.map { Pixel($0.displayed.midX, $0.displayed.midY) } ?? stance
-      let line = zone?.targetLine
-      if !recorder.markingLine {
-        if let walls = recorder.aimLane(from: center, line: line) {
-          PortraitAimLane(ball: center, walls: walls, marked: line != nil)
+      if let zone, !recorder.markingLine {
+        let found = editing && zone == recorder.zone ? recorder.displayedBall : nil
+        let origin = found ?? Pixel(zone.displayed.midX, zone.displayed.midY)
+        if let walls = recorder.aimLane(from: origin, line: zone.targetLine) {
+          PortraitAimLane(ball: origin, walls: walls, marked: zone.targetLine != nil)
         }
-        PortraitStanceGuide(ball: stance, marker: center)
-      }
-      if let zone {
-        PortraitZoneBox(zone: zone, locked: locked)
-        if editing && !recorder.markingLine {
+        PortraitZoneBox(zone: zone, locked: locked || found != nil)
+        if let found { PortraitBallConfirmation(point: found, size: geo.size) }
+        if editing {
           let rect = zone.displayed
           ForEach(0..<4, id: \.self) { index in
             Circle().fill(.white).frame(width: 9, height: 9)

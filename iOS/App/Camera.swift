@@ -31,6 +31,27 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
+  private var portraitPreview: ((CVPixelBuffer, Double) -> Void)?
+
+  // The displayed preview runs too slowly for the capture trigger's stability
+  // checks. Scan the sensor stream and publish only changes in ball visibility.
+  func setPortraitPreview(
+    _ trigger: PortraitTrigger?, show: @escaping (PortraitTrigger.Preview) -> Void
+  ) {
+    queue.async {
+      guard let trigger else {
+        self.portraitPreview = nil
+        return
+      }
+      var last = PortraitTrigger.Preview.searching
+      self.portraitPreview = { pixel, time in
+        let next = trigger.preview(pixel, at: time)
+        guard next != last else { return }
+        last = next
+        DispatchQueue.main.async { show(next) }
+      }
+    }
+  }
 
   func setPortraitMonitor(_ monitor: PortraitMonitor?) {
     queue.async {
@@ -66,6 +87,27 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var late = 0
     var gaps = 0
     var maxGap = 0.0
+
+    private var lastScanReport = -Double.infinity
+
+    // Keep a small diagnostic trail for a watch that never arms. The age of
+    // the image at handoff matters because the gate rejects stale placements.
+    func scan(_ points: [Pixel], at time: Double) {
+      tracker.scan(points, at: time)
+      guard time - lastScanReport >= 2 else { return }
+      lastScanReport = time
+      let status: String
+      if let placed = tracker.placement {
+        status = "placed (\(Int(placed.ball.x)), \(Int(placed.ball.y)))"
+      } else if let point = tracker.zone.candidate(points) {
+        let reason = tracker.setup.placed(at: point) == nil ? "outside calibration" : "checking stability"
+        status = "\(reason) (\(Int(point.x)), \(Int(point.y)))"
+      } else {
+        status = points.isEmpty ? "no candidates" : "outside zone"
+      }
+      log.record("placement scan age ms", frame: time,
+        value: lastFrame.map { 1000 * max(0, $0 - time) }, reason: status)
+    }
 
     func recordTiming(_ time: Double, rate: Int) {
       if let last = lastFrame, time - last > 1.5 / Double(rate) {
@@ -120,7 +162,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   ) {
     queue.async {
       do {
-        guard self.session.isRunning, let format = self.config, self.recording == nil else {
+        guard self.scanPreview, self.session.isRunning, let format = self.config,
+          self.recording == nil
+        else {
           throw Issue("Camera interrupted. Check setup.")
         }
         let watch = Watch(
@@ -131,6 +175,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         log.record("club", value: setup.tee * 1000, reason: club)
         log.record("zone x", value: zone.center.x)
         log.record("zone y", value: zone.center.y)
+        log.record("lens height cm", value: setup.height * 100,
+          reason: setup.foam?.summary ?? setup.ballName)
+        log.record("focal px", value: setup.focal,
+          reason: "up \(setup.up.x), \(setup.up.y), \(setup.up.z)")
+        if let start = setup.matStart {
+          log.record(setup.screenEdge == true ? "screen edge" : "mat edge",
+            reason: "\(start.x), \(start.y) to \(setup.target.x), \(setup.target.y)")
+        }
         if sound {
           do {
             let mic = ImpactSound()
@@ -279,8 +331,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
   }
+  // Use monotonic uptime on both ends of the UI handoff. The capture
+  // trigger uses sensor timestamps on its own queue.
+  typealias PreviewScan = (points: [Pixel], began: TimeInterval)
   private var previewCallback:
-    ((CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
+    ((CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
   private var failure: ((String) -> Void)?
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
@@ -344,7 +399,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   func start(
     exposureLimit: ExposureLimit, scanPreview: Bool = true,
-    preview: @escaping (CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void,
+    preview: @escaping (CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
@@ -374,6 +429,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.watch = nil
       self.portrait?.stop()
       self.portrait = nil
+      self.portraitPreview = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -481,6 +537,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if !scanPreview, portrait == nil, sweep == nil, recording == nil {
+      portraitPreview?(pixel, pts.seconds)
+    }
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
@@ -497,6 +556,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     if scan { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
+    let began = ProcessInfo.processInfo.systemUptime
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
@@ -509,7 +569,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           if let activeWatch {
             self.queue.async {
               if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {
-                activeWatch.tracker.scan(candidates, at: pts.seconds)
+                activeWatch.scan(candidates, at: pts.seconds)
               }
             }
           }
@@ -518,7 +578,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           DispatchQueue.main.async { self.failure?(error.localizedDescription) }
         }
       }
-      let marks = suggestions
+      let marks: PreviewScan? = suggestions.map { ($0, began) }
       let samples = scan ? SurfaceMap.Samples(pixel) : nil
       DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, samples, info) }
     }

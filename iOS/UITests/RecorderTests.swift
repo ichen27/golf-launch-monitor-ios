@@ -190,6 +190,17 @@ final class RecorderTests: XCTestCase {
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
       XCTAssertTrue(app.buttons["strikeDirection"].exists)
+      let ball = app.segmentedControls["strikeBall"]
+      XCTAssertTrue(ball.waitForExistence(timeout: 4))
+      ball.buttons["Foam"].tap()
+      XCTAssertTrue(ball.buttons["Foam"].isSelected)
+      let aim = app.buttons["strikeAim"]
+      aim.tap()
+      XCTAssertEqual(aim.label, "Cancel")
+      aim.tap()
+      XCTAssertEqual(aim.label, "Mark aim")
+      capture("Lead setup and foam check")
+      ball.buttons["Regulation"].tap()
       back.tap()
       let behind = app.buttons["position.behind"]
       XCTAssertTrue(behind.waitForExistence(timeout: 5))
@@ -562,10 +573,10 @@ final class RecorderTests: XCTestCase {
       app.buttons["frameFullSwing"].tap()
       let outline = app.descendants(matching: .any)["portraitStanceGuide"].firstMatch
       XCTAssertTrue(outline.waitForExistence(timeout: 4))
-      capture("Two marks outline")
+      capture("Two marks placement box")
       let start = app.buttons["startPortraitAuto"]
       XCTAssertFalse(start.isEnabled)
-      // The outline is transparent to the tap that marks the actual ball.
+      // The placement box is transparent to the tap that marks the actual ball.
       outline.coordinate(withNormalizedOffset: CGVector(dx: 0.735, dy: 0.70)).tap()
       XCTAssertFalse(outline.exists)
       app.buttons["Clear marks"].tap()
@@ -594,8 +605,10 @@ final class RecorderTests: XCTestCase {
       let lane = app.descendants(matching: .any)["portraitAimLane"].firstMatch
       XCTAssertTrue(lane.waitForExistence(timeout: 4))
       XCTAssertEqual(lane.value as? String, "Camera aim")
+      XCTAssertTrue(app.segmentedControls["portraitQuickBall"].exists)
+      XCTAssertTrue(app.buttons["portraitQuickAim"].isEnabled)
       XCTAssertTrue(auto.isEnabled, "A suggested square can be approved without a ball.")
-      capture("Portrait stance outline")
+      capture("Behind setup and detection box")
       let a = area.coordinate(withNormalizedOffset: CGVector(dx: 0.718, dy: 0.85))
       let b = area.coordinate(withNormalizedOffset: CGVector(dx: 0.735, dy: 0.70))
       a.press(forDuration: 0.2, thenDragTo: b)
@@ -1457,6 +1470,7 @@ extension RecorderTests {
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.81, dy: 0.79)).tap()
       XCTAssertFalse(app.buttons["Aim"].isEnabled)
       XCTAssertTrue(next.isEnabled)
+      XCTAssertEqual(app.staticTexts["trailZoneStatus"].label, "No ball yet")
       capture("Empty zone")
       next.tap()
       XCTAssertFalse(next.isEnabled)
