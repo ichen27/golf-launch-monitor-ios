@@ -37,6 +37,44 @@ final class ClubTests: XCTestCase {
     XCTAssertEqual(try render(0.07, ball: trace, club: club), blank)
   }
 
+  func testPartialTrailReplayKeepsDetectionsWithoutAnAssumedLaunch() throws {
+    var setup = Calibration.initial
+    setup.readout = 0.003
+    let times = [0.21, 0.214, 0.218]
+    let detections = times.enumerated().map { i, t in
+      Detection(pixel: Pixel(455 + Double(i) * 20, 404.5), diameter: 14,
+                time: t + setup.readout * 0.25, probability: 1)
+    }
+    var analysis = Analysis(times: times, track: detections, launch: nil, status: "No reliable flight")
+    XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 240))
+    let trace = try XCTUnwrap(CameraTrace(analysis, setup: setup, fps: 240, includeUnfitted: true))
+    XCTAssertNil(trace.speed)
+    XCTAssertEqual(trace.samples.map(\.point), detections.map(\.pixel))
+    XCTAssertEqual(trace.visible(at: 0.214).count, 2)
+    XCTAssertEqual(trace.visible(at: 0.209).count, 0)
+    analysis.times.removeLast()
+    XCTAssertNil(CameraTrace(analysis, setup: setup, fps: 240, includeUnfitted: true))
+  }
+
+  @MainActor
+  func testHorizontalShaftAppearsOnlyOnObservedFrame() throws {
+    let head = ClubTrack.Sample(point: Pixel(360, 300), time: 0.5)
+    var withShaft = head
+    withShaft.shaft = (Pixel(425, 125), Pixel(365, 287))
+    func render(_ sample: ClubTrack.Sample, time: Double) throws -> Data {
+      let club = ClubReplay(samples: [sample], reading: nil, failure: nil)
+      let overlay = TrackingOverlay(trace: nil, club: club, time: time)
+        .frame(width: 480, height: 270).background(Color.black)
+      return try XCTUnwrap(ImageRenderer(content: overlay).uiImage?.pngData())
+    }
+    XCTAssertNotEqual(try render(head, time: 0.5), try render(withShaft, time: 0.5))
+    XCTAssertEqual(try render(head, time: 0.51), try render(withShaft, time: 0.51))
+    withShaft.interpolated = true
+    var interpolated = head
+    interpolated.interpolated = true
+    XCTAssertEqual(try render(interpolated, time: 0.5), try render(withShaft, time: 0.5))
+  }
+
   func testGapFillRequiresTwoRealEndpointsAndShortSpan() throws {
     let edge = ClubTrack.Edge(center: Pixel(10, 20), slope: 0.2)
     let a = ClubTrack.Sample(point: Pixel(10, 20), time: 1, edge: edge)

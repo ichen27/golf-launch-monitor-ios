@@ -2,9 +2,10 @@ import SwiftUI
 
 struct SwingMotionOverlay: View {
   let motion: SwingMotion
-  let trace: CameraTrace
+  let trace: CameraTrace?
   let time: Double
   let zoom: CGFloat
+  let inspecting: Bool
 
   static let links = [
     ("leftShoulder", "rightShoulder"), ("leftHip", "rightHip"),
@@ -18,14 +19,14 @@ struct SwingMotionOverlay: View {
   var body: some View {
     Canvas { ctx, size in
       guard let frame = motion.frame(at: time) else { return }
-      func screen(_ p: Pixel) -> CGPoint { trace.screen(p, in: size) }
+      func screen(_ p: Pixel) -> CGPoint { CameraTrace.portraitPoint(p, in: size) }
       func mark(_ path: Path, _ color: Color, width: CGFloat) {
         for (w, c) in [(width + 1.4, Color.black.opacity(0.35)), (width, color)] {
           ctx.stroke(path, with: .color(c),
             style: StrokeStyle(lineWidth: w / zoom, lineCap: .round, lineJoin: .round))
         }
       }
-      if let reference = motion.reference {
+      if inspecting, let reference = motion.reference {
         let a = screen(reference.bottom)
         let b = screen(reference.top)
         let dx = b.x - a.x, dy = b.y - a.y
@@ -42,11 +43,12 @@ struct SwingMotionOverlay: View {
           skeleton.addLines([screen(u), screen(v)])
         }
         mark(skeleton, .mint.opacity(0.84), width: 1.25)
-        for (name, p) in pose.joints where name != "nose" {
-          let r: CGFloat = (name.hasSuffix("Wrist") ? 3 : 1.8) / zoom
+        for (name, p) in pose.joints {
+          let r: CGFloat = (name.hasSuffix("Wrist") ? 3.3 : 2.4) / zoom
           let center = screen(p)
-          ctx.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-            with: .color(.mint))
+          let point = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+          ctx.stroke(point, with: .color(.black.opacity(0.75)), lineWidth: 2 / zoom)
+          ctx.fill(point, with: .color(.mint))
         }
       }
       if let shaft = frame.shaft {
@@ -54,8 +56,8 @@ struct SwingMotionOverlay: View {
         line.addLines([screen(shaft.top), screen(shaft.bottom)])
         mark(line, .yellow, width: 1.8)
       }
-      if let contact = motion.contact, abs(contact.seconds - frame.time) <= contact.uncertainty,
-        let address = trace.samples.first?.point
+      if inspecting, let contact = motion.contact, abs(contact.seconds - frame.time) <= contact.uncertainty,
+        let address = trace?.samples.first?.point
       {
         let p = screen(address)
         let r = 15 / zoom
@@ -109,7 +111,7 @@ struct SwingMotionControls: View {
 struct SwingMotionDetails: View {
   let motion: SwingMotion
   let time: Double
-  let result: PortraitAnalysis
+  let result: PortraitAnalysis?
   let data: ImpactReading?
   let prediction: SwingPrediction?
   let seek: (Double) -> Void
@@ -140,12 +142,14 @@ struct SwingMotionDetails: View {
     }
   }
 
-  private func reading(_ title: String, _ index: Int, _ updated: [Double], _ format: String)
+  @ViewBuilder private func reading(_ title: String, _ index: Int, _ updated: [Double], _ format: String)
     -> some View
   {
-    LabeledContent(title) {
-      Text(value(result.values[index], format) + " → " + value(updated[index], format))
-        .monospacedDigit().multilineTextAlignment(.trailing)
+    if let result, result.values.indices.contains(index), updated.indices.contains(index) {
+      LabeledContent(title) {
+        Text(value(result.values[index], format) + " → " + value(updated[index], format))
+          .monospacedDigit().multilineTextAlignment(.trailing)
+      }
     }
   }
 
@@ -172,14 +176,15 @@ struct SwingMotionDetails: View {
           if motion.poseError { Text("Body tracking failed on some frames.").foregroundStyle(.secondary) }
           Text("Mint follows visible joints. Yellow follows the shaft. Missing readings stay blank. Step through the samples with the arrows below the movie.")
             .font(.footnote)
-          if let sample = shafts.min(by: { abs($0.time - motion.nominal) < abs($1.time - motion.nominal) }) {
-            let near = abs(sample.time - motion.nominal) < 0.04
+          if let nominal = motion.nominal,
+            let sample = shafts.min(by: { abs($0.time - nominal) < abs($1.time - nominal) }) {
+            let near = result != nil && abs(sample.time - nominal) < 0.04
             jump(near ? "Inspect shaft near impact" : "Inspect visible shaft", sample.time)
           } else if let sample = poses.first { jump("Inspect body position", sample.time) }
         }
         if let prediction {
           comparison(prediction)
-        } else if result.foam == nil && result.clubFromLaunch == true {
+        } else if let result, result.foam == nil && result.clubFromLaunch == true {
           Section("Motion estimates") {
             Text("No alternate estimate. This needs the delivery model, a timed contact and a clear view of the club, shaft and hands before impact.")
               .font(.footnote).foregroundStyle(.secondary)
@@ -214,7 +219,7 @@ struct SwingMotionDetails: View {
           } else {
             Text("The ball and club tracks could not confirm a contact time.").font(.footnote)
           }
-          if result.foam == nil, result.values.count == 12 {
+          if let result, result.foam == nil, result.values.count == 12 {
             LabeledContent("Estimated face", value: value(data?.face))
             LabeledContent("Estimated strike across", value: value(result.values[8], "%+.1f mm"))
             LabeledContent("Estimated strike height", value: value(result.values[9], "%+.1f mm"))

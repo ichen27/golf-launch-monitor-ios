@@ -28,6 +28,37 @@ final class SwingMotionTests: XCTestCase {
     XCTAssertNil(motion.step(from: 1.012, forward: true))
   }
 
+  func testAutomaticNoReadCannotInventAnImpactInsideDroppedFrames() {
+    let times = [0, 0.004167, 0.008333, 0.041667]
+    XCTAssertEqual(SwingMotion.triggerFrame(offset: 0.0042, times: times), 1)
+    XCTAssertNil(SwingMotion.triggerFrame(offset: nil, times: times))
+    XCTAssertNil(SwingMotion.triggerFrame(offset: .nan, times: times))
+    XCTAssertNil(SwingMotion.triggerFrame(offset: 0.018, times: times))
+    XCTAssertNil(SwingMotion.triggerFrame(offset: 0, times: []))
+  }
+
+  func testUntimedKeepShowsObservedBodyWithoutAssigningContact() {
+    let clock = (0..<1440).map { Double($0) / 240 }
+    let indices = SwingMotion.schedule(times: clock, impact: nil)
+    XCTAssertEqual(indices.count, 144)
+    XCTAssertEqual(indices.last, 1430)
+    XCTAssertLessThanOrEqual(SwingMotion.schedule(
+      times: (0..<4800).map { Double($0) / 240 }, impact: nil).count, 144)
+    let pose = SwingBody(joints: ["leftWrist": Pixel(380, 660)])
+    let frames = indices.map { index in
+      SwingMotion.Frame(time: clock[index], pose: index == 20 ? pose : nil, shaft: nil, handSpeed: nil)
+    }
+    let motion = SwingMotion(frames: frames, nominal: nil, contact: nil, reference: nil, poseError: false)
+    XCTAssertNil(motion.nominal)
+    XCTAssertNil(motion.contact)
+    XCTAssertEqual(motion.reviewTime, clock[20])
+    XCTAssertEqual(motion.frame(at: clock[20])?.pose?.grip, pose.grip)
+    XCTAssertNil(motion.frame(at: clock[30])?.pose)
+    XCTAssertEqual(motion.traceTime(at: clock[23]), clock[23])
+    XCTAssertEqual(CameraTrace.portraitPoint(Pixel(269.5, 479.5), in: CGSize(width: 270, height: 480)),
+      CGPoint(x: 135, y: 240))
+  }
+
   func testFractionalContactJumpsToMovieSampleAndPlaybackNeverLeadsIt() {
     let frames = [0.996, 1.0, 1.004].map {
       SwingMotion.Frame(time: $0, pose: nil, shaft: nil, handSpeed: nil)

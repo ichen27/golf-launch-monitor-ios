@@ -288,13 +288,39 @@ extension PortraitClubTrace {
 
 #if !CLUB_APPROACH_REPLAY
 extension ClubReplay {
+  /// A valid trigger can have no flight fit. Restrict this recovery to the
+  /// five pre-impact images so a departing ball cannot create a club path.
+  static func unscoredPortrait(
+    _ clip: FullSwingClip, frame: Int, geometry: PortraitGeometry, diameter: Double
+  ) async -> Self? {
+    guard let times = clip.clock?.seconds, !clip.manuallyKept,
+      let window = try? PortraitMovie.window(at: frame, times: times, foam: clip.foam != nil),
+      (4...24).contains(diameter),
+      let burst = try? await PortraitMovie.readFrames(
+        clip: clip, origin: geometry.offset, burst: window, color: false, club: clip.foam == nil),
+      !Task.isCancelled
+    else { return nil }
+    let address = Pixel(geometry.address[0], geometry.address[1])
+    let detected = clip.foam == nil
+      ? try? PortraitClubHead.bundled?.approach(frames: burst.club, address: address, diameter: diameter)
+      : nil
+    guard let approach = detected ?? PortraitClubTrace.approach(
+      frames: burst.luma, address: address, diameter: diameter), approach.points.count == 5
+    else { return nil }
+    let samples = zip(times[window].prefix(5), approach.points).map { time, p in
+      let point = Pixel(p.x + Double(geometry.offset[0]), p.y + Double(geometry.offset[1]))
+      return ClubTrack.Sample(point: point, time: time)
+    }
+    return Self(samples: samples, reading: nil, failure: nil)
+  }
+
   /// Decode a bounded burst from the original recording. Only observed
   /// positions get a timestamp. Do not bridge dropped frames or infer speed.
   static func portrait(_ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry)
     async -> Self?
   {
     guard let times = clip.clock?.seconds,
-      let window = try? PortraitMovie.window(at: result.frame, times: times),
+      let window = try? PortraitMovie.window(at: result.frame, times: times, foam: result.foam != nil),
       let first = result.track.first, first.count >= 4
     else { return nil }
     let range = max(0, result.frame - 14)..<min(times.count, result.frame + 14)

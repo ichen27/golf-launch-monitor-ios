@@ -19,12 +19,15 @@ enum ClubTrack {
     var tilt: Double { -atan(slope) * 180 / .pi }
   }
 
+  typealias Segment = (top: Pixel, bottom: Pixel)
+
   struct Sample {
     let point: Pixel
     let time: Double
     var edge: Edge?
     var interpolated = false
     var takeaway = false
+    var shaft: Segment?
   }
 
   struct Window {
@@ -495,7 +498,8 @@ extension ClubTrack {
   }
 
   static func expanded(
-    _ window: Window, url: URL, ball: Pixel, flight: [Detection], upright: Bool = false
+    _ window: Window, url: URL, ball: Pixel, flight: [Detection], upright: Bool = false,
+    shaft: ((Pixel, [UInt8]) -> Segment?)? = nil
   ) async throws
     -> [Sample]
   {
@@ -555,13 +559,25 @@ extension ClubTrack {
       } else if t > last.time + 0.0001 {
         if after.lost { break }
         let avoid = flight.first { abs($0.time - t) < 0.0021 }?.pixel
-        after.advance(try grayscale(pixel, upright: upright), background: window.background, time: t, avoid: avoid, upright: upright)
+        let luma = try grayscale(pixel, upright: upright)
+        after.advance(luma, background: window.background, time: t, avoid: avoid, upright: upright)
+        if let shaft, t - last.time < 0.04, let head = after.path.last, head.time == t {
+          after.path[after.path.count - 1].shaft = shaft(head.point, luma)
+        }
+      } else if let shaft, let i = seed.firstIndex(where: { abs($0.time - t) < 0.0001 }),
+        !seed[i].interpolated {
+        // These are the original delivery frames. Keep visible segments on the
+        // replay copy only. Never pass them to the delivery or spin models.
+        after.path[i].shaft = shaft(seed[i].point, try grayscale(pixel, upright: upright))
       }
     }
     if reader.status == .failed { return seed }
     for (t, luma) in earlier.reversed() {
       if before.lost { break }
       before.advance(luma, background: window.background, time: t, avoid: upright ? ball : nil, upright: upright)
+      if let shaft, first.time - t < 0.04, let head = before.path.last, head.time == t {
+        before.path[before.path.count - 1].shaft = shaft(head.point, luma)
+      }
     }
     if upright, takeaway.isEmpty, let path = away?.path, path.count >= 12,
       let end = path.last, end.point.distance(ball) > 55 {

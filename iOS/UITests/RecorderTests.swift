@@ -804,6 +804,20 @@ final class RecorderTests: XCTestCase {
       guard app.buttons["inspectFace"].waitForExistence(timeout: 12) else {
         throw XCTSkip("Requires a saved result with a face estimate.")
       }
+      let motion = app.buttons["motionToggle"]
+      XCTAssertTrue(motion.waitForExistence(timeout: 75))
+      XCTAssertEqual(app.buttons["toggleTracer"].value as? String, "On")
+      let tracked = expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: motion)
+      wait(for: [tracked], timeout: 120)
+      XCTAssertFalse(app.buttons["motionDetails"].exists)
+      app.buttons["toggleTracer"].tap()
+      XCTAssertEqual(motion.value as? String, "Off")
+      app.buttons["toggleTracer"].tap()
+      XCTAssertEqual(motion.value as? String, "On")
+      motion.tap()
+      XCTAssertTrue(app.buttons["motionDetails"].waitForExistence(timeout: 5))
+      capture("Behind automatic motion")
+      motion.tap()
       app.buttons["portraitZoom"].tap()
       app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.95)
       inspectContact(app)
@@ -1498,6 +1512,9 @@ extension RecorderTests {
       XCTAssertTrue(app.otherElements["setupFrame"].exists)
       XCTAssertTrue(app.segmentedControls["trailQuickBall"].exists)
       XCTAssertFalse(next.isEnabled)
+      let walls = app.descendants(matching: .any)["trailGroundGuide"].firstMatch
+      XCTAssertTrue(walls.waitForExistence(timeout: 4))
+      XCTAssertEqual(walls.value as? String, "Camera aim")
       capture("Live camera setup")
       app.buttons["trailLensHeight"].tap()
       let height = app.alerts.textFields.firstMatch
@@ -1521,9 +1538,10 @@ extension RecorderTests {
       XCTAssertFalse(next.isEnabled)
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.665, dy: 0.715)).tap()
       XCTAssertTrue(next.isEnabled)
+      XCTAssertEqual(walls.value as? String, "Floor aim")
       capture("Aim without detection")
       next.tap()
-      XCTAssertTrue(app.staticTexts["Place the ball inside the square"].waitForExistence(timeout: 30))
+      XCTAssertTrue(app.staticTexts["Place the ball inside the box"].waitForExistence(timeout: 30))
       XCTAssertFalse(app.staticTexts["Ready · swing now"].exists)
       XCTAssertTrue(app.buttons["saveLastSwing"].isHittable)
       capture("Waiting for first ball")
