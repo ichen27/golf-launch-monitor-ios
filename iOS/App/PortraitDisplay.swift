@@ -39,7 +39,12 @@ extension PortraitZone {
     let dy = finish.y - start.y
     let left = start.x < rect.midX
     let top = start.y < rect.midY
-    let corner = CGPoint(x: left ? rect.minX : rect.maxX, y: top ? rect.minY : rect.maxY)
+    let projected = footprint?.corners.map { p in
+      CGPoint(x: (539.5 - p.y) / 540 * size.width, y: (p.x + 0.5) / 960 * size.height)
+    }
+    let corner = projected?.min {
+      hypot($0.x - start.x, $0.y - start.y) < hypot($1.x - start.x, $1.y - start.y)
+    } ?? CGPoint(x: left ? rect.minX : rect.maxX, y: top ? rect.minY : rect.maxY)
     var width = maxY - minY + 1
     var center = CGPoint(x: rect.midX + dx, y: rect.midY + dy)
 

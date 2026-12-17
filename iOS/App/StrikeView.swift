@@ -171,6 +171,17 @@ struct StrikeView: View {
           Label("Setup", systemImage: "slider.horizontal.3")
         }.accessibilityLabel("Equipment and help").accessibilityIdentifier("impactEquipment")
       }.font(.subheadline.bold()).frame(minHeight: 36)
+      if equipment {
+        if monitor.close {
+          Text("Lens 120 cm · Fixed mount").foregroundStyle(linen)
+        } else {
+          Stepper("Lens \(monitor.lensCM) cm", value: $monitor.lensCM, in: 50...250)
+            .accessibilityIdentifier("impactLensHeight")
+        }
+        Stepper("Tee \(monitor.teeMM) mm", value: $monitor.teeMM, in: 0...60)
+          .accessibilityIdentifier("impactTeeHeight")
+        Text("Measure the lens above the mat. Enter 0 mm when the ball rests on the mat.")
+      }
       cameraReadout
       Toggle("Save every burst", isOn: $monitor.autoSave).font(.caption.bold())
         .foregroundStyle(linen).accessibilityIdentifier("impactAutosave")
@@ -182,7 +193,7 @@ struct StrikeView: View {
       }
       if equipment {
         Divider()
-        Text("Tap or drag the square. Mark two points toward the target. You can start on an empty mat.")
+        Text("Drag the box onto the mat. Mark two floor points toward the target. You can start on an empty mat.")
         if monitor.close {
           Text("Target right. Lens 10 cm back, 75 cm right and 1.20 m high. Turn the top edge left.")
           Text("Aim 16 cm past the ball and 17 cm up. Set 19.12° forward from square and 52.38° down.")
@@ -203,6 +214,14 @@ struct StrikeView: View {
 
   @ViewBuilder private var cameraReadout: some View {
     if let state = monitor.update {
+      if !equipment || monitor.watching {
+        Text("Lens \(monitor.lensCM) cm · Tee \(monitor.teeMM) mm").font(.caption)
+      }
+      if let ball = state.detected, let estimate = monitor.ground?.lensEstimateCM(ball),
+        abs(estimate - Double(monitor.lensCM)) > Double(monitor.lensCM) * 0.18 {
+        Text("Ball size suggests a different height. Check the lens and tee.")
+          .foregroundStyle(caution).font(.caption)
+      }
       Text(String(format: "%d fps · %.0f° down · %+.1f° roll", monitor.rate, state.tilt, state.roll))
         .font(.caption.monospacedDigit()).minimumScaleFactor(0.75).lineLimit(1)
       if state.exposure > 0 {
@@ -247,17 +266,7 @@ struct StrikeView: View {
         if monitor.reviewing, let attempt = monitor.attempt {
           if let image = attempt.image(at: monitor.index) {
             Image(decorative: image, scale: 1).resizable()
-            if let sample = attempt.burst.samples.first(where: {
-              $0.time == attempt.burst.frames[monitor.index].time
-            }) {
-              ring(sample, in: box.size)
-            }
-            if let head = attempt.club?.points.first(where: {
-              $0.time == attempt.burst.frames[monitor.index].time
-            }) {
-              Circle().stroke(clubColor, lineWidth: 2).frame(width: 14, height: 14)
-                .position(x: (head.x + 0.5) * w / 960, y: (head.y + 0.5) * h / 540)
-            }
+            ImpactTracer(attempt: attempt, index: monitor.index)
           }
         } else {
           if let image = monitor.preview {
@@ -284,22 +293,19 @@ struct StrikeView: View {
     func project(_ p: CGPoint) -> CGPoint {
       CGPoint(x: (p.x + 0.5) * scale, y: (p.y + 0.5) * scale)
     }
-    let center = project(monitor.zoneCenter)
-    let radius = CGFloat(StrikeMonitor.zoneRadius) * scale
-    let zone = CGRect(x: center.x - radius, y: center.y - radius,
-                      width: radius * 2, height: radius * 2)
     let start = monitor.firstMark.map(project)
     let end = monitor.target.map(project)
-    // Floor marks may be on a mat seam well away from the ball.
-    let dx = (end?.x ?? 0) - (start?.x ?? 0)
-    let dy = (end?.y ?? 0) - (start?.y ?? 0)
-    let target = CGPoint(x: center.x + monitor.direction * 340 * scale,
-      y: center.y + (abs(dx) > 1 ? dy / abs(dx) * 340 : (monitor.close ? -95 : 0)) * scale)
+    let detected = monitor.update?.detected
     return ZStack {
-      if !monitor.marking {
-        SetupLane(origin: center, target: target, width: zone.width)
+      if let ground = monitor.ground {
+        GroundOverlay(guide: ground.following(detected), portrait: false,
+          locked: detected != nil && monitor.update?.placementError == nil,
+          surface: monitor.surface)
+        if !monitor.marking {
+          SurfaceLabel(found: monitor.surface.visible).padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
       }
-      SetupBox(rect: zone, locked: monitor.update?.detected != nil && monitor.update?.placementError == nil)
       if let start {
         if let end {
           Path { line in line.move(to: start); line.addLine(to: end) }
@@ -310,7 +316,11 @@ struct StrikeView: View {
         Text("1").font(.caption.bold()).foregroundStyle(ink)
           .frame(width: 22, height: 22).background(accent, in: Circle()).position(start)
       }
-      if let ball = monitor.update?.detected { ring(ball, in: size) }
+      if let ball = detected { ring(ball, in: size) }
+      if let head = monitor.update?.clubEdge {
+        Circle().stroke(clubColor, lineWidth: 2).frame(width: 14, height: 14)
+          .position(project(CGPoint(x: head.x, y: head.y)))
+      }
     }.frame(width: size.width, height: size.height)
   }
 
@@ -346,6 +356,7 @@ struct StrikeView: View {
     Divider()
     Text(monitor.reviewing ? "Impact review" : "Attempt \(monitor.count) · Unscored")
       .font(.headline).foregroundStyle(linen)
+    if !monitor.reviewing { ImpactThumbnail(attempt: shot) }
     let count = max(0, shot.burst.samples.count - 1)
     if shot.burst.foam != nil {
       Text(count == 0 ? "Ball lost · No flight read" : "Foam · \(count) flight detections")
@@ -424,9 +435,7 @@ struct StrikeView: View {
       if monitor.saveStatus.isEmpty || monitor.saveFailed {
         Button("Save burst to Files") { monitor.save() }.foregroundStyle(accent)
       }
-      Text(shot.burst.foam != nil ? "Orange marks detected ball positions." : monitor.close
-        ? "Orange tracks the ball. Blue tracks the club. Face and contact are estimates."
-        : "Orange tracks the ball. Blue marks the club edge. Contact height is unknown.")
+      Text("Orange tracks the ball. Blue marks the clubhead. White shows the shaft when visible.")
     } else {
       Button("Review frames") { monitor.review() }.font(.headline).foregroundStyle(accent)
         .disabled(monitor.processing)

@@ -31,6 +31,7 @@ struct PortraitClubSelection: Equatable {
 final class PortraitMonitor {
   enum Event {
     case searching, armed, lowContrast, checking
+    case located(Pixel)
     case departure(UUID)
     case review(UUID)
     case saved(FullSwingClip)
@@ -156,7 +157,8 @@ final class PortraitMonitor {
   ) {
     guard !stopped else { return }
     guard FullSwingMount(up: up) == .portrait, setup.upRaw.count == 3,
-      (zone != nil && zone?.targetLine == nil) || simd_distance(up, V3(setup.upRaw)) < 0.035
+      (zone != nil && zone?.targetLine == nil && zone?.footprint == nil)
+        || simd_distance(up, V3(setup.upRaw)) < 0.035
     else {
       stop()
       emit(.stopped("Phone moved. Stand it upright and check the hitting area."))
@@ -189,7 +191,9 @@ final class PortraitMonitor {
     if next != displayed {
       displayed = next
       switch next {
-      case .armed: emit(.armed)
+      case .armed:
+        if let point = trigger.center { emit(.located(point)) }
+        emit(.armed)
       case .checking: emit(.checking)
       case .lowContrast: emit(.lowContrast)
       case .searching, .departed: emit(.searching)

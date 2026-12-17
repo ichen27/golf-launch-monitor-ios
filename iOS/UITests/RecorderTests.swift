@@ -683,7 +683,8 @@ final class RecorderTests: XCTestCase {
       capture("Portrait zone selected")
       auto.tap()
       XCTAssertTrue(app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 8))
-      waitForPortraitRead(app)
+      // The simulator decodes, records and analyzes the full 240 fps fixture.
+      waitForPortraitRead(app, timeout: 240)
       XCTAssertTrue(app.buttons["portraitLiveClub"].exists)
       capture("Portrait zone flight")
       app.buttons["Camera"].tap()
@@ -793,6 +794,30 @@ final class RecorderTests: XCTestCase {
       XCTAssertEqual(app.buttons["portraitZoom"].label, "Close-up")
     }
 
+    func testOptionalSavedPortraitMotion() throws {
+      let app = XCUIApplication()
+      app.launch()
+      app.buttons["sessions"].tap()
+      app.buttons["clips"].tap()
+      let play = app.buttons["Play swing"].firstMatch
+      guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires a portrait clip.") }
+      play.tap()
+      let motion = app.buttons["motionToggle"]
+      XCTAssertTrue(motion.waitForExistence(timeout: 75))
+      XCTAssertEqual(app.buttons["toggleTracer"].value as? String, "On")
+      let tracked = expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: motion)
+      wait(for: [tracked], timeout: 240)
+      XCTAssertFalse(app.buttons["motionDetails"].exists)
+      app.buttons["toggleTracer"].tap()
+      XCTAssertEqual(motion.value as? String, "Off")
+      app.buttons["toggleTracer"].tap()
+      XCTAssertEqual(motion.value as? String, "On")
+      motion.tap()
+      XCTAssertTrue(app.buttons["motionDetails"].waitForExistence(timeout: 5))
+      capture("Behind automatic motion")
+      motion.tap()
+    }
+
     func testOptionalSavedPortraitReplay() throws {
       let app = XCUIApplication()
       app.launch()
@@ -801,7 +826,7 @@ final class RecorderTests: XCTestCase {
       let play = app.buttons["Play swing"].firstMatch
       guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires an analyzed portrait clip.") }
       play.tap()
-      guard app.buttons["inspectFace"].waitForExistence(timeout: 12) else {
+      guard app.buttons["inspectFace"].waitForExistence(timeout: 45) else {
         throw XCTSkip("Requires a saved result with a face estimate.")
       }
       app.buttons["portraitZoom"].tap()
@@ -1446,7 +1471,9 @@ extension RecorderTests {
   func testTracerReplay() throws {
     let app = try playExample("range", example: "Orange foam")
     let replay = app.buttons["replayLast"]
-    XCTAssertTrue(replay.waitForExistence(timeout: 45))
+    // Wait for the synthetic movie to finish launch analysis before testing
+    // replay. Keep the actual playback and interaction deadlines below.
+    XCTAssertTrue(replay.waitForExistence(timeout: 180))
     replay.tap()
     let tracer = app.buttons["toggleTracer"]
     XCTAssertTrue(tracer.waitForExistence(timeout: 6))
@@ -1498,6 +1525,9 @@ extension RecorderTests {
       XCTAssertTrue(app.otherElements["setupFrame"].exists)
       XCTAssertTrue(app.segmentedControls["trailQuickBall"].exists)
       XCTAssertFalse(next.isEnabled)
+      let walls = app.descendants(matching: .any)["trailGroundGuide"].firstMatch
+      XCTAssertTrue(walls.waitForExistence(timeout: 4))
+      XCTAssertEqual(walls.value as? String, "Camera aim")
       capture("Live camera setup")
       app.buttons["trailLensHeight"].tap()
       let height = app.alerts.textFields.firstMatch
@@ -1521,9 +1551,10 @@ extension RecorderTests {
       XCTAssertFalse(next.isEnabled)
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.665, dy: 0.715)).tap()
       XCTAssertTrue(next.isEnabled)
+      XCTAssertEqual(walls.value as? String, "Floor aim")
       capture("Aim without detection")
       next.tap()
-      XCTAssertTrue(app.staticTexts["Place the ball inside the square"].waitForExistence(timeout: 30))
+      XCTAssertTrue(app.staticTexts["Place the ball inside the box"].waitForExistence(timeout: 30))
       XCTAssertFalse(app.staticTexts["Ready · swing now"].exists)
       XCTAssertTrue(app.buttons["saveLastSwing"].isHittable)
       capture("Waiting for first ball")

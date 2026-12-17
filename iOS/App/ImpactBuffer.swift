@@ -409,7 +409,7 @@ struct PlacementTracker {
   private var warmup = Warmup.tentative
   var departure: Double? { gate.departure }
   init(zone: PlacementZone, setup: Calibration) {
-    self.zone = zone
+    self.zone = zone.projected(in: setup)
     self.setup = setup
   }
 

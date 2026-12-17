@@ -7,11 +7,28 @@ struct ClubReplay {
   let reading: ClubLab.Reading?
   let failure: String?
 
-  static func load(_ shot: Shot, launch: Launch) async -> Self {
+  static func load(_ shot: Shot, launch: Launch?, firstDetection: Double? = nil) async -> Self {
+    let flight = shot.analysis?.track ?? []
+    let diameter = flight.first?.diameter ?? 0
     func expanded(_ window: ClubTrack.Window) async -> [ClubTrack.Sample] {
       (try? await ClubTrack.expanded(
-        window, url: shot.movie, ball: shot.calibration.ball,
-        flight: shot.analysis?.track ?? [])) ?? window.delivery
+        window, url: shot.movie, ball: shot.calibration.ball, flight: flight,
+        shaft: { head, luma in
+          guard let line = SwingShaft.detect(
+            luma: luma, head: head, grip: nil, ballDiameter: diameter, width: 960, height: 540)
+          else { return nil }
+          return (line.top, line.bottom)
+        })) ?? window.delivery
+    }
+    guard let launch else {
+      // A partial ball track can bound a visual search, but cannot establish
+      // the time of contact for a delivery estimate.
+      guard let firstDetection, let first = flight.first,
+        first.pixel.distance(shot.calibration.ball) < 100,
+        let window = try? await ClubTrack.decode(
+          shot.movie, ball: shot.calibration.ball, impact: firstDetection)
+      else { return Self(samples: [], reading: nil, failure: "No timed club approach.") }
+      return Self(samples: await expanded(window), reading: nil, failure: nil)
     }
     do {
       guard ClubLab.available else { throw Issue("Club speed model unavailable.") }
@@ -157,6 +174,18 @@ struct ClubZoom: View {
                   .position(
                     x: center.x + (479.5 - sample.point.x) * scale,
                     y: center.y + (269.5 - sample.point.y) * scale)
+                if let shaft = sample.shaft {
+                  let line = Path { path in
+                    func screen(_ p: Pixel) -> CGPoint {
+                      CGPoint(x: center.x + (p.x - sample.point.x) * scale,
+                              y: center.y + (p.y - sample.point.y) * scale)
+                    }
+                    path.move(to: screen(shaft.bottom))
+                    path.addLine(to: screen(shaft.top))
+                  }
+                  line.stroke(.black.opacity(0.8), lineWidth: 4)
+                  line.stroke(.white, lineWidth: 1.5)
+                }
                 if let edge = sample.edge, showEdge {
                   let p = CGPoint(
                     x: center.x + (edge.center.x - sample.point.x) * scale,
@@ -230,7 +259,7 @@ struct ClubZoom: View {
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)
               Text(
-                "The line follows a visible clubhead edge. Tilt is relative to screen horizontal. This edge alone cannot give face angle."
+                "Blue marks the clubhead edge. White shows the shaft when visible. Edge tilt is relative to screen horizontal and cannot give face angle on its own."
               )
               .font(.caption).foregroundStyle(quiet)
             }.font(.subheadline.bold()).monospacedDigit()

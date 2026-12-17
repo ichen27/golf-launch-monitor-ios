@@ -146,7 +146,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "Tap the hitting spot or drag the square over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Mark aim. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
+            "Tap the hitting spot or drag the box over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Mark aim. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -154,7 +154,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
-            "Tap Start. Place one ball in the square, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in setup or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
+            "Tap Start. Place one ball in the box, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in setup or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the box. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
@@ -498,7 +498,8 @@ struct Inspection: View {
         ZStack {
           if let frame {
             Image(decorative: frame, scale: 1).resizable()
-            if let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps) {
+            if let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps,
+                                       includeUnfitted: true) {
               TrackingOverlay(trace: trace, club: club, time: displayedTime ?? time)
             } else {
               Canvas { ctx, _ in
@@ -544,8 +545,10 @@ struct Inspection: View {
         }
       }
       .task {
-        guard shot.supportsClubReplay, let launch = analysis.launch else { return }
-        let result = await ClubReplay.load(shot, launch: launch)
+        guard shot.supportsClubReplay,
+          let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps,
+                                  includeUnfitted: true) else { return }
+        let result = await ClubReplay.load(shot, launch: analysis.launch, firstDetection: trace.impact)
         if !Task.isCancelled { club = result }
       }
       .task(id: i) {

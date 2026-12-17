@@ -70,13 +70,21 @@ struct SwingBody: Codable {
 
   /// Require a standing torso with lower-body support near the ball's row.
   /// Decline ambiguous frames rather than switching between adjacent bays.
-  static func golfer(in candidates: [SwingBody], address: Pixel) -> SwingBody? {
-    guard (0..<540).contains(address.x), (0..<960).contains(address.y) else { return nil }
+  static func golfer(in candidates: [SwingBody], address: Pixel?) -> SwingBody? {
+    if let address {
+      guard (0..<540).contains(address.x), (0..<960).contains(address.y) else { return nil }
+    }
     let plausible = candidates.filter { body in
       guard let shoulder = body.center("Shoulder"), let hip = body.center("Hip"),
-        hip.y - shoulder.y >= 40, (55...375).contains(shoulder.distance(hip)),
-        hip.y < address.y, abs(hip.x - address.x) < 410
+        hip.y - shoulder.y >= 40, (55...375).contains(shoulder.distance(hip))
       else { return false }
+      // Manual keeps may have no measured ball. Require a single person with
+      // clear lower-body support in the foreground. Never use the zone as a ball.
+      guard let address else {
+        guard candidates.count == 1, let ankle = body.center("Ankle") else { return false }
+        return ankle.y > hip.y && ankle.y >= 480 && ankle.y - shoulder.y >= 220
+      }
+      guard hip.y < address.y, abs(hip.x - address.x) < 410 else { return false }
       if let ankle = body.center("Ankle") {
         return ankle.y > hip.y && abs(ankle.y - address.y) < 150
       }
@@ -120,7 +128,7 @@ final class SwingBodyReader {
     return point
   }
 
-  func detect(_ buffer: CVPixelBuffer, address: Pixel) throws -> SwingBody? {
+  func detect(_ buffer: CVPixelBuffer, address: Pixel?) throws -> SwingBody? {
     guard CVPixelBufferGetWidth(buffer) == 1920, CVPixelBufferGetHeight(buffer) == 1080
     else { return nil }
     // The encoded camera raster is landscape. Vision returns normalized

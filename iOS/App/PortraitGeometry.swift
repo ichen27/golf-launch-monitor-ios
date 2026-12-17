@@ -12,6 +12,7 @@ struct PortraitGeometry {
   let club: String
   let teeMM: Int
   static let teeRange = 0...60
+  static let trainedFocal = 655.0...700.0
 
   // Aim the preview at the lower stance line. No digital crop or sensor translation.
   static let stanceRow = 0.75
@@ -71,13 +72,14 @@ struct PortraitGeometry {
     }
   }
 
+  /// Mat projection also works in video-only practice outside the trained lens range.
   /// Intersect both rays with the mat before subtracting. A line parallel
   /// to the intended shot works anywhere on the mat, independent of the tee.
   static func zoneForward(
     _ line: PortraitTargetLine?, up: V3, focal: Double, lensCM: Int
   ) throws -> V3 {
     guard FullSwingMount(up: up) == .portrait, abs(simd_length(up) - 1) < 0.02,
-      (30...160).contains(lensCM), (655...700).contains(focal)
+      (30...160).contains(lensCM), (100...4000).contains(focal)
     else { throw Issue("Check the portrait camera and lens height.") }
     let normal = simd_normalize(up)
     let axis = V3(0, 0, 1)
@@ -159,6 +161,9 @@ struct PortraitGeometry {
     ballRaw: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int,
     targetLine: PortraitTargetLine? = nil
   ) throws -> FullSwingAlignment {
+    guard trainedFocal.contains(focal) else {
+      throw Issue("This lens is outside the trained field of view.")
+    }
     let forward = try zoneForward(targetLine, up: up, focal: focal, lensCM: lensCM)
     guard teeRange.contains(teeMM) else { throw Issue("Check the tee height.") }
     guard (20...939).contains(ballRaw.x), (20...519).contains(ballRaw.y) else {
@@ -270,7 +275,7 @@ struct PortraitGeometry {
       throw Issue("Before recording, tap the ball and then a ground mark along the target line.")
     }
     let f = clip.focalPixels / 2
-    guard (655...700).contains(f) else {
+    guard Self.trainedFocal.contains(f) else {
       throw Issue("This lens is outside the trained field of view.")
     }
     guard (0.00028...0.0026).contains(info.exposure) else {

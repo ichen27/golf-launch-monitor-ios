@@ -12,7 +12,7 @@ struct SwingPrediction: Codable {
     guard result.foam == nil, result.clubFromLaunch == true,
       let trace = result.clubApproach, let first = result.track.first, first.count >= 4,
       let burst = try? PortraitMovie.window(at: result.frame, times: times),
-      abs(motion.nominal - times[result.frame]) < 0.00002,
+      let nominal = motion.nominal, abs(nominal - times[result.frame]) < 0.00002,
       let head = SwingDelivery.predict(approach: trace, geometry: geometry)
     else { return nil }
     let samples = zip(times[burst].prefix(5), trace.points).map { time, point in
@@ -28,7 +28,8 @@ struct SwingPrediction: Codable {
   static func confirmations(
     _ motion: SwingMotion, samples: [(Double, Pixel)], diameter: Double
   ) -> Int {
-    guard let impact = motion.contact, abs(impact.seconds - motion.nominal) <= 2.0 / 240,
+    guard let impact = motion.contact, let nominal = motion.nominal,
+      abs(impact.seconds - nominal) <= 2.0 / 240,
       (4...24).contains(diameter), samples.count == 5,
       let last = samples.last, last.0 < impact.seconds,
       zip(samples, samples.dropFirst()).allSatisfy({ abs(($1.0 - $0.0) * 240 - 1) <= 0.05 })

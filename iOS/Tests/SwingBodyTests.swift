@@ -29,6 +29,9 @@ final class SwingBodyTests: XCTestCase {
     XCTAssertNil(SwingBody.golfer(in: [subject], address: Pixel(.nan, 652)))
     XCTAssertEqual(
       SwingBody.golfer(in: [other, subject], address: address)?.joints, subject.joints)
+    XCTAssertEqual(SwingBody.golfer(in: [subject], address: nil)?.joints, subject.joints)
+    XCTAssertNil(SwingBody.golfer(in: [other, subject], address: nil))
+    XCTAssertNil(SwingBody.golfer(in: [other], address: nil))
   }
 
   func testGripSpeedUsesOnlyCorrespondingVisibleWrists() throws {

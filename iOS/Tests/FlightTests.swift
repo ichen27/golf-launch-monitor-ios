@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import CoreML
+import SwiftUI
 import UIKit
 import XCTest
 import simd
@@ -142,6 +143,141 @@ final class FlightTests: XCTestCase {
     XCTAssertFalse(different.contains { $0.probability == 0.6 })
   }
 
+  func testProjectedMatMatchesTheDetectionFootprintInBothOrientations() throws {
+    for portrait in [true, false] {
+      var c = Calibration.initial
+      c.focal = 680
+      c.up = portrait ? V3(-1, 0, 0) : V3(0, 1, 0)
+      c.height = 0.9
+      c.tee = 0.03
+      let center = portrait ? Pixel(695, 240) : Pixel(440, 410)
+      func guide(at p: Pixel?) throws -> GroundGuide {
+        try XCTUnwrap(GroundGuide(calibration: c, center: center, half: 92,
+          forward: V3(0, 0, 1), ball: p, length: 3, wallHeight: 0.35))
+      }
+      let empty = try guide(at: nil)
+      let placed = try guide(at: center)
+      XCTAssertEqual(empty.footprint, placed.footprint)
+      XCTAssertTrue(placed.contains(center))
+      XCTAssertTrue(placed.corners.allSatisfy(placed.contains))
+      XCTAssertLessThan(placed.corners[2].distance(placed.corners[3]),
+                        placed.corners[0].distance(placed.corners[1]))
+      XCTAssertGreaterThan(placed.floor[0].distance(placed.roof[0]), 4)
+      XCTAssertGreaterThan(placed.left[0].distance(placed.left[3]), 8)
+      XCTAssertGreaterThan(placed.left[0].distance(placed.right[0]),
+                           placed.left[1].distance(placed.right[1]))
+      XCTAssertNotEqual(placed.axis[0], center, "Floor lies under the tee")
+      XCTAssertEqual(placed.grid.count, 6)
+      XCTAssertTrue(placed.chevrons.allSatisfy { $0.count == 3 })
+      let outside = portrait ? Pixel(609, 326) : Pixel(526, 324)
+      XCTAssertFalse(placed.contains(outside))
+      XCTAssertNil(try guide(at: outside).ball)
+      if portrait {
+        let zone = PortraitZone(minX: 603, maxX: 787, minY: 148, maxY: 332,
+                                footprint: placed.footprint)
+        let saved = try JSONDecoder().decode(PortraitZone.self, from: JSONEncoder().encode(zone))
+        XCTAssertTrue(saved.contains(center))
+        XCTAssertFalse(saved.contains(outside))
+      } else {
+        let tracker = PlacementTracker(zone: PlacementZone(center), setup: c)
+        XCTAssertTrue(tracker.zone.contains(center))
+        XCTAssertFalse(tracker.zone.contains(Pixel(536, 320)))
+        XCTAssertEqual(tracker.zone.candidate([Pixel(536, 320), center]), center)
+      }
+      c.up = .zero
+      XCTAssertNil(GroundGuide(calibration: c, center: center, half: 92,
+        forward: V3(0, 0, 1), ball: nil, length: 3, wallHeight: 0.35))
+    }
+  }
+
+  func testProjectedMatRetainsOffCenterPlacementsBeforeAndAfterAim() throws {
+    var c = Calibration.initial
+    c.up = simd_normalize(V3(-0.035, 0.943, -0.331))
+    c.focal = 677
+    let mark = Pixel(560, 345)
+    for x in [-70.0, 70] {
+      for y in [-70.0, 70] {
+        let area = PlacementZone(Pixel(mark.x + x, mark.y + y))
+        let preview = try XCTUnwrap(area.ground(c))
+        XCTAssertTrue(preview.contains(mark))
+        c.matStart = Pixel(370, 480)
+        c.target = Pixel(610, 360)
+        let aimed = try XCTUnwrap(area.ground(c, ball: mark))
+        XCTAssertEqual(aimed.corners, preview.corners)
+        XCTAssertEqual(aimed.ball, mark)
+        c.matStart = nil
+      }
+    }
+    c.up = simd_normalize(V3(-0.9965, 0.0115, -0.083))
+    let small = try XCTUnwrap(GroundGuide(calibration: c, center: Pixel(656.5, 237.5), half: 39.5,
+      forward: V3(0, 0, 1), ball: nil, length: 6, wallHeight: 0.48))
+    XCTAssertTrue(small.contains(Pixel(656, 202)))
+  }
+
+  @MainActor
+  func testRenderGroundAtLeadAndCloseTrailMounts() throws {
+    for close in [false, true] {
+      let aim = StrikeProcessor.Aim(x: close ? 400 : 320, y: close ? 335 : 270,
+        direction: 1, zoneRadius: 84,
+        placement: .init(lensCM: close ? 120 : 160, teeMM: 0, first: nil, second: nil))
+      let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 65,
+        tilt: close ? 52.38 : 58, roll: 2, close: close))
+      let overlay = GroundOverlay(guide: ground.guide, portrait: false, locked: false)
+        .frame(width: 640, height: 360)
+        .background(Color(red: 0.13, green: 0.27, blue: 0.19))
+      let image = try XCTUnwrap(ImageRenderer(content: overlay).uiImage)
+      let attachment = XCTAttachment(image: image)
+      attachment.name = close ? "Close Trail floor" : "Lead floor"
+      attachment.lifetime = .keepAlways
+      add(attachment)
+      XCTAssertFalse(ground.guide.sections.isEmpty)
+      for panel in ground.guide.sections {
+        XCTAssertEqual(panel.count, 4)
+        XCTAssertTrue(panel.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+      }
+      // Both walls must fit the camera near the launch position.
+      for wall in [ground.guide.left, ground.guide.right] {
+        for p in [wall[0], wall[3]] {
+          XCTAssertTrue((0..<960).contains(p.x) && (0..<540).contains(p.y))
+        }
+      }
+    }
+  }
+
+  func testGroundRejectsSkyAndDegenerateHeading() {
+    var c = Calibration.initial
+    c.up = V3(-1, 0, 0)
+    c.focal = 677
+    for (center, vector) in [(Pixel(300, 200), V3(0, 0, 1)), (Pixel(740, 220), c.up),
+                              (Pixel(740, 220), V3(.nan, 0, 1))] {
+      XCTAssertNil(GroundGuide(calibration: c, center: center, half: 120, forward: vector,
+        ball: nil, length: 6, wallHeight: 0.48))
+    }
+  }
+
+  func testLiveShaftRequiresRepeatImageEvidenceInCorrectOrientation() throws {
+    for upright in [true, false] {
+      var data = [UInt8](repeating: 127, count: 960 * 540)
+      let seed = upright ? Pixel(260, 670) : Pixel(660, 410)
+      for v in 0...200 {
+        for u in -1...1 {
+          let x = Int(seed.x) + u, y = Int(seed.y) - v
+          data[upright ? (539 - x) * 960 + y : y * 960 + x] = 35
+        }
+      }
+      let provider = try XCTUnwrap(CGDataProvider(data: Data(data) as CFData))
+      let frame = try XCTUnwrap(CGImage(width: 960, height: 540, bitsPerComponent: 8,
+        bitsPerPixel: 8, bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+      let shaft = try XCTUnwrap(AddressShaft.measure(frame, seed: seed, diameter: 10, portrait: upright))
+      XCTAssertEqual(shaft.tilt, 0, accuracy: 2)
+      XCTAssertFalse(AddressShaft.agrees(nil, shaft, diameter: 10))
+      XCTAssertTrue(AddressShaft.agrees(shaft, shaft, diameter: 10))
+      let wrong = SwingShaft(top: Pixel(250, 300), bottom: Pixel(100, 360))
+      XCTAssertFalse(AddressShaft.agrees(shaft, wrong, diameter: 10))
+    }
+  }
+
   func testSquareIncludesCornersAndKeepsAim() throws {
     let shallow = try Assets.replay()
     let far = Pixel(shallow.ball.x - 99, shallow.ball.y - 99)
@@ -226,6 +362,9 @@ final class FlightTests: XCTestCase {
     XCTAssertTrue(state.calibration.inRange(anchor))
     state.setZone(Pixel(480, 130))
     XCTAssertNil(state.gameSetup)
+    state.calibration.up = V3(0, 1, 0)
+    state.lockForPlay()
+    XCTAssertEqual(state.notice, "Move the center of the box onto the mat and check lens height.")
   }
 
   func testZoneReacquiresAndFreezesPlacementThroughImpact() throws {
@@ -335,8 +474,22 @@ final class FlightTests: XCTestCase {
     XCTAssertFalse(state.canStartTracking)
 
     state.setZone(Pixel(565, 150))
-    state.updateBall([Pixel(565, 65)])
-    state.updateBall([Pixel(565, 65)])
+    // The far edge of the former square lies beyond the projected mat.
+    let excluded = Pixel(565, 65)
+    XCTAssertTrue(state.zone.contains(excluded))
+    XCTAssertFalse(try XCTUnwrap(state.zone.ground(state.calibration)).contains(excluded))
+    state.updateBall([excluded])
+    state.updateBall([excluded])
+    XCTAssertEqual(state.zoneStatus, "Outside box")
+    XCTAssertFalse(state.canStartTracking)
+
+    // A point can also be inside the box but beyond the 5 m working range.
+    state.calibration.height = 1.4
+    let distant = state.zone.center
+    XCTAssertTrue(try XCTUnwrap(state.zone.ground(state.calibration)).contains(distant))
+    XCTAssertFalse(state.calibration.inRange(distant))
+    state.updateBall([distant])
+    state.updateBall([distant])
     XCTAssertEqual(state.zoneStatus, "Out of range")
     XCTAssertFalse(state.canStartTracking)
   }

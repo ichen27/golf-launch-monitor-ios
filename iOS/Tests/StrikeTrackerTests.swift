@@ -1,4 +1,5 @@
 import XCTest
+import simd
 
 @testable import SwingScope
 
@@ -35,6 +36,95 @@ final class StrikeTrackerTests: XCTestCase {
           time: Double(frame) / fps)
       }
     }
+  }
+
+  func testImpactGroundFollowsLensAndReprojectsTwoMatMarks() throws {
+    let fov = 360 * atan(480.0 / 750) / Double.pi
+    var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84,
+      placement: .init(lensCM: 160, teeMM: 0, first: nil, second: nil))
+    let lead = try XCTUnwrap(StrikeGround(aim: aim, fov: fov, tilt: 58, roll: 0, close: false))
+    XCTAssertEqual(lead.calibration.focal, 750, accuracy: 0.001)
+    XCTAssertEqual(lead.calibration.up.z, -sin(58 * .pi / 180), accuracy: 0.001)
+    XCTAssertGreaterThan(lead.guide.axis[1].x, lead.guide.axis[0].x)
+    XCTAssertLessThan(lead.guide.left[3].y, lead.guide.left[0].y)
+    XCTAssertLessThan(lead.guide.corners[2].x, lead.guide.corners[1].x)
+    let address = StrikeSample(x: 385, y: 270, diameter: 17.26, time: 0)
+    let shifted = lead.following(address)
+    XCTAssertEqual(shifted.corners, lead.guide.corners)
+    XCTAssertEqual(shifted.ball, Pixel(385, 270))
+    XCTAssertGreaterThan(shifted.axis[0].x, lead.guide.axis[0].x + 60)
+    let rolled = try XCTUnwrap(StrikeGround(aim: aim, fov: 65, tilt: 55, roll: 5, close: false))
+    XCTAssertGreaterThan(rolled.guide.axis[1].y, rolled.guide.axis[0].y)
+    XCTAssertNotEqual(rolled.guide.corners, lead.guide.corners)
+    XCTAssertNil(StrikeGround(aim: aim, fov: 65, tilt: .nan, roll: 0, close: false))
+    XCTAssertNil(StrikeGround(aim: aim, fov: 0, tilt: 55, roll: 0, close: false))
+
+    // The line is marked on the far edge of the mat. Its projection at the
+    // nearer ball has a different screen slope from the tapped line.
+    aim = .init(x: 320, y: 270, direction: -1, zoneRadius: 84, placement: .init(
+      lensCM: 160, teeMM: 0, first: Pixel(680, 185), second: Pixel(310, 85)))
+    let left = try XCTUnwrap(StrikeGround(aim: aim, fov: fov, tilt: 58, roll: 0, close: false))
+    let a = left.guide.axis[0], b = left.guide.axis[1]
+    XCTAssertLessThan(b.x, a.x)
+    XCTAssertLessThan(b.y, a.y)
+    let slope = (b.y - a.y) / (b.x - a.x)
+    XCTAssertGreaterThan(abs(slope - 100.0 / 370), 0.01)
+    XCTAssertEqual(simd_dot(left.forward, left.calibration.up), 0, accuracy: 1e-10)
+  }
+
+  func testCloseMatAndBallDiameterAgreeAtKnownTeePlacement() throws {
+    let aim = StrikeProcessor.Aim(x: 400, y: 335, direction: 1, zoneRadius: 84,
+      placement: .init(lensCM: 120, teeMM: 35, first: nil, second: nil))
+    let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 360 * atan(480.0 / 750) / .pi,
+      tilt: 52.38, roll: 0, close: true))
+    // Independent pinhole observation from testCloseDriverReturnsTargetAzimuthFromRightMovingPixels.
+    let ball = StrikeSample(x: 396.033, y: 330.722, diameter: 23.670, time: 0)
+    XCTAssertTrue(ground.contains(ball))
+    XCTAssertEqual(try XCTUnwrap(ground.lensEstimateCM(ball)), 120, accuracy: 0.1)
+    XCTAssertGreaterThan(ground.guide.axis[1].x, ground.guide.axis[0].x)
+    XCTAssertLessThan(ground.guide.axis[1].y, ground.guide.axis[0].y)
+  }
+
+  func testProjectedImpactMaskAndLiveClubUseTheSameSensorFrame() throws {
+    let processor = StrikeProcessor()
+    let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84,
+      placement: .init(lensCM: 160, teeMM: 0, first: nil, second: nil))
+    let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 65, tilt: 58, roll: 0, close: false))
+    func packed(_ image: Image) -> [UInt8] {
+      (0..<540).flatMap { image.data[$0 * Image.pitch..<($0 * Image.pitch + 960)] }
+    }
+    var mat = Image()
+    mat.ball(x: 402, y: 190)
+    XCTAssertFalse(ground.guide.contains(Pixel(402, 190)))
+    var state: StrikeProcessor.Update?
+    func feed(_ range: ClosedRange<Int>, _ image: Image) {
+      packed(image).withUnsafeBufferPointer { bytes in
+        for i in range {
+          if let update = processor.observe(luma: bytes.baseAddress!, width: 960, height: 540,
+            stride: 960, time: Double(i) / 240, fov: 65, tilt: 58, roll: 0, aim: aim,
+            revision: 0, inZone: ground.contains) { state = update }
+        }
+      }
+    }
+    feed(0...30, mat)
+    XCTAssertNil(state?.detected, "The corner was inside the old pixel square.")
+    var rest = mat
+    rest.ball(x: 385, y: 270)
+    feed(31...70, rest)
+    XCTAssertEqual(try XCTUnwrap(state?.ball).x, 385, accuracy: 0.5)
+    XCTAssertNil(state?.clubEdge)
+    var approach = rest
+    for y in 254...286 {
+      for x in 337...360 { approach.data[y * Image.pitch + x] = 180 }
+    }
+    feed(71...92, approach)
+    let head = try XCTUnwrap(state?.clubEdge)
+    XCTAssertEqual(head.x, 360.5, accuracy: 0.5)
+    XCTAssertEqual(head.y, 270, accuracy: 0.5)
+    XCTAssertEqual(head.time, state?.ball?.time)
+    feed(93...116, rest)
+    XCTAssertNil(state?.clubEdge, "A previous approach must not stay on the next preview.")
+    XCTAssertNil(state?.burst)
   }
 
   func testLaunchFromProjectedPixelsThroughStrikeProcessor() throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Read the original burst and its saved estimates, without running today's models
-/// on an older shot or turning an unscored recording into a game result.
+/// Read the original burst and its saved estimates. Older recordings may support
+/// a visual clubhead track, but never re-estimate a delivery or score a shot.
 struct SavedImpact: Identifiable {
   struct Point: Decodable {
     let time, x, y: Double
@@ -20,6 +20,7 @@ struct SavedImpact: Identifiable {
   struct Metadata: Decodable {
     let version, width, height: Int
     let recordedAt: Date
+    let horizontalFOVDegrees, downTiltDegrees, rollDegrees, direction: Double?
     let sessionID: UUID?
     let close: Bool?
     let club: String?
@@ -101,6 +102,35 @@ struct SavedImpact: Identifiable {
     let data = try Self.read(id.appendingPathComponent("frames.gray"), limit: expected)
     guard data.count == expected else { throw Issue("Incomplete impact frames.") }
     return data
+  }
+
+  /// Older foam and failed delivery captures omitted the club points. Look
+  /// for a coherent approach in the original images when calibration and the
+  /// last stationary ball frame are still available. Never rewrite the archive.
+  func recoveredHead(in data: Data) -> [Point] {
+    let times = metadata.timesSeconds
+    let size = 960 * 540
+    guard metadata.estimates.clubPoints == nil, metadata.width == 960, metadata.height == 540,
+      data.startIndex == 0, data.count == times.count * size,
+      let fov = metadata.horizontalFOVDegrees, let tilt = metadata.downTiltDegrees,
+      let roll = metadata.rollDegrees, let direction = metadata.direction,
+      metadata.practiceBall?.isValid != false,
+      let rest = metadata.detections.first, let diameter = rest.diameter,
+      let i = times.firstIndex(of: rest.time), i >= 3, i + 1 < times.count
+    else { return [] }
+    // The first frame is the background reference. The edge tracker uses
+    // only the final 34 ms and the first timestamp after the resting ball.
+    let indices = [0] + Array(max(1, i - 9)...(i + 1))
+    let frames = indices.map { index in
+      StrikeCapture.Frame(time: times[index], pixels: data.subdata(in: index * size..<(index + 1) * size))
+    }
+    let ball = StrikeSample(x: rest.x, y: rest.y, diameter: diameter, time: rest.time)
+    let burst = StrikeCapture(
+      frames: frames, samples: [ball], width: 960, height: 540, fov: fov, tilt: tilt,
+      roll: roll, direction: direction, close: metadata.close == true, foam: metadata.practiceBall)
+    return StrikeClub.replayPoints(burst, launch: nil).map {
+      Point(time: $0.time, x: $0.x, y: $0.y, diameter: $0.diameter)
+    }
   }
 
   func image(_ data: Data, at index: Int) -> CGImage? {
@@ -196,6 +226,7 @@ struct ImpactHistory: View {
 private struct ImpactPlayback: View {
   let item: SavedImpact
   @State private var data: Data?
+  @State private var recoveredHead = [SavedImpact.Point]()
   @State private var failed = false
   @State private var index = 0
   @State private var playing = false
@@ -209,14 +240,16 @@ private struct ImpactPlayback: View {
         if let data, let image = item.image(data, at: index) {
           Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
             .overlay {
-              GeometryReader { geo in
-                marker(item.metadata.detections, color: accent, size: geo.size)
-                marker(item.metadata.estimates.clubPoints ?? [], color: clubColor, size: geo.size)
-              }
-            }.clipShape(RoundedRectangle(cornerRadius: 14))
+              ImpactTracer(item: item, data: data, index: index, recoveredHead: recoveredHead)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
           controls
-          Text("Orange marks the ball. Blue marks the club. Markers appear only on frames with a detection.")
+          Text("Orange tracks the ball. Blue tracks the clubhead. A white line marks visible shaft detail. Gaps mean the camera lost the track.")
             .font(.caption).foregroundStyle(quiet)
+          if !recoveredHead.isEmpty {
+            Text("Clubhead tracked for replay only. Saved readings are unchanged.")
+              .font(.caption).foregroundStyle(clubColor)
+          }
         } else if failed {
           Text("Frames unavailable. Check the recording in Files.").foregroundStyle(caution)
         } else { ProgressView("Loading frames…") }
@@ -224,20 +257,16 @@ private struct ImpactPlayback: View {
       }.frame(maxWidth: 740, alignment: .leading).padding()
     }.reviewSurface().navigationTitle(item.camera).navigationBarTitleDisplayMode(.inline)
       .task(id: item.id) {
-        let loaded = await Task.detached(priority: .userInitiated) { [item] in try? item.frames() }.value
+        let loaded = await Task.detached(priority: .userInitiated) { [item] () -> (Data, [SavedImpact.Point])? in
+          guard let data = try? item.frames() else { return nil }
+          return (data, item.recoveredHead(in: data))
+        }.value
         guard !Task.isCancelled else { return }
         index = item.departure
         failed = loaded == nil
-        data = loaded
+        data = loaded?.0
+        recoveredHead = loaded?.1 ?? []
       }
-  }
-
-  @ViewBuilder private func marker(_ points: [SavedImpact.Point], color: Color, size: CGSize) -> some View {
-    if let p = points.first(where: { $0.time == item.metadata.timesSeconds[index] }) {
-      let d = max(14, (p.diameter ?? 0) * size.width / 960 + 6)
-      Circle().stroke(color, lineWidth: 2).frame(width: d, height: d)
-        .position(x: (p.x + 0.5) * size.width / 960, y: (p.y + 0.5) * size.height / 540)
-    }
   }
 
   private var controls: some View {
@@ -313,6 +342,145 @@ private struct ImpactPlayback: View {
   @ViewBuilder private func metric(_ label: String, _ value: Double?, _ unit: String) -> some View {
     if let value {
       LabeledContent(label, value: String(format: "%.1f", value) + unit).font(.subheadline)
+    }
+  }
+}
+
+/// The live review and archive use the same sensor timestamps and pixel centers.
+/// Keep the history visible after departure, with a ring only on the current detection.
+struct ImpactTrace {
+  typealias Point = SavedImpact.Point
+  let times: [Double]
+  let ball, head: [Point]
+
+  init(_ attempt: StrikeAttempt) {
+    func point(_ s: StrikeSample) -> Point {
+      Point(time: s.time, x: s.x, y: s.y, diameter: s.diameter)
+    }
+    times = attempt.burst.frames.map(\.time)
+    ball = attempt.burst.samples.map(point)
+    head = attempt.replayHead.map(point)
+  }
+
+  init(_ item: SavedImpact, recoveredHead: [Point] = []) {
+    times = item.metadata.timesSeconds
+    ball = item.metadata.detections
+    head = item.metadata.estimates.clubPoints ?? recoveredHead
+  }
+
+  var lastObservation: Int? {
+    let end = (ball + head).map(\.time).max()
+    return end.flatMap { times.firstIndex(of: $0) }
+  }
+
+  func visible(_ points: [Point], at index: Int) -> [Point] {
+    guard times.indices.contains(index) else { return [] }
+    return points.filter { $0.time <= times[index] && times.contains($0.time) }
+  }
+
+  func joins(_ a: Point, _ b: Point) -> Bool {
+    guard let i = times.firstIndex(of: a.time), times.indices.contains(i + 1),
+      times[i + 1] == b.time else { return false }
+    // Lead can fall back to 120 fps. A missing frame at 240 fps must not
+    // be mistaken for a switch to that slower capture mode.
+    let slow = times.count >= 3 && zip(times, times.dropFirst()).allSatisfy { $1 - $0 > 0.007 }
+    return b.time > a.time && b.time - a.time < (slow ? 1.5 / 120 : 1.5 / 240)
+  }
+}
+
+struct ImpactTracer: View {
+  private let track: ImpactTrace
+  private let index: Int
+  private let pixels: () -> [UInt8]
+  @State private var shaft: (time: Double, segment: SwingShaft)?
+
+  init(attempt: StrikeAttempt, index: Int) {
+    self.index = index
+    track = ImpactTrace(attempt)
+    pixels = {
+      guard attempt.burst.frames.indices.contains(index) else { return [] }
+      return Array(attempt.burst.frames[index].pixels)
+    }
+  }
+
+  init(item: SavedImpact, data: Data, index: Int, recoveredHead: [SavedImpact.Point] = []) {
+    self.index = index
+    track = ImpactTrace(item, recoveredHead: recoveredHead)
+    pixels = {
+      let count = item.metadata.width * item.metadata.height
+      guard item.metadata.timesSeconds.indices.contains(index),
+        data.count == item.metadata.timesSeconds.count * count else { return [] }
+      return Array(data[(index * count)..<((index + 1) * count)])
+    }
+  }
+
+  var body: some View {
+    let time = track.times.indices.contains(index) ? track.times[index] : nil
+    Canvas { ctx, size in
+      func screen(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: (x + 0.5) * size.width / 960, y: (y + 0.5) * size.height / 540)
+      }
+      func stroke(_ path: Path, _ color: Color, _ width: CGFloat) {
+        for (w, c) in [(width + 2, Color.black.opacity(0.65)), (width, color)] {
+          ctx.stroke(path, with: .color(c),
+                     style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+        }
+      }
+      func trail(_ points: [ImpactTrace.Point], _ color: Color, ball: Bool) {
+        let shown = track.visible(points, at: index)
+        var path = Path()
+        var dots = Path()
+        var previous: ImpactTrace.Point?
+        for sample in shown {
+          let p = screen(sample.x, sample.y)
+          if let previous, track.joins(previous, sample) { path.addLine(to: p) }
+          else { path.move(to: p) }
+          dots.addEllipse(in: CGRect(x: p.x - 1.7, y: p.y - 1.7, width: 3.4, height: 3.4))
+          previous = sample
+        }
+        stroke(path, color, 2.4)
+        ctx.stroke(dots, with: .color(.black.opacity(0.65)), lineWidth: 1.5)
+        ctx.fill(dots, with: .color(color))
+        if let current = shown.last, current.time == time {
+          let p = screen(current.x, current.y)
+          let d = ball ? max(13, (current.diameter ?? 0) * size.width / 960 + 7) : 13
+          let marker = CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)
+          stroke(Path(ellipseIn: marker), color, 1.8)
+        }
+      }
+      if let shaft, shaft.time == time {
+        let a = shaft.segment.top, b = shaft.segment.bottom
+        var line = Path()
+        line.move(to: screen(a.x, a.y))
+        line.addLine(to: screen(b.x, b.y))
+        stroke(line, .white, 1.6)
+      }
+      trail(track.head, clubColor, ball: false)
+      trail(track.ball, accent, ball: true)
+    }.allowsHitTesting(false).accessibilityHidden(true)
+      .task(id: time) {
+        guard let time, let point = track.head.first(where: { $0.time == time }),
+          let diameter = track.ball.first?.diameter else { return }
+        let luma = pixels()
+        let segment = await Task.detached(priority: .utility) {
+          SwingShaft.detect(luma: luma, head: Pixel(point.x, point.y), grip: nil,
+                            ballDiameter: diameter, width: 960, height: 540)
+        }.value
+        if !Task.isCancelled { shaft = segment.map { (time, $0) } }
+      }
+  }
+}
+
+/// Keep the finished path on its own image while the live camera re-arms.
+struct ImpactThumbnail: View {
+  let attempt: StrikeAttempt
+
+  var body: some View {
+    if let index = ImpactTrace(attempt).lastObservation, let image = attempt.image(at: index) {
+      Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
+        .overlay { ImpactTracer(attempt: attempt, index: index) }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .accessibilityLabel("Last impact")
     }
   }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A segment supported by image contrast, in upright 540 × 960 camera pixels.
+/// A segment supported by image contrast, in displayed camera pixels.
 /// Top means toward the grip, even if the clubhead is above the hands.
 struct SwingShaft: Codable {
   let top: Pixel
@@ -18,13 +18,18 @@ struct SwingShaft: Codable {
     let continuesPastHead: Bool
   }
 
-  static func detect(luma: [UInt8], head: Pixel, grip: Pixel?, ballDiameter d: Double)
+  static func detect(
+    luma: [UInt8], head: Pixel, grip: Pixel?, ballDiameter d: Double,
+    width: Int = 540, height: Int = 960
+  )
     -> SwingShaft?
   {
     func inside(_ p: Pixel) -> Bool {
-      (0..<540).contains(p.x) && (0..<960).contains(p.y)
+      (0..<Double(width)).contains(p.x) && (0..<Double(height)).contains(p.y)
     }
-    guard luma.count == 540 * 960, inside(head), (4...24).contains(d) else { return nil }
+    guard (width == 540 && height == 960) || (width == 960 && height == 540),
+      luma.count == width * height, inside(head), (4...24).contains(d)
+    else { return nil }
 
     // With no wrist observation, limit the search to upright approaches.
     // A foreshortened shaft will not reliably distinguish itself from clutter.
@@ -49,7 +54,7 @@ struct SwingShaft: Codable {
     for degrees in stride(from: center - span, through: center + span, by: 1.0) {
       let angle = degrees * .pi / 180
       let u = sin(angle), v = -cos(angle)
-      let flank = Int((-v * Double(margin)).rounded()) + 540 * Int((u * Double(margin)).rounded())
+      let flank = Int((-v * Double(margin)).rounded()) + width * Int((u * Double(margin)).rounded())
       let gripOffset = length * sin((center - degrees) * .pi / 180)
       for delta in -offsetLimit...offsetLimit {
         let offset = Double(delta)
@@ -60,8 +65,8 @@ struct SwingShaft: Codable {
         // Polarity can reverse when steel passes from the mat to the screen.
         func ridge(_ t: Double) -> Int {
           let i = Int((x + t * u).rounded()), j = Int((y + t * v).rounded())
-          guard i >= margin, i < 540 - margin, j >= margin, j < 960 - margin else { return 0 }
-          let k = j * 540 + i
+          guard i >= margin, i < width - margin, j >= margin, j < height - margin else { return 0 }
+          let k = j * width + i
           let a = Int(luma[k - flank]), b = Int(luma[k]), c = Int(luma[k + flank])
           if b > max(a, c) { return b - max(a, c) }
           if b < min(a, c) { return b - min(a, c) }

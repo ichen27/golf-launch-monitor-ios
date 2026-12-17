@@ -10,11 +10,13 @@ struct PortraitTargetLine: Codable, Equatable {
 }
 
 /// Inclusive limits on the ball center in the unrotated 960 x 540 working image.
-/// New zones are square in image pixels. Older recordings may contain rectangles.
+/// The crop bounds the search. New recordings retain its mat-plane polygon,
+/// while old recordings use the original image rectangle.
 struct PortraitZone: Codable, Equatable {
   private static let maximumSide = 320
   let minX, maxX, minY, maxY: Int
   var targetLine: PortraitTargetLine?
+  var footprint: GroundFootprint?
   var center: Pixel {
     Pixel((Double(minX) + Double(maxX)) / 2, (Double(minY) + Double(maxY)) / 2)
   }
@@ -29,6 +31,7 @@ struct PortraitZone: Codable, Equatable {
   func contains(_ p: Pixel) -> Bool {
     valid && p.x >= Double(minX) && p.x <= Double(maxX)
       && p.y >= Double(minY) && p.y <= Double(maxY)
+      && (footprint?.contains(p) ?? true)
   }
   static func drawing(from: Pixel, to: Pixel) -> Self {
     let view = FullSwingViewpoint.trailArm

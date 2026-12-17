@@ -19,12 +19,15 @@ enum ClubTrack {
     var tilt: Double { -atan(slope) * 180 / .pi }
   }
 
+  typealias Segment = (top: Pixel, bottom: Pixel)
+
   struct Sample {
     let point: Pixel
     let time: Double
     var edge: Edge?
     var interpolated = false
     var takeaway = false
+    var shaft: Segment?
   }
 
   struct Window {
@@ -495,7 +498,8 @@ extension ClubTrack {
   }
 
   static func expanded(
-    _ window: Window, url: URL, ball: Pixel, flight: [Detection], upright: Bool = false
+    _ window: Window, url: URL, ball: Pixel, flight: [Detection], upright: Bool = false,
+    shaft: ((Pixel, [UInt8]) -> Segment?)? = nil
   ) async throws
     -> [Sample]
   {
@@ -555,13 +559,25 @@ extension ClubTrack {
       } else if t > last.time + 0.0001 {
         if after.lost { break }
         let avoid = flight.first { abs($0.time - t) < 0.0021 }?.pixel
-        after.advance(try grayscale(pixel, upright: upright), background: window.background, time: t, avoid: avoid, upright: upright)
+        let luma = try grayscale(pixel, upright: upright)
+        after.advance(luma, background: window.background, time: t, avoid: avoid, upright: upright)
+        if let shaft, t - last.time < 0.04, let head = after.path.last, head.time == t {
+          after.path[after.path.count - 1].shaft = shaft(head.point, luma)
+        }
+      } else if let shaft, let i = seed.firstIndex(where: { abs($0.time - t) < 0.0001 }),
+        !seed[i].interpolated {
+        // These are the original delivery frames. Keep visible segments on the
+        // replay copy only. Never pass them to the delivery or spin models.
+        after.path[i].shaft = shaft(seed[i].point, try grayscale(pixel, upright: upright))
       }
     }
     if reader.status == .failed { return seed }
     for (t, luma) in earlier.reversed() {
       if before.lost { break }
       before.advance(luma, background: window.background, time: t, avoid: upright ? ball : nil, upright: upright)
+      if let shaft, first.time - t < 0.04, let head = before.path.last, head.time == t {
+        before.path[before.path.count - 1].shaft = shaft(head.point, luma)
+      }
     }
     if upright, takeaway.isEmpty, let path = away?.path, path.count >= 12,
       let end = path.last, end.point.distance(ball) > 55 {
@@ -574,7 +590,39 @@ extension ClubTrack {
     let swing = Array(before.path.dropFirst(seed.count).reversed()) + after.path
     // Do not let a moving arm or shirt prolong the trail after the head
     // disappears. Require repeated edge support within each short run.
-    return takeaway + supported(swing, through: last.time)
+    let replay = takeaway + supported(swing, through: last.time)
+    return shaft == nil ? replay : consistentShafts(replay)
+  }
+
+  /// A single high-contrast mat edge can look like a shaft. Require a
+  /// coherent run of three actual frames at 240 fps. Keep the original
+  /// segments and all head samples, without smoothing or bridging a miss.
+  static func consistentShafts(_ samples: [Sample]) -> [Sample] {
+    var output = samples
+    var run = 0
+    var previous: Double?
+    for (i, sample) in samples.enumerated() {
+      output[i].shaft = nil
+      guard let line = sample.shaft, !sample.interpolated,
+        line.top.distance(line.bottom) > 1 else {
+        previous = nil
+        run = 0
+        continue
+      }
+      let angle = atan2(line.bottom.x - line.top.x, line.bottom.y - line.top.y)
+      if let previous, i > 0, sample.time > samples[i - 1].time,
+        sample.time - samples[i - 1].time <= 0.005,
+        abs((angle - previous).remainder(dividingBy: .pi)) <= 18 * .pi / 180 {
+        run += 1
+      } else {
+        run = 1
+      }
+      previous = angle
+      if run >= 3 {
+        for j in (i - 2)...i { output[j].shaft = samples[j].shaft }
+      }
+    }
+    return output
   }
 
   // Trim waggles at address. End the trace if it sticks to the player's

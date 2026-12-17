@@ -336,6 +336,12 @@ test("short chips shorten the camera delay and never track ahead of the ball", (
   }
 });
 
+test("Dimple and Arc Lab build their players without a Unity splash screen", () => {
+  const build = read("../Unity/Assets/Editor/CoveBuild.cs").toString();
+  assert.match(build, /PlayerSettings\.SplashScreen\.show = false;/);
+  assert.match(build, /PlayerSettings\.SplashScreen\.showUnityLogo = false;/);
+});
+
 test("Arc Lab uses the existing range in a dedicated Web player with level, host-supplied positions", () => {
   const source = (file) => read("../Unity/Assets/" + file + ".cs").toString();
   const replay = source("ArcReplay");

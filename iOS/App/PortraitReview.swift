@@ -18,7 +18,7 @@ struct PortraitReview: View {
     VStack(spacing: 14) {
       HStack {
         VStack(alignment: .leading, spacing: 3) {
-          Text("Side profile · \(clip.club)").font(.serif(26))
+          Text("Behind · \(clip.club)").font(.serif(26))
           Text(
             clip.capture.camera == "Synthetic preview"
               ? "Simulated video" : clip.requestedAt.formatted(date: .abbreviated, time: .shortened)
@@ -49,12 +49,16 @@ struct PortraitReview: View {
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
           }
-          if let result {
+          if result != nil || (!running && !times.isEmpty) {
             Button {
               replay = true
             } label: {
               Label("Replay swing", systemImage: "play.fill")
             }.buttonStyle(ToolButton()).accessibilityIdentifier("portraitReplay")
+            Text("Tracer shows the ball, clubhead, shaft and body points where visible. Tap Motion to inspect a frame.")
+              .font(.footnote).foregroundStyle(quiet)
+          }
+          if let result {
             readings(result)
           }
           if !running {

@@ -44,6 +44,23 @@ final class SwingShaftTests: XCTestCase {
     XCTAssertNil(detect(frame, grip: Pixel(130, 330)))
   }
 
+  func testLandscapeUsesSensorWidthAndRejectsOutOfBoundsSamples() throws {
+    var frame = blank
+    for y in 270...470 {
+      for x in 749...751 { frame[y * 960 + x] = 45 }
+    }
+    let club = Pixel(750, 470)
+    let line = try XCTUnwrap(SwingShaft.detect(
+      luma: frame, head: club, grip: nil, ballDiameter: 10, width: 960, height: 540))
+    XCTAssertEqual(line.tilt, 0, accuracy: 1)
+    XCTAssertGreaterThan(line.top.distance(line.bottom), 150)
+    XCTAssertNil(SwingShaft.detect(luma: frame, head: club, grip: nil, ballDiameter: 10))
+    XCTAssertNil(SwingShaft.detect(
+      luma: frame, head: Pixel(750, 550), grip: nil, ballDiameter: 10, width: 960, height: 540))
+    XCTAssertNil(SwingShaft.detect(
+      luma: frame, head: club, grip: nil, ballDiameter: 10, width: .max, height: 960))
+  }
+
   func testDeclinesPlainImageSingleEdgeAndFragment() {
     let grip = Pixel(270, 270)
     XCTAssertNil(detect(blank, grip: grip))

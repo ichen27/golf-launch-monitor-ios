@@ -32,17 +32,26 @@ struct StrikeClub {
     }
 
     init(_ shot: StrikeCapture, _ rest: StrikeSample) {
-      center = SIMD2(Double(shot.width - 1), Double(shot.height - 1)) / 2
-      focal = 0.5 * Double(shot.width) / tan(shot.fov * .pi / 360)
-      rollSin = sin(shot.roll * .pi / 180)
-      rollCos = cos(shot.roll * .pi / 180)
+      self.init(width: shot.width, height: shot.height, fov: shot.fov, tilt: shot.tilt,
+        roll: shot.roll, direction: shot.direction, rest: rest,
+        ballMeters: shot.foam.map { $0.diameterMM / 1000 } ?? 0.04267)
+    }
+
+    init(
+      width: Int, height: Int, fov: Double, tilt: Double, roll: Double, direction: Double,
+      rest: StrikeSample, ballMeters: Double
+    ) {
+      center = SIMD2(Double(width - 1), Double(height - 1)) / 2
+      focal = 0.5 * Double(width) / tan(fov * .pi / 360)
+      rollSin = sin(roll * .pi / 180)
+      rollCos = cos(roll * .pi / 180)
       origin = Self.level((SIMD2(rest.x, rest.y) - center) / focal, rollSin, rollCos)
       // Perspective enlarges a sphere's area-equivalent diameter off axis.
       let correction = sqrt(sqrt(1 + (origin * origin).sum()))
-      depth = focal * 0.04267 * correction / rest.diameter
-      s = sin(shot.tilt * .pi / 180)
-      c = cos(shot.tilt * .pi / 180)
-      direction = shot.direction
+      depth = focal * ballMeters * correction / rest.diameter
+      s = sin(tilt * .pi / 180)
+      c = cos(tilt * .pi / 180)
+      self.direction = direction
     }
 
     func project(_ x: Double, _ y: Double) -> SIMD2<Double> {
@@ -56,6 +65,28 @@ struct StrikeClub {
   }
 
   static func detect(_ burst: StrikeCapture, launch: StrikeLaunch?) -> StrikeClub? {
+    observed(burst, launch: launch).delivery
+  }
+
+  static func observed(_ burst: StrikeCapture, launch: StrikeLaunch?)
+    -> (delivery: StrikeClub?, points: [StrikeSample])
+  {
+    guard let approach = approach(burst, launch: launch) else { return (nil, []) }
+    let delivery = fit(
+      approach.track, impact: approach.impact, timed: launch != nil,
+      rowTime: burst.assumedReadoutSeconds / 540)
+    return (delivery, approach.track.map(\.point))
+  }
+
+  /// Keep only observed edge positions for replay. An unscored rehearsal or
+  /// a failed delivery fit can still have a clearly moving head in the image.
+  static func replayPoints(_ burst: StrikeCapture, launch: StrikeLaunch?) -> [StrikeSample] {
+    approach(burst, launch: launch)?.track.map(\.point) ?? []
+  }
+
+  private static func approach(_ burst: StrikeCapture, launch: StrikeLaunch?)
+    -> (track: [Edge], impact: Double)?
+  {
     guard burst.width == 960, burst.height == 540, abs(burst.direction) == 1,
       (45...75).contains(burst.tilt), abs(burst.roll) <= 1.5, (30...100).contains(burst.fov),
       let rest = burst.samples.first, (10...84).contains(rest.diameter),
@@ -76,12 +107,25 @@ struct StrikeClub {
         }
       }
     }
-    return fit(
-      edges, impact: impact, timed: launch != nil, rowTime: burst.assumedReadoutSeconds / 540)
+    guard let track = visibleEdges(edges, impact: impact) else { return nil }
+    return (track, impact)
   }
 
   private struct Row {
     let y, front, width: Int
+  }
+
+  /// A live preview of an observed leading edge, not a fitted path or delivery.
+  /// The reference and current image must use the same luma or foam projection.
+  static func preview(
+    reference: [UInt8], current: UnsafeBufferPointer<UInt8>, rest: StrikeSample, plane: Plane
+  ) -> StrikeSample? {
+    guard reference.count == 960 * 540, current.count == reference.count,
+      (0..<960).contains(rest.x), (0..<540).contains(rest.y), (9...84).contains(rest.diameter)
+    else { return nil }
+    return reference.withUnsafeBytes { base in
+      locate(base, UnsafeRawBufferPointer(current), time: rest.time, rest: rest, plane: plane)?.point
+    }
   }
 
   /// Pull one strong moving chord per row. Reject the thin shaft, long
@@ -197,9 +241,7 @@ struct StrikeClub {
     func speed(_ t: Double) -> Double { line.slope + bend.slope * (2 * t - chord.slope) }
   }
 
-  private static func fit(_ edges: [Edge], impact: Double, timed: Bool, rowTime: Double)
-    -> StrikeClub?
-  {
+  private static func visibleEdges(_ edges: [Edge], impact: Double) -> [Edge]? {
     // Follow a single contiguous approach ending close to the ball. Require
     // independent centers spanning several ball widths before extrapolating.
     var track = [Edge]()
@@ -219,7 +261,13 @@ struct StrikeClub {
     guard track.count >= 3, let last = track.first, let first = track.last,
       last.x - first.x >= 0.12
     else { return nil }
-    track.reverse()
+    return Array(track.reversed())
+  }
+
+  private static func fit(_ track: [Edge], impact: Double, timed: Bool, rowTime: Double)
+    -> StrikeClub?
+  {
+    guard let last = track.last else { return nil }
     func time(_ edge: Edge) -> Double {
       edge.point.time + rowTime * (edge.point.y - 269.5) - impact
     }
