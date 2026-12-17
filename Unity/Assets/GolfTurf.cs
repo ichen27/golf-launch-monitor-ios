@@ -206,6 +206,17 @@ namespace SwingScope
                 var p = map.At(pos.x, pos.z);
                 if (p.y <= map.water + .15f || (p - tee).sqrMagnitude < .012f)
                     continue;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // Keep tall tufts and wildflowers outside maintained tee decks,
+                // adjoining fairways and greens, including the other tee boxes.
+                if (edge && !map.ReplayPlane)
+                {
+                    var surface = map.Cuts(p.x, p.z);
+                    if ((map.Course && surface.w < .35f) || surface.z < .25f ||
+                        surface.x < .6f || surface.y < .2f)
+                        continue;
+                }
+#endif
                 float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
                 if (edge && i % 239 == 0 && Mathf.Abs(x) > 3.75f)
                     Plant(p, i, R(.55f, 1.07f));

@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "465fa30b1fbf",
+    "revision": "7945035c5ec5",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "125d3b69042e",
+    "revision": "cd84fdc9c764",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "fabb18f3193a",
+    "revision": "7a497e67e13b",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "15315c230d35",
+    "revision": "e4d6b2646be3",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "138e50f7bd82",
+    "revision": "49d21a919e38",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "47cfa9f256ec",
+    "revision": "f2caf0f6302a",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -321,7 +321,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Daylight.mat",
       "CoastalKit/SkyDome.jpg"
     ],
-    "revision": "3b5657d28533",
+    "revision": "5a716bf8f52a",
     "guid": "b0644c6999456492bb82e42142bdfe4b"
   },
   {
@@ -342,7 +342,7 @@ const pieces = [
       "CoastalKit/Finish.shader",
       "CoastalKit/Generated/Materials/Swell.mat"
     ],
-    "revision": "9f90c3c04387",
+    "revision": "df6607c49985",
     "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
   },
   {
@@ -364,7 +364,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Pearl.mat",
       "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
     ],
-    "revision": "5beb1dfd3445",
+    "revision": "8a6438f389d2",
     "guid": "7f9998482f5004301ad5d5eeed19cde6"
   },
   {
@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "4f430370f863",
+    "revision": "c85567a5d403",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -409,7 +409,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "efad1bab5591",
+    "revision": "713882f32472",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "7cfd2e62c22a",
+    "revision": "e5d469e5aad1",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "320d0d65d11d",
+    "revision": "23bc97b3bee0",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,7 +470,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "9e5f05e691b4",
+    "revision": "b29b5be23145",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "9c94148c7985",
+    "revision": "2f9107d1dd92",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -508,7 +508,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "bbf1bf765252",
+    "revision": "9dbbcc8f55e8",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "85e08c394ffa",
+    "revision": "f55cf2431ff0",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "9137caecccef",
+    "revision": "d97cdf924c3a",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "04627bdaab9a",
+    "revision": "cd95c5defd53",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "b84de03b12cb",
+    "revision": "fed7014dae88",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -623,7 +623,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "616ff7df7040",
+    "revision": "ca1c5a7891dd",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "eab987427231",
+    "revision": "63c90031b1aa",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -670,21 +670,23 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "b53148feb0b1",
+    "revision": "01e821ba03a6",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
     "name": "Arc Lab course explorer",
     "category": "Rendering",
     "source": "ArcReplay.cs",
-    "description": "A web camera over the 18 Pebble Beach holes, with a north-up map and terrain following.",
-    "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. Selecting a hole brings its flag, trees and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
+    "description": "A terrain-following Web camera with a north-up map, distant groves and a projected flag marker over all 18 Pebble Beach holes.",
+    "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. The v6 player sends arc-pin-view events on the Unity canvas with tee-to-pin measurements in metres. Selecting a hole brings its flag and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
     "views": [
       "pebble/unity/arc-map.png",
       "pebble/unity/arc-course.png"
     ],
     "related": [
       "Editor/ArcChart.cs",
+      "Plugins/WebGL/ArcPinView.jslib",
+      "CoveGrove.cs",
       "Editor/CoveBuild.cs",
       "PebbleCourse.cs",
       "PebbleWorld.cs",
@@ -696,7 +698,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "8e3cd593e064",
+    "revision": "8183f9642aa2",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -704,13 +706,16 @@ const pieces = [
     "category": "Rendering",
     "source": "ArcPracticeChart.cs",
     "description": "Free camera and half-yard charts for the five range greens and ten Closest to Pin targets.",
-    "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
+    "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Listen for arc-pin-view on the Unity canvas to locate the flag and read distance and rise in metres. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
     "views": [
       "range/unity/arc-range.png",
       "range/unity/arc-pins.png"
     ],
     "related": [
       "ArcReplay.cs",
+      "Plugins/WebGL/ArcPinView.jslib",
+      "CoastalKit/Grove.shader",
+      "Tour/Links.shader",
       "Editor/CoveBuild.cs",
       "CoveModel.cs",
       "CoveRange.cs",
@@ -723,7 +728,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "503dfd24b416",
+    "revision": "c6954852e918",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {
@@ -743,7 +748,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "5714ba06597e",
+    "revision": "d517d73f85d3",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];

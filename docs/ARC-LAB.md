@@ -47,7 +47,7 @@ Treat the comparison as a development diagnostic. It uses reference spin as an i
 ![A seven iron at address in the web version of the range](../examples/range/unity/arc-address.png)
 ![Comparing two paths on the same clock](../examples/range/unity/arc-flight.png)
 
-Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v5) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The Web and iOS builds disable the Unity splash screen during scene preparation. Rebuild the player to pick up this setting. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
+Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v6) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The Web and iOS builds disable the Unity splash screen during scene preparation. Rebuild the player to pick up this setting. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
 
 ```sh
 bash Unity/build.sh web
@@ -58,7 +58,7 @@ Set `ARC_UNITY_DIR` in the [Arc Lab server](https://github.com/ichen27/arc-lab) 
 
 ### Explore Range and Closest to the Pin
 
-Open `#range` in [Arc Lab](https://github.com/ichen27/arc-lab) for the five Cypress Cove range greens, or `#pins` for all ten Closest to the Pin targets. The v5 Web player loads each practice layout on first use. Move the camera freely or jump to a target. Returning to a shot restores the level replay surface. Exploring leaves shot data, attempts and scores alone.
+Open `#range` in [Arc Lab](https://github.com/ichen27/arc-lab) for the five Cypress Cove range greens, or `#pins` for all ten Closest to the Pin targets. Web players from v5 onward load each practice layout on first use. Move the camera freely or jump to a target. Returning to a shot restores the level replay surface. Exploring leaves shot data, attempts and scores alone.
 
 [Range](../examples/range/unity/arc-range.png) · [Closest to the Pin](../examples/range/unity/arc-pins.png)
 
@@ -93,10 +93,29 @@ The browser sends a camera to `ArcReplay.ShowCourse`. This example looks down th
 {"hole":7,"east":1009.6,"south":1368.86,"height":42,"yaw":173,"pitch":-28,"fov":62}
 ```
 
-- `hole` uses 1–18. The selected hole receives the same local terrain detail, flags, trees and tee planting as the Dimple player. The rest of the course uses a coarser elevation mesh. A separate texture retains the one-metre surface contours across that mesh when the GPU supports 2,300-pixel textures.
+- `hole` uses 1–18. The v6 Web player samples elevation every metre around the selected hole. The grid spacing increases to 3, 7 and 14 m farther from that hole. Flying to another hole leaves this grid in place until you select the new hole. All 1,744 tree locations contribute to the grove. Trees more than 160 m from the selected route use simplified crowns and trunks. A separate texture retains the one-metre surface contours across that mesh when the GPU supports 2,300-pixel textures.
 - `east` and `south` measure metres from the northwest corner of the 2,300 × 2,200 m grid. `height` is 1.7–5,000 m above the rendered ground or water. Unity uses east, up and north. The course camera never applies the practice range conversion to yards.
 - `yaw` turns clockwise from north. `pitch` runs from −90° down to +90° up. Vertical `fov` is 25–80°. Looking straight down uses an orthographic projection with a vertical span of twice the height times the tangent of half the field of view. Both axes use one scale.
 - Run `node --test course/unity.test.js` after building to compare all exported routes and chart dimensions with the original inputs. Check hole 7 and 18 from ground level and from the map. Switch back to a pinned comparison and inspect both paths at the same time as before.
+
+### Read the selected flag
+
+The v6 player projects the top of the selected flagstick into the browser view. The **direct distance** runs horizontally from the tee or practice mat to the base of the flag. **Rise** is the model’s ground elevation at the flag minus the ground elevation at the start. Positive means uphill. Flying the camera changes the marker’s position while the two measurements stay fixed.
+
+The [blue scorecard](PEBBLE.md#scope-and-evidence) and the map answer different questions. Hole 14 plays 559 yd on the card. Its modeled tee and pin are about 516 yd apart in a straight line across the dogleg. The 2026 card shown by Arc Lab lists 392 yd for hole 15. The unchanged `pebble-v1` export carries the 2024 value of 393 yd. Treat the direct measurement as an estimate within the model. The pin, tees and terrain are approximate. It cannot establish current pin placement, shot carry or the distance needed to clear a hazard.
+
+The optional `framePin` boolean in `ShowCourse` requests a pitch adjustment toward the selected target. The player preserves the supplied yaw. It applies the adjustment only for a forward-facing target in perspective. Omit the field or set it to `false` when the user controls the view directly. Overhead views remain orthographic.
+
+For each accepted course frame, [ArcReplay](../Unity/Assets/ArcReplay.cs) calls the [browser bridge](../Unity/Assets/Plugins/WebGL/ArcPinView.jslib). Listen for `arc-pin-view` on the Unity canvas. Its `detail` object contains the following numeric fields.
+
+| Fields | Meaning |
+| --- | --- |
+| `x`, `y` | Normalized viewport coordinates of the flagstick top, measured from the upper left. Hide off-screen positions outside 0–1. |
+| `depth` | Signed distance in metres along the camera’s forward axis. Hide the marker at zero or negative depth. Being in front of the camera does not guarantee an unobstructed view. |
+| `horizontal`, `rise` | Horizontal tee-to-pin distance and signed elevation change in metres, including on both practice layouts. |
+| `pitch` | Applied camera pitch in degrees, positive up. Preserve it when switching to free flight. |
+
+The bridge is compiled into the Web player. Older players still support the camera commands they already provided and do not report the new projection. The Web explorer’s distant trees, fixed mowing directions, filtered ground textures and calmer practice pond are visual changes. The iPhone game and the level replay retain their existing terrain and scale.
 
 ### Player and inspection model
 

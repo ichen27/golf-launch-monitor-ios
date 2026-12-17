@@ -62,7 +62,13 @@ namespace SwingScope
             {
                 values.Add(i + .5f);
                 float gap = Mathf.Max(lo - i, i - hi);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // The free camera can fly beyond the active hole. Retain
+                // intermediate ridges without tessellating the entire map at 1 m.
+                i += gap < 65 ? 1 : gap < 180 ? 3 : gap < 360 ? 7 : 14;
+#else
                 i += gap < 65 ? 1 : gap < 180 ? 4 : 20;
+#endif
             }
             return values;
         }
@@ -77,10 +83,15 @@ namespace SwingScope
             float top = points.Min(p => p.y), bottom = points.Max(p => p.y);
             var xs = Axis(left, right, coast.width);
             var ys = Axis(top, bottom, coast.height);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The full grove also supplies the canopy shade in the overhead view.
+            var trees = coast.trees;
+#else
             var trees = coast.trees
                             .Where(a => a.x >= left - 160 && a.x <= right + 160 && -a.z >= top - 160 &&
                                         -a.z <= bottom + 160)
                             .ToArray();
+#endif
             fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay);
             if (pines)
             {

@@ -28,6 +28,28 @@ namespace SwingScope
             return best;
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // The outer stands share the grove's two batches. Three sloping sprays
+        // cover the crown both in profile and from the north-up camera.
+        static void DistantTree(Batch wood, Batch leaves, Vector3 foot, float h, float w, float phase)
+        {
+            var fork = foot + new Vector3(-.14f * w, .43f * h, 0);
+            wood.Limb(foot, fork, Mathf.Min(.18f, .029f * h), .012f * h);
+            bool pine = h > w * 3.14f;
+            var shade = new Color(.12f, .30f, .21f);
+            var light = new Color(.46f, .53f, .26f);
+            for (int j = 0; j < 3; j++)
+            {
+                float angle = phase + j * (2 * Mathf.PI / 3);
+                var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                float rise = h * ((pine ? .48f : .36f) + .047f * Mathf.Sin(angle * 4));
+                var tip = fork + spread * (w * (pine ? .65f : 1.1f)) + Vector3.up * rise;
+                var tint = Color.Lerp(shade, light, .44f + .31f * Mathf.Cos(phase + j * 2));
+                leaves.Bough(fork, tip, w * 1.12f, tint);
+            }
+        }
+#endif
+
         Mesh Grove(CoveModel.Tree[] trees, LinksTerrain map)
         {
             var root = new GameObject("Windward cypress");
@@ -47,11 +69,25 @@ namespace SwingScope
             int budget = Application.isMobilePlatform ? 14 : 32;
             foreach (var tree in trees.OrderBy(t => DistanceToPlay(t, course)))
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // Sample the rendered triangle, especially where the distant
+                // mesh spans several metres of sloped ground.
+                var ground = course ? map.CameraGround(tree.x, -tree.z) : map.At(tree.x, tree.z);
+                var foot = ground - up * .24f;
+#else
                 var foot = map.At(tree.x, tree.z) - Vector3.up * .24f;
+#endif
                 if (foot.y <= map.water)
                     continue;
                 float h = tree.h, w = tree.w;
                 float phase = Mathf.Repeat(tree.x * 7.81f + tree.z * 3.71f, 6.28f);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if (course && DistanceToPlay(tree, true) > 160f * 160f)
+                {
+                    DistantTree(wood, leaves, foot, h, w, phase);
+                    continue;
+                }
+#endif
                 if (budget-- > 0)
                 {
                     bool pine = h > w * 3.14f;

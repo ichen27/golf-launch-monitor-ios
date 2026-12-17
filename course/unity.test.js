@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { practicePoint } from "./shotMap.js";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { runInNewContext } from "node:vm";
 import * as scale from "./scale.js";
 import { angle, dist, inside, move, makeCourse, bag, blue, pars, simulate } from "./physics.js";
 
@@ -45,6 +46,32 @@ test("Unity preserves the terrain samples, surface order, holes and clubs", () =
       .flatMap(([type, areas]) => areas.map((rings) => [type, rings]))
       .reverse(),
   );
+});
+
+test("Pebble's imported blue tees, current scorecard and direct flag distances stay distinct", () => {
+  // Pebble Beach's 2024 and 2026 editions share a URL. See docs/PEBBLE.md.
+  const blue2026 = [
+    378, 509, 397, 333, 189, 498, 107, 416, 483,
+    444, 370, 202, 401, 559, 392, 400, 182, 541,
+  ];
+  const imported = player.holes.map(h => h.yards);
+  const par = player.holes.map(h => h.par);
+  const sum = (items) => items.reduce((a, b) => a + b, 0);
+  assert.deepEqual(par, [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5]);
+  assert.equal(sum(par), 72);
+  assert.equal(sum(blue2026), 6801);
+  assert.equal(sum(imported), 6802);
+  assert.deepEqual(imported, blue2026.map((v, i) => i === 14 ? 393 : v));
+
+  // Frozen geometry check, to 0.01 yd. Doglegs such as 14 and 18 give
+  // substantially different answers if a measurement follows the route.
+  const direct = player.holes.map(({ route }) =>
+    Number((dist(pair(route[0]), pair(route.at(-1))) / scale.yard).toFixed(2)),
+  );
+  assert.deepEqual(direct, [
+    359.18, 508.98, 382.84, 332.82, 189, 497.99, 106.46, 410.07, 480.26,
+    440.37, 365.49, 201.74, 400.99, 516.05, 392.88, 394.27, 178.34, 503.27,
+  ]);
 });
 
 test("Unity player fixtures match current browser trajectories for all 234 tee shots", () => {
@@ -371,6 +398,71 @@ test("Arc Lab's course camera uses the Dimple mesh and never advances or saves a
   const terrain = source("Tour/LinksTerrain");
   assert.match(terrain, /new Vector3\(east, Mathf\.Max\(floor, water\), -south\)/);
   assert.match(terrain, /cuts\.LoadRawTextureData\(field\)/);
+});
+
+test("the Web player sends the projected flag top and signed tee-relative measurements", () => {
+  const replay = read("../Unity/Assets/ArcReplay.cs").toString();
+  assert.match(replay, /if \(view\.framePin && !eye\.orthographic\)/);
+  assert.match(replay, /if \(forward > 0\)\s+view\.pitch = Mathf\.Clamp/);
+  assert.match(replay, /metres = PebbleCourse\.Yard;[\s\S]*targetFoot = surface\.At\(point\.x, point\.z\);\s+teeFoot = surface\.At\(0, 0\)/);
+  assert.match(replay, /targetFoot = flag\.position;\s+teeFoot = fairways\.At\(Hole\.Tee\)/);
+  assert.match(replay, /var delta = \(targetFoot - teeFoot\) \* metres/);
+  assert.match(replay, /targetFoot \+ Vector3\.up \* \(GolfScale\.PoleHeight \/ metres\)/);
+  assert.match(replay, /WorldToViewportPoint\(top\)/);
+  assert.match(replay, /ArcPinView\(screen\.x, 1 - screen\.y, screen\.z \* metres,\s+new Vector2\(delta\.x, delta\.z\)\.magnitude, delta\.y, view\.pitch\)/);
+
+  // Execute the actual Unity browser bridge. Preserve signed depth and
+  // off-screen coordinates so the host can hide a flag behind the eye.
+  const library = {}, events = [];
+  const Module = { canvas: { dispatchEvent: event => events.push(event) } };
+  const bridge = read("../Unity/Assets/Plugins/WebGL/ArcPinView.jslib").toString();
+  runInNewContext(bridge, {
+    LibraryManager: { library }, mergeInto: Object.assign, Module,
+    CustomEvent: class {
+      constructor(type, { detail }) {
+        this.type = type;
+        this.detail = { ...detail };
+      }
+    },
+  });
+  for (const [x, y, depth, horizontal, rise, pitch] of [
+    [.25, .75, 38, 150 * scale.yard, -6, -15],
+    [1.2, -.15, -3, 513, 9, 22],
+  ]) {
+    library.ArcPinView(x, y, depth, horizontal, rise, pitch);
+    assert.equal(events.length, 1);
+    const event = events.shift();
+    assert.equal(event.type, "arc-pin-view");
+    assert.deepEqual(event.detail, { x, y, depth, horizontal, rise, pitch });
+  }
+  Module.canvas = null;
+  library.ArcPinView(.5, .5, 10, 150, 1, 0);
+  assert.equal(events.length, 0);
+});
+
+test("the Web explorer draws distant trees on the same mesh and keeps native levels of detail", () => {
+  const world = read("../Unity/Assets/PebbleWorld.cs").toString().replace(/\/\/[^\n]*/g, "");
+  const grove = read("../Unity/Assets/CoveGrove.cs").toString();
+  assert.equal(player.trees.length, 1744);
+  assert.match(world, /#if UNITY_WEBGL && !UNITY_EDITOR\s+var trees = coast\.trees;\s+#else/);
+  assert.match(world, /#if UNITY_WEBGL && !UNITY_EDITOR\s+i \+= gap < 65 \? 1 : gap < 180 \? 3 : gap < 360 \? 7 : 14;\s+#else\s+i \+= gap < 65 \? 1 : gap < 180 \? 4 : 20/);
+  assert.match(grove, /course \? map\.CameraGround\(tree\.x, -tree\.z\) : map\.At/);
+  assert.match(grove, /#if UNITY_WEBGL && !UNITY_EDITOR\s+if \(course && DistanceToPlay\(tree, true\) > 160f \* 160f\)/);
+  assert.match(grove, /DistantTree\(wood, leaves, foot, h, w, phase\);\s+continue;/);
+  assert.match(grove, /if \(foot\.y <= map\.water\)\s+continue;/);
+});
+
+test("explorer shading follows the camera and stops before the level replay", () => {
+  const shader = file => read("../Unity/Assets/" + file + ".shader").toString();
+  const replay = read("../Unity/Assets/ArcReplay.cs").toString();
+  const land = shader("Tour/Links");
+  const water = shader("CoastalKit/Finish");
+  assert.match(replay, /ReturnToRange\(\)\s*\{[^}]*SetGlobalFloat\("_ArcHeight", 0\);\s+Shader\.SetGlobalFloat\("_ArcPractice", 0\)/);
+  assert.match(land, /bool explorer=_ArcHeight>0/);
+  assert.match(land, /footprint=length\(fwidth\(p\)\)/);
+  assert.match(land, /mowOrigin=explorer \? p : delta/);
+  assert.match(water, /if\(_ArcHeight>0\)[\s\S]*bool pond=_ArcPractice>0 && abs\(i\.world\.y\+9\)<\.01 && min\(margin\.x,margin\.y\)>0/);
+  assert.match(shader("CoastalKit/Grove"), /if\(_ArcHeight>0\)[\s\S]*mist=unity_OrthoParams\.w>\.5 \? 0/);
 });
 
 test("practice exploration keeps physical relief separate from the flat replay", () => {

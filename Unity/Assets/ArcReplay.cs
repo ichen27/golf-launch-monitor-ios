@@ -124,7 +124,14 @@ namespace SwingScope
             public string map;
             public int hole;
             public float east, south, height, yaw, pitch, fov;
+            public bool framePin;
         }
+
+        // The optional browser overlay follows the physical flagstick. Report
+        // the horizontal distance and rise from the mat/tee, never the camera.
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void ArcPinView(float u, float v, float depth, float horizontal,
+                                      float rise, float pitch);
 
         GameObject exploring, explorerRange;
         LinksTerrain explorerGround;
@@ -198,7 +205,8 @@ namespace SwingScope
                                   view.east >= 0 && view.south >= 0))
                 return;
 
-            Vector3 position;
+            Vector3 position, targetFoot, teeFoot;
+            float metres = 1;
             float height = view.height;
             if (view.map == "range" || view.map == "pins")
             {
@@ -217,6 +225,10 @@ namespace SwingScope
                 // from +340 to -20 down the image. The tee is world zero.
                 float east = view.east / PebbleCourse.Yard - 100;
                 float south = view.south / PebbleCourse.Yard - 340;
+                metres = PebbleCourse.Yard;
+                var surface = pins ? pinGround : explorerGround;
+                targetFoot = surface.At(point.x, point.z);
+                teeFoot = surface.At(0, 0);
                 height /= PebbleCourse.Yard;
                 position = (pins ? pinGround : explorerGround).CameraGround(east, south) + Vector3.up * height;
             }
@@ -236,6 +248,8 @@ namespace SwingScope
                 Explore(coastline);
                 round.number = view.hole - 1;
                 BuildHole();
+                targetFoot = flag.position;
+                teeFoot = fairways.At(Hole.Tee);
                 position = fairways.CameraGround(view.east, view.south) + Vector3.up * view.height;
             }
             eye.enabled = true;
@@ -243,8 +257,23 @@ namespace SwingScope
             eye.orthographic = view.pitch == -90;
             eye.fieldOfView = view.fov;
             eye.orthographicSize = height * Mathf.Tan(view.fov * Mathf.Deg2Rad * .5f);
+            // Centre the approach using the actual terrain beneath the camera
+            // and the flag. Leave the horizon and all free-flight poses alone.
+            if (view.framePin && !eye.orthographic)
+            {
+                var offset = targetFoot - position;
+                float forward = Vector3.Dot(offset, Quaternion.Euler(0, view.yaw, 0) * Vector3.forward);
+                if (forward > 0)
+                    view.pitch = Mathf.Clamp(Mathf.Atan2(offset.y, forward) * Mathf.Rad2Deg -
+                                             view.fov * .095f, -85, 55);
+            }
             eye.transform.SetPositionAndRotation(position, Quaternion.Euler(-view.pitch, view.yaw, 0));
             Shader.SetGlobalFloat("_ArcHeight", height);
+            var delta = (targetFoot - teeFoot) * metres;
+            Vector3 top = targetFoot + Vector3.up * (GolfScale.PoleHeight / metres);
+            var screen = eye.WorldToViewportPoint(top);
+            ArcPinView(screen.x, 1 - screen.y, screen.z * metres,
+                       new Vector2(delta.x, delta.z).magnitude, delta.y, view.pitch);
         }
 
         void ReturnToRange()
