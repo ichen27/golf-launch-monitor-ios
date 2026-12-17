@@ -215,7 +215,7 @@ def render(idx):
             x, y, _ = cam.project(xyz)
             return dict(x=x, y=y)
 
-        start = {"Behind": -6, "Trail": -18, "Lead": -24}[view]
+        start = {"Behind": -6, "Trail": -35, "Lead": -24}[view]
         stop = {"Behind": min(10, end), "Trail": 22, "Lead": 22}[view]
         meta = dict(
             up=cam.matrix[:, 2],
