@@ -40,6 +40,14 @@ private struct CameraEntry: Identifiable {
   var clips = false
 }
 
+// Keep the camera and the originating game in the same presentation item.
+// A separate state property can still have its previous value when the cover opens.
+private struct ImpactEntry: Identifiable {
+  let id = UUID()
+  let map: GameMap
+  let pilot: ImpactPilot
+}
+
 private enum HomeSheet: Identifiable {
   case game(GameMap, GameCamera), catalog, more, lab, settings
   var id: String {
@@ -62,9 +70,8 @@ struct PlayHome: View {
   @State private var camera: CameraEntry? =
     CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
   @State private var sheet: HomeSheet?
-  @State private var pilot: ImpactPilot?
-  @State private var impactMap = GameMap.range
-  @State private var returnCamera: GameCamera?
+  @State private var impact: ImpactEntry?
+  @State private var returnAfterImpact: HomeSheet?
   // Present exactly one controller at a time, even on a slow sheet dismissal.
   @State private var afterSheet: (() -> Void)?
 
@@ -93,16 +100,16 @@ struct PlayHome: View {
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
     .fullScreenCover(isPresented: $lab) { ShotBuilder() }
-    .fullScreenCover(item: $pilot, onDismiss: {
-      if let camera = returnCamera {
-        returnCamera = nil
-        sheet = .game(impactMap, camera)
+    .fullScreenCover(item: $impact, onDismiss: {
+      if let destination = returnAfterImpact {
+        returnAfterImpact = nil
+        sheet = destination
       }
-    }) { trial in
-      StrikeView(pilot: trial, lab: impactMap.mode == .shotLab) {
-        returnCamera = trial == .strike ? .swing : .horizontal
-        pilot = nil
-      } done: { pilot = nil }
+    }) { entry in
+      StrikeView(pilot: entry.pilot, lab: entry.map.mode == .shotLab) {
+        returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .swing : .horizontal)
+        impact = nil
+      } done: { impact = nil }
     }
     .fullScreenCover(item: $camera, onDismiss: {
       state.saved = Store.list()
@@ -283,7 +290,7 @@ struct PlayHome: View {
     switch item {
     case .game(let map, let initialCamera):
       GameSetup(map: map, initialCamera: initialCamera, openPilot: { trial in
-        advance { impactMap = map; pilot = trial }
+        advance { impact = ImpactEntry(map: map, pilot: trial) }
       }) {
         options, model in
         advance {

@@ -187,8 +187,26 @@ final class RecorderTests: XCTestCase {
       XCTAssertFalse(app.buttons["startImpact"].exists)
       XCTAssertTrue(app.buttons["impactEquipment"].exists)
       XCTAssertTrue(app.switches["impactAutosave"].exists)
+      let leadBack = app.buttons["returnToSwing"]
+      XCTAssertEqual(leadBack.label, "Shot Lab")
       capture("Shot Lab impact setup")
-      app.buttons["Done"].tap()
+      leadBack.tap()
+      let trail = app.buttons["position.trail"]
+      XCTAssertTrue(trail.waitForExistence(timeout: 8))
+      XCTAssertTrue(app.staticTexts["Shot Lab"].exists)
+      trail.tap()
+      app.buttons["horizontalClose"].tap()
+      XCTAssertTrue(app.buttons["closeIron"].waitForExistence(timeout: 5))
+      XCTAssertEqual(app.buttons["closeBackToRange"].label, "Shot Lab")
+      app.buttons["closeIron"].tap()
+      let trailBack = app.buttons["returnToHorizontal"]
+      XCTAssertTrue(trailBack.waitForExistence(timeout: 8))
+      XCTAssertEqual(trailBack.label, "Shot Lab")
+      trailBack.tap()
+      XCTAssertTrue(trail.waitForExistence(timeout: 8))
+      XCTAssertTrue(trail.isSelected)
+      XCTAssertTrue(app.staticTexts["Shot Lab"].exists)
+      app.buttons["closeSetup"].tap()
       XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
       app.buttons["sessions"].tap()
       XCTAssertTrue(app.buttons["impactHistory"].waitForExistence(timeout: 5))
@@ -212,6 +230,7 @@ final class RecorderTests: XCTestCase {
       app.buttons["setUpCamera"].tap()
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
+      XCTAssertEqual(back.label, "Range")
       XCTAssertTrue(app.buttons["strikeDirection"].exists)
       let ball = app.segmentedControls["strikeBall"]
       XCTAssertTrue(ball.waitForExistence(timeout: 4))
@@ -254,6 +273,7 @@ final class RecorderTests: XCTestCase {
         app.buttons[choice].tap()
         let back = app.buttons["returnToHorizontal"]
         XCTAssertTrue(back.waitForExistence(timeout: 8))
+        XCTAssertEqual(back.label, "Range")
         XCTAssertEqual(app.staticTexts["closeClub"].label, club)
         XCTAssertFalse(app.buttons["strikeDirection"].exists)
         XCTAssertFalse(app.switches["Asymmetric dots"].exists)

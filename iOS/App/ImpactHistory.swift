@@ -156,7 +156,7 @@ struct ImpactHistory: View {
         }
         if library.items.isEmpty && library.unreadable == 0 {
           ContentUnavailableView("No saved impacts", systemImage: "film.stack",
-            description: Text("Choose Lead side or Trail-side impact review in Range and save a burst."))
+            description: Text("In Shot Lab or Range, choose Lead side or Trail-side impact review and save a burst."))
             .listRowBackground(ink).listRowSeparator(.hidden)
         }
         ForEach(SavedImpactSession.grouped(library.items)) { session in

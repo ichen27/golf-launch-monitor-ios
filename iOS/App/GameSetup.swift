@@ -124,7 +124,7 @@ struct GameSetup: View {
   var body: some View {
     Group {
       if closeSetup, let openPilot {
-        HorizontalCloseSetup(back: { closeSetup = false }, open: openPilot)
+        HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }, open: openPilot)
       } else {
         gameSettings
       }
@@ -272,13 +272,14 @@ struct GameSetup: View {
 /// Pick a club before opening the camera. Trial captures never start a game
 /// or replace the club and camera stored for scored play.
 private struct HorizontalCloseSetup: View {
+  let destination: String
   let back: () -> Void
   let open: (ImpactPilot) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Button(action: back) {
-        Label("Range", systemImage: "chevron.left").frame(minHeight: 44)
+        Label(destination, systemImage: "chevron.left").frame(minHeight: 44)
       }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("closeBackToRange")
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
