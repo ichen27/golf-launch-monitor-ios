@@ -375,14 +375,16 @@
       "name": "Arc Lab course explorer",
       "category": "Rendering",
       "source": "ArcReplay.cs",
-      "description": "A web camera over the 18 Pebble Beach holes, with a north-up map and terrain following.",
-      "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. Selecting a hole brings its flag, trees and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
+      "description": "A terrain-following Web camera with a north-up map, distant groves and a projected flag marker over all 18 Pebble Beach holes.",
+      "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. The v6 player sends arc-pin-view events on the Unity canvas with tee-to-pin measurements in metres. Selecting a hole brings its flag and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
       "views": [
         "pebble/unity/arc-map.png",
         "pebble/unity/arc-course.png"
       ],
       "related": [
         "Editor/ArcChart.cs",
+        "Plugins/WebGL/ArcPinView.jslib",
+        "CoveGrove.cs",
         "Editor/CoveBuild.cs",
         "PebbleCourse.cs",
         "PebbleWorld.cs",
@@ -399,13 +401,16 @@
       "category": "Rendering",
       "source": "ArcPracticeChart.cs",
       "description": "Free camera and half-yard charts for the five range greens and ten Closest to Pin targets.",
-      "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
+      "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Listen for arc-pin-view on the Unity canvas to locate the flag and read distance and rise in metres. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
       "views": [
         "range/unity/arc-range.png",
         "range/unity/arc-pins.png"
       ],
       "related": [
         "ArcReplay.cs",
+        "Plugins/WebGL/ArcPinView.jslib",
+        "CoastalKit/Grove.shader",
+        "Tour/Links.shader",
         "Editor/CoveBuild.cs",
         "CoveModel.cs",
         "CoveRange.cs",

@@ -74,6 +74,15 @@ Shader "SwingScope/TourGrove"
                 half shade=lerp(sun.shadowAttenuation,1,GetMainLightShadowFade(p));
                 half3 haze=lerp(half3(.59,.72,.85),half3(.68,.66,.55),_LinksWarmth);
                 float mist=1-exp(-d*(.00155-.00048*_LinksWarmth)/(1+.003*_ArcHeight));
+                if(_ArcHeight>0)
+                {
+                    // Keep terrain and trees in the same marine air, including
+                    // when the camera looks straight down at the full course.
+                    haze=half3(.686,.784,.832);
+                    mist=unity_OrthoParams.w>.5 ? 0 :
+                        1-exp(-d*.00070/(1+.003*_ArcHeight));
+                    shade=lerp(.16,1,shade);
+                }
                 if(_Kind==0)
                     c*=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*1.42;
                 else if(_Kind==1)
@@ -94,7 +103,9 @@ Shader "SwingScope/TourGrove"
                     c=lerp(c,half3(.27,.22,.135)*light,leaf.b);
                     // Only sun-facing sprigs pick up the gold, leaving cool greens in the canopy.
                     half3 tint=lerp(half3(.91,.86,.77),half3(1.32,.98,.67),wrapped*shade);
-                    c*=lerp(1,tint,_LinksWarmth);
+                    c*=lerp(1,tint,_LinksWarmth*(_ArcHeight>0?.48:1));
+                    if(_ArcHeight>0)
+                        c=lerp(c,half3(.165,.278,.199),.145);
                     return half4(lerp(c,haze,mist),1);
                 }
                 else if(_Kind==2)
@@ -127,7 +138,14 @@ Shader "SwingScope/TourGrove"
                     half3 straw=lerp(half3(1.06,.94,.80),half3(1.18,.71,.56),cluster);
                     tint=lerp(half3(1.015,.915,.81),straw,dry);
                 }
-                c*=lerp(1,tint,_LinksWarmth);
+                c*=lerp(1,tint,_LinksWarmth*(_ArcHeight>0?.5:1));
+                if(_ArcHeight>0)
+                {
+                    half value=dot(c,half3(.29,.57,.14));
+                    if(_Kind==2) c=lerp(c,value*half3(1.04,1.0,.96),.48);
+                    if(_Kind==1) c=lerp(c,half3(.154,.267,.201),.18);
+                    if(_Kind==3) c=lerp(c,value*half3(1.03,1.04,.91),.19);
+                }
                 return half4(lerp(c,haze,mist),1);
             }
             ENDHLSL

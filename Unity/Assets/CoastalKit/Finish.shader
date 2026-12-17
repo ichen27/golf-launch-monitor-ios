@@ -68,6 +68,7 @@ Shader "SwingScope/TourFinish"
                 if(_Kind==6)
                 {
                     float2 p=i.world.xz;
+                    float footprint=length(fwidth(p));
                     float2 drift=float2(_Time.y*.4,_Time.y*.17);
                     float swell=noise2(p*.095+drift*.38);
                     float ripple=noise2(p*float2(.29,1.06)+swell*2+drift);
@@ -89,6 +90,20 @@ Shader "SwingScope/TourFinish"
                             margin=min(grid,float2(200,360)-grid);
                         }
                         edge=lerp(40,edge,smoothstep(0,20,min(margin.x,margin.y)));
+                        // The Range and Pins planes are at -9 and -13 yards.
+                        // The Range has one enclosed pond inside the field.
+                        // Its actual boundary is the intersection with terrain.
+                        bool pond=_ArcPractice>0 && abs(i.world.y+9)<.01 && min(margin.x,margin.y)>0;
+                        float glancing=unity_OrthoParams.w>.5 ? 0 : 1-saturate(-normalize(ray).y);
+                        float reflection=glancing*glancing*glancing;
+                        if(pond)
+                        {
+                            float shelf=1-smoothstep(1,12,edge);
+                            float3 still=lerp(float3(.132,.315,.322),float3(.178,.281,.211),shelf);
+                            float breeze=noise2(p*float2(.32,2.2)+swell+drift*.52)-.5;
+                            still+=.042*(swell-.5)+.075*breeze*(1-smoothstep(.12,.48,footprint));
+                            return float4(lerp(still,float3(.52,.641,.695),reflection),1);
+                        }
                         if(unity_OrthoParams.w>.5)
                         {
                             // Use broad, slow swells at chart scale to avoid
@@ -98,6 +113,28 @@ Shader "SwingScope/TourFinish"
                             float3 blue=lerp(float3(.055,.225,.312),float3(.079,.46,.492),shallows);
                             return float4(blue+.035*(tide-.5),1);
                         }
+                        // At altitude subpixel capillary waves become an even
+                        // sky reflection. Only the closest ripples catch light.
+                        float resolved=1-smoothstep(.035,.27,footprint);
+                        float swellBand=noise2(p*float2(.026,.080)+drift*.19);
+                        float softWave=lerp(swellBand,ripple,1-smoothstep(.19,.82,footprint));
+                        float crest=lerp(softWave,wave,resolved);
+                        float shoal=1-smoothstep(1,32,edge+7*(swell-.5));
+                        float3 ocean=lerp(float3(.069,.258,.339),float3(.133,.439,.450),shoal);
+                        ocean+=float3(.047,.089,.098)*(swellBand-.5)+.11*(crest-.5);
+                        ocean=lerp(ocean,float3(.539,.677,.745),reflection*.85);
+                        float3 halfAngle=normalize(_MainLightPosition.xyz-normalize(ray));
+                        float3 waveNormal=normalize(float3(.27*(swell-.5),1,.51*(crest-.5)));
+                        float specular=pow(saturate(dot(halfAngle,waveNormal)),88);
+                        ocean+=specular*float3(.42,.40,.35)*(.2+.8*resolved);
+                        // Keep the wash broken over shallow rock instead of
+                        // outlining every triangle of the shoreline mesh.
+                        float wash=sin(.79*edge+1.12*_Time.y+4.1*swell+.08*p.y);
+                        float surf=(1-smoothstep(2,19,edge+5*wash+10*(swellBand-.5)))*
+                            smoothstep(.33,.84,.61*crest+.39*swell+.16*wash);
+                        ocean=lerp(ocean,float3(.807,.887,.873),surf*.88);
+                        float air=distanceToEye/(1+.003*_ArcHeight);
+                        return float4(lerp(ocean,float3(.686,.784,.832),smoothstep(170,1600,air)),1);
                     }
                     float shallow=lerp(.35+.28*swell,1-smoothstep(4,54,edge+18*swell),saturate(_Coast));
                     float3 sea=lerp(float3(.027,.235,.384),float3(.043,.526,.554),shallow);

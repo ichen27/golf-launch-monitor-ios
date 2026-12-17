@@ -20,6 +20,8 @@ The web explorer uses the [Pebble Beach grid](PEBBLE.md#scope-and-evidence) dire
 
 The [two practice maps](ARC-LAB.md#explore-range-and-closest-to-the-pin) each span 200 × 360 yd. The 400 × 720 navigation charts use half a yard per pixel on both axes. The tee is 100 yd from the left and 340 yd from the top. To reach Unity world space, divide the browser’s east, south and height by 0.9144, subtract 100 from east, and subtract south from 340 for the forward distance. The explorer follows the visible relief. Shot comparisons continue to use the separate level range.
 
+The [v6 projection](ARC-LAB.md#read-the-selected-flag) places its marker at the top of a 2.286 m flagstick (2.5 practice yards). The distance and rise both use ground positions. The horizontal value excludes the height difference and ignores intermediate dogleg points. A 150 yd target spans 137.16 m horizontally. The Web player sends metres to the browser, which converts them once for display. Scorecard yardage and modeled tee-to-flag distance can differ.
+
 ## Terrain checks
 
 Keep the [geographic outlines and elevation grid](PEBBLE.md#scope-and-evidence) together. Each hole has its own shape. These comparisons check scale and are approximate. The source dates, mowing lines and survey methods differ.
