@@ -104,14 +104,14 @@ def prepare(
 def export_usd(plan, path):
     from pxr import Usd
 
-    from vision.omni_stage import build_stage
+    from vision.omni_render import build_scene
 
     stage = Usd.Stage.CreateNew(str(path))
     stage.SetFramesPerSecond(FPS)
     stage.SetTimeCodesPerSecond(FPS)
     stage.SetStartTimeCode(0)
     stage.SetEndTimeCode(len(plan["frames"]) - 1)
-    update = build_stage(stage, plan)
+    update = build_scene(stage, plan)
     offsets, _ = schedule(
         plan["camera"]["height"], plan["exposure"], plan["readout"], plan["samples"]
     )

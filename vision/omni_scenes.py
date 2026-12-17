@@ -1,0 +1,343 @@
+"""Design separate synthetic scene families and prepare individual OpenUSD captures."""
+
+import argparse
+import json
+import random
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+from vision.engine_video import club_name, digest, read_events, scan_projection
+from vision.measurement_splits import check
+from vision.omni_exposure import schedule
+from vision.omni_pilot import FPS, OFFSETS, export_usd, pose_at
+from vision.scene import Camera
+from vision.shot_matrix import CLUBS
+from vision.whole_motion import WholeSwing, ease
+
+ENVIRONMENTS = ("course", "range", "simulator")
+BALLS = ("white", "yellow", "orange", "pink")
+FINISHES = ("chrome", "satin", "black")
+SPLITS = {"train": 144, "dev": 36, "test": 36}
+SHIRTS = (
+    (0.024, 0.13, 0.20),
+    (0.58, 0.62, 0.59),
+    (0.23, 0.034, 0.055),
+    (0.068, 0.29, 0.22),
+)
+SKINS = (
+    (0.18, 0.073, 0.038),
+    (0.48, 0.23, 0.135),
+    (0.73, 0.41, 0.285),
+    (0.31, 0.138, 0.071),
+)
+PANTS = ((0.04, 0.04, 0.055), (0.36, 0.27, 0.16), (0.105, 0.13, 0.15))
+
+
+def design(event, environment, seed):
+    """Assumptions for appearance. A spray effect cannot supply impact labels."""
+    rng = random.Random(seed)
+    family = CLUBS[club_name(event["club"])].family
+    descending = event["delivery"]["attack"] < -1.5
+    ground = "mat"
+    debris = "none"
+    if environment == "course":
+        if family == "driver":
+            ground = "tee-grass"
+        elif (
+            family == "wedge"
+            and descending
+            and event["shape"] in ("Heavy", "Chip", "Partial")
+            and rng.random() < 0.5
+        ):
+            ground, debris = "sand", "sand-splash"
+        else:
+            ground = rng.choice(("fairway", "fairway", "rough"))
+            if (
+                descending
+                and family in ("iron", "wedge")
+                and (event["shape"] == "Heavy" or rng.random() < 0.52)
+            ):
+                debris = "divot"
+    elif environment == "range":
+        ground = rng.choice(("tee-grass", "mat", "mat"))
+    elif environment != "simulator":
+        raise ValueError("Unknown environment")
+    indoor = environment == "simulator"
+    # Exploratory 7-iron variation only. Keep the environment RNG independent.
+    motion = random.Random(seed + 713856)
+    seven = club_name(event["club"]) == "7i"
+    return dict(
+        seed=seed,
+        environment=environment,
+        ground=ground,
+        disturbance=debris,
+        lighting=rng.choice(
+            ("cool-led", "warm-led") if indoor else ("sun", "low-sun", "overcast")
+        ),
+        ball=rng.choice(BALLS),
+        finish=rng.choice(FINISHES),
+        golfer=dict(
+            shirt=list(rng.choice(SHIRTS)),
+            skin=list(rng.choice(SKINS)),
+            trousers=list(rng.choice(PANTS)),
+            stature=round(rng.uniform(1.62, 1.91), 3),
+            tempo=round(rng.uniform(0.86, 1.14), 3),
+            transition_delay=round(motion.uniform(0.015, 0.22), 3) if seven else 0,
+            grip_drop=round(motion.uniform(0, 0.24), 3) if seven else 0,
+        ),
+        camera=dict(
+            distance=round(rng.uniform(3.45, 4.35), 3),
+            lateral=round(rng.uniform(-0.45, 1.10), 3),
+            height=round(rng.uniform(0.87, 1.23), 3),
+            focal=rng.randint(587, 720),
+            readout=rng.choice((0.0015, 0.0025, 0.0033)),
+            exposure=rng.choice((0.0005, 0.001, 0.0016)),
+        ),
+    )
+
+
+def assignments(events):
+    """Keep each control paired with its own strike, including appearance and camera."""
+    if Counter(e["split"] for e in events) != SPLITS:
+        raise ValueError("Expected the complete omni_events.mjs roster")
+    rows = []
+    for k, (split, count) in enumerate(SPLITS.items()):
+        group = sorted(
+            (e for e in events if e["split"] == split), key=lambda e: e["index"]
+        )
+        rng = random.Random(5391 + k)
+        rooms = list(ENVIRONMENTS) * (count // 3)
+        rng.shuffle(rooms)
+        # Pair one in six per environment so the venue cannot predict a miss.
+        paired = set()
+        for room in ENVIRONMENTS:
+            pool = [i for i, r in enumerate(rooms) if r == room]
+            paired.update(rng.sample(pool, len(pool) // 6))
+        for i, (event, env) in enumerate(zip(group, rooms, strict=True)):
+            seed = 14_000_000 + k * 1000 + i
+            spec = design(event, env, seed)
+            for miss in (False, True) if i in paired else (False,):
+                row = dict(
+                    event=event["id"],
+                    family=event.get("family", event["id"]),
+                    split=split,
+                    club=club_name(event["club"]),
+                    shape=event["shape"],
+                    control=miss,
+                    scene=dict(spec, disturbance="none") if miss else spec,
+                )
+                rows.append(row)
+    check([inventory(row) for row in rows])
+    return rows
+
+
+def inventory(row):
+    """Projected render inventory only. File hashes are required after capture."""
+    return dict(
+        dataset="omni-scenes",
+        version="1",
+        event_id=row["event"],
+        family_id=row["family"],
+        split=row["split"],
+        seed=row["scene"]["seed"],
+        modality="rendered",
+        view="behind",
+        variant="miss" if row["control"] else "strike",
+    )
+
+
+class SceneSwing(WholeSwing):
+    """For a practice swing move the grip, hosel and head together past the ball."""
+
+    delay = drop = 0.0
+
+    def source_time(self, t):
+        # Run the transition earlier, leaving the last 45 ms untouched.
+        # Max derivative of smoothstep is 1.5. With <=220 ms extra time,
+        # the source clock always advances, even in the longest transition.
+        return t + self.delay * ease(-t, 0.045, 0.21 + self.delay)
+
+    def motion(self, t):
+        u = self.source_time(t)
+        m = super().motion(u)
+        if self.drop and u < -0.045:
+            # Lower hands, hosel and head as one rigid unit at the top.
+            # The vertical displacement fades to zero at address and delivery.
+            lift = ease(m[2] - self.address_z, 0.05, 0.83)
+            m[2:9:3] -= self.drop * lift * ease(-u, 0.045, 0.19)
+        if self.miss:
+            m[:9].reshape(3, 3)[:, 1] -= 0.16
+        return m
+
+    def pose(self, t):
+        ball, spin, *club = super().pose(t)
+        if self.miss:
+            return self.origin.copy(), self.texture.copy(), *club
+        return ball, spin, *club
+
+
+def setup(event, row, arc):
+    spec = row["scene"]
+    if (row["event"], row["split"], row["club"], row["family"]) != (
+        event["id"],
+        event["split"],
+        club_name(event["club"]),
+        event.get("family", event["id"]),
+    ):
+        raise ValueError("Scene and engine event mismatch")
+    style = spec["golfer"]
+    swing = SceneSwing(
+        event, arc, seed=spec["seed"], stature=style["stature"], tempo=style["tempo"]
+    )
+    swing.miss = row["control"]
+    swing.address_z = swing.motion(-1.8)[2]
+    swing.delay, swing.drop = style["transition_delay"], style["grip_drop"]
+    if not (0 <= swing.delay <= 0.22 and 0 <= swing.drop <= 0.24):
+        raise ValueError("Movement variation outside the 7-iron experiment")
+    if row["club"] != "7i" and (swing.delay or swing.drop):
+        raise ValueError("Movement variation requires a 7 iron")
+    lens = spec["camera"]
+    cam = Camera(
+        np.array([-lens["distance"], lens["lateral"], lens["height"]]),
+        np.array([0.0, -0.46, 0.91]),
+        lens["focal"],
+        readout=lens["readout"],
+    )
+    return swing, cam
+
+
+def sample(swing, t, style):
+    from vision.omni_golfer import sample_golfer
+
+    return dict(
+        pose_at(swing, t), seconds=float(t), golfer=sample_golfer(swing, t, style)
+    )
+
+
+def prepare_scene(event, row, arc, samples=16):
+    if type(samples) is not int or not 1 <= samples <= 128:
+        raise ValueError("Expected 1–128 subframes per frame")
+    swing, cam = setup(event, row, arc)
+    spec = row["scene"]
+    lens = spec["camera"]
+    times, _ = schedule(cam.height, lens["exposure"], cam.readout, samples)
+    plan = dict(
+        version=1,
+        scene=spec,
+        club=row["club"],
+        length=swing.grip_length,
+        tee=0.035 if row["club"] == "Driver" else 0.0,
+        camera=dict(
+            eye=cam.eye.tolist(),
+            matrix=cam.matrix.tolist(),
+            width=cam.width,
+            height=cam.height,
+            focal=cam.focal,
+        ),
+        light="warm" if spec["lighting"] in ("low-sun", "warm-led") else "day",
+        fps=FPS,
+        readout=cam.readout,
+        exposure=lens["exposure"],
+        samples=samples,
+        frames=[],
+    )
+    labels = []
+    for frame in OFFSETS:
+        t = frame / FPS
+        plan["frames"].append([sample(swing, t + dt, spec["golfer"]) for dt in times])
+        labels.append(
+            dict(
+                seconds=t,
+                ballXYDiameter=scan_projection(cam, swing, t).tolist(),
+                clubFaceOriginXY=scan_projection(cam, swing, t, pose_index=2)[
+                    :2
+                ].tolist(),
+            )
+        )
+    answers = dict(
+        planHash=digest(plan),
+        event=row["event"],
+        family=row["family"],
+        split=row["split"],
+        control=row["control"],
+        frames=labels,
+        delivery=None if row["control"] else event["delivery"],
+        launch=None if row["control"] else event["launch"],
+    )
+    return plan, answers, swing
+
+
+def export_motion(plan, swing, path):
+    """Longer animation for inspection only. Add dense keys around contact."""
+    from pxr import Usd
+
+    from vision.omni_render import build_scene
+
+    stage = Usd.Stage.CreateNew(str(path))
+    stage.SetFramesPerSecond(FPS)
+    stage.SetTimeCodesPerSecond(FPS)
+    stage.SetStartTimeCode(0)
+    stage.SetEndTimeCode(720)
+    # Tilt up slightly to include the club at the top. This camera is for
+    # inspection only. Never reuse the impact camera's labels for it.
+    camera = plan["camera"]
+    wide = Camera(np.array(camera["eye"]), np.array([0, -0.46, 1.10]), camera["focal"])
+    update = build_scene(
+        stage, dict(plan, camera=dict(camera, matrix=wide.matrix.tolist()))
+    )
+    update(sample(swing, -1.8, plan["scene"]["golfer"]))
+    for i in sorted(set(range(0, 721, 4)).union(range(420, 445))):
+        pose = sample(swing, (i - 432) / FPS, plan["scene"]["golfer"])
+        update(pose, time=i)
+    stage.GetRootLayer().Save()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("events", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--row", type=int)
+    parser.add_argument("--arc", type=Path)
+    parser.add_argument("--samples", type=int, default=16)
+    parser.add_argument("--usd", action="store_true")
+    parser.add_argument("--motion", action="store_true")
+    args = parser.parse_args()
+    events = read_events(args.events)
+    rows = assignments(events)
+    if args.row is None:
+        if args.usd or args.motion or args.arc:
+            parser.error("Select a row to build its stage")
+        args.output.mkdir(parents=True, exist_ok=False)
+        for name, items in (
+            ("schedule", rows),
+            ("planned", [inventory(r) for r in rows]),
+        ):
+            (args.output / f"{name}.jsonl").write_text(
+                "".join(json.dumps(v, allow_nan=False) + "\n" for v in items)
+            )
+        return
+    if not 0 <= args.row < len(rows) or not args.arc:
+        parser.error("Select an in-range row and provide --arc")
+    row = rows[args.row]
+    if args.motion:
+        if row["scene"]["environment"] != "course" and not row["control"]:
+            parser.error(
+                "Use course or practice-swing events for long follow-through previews"
+            )
+    event = next(e for e in events if e["id"] == row["event"])
+    plan, answers, swing = prepare_scene(event, row, args.arc, args.samples)
+    args.output.mkdir(parents=True, exist_ok=False)
+    for name, data in (("plan", plan), ("answers", answers)):
+        (args.output / f"{name}.json").write_text(
+            json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n"
+        )
+    if args.usd:
+        export_usd(plan, args.output / "impact.usdc")
+    if args.motion:
+        export_motion(plan, swing, args.output / "motion.usdc")
+
+
+if __name__ == "__main__":
+    main()
