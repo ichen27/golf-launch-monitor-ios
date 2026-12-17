@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension GameMap {
+  var summary: String {
+    id == "pebble" ? "\(holes) holes  /  Par 72" : "\(holes) holes"
+  }
+}
+
 struct CoursePhoto: View {
   let height: CGFloat
   var body: some View {
@@ -116,6 +122,7 @@ extension GameOptions {
 
 struct GameSetup: View {
   let map: GameMap
+  let backToCourses: () -> Void
   let openPilot: ((ImpactPilot) -> Void)?
   @State private var position: PhonePosition
   let proceed: (GameOptions, GameCamera) -> Void
@@ -125,11 +132,12 @@ struct GameSetup: View {
   @State private var placement = false
   @State private var closeSetup = false
   @Environment(\.dynamicTypeSize) private var typeSize
-  @Environment(\.dismiss) private var dismiss
 
-  init(map: GameMap, initialCamera: GameCamera = .preferred(), openPilot: ((ImpactPilot) -> Void)? = nil,
+  init(map: GameMap, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
+       openPilot: ((ImpactPilot) -> Void)? = nil,
        proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
+    self.backToCourses = backToCourses
     _position = State(initialValue: PhonePosition(initialCamera))
     self.openPilot = openPilot
     self.proceed = proceed
@@ -161,7 +169,7 @@ struct GameSetup: View {
       if map.mode == .course {
         Text("Set up round").font(.headline).frame(maxWidth: .infinity, minHeight: 56)
           .overlay(alignment: .leading) {
-            Button { dismiss() } label: {
+            Button(action: backToCourses) {
               Image(systemName: "chevron.left").frame(width: 44, height: 44)
             }.buttonStyle(.plain).accessibilityLabel("Back").accessibilityIdentifier("closeSetup")
               .padding(.leading, 8)
@@ -231,7 +239,7 @@ struct GameSetup: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
         VStack(alignment: .leading, spacing: 5) {
-          Text(map.id == "pebble" ? "18 HOLES  /  PAR 72" : "\(map.holes) HOLES")
+          Text(map.summary.uppercased())
             .font(.caption2.bold()).tracking(1.5).foregroundStyle(quiet)
           Text(map.name).font(.title.bold())
         }

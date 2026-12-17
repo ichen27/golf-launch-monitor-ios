@@ -12,7 +12,7 @@ Only the existing session and camera handlers can persist a score or request a c
 
 ## Play and review
 
-1. Choose **Range**, **Play a Course** or **Closest to the Pin**. Under **Position**, tap **Behind** or **Trail side**, then **Set up camera**. Leaving the setup screen before starting creates no session. Starting play saves the session even before the first swing. Back 9 begins on hole 10.
+1. Choose **Range**, **Play a Course → Pebble Beach** or **Closest to the Pin**. From round setup, **Back** returns to the course list. Under **Position**, tap **Behind** or **Trail side**, then **Set up camera**. Leaving the setup screen before starting creates no session. Starting play saves the session even before the first swing. Back 9 begins on hole 10.
 2. Follow [camera setup](../iOS/README.md#play-a-swing). For **Behind**, frame the body, set the square and start the selected game. For **Trail side**, position the square, enter **Lens height**, tap **Mark aim** and start the selected activity. Place one ball in the zone and wait for Ready. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.

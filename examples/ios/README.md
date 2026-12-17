@@ -20,6 +20,8 @@ Captured on the Dimple Mat Alignment simulator at [8508a8c](https://github.com/i
 
 Choose Range, Play a Course, Closest to the Pin or [Shot Lab](../../iOS/README.md#shot-lab). Use **Resume** to return to an unfinished session with its original camera. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
 
+Tap **Play a Course** to [see the available courses](course-selection.png). Select **Pebble Beach** to choose holes, set rules and pick a camera position.
+
 ## Shot Lab
 
 The iPhone 18 Pro simulator ran [9438fd2](https://github.com/ichen27/golf-launch-monitor-ios/commit/9438fd2) with synthetic clips. The numbers illustrate the app’s estimates. The installed Unity framework and scene data matched the simulator export. Shot Lab keeps the camera open without starting a 3D scene.
