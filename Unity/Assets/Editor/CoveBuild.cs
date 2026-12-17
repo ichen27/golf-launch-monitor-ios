@@ -34,6 +34,8 @@ namespace SwingScope
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
             QualitySettings.renderPipeline = urp;
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.iOS.targetOSVersionString = "17.0";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.productName = "SwingScope Golf";
