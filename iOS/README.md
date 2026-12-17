@@ -234,6 +234,10 @@ For the earlier manual analysis flow, launch the simulator with `-exampleRecorde
 
 ## Enable inference
 
+### Shared impact comparison
+
+To compare the [shared impact model](../docs/SHARED-IMPACT.md) with the recorded shot, set `DIMPLE_SHARED_IMPACT` to the absolute path of the trained `SharedImpact.json` in the target's Xcode build settings. Use the `confidence` training recipe for version 2. Its per-field weights reduce adjustments to well-supported club readings. Older version 1 exports ignore the weights. Keep the existing camera exports. New regulation shots with a supported launch can show **Compare impact estimates** under **Impact** and **Data**. The camera model still supplies the score. Without this setting the build removes the shared weights and saves only the available evidence. The [reference validation tool](../docs/SHARED-VALIDATION.md) runs offline.
+
 ### Horizontal capture exports
 
 Set absolute paths as Xcode build settings. A checkout without private exports still builds. The build log lists the selected files. Rebuilding with the settings removed clears the corresponding bundled models.

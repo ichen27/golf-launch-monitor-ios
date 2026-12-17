@@ -4,6 +4,8 @@ import Foundation
 struct StrikeAttempt {
   let burst: StrikeCapture
   let ballRefinements: Int
+  var ballFitErrors: SIMD3<Double>?
+  var closeTrack: TrailImpact?
   let launch: Launch?
   let club: StrikeClub?
   let horizontalDelivery: HorizontalDelivery?
@@ -132,6 +134,8 @@ struct StrikeAttempt {
           impactSeconds: $0.impactSeconds, medianPixelError: $0.medianPixelError)
       }
       let tracked = raw.flatMap { TrailImpact.measure(burst, launch: $0) }
+      ballFitErrors = raw?.fitErrors
+      closeTrack = tracked
       let pair = raw.flatMap { estimate in
         model?.resolve(burst, launch: estimate, track: tracked)
       }
@@ -161,6 +165,7 @@ struct StrikeAttempt {
     ballRefinements = changed
     let raw = burst.launch
     let estimate = changed == 0 ? raw : refined.launch
+    ballFitErrors = estimate?.fitErrors
     // Keep the scale, club and marker models in their original coordinate system.
     // Their training assumed unmodified ball contours and timestamps.
     let (head, points) = StrikeClub.observed(burst, launch: raw)
@@ -250,7 +255,7 @@ struct StrikeFit: Decodable {
     return StrikeClub(
       speedMPS: club.speedMPS + delta("club_mps", 4), pathDeg: club.pathDeg + delta("path_deg", 10),
       faceDeg: club.faceDeg, lateralMM: club.lateralMM.map { $0 + delta("lateral_mm", 18) },
-      points: club.points)
+      points: club.points, edgeFit: club.edgeFit)
   }
 
   func scale(_ capture: StrikeCapture, _ launch: StrikeLaunch) -> Double {

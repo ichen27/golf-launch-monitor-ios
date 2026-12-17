@@ -10,7 +10,7 @@ mkdir -p "$work/Sources/SwingScope" "$work/Tests/HorizontalTests"
 cp iOS/Tools/portable/HorizontalPackage.swift "$work/Package.swift"
 cp "${strike_sources[@]}" "$work/Sources/SwingScope/"
 cp iOS/Tools/portable/HorizontalIntegrationTests.swift "$work/Tests/HorizontalTests/"
-cp iOS/Tests/{HorizontalDelivery,StrikeBallML,StrikeLaunch,StrikeNetwork,StrikeRotation}Tests.swift \
+cp iOS/Tests/{HorizontalDelivery,SharedImpact,StrikeBallML,StrikeLaunch,StrikeNetwork,StrikeRotation}Tests.swift \
   "$work/Tests/HorizontalTests/"
 if [[ $(uname -s) == Linux ]]; then
   command -v node >/dev/null || { echo 'Node is required for the Linux flight check.' >&2; exit 1; }

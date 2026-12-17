@@ -29,6 +29,9 @@ struct PortraitAnalysis: Codable {
 
   var clubApproach: PortraitClubTrace.Approach?
   var fitErrorPixels: Double?
+  var ballPixelErrors: SIMD3<Double>?
+  var visibleClubFrames: Int?
+  var centersOnly: Bool?
   // Historical correction v1 is never consumed by projection or gameplay.
   var historyV1: [Double]?
 
@@ -202,7 +205,8 @@ struct PortraitAnalysis: Codable {
         addressRefined: mark != nil, values: result.values, track: result.track,
         optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch,
         clubApproach: approach, fitErrorPixels: result.station[16],
-        historyV1: PortraitSolver.comparison(result.station))
+        ballPixelErrors: result.pixelErrors, visibleClubFrames: result.visibleClubFrames,
+        centersOnly: result.centersOnly, historyV1: PortraitSolver.comparison(result.station))
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
     if clip.foam != nil {

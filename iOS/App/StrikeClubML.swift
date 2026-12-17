@@ -75,6 +75,7 @@ enum StrikeClubML {
       pathDeg: adjust(club.pathDeg, 4, 6, -30...30),
       faceDeg: club.faceDeg.map { adjust($0, 5, 3, -30...30) },
       lateralMM: club.lateralMM.map { adjust($0, 6, 12, -55...55) },
-      points: club.points, woodProbability: club.woodProbability, imageConfidence: support)
+      points: club.points, woodProbability: club.woodProbability, imageConfidence: support,
+      edgeFit: club.edgeFit)
   }
 }

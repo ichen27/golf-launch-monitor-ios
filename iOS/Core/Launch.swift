@@ -6,6 +6,8 @@ struct Detection: Codable {
   var diameter: Double
   var time: Double
   var probability: Double
+  // PrecisionNet absolute error scales in x, y and diameter pixels.
+  var pixelErrors: SIMD3<Double>?
 }
 
 struct Launch: Codable {

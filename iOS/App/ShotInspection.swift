@@ -77,6 +77,9 @@ struct ShotInspection: View {
                 ContentUnavailableView("No impact reading", systemImage: "scope",
                   description: Text("This shot has no usable launch or club delivery."))
               }
+              if let impact = shot.sharedImpact {
+                ImpactComparison(impact: impact).padding(14).surface()
+              }
             case .data:
               InspectionData(shot: shot, reading: review)
             }
@@ -287,6 +290,167 @@ struct InspectionData: View {
       } else {
         Text(shot.status).foregroundStyle(quiet)
       }
+      if let impact = shot.sharedImpact {
+        ImpactComparison(impact: impact).padding(14).surface()
+      }
     }.accessibilityIdentifier("inspectionData")
+  }
+}
+
+/// Compare values saved together at capture, even when replay has newer readings.
+struct ImpactComparison: View {
+  let impact: SharedImpact
+
+  private var position: String {
+    switch impact.view {
+    case .behind: "Behind"
+    case .trail: "Trail"
+    case .lead: "Lead"
+    case .close: "Close Trail"
+    }
+  }
+
+  private func row(
+    _ label: String, source: String?, saved: String, candidate: String? = nil
+  ) -> some View {
+    let title = [label, source].compactMap { $0 }.joined(separator: " · ")
+    let value = saved == "—" ? "Unavailable" : saved
+    return VStack(alignment: .leading, spacing: 3) {
+      Text(title).font(.caption).foregroundStyle(quiet)
+      Text(candidate.map { "\(saved) → \($0)" } ?? saved)
+        .font(.body.weight(.medium).monospacedDigit())
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(title)
+    .accessibilityValue(candidate.map { "Recorded \(value), candidate \($0)" } ?? value)
+  }
+
+  @ViewBuilder private var spin: some View {
+    let original = impact.spin
+    let prediction = impact.candidate
+    if prediction != nil || original?.rpm != nil || original?.axisDegrees != nil {
+      let source = original?.source.rawValue.capitalized
+      row("Spin rate", source: source, saved: ImpactReading.number(original?.rpm, "rpm", places: 0),
+        candidate: prediction.map { ImpactReading.number($0.rpm, "rpm", places: 0) })
+      row("Spin axis", source: source, saved: ImpactReading.angle(original?.axisDegrees, lateral: true),
+        candidate: prediction.map { ImpactReading.angle($0.axis, lateral: true) })
+    }
+    if let optical = impact.optical, original?.source != .optical,
+      optical.source == .optical, let rpm = optical.rpm {
+      row("Optical check", source: "For review only",
+        saved: ImpactReading.number(rpm, "rpm", places: 0) + " · "
+          + ImpactReading.angle(optical.axisDegrees, lateral: true))
+    }
+  }
+
+  @ViewBuilder private func field(_ key: SharedImpact.Field) -> some View {
+    let reading = impact.readings[key]
+    let estimate = impact.candidate?.delivery[key].map { key.comparisonValue($0) }
+    let source = reading?.comparisonSource
+    // The visible edge and striking surface have different origins.
+    if reading?.source == .projected && (key == .lateralMM || key == .face) {
+      if key == .lateralMM {
+        row("From edge center", source: source,
+          saved: ImpactReading.number(reading?.value, "mm", lateral: true))
+      } else {
+        row("Visible face", source: source, saved: key.comparisonValue(reading?.value))
+      }
+      if let estimate {
+        row(key.comparisonTitle, source: nil, saved: "—", candidate: estimate)
+      }
+    } else if reading != nil || estimate != nil {
+      row(key.comparisonTitle, source: source,
+        saved: key.comparisonValue(reading?.value), candidate: estimate)
+    }
+    if let error = reading?.errorScale, error.isFinite, error > 0 {
+      Text("Expected absolute error · \(key.comparisonValue(error, error: true))")
+        .font(.caption).foregroundStyle(quiet)
+    }
+  }
+
+  @ViewBuilder private var evidenceGuide: some View {
+    if impact.readings.values.contains(where: { $0.comparisonWeight != nil }) {
+      Text("Confidence ranges from 0 to 1. Higher values indicate stronger camera evidence. The version 2 model uses these weights to limit corrections.")
+        .foregroundStyle(quiet)
+    }
+    if impact.readings.values.contains(where: { $0.source == .inferred }) {
+      Text("Inferred values come from other readings for this shot.")
+    }
+  }
+
+  var body: some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 10) {
+        Text([position, impact.club].filter { !$0.isEmpty }.joined(separator: " · "))
+          .font(.subheadline.bold())
+        if impact.candidate != nil {
+          Text("Recorded → Candidate").font(.subheadline.bold()).foregroundStyle(accent)
+          Text("This estimate uses simulated training data. It skips recorded spin and inferred readings. Your flight and score stay unchanged.")
+        }
+        if !impact.reason.isEmpty { Text(impact.reason) }
+        Divider()
+        spin
+        evidenceGuide
+        ForEach(SharedImpact.Field.allCases, id: \.self) { key in field(key) }
+        if impact.readings.values.contains(where: { ($0.errorScale ?? 0) > 0 }) {
+          Text("The error estimates come from a synthetic model and may differ on a phone.")
+        }
+        if impact.candidate != nil {
+          Text("Source labels describe the recorded values. A dash means no comparable reading was recorded.")
+        }
+        if let model = impact.modelID, !model.isEmpty {
+          Text("Model · \(String(model.prefix(12)))").font(.caption.monospaced()).textSelection(.enabled)
+        }
+      }.font(.footnote).foregroundStyle(linen).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+    } label: {
+      VStack(alignment: .leading, spacing: 3) {
+        Text(impact.candidate == nil ? "Impact evidence" : "Compare impact estimates")
+          .font(.headline).foregroundStyle(linen)
+        Text(impact.candidate == nil ? "Recorded measurements" : "Synthetic model · Review only")
+          .font(.caption).foregroundStyle(quiet)
+      }.frame(minHeight: 44)
+    }.tint(accent).accessibilityIdentifier("impactComparison")
+  }
+}
+
+private extension SharedImpact.Reading {
+  var comparisonWeight: Double? {
+    guard source != .inferred, let confidence, (0...1).contains(confidence) else { return nil }
+    return confidence
+  }
+
+  // The row uses this label for VoiceOver as well as the visible source.
+  var comparisonSource: String {
+    let label = source.rawValue.capitalized
+    guard let weight = comparisonWeight else { return label }
+    return label + " · Confidence " + weight.formatted(.number.precision(.fractionLength(2)))
+  }
+}
+
+private extension SharedImpact.Field {
+  var comparisonTitle: String {
+    switch self {
+    case .mph: "Ball speed"
+    case .elevation: "Launch angle"
+    case .direction: "Launch direction"
+    case .speed: "Club speed"
+    case .path: "Club path"
+    case .attack: "Attack angle"
+    case .face: "Club face"
+    case .loft: "Dynamic loft"
+    case .lateralMM: "Strike across face"
+    case .heightMM: "Strike height"
+    }
+  }
+
+  func comparisonValue(_ value: Double?, error: Bool = false) -> String {
+    switch self {
+    case .mph, .speed: ImpactReading.number(value, "mph")
+    case .elevation, .attack, .loft: ImpactReading.angle(value)
+    case .direction, .path, .face: ImpactReading.angle(value, lateral: !error)
+    case .lateralMM, .heightMM:
+      error ? ImpactReading.number(value, "mm") : ImpactReading.strike(value, vertical: self == .heightMM)
+    }
   }
 }

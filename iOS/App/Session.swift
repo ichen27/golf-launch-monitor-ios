@@ -788,6 +788,7 @@ final class Session: ObservableObject {
               mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
             optical: analysis.spin?.source == .optical, study: study.flight)
         }
+        shot.sharedImpact = SharedImpactCapture.horizontal(shot)
       } catch { shot.error = error.localizedDescription }
       do {
         try shot.save()

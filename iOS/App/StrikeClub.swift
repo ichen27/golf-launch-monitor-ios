@@ -14,6 +14,11 @@ struct StrikeClub {
   // exact club, nor establishes the accuracy of the delivery estimates.
   var woodProbability: Double? = nil
   var imageConfidence: Double? = nil
+  struct EdgeFit {
+    let alongRMS, crossRMS, angleRMS: Double
+    let normals: Int
+  }
+  var edgeFit: EdgeFit?
 
   private struct Edge {
     let point: StrikeSample
@@ -298,10 +303,12 @@ struct StrikeClub {
       let corrected = observed - SIMD2(along.speed(t), cross.speed(t)) * rowTime
       return (edge.x, atan(-corrected.x / corrected.y))
     }
+    var angleRMS = 0.0
     if normals.count >= 3, let end = normals.last, end.0 >= -0.18 {
       let rotation = Line(normals)
       let angle = rotation.at(target)
       if rotation.rms < 0.045, abs(rotation.slope) < 1.5, abs(angle) < .pi / 6 {
+        angleRMS = rotation.rms
         face = angle * 180 / .pi
         // Tangential distance from the visible edge midpoint to the ball.
         // This signed proxy is not a measurement of vertical strike location.
@@ -311,6 +318,8 @@ struct StrikeClub {
     }
     return StrikeClub(
       speedMPS: speed, pathDeg: path * 180 / .pi,
-      faceDeg: face, lateralMM: lateral, points: track.map(\.point))
+      faceDeg: face, lateralMM: lateral, points: track.map(\.point),
+      edgeFit: EdgeFit(alongRMS: along.bend.rms, crossRMS: cross.bend.rms,
+        angleRMS: angleRMS, normals: normals.count))
   }
 }

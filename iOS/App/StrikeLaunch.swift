@@ -6,6 +6,8 @@ import Foundation
 struct StrikeLaunch {
   let speedMPS, elevationDeg, azimuthDeg: Double
   let impactSeconds, medianPixelError: Double
+  // Fraction of each fit tolerance used by speed, elevation and azimuth.
+  var fitErrors: SIMD3<Double>?
 
   private struct Observation {
     let center: SIMD2<Double>
@@ -132,7 +134,7 @@ struct StrikeLaunch {
       }
     }
 
-    let result = best.launch
+    var result = best.launch
     guard (5...92).contains(result.speedMPS), (0.5...60).contains(result.elevationDeg),
       abs(result.azimuthDeg) < 30, best.maxCenterError < 3, best.maxSizeError < 0.18,
       best.cost / Double(flight.count) < 4,
@@ -140,14 +142,18 @@ struct StrikeLaunch {
     else { return nil }
     // Even with good reprojection, a short arc can permit different impact
     // times and substantially different launch angles within pixel noise.
+    let depthFraction = best.depthUncertainty / (0.04 * result.speedMPS)
+    var errors = SIMD3(best.maxSizeError / 0.18, depthFraction * s, depthFraction * c)
     for trial in trials where trial.cost <= best.cost + 4 {
-      if abs(trial.launch.elevationDeg - result.elevationDeg) > 3
-        || abs(trial.launch.azimuthDeg - result.azimuthDeg) > 3
-        || abs(trial.launch.speedMPS - result.speedMPS) > 2
-      {
-        return nil
-      }
+      let speed = abs(trial.launch.speedMPS - result.speedMPS)
+      let elevation = abs(trial.launch.elevationDeg - result.elevationDeg)
+      let direction = abs(trial.launch.azimuthDeg - result.azimuthDeg)
+      if speed > 2 || elevation > 3 || direction > 3 { return nil }
+      errors.x = max(errors.x, speed / 2)
+      errors.y = max(errors.y, elevation / 3)
+      errors.z = max(errors.z, direction / 3)
     }
+    result.fitErrors = errors
     return result
   }
 }

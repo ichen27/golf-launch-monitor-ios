@@ -33,7 +33,8 @@ enum PortraitSolver {
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String,
     teeMM: Int? = nil
-  ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double])? {
+  ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double],
+    pixelErrors: SIMD3<Double>?, visibleClubFrames: Int, centersOnly: Bool)? {
     guard eye.count == 3, eye.allSatisfy(\.isFinite),
       matrix.count == 3, matrix.allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isFinite) }),
       offset.count == 2,
@@ -99,7 +100,12 @@ enum PortraitSolver {
         values = try residualModel.get().correct(station)
       }
     #endif
-    return (values, track, clubFromLaunch, station)
+    // Preserve only uncertainties from the winning track. Keep the five
+    // columns consumed by optical rotation and archived replay unchanged.
+    let errors = path.compactMap(\.pixelErrors)
+    let mean = errors.isEmpty ? nil : errors.reduce(SIMD3<Double>.zero, +) / Double(errors.count)
+    let visible = stride(from: 8, to: motion.count, by: 10).filter { motion[$0] > 0 }.count
+    return (values, track, clubFromLaunch, station, mean, visible, offStation)
   }
 
   // Approximate the depth of the club at ground level from the lower edge
@@ -169,6 +175,7 @@ enum PortraitSolver {
     let xy: XY
     let diameter: Double
     let confidence: Double
+    let pixelErrors: SIMD3<Double>?
   }
 
   // A club highlight can score well in every frame and stay in view longer than
@@ -274,7 +281,10 @@ enum PortraitSolver {
           history = chain
           weight = score
         }
-        history.append(Dot(frame: Double(i), tick: tick, xy: xy, diameter: p[2], confidence: p[3]))
+        let errors = p.count == 7 && p.suffix(3).allSatisfy { $0.isFinite && $0 > 0 }
+          ? SIMD3<Double>(p.suffix(3)) : nil
+        history.append(Dot(frame: Double(i), tick: tick, xy: xy, diameter: p[2],
+          confidence: p[3], pixelErrors: errors))
         let quality = appearance(frames[i], at: xy, diameter: p[2], reference: reference).quality
         paths.append((history, weight + (p[3] + 0.25) * (0.15 + 0.85 * quality)))
       }
