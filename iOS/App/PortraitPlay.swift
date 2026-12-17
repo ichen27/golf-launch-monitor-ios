@@ -41,6 +41,9 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var armed = false
   @Published private(set) var pending = false
   @Published private(set) var saving = 0
+  @Published private(set) var keeping = false
+  @Published private(set) var lastKept: FullSwingClip?
+  @Published var keepStatus: String?
   @Published private(set) var count = 0
   @Published private(set) var reads = 0
   struct ShotSaveFailure: LocalizedError {
@@ -123,6 +126,13 @@ enum PortraitMode: String, CaseIterable {
   }
 
   func landed() { flightID = nil }
+
+  func keepRecent() {
+    guard active, !keeping, let monitor else { return }
+    keepStatus = nil
+    keeping = true
+    monitor.keepRecent()
+  }
 
   var finishingSwing: Bool { committing || reservation != nil || saving > 0 }
   var message: String {
@@ -219,6 +229,9 @@ enum PortraitMode: String, CaseIterable {
     recorder.club = setup.club
     recorder.teeMM = setup.teeMM ?? PortraitClubSelection(setup.club).teeMM
     count = 0
+    keeping = false
+    keepStatus = nil
+    lastKept = nil
     reads = 0
     latest = nil
     latestLabShot = nil
@@ -237,8 +250,10 @@ enum PortraitMode: String, CaseIterable {
       count = summary.recordings.count
       reads = summary.accepted.count
       latestLabShot = summary.accepted.first
-      latest = prior
-      last = prior?.id ?? latestLabShot?.id
+      latest = recordings.filter { !$0.manuallyKept }.max {
+        ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0)
+      }
+      last = latest?.id ?? latestLabShot?.id
       if last != latestLabShot?.id { missedID = last }
     }
     captureFailure = nil
@@ -340,6 +355,18 @@ enum PortraitMode: String, CaseIterable {
         reservation = id
       }
       candidateEligible = nil
+    case .kept(let result):
+      // This copy may finish during a real swing. Never consume its watch,
+      // override the latest read or announce a failed detection.
+      keeping = false
+      switch result {
+      case .success(let clip):
+        count += 1
+        lastKept = clip
+        keepStatus = String(format: "Kept %.1f s in Clips · Video only", clip.clock?.seconds.last ?? 0)
+      case .failure(let error):
+        keepStatus = "Video copy failed · " + error.localizedDescription
+      }
     case .saved(let clip):
       guard capturing.remove(clip.id) != nil else { return }
       count += 1
@@ -391,8 +418,8 @@ enum PortraitMode: String, CaseIterable {
       guard let flight = result.projection else {
         if let foam = result.foam, let launch = foam.launch, launch.mph.isFinite, launch.mph > 0 {
           if last == clip.id {
-            if mode == .shotLab { missedID = clip.id }
-            feedback = String(format: "Foam tracked at %.1f mph · %@", launch.mph, foam.status)
+            missedID = clip.id
+            feedback = String(format: "Foam tracked at %.1f mph · %@ · Video saved", launch.mph, foam.status)
           }
           // Leave carry blank and the game watch open for the next shot.
           return
@@ -425,7 +452,7 @@ enum PortraitMode: String, CaseIterable {
     } catch {
       if last == clip.id {
         missedID = clip.id
-        feedback = "No score · Video saved · " + error.localizedDescription
+        feedback = "Video saved · " + error.localizedDescription
       }
       // Leave the same watch pending for a legitimate next ball.
     }
@@ -506,6 +533,7 @@ enum PortraitMode: String, CaseIterable {
     cancel?(NSNull(), nil)
     capturing.removeAll()
     saving = 0
+    keeping = false
     lowContrast = false
     inspecting = false
     reviewing = false

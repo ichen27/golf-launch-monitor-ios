@@ -101,7 +101,9 @@ struct PortraitPlayView: View {
     if ready { return "Ready to swing" }
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
-    if play.missedID != nil { return "No read · Hit again" }
+    if play.missedID != nil {
+      return lab || play.feedback.isEmpty ? "Video saved · Try again" : play.feedback
+    }
     if resultID != nil { return "Shot complete" }
     return play.message
   }
@@ -125,6 +127,17 @@ struct PortraitPlayView: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .clipped()
+      .overlay(alignment: .bottom) {
+        if let status = play.keepStatus {
+          Text(status).font(.footnote.weight(.semibold)).foregroundStyle(.white)
+            .padding(12).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
+            .padding(12).allowsHitTesting(false)
+            .task(id: status) {
+              do { try await Task.sleep(for: .seconds(4)) } catch { return }
+              play.keepStatus = nil
+            }
+        }
+      }
       footer
     }
     .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
@@ -154,7 +167,7 @@ struct PortraitPlayView: View {
       if wasReady && !nowReady { speech.stop() }
     }
     .onChange(of: play.missedID) { _, id in
-      if speak && id != nil && !play.paused && !inFlight { speech.say("No read. Try again.") }
+      if speak && id != nil && !play.paused && !inFlight { speech.say("Video saved. No score.") }
     }
     .onChange(of: play.displayedLabShot?.id) { _, _ in
       guard let shot = play.displayedLabShot,
@@ -270,6 +283,18 @@ struct PortraitPlayView: View {
       Spacer()
       Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
       Spacer()
+      if !finished {
+        Button {
+          play.keepRecent()
+        } label: {
+          Label(play.keeping ? "Saving…" : "Keep last 6s", systemImage: "gobackward")
+            .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(minHeight: 44).foregroundStyle(accent)
+        }
+        .accessibilityHint("Save up to six seconds of recent video in Clips without scoring.")
+        .accessibilityIdentifier("portraitKeepRecent")
+        .disabled(play.keeping || play.paused)
+      }
       views
     }.buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 4)
   }
@@ -311,8 +336,15 @@ struct PortraitPlayView: View {
         } label: {
           Label("Last clip", systemImage: "film")
         }
-      } else if mostRecent == nil {
+      } else if mostRecent == nil && play.lastKept == nil {
         Text("Swing to see Impact, Data and Replay.")
+      }
+      if let clip = play.lastKept {
+        Button {
+          inspect(.clip(clip))
+        } label: {
+          Label("Last kept video", systemImage: "film")
+        }
       }
     } label: {
       Image(systemName: "square.grid.2x2").frame(width: 44, height: 44)

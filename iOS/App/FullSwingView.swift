@@ -1145,7 +1145,8 @@ struct FullSwingView: View {
           VStack {
             HStack {
               VStack(alignment: .leading, spacing: 3) {
-                Text("\(clip.club) · \(clip.mount.rawValue.capitalized)").font(.headline)
+                Text("\(clip.club) · \(clip.impactPosition?.rawValue ?? clip.mount.rawValue.capitalized)")
+                  .font(.headline)
                 Text(clip.requestedAt.formatted()).font(.caption)
                 Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
               }
@@ -1170,7 +1171,7 @@ struct FullSwingView: View {
                 Image(systemName: "square.and.arrow.up").frame(width: 42, height: 44)
               }.accessibilityLabel("Share movie and camera data")
             }
-            if clip.viewpoint == .trailArm, PortraitAnalysis.available {
+            if clip.viewpoint == .trailArm, !clip.manuallyKept, PortraitAnalysis.available {
               resultButton(clip)
             }
           }.padding(12).surface()

@@ -14,6 +14,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   var onPreview: ((CGImage) -> Void)?
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
+  var onHistoryError: ((String) -> Void)?
 
   private let closeMode: Bool
   private let queue = DispatchQueue(label: "dimple.strike.capture", qos: .userInitiated)
@@ -33,6 +34,11 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
   private var scratch = [UInt8]()
   private var scratchWidth = 0
+  private var history: PortraitBuffer?
+  private var historyEnabled = false
+  private var rate = 0
+  private var dimensions: (width: Int, height: Int)?
+  private var historyFOV = 0.0
 
   init(close: Bool = false) {
     closeMode = close
@@ -63,7 +69,77 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     queue.async { self.close() }
   }
 
+  // The high-speed tracker always operates on its original luma path. Only
+  // an active session may allocate the separate compressed video history.
+  func setHistoryEnabled(_ enabled: Bool) {
+    queue.async {
+      self.historyEnabled = enabled
+      if enabled {
+        self.startHistoryIfNeeded()
+      } else {
+        self.stopHistory()
+      }
+    }
+  }
+
+  private func startHistoryIfNeeded() {
+    guard historyEnabled, history == nil, let id = running, rate > 0 else { return }
+    do {
+      history = try PortraitBuffer(fps: rate, mount: .landscape) { [weak self] message in
+        self?.historyFailed(message, id: id)
+      }
+    } catch {
+      historyFailed(error.localizedDescription, id: id)
+    }
+  }
+
+  private func stopHistory() {
+    historyEnabled = false
+    history?.stop()
+    history = nil
+    dimensions = nil
+    historyFOV = 0
+  }
+
+  private func historyFailed(_ message: String, id: UUID) {
+    stopHistory()
+    DispatchQueue.main.async {
+      guard self.requested == id else { return }
+      self.onHistoryError?(message)
+    }
+  }
+
+  func keepHistory(
+    club: String, foam: PracticeBall?, completion: @escaping (Result<Double, Error>) -> Void
+  ) {
+    queue.async {
+      guard let history = self.history, let size = self.dimensions, let lens = self.lens,
+        self.historyFOV > 0, self.historyFOV < 180
+      else {
+        DispatchQueue.main.async { completion(.failure(Issue("No active video history."))) }
+        return
+      }
+      let info = CaptureInfo(
+        fps: self.rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
+        iso: Double(lens.iso), camera: lens.localizedName, demo: false)
+      let up = self.motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
+      let clip = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: club, mount: .landscape, capture: info,
+        viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil,
+        focalPixels: Double(size.width) / (2 * tan(self.historyFOV * .pi / 360)),
+        upRaw: up, configuredReadoutSeconds: nil, foam: foam,
+        impactPosition: self.closeMode ? .trail : .lead)
+      history.store(clip, impact: nil) { result in
+        DispatchQueue.main.async {
+          completion(result.map { $0.clock?.seconds.last ?? 0 })
+        }
+      }
+    }
+  }
+
   private func close() {
+    stopHistory()
+    rate = 0
     running = nil
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
     observers.removeAll()
@@ -112,6 +188,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       guard session.isRunning else {
         throw Issue("Camera did not start. Check device availability.")
       }
+      self.rate = rate
+      startHistoryIfNeeded()
       DispatchQueue.main.async {
         if self.requested == id { self.onRate?(rate) }
       }
@@ -273,6 +351,13 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     else { return }
     let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
     guard time.isFinite else { return }
+    let width = CVPixelBufferGetWidth(pixel)
+    let fov = fieldOfView(sample, width: width)
+    if let history {
+      dimensions = (width, CVPixelBufferGetHeight(pixel))
+      historyFOV = fov
+      history.append(sample)
+    }
     if let gravity = motion.deviceMotion?.gravity {
       guard CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess else { return }
       defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
@@ -285,7 +370,6 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       // Same raw axes as Camera's up vector (g.y, -g.x, g.z).
       let tilt = atan2(-gravity.z, hypot(gravity.x, gravity.y)) * 180 / .pi
       let roll = atan2(gravity.y, -gravity.x) * 180 / .pi
-      let fov = fieldOfView(sample, width: CVPixelBufferGetWidth(pixel))
       luma.withUnsafeBufferPointer { bytes in
         if let base = bytes.baseAddress {
           onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0, chroma)

@@ -243,6 +243,48 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(recorder.teeMM, 12)
   }
 
+  @MainActor func testKeptVideoHasNoImpactAndCannotConsumeAWatch() throws {
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
+      focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    let zone = PortraitZone.suggested(low: false)
+    let session = UUID()
+    let monitor = try PortraitMonitor(setup: setup, session: session, sequence: 3, zone: zone) { _ in }
+    defer { monitor.stop() }
+    let manual = monitor.makeClip(ball: nil, up: V3(setup.upRaw), info: setup.capture, date: Date())
+    let clip = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(manual))
+    XCTAssertTrue(clip.manuallyKept)
+    XCTAssertEqual(clip.automatic?.session, session)
+    XCTAssertEqual(clip.automatic?.sequence, 4)
+    XCTAssertEqual(clip.automatic?.zone, zone)
+    XCTAssertNil(clip.automatic?.detectedAt)
+    XCTAssertNil(clip.automatic?.ballRaw)
+    XCTAssertNil(clip.automatic?.offsetSeconds)
+    XCTAssertNil(clip.alignment)
+    let play = PortraitPlay()
+    play.receive(.armed)
+    play.receive(.kept(.success(clip)))
+    XCTAssertTrue(play.armed)
+    XCTAssertNil(play.missedID)
+    XCTAssertNil(play.reservation)
+    XCTAssertNil(play.latest)
+    XCTAssertEqual(play.lastKept?.id, clip.id)
+    XCTAssertEqual(play.count, 1)
+    XCTAssertEqual(play.reads, 0)
+    let live = monitor.makeClip(
+      ball: zone.center, up: V3(setup.upRaw), info: setup.capture, date: Date())
+    XCTAssertFalse(live.manuallyKept)
+    XCTAssertEqual(live.automatic?.sequence, 5)
+    XCTAssertNotNil(live.automatic?.detectedAt)
+    play.receive(.departure(live.id))
+    play.receive(.kept(.failure(Issue("No space"))))
+    XCTAssertNil(play.captureFailure)
+    XCTAssertTrue(play.keepStatus?.contains("No space") == true)
+    XCTAssertEqual(play.saving, 1)
+    XCTAssertEqual(play.count, 1)
+  }
+
   @MainActor func testUprightTimingIsDistinctAndRejectsUnsupportedReadout() {
     let vertical = FullSwingRecorder(viewpoint: .trailArm)
     let horizontal = FullSwingRecorder(viewpoint: .rear)
