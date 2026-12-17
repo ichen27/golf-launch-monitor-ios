@@ -1,0 +1,22 @@
+{
+  "schema": 1, "dataset": "toy", "version": "1",
+  "mode": "rendered", "split": "dev", "stage": "raw",
+  "rows": [
+    {
+      "event_id": "a", "family_id": "1", "view": "behind", "ball": "regulation",
+      "kind": "strike", "club": "7i", "scene": "indoor",
+      "reference": {"ball_mph": 100, "elevation_deg": 17, "direction_deg": 0,
+                    "club_mph": 80, "lateral_mm": -6, "height_mm": 1,
+                    "spin_rpm": 6000, "axis_deg": -179}
+    },
+    {
+      "event_id": "b", "family_id": "2", "view": "behind", "ball": "regulation",
+      "kind": "strike", "club": "Driver", "scene": "outdoor",
+      "reference": {"ball_mph": 140, "elevation_deg": 11, "direction_deg": -1}
+    },
+    {
+      "event_id": "c", "family_id": "1", "view": "behind", "ball": "regulation",
+      "kind": "control", "club": "7i", "scene": "indoor", "reference": {}
+    }
+  ]
+}
