@@ -6,7 +6,7 @@ struct StrikeSample {
   let x, y, diameter, time: Double
 }
 
-/// One shot on the camera queue. The square constrains acquisition only.
+/// One shot on the camera queue. The projected mat footprint constrains acquisition only.
 /// After lock, check the measured footprint, then track across the whole frame.
 /// The caller retains the luma plane only for the duration of process().
 final class StrikeTracker {
@@ -19,6 +19,7 @@ final class StrikeTracker {
   private var lastTime: Double?
   private var threshold: UInt8 = 0
   private var background = [UInt8]()
+  var restingLuma: [UInt8] { background }
   private var frameWidth = 0
   private var partialFrames = 0
   private var outgoing = [StrikeSample]()
@@ -38,7 +39,7 @@ final class StrikeTracker {
   /// so the app can explain a no-read and rearm for the next shot.
   func process(
     luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
-    closeFOV: Double? = nil
+    closeFOV: Double? = nil, inZone: ((StrikeSample) -> Bool)? = nil
   ) -> [StrikeSample]? {
     guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
       (0..<Double(height)).contains(seedY),
@@ -55,8 +56,10 @@ final class StrikeTracker {
     frameWidth = width
     lastTime = time
     let frame = Frame(image: luma, width: width, height: height, pitch: stride, time: time)
+    // An updated camera pose must not manufacture a launch out of a stale lock.
+    if let locked, inZone?(locked) == false { reset() }
     guard let rest = locked else {
-      acquire(frame, closeFOV: closeFOV)
+      acquire(frame, closeFOV: closeFOV, inZone: inZone)
       return nil
     }
 
@@ -112,7 +115,9 @@ final class StrikeTracker {
     return nil
   }
 
-  private func acquire(_ frame: Frame, closeFOV: Double?) {
+  private func acquire(
+    _ frame: Frame, closeFOV: Double?, inZone: ((StrikeSample) -> Bool)?
+  ) {
     placementError = nil
     let x = Int(seedX)
     let y = Int(seedY)
@@ -120,7 +125,13 @@ final class StrikeTracker {
     func find(_ level: UInt8) -> StrikeSample? {
       frame.find(
         x: (x - zoneRadius)...(x + zoneRadius), y: (y - zoneRadius)...(y + zoneRadius),
-        sizes: 9...84, threshold: level, score: { hypot($0.x - self.seedX, $0.y - self.seedY) })
+        sizes: 9...84, threshold: level
+      ) { ball in
+        // Reject each candidate before ranking. A bright ball in an excluded
+        // corner must never hide another ball inside the projected boundary.
+        guard inZone?(ball) != false else { return nil }
+        return hypot(ball.x - self.seedX, ball.y - self.seedY)
+      }
     }
     // A reflection or white shoe can be much brighter than a shaded ball.
     // Retry only the proposal threshold. Rim, size and stability still have to pass.

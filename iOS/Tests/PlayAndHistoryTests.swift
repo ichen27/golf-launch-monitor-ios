@@ -246,6 +246,38 @@ final class PlayAndHistoryTests: XCTestCase {
     XCTAssertNil(regulation.image(data, at: 2))
   }
 
+  @MainActor
+  func testImpactTracersFollowFrameTimesAndDoNotBridgeDroppedFrames() throws {
+    for rate in [120.0, 240.0] {
+      let times = [0, 1, 2, 4, 5].map { 100.0 + Double($0) / rate }
+      let flat = Data(repeating: 48, count: 960 * 540)
+      let frames = times.map { StrikeCapture.Frame(time: $0, pixels: flat) }
+      let samples = times.indices.dropFirst().map {
+        StrikeSample(x: 680 - Double($0) * 60, y: 240, diameter: 18, time: times[$0])
+      }
+      let burst = StrikeCapture(frames: frames, samples: samples, width: 960, height: 540,
+                                fov: 62, tilt: 58, roll: 0, direction: -1, foam: PracticeBall(grams: 7))
+      let attempt = StrikeAttempt(burst)
+      let track = ImpactTrace(attempt)
+      XCTAssertTrue(track.joins(track.ball[0], track.ball[1]))
+      XCTAssertFalse(track.joins(track.ball[1], track.ball[2]))
+      XCTAssertTrue(track.joins(track.ball[2], track.ball[3]))
+      XCTAssertFalse(track.joins(track.ball[0], track.ball[2]))
+      XCTAssertEqual(track.visible(track.ball, at: 2).map(\.x), [620, 560])
+      XCTAssertTrue(track.visible(track.ball, at: -1).isEmpty)
+      XCTAssertTrue(track.visible(track.ball, at: 5).isEmpty)
+      func render(_ i: Int) throws -> Data {
+        let view = ImpactTracer(attempt: attempt, index: i)
+          .frame(width: 480, height: 270).background(Color.black)
+        return try XCTUnwrap(ImageRenderer(content: view).uiImage?.pngData())
+      }
+      let first = try render(1)
+      XCTAssertNotEqual(first, try render(0))
+      XCTAssertNotEqual(first, try render(2))
+      XCTAssertEqual(first, try render(1))
+    }
+  }
+
   func testSavedImpactsKeepGoodMetadataAndRejectInvalidFramesAndClocks() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }

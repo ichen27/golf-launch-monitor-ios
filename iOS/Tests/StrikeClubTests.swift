@@ -102,6 +102,69 @@ final class StrikeClubTests: XCTestCase {
     }
   }
 
+  func testFoamImpactKeepsImageEvidenceWithoutAClubEstimate() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    for close in [false, true] {
+      var capture = scene(direction: close ? 1 : -1)
+      capture.close = close
+      capture.foam = PracticeBall(grams: 7)
+      let attempt = StrikeAttempt(capture)
+      XCTAssertNil(attempt.club)
+      XCTAssertNil(attempt.launch)
+      XCTAssertNil(attempt.readings["clubSpeedMPS"])
+      XCTAssertGreaterThanOrEqual(attempt.replayHead.count, 3)
+      XCTAssertEqual(attempt.replayHead.last?.time, capture.samples.first?.time)
+      try capture.save(in: root.appendingPathComponent(close ? "Horizontal Close" : "Strike"),
+                       readings: attempt.readings)
+      let saved = try XCTUnwrap(SavedImpact.list(in: root).items.first {
+        $0.id.lastPathComponent == capture.id.uuidString
+      })
+      let replay = ImpactTrace(saved)
+      XCTAssertTrue(saved.recoveredHead(in: try saved.frames()).isEmpty)
+      XCTAssertEqual(replay.head.map(\.time), attempt.replayHead.map(\.time))
+      XCTAssertEqual(replay.head.map(\.x), attempt.replayHead.map(\.x))
+      XCTAssertEqual(replay.head.map(\.y), attempt.replayHead.map(\.y))
+      XCTAssertTrue(replay.visible(replay.ball, at: 7).isEmpty)
+      XCTAssertEqual(replay.visible(replay.head, at: 8).count, replay.head.count)
+      XCTAssertTrue(replay.visible(replay.head, at: 0).isEmpty)
+      XCTAssertEqual(replay.lastObservation, 8)
+    }
+    var empty = scene(framesVisible: 0)
+    empty.foam = PracticeBall(grams: 7)
+    XCTAssertTrue(StrikeAttempt(empty).replayHead.isEmpty)
+    XCTAssertNil(StrikeAttempt(empty).readings["clubPoints"])
+  }
+
+  func testLegacyImpactCanRecoverOnlyObservedHeadPositionsWithoutRewritingFiles() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    for visible in [true, false] {
+      var burst = scene(framesVisible: visible ? 8 : 0)
+      burst.foam = PracticeBall(grams: 7)
+      try burst.save(in: root.appendingPathComponent("Strike"))
+      let saved = try XCTUnwrap(SavedImpact.list(in: root).items.first {
+        $0.id.lastPathComponent == burst.id.uuidString
+      })
+      let url = saved.id.appendingPathComponent("capture.json")
+      let json = try Data(contentsOf: url)
+      let data = try saved.frames()
+      XCTAssertNil(saved.metadata.estimates.clubPoints)
+      XCTAssertTrue(saved.recoveredHead(in: data.dropLast()).isEmpty)
+      let points = saved.recoveredHead(in: data)
+      if visible {
+        XCTAssertGreaterThanOrEqual(points.count, 3)
+        XCTAssertEqual(points.last?.time, burst.samples.first?.time)
+      } else {
+        XCTAssertTrue(points.isEmpty)
+      }
+      XCTAssertEqual(ImpactTrace(saved, recoveredHead: points).head.map(\.time), points.map(\.time))
+      XCTAssertNil(saved.metadata.estimates.clubSpeedMPS)
+      XCTAssertEqual(try Data(contentsOf: url), json)
+      XCTAssertEqual(try saved.frames(), data)
+    }
+  }
+
   func testSignedRollPreservesClubPath() throws {
     for roll in [-1.5, 1.5] {
       let result = try XCTUnwrap(StrikeClub.detect(scene(roll: roll), launch: nil))

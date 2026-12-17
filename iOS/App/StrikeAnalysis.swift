@@ -6,6 +6,8 @@ struct StrikeAttempt {
   let ballRefinements: Int
   let launch: Launch?
   let club: StrikeClub?
+  // Image-space observations are independent of a fitted club delivery.
+  let replayHead: [StrikeSample]
   let optical: StrikeRotation?
   let spin: SpinReading
   let calculated: SpinReading
@@ -32,8 +34,10 @@ struct StrikeAttempt {
       values["edgeDegrees"] = club?.faceDeg
       values["edgeOffsetMM"] = club?.lateralMM
     }
-    values["clubPoints"] = club?.points.map {
-      ["x": $0.x, "y": $0.y, "time": $0.time, "width": $0.diameter]
+    if !replayHead.isEmpty {
+      values["clubPoints"] = replayHead.map {
+        ["x": $0.x, "y": $0.y, "time": $0.time, "width": $0.diameter]
+      }
     }
     values["calculatedSpinRPM"] = calculated.rpm
     values["calculatedAxisDegrees"] = calculated.axisDegrees
@@ -83,6 +87,7 @@ struct StrikeAttempt {
       launch = nil
       ballRefinements = 0
       club = nil
+      replayHead = StrikeClub.replayPoints(burst, launch: nil)
       calculated = .none("Foam practice · Detection only")
       spin = calculated
       flight = nil
@@ -101,10 +106,12 @@ struct StrikeAttempt {
           elevation: $0.elevationDeg, direction: $0.azimuthDeg,
           impactSeconds: $0.impactSeconds, medianPixelError: $0.medianPixelError)
       }
+      let tracked = raw.flatMap { TrailImpact.measure(burst, launch: $0) }
       let pair = raw.flatMap { estimate in
-        model?.resolve(burst, launch: estimate, track: TrailImpact.measure(burst, launch: estimate))
+        model?.resolve(burst, launch: estimate, track: tracked)
       }
       club = pair?.0
+      replayHead = tracked?.points ?? StrikeClub.replayPoints(burst, launch: raw)
       calculated =
         pair?.1
         ?? .none(model == nil ? "Close calibration unavailable." : "Insufficient club evidence.")
@@ -129,9 +136,10 @@ struct StrikeAttempt {
     let estimate = changed == 0 ? raw : refined.launch
     // Keep the scale, club and marker models in their original coordinate system.
     // Their training assumed unmodified ball contours and timestamps.
-    let head = StrikeClub.detect(burst, launch: raw)
+    let (head, points) = StrikeClub.observed(burst, launch: raw)
     let delivery = StrikeFit.current?.refine(head, raw, tilt: burst.tilt) ?? head
     club = StrikeClubML.refine(burst, delivery, raw)
+    replayHead = points
     let correctedScale = refined.samples.first?.diameter != burst.samples.first?.diameter
     launch = estimate.map {
       let ratio = correctedScale ? 1.0 : (StrikeFit.current?.scale(burst, $0) ?? 1)

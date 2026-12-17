@@ -1,4 +1,75 @@
 import SwiftUI
+import simd
+
+/// The impact camera uses the unrotated 960 × 540 sensor. Work in the same
+/// right, up, optical-forward basis as Calibration. A tapped aim is a line
+/// on the mat, not an image-space slope through the center of the box.
+struct StrikeGround {
+  let calibration: Calibration
+  let forward: V3
+  let guide: GroundGuide
+  private let half: Double
+  private let run: Double
+
+  init?(aim: StrikeProcessor.Aim, fov: Double, tilt: Double, roll: Double, close: Bool) {
+    guard let placement = aim.placement, (30...110).contains(fov), (10...85).contains(tilt),
+      roll.isFinite, (50...250).contains(placement.lensCM), (0...60).contains(placement.teeMM)
+    else { return nil }
+    let pitch = tilt * .pi / 180
+    let bank = roll * .pi / 180
+    var c = Calibration.initial
+    c.up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
+    c.focal = 480 / tan(fov * .pi / 360)
+    c.height = Double(placement.lensCM) / 100
+    c.tee = Double(placement.teeMM) / 1000
+    c.ball = Pixel(aim.x, aim.y)
+    c.foam = aim.foam
+    let right = V3(cos(bank), -sin(bank), 0)
+    let yaw = (close ? StrikeCapture.closeYaw : 0) * .pi / 180
+    let heading: V3
+    if let first = placement.first, let second = placement.second {
+      func onMat(_ pixel: Pixel) -> V3? {
+        let ray = c.ray(pixel)
+        let down = -simd_dot(ray, c.up)
+        guard down > 0.01 else { return nil }
+        return ray * (c.height / down)
+      }
+      guard let a = onMat(first), let b = onMat(second),
+        simd_distance(a, b) > 0.05 else { return nil }
+      heading = simd_normalize(b - a)
+    } else {
+      heading = aim.direction * (right * cos(yaw) + simd_cross(right, c.up) * sin(yaw))
+    }
+    let half = Double(aim.zoneRadius)
+    let run = close ? 1.4 : 1.9
+    guard let guide = GroundGuide(calibration: c, center: c.ball, half: half, forward: heading,
+      ball: nil, length: run, wallHeight: 0.18) else { return nil }
+    self.calibration = c
+    self.forward = heading
+    self.guide = guide
+    self.half = half
+    self.run = run
+  }
+
+  func contains(_ ball: StrikeSample) -> Bool { guide.contains(Pixel(ball.x, ball.y)) }
+
+  func following(_ ball: StrikeSample?) -> GroundGuide {
+    guard let ball else { return guide }
+    return GroundGuide(calibration: calibration, center: calibration.ball, half: half,
+      forward: forward, ball: Pixel(ball.x, ball.y), length: run, wallHeight: 0.18) ?? guide
+  }
+
+  /// Cross-check the entered height against the observed ball size, correcting
+  /// off-axis enlargement like StrikeClub.Plane. This is advisory only.
+  func lensEstimateCM(_ ball: StrikeSample) -> Double? {
+    guard contains(ball), (9...84).contains(ball.diameter) else { return nil }
+    let c = calibration
+    let ray = c.ray(Pixel(ball.x, ball.y))
+    let depth = 2 * c.ballRadius * c.focal * sqrt(simd_length(ray)) / ball.diameter
+    let estimate = c.tee + c.ballRadius - depth * simd_dot(ray, c.up)
+    return estimate.isFinite && estimate > 0 ? 100 * estimate : nil
+  }
+}
 
 extension StrikeAttempt {
   func image(at index: Int) -> CGImage? {
@@ -46,6 +117,16 @@ private final class StrikeConfig {
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
   @Published private(set) var update: StrikeProcessor.Update?
+  private(set) var ground: StrikeGround?
+  private(set) var surface = SurfaceMap()
+  private static let lensKey = "Dimple.impact.leadLensCM"
+  @Published var lensCM: Int {
+    didSet {
+      if !close { UserDefaults.standard.set(lensCM, forKey: Self.lensKey) }
+      refresh()
+    }
+  }
+  @Published var teeMM: Int { didSet { refresh() } }
   static let zoneRadius = 84
   @Published private(set) var zoneCenter: CGPoint
   @Published private(set) var marking = false
@@ -77,21 +158,36 @@ private final class StrikeConfig {
     club = close ? (closeDriver ? "Driver" : "7 iron") : ClubBag.current()
     self.close = close
     self.closeDriver = close && closeDriver
+    let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
+    lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
+    teeMM = (close ? closeDriver : ClubBag.current() == "Driver") ? 35 : 0
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
     camera = StrikeCamera(close: close)
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
     camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
       let (aim, revision, marked) = config.snapshot()
+      let ground = aim.flatMap {
+        StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close)
+      }
       guard
         let update = processor.observe(
           luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
-          tilt: tilt, roll: roll, aim: aim, revision: revision, exposure: exposure, chroma: chroma)
+          tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
+          exposure: exposure, chroma: chroma, inZone: ground?.contains)
       else { return }
+      // Copy only sparse intensities before releasing the borrowed sensor plane.
+      let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
       // As soon as the processor commits an attempt the frames are owned.
       // Never run the launch and club networks on the 240 fps capture queue.
       DispatchQueue.main.async {
         guard let self else { return }
         if self.active, config.snapshot().1 == revision, !self.reviewing {
+          self.ground = ground
+          if let c = ground?.calibration, let samples {
+            self.surface = SurfaceMap(samples, center: c.ball, calibration: c)
+          } else {
+            self.surface = SurfaceMap()
+          }
           self.update = update
         }
         if let burst = update.burst { self.receive(burst, marked: marked) }
@@ -126,11 +222,12 @@ private final class StrikeConfig {
     camera.stop()
     preview = nil
     rate = 0
+    ground = nil
     update = nil
   }
 
   var canStart: Bool {
-    guard !marking, !processing, !saveFailed, status == nil, let update else { return false }
+    guard !marking, !processing, !saveFailed, status == nil, ground != nil, let update else { return false }
     return StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) == nil
       && update.placementError == nil
   }
@@ -148,7 +245,7 @@ private final class StrikeConfig {
     guard !close, ClubBag.valid(name), name != club else { return }
     UserDefaults.standard.set(name, forKey: ClubBag.key)
     club = name
-    refresh()
+    teeMM = name == "Driver" ? 35 : 0
   }
 
   func keepHistory() {
@@ -184,6 +281,7 @@ private final class StrikeConfig {
   }
 
   private func refresh() {
+    ground = nil
     update = nil
     guard !processing, !saveFailed else {
       config.set(nil)
@@ -192,7 +290,9 @@ private final class StrikeConfig {
     let aim = StrikeProcessor.Aim(
       x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
       foam: useFoam ? SetupBallPreference.foamProfile() : nil,
-      editing: !watching || marking, club: club, sessionID: sessionID)
+      editing: !watching || marking, club: club, sessionID: sessionID,
+      placement: .init(lensCM: lensCM, teeMM: teeMM,
+        first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }))
     config.set(aim, marked: !close && !useFoam && opticalEnabled)
   }
 
@@ -307,9 +407,10 @@ private final class StrikeConfig {
     {
       return found + adjustment
     }
+    guard ground != nil else { return "Point the camera down so the mat is in view." }
     if let error = update.placementError { return found + error }
     if !watching {
-      return update.detected == nil ? "Move the square over the hitting area."
+      return update.detected == nil ? "Move the box over the hitting area."
         : "Ball found · Start to arm the camera"
     }
     if let ball = update.ball {
