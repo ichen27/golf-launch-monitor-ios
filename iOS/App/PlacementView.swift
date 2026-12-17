@@ -6,19 +6,13 @@ struct PlacementOverlay: View {
   let scale: CGFloat
   let interactive: Bool
   var draggable = true
-  var showBall = true
+  var manualMark = false
   @State private var dragStart: Pixel?
 
-  private var confirmed: Bool { showBall && state.ballConfirmed }
-  private var tint: Color { confirmed ? accent : linen }
-  private var label: String {
-    guard showBall, state.candidate != nil else { return "Ball zone" }
-    if confirmed { return "Ball found" }
-    return state.candidateUsable ? "Hold still" : "Out of range"
-  }
+  private var confirmed: Bool { state.canStartTracking && state.candidateUsable }
 
   private func move(_ point: Pixel) {
-    if showBall { state.markBall(point) } else { state.setZone(point) }
+    if manualMark { state.markBall(point) } else { state.setZone(point) }
   }
   private var side: CGFloat { 2 * PlacementZone.half * scale }
   private func viewPoint(_ p: Pixel) -> CGPoint {
@@ -27,7 +21,9 @@ struct PlacementOverlay: View {
 
   var body: some View {
     let center = viewPoint(state.zone.center)
+    let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
     ZStack {
+      SetupBox(rect: rect, locked: confirmed).allowsHitTesting(false)
       Canvas { context, _ in
         let surface = state.surface
         if surface.visible {
@@ -52,7 +48,7 @@ struct PlacementOverlay: View {
           context.fill(patch, with: .color(linen.opacity(0.07)))
           var dots = Path()
           for p in surface.grid(state.calibration, zone: state.zone) {
-            if showBall, let ball = state.candidate, ball.distance(p) < 22 { continue }
+            if let ball = state.candidate, ball.distance(p) < 22 { continue }
             let pt = viewPoint(p)
             dots.addEllipse(in: CGRect(x: pt.x - 1.2, y: pt.y - 1.2, width: 2.4, height: 2.4))
           }
@@ -60,9 +56,6 @@ struct PlacementOverlay: View {
           context.fill(dots, with: .color(linen.opacity(0.92)))
         }
 
-        let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
-        let outline = Path(roundedRect: rect, cornerRadius: 8)
-        context.fill(outline, with: .color(tint.opacity(0.055)))
         if state.calibration.focal > 100 {
           var invalid = Path()
           for row in 0..<16 {
@@ -82,39 +75,23 @@ struct PlacementOverlay: View {
           context.stroke(invalid, with: .color(.black.opacity(0.45)), lineWidth: 3.5)
           context.stroke(invalid, with: .color(caution.opacity(0.95)), lineWidth: 1.7)
         }
-        context.stroke(outline, with: .color(.black.opacity(0.5)), lineWidth: 2.5)
-        context.stroke(
-          outline, with: .color(tint.opacity(0.86)),
-          style: StrokeStyle(lineWidth: 1.4, dash: [5, 4]))
-        var corners = Path()
-        for x: CGFloat in [-1, 1] {
-          for y: CGFloat in [-1, 1] {
-            let a = center.x + x * side / 2
-            let b = center.y + y * side / 2
-            corners.move(to: CGPoint(x: a - x * side * 0.18, y: b))
-            corners.addLine(to: CGPoint(x: a, y: b))
-            corners.addLine(to: CGPoint(x: a, y: b - y * side * 0.18))
-          }
-        }
-        let stroke = StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
-        context.stroke(
-          corners, with: .color(.black.opacity(0.55)),
-          style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-        context.stroke(corners, with: .color(tint), style: stroke)
-        if showBall, let candidate = state.candidate ?? state.outsideBall {
+        if let candidate = state.candidate ?? state.outsideBall {
           let p = viewPoint(candidate)
           let r = max(11, 21 * scale)
           let box = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
           context.stroke(box, with: .color(.black.opacity(0.7)), lineWidth: 4)
-          context.stroke(box, with: .color(confirmed ? accent : caution), lineWidth: 2)
+          context.stroke(box, with: .color(confirmed ? .mint : caution), lineWidth: 2)
         }
       }.allowsHitTesting(false)
-      Text(label)
-      .font(.system(size: 12, weight: .bold))
-      .padding(.horizontal, 10).padding(.vertical, 5)
-      .foregroundStyle(confirmed ? ink : linen)
-      .background(confirmed ? accent : ink.opacity(0.9), in: Capsule())
-      .position(x: center.x, y: center.y - side / 2 - 15).allowsHitTesting(false)
+      Text(state.zoneStatus)
+        .font(.system(size: 12, weight: .bold))
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .foregroundStyle(confirmed ? ink : linen)
+        .background(confirmed ? Color.mint : ink.opacity(0.9), in: Capsule())
+        .accessibilityIdentifier("trailZoneStatus")
+        .position(x: min(960 * scale - 60, max(60, center.x)),
+                  y: rect.minY > 68 ? rect.minY - 15 : rect.maxY + 15)
+        .allowsHitTesting(false)
       if interactive && draggable {
         Color.clear.frame(width: side, height: side).contentShape(Rectangle())
           .gesture(

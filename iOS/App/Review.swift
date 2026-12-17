@@ -584,16 +584,13 @@ struct BallSettings: View {
     _useFoam = State(initialValue: state.calibration.foam != nil)
     _study = State(initialValue: state.calibration.study ?? StudyOptions())
     _opticalOnly = State(initialValue: state.calibration.opticalOnly == true)
-    _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
+    _profile = State(initialValue: state.calibration.foam ?? (state.demo ? PracticeBall() : SetupBallPreference.foamProfile()))
   }
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          Picker("Ball", selection: $useFoam) {
-            Text("Regulation").tag(false)
-            Text("Foam").tag(true)
-          }.pickerStyle(.segmented)
+          SetupBallPicker(useFoam: $useFoam)
           if useFoam {
             if state.demo {
               Text("Foam at Home · 9 g EVA · 42.6 mm").font(.headline)

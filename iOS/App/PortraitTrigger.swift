@@ -7,6 +7,30 @@ import Foundation
 final class PortraitTrigger {
   enum State: Equatable { case searching, lowContrast, armed, checking, departed }
 
+  /// Setup uses a separate trigger on the native camera stream. Never reuse
+  /// its lock, departure or timing as evidence for a shot after Start.
+  enum Preview: Equatable {
+    case searching, lowContrast, found(Pixel)
+
+    var center: Pixel? {
+      if case .found(let point) = self { return point }
+      return nil
+    }
+  }
+
+  func preview(_ pixel: CVPixelBuffer, at time: Double) -> Preview {
+    let state = observe(pixel, at: time)
+    if state == .lowContrast { return .lowContrast }
+    // Capture tolerates brief occlusions while a club passes the ball.
+    // In setup, hide the cue and acquire any new position from scratch.
+    if state == .checking || state == .departed || missingSince != nil {
+      reset()
+      return .searching
+    }
+    guard state == .armed, let center else { return .searching }
+    return .found(center)
+  }
+
   private(set) var impactTime: Double?
   private(set) var center: Pixel?
 

@@ -436,8 +436,8 @@ struct PlacementTracker {
     }
     let wasArmed = gate.armed
     let event = gate.observe(
-      image, at: placement.ball, time: time, verified: time - verifiedAt < 0.55)
-    if event == .waiting && (time - verifiedAt >= 0.55 || wasArmed) {
+      image, at: placement.ball, time: time, verified: time - verifiedAt < BallAlignment.freshness)
+    if event == .waiting && (time - verifiedAt >= BallAlignment.freshness || wasArmed) {
       self.placement = nil
       alignment = BallAlignment()
     }

@@ -257,6 +257,47 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(tracker.placement?.ball, moved)
   }
 
+  func testTrailPreflightDetectsFoamAndRejectsStaleScans() throws {
+    let state = Session()
+    state.demo = false
+    state.calibration.focal = 680
+    state.calibration.height = 0.6
+    state.calibration.up = V3(0, sqrt(1 - 0.35 * 0.35), -0.35)
+    state.calibration.foam = PracticeBall(grams: 7)
+    let ball = Pixel(565, 265)
+    let zone = Pixel(570, 280)
+    state.setZone(zone)
+    XCTAssertFalse(state.hasBall, "Marking an empty box cannot mark a ball")
+    XCTAssertEqual(state.zoneStatus, "No ball yet")
+    state.updateBall([Pixel(690, 280)])
+    XCTAssertEqual(state.zoneStatus, "Outside box")
+    let frame = try floorFrame(center: ball)
+    let points = try Detector().teeCandidates(frame)
+    state.updateBall(points)
+    XCTAssertEqual(state.zoneStatus, "Hold still")
+    state.updateBall(points)
+    XCTAssertEqual(state.zoneStatus, "Ball found")
+    XCTAssertFalse(state.readyToSwing, "A preview match is not an armed trigger")
+    XCTAssertEqual(state.gameSetup?.ball, zone)
+
+    state.updateBall(points, age: BallAlignment.freshness)
+    XCTAssertEqual(state.zoneStatus, "Slow scan")
+    XCTAssertFalse(state.canStartTracking)
+    state.updateBall(points)
+    XCTAssertFalse(state.canStartTracking, "Both scans must be fresh")
+    state.updateBall(points)
+    XCTAssertTrue(state.canStartTracking)
+    state.updateBall([])
+    XCTAssertEqual(state.zoneStatus, "No ball yet")
+    XCTAssertFalse(state.canStartTracking)
+
+    state.setZone(Pixel(565, 150))
+    state.updateBall([Pixel(565, 65)])
+    state.updateBall([Pixel(565, 65)])
+    XCTAssertEqual(state.zoneStatus, "Out of range")
+    XCTAssertFalse(state.canStartTracking)
+  }
+
   func testLiveDetectionVisibilityAndFixedZone() throws {
     let state = Session()
     state.demo = false
