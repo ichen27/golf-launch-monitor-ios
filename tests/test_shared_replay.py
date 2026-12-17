@@ -24,6 +24,26 @@ def reject_all(views, *args):
 
 
 class SharedReplayTests(unittest.TestCase):
+    def test_capture_schedule_survives_truth_edits_and_rejects_reordering(self):
+        from iOS.Tools.impact_archive import panel
+
+        for name in ("rows", "repeat-rows"):
+            expected = panel(EXAMPLES, name)
+            rows = json.loads((EXAMPLES / "impact-views" / f"{name}.json").read_bytes())
+            for row in rows:
+                row["truth"]["club"] = "altered reference"
+                row["truth"]["shot"] = [0] * 5
+            with patch(
+                "pathlib.Path.read_bytes", return_value=json.dumps(rows).encode()
+            ):
+                actual = panel(EXAMPLES, name)
+                self.assertEqual([r[:2] for r in actual], [r[:2] for r in expected])
+            with patch(
+                "pathlib.Path.read_bytes", return_value=json.dumps(rows[::-1]).encode()
+            ):
+                with self.assertRaisesRegex(ValueError, "reordered"):
+                    panel(EXAMPLES, name)
+
     def test_frozen_panels_keep_every_attempt(self):
         panels = {
             name: score_panel(view, cases, reject_all)

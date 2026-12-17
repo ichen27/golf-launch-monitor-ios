@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.impact_views import VIEWS
+from iOS.Tools.impact_archive import panel
 from vision.shared_impact import load_model, predict
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -122,22 +122,15 @@ def archives():
         raise ValueError("Incomplete or reordered close Trail test panel")
     yield "close", "close", [close_attempt(row) for row in rows]
 
-    for name, filename, start, views in [
-        ("trail_grid_proxy", "rows", 0, set(VIEWS)),
-        ("trail_repeat_proxy", "repeat-rows", 52, {"range", "narrow", "shutter"}),
+    for name, filename in [
+        ("trail_grid_proxy", "rows"),
+        ("trail_repeat_proxy", "repeat-rows"),
     ]:
-        rows = json.loads((EXAMPLES / f"impact-views/{filename}.json").read_text())
-        if len(rows) != 52:
-            raise ValueError(f"Incomplete {name} panel")
-        attempts = []
-        for i, row in enumerate(rows, start):
-            if row["truth"]["seed"] != 14261000 + i or set(row["views"]) != views:
-                raise ValueError(f"Incomplete or reordered {name} panel")
-            # Setup alternates Driver and 7 iron (vision/impact_views.py:48–52,
-            # 149–150). Never infer the club from the reference measurements.
-            club = "Driver" if i % 2 == 0 else "7 iron"
-            for view in row["views"].values():
-                attempts.append(trail_attempt(club, view, row["truth"]))
+        attempts = [
+            trail_attempt(club, view, truth)
+            for club, views, truth in panel(EXAMPLES, filename)
+            for view in views.values()
+        ]
         yield name, "trail", attempts
 
 

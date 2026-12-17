@@ -13,6 +13,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from .impact_archive import panel
+else:
+    from impact_archive import panel
+
 BUILD = """
 flags=(-O)
 if [[ $(uname -s) == Linux ]]; then source iOS/Tools/portable/strike-flags.sh; fi
@@ -72,14 +77,11 @@ def summary(rows, key):
 
 def trail(binary):
     for name in ["rows", "repeat-rows"]:
-        rows = json.loads(Path(f"examples/impact-views/{name}.json").read_text())
+        rows = panel(Path("examples"), name)
         for use_pose in [False, True]:
             cases, labels, prior, indices = [], [], [], []
-            for index, row in enumerate(rows):
-                ref = row["truth"]
-                # Each capture block starts on an even trial. Never use truth for setup.
-                club = "Driver" if index % 2 == 0 else "7 iron"
-                for view in row["views"].values():
+            for club, views, ref in rows:
+                for view in views.values():
                     labels.append(None if ref["miss"] else ref["shot"][-2:])
                     prior.append(spin(view.get("spin")))
                     pose = view.get("pose_mm")
