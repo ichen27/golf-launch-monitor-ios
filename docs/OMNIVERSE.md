@@ -2,6 +2,8 @@
 
 This experiment asks whether both renderers put the club and ball in the expected place during an exposure. It uses one [shared engine](ENGINE.md) delivery at a time. It changes no model weights, shot decisions or phone builds.
 
+See the [animated golfer and scene study](SWING-SCENES.md) for the later driving range, course and simulator examples. That study uses Blender previews of new OpenUSD stages. The NVIDIA results below apply only to the original bay.
+
 ## NVIDIA RTX results
 
 [Watch the 12-second RTX comparison](../examples/omniverse/rtx-review.mp4) · [View the driver frame](../examples/omniverse/rtx-driver.jpg) · [Read the per-frame report](../examples/omniverse/rtx-report.json)
