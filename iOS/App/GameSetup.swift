@@ -27,24 +27,39 @@ struct SetupTitle: View {
 }
 
 struct PlaySettings: View {
-  @AppStorage("Dimple.speakShots") private var speak = false
+  @State private var sample = CalloutPlayer()
+  @ObservedObject private var voice = HandsFreeOptions.shared
+  @Environment(\.scenePhase) private var scene
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          Toggle("Speak shot results", isOn: $speak).accessibilityIdentifier("speakShots")
+          HandsFreeControls()
+          Button("Hear sample", systemImage: "play.circle") {
+            sample.say(Callout.distance(carry: 154, side: voice.side ? -9 : nil))
+          }.accessibilityIdentifier("playVoiceSample")
+        } header: {
+          Text("Voice and club detection")
         } footer: {
-          Text("Hear the first ready cue and results while you play.")
+          Text("Use the waveform button during play to change these in any camera position. For commands, say “Dimple, seven iron”, “Dimple, repeat” or “Dimple, mute”. Speech recognition stays on this iPhone.")
+        }
+        Section {
+          HandsFreeDetails()
+        } footer: {
+          Text("Between shots, hold the club marking upright near the center of the camera. If the number could be a 6 or 9, choose the club on screen.")
         }
         Section("Playback") { DelayPicker() }
         Section("Camera") {
           if let url = URL(string: UIApplication.openSettingsURLString) {
-            Link("Camera and microphone permissions", destination: url)
+            Link("Camera, microphone and speech permissions", destination: url)
           }
         }
       }.reviewSurface().navigationTitle("Settings")
+        .onDisappear { sample.stop() }
+        .onChange(of: scene) { _, phase in if phase != .active { sample.stop() } }
+        .onChange(of: voice.speak) { _, enabled in if !enabled { sample.stop() } }
         .toolbar { Button("Done") { dismiss() } }
     }
   }

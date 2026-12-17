@@ -46,6 +46,10 @@ After the ball settles, Behind and standard Trail can highlight a visible shaft 
 
 For iPhone testing, keep the project's Swift optimization setting at `-O`. With `-Onone`, live scans can exceed the 550 ms freshness limit. Trail displays **Slow scan** for delayed results and records scan times in the capture log.
 
+## Voice and club detection
+
+Tap the waveform in setup or during play to toggle spoken results, club scanning or voice commands. See [Voice and club detection](../docs/DIMPLE-HANDS-FREE.md) for camera coverage, club markings, permissions and offline audio setup.
+
 ## Remember camera settings
 
 Tap the equipment summary and confirm your club, ball type and foam mass. **Done** saves the selection. New portrait sessions restore it along with the lens height, guide and per-club tee height. Resuming a saved round keeps its ball profile. An existing installation can supply an initial portrait selection in `Library/Application Support/PortraitSetup.json` before these choices are saved.

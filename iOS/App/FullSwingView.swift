@@ -706,6 +706,7 @@ struct FullSwingView: View {
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
   @StateObject private var play: PortraitPlay
+  @StateObject private var assist = HandsFree()
   #if targetEnvironment(simulator)
     @State private var ranFixture = false
   #endif
@@ -764,6 +765,17 @@ struct FullSwingView: View {
     }
     .background(ink.ignoresSafeArea()).foregroundStyle(linen).tint(accent)
     .statusBarHidden().interactiveDismissDisabled(recorder.busy)
+    .handsFree(
+      assist, active: !library && !guide && review == nil && replay == nil && studyClip == nil
+        && movie == nil && !play.active,
+      canSelect: !recorder.busy && !recorder.markingLine, club: recorder.club
+    ) { name in
+      guard !recorder.busy, !recorder.markingLine,
+        play.mode == .practice || recorder.selection(for: name).problem == nil
+      else { return false }
+      recorder.selectClub(name)
+      return recorder.club == name
+    }
     .onChange(of: recorder.mounted && recorder.zoneMode && recorder.preview != nil, initial: true) {
       _, ready in
       if ready && recorder.zone == nil { recorder.setZone(.suggested(low: recorder.lowFraming)) }
@@ -840,6 +852,7 @@ struct FullSwingView: View {
           recorder.start()
         }.accessibilityIdentifier("cameraClips")
       } else {
+        HandsFreeButton(assist: assist)
         Menu {
           Button {
             guide = true

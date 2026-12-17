@@ -100,10 +100,10 @@ export function swingInput(enabled, host, available, play, error) {
   };
 }
 
-// The live portrait session retains its one outstanding camera watch. Ask
-// native to pause eligibility before allowing a target or aiming change.
+// Both live cameras announce a new result at landing. Only portrait needs
+// the extra handshake for editing a target while a watch is outstanding.
 export async function gameNotice(command) {
-  if (!window.swingScopePortrait) return true;
+  if (!window.swingScopePortrait && !(window.swingScopeAuto && command === "landed")) return true;
   try {
     return await window.webkit.messageHandlers.swingWatch.postMessage(command);
   } catch {

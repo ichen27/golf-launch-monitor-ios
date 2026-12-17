@@ -189,6 +189,13 @@ final class StrikeProcessor {
     self.closeDriver = close && closeDriver
   }
 
+  // The preview is throttled to 12.5 Hz. A whole 75 ms departure can
+  // happen between updates, so guard club changes from the sensor frames.
+  var collectingFlight: Bool {
+    guard pose != nil, let rest = tracker?.locked else { return false }
+    return rest.time < lastTime
+  }
+
   static func alignment(tilt: Double, roll: Double, close: Bool = false) -> String? {
     guard tilt.isFinite, roll.isFinite else { return "Waiting for motion sensors" }
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
@@ -282,7 +289,8 @@ final class StrikeProcessor {
         burst = StrikeCapture(
           frames: frames, samples: samples, width: width, height: height, fov: pose.fov,
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
-          closeDriver: closeDriver, foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
+          closeDriver: close && (aim.club.map { $0 == "Driver" } ?? closeDriver),
+          foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
           placement: aim.placement)
         clear()
         cooldown = time + 0.65

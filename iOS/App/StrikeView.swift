@@ -16,6 +16,7 @@ struct StrikeView: View {
   @State private var returningToSetup = false
   let done: () -> Void
   @StateObject private var monitor: StrikeMonitor
+  @StateObject private var assist = HandsFree()
   @Environment(\.scenePhase) private var scene
 
   init(pilot: ImpactPilot = .strike, lab: Bool = false, back: @escaping () -> Void, done: @escaping () -> Void) {
@@ -36,16 +37,17 @@ struct StrikeView: View {
             } label: {
               Label(lab ? "Shot Lab" : "Range", systemImage: "chevron.left")
             }.accessibilityIdentifier(monitor.close ? "returnToHorizontal" : "returnToSwing")
+              .disabled(monitor.processing || monitor.keeping)
             Spacer()
             Text(monitor.watching ? (monitor.close ? "Trail impact" : "Lead side") : "Camera setup").font(.serif(20))
               .lineLimit(1).minimumScaleFactor(0.75)
+            HandsFreeButton(assist: assist)
             Text("UNSCORED").foregroundStyle(accent).font(.caption2.bold())
             Spacer()
             Button("Done") {
               leave(returning: false)
-            }
+            }.disabled(monitor.processing || monitor.keeping)
           }.font(.subheadline.bold()).buttonStyle(.plain)
-            .disabled(monitor.processing || monitor.keeping)
           preview
           if monitor.reviewing, let burst = monitor.attempt?.burst {
             scrubber(burst)
@@ -90,6 +92,10 @@ struct StrikeView: View {
         }.padding(14).frame(width: min(278, geometry.size.height * 0.37)).surface()
       }
       .padding(12).frame(width: geometry.size.height, height: geometry.size.width)
+      .handsFree(assist, active: !monitor.reviewing && !leaving && monitor.status == nil,
+        canSelect: monitor.canSelectClub, club: monitor.club, ready: monitor.ready) { name in
+          monitor.selectClub(name)
+        }
       .rotationEffect(.degrees(90))
       .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
     }.background(backdrop).foregroundStyle(linen).tint(accent)
@@ -99,6 +105,15 @@ struct StrikeView: View {
           Button("Discard and leave", role: .destructive) { exitCamera() }
           Button("Cancel", role: .cancel) {}
         }
+      .onChange(of: monitor.attempt?.burst.id) { _, id in
+        guard let id, scene == .active, monitor.watching, !monitor.reviewing, !leaving,
+          monitor.status == nil, let shot = monitor.attempt else { return }
+        if let flight = shot.flight {
+          assist.result(id: id, carry: flight.carryYards, side: flight.sideYards)
+        } else if shot.burst.foam == nil && shot.launch == nil {
+          assist.noRead(id)
+        }
+      }
       .onChange(of: scene, initial: true) { _, phase in
         if phase == .active { monitor.start() } else { monitor.stop() }
       }
@@ -130,7 +145,17 @@ struct StrikeView: View {
 
   @ViewBuilder private var club: some View {
     if monitor.close {
-      Text(monitor.club).accessibilityIdentifier("closeClub")
+      HStack(spacing: 4) {
+        Text(monitor.club).accessibilityIdentifier("closeClub")
+        Menu {
+          ForEach(StrikeMonitor.closeClubs, id: \.self) { name in
+            Button(name) { monitor.selectClub(name) }
+          }
+        } label: {
+          Image(systemName: "chevron.up.chevron.down").frame(width: 36, height: 40)
+        }.accessibilityLabel("Change impact club").accessibilityIdentifier("impactClub")
+          .disabled(!monitor.canSelectClub)
+      }
     } else {
       Menu {
         ForEach(ClubBag.groups.reversed(), id: \.title) { group in
@@ -144,6 +169,7 @@ struct StrikeView: View {
       } label: {
         Label(clubLabel, systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.7)
       }.accessibilityIdentifier("impactClub")
+        .disabled(!monitor.canSelectClub)
     }
   }
 
@@ -234,7 +260,7 @@ struct StrikeView: View {
 
   @ViewBuilder private var liveTools: some View {
     HStack {
-      club.disabled(monitor.processing)
+      club
       Spacer()
       Text(monitor.useFoam ? "Foam" : "Regulation").font(.caption)
     }.font(.subheadline.bold()).foregroundStyle(linen)
@@ -356,6 +382,9 @@ struct StrikeView: View {
     Divider()
     Text(monitor.reviewing ? "Impact review" : "Attempt \(monitor.count) · Unscored")
       .font(.headline).foregroundStyle(linen)
+    if let club = shot.burst.club, !club.isEmpty, club != monitor.club {
+      Text("Captured with \(club)")
+    }
     if !monitor.reviewing { ImpactThumbnail(attempt: shot) }
     let count = max(0, shot.burst.samples.count - 1)
     if shot.burst.foam != nil {

@@ -5,6 +5,7 @@ import SwiftUI
 struct HorizontalLab: View {
   @ObservedObject var state: Session
   @Environment(\.scenePhase) private var scene
+  @StateObject private var assist = HandsFree()
   @State private var started = false
   @State private var paused = false
   @State private var menu = false
@@ -14,6 +15,13 @@ struct HorizontalLab: View {
 
   private var suspended: Bool { paused || menu || library || replay != nil }
   private var unavailable: Bool { state.busy || state.savingHistory }
+  private var live: Bool {
+    started && scene == .active && !state.demo && !suspended && !state.alignmentLost
+      && state.round?.mode == .shotLab && state.round?.ended == nil && state.notice == nil
+  }
+  private var canSelect: Bool {
+    !unavailable && state.automatic && (state.locatingBall || state.readyToSwing)
+  }
 
   var body: some View {
     Group {
@@ -66,6 +74,8 @@ struct HorizontalLab: View {
       }
     }
     .background(backdrop).statusBarHidden().persistentSystemOverlays(.hidden)
+    .handsFree(assist, active: live, canSelect: canSelect, club: state.reference.club,
+      ready: canSelect && state.readyToSwing) { state.selectDetectedClub($0) }
     .onReceive(state.$saved) { shots in
       // Writers can finish out of order. A saved backup video is not a swing.
       guard let id = state.round?.id else { return }
@@ -117,6 +127,7 @@ struct HorizontalLab: View {
             .foregroundStyle(accent).frame(minHeight: 44).accessibilityIdentifier("nextExample")
         }
       } else {
+        HandsFreeButton(assist: assist)
         ClubMenu(state: state).disabled(unavailable || (!state.locatingBall && !state.readyToSwing))
         Button { state.saveLastSwing() } label: {
           Image(systemName: "gobackward").frame(width: 44, height: 44)
@@ -139,8 +150,19 @@ struct HorizontalLab: View {
 
   private func listen() {
     guard started, !suspended, !state.automatic, state.round?.mode == .shotLab else { return }
-    // The dashboard observes saved shots, including captures still finishing on resume.
-    state.watchSwing { _ in }
+    // The dashboard also loads history on resume. Only announce a new live analysis,
+    // and never let an older writer finishing late replace a more recent result.
+    state.watchSwing { shot in
+      guard live, let round = state.round, shot.roundID == round.id, shot.error == nil,
+        shot.sourceSignal?.reviewOnly != true,
+        state.currentShots.first(where: { $0.sourceSignal != .manual })?.id == shot.id
+      else { return }
+      if SessionSummary.standalone(shot, in: round) {
+        assist.shot(shot)
+      } else {
+        assist.noRead(shot.id)
+      }
+    }
   }
 
   private func resetCamera() {

@@ -76,6 +76,7 @@ enum SetupStep: String, CaseIterable {
 }
 
 struct RecorderView: View {
+  @StateObject private var assist = HandsFree()
   @ObservedObject var state: Session
   var courseReturn: ((Shot?) -> Void)? = nil
   var startGame: ((Bool) -> Void)? = nil
@@ -113,6 +114,7 @@ struct RecorderView: View {
               systemImage: "chevron.left")
           }.disabled(state.busy).accessibilityIdentifier("exitGame")
           Spacer()
+          HandsFreeButton(assist: assist)
           if !state.demo && state.phase == .setup { ClubMenu(state: state) }
           if let startGame, state.demo, !lab {
             Button("Preview controls") {
@@ -195,6 +197,16 @@ struct RecorderView: View {
       #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
         if startGame != nil && state.demo { state.startLive() }
       #endif
+    }
+    .handsFree(
+      assist, active: !state.demo && !library && !height && !ballSheet && !help
+        && !enteringHeight && !leaveMenu,
+      canSelect: state.phase == .setup && state.selected == nil, club: state.reference.club
+    ) { state.selectDetectedClub($0) }
+    .onChange(of: state.newRecordingID) { _, id in
+      if startGame == nil, courseReturn == nil, !state.demo, let shot = state.selected, id == shot.id {
+        assist.shot(shot)
+      }
     }
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
