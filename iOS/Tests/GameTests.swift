@@ -175,6 +175,27 @@ final class GameTests: XCTestCase {
     XCTAssertEqual(s.movie.deletingLastPathComponent(), s.metadata.deletingLastPathComponent())
   }
 
+  @MainActor func testPreviewCannotResumeOrReplaceLiveRound() throws {
+    let session = Session()
+    session.prepareHorizontal(.range, options: GameOptions())
+    XCTAssertTrue(session.startHorizontal(preview: false))
+    let original = try XCTUnwrap(session.round)
+    XCTAssertTrue(session.startHorizontal(preview: true))
+    let preview = try XCTUnwrap(session.round)
+    defer {
+      for id in [original.id, preview.id] {
+        try? FileManager.default.removeItem(
+          at: RoundRecord.directory.appendingPathComponent(id.uuidString + ".json"))
+      }
+    }
+    XCTAssertNotEqual(preview.id, original.id)
+    XCTAssertEqual(preview.previewSession, true)
+    session.open(original)
+    XCTAssertTrue(session.startHorizontal(preview: false))
+    XCTAssertEqual(session.round?.id, original.id)
+    XCTAssertEqual(session.round?.previewSession, false)
+  }
+
   @MainActor func testOriginalVideoSurvivesRoundAndMulligan() async throws {
     let state = Session()
     state.begin(GameMap.courses[0])
@@ -207,6 +228,15 @@ final class GameTests: XCTestCase {
         number: 1, strokes: 0, scores: Array(repeating: nil, count: 18), pos: [0, 0], aim: 0,
         wind: 0, bearing: 0, pending: pending)
     }
+    var proposed = room
+    proposed.checkpoint = checkpoint(shot.id)
+    XCTAssertThrowsError(try state.commitGame(stroke, for: shot, in: proposed) { _ in
+      throw CocoaError(.fileWriteOutOfSpace)
+    })
+    XCTAssertNil(state.currentShots.first?.game)
+    XCTAssertNil(Store.list().first { $0.id == shot.id }?.game)
+    XCTAssertNil(RoundRecord.list().first { $0.id == room.id }?.checkpoint)
+    XCTAssertEqual(try Data(contentsOf: shot.movie), movie)
     try await state.accept(
       GameEvent(action: .shot, state: checkpoint(shot.id), shot: stroke), in: room.id)
     XCTAssertTrue(try state.initialGameData(XCTUnwrap(state.round)).contains(shot.id.uuidString))

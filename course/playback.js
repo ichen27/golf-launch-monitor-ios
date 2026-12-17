@@ -90,8 +90,9 @@ export function swingInput(enabled, host, available, play, error) {
       if (!capture) return;
       // A checkpoint can be saving when analysis completes. Do not drop the
       // reading or request another swing while that checkpoint settles.
-      for (let retry = 0; !available(); retry++) {
-        if (retry >= 200) throw Error("Shot saved. Reopen camera setup to resume.");
+      // A result belongs to this request until the user closes the map.
+      // A detached document is destroyed with its native web view.
+      while (!available()) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       await play(capture);
@@ -100,10 +101,9 @@ export function swingInput(enabled, host, available, play, error) {
   };
 }
 
-// Both live cameras announce a new result at landing. Only portrait needs
-// the extra handshake for editing a target while a watch is outstanding.
+// Every automatic camera must pause acquisition before changing aim.
 export async function gameNotice(command) {
-  if (!window.swingScopePortrait && !(window.swingScopeAuto && command === "landed")) return true;
+  if (!window.swingScopeAuto) return true;
   try {
     return await window.webkit.messageHandlers.swingWatch.postMessage(command);
   } catch {

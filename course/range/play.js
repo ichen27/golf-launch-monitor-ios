@@ -296,6 +296,10 @@ function showMap(open) {
 }
 window.dimpleOpenMap = $("expandMap").onclick = $("choosePin").onclick = async () => {
   if (flying || archived || bridge.saving || !await gameNotice("inspect")) return;
+  if (flying || bridge.saving) {
+    await gameNotice("return");
+    return;
+  }
   showMap(true);
 };
 $("closeMap").onclick = async () => {
@@ -403,6 +407,8 @@ async function swing(record, sensed = null) {
     } catch (error) {
       lock(false);
       update();
+      // An automatic watch has already returned. Retry only on explicit
+      // recovery so a rejected measurement cannot score on a different turn.
       $("result").textContent = "Unable to save shot. " + error.message;
       $("result").hidden = false;
       return;

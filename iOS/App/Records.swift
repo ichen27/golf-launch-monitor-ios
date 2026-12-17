@@ -77,6 +77,22 @@ struct Shot: Identifiable, Codable {
   var sequence: Int?
   var hole: Int?
   var game: GameStroke?
+  struct StagedGame: Codable {
+    let receipt: UUID
+    let stroke: GameStroke
+  }
+  var stagedGame: StagedGame?
+
+  // A crash can leave either side of the atomic round write on disk.
+  // Until the receipt exists, the previous game remains authoritative.
+  mutating func resolveGame(in round: RoundRecord?) {
+    guard let staged = stagedGame else { return }
+    if let round, round.id == roundID, staged.stroke.id == id,
+      round.gameReceipts?[id.uuidString] == staged.receipt {
+      game = staged.stroke
+    }
+    stagedGame = nil
+  }
   var rangeFlight: RegulationProjection?
   // Portrait captures own their original movie in FullSwings. Keep the immutable
   // launch used by the game in rangeFlight, even if the clip is reanalyzed.
@@ -133,10 +149,15 @@ enum Store {
       ?? []
     return folders.compactMap { folder -> Shot? in
       guard
-        let s = try? decoder.decode(
+        var s = try? decoder.decode(
           Shot.self, from: Data(contentsOf: folder.appendingPathComponent("shot.json"))),
         s.id.uuidString == folder.lastPathComponent
       else { return nil }
+      if s.stagedGame != nil, let id = s.roundID {
+        let file = RoundRecord.directory.appendingPathComponent(id.uuidString + ".json")
+        let room = (try? Data(contentsOf: file)).flatMap { try? decoder.decode(RoundRecord.self, from: $0) }
+        s.resolveGame(in: room)
+      }
       return s
     }.sorted { $0.date > $1.date }
   }

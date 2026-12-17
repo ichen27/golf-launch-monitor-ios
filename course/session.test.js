@@ -127,7 +127,7 @@ test("pin scoring uses first contact even if roll crosses the green edge", () =>
 
 import { courseCamera, gameNotice, playback, rangeCamera, swingInput } from "./playback.js";
 
-test("live Trail reports landings without opting into portrait aim controls", async (t) => {
+test("every live camera pauses scoring during aim edits", async (t) => {
   const calls = [];
   globalThis.window = {
     webkit: {messageHandlers: {swingWatch: {postMessage: (command) => calls.push(command)}}}
@@ -139,12 +139,12 @@ test("live Trail reports landings without opting into portrait aim controls", as
   await gameNotice("inspect");
   await gameNotice("return");
   await gameNotice("landed");
-  assert.deepEqual(calls, ["landed"]);
+  assert.deepEqual(calls, ["inspect", "return", "landed"]);
   window.swingScopePortrait = true;
   await gameNotice("inspect");
   await gameNotice("return");
   await gameNotice("landed");
-  assert.deepEqual(calls, ["landed", "inspect", "return", "landed"]);
+  assert.deepEqual(calls, ["inspect", "return", "landed", "inspect", "return", "landed"]);
 });
 
 test("the ball and tracer use first contact and actual trajectory times", () => {
@@ -389,4 +389,19 @@ test("atmospheric altitude changes new shots while stored traces and headings st
   assert.equal(shot.aimDistance, 174);
   assert.equal(shot.wind, 8);
   assert.equal(JSON.stringify(shot), saved);
+});
+
+test("a shot survives an extended open map and is delivered exactly once", async () => {
+  let polls = 0;
+  const played = [];
+  const original = globalThis.setTimeout;
+  globalThis.setTimeout = callback => queueMicrotask(callback);
+  try {
+    const arm = swingInput(true, {postMessage: async () => ({id:"waiting"})},
+      () => ++polls === 1 || polls > 250, shot => played.push(shot.id), assert.fail);
+    await Promise.all([arm(), arm()]);
+    assert.deepEqual(played, ["waiting"]);
+  } finally {
+    globalThis.setTimeout = original;
+  }
 });
