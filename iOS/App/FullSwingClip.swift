@@ -230,7 +230,8 @@ struct FullSwingClip: Codable, Identifiable {
   struct Automatic: Codable {
     let session: UUID
     let sequence: Int
-    let detectedAt: Date
+    // Manual keeps belong to this recording session but have no detected impact.
+    let detectedAt: Date?
     var offsetSeconds: Double?
     var failure: String?
     var reviewOnly: Bool?
@@ -239,6 +240,11 @@ struct FullSwingClip: Codable, Identifiable {
   }
   var automatic: Automatic?
   var foam: PracticeBall?
+  enum ImpactPosition: String, Codable {
+    case lead = "Lead side"
+    case trail = "Trail-side impact"
+  }
+  var impactPosition: ImpactPosition?
 
   static let root = URL.documentsDirectory.appending(
     path: "FullSwings", directoryHint: .isDirectory)
@@ -246,11 +252,16 @@ struct FullSwingClip: Codable, Identifiable {
   var movie: URL { folder.appending(path: "swing.mov") }
   var sidecar: URL { folder.appending(path: "capture.json") }
 
+  var manuallyKept: Bool {
+    impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
+  }
+
   var summary: String {
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
     let timing =
       (foam == nil ? "" : "Foam · ")
       + String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    if manuallyKept { return "Kept video · " + timing }
     if let automatic {
       let state =
         interrupted || mountChanged || automatic.reviewOnly == true || clock.gapCount > 0

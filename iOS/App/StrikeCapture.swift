@@ -16,6 +16,8 @@ struct StrikeCapture {
   var close = false
   var closeDriver = false
   var foam: PracticeBall?
+  var club: String?
+  var sessionID: UUID?
 
   // Horizontal Close uses one fixed, right-moving setup. Gravity measures
   // tilt and roll only. Yaw depends on following the placement instructions.
@@ -82,6 +84,8 @@ struct StrikeCapture {
         ["x": $0.x, "y": $0.y, "diameter": $0.diameter, "time": $0.time]
       },
     ]
+    if let sessionID { metadata["sessionID"] = sessionID.uuidString }
+    if let club, !club.isEmpty { metadata["club"] = club }
     if let foam {
       metadata["practiceBall"] = [
         "material": foam.material.rawValue, "grams": foam.grams, "diameterMM": foam.diameterMM
@@ -121,6 +125,8 @@ final class StrikeProcessor {
     var zoneRadius = 32
     var foam: PracticeBall?
     var editing = false
+    var club: String?
+    var sessionID: UUID?
   }
 
   /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
@@ -191,7 +197,9 @@ final class StrikeProcessor {
     guard width == 960, height == 540, stride >= width, time.isFinite else { return nil }
     if self.revision != revision || time <= lastTime || time - lastTime > 0.025 {
       clear()
-      cooldown = -Double.infinity
+      // A new club, an edit or a completed save invalidates the lock but
+      // must not re-arm on the same departure in the 650 ms cooldown.
+      if time <= lastTime { cooldown = -Double.infinity }
       lastUpdate = -Double.infinity
       self.revision = revision
     }
@@ -242,7 +250,7 @@ final class StrikeProcessor {
         burst = StrikeCapture(
           frames: frames, samples: samples, width: width, height: height, fov: pose.fov,
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
-          closeDriver: closeDriver, foam: aim.foam)
+          closeDriver: closeDriver, foam: aim.foam, club: aim.club, sessionID: aim.sessionID)
         clear()
         cooldown = time + 0.65
       }

@@ -26,7 +26,7 @@ struct PortraitClubSelection: Equatable {
   }
 }
 
-/// Called exclusively on the camera's sample queue, except for setClub.
+/// Called exclusively on the camera's sample queue, except for setClub and keepRecent.
 /// The camera rolls continuously while any earlier movie is being analyzed.
 final class PortraitMonitor {
   enum Event {
@@ -34,6 +34,7 @@ final class PortraitMonitor {
     case departure(UUID)
     case review(UUID)
     case saved(FullSwingClip)
+    case kept(Result<FullSwingClip, Error>)
     case failed(UUID, String)
     case stopped(String)
   }
@@ -46,6 +47,7 @@ final class PortraitMonitor {
   private let buffer: PortraitBuffer
   private let lock = NSLock()
   private var pendingClub: PortraitClubSelection?
+  private var keepRequested = false
   private var selected: PortraitClubSelection
   private var stopped = false
   private var sequence: Int
@@ -67,7 +69,7 @@ final class PortraitMonitor {
     zone: PortraitZone? = nil,
     emit: @escaping (Event) -> Void
   ) throws {
-    guard setup.viewpoint == .trailArm,
+    guard setup.viewpoint == .trailArm, setup.upRaw.count == 3,
       setup.mount == .portrait,
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
     else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
@@ -113,9 +115,30 @@ final class PortraitMonitor {
     return trigger.observe(pixel, at: time)
   }
 
+  // The UI requests a copy. Only the camera queue touches the ring or
+  // allocates a sequence number. Neither the lock nor the trigger is reset.
+  func keepRecent() {
+    let accepted = lock.withLock {
+      guard !stopped else { return false }
+      keepRequested = true
+      return true
+    }
+    if !accepted { emit(.kept(.failure(Issue("Recording has stopped.")))) }
+  }
+
+  private func copyIfRequested(up: V3, info: @autoclosure () -> CaptureInfo?) {
+    guard lock.withLock({
+      defer { keepRequested = false }
+      return keepRequested
+    }) else { return }
+    let clip = makeClip(ball: nil, up: up, info: info() ?? setup.capture, date: Date())
+    store(clip, impact: nil)
+  }
+
   func stop() {
     guard !stopped else { return }
-    stopped = true
+    lock.withLock { stopped = true }
+    copyIfRequested(up: V3(setup.upRaw), info: setup.capture)
     flushPending()
     buffer.stop()
   }
@@ -141,6 +164,7 @@ final class PortraitMonitor {
     }
     let time = sample.presentationTimeStamp.seconds
     buffer.append(sample)
+    copyIfRequested(up: up, info: info())
     if firstTime == nil { firstTime = time }
     if let lastFrame, time - lastFrame > 0.10 { flushPending() }
     lastFrame = time
@@ -180,47 +204,34 @@ final class PortraitMonitor {
     let date = candidate.date
     var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
     if reviewOnly { take.automatic?.reviewOnly = true }
-    let clip = take
-    let id = clip.id
-    emit(reviewOnly ? .review(id) : .departure(id))
-    buffer.save(to: clip.movie, impact: impact, prepare: {
-      try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
-      try clip.write()
-    }) { [emit] result in
-      Task.detached(priority: .userInitiated) {
-        var saved = clip
-        do {
-          let offset = try result.get()
-          saved.automatic?.offsetSeconds = offset
-          saved.requestedAt = date.addingTimeInterval(-offset)
-          saved.clock = try await FullSwingClock.read(
-            saved.movie, mount: saved.mount, capture: saved.capture)
-          try saved.write()
-          emit(.saved(saved))
-        } catch {
-          saved.interrupted = true
-          saved.automatic?.failure = error.localizedDescription
-          // A rejected request or a failed encoder drain can bypass prepare.
-          try? FileManager.default.createDirectory(at: saved.folder, withIntermediateDirectories: true)
-          try? saved.write()
-          emit(.failed(id, error.localizedDescription))
-        }
+    emit(reviewOnly ? .review(take.id) : .departure(take.id))
+    store(take, impact: impact)
+  }
+
+  private func store(_ clip: FullSwingClip, impact: Double?) {
+    buffer.store(clip, impact: impact) { [emit] result in
+      if impact == nil { emit(.kept(result)); return }
+      switch result {
+      case .success(let saved): emit(.saved(saved))
+      case .failure(let error): emit(.failed(clip.id, error.localizedDescription))
       }
     }
   }
 
-  func makeClip(ball: Pixel, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
+  func makeClip(ball: Pixel?, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
     sequence += 1
     // Never use a preview anchor or a floor-line endpoint as the ball.
     let aligned: FullSwingAlignment?
-    if zone != nil {
+    if let ball, zone != nil {
       aligned = try? PortraitGeometry.zoneAlignment(
         ballRaw: ball, up: up, focal: setup.focalPixels / 2,
         lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM, targetLine: zone?.targetLine)
-    } else {
+    } else if let ball {
       aligned = try? setup.alignment?.translatedBall(
         to: ball, up: up, focal: setup.focalPixels / 2,
         lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM)
+    } else {
+      aligned = nil
     }
     return FullSwingClip(
       id: UUID(), requestedAt: date, club: selected.name, mount: .portrait,
@@ -228,7 +239,8 @@ final class PortraitMonitor {
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
       automatic: .init(
-        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone),
+        session: session, sequence: sequence, detectedAt: ball == nil ? nil : date,
+        reviewOnly: ball == nil ? true : nil, ballRaw: ball, zone: zone),
       foam: setup.foam)
   }
 }

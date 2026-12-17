@@ -141,12 +141,12 @@ struct Help: View {
       Form {
         Section("1   Position") {
           Text(
-            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer trial is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then enter the measured height to the rear lens."
+            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer trial is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then tap Lens height and enter the distance from the mat to the rear lens."
           )
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
+            "Tap the hitting spot or drag the square over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Mark aim. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -154,7 +154,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
-            "Tap Start playing. Place one ball in the square, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in Aim or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
+            "Tap Start. Place one ball in the square, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in setup or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
@@ -162,7 +162,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("4   Ball and spin") {
           Text(
-            "Choose Regulation or Foam under Ball type. In the manual recorder, tap the ball profile next to Align shot. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
+            "Choose Regulation or Foam on the camera setup screen. In the manual recorder, tap the ball profile next to Align shot. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
           )
         }.listRowBackground(panel)
       }.reviewSurface().navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline)

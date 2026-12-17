@@ -20,6 +20,7 @@ final class StrikeTracker {
   private var threshold: UInt8 = 0
   private var background = [UInt8]()
   private var frameWidth = 0
+  private var partialFrames = 0
   private var outgoing = [StrikeSample]()
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
@@ -65,7 +66,11 @@ final class StrikeTracker {
       hypot($0.x - rest.x, $0.y - rest.y) < 0.12 * rest.diameter
         && abs($0.diameter - rest.diameter) < 0.12 * rest.diameter
     } ?? false
-    if sameBall || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
+    // A single partial rim may be the first moving frame. Let the flight
+    // search use the last full silhouette unless the same rim persists.
+    let partial = !sameBall && frame.hasRestingRim(rest, threshold: threshold, reference: background)
+    partialFrames = partial ? partialFrames + 1 : 0
+    if sameBall || partialFrames >= 3 || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
       outgoing.removeAll(keepingCapacity: true)
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
@@ -84,6 +89,7 @@ final class StrikeTracker {
   }
 
   private func reset() {
+    partialFrames = 0
     candidate = nil
     locked = nil
     background.removeAll()
@@ -110,13 +116,21 @@ final class StrikeTracker {
     placementError = nil
     let x = Int(seedX)
     let y = Int(seedY)
-    threshold = frame.localThreshold(x: x, y: y, radius: max(65, zoneRadius + 10))
-    guard
-      let ball = frame.find(
+    let levels = frame.localThresholds(x: x, y: y, radius: max(65, zoneRadius + 10))
+    func find(_ level: UInt8) -> StrikeSample? {
+      frame.find(
         x: (x - zoneRadius)...(x + zoneRadius), y: (y - zoneRadius)...(y + zoneRadius),
-        sizes: 9...84,
-        threshold: threshold, score: { hypot($0.x - self.seedX, $0.y - self.seedY) })
-    else {
+        sizes: 9...84, threshold: level, score: { hypot($0.x - self.seedX, $0.y - self.seedY) })
+    }
+    // A reflection or white shoe can be much brighter than a shaded ball.
+    // Retry only the proposal threshold. Rim, size and stability still have to pass.
+    threshold = levels.normal
+    var found = find(threshold)
+    if found == nil, levels.shade < threshold {
+      threshold = levels.shade
+      found = find(threshold)
+    }
+    guard let ball = found else {
       candidate = nil
       return
     }
@@ -223,7 +237,30 @@ extension StrikeTracker {
       return inner >= 4 && outer <= 4
     }
 
-    func localThreshold(x: Int, y: Int, radius: Int) -> UInt8 {
+    // A club held at address can cover half the ball for longer than the
+    // departure window. Require actual edges at the original radius and
+    // brightness, so a plain bright club across the center is insufficient.
+    func hasRestingRim(_ ball: StrikeSample, threshold: UInt8, reference: [UInt8]) -> Bool {
+      let r = ball.diameter / 2
+      let margin = r * 1.4 + 1
+      guard ball.x >= margin, ball.y >= margin,
+        ball.x < Double(width) - margin, ball.y < Double(height) - margin,
+        reference.count == width * height
+      else { return false }
+      var matches = 0
+      for ray in Self.rays {
+        let x = Int((ball.x + 0.65 * r * ray.x).rounded())
+        let y = Int((ball.y + 0.65 * r * ray.y).rounded())
+        let inside = Int(image[y * pitch + x])
+        guard inside >= threshold, abs(inside - Int(reference[y * width + x])) <= 28 else { continue }
+        let u = Int((ball.x + 1.35 * r * ray.x).rounded())
+        let v = Int((ball.y + 1.35 * r * ray.y).rounded())
+        if inside - Int(image[v * pitch + u]) >= 28 { matches += 1 }
+      }
+      return matches >= 10
+    }
+
+    func localThresholds(x: Int, y: Int, radius: Int) -> (normal: UInt8, shade: UInt8) {
       var sum = 0
       var count = 0
       var peak = 0
@@ -235,7 +272,8 @@ extension StrikeTracker {
           count += 1
         }
       }
-      return UInt8(max(65, (3 * (sum / count) + 2 * peak) / 5))
+      let mean = sum / count
+      return (UInt8(max(65, (3 * mean + 2 * peak) / 5)), UInt8(clamping: max(65, mean + 18)))
     }
 
     /// Bridge only narrow gaps in the threshold mask, e.g. printed alignment

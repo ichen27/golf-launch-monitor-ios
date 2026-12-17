@@ -17,12 +17,12 @@ struct SwingTrigger {
 
   // The club can cover the center for much longer than three frames at
   // address. Look for the resting ball's color around the covered patch.
-  mutating func observe(_ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool)
-    -> Event
-  {
+  mutating func observe(
+    _ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool, allowArm: Bool = true
+  ) -> Event {
     guard let level = Self.teeColor(image, at: point) else { return .waiting }
     let covered = armed && simd_abs(level - baseline).max() >= 35 && visibleRim(image, at: point)
-    let event = observe(level, at: time, verified: verified, covered: covered)
+    let event = observe(level, at: time, verified: verified, covered: covered, allowArm: allowArm)
     guard armed else { return event }
     if departure == nil && absent == 0 && !covered {
       motion.rest(image, at: point, time: time)
@@ -70,7 +70,8 @@ struct SwingTrigger {
   }
 
   mutating func observe(
-    _ level: SIMD3<Double>, at time: Double, verified: Bool, covered: Bool = false
+    _ level: SIMD3<Double>, at time: Double, verified: Bool, covered: Bool = false,
+    allowArm: Bool = true
   ) -> Event {
     let changed = simd_abs(level - baseline).max() >= 35 && !covered
     if let departure {
@@ -99,7 +100,7 @@ struct SwingTrigger {
         restSince = time
         baseline = level
       }
-      armed = time - (restSince ?? time) >= 0.16
+      armed = allowArm && time - (restSince ?? time) >= 0.16
       return armed ? .armed : .waiting
     }
     // A colored ball can reveal a lighter mat, or one of equal brightness.
@@ -404,6 +405,8 @@ struct PlacementTracker {
   private var verifiedAt = -Double.infinity
   private(set) var placement: Calibration?
   private var gate = SwingTrigger()
+  private enum Warmup { case tentative, confirmed, missedScan }
+  private var warmup = Warmup.tentative
   var departure: Double? { gate.departure }
   init(zone: PlacementZone, setup: Calibration) {
     self.zone = zone
@@ -417,6 +420,15 @@ struct PlacementTracker {
       }
       return
     }
+    // After three consistent sightings, one blank scan can land just short of
+    // 160 ms of rest. Keep sampling color but require a new match to arm.
+    if warmup == .confirmed, !points.contains(where: zone.contains),
+      time - verifiedAt < BallAlignment.freshness
+    {
+      warmup = .missedScan
+      return
+    }
+    warmup = .tentative
     guard let point = alignment.update(points, in: zone), let adjusted = setup.placed(at: point)
     else {
       gate = SwingTrigger()
@@ -426,6 +438,8 @@ struct PlacementTracker {
     if (placement?.ball.distance(point) ?? .infinity) > 3 {
       gate = SwingTrigger()
       placement = adjusted
+    } else {
+      warmup = .confirmed
     }
     verifiedAt = time
   }
@@ -436,9 +450,11 @@ struct PlacementTracker {
     }
     let wasArmed = gate.armed
     let event = gate.observe(
-      image, at: placement.ball, time: time, verified: time - verifiedAt < BallAlignment.freshness)
+      image, at: placement.ball, time: time, verified: time - verifiedAt < BallAlignment.freshness,
+      allowArm: warmup != .missedScan)
     if event == .waiting && (time - verifiedAt >= BallAlignment.freshness || wasArmed) {
       self.placement = nil
+      warmup = .tentative
       alignment = BallAlignment()
     }
     return event
