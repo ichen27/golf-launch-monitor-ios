@@ -4,6 +4,8 @@
 
 [Training and evaluation coverage](../../docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
 
+Follow the [measurement standard](../../docs/MEASUREMENT-STANDARD.md) and record each new training or comparison run in a [run card](../../examples/measurement/RUN.md).
+
 ## Active models
 
 The [horizontal capture exports](../../iOS/README.md#horizontal-capture-exports) guide covers production build settings and legacy fixtures. A checkout without private weights still supports capture and replay. [Lead](../../docs/STRIKE.md) and [close Trail](../../docs/TRAIL-IMPACT.md) use separate trackers and calibration files.

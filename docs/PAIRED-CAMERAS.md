@@ -1,5 +1,7 @@
 # Paired camera development replay
 
+Use the [measurement scorecard](MEASUREMENT-SCORE.md#use-existing-runs) to check the full asset inventory and separate evidence sources on this replay.
+
 Run the real Mac replay executables on three projections of each of 500 [spin pilot](SPIN-PILOT.md) development swings and 50 stationary-ball whiffs. The corresponding IDs and sensor conditions stay paired. Use the same signed build for all three sets of private resources. Keep all exports, renders, recordings and private results outside Git. Close Trail has its own calibration and is excluded.
 
 ## Reproduce on macOS
