@@ -42,6 +42,13 @@ export function rangeStroke(id, pin, aim, preset, capture, strokes, obstacle) {
   return { state, shot, mark };
 }
 
+// Same convention as GameStroke.signedOffline. Map markers remain in world space.
+export function carrySideYards(shot) {
+  const forward = shot.first[0] - shot.start[0];
+  const right = shot.first[1] - shot.start[1];
+  return (right * Math.cos(shot.aim) - forward * Math.sin(shot.aim)) / yard;
+}
+
 // Use first impact, with a separate best for each flag. Misses still count as attempts.
 export function pinScore(marks, target) {
   const attempts = marks.filter(mark => mark.target === target);

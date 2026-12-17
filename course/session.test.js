@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionBridge, strokeRecord } from "./session.js";
-import { pinScore, rangeStroke } from "./rangeSession.js";
+import { carrySideYards, pinScore, rangeStroke } from "./rangeSession.js";
 import { bag, simulate } from "./physics.js";
 const pin={ yd:150, x:0, z:150, radius:13 };
 const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
@@ -81,6 +81,16 @@ test("only the saved stroke is sampled to fit the native trace limit", async () 
   const exact = {...shot, trace: [...shot.trace.slice(0, 2998), landing, shot.trace.at(-1)]};
   assert.equal(exact.trace.length, 3000);
   assert.deepEqual((await bridge.send("shot", state, exact)).shot, exact);
+});
+
+test("range HUD and speech use the same aim at first landing", () => {
+  const capture = {id:"swing",club:"7 iron",speed:110,loft:18,direction:0,spin:3800,axis:0};
+  for (const aim of [-8, 8]) {
+    const {shot,mark} = rangeStroke("ignored",null,aim,preset,capture,0);
+    assert.ok(Math.abs(mark.x)>1);
+    assert.ok(Math.abs(carrySideYards(shot)) < 0.05);
+    assert.ok(carrySideYards({...shot, first:[shot.first[0],shot.first[1]+2]}) > 2);
+  }
 });
 
 test("striped range measures side relative to center and keeps carry",()=>{

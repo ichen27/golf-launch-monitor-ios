@@ -6,7 +6,7 @@ import { legend, plotFlight, plotMarks, practicePoint } from "../shotMap.js";
 import { height } from "./terrain.js";
 import { mountReplay } from "../replay.js";
 import { sessionBridge } from "../session.js";
-import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
+import { carrySideYards, pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
 import { rangeTreeStops } from "../obstacles.js";
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
@@ -479,6 +479,7 @@ function finishSwing(event) {
   const flight = event.shot;
   const carry = flight.carry / yard;
   const mark = event.mark;
+  const side = carrySideYards(flight);
   const previous = closest ? pinScore(history, pin.yd).best : null;
   if (closest) mark.target = pin.yd;
   history.push(mark);
@@ -496,8 +497,8 @@ function finishSwing(event) {
       ? [
           carry.toFixed(1) + " yd carry",
           (flight.total / yard).toFixed(1) + " yd total",
-          Math.abs(mark.x) < 0.05 ? "Center" :
-            Math.abs(mark.x).toFixed(1) + (mark.x < 0 ? " yd left" : " yd right"),
+          Math.abs(side) < 0.05 ? "Center" :
+            Math.abs(side).toFixed(1) + (side < 0 ? " yd left" : " yd right"),
           Math.round(flight.launch.speed) + " mph ball speed",
         ]
       : [
