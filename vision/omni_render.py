@@ -46,15 +46,55 @@ def build_scene(stage, plan):
     else:
         from omni_golfer import attach_golfer
     move_player = attach_golfer(stage, plan)
+    apparel = None
+    if plan.get("venue"):
+        if __package__:
+            from .omni_apparel import attach_apparel
+            from .omni_venue import cloth_shader
+        else:
+            from omni_apparel import attach_apparel
+            from omni_venue import cloth_shader
+        apparel = attach_apparel(stage, plan)
+        cloth_shader(stage, plan)
 
     def update(pose, time=None):
         move_club(pose, time)
         move_player(pose, time)
+        if apparel is not None:
+            apparel(pose, time)
 
     return update
 
 
-def capture(plan, output, app):
+def save_sharp(folder, index, slot, image):
+    """Write top-down 8-bit RGB samples in Kit without a dependency on OpenCV."""
+    import struct
+    import zlib
+
+    def chunk(tag, payload):
+        checksum = zlib.crc32(tag + payload)
+        return (
+            struct.pack(">I", len(payload))
+            + tag
+            + payload
+            + struct.pack(">I", checksum)
+        )
+
+    if image.ndim != 3 or image.shape[2] != 3 or image.dtype != np.uint8:
+        raise ValueError("Sharp render must be RGB8")
+    h, w, _ = image.shape
+    header = struct.pack(">2I5B", w, h, 8, 2, 0, 0, 0)
+    scanlines = np.zeros((h, 1 + 3 * w), np.uint8)
+    scanlines[:, 1:] = image.reshape(h, 3 * w)
+    filename = folder / f"sharp-{index:03}-{slot:02}.png"
+    with filename.open("xb") as stream:
+        stream.write(bytes.fromhex("89504e470d0a1a0a"))
+        stream.write(chunk(b"IHDR", header))
+        stream.write(chunk(b"IDAT", zlib.compress(scanlines.tobytes(), 1)))
+        stream.write(chunk(b"IEND", b""))
+
+
+def capture(plan, output, app, sharp=False):
     import omni.replicator.core as rep
     import omni.usd
     from isaacsim.core.utils.semantics import add_labels
@@ -82,19 +122,21 @@ def capture(plan, output, app):
             app.update()
         rep.orchestrator.step(rt_subframes=12, delta_time=0.0)
 
-        def images(poses, coverage):
-            for pose, rows in zip(poses, weights.T, strict=True):
+        def images(index, poses, coverage):
+            for slot, (pose, rows) in enumerate(zip(poses, weights.T, strict=True)):
                 update(pose)
                 rep.orchestrator.step(rt_subframes=4, delta_time=0.0)
                 image = np.asarray(rgb.get_data())
                 if image.shape not in ((h, w, 3), (h, w, 4)):
                     raise ValueError(f"Unexpected RTX output {image.shape}")
                 coverage += masks(seg.get_data(), (h, w)) * rows[:, None, None]
+                if sharp:
+                    save_sharp(output, index, slot, image[:, :, :3])
                 yield image[:, :, :3]
 
         for index, poses in enumerate(plan["frames"]):
             coverage = np.zeros((h, w, 3), dtype=np.float32)
-            frame = integrate(images(poses, coverage), weights)
+            frame = integrate(images(index, poses, coverage), weights)
             np.savez_compressed(
                 output / f"{index:03d}.npz",
                 rgb=frame,
@@ -114,6 +156,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--phone-samples",
+        action="store_true",
+        help="Keep the sharp RTX frames for offline phone processing",
+    )
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
     if (
@@ -124,6 +171,8 @@ def main():
         or (plan["camera"]["width"], plan["camera"]["height"]) != (960, 540)
     ):
         parser.error("Expected a Dimple 960x540 impact plan")
+    if args.phone_samples and "phone" not in plan:
+        parser.error("--phone-samples requires a fidelity plan")
     key = plan_hash(plan)
     args.output.mkdir(parents=True, exist_ok=False)
     from isaacsim import SimulationApp
@@ -141,7 +190,11 @@ def main():
         )
     )
     try:
-        capture(plan, args.output, app)
+        capture(plan, args.output, app, sharp=args.phone_samples)
+        if args.phone_samples:
+            (args.output / "plan.json").write_text(
+                json.dumps(plan, allow_nan=False) + "\n"
+            )
         summary = dict(
             planHash=key,
             frames=len(plan["frames"]),
