@@ -8,6 +8,7 @@ import Foundation
   }
   struct Reading: Encodable {
     var detector: String?
+    var track: [Detection]
     var launch: Launch?
     var spin: SpinReading?
     var club: ClubImpact.Delivery?
@@ -27,15 +28,12 @@ import Foundation
       let c = setup.calibration
       _ = try c.solve()
       let url = folder.appendingPathComponent("swing.mp4")
-      let a = try await Analyzer.analyze(url, calibration: c, impactWindow: true)
-      var row = Reading(detector: a.detectorName, launch: a.launch, spin: a.spin, times: a.times)
+      let a = try await Analyzer.analyze(url, calibration: c, impactWindow: true, driver: setup.club == "Driver")
+      var row = Reading(detector: a.detectorName, track: a.track, launch: a.launch, spin: a.spin, times: a.times)
       if let l = a.launch {
         do {
-          let w = try await ClubTrack.decode(url, ball: c.ball, impact: l.impactSeconds)
-          let r = try await ClubLab.estimate(w.delivery, setup: c, launch: l, spin: nil, track: [])
-          let delivery = ClubImpact.Delivery(
-            speed: r.speed, path: r.path, attack: r.attack, speedError: r.speedError, count: r.count
-          )
+          let (_, r) = try await ClubLab.measure(url, setup: c, launch: l, club: setup.club)
+          let delivery = r.delivery
           row.club = delivery
           if let mass = ClubImpact.headMass(setup.club),
             let o = ClubImpact.orientation(
