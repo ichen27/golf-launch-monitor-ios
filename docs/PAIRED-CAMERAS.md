@@ -29,6 +29,18 @@ Use fresh output folders. For a three-attempt smoke test add `--stop 3` to the r
 
 ## Interpretation
 
-Behind uses the 16-frame calibrated portrait crop and native setup, detector and solver. Trail encodes 40 sensor frames at 240 fps and holds the last frame to match the automatic movie window. ImpactViews uses the standard trajectory and fallback estimators plus a separate pre-impact club audit. The selected-club driver retry and optional Study paths are outside this baseline. Lead uses 46 frames and the native burst processor with the private fit and neural pack, optical markings off. Recording triggers for Behind and Trail, live exposure, true readout timing, sensor noise, portrait full-swing review and game state are outside this experiment.
+Behind uses the 16-frame calibrated portrait crop and native setup, detector and solver. Trail encodes 57 sensor frames at 240 fps and holds the last frame to match the automatic movie window. ImpactViews uses the standard trajectory and fallback estimators plus a separate pre-impact club audit. The selected-club driver retry is enabled. Optional Study paths are outside this baseline. Lead uses 46 frames and the native burst processor with the private fit and neural pack, optical markings off. Recording triggers for Behind and Trail, live exposure, true readout timing, sensor noise, portrait full-swing review and game state are outside this experiment.
 
 The output includes one row per view per attempt in attempts.csv. A launch passes within 3 mph and 1.5 degrees on both angles. No-reads stay in the denominator and whiffs are counted separately. The JSON reports signed bias, mean and 95th percentile absolute error on returned values. Angles are degrees, speeds mph, spin rpm, contact millimetres. Edge displacement has a separate origin from toe offset. A center-only sensitivity run must hold the same track fixed. The short Lead control uses 1/6000 s without simulating the extra sensor gain a real camera may need. These development diagnostics do not replace the four locked launch panels or independent phone sessions.
+
+## Development baseline
+
+The December 17 run used the 4528d6a app sources and signed model exports with the replay tools here, including the selected-driver retry. Each view saw the same 500 strikes and 50 whiffs. All 50 whiffs stayed quiet in each view. Club rows are raw returned estimates before the app's reliability gates. Errors are mean absolute errors over the returned values only.
+
+| View | Pass | Outside | Missing | Ball speed mph | Elevation ° | Direction ° | Club n | Club speed mph | Path ° |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Behind | 409 | 85 | 6 | 1.70 | 0.51 | 0.17 | 494 | 1.99 | 1.14 |
+| Standard Trail | 494 | 6 | 0 | 1.08 | 0.47 | 0.11 | 369 | 4.46 | 4.67 |
+| Lead | 221 | 7 | 272 | 0.85 | 0.32 | 0.34 | 196 | 2.28 | 3.32 |
+
+Lead had 158 stationary-only returns, 92 short tracks and 22 rejected fits. The short exposure control passed 415 strikes, missed 14 and returned 71 outside tolerance. Its 50 whiffs stayed quiet. The improved coverage warrants a real low-light test with gain and dropped frames logged. These numbers cannot establish an optimal shutter or rank full live capture modes.
