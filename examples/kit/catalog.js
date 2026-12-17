@@ -647,7 +647,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "4a82f92cc925",
+    "revision": "7c74d7f37160",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -673,7 +673,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "f778d413227c",
+    "revision": "c8da256767ce",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -693,7 +693,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "aab7da24da94",
+    "revision": "e349ecfe260a",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];
