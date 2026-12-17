@@ -372,6 +372,29 @@
       ]
     },
     {
+      "name": "Arc Lab course explorer",
+      "category": "Rendering",
+      "source": "ArcReplay.cs",
+      "description": "A web camera over the 18 Pebble Beach holes, with a north-up map and terrain following.",
+      "use": "Build the Web player and open #pebble in Arc Lab. Keep pebble-v1 and pebble.png with the runtime files. Send ShowCourse camera positions in metres east, south and above the rendered surface. Selecting a hole brings its flag, trees and detailed terrain into view. Tree placement is illustrative. The camera never opens or scores a round.",
+      "views": [
+        "pebble/unity/arc-map.png",
+        "pebble/unity/arc-course.png"
+      ],
+      "related": [
+        "Editor/ArcChart.cs",
+        "Editor/CoveBuild.cs",
+        "PebbleCourse.cs",
+        "PebbleWorld.cs",
+        "GolfScaleValidation.cs",
+        "GolfTurf.cs",
+        "Tour/LinksTerrain.cs",
+        "Tour/Links.shader",
+        "CoastalKit/Finish.shader",
+        "CoastalKit/Grove.shader"
+      ]
+    },
+    {
       "name": "2019 held finish",
       "category": "Rendering",
       "source": "Editor/FinishBuild.cs",

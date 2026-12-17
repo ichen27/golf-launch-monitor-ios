@@ -62,6 +62,7 @@ Shader "SwingScope/TourGrove"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            float _ArcHeight;
             half4 Frag(Varyings i):SV_Target
             {
                 half3 c=i.color;
@@ -72,7 +73,7 @@ Shader "SwingScope/TourGrove"
                 half diffuse=saturate(dot(n,sun.direction));
                 half shade=lerp(sun.shadowAttenuation,1,GetMainLightShadowFade(p));
                 half3 haze=lerp(half3(.59,.72,.85),half3(.68,.66,.55),_LinksWarmth);
-                float mist=1-exp(-d*(.00155-.00048*_LinksWarmth));
+                float mist=1-exp(-d*(.00155-.00048*_LinksWarmth)/(1+.003*_ArcHeight));
                 if(_Kind==0)
                     c*=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*1.42;
                 else if(_Kind==1)

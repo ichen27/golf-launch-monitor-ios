@@ -46,6 +46,7 @@ Shader "SwingScope/TourFinish"
                 return lerp(lerp(waveHash(a),waveHash(a+float2(1,0)),u.x),
                     lerp(waveHash(a+float2(0,1)),waveHash(a+1),u.x),u.y);
             }
+            float _ArcHeight;
             half4 Frag(Varyings i,bool facing:SV_IsFrontFace):SV_Target
             {
                 float3 ray=i.world-_WorldSpaceCameraPos;
@@ -75,6 +76,24 @@ Shader "SwingScope/TourFinish"
                     float edge=max(p.x-shore,p.y-326+7*sin(p.x*.14));
                     // Surveyed coasts and ponds use the mesh distance to shore.
                     if(_Coast>1.5) edge=i.uv.x;
+                    // Only the Web course sets _ArcHeight. Outside the mapped
+                    // grid the last sea triangles extend to the horizon. Their
+                    // interpolated shoreline distance must not spread foam.
+                    if(_ArcHeight>0)
+                    {
+                        float2 grid=float2(p.x,-p.y);
+                        float2 margin=min(grid,float2(2300,2200)-grid);
+                        edge=lerp(40,edge,smoothstep(0,20,min(margin.x,margin.y)));
+                        if(unity_OrthoParams.w>.5)
+                        {
+                            // Use broad, slow swells at chart scale to avoid
+                            // undersampling capillary ripples and whitecaps.
+                            float tide=noise2(p*float2(.008,.013)+drift*.045);
+                            float shallows=1-smoothstep(3,27,edge);
+                            float3 blue=lerp(float3(.055,.225,.312),float3(.079,.46,.492),shallows);
+                            return float4(blue+.035*(tide-.5),1);
+                        }
+                    }
                     float shallow=lerp(.35+.28*swell,1-smoothstep(4,54,edge+18*swell),saturate(_Coast));
                     float3 sea=lerp(float3(.027,.235,.384),float3(.043,.526,.554),shallow);
                     float fresnel=pow(1-saturate(-normalize(ray).y),4);
@@ -98,7 +117,7 @@ Shader "SwingScope/TourFinish"
                     float foam=(1-smoothstep(7,24,edge+4*breaker))*smoothstep(.38,.81,wave+.22*breaker);
                     sea=lerp(sea,float3(.88,.94,.96),foam*saturate(_Coast));
                     sea=lerp(sea,sea*float3(.94,.73,.75)+float3(.16,.044,.025)*fresnel,_Dusk);
-                    return float4(lerp(sea,float3(.69,.8,.87),smoothstep(290,1880,distanceToEye)),1);
+                    return float4(lerp(sea,float3(.69,.8,.87),smoothstep(290,1880,distanceToEye/(1+.003*_ArcHeight))),1);
                 }
                 if(_Kind==8)
                 {

@@ -3,7 +3,7 @@ import { courseProjection, pathTo } from "./display.js";
 import { courseCameraTravel, playback } from "./playback.js";
 import assert from "node:assert/strict";
 import { practicePoint } from "./shotMap.js";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import * as scale from "./scale.js";
 import { angle, dist, inside, move, makeCourse, bag, blue, pars, simulate } from "./physics.js";
@@ -350,6 +350,51 @@ test("Arc Lab uses the existing range in a dedicated Web player with level, host
   assert.match(replay, /GolfScale\.PlaceBall\(pinnedBall, Vector3\.zero, PebbleCourse\.Yard\)/);
   assert.match(replay, /shell\.position = ReplayPoint\(path, path\.Length - 3\)/);
   assert.doesNotMatch(replay, /\.localScale\s*=|ground\.At\(|\.Simulate\(/);
+});
+
+test("Arc Lab's course camera uses the Dimple mesh and never advances or saves a round", () => {
+  const source = file => read("../Unity/Assets/" + file + ".cs").toString();
+  const replay = source("ArcReplay");
+  assert.match(replay, /\[Preserve\]\s+public void ShowCourse\(string json\)/);
+  assert.match(replay, /round\.number = view\.hole - 1;\s+BuildHole\(\)/);
+  assert.match(replay, /CameraGround\(view\.east, view\.south\) \+ Vector3\.up \* view\.height/);
+  assert.match(replay, /Quaternion\.Euler\(-view\.pitch, view\.yaw, 0\)/);
+  assert.match(replay, /eye\.orthographicSize = view\.height \* Mathf\.Tan\(view\.fov \* Mathf\.Deg2Rad \* \.5f\)/);
+  assert.match(replay, /ReturnToRange\(\);\s+eye\.enabled = true/);
+  assert.doesNotMatch(replay, /PlayerPrefs|\b(?:Switch|StartHole|Ready|Save)\(/);
+  const terrain = source("Tour/LinksTerrain");
+  assert.match(terrain, /new Vector3\(east, Mathf\.Max\(floor, water\), -south\)/);
+  assert.match(terrain, /cuts\.LoadRawTextureData\(field\)/);
+});
+
+test("Arc Lab chart and all 18 routes share one north-up metric grid", () => {
+  const build = read("../Unity/Assets/Editor/CoveBuild.cs").toString();
+  const chart = read("../Unity/Assets/Editor/ArcChart.cs").toString();
+  assert.match(build, /Navigation>\(File\.ReadAllText\("Assets\/Resources\/Pebble\.json"\)\)/);
+  assert.match(chart, /w = course\.width \/ 2, h = course\.height \/ 2/);
+  assert.match(chart, /new Vector2\(col \* 2 \+ 1, row \* 2 \+ 1\)/);
+  assert.match(chart, /pixels\[\(h - 1 - row\) \* w \+ col\]/);
+  // The sea mesh continues beyond the measured ground to draw the horizon.
+  // The Web shader must stop breaking waves at the current map limits.
+  const water = read("../Unity/Assets/CoastalKit/Finish.shader").toString();
+  assert.ok(water.includes(`float2(${player.width},${player.height})-grid`));
+  // CI has the source data. With a local Web build, also verify the actual exports.
+  const path = "../Unity/Builds/range/Build/";
+  if (!existsSync(new URL(path + "range.wasm", import.meta.url))) return;
+  const nav = JSON.parse(read(path + "pebble-v1"));
+  const png = read(path + "pebble.png");
+  assert.deepEqual(Object.keys(nav).sort(), ["height", "holes", "width"]);
+  assert.deepEqual([nav.width, nav.height], [course.w, course.h]);
+  assert.equal(png.toString("ascii", 1, 4), "PNG");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [course.w / 2, course.h / 2]);
+  assert.equal(nav.holes.length, 18);
+  for (const [i, hole] of nav.holes.entries()) {
+    assert.deepEqual(Object.keys(hole).sort(), ["par", "route", "yards"]);
+    assert.deepEqual([hole.par, hole.yards], [pars[i], blue[i]]);
+    assert.equal(hole.route.length, layout.paths[i].length);
+    for (const [j, point] of hole.route.entries())
+      assert.ok(dist(pair(point), layout.paths[i][j]) < .001, "Route coordinate drift at hole " + (i + 1));
+  }
 });
 
 test("Arc Lab's static finish has a human-scale ground contact and valid geometry, Web builds only", () => {

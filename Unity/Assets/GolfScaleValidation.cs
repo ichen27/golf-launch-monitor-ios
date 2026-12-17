@@ -27,6 +27,9 @@ namespace SwingScope
                 CheckMap(root.transform, 408, 700, embeddedCourse: true);
                 CheckMap(root.transform, 500, 900, practice: true);
                 CheckMap(root.transform, 450, 900);
+#if UNITY_WEBGL
+                CheckCourseCamera(style);
+#endif
                 Debug.Log("Golf scale verified for both ball units and all three map formats.");
             }
             finally
@@ -34,6 +37,40 @@ namespace SwingScope
                 Object.DestroyImmediate(root);
             }
         }
+
+#if UNITY_WEBGL
+        // Exercise both triangular halves, changing grid spacing and the
+        // water floor at the seventh. Follow the mesh indices independently
+        // so even a change to the diagonal will break the check.
+        static void CheckCourseCamera(LinksStyle style)
+        {
+            var course = new LinksTerrain(LinksStyle.Layout.Course, PebbleCourse.Load());
+            var land = new Mesh();
+            var water = new Mesh();
+            try
+            {
+                course.Build(land, water, new() { 985.5f, 1005.5f, 1009.5f, 1010.5f, 1030.5f },
+                             new() { 1368.5f, 1372.5f, 1392.5f, 1465.5f, 1510.5f },
+                             System.Array.Empty<CoveModel.Tree>(), style.DaylightRay);
+                var vertices = land.vertices;
+                var indices = land.triangles;
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    var p = (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3;
+                    p.y = Mathf.Max(p.y, course.water);
+                    var floor = course.CameraGround(p.x, -p.z);
+                    if (!(Vector3.Distance(p, floor) < .002f))
+                        throw new BuildFailedException($"Course camera lost the rendered surface at {p}.");
+                }
+                Debug.Log($"Course camera verified on {indices.Length / 3} shoreline triangles.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(land);
+                Object.DestroyImmediate(water);
+            }
+        }
+#endif
 
         static void CheckBall(Transform ball, float metresPerUnit)
         {

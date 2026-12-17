@@ -14,6 +14,10 @@ The ball stays 42.67 mm across at address, in flight, on the ground and during r
 | Flag | 508 × 355.6 mm | A 20 × 14 in [course flag](https://www.standardgolf.com/wp-content/uploads/2022/11/2023Catalog-English.pdf#page=28) before folds. |
 | Tee markers | 127 mm diameter | A 5 in [marker](https://www.standardgolf.com/wp-content/uploads/2024/12/Full-LR-2025Catalog-English-NoPrice.pdf#page=64). Equipment choices can vary by course. |
 
+## Arc Lab course camera
+
+The web explorer uses the [Pebble Beach grid](PEBBLE.md#scope-and-evidence) directly in metres. The chart covers 2,300 × 2,200 m at 1,150 × 1,100 pixels. A pixel represents two metres on both axes. The [top-down camera](ARC-LAB.md#explore-pebble-beach) uses one orthographic scale independent of aspect ratio. A camera in flight follows the visible terrain triangles, including reduced elevation detail outside the selected hole.
+
 ## Terrain checks
 
 Keep the [geographic outlines and elevation grid](PEBBLE.md#scope-and-evidence) together. Each hole has its own shape. These comparisons check scale and are approximate. The source dates, mowing lines and survey methods differ.

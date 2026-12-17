@@ -38,7 +38,9 @@ Shader "SwingScope/TourLinks"
             TEXTURE2D(_Grass);
             SAMPLER(sampler_Grass);
             float4 _Green[5], _Sand[7];
-            float _Layout, _Dusk, _LinksWarmth, _ArcRange;
+            float _Layout, _Dusk, _LinksWarmth, _ArcRange, _ArcHeight;
+            TEXTURE2D(_ArcCuts); SAMPLER(sampler_ArcCuts);
+            float4 _ArcScale;
             float4 _GolfBall, _Tee, _Pin, _PinSize;
             float4 _Shadow;
             struct Varyings {float4 position:SV_POSITION;float2 uv:TEXCOORD0;float3 normal:TEXCOORD1;float3 world:TEXCOORD2;float2 cover:TEXCOORD3;float4 cuts:TEXCOORD4;};
@@ -69,6 +71,8 @@ Shader "SwingScope/TourLinks"
                 bool course=_Layout>2.5;
                 if(mapped) p=i.world.xz*(course?1.09361:1);
                 bool overhead=unity_OrthoParams.w>.5;
+                if (course && _ArcScale.x>0)
+                    i.cuts=(SAMPLE_TEXTURE2D(_ArcCuts,sampler_ArcCuts,i.world.xz*_ArcScale.xy)*255-128)/32;
                 float grain=field(p*34)-.5;
                 float tufts=field(p*1.3)-.5;
                 float wash=field(p*.13)-.5;
@@ -273,7 +277,8 @@ Shader "SwingScope/TourLinks"
                     // Keep the far targets distinct through the sea air.
                     float3 haze=lerp(float3(.61,.78,.90),float3(.96,.68,.49),_Dusk);
                     haze+=_LinksWarmth*float3(.12,-.035,-.184);
-                    col=lerp(col,haze,1-exp(-dist*(.00089-.00019*_LinksWarmth)));
+                    float air=dist/(1+.003*_ArcHeight);
+                    col=lerp(col,haze,1-exp(-air*(.00089-.00019*_LinksWarmth)));
                     // Soften repeating turf beyond the tree line of the extended Web range.
                     if (_ArcRange > .5)
                     {

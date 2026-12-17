@@ -47,7 +47,7 @@ Treat the comparison as a development diagnostic. It uses reference spin as an i
 ![A seven iron at address in the web version of the range](../examples/range/unity/arc-address.png)
 ![Comparing two paths on the same clock](../examples/range/unity/arc-flight.png)
 
-Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v3) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
+Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v4) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
 
 ```sh
 bash Unity/build.sh web
@@ -55,6 +55,25 @@ node --test course/unity.test.js
 ```
 
 Set `ARC_UNITY_DIR` in the [Arc Lab server](https://github.com/ichen27/arc-lab) to the absolute path of `Unity/Builds/range/Build`. Open the site with `#unity`. Try **Tests → Examples → 7 iron · Opposite curves, same landing**. Pause at Apex, drag backward and compare the same instant in Side or Top. Those charts also work in the standalone HTML.
+
+### Explore Pebble Beach
+
+In Arc Lab, open `#pebble` with the v4 player to fly over the course or inspect any of the 18 tees and greens. Switching back to replay restores the level practice range. The explorer is a camera view. It never opens a round, changes saved shots or records a score.
+
+[Overhead view](../examples/pebble/unity/arc-map.png) · [On the course](../examples/pebble/unity/arc-course.png)
+
+Keep `pebble-v1` and `pebble.png` beside the range files. The Web build extracts map dimensions, par, blue yardage and routes from [Pebble.json](../Unity/Assets/Resources/Pebble.json) and renders a north-up navigation chart at two metres per pixel. Trees are decorative. The elevation grid and surface geometry use USGS 3DEP and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [modified database](../course/layout.json) is available under ODbL 1.0. See [course inputs and limits](PEBBLE.md#scope-and-evidence).
+
+The browser sends a camera to `ArcReplay.ShowCourse`. This example looks down the seventh hole.
+
+```json
+{"hole":7,"east":1009.6,"south":1368.86,"height":42,"yaw":173,"pitch":-28,"fov":62}
+```
+
+- `hole` uses 1–18. The selected hole receives the same local terrain detail, flags, trees and tee planting as the Dimple player. The rest of the course uses a coarser elevation mesh. A separate texture retains the one-metre surface contours across that mesh when the GPU supports 2,300-pixel textures.
+- `east` and `south` measure metres from the northwest corner of the 2,300 × 2,200 m grid. `height` is 1.7–5,000 m above the rendered ground or water. Unity uses east, up and north. The course camera never applies the practice range conversion to yards.
+- `yaw` turns clockwise from north. `pitch` runs from −90° down to +90° up. Vertical `fov` is 25–80°. Looking straight down uses an orthographic projection with a vertical span of twice the height times the tangent of half the field of view. Both axes use one scale.
+- Run `node --test course/unity.test.js` after building to compare all exported routes and chart dimensions with the original inputs. Check hole 7 and 18 from ground level and from the map. Switch back to a pinned comparison and inspect both paths at the same time as before.
 
 ### Player and inspection model
 
