@@ -286,12 +286,12 @@ struct RecorderView: View {
       if state.calibration.screenEdge == true {
         return "Tap the left end of a level bottom screen edge square to your target."
       }
-      return "Tap point 1 on a mat edge parallel to your target line."
+      return "Tap the near end of a mat edge along your target line."
     }
     if aimStage == .second {
       return state.calibration.screenEdge == true
         ? "Tap the right end of the same physical edge below the horizon."
-        : "Tap point 2 farther along that edge toward your target."
+        : "Tap the far end toward the target."
     }
     do {
       let pose = try setup.solve()
@@ -424,7 +424,7 @@ struct RecorderView: View {
               issue
                 ?? (aimStage == .example
                   ? "Example aligned. Try marking a mat edge."
-                  : "Drag either point. Hit along the arrow between the blue and red guides.")
+                  : "Drag to adjust. Hit along the arrow.")
             )
             .font(.subheadline).foregroundStyle(
               issue != nil && aimStage == .aligned ? caution : quiet)
@@ -652,6 +652,12 @@ struct AlignmentView: View {
                 }
               }
           }
+          // Keep the ball status and measurement above the projected walls.
+          if step == .aim, aimStage == .aligned, state.calibration.matStart != nil,
+            let setup = state.gameSetup
+          {
+            aimLane(setup, scale: scale)
+          }
           if state.demo {
             marker(a, ball: true, scale: scale)
           } else {
@@ -668,9 +674,6 @@ struct AlignmentView: View {
                 path.move(to: near)
                 path.addLine(to: b)
               }.stroke(accent, lineWidth: 2).allowsHitTesting(false)
-              if let setup = state.gameSetup {
-                aimLane(setup, scale: scale)
-              }
               matMarker(b, first: false, scale: scale)
             }
             matMarker(near, first: true, scale: scale)
