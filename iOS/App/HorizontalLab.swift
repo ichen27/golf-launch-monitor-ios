@@ -56,10 +56,7 @@ struct HorizontalLab: View {
   }
 
   private var dashboard: some View {
-    let result = latest.flatMap { shot -> Shot? in
-      guard let round = state.round, SessionSummary.standalone(shot, in: round) else { return nil }
-      return shot
-    }
+    let result = latest?.labReading(in: state.round)
     return VStack(spacing: 0) {
       header
       LabDashboard(shot: result, noRead: result == nil ? latest?.status : nil) {
@@ -159,6 +156,8 @@ struct HorizontalLab: View {
       else { return }
       if SessionSummary.standalone(shot, in: round) {
         assist.shot(shot)
+      } else if shot.labReading(in: round) != nil {
+        assist.launchOnly(shot.id)
       } else {
         assist.noRead(shot.id)
       }

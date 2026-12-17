@@ -1,7 +1,7 @@
 import CoreML
 import simd
 
-/// Pre-impact delivery for club review and experimental foam scoring.
+/// Pre-impact measurements shared by Trail, club review and foam scoring.
 enum ClubLab {
   static func projectFoam(
     _ analysis: Analysis, url: URL, setup: Calibration, club: String, fps: Int
@@ -48,9 +48,16 @@ enum ClubLab {
   }
 
   struct Reading {
-    let speed, path, attack, speedError: Double
+    let speed, path, attack, speedError, pathError, attackError: Double
     let count: Int
     let refit: FoamRefit?
+
+    // The angle errors are the remaining two outputs of the delivery model.
+    // Keep the original review/foam limits independent of the spin decision.
+    var hasSupportedAngles: Bool {
+      pathError > 0 && pathError <= 5
+        && attackError > 0 && attackError <= 3
+    }
 
     var delivery: ClubImpact.Delivery {
       .init(speed: speed, path: path, attack: attack, speedError: speedError, count: count)
@@ -128,7 +135,7 @@ enum ClubLab {
     let pose = try setup.solve()
     guard (5...ClubTrack.steps).contains(points.count), points.count == times.count,
       pose.sensitivity <= 2, (1.4...3.8).contains(pose.range), (0.28...1.25).contains(setup.height)
-    else { throw Issue("Club track or camera placement outside the experimental range.") }
+    else { throw Issue("Club track or camera placement outside the supported range.") }
     let view = simd_normalize(pose.center)
     let h = simd_normalize(simd_cross(pose.up, view))
     let v = simd_cross(view, h)
@@ -136,7 +143,7 @@ enum ClubLab {
       simd_dot(view, pose.forward), simd_dot(view, pose.right), simd_dot(view, pose.up),
     ]
     guard abs(atan2(direction[1], direction[0])) <= 55 * Double.pi / 180 else {
-      throw Issue("Camera angle outside the experimental range.")
+      throw Issue("Camera angle outside the supported range.")
     }
     var flat = [Double](repeating: 0, count: (ClubTrack.steps - points.count) * 9)
     var previous: SIMD2<Double>?
@@ -167,7 +174,7 @@ enum ClubLab {
     let points = samples.map(\.point)
     let times = samples.map { $0.time - launch.impactSeconds }
     let input = try features(points, times: times, setup: setup)
-    guard let model else { throw Issue("Experimental club model unavailable.") }
+    guard let model else { throw Issue("Club model unavailable.") }
     let data = try MLMultiArray(shape: [1, 12, 9], dataType: .float32)
     for (i, x) in input.enumerated() { data[i] = NSNumber(value: x) }
     let output = try await model.prediction(
@@ -184,7 +191,7 @@ enum ClubLab {
     else { throw Issue("Club estimate too uncertain. Keep the original reading.") }
     return Reading(
       speed: delivery[0], path: delivery[1], attack: delivery[2], speedError: delivery[3],
-      count: points.count,
+      pathError: delivery[4], attackError: delivery[5], count: points.count,
       refit: track.isEmpty ? nil : refit(
         track, setup: setup, original: launch, spin: spin, delivery: delivery))
   }

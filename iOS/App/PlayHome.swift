@@ -4,7 +4,8 @@ struct GameHost: View {
   @StateObject private var state = Session()
   var body: some View {
     Group {
-      if let round = state.round, let map = round.map {
+      // Impact views own capture and presentation through setup, play and review.
+      if let round = state.round, !round.camera.usesBurst, let map = round.map {
         switch map.renderer {
         case .practice: RecorderView(state: state)
         case .analytics:
@@ -25,7 +26,7 @@ struct GameHost: View {
       }
     }.tint(accent).foregroundStyle(linen).background(ink.ignoresSafeArea())
       .onChange(of: state.round?.camera, initial: true) { _, camera in
-        DimpleOrientation.apply(camera)
+        if camera?.usesBurst != true { DimpleOrientation.apply(camera) }
       }
   }
 }
@@ -46,6 +47,8 @@ private struct ImpactEntry: Identifiable {
   let id = UUID()
   let map: GameMap
   let pilot: ImpactPilot
+  var options: GameOptions?
+  var resume: RoundRecord?
 }
 
 private enum HomeSheet: Identifiable {
@@ -106,8 +109,11 @@ struct PlayHome: View {
         sheet = destination
       }
     }) { entry in
-      StrikeView(pilot: entry.pilot, lab: entry.map.mode == .shotLab) {
-        returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .swing : .horizontal)
+      StrikeView(pilot: entry.pilot, state: state, map: entry.map,
+        options: entry.options, resume: entry.resume) {
+        if entry.resume == nil {
+          returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .lead : .horizontal)
+        }
         impact = nil
       } done: { impact = nil }
     }
@@ -290,14 +296,16 @@ struct PlayHome: View {
     case .game(let map, let initialCamera):
       GameSetup(map: map, initialCamera: initialCamera, backToCourses: {
         advance { sheet = .catalog }
-      }, openPilot: { trial in
-        advance { impact = ImpactEntry(map: map, pilot: trial) }
+      }, openPilot: { pilot, options in
+        advance { impact = ImpactEntry(map: map, pilot: pilot, options: options) }
       }) {
         options, model in
         advance {
           switch model {
           case .swing: camera = CameraEntry(map: map, options: options)
           case .horizontal: state.prepareHorizontal(map, options: options)
+          case .lead, .closeTrail:
+            impact = ImpactEntry(map: map, pilot: model == .lead ? .strike : .closeIron, options: options)
           }
         }
       }
@@ -365,6 +373,12 @@ struct PlayHome: View {
 
   private func start(_ map: GameMap?, resume: RoundRecord? = nil) {
     guard let map else { return }
+    if let resume, resume.camera.usesBurst {
+      let last = state.shots(in: resume.id).first
+      guard let pilot = resume.impactPilot(lastClub: last?.impactClub ?? last?.game?.club) else { return }
+      impact = ImpactEntry(map: map, pilot: pilot, options: resume.options, resume: resume)
+      return
+    }
     #if targetEnvironment(macCatalyst)
       if let resume { state.open(resume) } else { state.begin(map) }
     #else
@@ -378,6 +392,7 @@ struct PlayHome: View {
         switch resume.camera {
         case .swing: camera = CameraEntry(map: map, resume: resume)
         case .horizontal: state.open(resume)
+        case .lead, .closeTrail: break  // Routed before any recorder fallback.
         }
       } else {
         sheet = .game(map, .preferred())

@@ -18,7 +18,8 @@ struct SessionSummary {
     let linked = Set(items.map { $0.portraitClipID ?? $0.id })
     let videos = clips.filter { $0.automatic?.session == round.id }
     unlinked = videos.filter { !linked.contains($0.id) }
-    recordings = Set(videos.map(\.id)).union(items.filter(\.hasMovie).map { $0.portraitClipID ?? $0.id })
+    let captured = items.filter { $0.hasMovie || SavedImpact.hasFrames(for: $0) }
+    recordings = Set(videos.map(\.id)).union(captured.map { $0.portraitClipID ?? $0.id })
     accepted = items.filter { shot in
       if round.mode == .shotLab { return Self.standalone(shot, in: round) }
       guard let stroke = shot.game else { return Self.standalone(shot, in: round) }
@@ -78,7 +79,7 @@ struct SessionHistory: View {
         Label {
           VStack(alignment: .leading, spacing: 4) {
             Text("Saved impacts").font(.headline)
-            Text("Lead and Trail side · Unscored").font(.subheadline).foregroundStyle(quiet)
+            Text("Lead and Trail side · Frame review").font(.subheadline).foregroundStyle(quiet)
           }.padding(.vertical, 6)
         } icon: {
           Image(systemName: "film.stack").foregroundStyle(accent)
@@ -139,6 +140,7 @@ struct SessionDetail: View {
   var recordings = [FullSwingClip]()
   @State private var inspection: Shot?
   @State private var clipReplay: FullSwingClip?
+  @State private var frames: Shot?
   @State private var club: String?
   @State private var preview = false
   @Environment(\.dismiss) var dismiss
@@ -168,7 +170,7 @@ struct SessionDetail: View {
               if round.camera == .swing {
                 Text(
                   round.portraitFoam == nil
-                    ? "Regulation · Experimental estimates" : "Foam · Experimental estimates"
+                    ? "Regulation · Camera estimates" : "Foam · Simulated regulation flight"
                 ).font(.caption).foregroundStyle(quiet)
               }
               Text(round.started.formatted(date: .abbreviated, time: .standard)).font(.caption)
@@ -289,7 +291,12 @@ struct SessionDetail: View {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
         ForEach(filtered) { s in
           HStack {
-            if s.hasMovie {
+            if SavedImpact.hasFrames(for: s) {
+              Button { frames = s } label: {
+                Image(systemName: "film.stack").font(.title2).foregroundStyle(accent)
+                  .frame(width: 44, height: 44).contentShape(Rectangle())
+              }.accessibilityLabel("Impact frames").accessibilityIdentifier("sessionFrames")
+            } else if s.hasMovie {
               Button {
                 replay = s
               } label: {
@@ -314,7 +321,8 @@ struct SessionDetail: View {
                       s.game?.mulligan == true ? "Mulligan" : nil,
                       round?.checkpoint?.pending == s.id ? "Pending" : nil,
                       s.game == nil && round.map({ !SessionSummary.standalone(s, in: $0) }) == true ? "Unscored" : nil,
-                      s.hasMovie ? nil : "Video unavailable",
+                      s.impactCamera != nil ? (SavedImpact.hasFrames(for: s) ? "Impact" : "Frames unavailable")
+                        : (s.hasMovie ? nil : "Video unavailable"),
                     ].compactMap { $0 }.joined(separator: " · ")
                   ).font(.caption).foregroundStyle(quiet)
                 }
@@ -350,6 +358,7 @@ struct SessionDetail: View {
     }.reviewSurface()
       .navigationTitle(round?.title ?? "Earlier shots").navigationBarTitleDisplayMode(.inline)
       .toolbar { if open == nil && round != nil { Button("Done") { dismiss() } } }
+      .sheet(item: $frames) { ImpactFrames(shot: $0) }
       .fullScreenCover(item: $inspection) { ShotInspection(shot: $0) }
       .fullScreenCover(item: $clipReplay) { ShotReplay(clip: $0) }
       .sheet(isPresented: $preview) {

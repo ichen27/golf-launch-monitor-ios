@@ -10,6 +10,7 @@ struct ShotInspection: View {
   @State private var page: Page
   @State private var review: ImpactReading?
   @State private var playVideo = false
+  @State private var frames = false
   @State private var loading = true
 
   init(shot: Shot, initial: Page = .impact, replayReading: ImpactReading? = nil) {
@@ -20,7 +21,7 @@ struct ShotInspection: View {
   }
 
   private var title: String {
-    let club = shot.game?.club ?? shot.reference.club
+    let club = shot.game?.club ?? shot.impactClub ?? shot.reference.club
     let order = shot.sequence.map { "Shot \($0)" } ?? "Swing"
     return club.isEmpty ? order : "\(club) · \(order)"
   }
@@ -40,6 +41,11 @@ struct ShotInspection: View {
               Image(systemName: "play.circle").font(.title2).frame(width: 48, height: 44)
             }.accessibilityLabel(shot.hasMovie && !shot.virtual ? "Replay swing" : "Replay flight")
               .accessibilityIdentifier("inspectionReplay")
+          }
+          if SavedImpact.hasFrames(for: shot) {
+            Button { frames = true } label: {
+              Image(systemName: "film.stack").font(.title2).frame(width: 44, height: 44)
+            }.accessibilityLabel("Impact frames").accessibilityIdentifier("inspectionFrames")
           }
           Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,13 +88,15 @@ struct ShotInspection: View {
       }.frame(maxWidth: 600).padding(.horizontal, 16)
         .frame(maxWidth: .infinity).foregroundStyle(linen).background(backdrop)
         .preferredColorScheme(.dark).tint(accent)
+        .sheet(isPresented: $frames) { ImpactFrames(shot: shot) }
         .fullScreenCover(isPresented: $playVideo) { ShotReplay(shot: shot) }
         .task(id: shot.id) {
           defer { loading = false }
           guard replayReading == nil else { return }
           if shot.portraitClipID != nil {
             review = ImpactReading.review(shot)
-          } else if shot.analysis?.clubDelivery == nil,
+          } else if shot.impactCamera == nil, shot.analysis?.horizontalDelivery == nil,
+            shot.analysis?.clubDelivery == nil,
             let launch = shot.analysis?.launch, shot.supportsClubReplay, ClubLab.available
           {
             // Older recordings may have a launch and a movie but no saved club track.
@@ -208,7 +216,7 @@ struct InspectionData: View {
       field("Launch direction", ImpactReading.angle(data.direction, lateral: true))
     }
     pair {
-      field("Club face", ImpactReading.angle(data.face, lateral: true))
+      field(data.projectedFace ? "Projected face" : "Club face", ImpactReading.angle(data.face, lateral: true))
       field("Club path", ImpactReading.angle(data.path, lateral: true))
     }
     pair {
@@ -224,7 +232,11 @@ struct InspectionData: View {
       field("Spin axis", ImpactReading.angle(data.axis, lateral: true))
     }
     pair {
-      field("Strike across face", ImpactReading.strike(data.strikeAcross, vertical: false))
+      if let offset = data.edgeOffset {
+        field("From edge center", ImpactReading.number(offset, "mm", lateral: true))
+      } else {
+        field("Strike across face", ImpactReading.strike(data.strikeAcross, vertical: false))
+      }
       field("Strike height", ImpactReading.strike(data.strikeHeight, vertical: true))
     }
     field(data.spinSource, ImpactReading.number(data.spin, "rpm", places: 0))

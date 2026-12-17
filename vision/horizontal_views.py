@@ -64,7 +64,10 @@ def compact(result):
     if "launch" in row:
         if "club" in result:
             row["club_status"] = "delivery"
-        elif result.get("clubError") == "Experimental club model unavailable.":
+        elif result.get("clubError") in (
+            "Club model unavailable.",
+            "Experimental club model unavailable.",
+        ):
             # Frozen ClubLab.estimate checks the model only after features succeeds.
             row["club_status"] = "model_unavailable"
         elif result.get("clubError", "").startswith("No clear clubhead path."):

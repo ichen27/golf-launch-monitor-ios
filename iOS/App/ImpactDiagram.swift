@@ -16,6 +16,8 @@ struct ImpactReading {
   var club = ""
   var strikeAcross: Double?
   var strikeHeight: Double?
+  var edgeOffset: Double?
+  var projectedFace = false
   var inferred = false
   var spinSource = "Estimated spin"
   var note = "Estimated from video. Angles are relative to the target line."
@@ -93,8 +95,58 @@ struct ImpactReading {
     return data
   }
 
+  private static func horizontal(
+    _ launch: Launch, club: String, delivery: HorizontalDelivery?, spin: SpinReading?,
+    lead: Bool
+  ) -> Self {
+    var data = camera(launch, club: club, delivery: nil, spin: spin, foam: false)
+    guard let d = delivery else { return data }
+    data.speed = d.speed
+    data.path = d.path
+    data.attack = d.attack
+    data.face = d.face
+    data.loft = d.loft
+    data.strikeHeight = d.heightMM
+    data.projectedFace = lead && d.face != nil && !d.inferred.contains(.face)
+    // A projected edge and the center of the striking surface have different
+    // origins. Never present a signed edge offset as a heel/toe measurement.
+    if lead && !d.inferred.contains(.lateralMM) {
+      data.edgeOffset = d.lateralMM
+    } else {
+      data.strikeAcross = d.lateralMM
+    }
+    data.inferred = d.inferred.contains(.heightMM) || d.inferred.contains(.lateralMM)
+    var details = [d.source]
+    if d.usesOpticalSpin { details.append("Ball rotation informed the delivery estimate.") }
+    if data.projectedFace { details.append("Face angle is projected from the visible edge.") }
+    if !d.inferred.isEmpty {
+      let fields: [(HorizontalDelivery.Field, String)] = [
+        (.attack, "attack"), (.face, "face"), (.loft, "loft"),
+        (.lateralMM, "horizontal contact"), (.heightMM, "strike height"),
+      ]
+      let names = fields.compactMap { d.inferred.contains($0.0) ? $0.1 : nil }
+      details.append("The impact model inferred " + names.joined(separator: ", ") + ".")
+    }
+    if let spin { details.append(spin.reason) }
+    data.note = details.joined(separator: " ")
+    return data
+  }
+
+  static func strike(_ attempt: StrikeAttempt) -> Self? {
+    guard let launch = attempt.launch else { return nil }
+    let b = attempt.burst
+    let club = b.close ? (b.closeDriver ? "Driver" : "7 iron") : (b.club ?? "")
+    return horizontal(launch, club: club, delivery: attempt.horizontalDelivery,
+      spin: attempt.spin, lead: !b.close)
+  }
+
   static func saved(_ shot: Shot, reading: ClubLab.Reading? = nil) -> Self? {
     if let launch = shot.analysis?.launch {
+      if shot.impactCamera != nil || shot.analysis?.horizontalDelivery != nil {
+        return horizontal(launch, club: shot.impactClub ?? shot.reference.club,
+          delivery: shot.analysis?.horizontalDelivery, spin: shot.analysis?.spin,
+          lead: shot.impactCamera == .lead)
+      }
       return camera(launch, club: shot.reference.club,
         delivery: reading?.delivery ?? shot.analysis?.clubDelivery, spin: shot.analysis?.spin,
         foam: shot.calibration.foam != nil)
@@ -386,7 +438,7 @@ struct ImpactDiagram: View {
           ImpactReading.angle(top ? data.direction : data.launch, lateral: top), accent)
       }
       pair {
-        field(top ? "Face angle" : "Dynamic loft",
+        field(top ? (data.projectedFace ? "Projected face" : "Face angle") : "Dynamic loft",
           ImpactReading.angle(top ? data.face : data.loft, lateral: top), faceTint)
         field(top ? "Face to path" : "Spin loft · 3D",
           ImpactReading.angle(top ? data.relative : data.spinLoft, lateral: top))
@@ -404,15 +456,22 @@ struct ImpactDiagram: View {
       diagram(.top)
       Divider()
       diagram(.side)
-      if let x = data.strikeAcross, let y = data.strikeHeight {
+      if data.strikeAcross != nil || data.strikeHeight != nil || data.edgeOffset != nil {
         Divider()
         Text(data.inferred ? "Inferred contact" : "Estimated contact").font(.headline)
-        StrikeFace(across: x, height: y, wood: data.wood)
-        pair {
-          field("Across face", ImpactReading.strike(x, vertical: false))
-          field("Strike height", ImpactReading.strike(y, vertical: true))
+        if let x = data.strikeAcross, let y = data.strikeHeight {
+          StrikeFace(across: x, height: y, wood: data.wood)
         }
-        Text("The face is schematic. Contact is an estimate from the model.")
+        pair {
+          if let offset = data.edgeOffset {
+            field("From edge center", ImpactReading.number(offset, "mm", lateral: true))
+          } else {
+            field("Across face", ImpactReading.strike(data.strikeAcross, vertical: false))
+          }
+          field("Strike height", ImpactReading.strike(data.strikeHeight, vertical: true))
+        }
+        Text(data.edgeOffset == nil ? "Contact is an estimate. A dash means there was insufficient evidence."
+          : "Offset is measured from the visible edge center. The sweet spot may be elsewhere.")
           .font(.caption).foregroundStyle(quiet)
       }
       Divider()

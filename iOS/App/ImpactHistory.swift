@@ -13,7 +13,10 @@ struct SavedImpact: Identifiable {
     let clubSpeedMPS, pathDegrees, edgeDegrees, edgeOffsetMM: Double?
     let estimatedFaceDegrees, estimatedLoftDegrees, estimatedLateralMM, estimatedHeightMM: Double?
     let spinRPM, axisDegrees: Double?
-    let spinSource: String?
+    let spinSource, spinDetails, deliverySource: String?
+    let estimatedAttackDegrees: Double?
+    let opticalDelivery: Bool?
+    let deliveryInferred: [String]?
     let clubPoints: [Point]?
   }
 
@@ -58,24 +61,7 @@ struct SavedImpact: Identifiable {
           at: url, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
         for dir in folders where UUID(uuidString: dir.lastPathComponent) != nil {
           do {
-            let props = try dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard props.isDirectory == true, props.isSymbolicLink != true else { continue }
-            let data = try read(dir.appendingPathComponent("capture.json"), limit: 256 * 1024)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            let info = try decoder.decode(Metadata.self, from: data)
-            let times = info.timesSeconds
-            let points = info.detections + (info.estimates.clubPoints ?? [])
-            guard info.version == 1, info.width == 960, info.height == 540,
-              (info.close == true) == (name == "Horizontal Close"),
-              (1...52).contains(times.count), times.allSatisfy(\.isFinite),
-              zip(times, times.dropFirst()).allSatisfy({ $0 < $1 && $1 - $0 < 1 }),
-              points.allSatisfy({
-                times.contains($0.time) && (0..<960).contains($0.x) && (0..<540).contains($0.y)
-                  && ($0.diameter.map { (0...960).contains($0) } ?? true)
-              })
-            else { throw Issue("Unsupported impact data.") }
-            items.append(SavedImpact(id: dir, metadata: info))
+            items.append(try load(dir, name: name))
           } catch { unreadable += 1 }
         }
       } catch where [NSFileReadNoSuchFileError, NSFileNoSuchFileError].contains((error as NSError).code) {
@@ -83,6 +69,48 @@ struct SavedImpact: Identifiable {
       } catch { unreadable += 1 }
     }
     return (items.sorted { $0.metadata.recordedAt > $1.metadata.recordedAt }, unreadable)
+  }
+
+  static func hasFrames(for shot: Shot, root: URL = .documentsDirectory) -> Bool {
+    guard let camera = shot.impactCamera, camera.usesBurst else { return false }
+    let url = root.appendingPathComponent(camera == .lead ? "Strike" : "Horizontal Close")
+      .appendingPathComponent(shot.id.uuidString)
+    return FileManager.default.fileExists(atPath: url.appendingPathComponent("frames.gray").path)
+      && FileManager.default.fileExists(atPath: url.appendingPathComponent("capture.json").path)
+  }
+
+  static func linked(to shot: Shot, root: URL = .documentsDirectory) throws -> SavedImpact {
+    guard let camera = shot.impactCamera, camera.usesBurst, let id = shot.roundID else {
+      throw Issue("Missing impact session.")
+    }
+    let name = camera == .lead ? "Strike" : "Horizontal Close"
+    let dir = root.appendingPathComponent(name).appendingPathComponent(shot.id.uuidString)
+    let item = try load(dir, name: name)
+    guard item.metadata.sessionID == id, item.metadata.practiceBall == nil else {
+      throw Issue("Impact frames belong to another session.")
+    }
+    return item
+  }
+
+  private static func load(_ dir: URL, name: String) throws -> SavedImpact {
+    let props = try dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard props.isDirectory == true, props.isSymbolicLink != true else { throw Issue("Invalid impact directory.") }
+    let data = try read(dir.appendingPathComponent("capture.json"), limit: 256 * 1024)
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    let info = try decoder.decode(Metadata.self, from: data)
+    let times = info.timesSeconds
+    let points = info.detections + (info.estimates.clubPoints ?? [])
+    guard info.version == 1, info.width == 960, info.height == 540,
+      (info.close == true) == (name == "Horizontal Close"),
+      (1...52).contains(times.count), times.allSatisfy(\.isFinite),
+      zip(times, times.dropFirst()).allSatisfy({ $0 < $1 && $1 - $0 < 1 }),
+      points.allSatisfy({
+        times.contains($0.time) && (0..<960).contains($0.x) && (0..<540).contains($0.y)
+          && ($0.diameter.map { (0...960).contains($0) } ?? true)
+      })
+    else { throw Issue("Unsupported impact data.") }
+    return SavedImpact(id: dir, metadata: info)
   }
 
   private static func read(_ url: URL, limit: Int) throws -> Data {
@@ -186,7 +214,7 @@ struct ImpactHistory: View {
         }
         if library.items.isEmpty && library.unreadable == 0 {
           ContentUnavailableView("No saved impacts", systemImage: "film.stack",
-            description: Text("In Shot Lab or Range, choose Lead side or Trail-side impact review and save a burst."))
+            description: Text("Choose Lead side or the closer Trail mount and save an impact."))
             .listRowBackground(ink).listRowSeparator(.hidden)
         }
         ForEach(SavedImpactSession.grouped(library.items)) { session in
@@ -223,6 +251,33 @@ struct ImpactHistory: View {
   }
 }
 
+struct ImpactFrames: View {
+  let shot: Shot
+  @Environment(\.dismiss) private var dismiss
+  @State private var item: SavedImpact?
+  @State private var failed = false
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let item { ImpactPlayback(item: item) }
+        else if failed {
+          ContentUnavailableView("Frames unavailable", systemImage: "film.stack",
+            description: Text("The session still contains the original shot data."))
+        } else { ProgressView("Opening impact…") }
+      }.toolbar { Button("Done") { dismiss() } }
+    }
+    .task(id: shot.id) {
+      let result = await Task.detached(priority: .userInitiated) { [shot] in
+        try? SavedImpact.linked(to: shot)
+      }.value
+      guard !Task.isCancelled else { return }
+      item = result
+      failed = result == nil
+    }
+  }
+}
+
 private struct ImpactPlayback: View {
   let item: SavedImpact
   @State private var data: Data?
@@ -234,7 +289,7 @@ private struct ImpactPlayback: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        Text(item.equipment + " · Unscored").font(.headline)
+        Text(item.equipment).font(.headline)
         Text(item.metadata.recordedAt.formatted(date: .abbreviated, time: .standard))
           .font(.subheadline).foregroundStyle(quiet)
         if let data, let image = item.image(data, at: index) {
@@ -331,10 +386,21 @@ private struct ImpactPlayback: View {
         metric("Club path", m.pathDegrees, "°")
         metric("Projected face", m.edgeDegrees, "°")
         metric("Offset from edge center", m.edgeOffsetMM, " mm")
-        metric("Estimated face", m.estimatedFaceDegrees, "°")
-        metric("Estimated loft", m.estimatedLoftDegrees, "°")
-        metric("Across face", m.estimatedLateralMM, " mm")
+        if m.edgeDegrees == nil { metric("Estimated face", m.estimatedFaceDegrees, "°") }
+        if let face = m.estimatedFaceDegrees ?? m.edgeDegrees, let path = m.pathDegrees {
+          metric("Face to path", face - path, "°")
+        }
+        metric("Attack angle", m.estimatedAttackDegrees, "°")
+        metric("Dynamic loft", m.estimatedLoftDegrees, "°")
+        if m.edgeOffsetMM == nil { metric("Across face", m.estimatedLateralMM, " mm") }
         metric("Strike height", m.estimatedHeightMM, " mm")
+        if let source = m.deliverySource {
+          Text(source + " · Club and contact values are estimates.").font(.caption).foregroundStyle(quiet)
+        }
+        if m.opticalDelivery == true {
+          Text("Ball rotation informed the delivery estimate.").font(.caption).foregroundStyle(quiet)
+        }
+        if let details = m.spinDetails { Text(details).font(.caption).foregroundStyle(quiet) }
       }
     }.frame(maxWidth: .infinity, alignment: .leading).padding().surface()
   }

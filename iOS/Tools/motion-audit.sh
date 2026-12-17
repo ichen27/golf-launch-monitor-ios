@@ -11,7 +11,7 @@ trap 'rm -f "$scratch/CaptureInfo.swift"; rmdir "$scratch"' EXIT
   sed -n '/^enum ExposureLimit:/,/^}/p; /^struct CaptureInfo:/,/^}/p' iOS/App/Records.swift
 } > "$scratch/CaptureInfo.swift"
 xcrun swiftc -whole-module-optimization \
-  iOS/Core/{Calibration,Launch,Ball,Spin,FoamFlight,Placement,Rotation}.swift \
+  iOS/Core/{Calibration,Launch,Ball,Spin,HorizontalDelivery,FoamFlight,Placement,Rotation}.swift \
   iOS/App/{Analysis,TrajectoryDetector,ContrastTrack,ContrastCandidates}.swift \
   iOS/App/Experimental/{ClubLab,ClubTrack}.swift \
   iOS/App/{FullSwingClip,PortraitDetector,PortraitSolver,PortraitMovie,PortraitGeometry}.swift \

@@ -110,11 +110,11 @@ struct GameOptions: Codable, Equatable {
 }
 
 /// A game camera identifies the capture pipeline, independent of the selected game.
-/// Strike is an unscored Range experiment and cannot become a round preference.
 enum GameCamera: String, Codable, CaseIterable {
-  case swing, horizontal
+  case swing, horizontal, lead, closeTrail
 
-  var label: String { PhonePosition(self).title }
+  var usesBurst: Bool { self == .lead || self == .closeTrail }
+  var label: String { self == .closeTrail ? "Trail side · Impact" : PhonePosition(self).title }
 
   static let preferenceKey = "Dimple.gameCamera"
   static func preferred(in defaults: UserDefaults = .standard) -> Self {
@@ -147,6 +147,8 @@ struct RoundRecord: Codable, Identifiable {
   var camera: GameCamera { cameraModel ?? (portrait == true ? .swing : .horizontal) }
   var portrait: Bool?
   var portraitFoam: PracticeBall?
+  // Retain the chosen equipment even before the first successful capture.
+  var impactClub: String?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
     if mode == .shotLab { return "Shot analysis" }
@@ -290,8 +292,17 @@ extension Shot {
   var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
+    if let impactCamera {
+      guard impactCamera.usesBurst, portraitClipID == nil, calibration.foam == nil,
+        let flight = rangeFlight, flight.modelVersion == 0,
+        let launch = analysis?.launch, let spin = analysis?.spin, spin.source != .unavailable,
+        flight.usedOpticalSpin == (spin.source == .optical),
+        launch.mph == flight.launch.mph, launch.direction == flight.launch.direction,
+        launch.elevation == flight.launch.elevation, spin.rpm == flight.launch.rpm,
+        spin.axisDegrees == flight.launch.axis else { return nil }
+    }
     if let portraitClipID, portraitClipID != id { return nil }
-    if portraitClipID != nil, calibration.foam == nil {
+    if (portraitClipID != nil || impactCamera != nil), calibration.foam == nil {
       guard let flight = rangeFlight, flight.modelVersion == 0 else { return nil }
       let l = flight.launch
       let launch = GameLaunch(
@@ -323,6 +334,9 @@ extension Shot {
     if portraitClipID != nil {
       let name = calibration.foam == nil ? "Portrait" : "Portrait · Foam"
       return reference.club.isEmpty ? name : name + " · " + reference.club
+    }
+    if let impactCamera {
+      return [impactCamera.label, impactClub ?? reference.club].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     if capture.demo { return "Synthetic replay · " + capture.camera }
     return [calibration.ballName, reference.player, reference.club, reference.environment].filter {
