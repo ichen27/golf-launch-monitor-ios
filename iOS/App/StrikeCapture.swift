@@ -15,6 +15,7 @@ struct StrikeCapture {
   let fov, tilt, roll, direction: Double
   var close = false
   var closeDriver = false
+  var foam: PracticeBall?
 
   // Horizontal Close uses one fixed, right-moving setup. Gravity measures
   // tilt and roll only. Yaw depends on following the placement instructions.
@@ -38,7 +39,7 @@ struct StrikeCapture {
   }
 
   var launch: StrikeLaunch? {
-    guard !close || closeGeometryIsValid else { return nil }
+    guard foam == nil, !close || closeGeometryIsValid else { return nil }
     // Keep original PTS and pixel coordinates for optical matching and replay.
     // Only the fit uses row time and a level camera basis.
     let midX = Double(width - 1) / 2
@@ -81,6 +82,11 @@ struct StrikeCapture {
         ["x": $0.x, "y": $0.y, "diameter": $0.diameter, "time": $0.time]
       },
     ]
+    if let foam {
+      metadata["practiceBall"] = [
+        "material": foam.material.rawValue, "grams": foam.grams, "diameterMM": foam.diameterMM
+      ] as [String: Any]
+    }
     if close {
       metadata["cameraModel"] = "horizontalClose"
       metadata["assumedYawDegrees"] = Self.closeYaw
@@ -112,16 +118,44 @@ struct StrikeCapture {
 final class StrikeProcessor {
   struct Aim {
     let x, y, direction: Double
+    var zoneRadius = 32
+    var foam: PracticeBall?
+    var editing = false
+  }
+
+  /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
+  /// per tracker pixel. The 720p fallback has two pairs per three pixels.
+  struct Chroma {
+    let bytes: UnsafePointer<UInt8>
+    let width, height, pitch: Int
+
+    /// Project toward red for orange foam against green turf. White retains
+    /// its luminance. Keep this plane separate from exported sensor luma.
+    func project(luma: UnsafePointer<UInt8>, stride: Int, into output: UnsafeMutablePointer<UInt8>) {
+      let native = width == 960
+      for y in 0..<540 {
+        let row = bytes + (y * height / 540) * pitch
+        let source = luma + y * stride
+        let dest = output + y * 960
+        for x in 0..<960 {
+          let cr = Int(row[2 * (native ? x : (2 * x + 1) / 3) + 1])
+          dest[x] = UInt8(clamping: Int(source[x]) + 2 * (cr - 128))
+        }
+      }
+    }
   }
   struct Update {
     let tilt, roll: Double
     let ball: StrikeSample?
+    let detected: StrikeSample?
     let placementError: String?
     let burst: StrikeCapture?
     let exposure: Double
   }
   let close, closeDriver: Bool
   private var tracker: StrikeTracker?
+  private var projection = [UInt8]()
+  private var wasAligned = false
   private var frames: [StrikeCapture.Frame] = []
   private var lastUpdate = -Double.infinity
   private var pose: (tilt: Double, roll: Double, fov: Double)?
@@ -151,7 +185,8 @@ final class StrikeProcessor {
 
   func observe(
     luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
-    fov: Double, tilt: Double, roll: Double, aim: Aim?, revision: Int, exposure: Double = 0
+    fov: Double, tilt: Double, roll: Double, aim: Aim?, revision: Int, exposure: Double = 0,
+    chroma: Chroma? = nil
   ) -> Update? {
     guard width == 960, height == 540, stride >= width, time.isFinite else { return nil }
     if self.revision != revision || time <= lastTime || time - lastTime > 0.025 {
@@ -166,17 +201,33 @@ final class StrikeProcessor {
       clear()
     }
     var burst: StrikeCapture?
-    if let aim, time >= cooldown, !close || aim.direction == 1,
-      Self.alignment(tilt: tilt, roll: roll, close: close) == nil,
-      (30...110).contains(fov)
-    {
+    // Show stable detections even during alignment. Never carry a lock or
+    // pre-impact frames across a change in capture eligibility.
+    let aligned = Self.alignment(tilt: tilt, roll: roll, close: close) == nil
+      && aim?.editing == false
+    if aligned != wasAligned { clear() }
+    wasAligned = aligned
+    if let aim, time >= cooldown, !close || aim.direction == 1, (30...110).contains(fov) {
       if tracker == nil {
-        tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction)
+        tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction,
+          zoneRadius: aim.zoneRadius, foam: aim.foam != nil)
       }
-      let samples = tracker?.process(
-        luma: luma, width: width, height: height, stride: stride, time: time,
-        closeFOV: close ? fov : nil)
-      if tracker?.locked != nil || samples != nil || pose != nil {
+      let samples: [StrikeSample]?
+      if aim.foam != nil, let chroma, [640, 960].contains(chroma.width),
+        chroma.height * 16 == chroma.width * 9, chroma.pitch >= chroma.width * 2
+      {
+        if projection.isEmpty { projection = [UInt8](repeating: 0, count: width * height) }
+        samples = projection.withUnsafeMutableBufferPointer { pixels in
+          guard let base = pixels.baseAddress else { return nil }
+          chroma.project(luma: luma, stride: stride, into: base)
+          return tracker?.process(luma: base, width: width, height: height, stride: width,
+            time: time, closeFOV: close ? fov : nil)
+        }
+      } else {
+        samples = tracker?.process(luma: luma, width: width, height: height, stride: stride,
+          time: time, closeFOV: close ? fov : nil)
+      }
+      if aligned && (tracker?.locked != nil || samples != nil || pose != nil) {
         if pose == nil { pose = (tilt, roll, fov) }
         var pixels = Data(capacity: width * height)
         if stride == width {
@@ -191,7 +242,7 @@ final class StrikeProcessor {
         burst = StrikeCapture(
           frames: frames, samples: samples, width: width, height: height, fov: pose.fov,
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
-          closeDriver: closeDriver)
+          closeDriver: closeDriver, foam: aim.foam)
         clear()
         cooldown = time + 0.65
       }
@@ -201,7 +252,8 @@ final class StrikeProcessor {
     guard burst != nil || time - lastUpdate >= 0.08 else { return nil }
     lastUpdate = time
     return Update(
-      tilt: tilt, roll: roll, ball: tracker?.locked, placementError: tracker?.placementError,
+      tilt: tilt, roll: roll, ball: aligned ? tracker?.locked : nil, detected: tracker?.detected,
+      placementError: tracker?.placementError,
       burst: burst, exposure: exposure)
   }
 }

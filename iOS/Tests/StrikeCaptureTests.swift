@@ -1,9 +1,15 @@
+import CoreMedia
 import Foundation
 import XCTest
 
 @testable import SwingScope
 
 final class StrikeCaptureTests: XCTestCase {
+  func testOnlyFoamAllowsLongerExposureForIndoorPractice() {
+    XCTAssertEqual(StrikeCamera.exposureLimit(foam: true).seconds, 1.0 / 1000, accuracy: 1e-9)
+    XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)
+  }
+
   func testAlignmentAndDropRecovery() {
     XCTAssertNil(StrikeProcessor.alignment(tilt: 58, roll: 1))
     for (tilt, roll) in [(30.0, 0.0), (58, 4), (.nan, 0), (60, 180), (90, 0)] {
@@ -35,8 +41,99 @@ final class StrikeCaptureTests: XCTestCase {
     frame(59, 1)
     XCTAssertNil(last?.ball)
     for i in 60...90 { frame(i, 1, tilt: 25) }
+    XCTAssertNotNil(last?.detected)
     XCTAssertNil(last?.ball)
     XCTAssertNil(last?.burst)
+  }
+
+  func testFoamAcrossZoneUsesChromaAndPreservesLumaWithoutRegulationMetrics() throws {
+    let foam = PracticeBall(material: .eva, grams: 7, diameterMM: 42.6)
+    for width in [640, 960] {
+      let height = width * 9 / 16
+      let pitch = width * 2 + 16
+      let luma = [UInt8](repeating: 50, count: 960 * 540)
+      let neutral = [UInt8](repeating: 128, count: pitch * height)
+      // Orange disk and mat have equal luminance. Its center is 65 pixels
+      // off the zone center and should be invisible to white-ball tracking.
+      var orange = neutral
+      let scale = Double(width) / 960
+      for y in Int(255 * scale)...Int(285 * scale) {
+        for x in Int(370 * scale)...Int(400 * scale)
+          where hypot(Double(x) / scale - 385, Double(y) / scale - 270) <= 10 {
+          orange[y * pitch + x * 2 + 1] = 214
+        }
+      }
+      let processor = StrikeProcessor()
+      var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84)
+      var update: StrikeProcessor.Update?
+      var captured: StrikeCapture?
+      func feed(_ range: ClosedRange<Int>, _ color: [UInt8], revision: Int) {
+        luma.withUnsafeBufferPointer { surface in
+          color.withUnsafeBufferPointer { pixels in
+            for i in range {
+              let frame = processor.observe(
+                luma: surface.baseAddress!, width: 960, height: 540, stride: 960,
+                time: Double(i) / 240, fov: 65, tilt: 58, roll: 0, aim: aim, revision: revision,
+                chroma: .init(bytes: pixels.baseAddress!, width: width, height: height, pitch: pitch))
+              if let frame { update = frame }
+              if let burst = frame?.burst { captured = burst }
+            }
+          }
+        }
+      }
+      feed(0...21, orange, revision: 0)
+      XCTAssertNil(update?.detected)
+      aim.foam = foam
+      aim.zoneRadius = 32
+      feed(22...44, orange, revision: 1)
+      XCTAssertNil(update?.detected)
+      aim.zoneRadius = 84
+      aim.editing = true
+      feed(45...67, orange, revision: 2)
+      XCTAssertNotNil(update?.detected)
+      XCTAssertNil(update?.ball)
+      feed(68...90, neutral, revision: 2)
+      XCTAssertNil(captured)
+      aim.editing = false
+      feed(91...114, orange, revision: 3)
+      XCTAssertEqual(try XCTUnwrap(update?.ball).x, 385, accuracy: 1)
+      feed(115...136, neutral, revision: 3)
+      let burst = try XCTUnwrap(captured)
+      XCTAssertEqual(burst.foam, foam)
+      XCTAssertEqual(burst.frames.first?.pixels[270 * 960 + 385], 50)
+      let attempt = StrikeAttempt(burst, opticalEnabled: true)
+      XCTAssertNil(attempt.launch)
+      XCTAssertNil(attempt.club)
+      XCTAssertNil(attempt.spin.rpm)
+      XCTAssertNil(attempt.flight)
+      XCTAssertEqual(attempt.ballRefinements, 0)
+    }
+  }
+
+  @MainActor func testAimSetsTrackingDirectionAndMovingBoxPreservesTheLine() {
+    let monitor = StrikeMonitor()
+    monitor.toggleAim()
+    monitor.mark(CGPoint(x: 600, y: 320))
+    monitor.mark(CGPoint(x: 602, y: 420))
+    XCTAssertTrue(monitor.marking)
+    XCTAssertNotNil(monitor.markError)
+    monitor.mark(CGPoint(x: 250, y: 305))
+    XCTAssertFalse(monitor.marking)
+    XCTAssertEqual(monitor.direction, -1)
+    monitor.mark(CGPoint(x: 0, y: 540))
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 84, y: 455))
+    XCTAssertEqual(monitor.firstMark, CGPoint(x: 600, y: 320))
+    XCTAssertEqual(monitor.target, CGPoint(x: 250, y: 305))
+    monitor.toggleAim()
+    XCTAssertNil(monitor.target)
+    XCTAssertFalse(monitor.marking)
+    let close = StrikeMonitor(close: true)
+    close.toggleAim()
+    close.mark(CGPoint(x: 500, y: 320))
+    close.mark(CGPoint(x: 170, y: 305))
+    XCTAssertTrue(close.marking)
+    XCTAssertEqual(close.direction, 1)
+    XCTAssertNotNil(close.markError)
   }
 
   func testExportRetainsNoReadFramesAndSensorTime() throws {

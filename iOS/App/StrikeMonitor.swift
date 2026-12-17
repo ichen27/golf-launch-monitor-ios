@@ -37,16 +37,25 @@ private final class StrikeConfig {
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
   @Published private(set) var update: StrikeProcessor.Update?
-  @Published private(set) var aim: StrikeProcessor.Aim?
+  static let zoneRadius = 84
+  @Published private(set) var zoneCenter: CGPoint
+  @Published private(set) var marking = false
+  @Published private(set) var firstMark: CGPoint?
+  @Published private(set) var target: CGPoint?
+  @Published private(set) var markError: String?
+  @Published var useFoam = Session.liveProfile() != nil {
+    didSet {
+      SetupBallPreference.save(useFoam ? SetupBallPreference.foamProfile() : nil)
+      camera.setFoamExposure(useFoam)
+      refresh()
+    }
+  }
   @Published private(set) var attempt: StrikeAttempt?
   @Published private(set) var reviewing = false
   @Published private(set) var saveStatus = ""
   @Published var autoSave = false
   @Published var opticalEnabled = false {
-    didSet {
-      config.set(aim, marked: !close && opticalEnabled)
-      update = nil
-    }
+    didSet { refresh() }
   }
   @Published private(set) var count = 0
   @Published private(set) var direction = 1.0
@@ -56,14 +65,15 @@ private final class StrikeConfig {
   init(close: Bool = false, closeDriver: Bool = false) {
     self.close = close
     self.closeDriver = close && closeDriver
+    zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
     camera = StrikeCamera(close: close)
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
-    camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure in
+    camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
       let (aim, revision, marked) = config.snapshot()
       guard
         let update = processor.observe(
           luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
-          tilt: tilt, roll: roll, aim: aim, revision: revision, exposure: exposure)
+          tilt: tilt, roll: roll, aim: aim, revision: revision, exposure: exposure, chroma: chroma)
       else { return }
       let result = update.burst.map { StrikeAttempt($0, opticalEnabled: marked) }
       DispatchQueue.main.async {
@@ -91,7 +101,8 @@ private final class StrikeConfig {
     guard !active, !reviewing else { return }
     active = true
     status = nil
-    config.set(aim, marked: !close && opticalEnabled)
+    camera.setFoamExposure(useFoam)
+    refresh()
     camera.start()
   }
 
@@ -104,16 +115,60 @@ private final class StrikeConfig {
     update = nil
   }
 
-  func mark(_ point: CGPoint?) {
-    aim = point.map { StrikeProcessor.Aim(x: $0.x, y: $0.y, direction: direction) }
-    config.set(aim, marked: !close && opticalEnabled)
+  private func refresh() {
+    let aim = StrikeProcessor.Aim(
+      x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
+      foam: useFoam ? SetupBallPreference.foamProfile() : nil, editing: marking)
+    config.set(aim, marked: !close && !useFoam && opticalEnabled)
     update = nil
+  }
+
+  func toggleAim() {
+    marking = !marking && target == nil
+    firstMark = nil
+    target = nil
+    markError = nil
+    refresh()
+  }
+
+  func mark(_ point: CGPoint) {
+    if marking {
+      guard let firstMark else {
+        self.firstMark = point
+        return
+      }
+      // Direction selects the tracking side. The launch model still assumes
+      // the prescribed mount, so a vertical line cannot calibrate a new yaw.
+      let dx = point.x - firstMark.x
+      guard abs(dx) >= 90, abs(point.y - firstMark.y) <= abs(dx) * 0.6 else {
+        markError = "Tap farther along the mat, across the screen."
+        return
+      }
+      guard !close || dx > 0 else {
+        markError = "This mount needs the target to the right."
+        return
+      }
+      direction = dx > 0 ? 1 : -1
+      target = point
+      marking = false
+      markError = nil
+    } else {
+      let r = CGFloat(Self.zoneRadius)
+      zoneCenter = CGPoint(x: min(959 - r, max(r, point.x.rounded())),
+                           y: min(539 - r, max(r, point.y.rounded())))
+    }
+    refresh()
   }
 
   func turn() {
     guard !close else { return }
     direction *= -1
-    mark(nil)
+    zoneCenter.x = 959 - zoneCenter.x
+    firstMark = nil
+    target = nil
+    marking = false
+    markError = nil
+    refresh()
   }
 
   func review() {
@@ -155,17 +210,24 @@ private final class StrikeConfig {
 
   var guidance: String {
     if let status { return status }
+    if marking {
+      return markError ?? (firstMark == nil
+        ? "Tap a point on the mat near the ball."
+        : "Tap a second point toward the target.")
+    }
     guard let update else { return "Starting camera…" }
+    let found = update.detected == nil ? "" : "Ball found · "
     if let adjustment = StrikeProcessor.alignment(
       tilt: update.tilt, roll: update.roll, close: close)
     {
-      return adjustment
+      return found + adjustment
     }
-    if let error = update.placementError { return error }
+    if let error = update.placementError { return found + error }
     if let ball = update.ball {
+      if useFoam { return "Ball locked · Ready for foam review" }
       if close {
         guard TrailImpact.usableExposure(update.exposure) else {
-          return update.exposure > 0 ? "Add light for impact detail" : "Waiting for shutter speed"
+          return found + (update.exposure > 0 ? "Add light for impact detail" : "Waiting for shutter speed")
         }
         return "Ball locked · Ready"
       }
@@ -173,6 +235,7 @@ private final class StrikeConfig {
       if ball.diameter < 13 { return "Ball locked · Move closer for detail" }
       return "Ball locked · Ready"
     }
-    return aim == nil ? "Tap the ball in the preview" : "Place a white ball on the mark"
+    return useFoam ? "Place the foam ball in the box · Keep the club clear"
+      : "Place a white ball in the box · Keep the club clear"
   }
 }

@@ -201,6 +201,26 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertNil(tracker.locked)
   }
 
+  func testFoamRemainsLockedBehindClubUntilTheBallLeaves() throws {
+    let mat = Image()
+    var still = mat
+    still.ball(x: 330, y: 300, diameter: 20)
+    let tracker = StrikeTracker(seedX: 330, seedY: 300, direction: 1, zoneRadius: 84, foam: true)
+    for i in 0...20 { XCTAssertNil(still.observe(tracker, i)) }
+    XCTAssertNotNil(tracker.locked)
+    // At address the club covers the lower cap long enough to look like a departure.
+    var covered = still
+    for row in 302...311 {
+      for x in 300...360 { covered.data[row * Image.pitch + x] = 60 }
+    }
+    for i in 21...65 { XCTAssertNil(covered.observe(tracker, i)) }
+    XCTAssertEqual(tracker.locked?.time, 65.0 / 240)
+    let events = (66...89).compactMap { mat.observe(tracker, $0) }
+    XCTAssertEqual(events.count, 1)
+    XCTAssertEqual(events.first?.first?.time, 65.0 / 240)
+    XCTAssertNil(tracker.locked)
+  }
+
   func testAlignmentMarkDoesNotSplitTheBallOrMaskDeparture() throws {
     let mat = Image()
     let tracker = StrikeTracker(seedX: 310, seedY: 300, direction: 1)

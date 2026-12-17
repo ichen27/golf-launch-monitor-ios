@@ -35,7 +35,7 @@ struct StrikeView: View {
             Spacer()
             Text(monitor.close ? "Trail-side impact" : "Lead side").font(.serif(monitor.close ? 19 : 23))
               .lineLimit(1).minimumScaleFactor(0.75)
-            Text(monitor.close ? "UNSCORED" : "PILOT").foregroundStyle(accent).font(.caption2.bold())
+            Text("UNSCORED").foregroundStyle(accent).font(.caption2.bold())
             Spacer()
             Button("Done") {
               monitor.stop()
@@ -55,22 +55,22 @@ struct StrikeView: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 12) {
             if !monitor.reviewing { setup }
-            if monitor.close && TrailFit.current == nil {
+            if monitor.close && !monitor.useFoam && TrailFit.current == nil {
               Text("Impact calibration missing. Launch only.").foregroundStyle(caution)
             }
             if let attempt = monitor.attempt {
               result(attempt)
             } else if monitor.close {
-              Text("Tap the plain white ball. Check that it travels right on screen.")
+              Text("Keep the target to the right.")
               Text("Rear lens 10 cm back, 75 cm right and 1.20 m high. Keep the top edge left.")
               Text("Aim 16 cm past the ball and 17 cm up. Set 19.12° forward from square and 52.38° down.")
-              Text("Experimental · Spin is estimated").fontWeight(.bold).foregroundStyle(accent)
+              if !monitor.useFoam { Text("Experimental · Spin is estimated").fontWeight(.bold).foregroundStyle(accent) }
             } else {
               Text(
                 "Mount high across from the golfer, clear of the swing and shot. Turn the phone’s top edge left. Aim down about 58° in bright light."
               )
               Text(
-                "Align the long edge with the target. Leave two thirds of the frame for flight. Use a white regulation ball."
+                "Align the long edge with the target. Leave two thirds of the frame for flight."
               )
               Text("Practice only · No score").fontWeight(.bold).foregroundStyle(accent)
             }
@@ -90,6 +90,8 @@ struct StrikeView: View {
 
   private var setup: some View {
     VStack(alignment: .leading, spacing: 9) {
+      SetupBallPicker(useFoam: $monitor.useFoam)
+        .accessibilityIdentifier("strikeBall")
       HStack {
         if monitor.close {
           HStack(spacing: 6) {
@@ -104,9 +106,19 @@ struct StrikeView: View {
           }.accessibilityIdentifier("strikeDirection")
         }
         Spacer()
-        if monitor.aim != nil { Button("Reset") { monitor.mark(nil) } }
-        if monitor.status != nil { Button("Retry") { monitor.start() } }
+        Button(monitor.marking ? "Cancel" : monitor.target == nil ? "Mark aim" : "Clear aim") {
+          monitor.toggleAim()
+        }.frame(minHeight: 44).accessibilityIdentifier("strikeAim")
       }.font(.subheadline.bold()).foregroundStyle(accent)
+      if monitor.status != nil {
+        Button("Retry") { monitor.start() }.foregroundStyle(accent)
+      }
+      if !monitor.marking {
+        Text("Tap or drag to move the box. Mark two points along the target line.")
+        if monitor.useFoam {
+          Text("Foam · Detection and replay only").foregroundStyle(accent).fontWeight(.semibold)
+        }
+      }
       if let state = monitor.update {
         Text(
           String(format: "%d fps   %.0f° down   %+.1f° roll", monitor.rate, state.tilt, state.roll)
@@ -115,11 +127,11 @@ struct StrikeView: View {
         if state.exposure > 0 {
           Text(String(format: "Shutter 1/%.0f s", 1 / state.exposure))
             .font(.caption.monospacedDigit())
-            .foregroundStyle(state.exposure > 1.0 / 4000 ? caution : quiet)
+            .foregroundStyle(!monitor.useFoam && state.exposure > 1.0 / 4000 ? caution : quiet)
         }
       }
       Toggle("Save every burst", isOn: $monitor.autoSave).font(.caption.bold())
-      if !monitor.close {
+      if !monitor.close && !monitor.useFoam {
         Toggle("Asymmetric dots", isOn: $monitor.opticalEnabled).font(.caption.bold())
         if monitor.opticalEnabled {
           Text("Optical test for irregular dots only. Lines or repeating marks can give false spin.")
@@ -158,25 +170,46 @@ struct StrikeView: View {
           } else if monitor.status == nil {
             ProgressView().frame(width: w, height: h)
           }
-          if let ball = monitor.update?.ball {
-            ring(ball, in: box.size)
-          } else {
-            let x = monitor.aim.map { ($0.x + 0.5) / 960 }
-              ?? (monitor.close ? 400.5 / 960 : (monitor.direction > 0 ? 0.33 : 0.67))
-            let y = monitor.aim.map { ($0.y + 0.5) / 540 } ?? (monitor.close ? 335.5 / 540 : 0.5)
-            Circle().strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
-              .frame(width: 32, height: 32).position(x: w * x, y: h * y)
-          }
-          Color.clear.contentShape(Rectangle()).onTapGesture { point in
-            guard monitor.preview != nil else { return }
-            monitor.mark(
-              CGPoint(
-                x: max(0, point.x * 960 / w - 0.5),
-                y: max(0, point.y * 540 / h - 0.5)))
-          }
+          guides(in: box.size).allowsHitTesting(false)
+          Color.clear.contentShape(Rectangle()).gesture(
+            DragGesture(minimumDistance: 0).onEnded { drag in
+              guard monitor.preview != nil, w > 0, h > 0 else { return }
+              monitor.mark(CGPoint(
+                x: min(959, max(0, drag.location.x * 960 / w - 0.5)),
+                y: min(539, max(0, drag.location.y * 540 / h - 0.5))))
+            }
+          ).accessibilityIdentifier("strikeZone")
         }
       }
     }.clipShape(RoundedRectangle(cornerRadius: 12))
+  }
+
+  private func guides(in size: CGSize) -> some View {
+    let scale = size.width / 960
+    func project(_ p: CGPoint) -> CGPoint {
+      CGPoint(x: (p.x + 0.5) * scale, y: (p.y + 0.5) * scale)
+    }
+    let center = project(monitor.zoneCenter)
+    let radius = CGFloat(StrikeMonitor.zoneRadius) * scale
+    let zone = CGRect(x: center.x - radius, y: center.y - radius,
+                      width: radius * 2, height: radius * 2)
+    let origin = monitor.firstMark.map(project) ?? center
+    let target = monitor.target.map(project) ?? CGPoint(
+      x: center.x + monitor.direction * 340 * scale,
+      y: center.y - (monitor.close ? 95 * scale : 0))
+    return ZStack {
+      if !monitor.marking {
+        SetupLane(origin: origin, target: target, width: zone.width)
+      }
+      SetupBox(rect: zone, locked: monitor.update?.ball != nil)
+      if monitor.firstMark != nil {
+        Circle().fill(linen).frame(width: 9, height: 9).position(origin)
+      }
+      if monitor.target != nil {
+        Circle().fill(accent).frame(width: 9, height: 9).position(target)
+      }
+      if let ball = monitor.update?.detected { ring(ball, in: size) }
+    }.frame(width: size.width, height: size.height)
   }
 
   private func ring(_ ball: StrikeSample, in size: CGSize) -> some View {
@@ -212,7 +245,13 @@ struct StrikeView: View {
     Text(monitor.reviewing ? "Impact review" : "Attempt \(monitor.count) · Unscored")
       .font(.headline).foregroundStyle(linen)
     let count = max(0, shot.burst.samples.count - 1)
-    Text("\(count) airborne detections").monospacedDigit()
+    if shot.burst.foam != nil {
+      Text(count == 0 ? "Ball lost · No flight read" : "Foam · \(count) flight detections")
+        .monospacedDigit()
+      Text("Review only · No launch or carry estimate")
+    } else {
+      Text("\(count) airborne detections").monospacedDigit()
+    }
     if !monitor.close && (shot.ballRefinements > 0 || (shot.club?.imageConfidence ?? 0) >= 0.85) {
       let ball = shot.ballRefinements > 0
       let head = (shot.club?.imageConfidence ?? 0) >= 0.85
@@ -241,7 +280,7 @@ struct StrikeView: View {
         Text(String(format: "%.0f rpm   %+.1f° axis", rpm, axis)).monospacedDigit()
         Text(shot.spin.reason).font(.caption2).foregroundStyle(caution)
       }
-    } else {
+    } else if shot.burst.foam == nil {
       Text("No read").font(.serif(24)).foregroundStyle(caution)
       if monitor.close {
         Text("Check the mount, add light and keep early flight visible to the right.")
@@ -275,7 +314,7 @@ struct StrikeView: View {
       } else if let offset = head.lateralMM {
         Text(String(format: "%+.0f mm from edge center", offset))
       }
-    } else {
+    } else if shot.burst.foam == nil {
       Text("Clubhead not resolved")
     }
     if monitor.reviewing {
@@ -283,7 +322,7 @@ struct StrikeView: View {
       if monitor.saveStatus.isEmpty {
         Button("Save burst to Files") { monitor.save() }.foregroundStyle(accent)
       }
-      Text(monitor.close
+      Text(shot.burst.foam != nil ? "Orange marks detected ball positions." : monitor.close
         ? "Orange tracks the ball. Blue tracks the club. Face and contact are estimates."
         : "Orange tracks the ball. Blue marks the club edge. Contact height is unknown.")
     } else {

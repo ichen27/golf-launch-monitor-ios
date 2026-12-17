@@ -6,11 +6,15 @@ struct StrikeSample {
   let x, y, diameter, time: Double
 }
 
-/// One shot on the camera queue. A tap names the approximate starting position.
+/// One shot on the camera queue. The square constrains acquisition only.
+/// After lock, check the measured footprint, then track across the whole frame.
 /// The caller retains the luma plane only for the duration of process().
 final class StrikeTracker {
   private let seedX, seedY, direction: Double
+  private let zoneRadius: Int
   private var candidate: StrikeSample?
+  var detected: StrikeSample? { placementError == nil ? locked : candidate }
+  private let foam: Bool
   private var stableSince = 0.0
   private var lastTime: Double?
   private var threshold: UInt8 = 0
@@ -20,7 +24,9 @@ final class StrikeTracker {
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
 
-  init(seedX: Double, seedY: Double, direction: Double) {
+  init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false) {
+    self.foam = foam
+    self.zoneRadius = max(1, min(270, zoneRadius))
     self.seedX = seedX
     self.seedY = seedY
     self.direction = direction < 0 ? -1 : 1
@@ -55,10 +61,11 @@ final class StrikeTracker {
 
     // Test the stationary silhouette first, even after a possible departure.
     // A passing club or shadow can temporarily obscure a ball that never moved.
-    if let match = frame.measure(x: rest.x, y: rest.y, radius: rest.diameter / 2),
-      hypot(match.x - rest.x, match.y - rest.y) < 0.12 * rest.diameter,
-      abs(match.diameter - rest.diameter) < 0.12 * rest.diameter
-    {
+    let sameBall = frame.measure(x: rest.x, y: rest.y, radius: rest.diameter / 2).map {
+      hypot($0.x - rest.x, $0.y - rest.y) < 0.12 * rest.diameter
+        && abs($0.diameter - rest.diameter) < 0.12 * rest.diameter
+    } ?? false
+    if sameBall || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
       outgoing.removeAll(keepingCapacity: true)
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
@@ -103,10 +110,11 @@ final class StrikeTracker {
     placementError = nil
     let x = Int(seedX)
     let y = Int(seedY)
-    threshold = frame.localThreshold(x: x, y: y)
+    threshold = frame.localThreshold(x: x, y: y, radius: max(65, zoneRadius + 10))
     guard
       let ball = frame.find(
-        x: (x - 32)...(x + 32), y: (y - 32)...(y + 32), sizes: 9...84,
+        x: (x - zoneRadius)...(x + zoneRadius), y: (y - zoneRadius)...(y + zoneRadius),
+        sizes: 9...84,
         threshold: threshold, score: { hypot($0.x - self.seedX, $0.y - self.seedY) })
     else {
       candidate = nil
@@ -194,12 +202,33 @@ extension StrikeTracker {
     let width, height, pitch: Int
     let time: Double
 
-    func localThreshold(x: Int, y: Int) -> UInt8 {
+    // A club resting near the ball can obscure part of its edge. Require a
+    // compact patch of the reference color signal at the original address.
+    func hasRestingPatch(_ ball: StrikeSample, threshold: UInt8) -> Bool {
+      let r = ball.diameter / 2
+      let x = Int(ball.x)
+      let y = Int(ball.y)
+      let step = max(1, Int(r / 2))
+      let margin = 3 * step
+      guard x >= margin, y >= margin, x + margin < width, y + margin < height else {
+        return false
+      }
+      var inner = 0, outer = 0
+      for i in -1...1 {
+        for j in -1...1 {
+          if image[(y + step * i) * pitch + x + step * j] >= threshold { inner += 1 }
+          if image[(y + 3 * step * i) * pitch + x + 3 * step * j] >= threshold { outer += 1 }
+        }
+      }
+      return inner >= 4 && outer <= 4
+    }
+
+    func localThreshold(x: Int, y: Int, radius: Int) -> UInt8 {
       var sum = 0
       var count = 0
       var peak = 0
-      for v in stride(from: max(0, y - 65), through: min(height - 1, y + 65), by: 2) {
-        for u in stride(from: max(0, x - 65), through: min(width - 1, x + 65), by: 2) {
+      for v in stride(from: max(0, y - radius), through: min(height - 1, y + radius), by: 2) {
+        for u in stride(from: max(0, x - radius), through: min(width - 1, x + radius), by: 2) {
           let value = Int(image[v * pitch + u])
           peak = max(peak, value)
           sum += value

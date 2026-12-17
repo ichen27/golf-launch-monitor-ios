@@ -10,7 +10,7 @@ Dimple remembers the last position you used for play. **Sessions** and the home 
 | --- | --- | --- |
 | [Behind](../docs/WHOLE-SWING-IOS.md) | Stand the phone upright behind you, in line with your hands. | Full-body replay with optional [motion review](../docs/SWING-MOTION.md). Body points are two-dimensional. Small club and ball details can be hard to resolve. |
 | [Trail side](#horizontal-setup) | Place the phone behind the ball, to the right of the target line looking downrange. Turn the top edge left. | Closer clubhead and ball footage. A rear view cannot directly show the striking surface at contact. Spin can still be estimated or unavailable. |
-| [Lead side](../docs/STRIKE.md) | Range only. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white regulation ball. Bursts are saved separately. This position creates no game or score and leaves your last game position unchanged. |
+| [Lead side](../docs/STRIKE.md) | Range only. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white regulation ball. Foam supports detection and unscored replay. Bursts are saved separately. This position creates no game or score and leaves your last game position unchanged. |
 
 **Behind** and **Trail side** estimate launch and share the same flight, bounce and roll simulation. Accuracy, trigger reliability and latency still need real-device measurements.
 
@@ -19,6 +19,16 @@ Tap **…** to open the **More** sheet. Choose **Record only** for unscored swin
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
+
+## Check detection before swinging
+
+Select **Foam** at home or **Regulation** for a real ball. New setups share this choice across positions and retain the previous foam measurements. When upgrading from separate settings, a saved Behind foam profile takes precedence over a horizontal Regulation setting until you choose a ball again.
+
+1. Fix the phone in position. Put the square over the hitting area and place one ball inside it, with the club clear. Watch for a stable detection. Move the ball to a second spot in the square and check that the indicator follows. An empty square should lose the detection.
+2. Set the line toward the target. The blue and red walls show the intended direction. Behind and Trail use measured floor geometry. The Lead line tells the tracker whether the ball is moving left or right, so keep the phone parallel to the target.
+3. A ball in the preview only confirms visibility. Wait for the live **Ready** cue before swinging. If you see a correction instead, check the camera angle, light, and contrast between the ball and mat. A foam check cannot validate real-ball launch or spin.
+
+For iPhone testing, keep the project's Swift optimization setting at `-O`. With `-Onone`, live scans can exceed the 550 ms freshness limit. Trail displays **Slow scan** for delayed results and records scan times in the capture log.
 
 ## Remember camera settings
 
@@ -79,7 +89,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 These steps cover **Behind**. For **Trail side**, use the [landscape instructions](#horizontal-setup).
 
 1. On **Play**, choose a game and tap **Behind** under **Position**. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
-2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the square onto the mat, drag a corner to resize it or tap to reposition. An empty square is fine. Use **Mark aim** in Equipment if the camera points away from the target.
+2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the square onto the mat, drag a corner to resize it or tap to reposition. An empty square is fine. Use **Mark aim** and tap the floor near you, then farther toward the target, to override the default camera direction.
 3. Tap **Start Range**, **Start challenge** or **Start round**. Place one ball in the square and wait for **Ready to swing**. **Auto** switches from the camera to the game when the tracker and game are ready. Tap **Camera** or **Game** to hold that view until you select **Auto** again.
 4. Use the club menu between swings. The grid button opens **Views** for **Map**, **Impact**, **Data** or **Replay** when available. Scoring pauses during inspection. Wait for a fresh Ready cue on return. **Play now** skips the current playback delay.
 5. Use **… → Change setup** to adjust framing, **Save and exit** to resume later, or **End session** to finish. **Sessions** groups games under **In progress** and **Finished**. Resume an unfinished game to recheck the camera with the saved round and ball profile.
@@ -101,7 +111,7 @@ Select **Trail side → Placement guide** to compare **Reference** and **Closer 
 Keep the stand in your own bay, clear of the golfer, shot path and divider. Switch to **Behind** if the stand would obstruct another player.
 
 1. **Camera** — Allow camera access. Put the phone on a steady stand clear of the swing and ball path. Turn the top edge left. Frame the mat and early flight. Tap **Enter lens height**, enter the measured height from the mat to the center of the rear lens in whole centimeters (10–160), then tap **Set ball zone**.
-2. **Zone** — Tap the hitting spot or drag the square over it. Leave room clear of yellow stripes. The pale dots assume level ground. Choose **Ball type** for regulation or foam. **Lens / tee** includes tee height and optional exposure settings. Tap **Use this zone**.
+2. **Zone** — Tap the hitting spot or drag the square over it. Leave room clear of yellow stripes. The pale dots assume level ground. Switch between **Regulation** and **Foam**. Open **Ball settings** for foam measurements or spin options. **Lens / tee** includes tee height and optional exposure settings. Tap **Use this zone**.
 3. **Aim** — Choose **Mat edge** for a line parallel to play or **Screen edge** for a level line perpendicular to play. For a screen, tap the left and right ends of the physical bottom edge below the horizon. Use **Fit bright screen to dark floor** only with good contrast. For a mat, tap two points more than 0.4 m apart on a straight mat edge parallel to the target line. Tap the near point first, then the far point toward the target. Drag either point or fine-tune point 2 with the arrows. The dashed line previews the direction in the zone. Tap **Start playing**. Place one ball in the clear part of the square and wait for **Ready · swing now**. The app records automatically using the detected ball position and the two fixed mat points. Regulation shots require launch and spin. Foam shots require launch angles and a reliable club estimate.
 4. **Shot delay** — On the Aim screen or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.
 5. On the range or pin challenge, put the next ball anywhere in the usable part of the square. While the app looks for the ball, the game fades behind the live camera. The game returns to full view at **Ready**. Tap the camera button to inspect placement again. On the course, accept the result to move to the next lie or take a mulligan. Use **… → Camera setup** if the phone or hitting spot moves. Recheck alignment after any change in camera orientation, even if the app does not warn you.
@@ -110,7 +120,7 @@ Keep the stand in your own bay, clear of the golfer, shot path and divider. Swit
 
 **Ball outline** — Enter the tee height first. Hold a white regulation ball still in the zone at 1080p. **Measure ball outline** applies a lens height from three recent previews. Compare it with the ruler measurement before starting. Occlusion, a soft edge or clipped highlights can bias this estimate.
 
-**Marked ball** — In **Ball type**, enable **Marked ball · optical spin only** for a white regulation ball with irregular dark dots. Use bright light and 1080p at 240 fps. A shot without enough consistent optical evidence stays in history with launch data when available. It does not score. With this option off, regulation spin may come from the existing historical estimator. See the [measurement and simulation checks](../docs/PHONE-ACCURACY.md).
+**Marked ball** — In **Ball settings**, enable **Marked ball · optical spin only** for a white regulation ball with irregular dark dots. Use bright light and 1080p at 240 fps. A shot without enough consistent optical evidence stays in history with launch data when available. It does not score. With this option off, regulation spin may come from the existing historical estimator. See the [measurement and simulation checks](../docs/PHONE-ACCURACY.md).
 
 **Tee height** is the clearance under the ball. Use zero on the ground. In **Lens / tee**, choose **Mark ball on mat** with the ball directly on the hitting surface. Tee it up at the same spot, then tap **Use estimate** and check the millimeters. Even a small movement toward or away from the lens can look like a change in height. The stepper accepts a measured value. Use **Reset to ground** before returning to the mat. Selecting a club does not change this setting.
 
