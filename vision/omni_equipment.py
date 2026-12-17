@@ -1,0 +1,174 @@
+"""Opt-in bag for the camera study. Published playing lengths are not shaft lengths."""
+
+import math
+
+import numpy as np
+
+# (family, loft in degrees, lie in degrees, men's playing length in inches).
+# See docs/SCENE-FIDELITY.md for sources and assumptions.
+_BAG = {
+    "Driver": ("G440 MAX", 10.5, 58.5, 46),
+    "3W": ("GT3", 15, 56.5, 43),
+    "5W": ("GT3", 18, 57.5, 42),
+    **{
+        f"{i}i": ("P790 2025", loft, 61 + (i - 4) / 2, 38.5 - (i - 4) / 2)
+        for i, loft in enumerate((20, 23, 26.5, 30, 34, 39), 4)
+    },
+    "PW": ("P790 2025", 44, 64, 35.75),
+    "GW": ("P790 2025", 49, 64, 35.50),
+    "SW": ("SM10 56.12 D", 56, 64, 35.25),
+    "LW": ("SM10 60.08 M", 60, 64, 35),
+}
+
+
+def club_spec(club):
+    name, loft, lie, inches = _BAG[club]
+    playing = inches * 0.0254
+    # The modeled shaft starts inside the head, above the sole. Estimate the
+    # unmodeled lower segment along the shaft with the reference address lie.
+    clearance = {"Driver": 0.028, "3W": 0.021, "5W": 0.019}.get(club, 0.012)
+    length = playing - clearance / math.sin(math.radians(lie))
+    return dict(
+        reference=name,
+        loft_deg=loft,
+        lie_deg=lie,
+        playing_m=playing,
+        shaft_span_m=length,
+        assumed_socket_height_m=clearance,
+        bounce_deg={"SW": 12, "LW": 8}.get(club),
+        volume_cc=460 if club == "Driver" else None,
+    )
+
+
+def equip(swing, club):
+    """Set the wrist midpoint 100 mm below the butt, keeping original delivery."""
+    spec = club_spec(club)
+    swing.grip_length = spec["shaft_span_m"]
+    swing.specification = spec
+    return spec
+
+
+def resize_crown(vertices, target_cc):
+    """Close the truncated shell and solve its uniform scale about the face."""
+    points = np.asarray(vertices, dtype=float)
+    x = points[:, 0, 0]
+    # Area of the polygonal cross sections. Adjacent rings are homothetic.
+    yz = points[:, :, 1:3]
+    area = (
+        abs(
+            np.sum(
+                yz[:, :, 0] * np.roll(yz[:, :, 1], -1, axis=1)
+                - yz[:, :, 1] * np.roll(yz[:, :, 0], -1, axis=1),
+                axis=1,
+            )
+        )
+        * 0.5
+    )
+    volume_cc = 1e6 * np.sum(
+        (x[:-1] - x[1:]) * (area[:-1] + area[1:] + np.sqrt(area[:-1] * area[1:])) / 3
+    )
+    if not (target_cc > 0 and np.isfinite(target_cc) and volume_cc > 0):
+        raise ValueError("Invalid shell volume")
+    return points * (target_cc / volume_cc) ** (1 / 3)
+
+
+def details(stage, plan):
+    """Wear, wrap, stepped shaft, sole relief and wood weighting. SI throughout."""
+    from pxr import Gf, Sdf, UsdGeom, UsdShade, Vt
+
+    spec = plan["equipment"]
+    club = plan["club"]
+    wood = club in ("3W", "5W", "Driver")
+    rng = np.random.default_rng(plan["scene"]["seed"] + 910)
+    root = stage.GetPrimAtPath("/World/Head")
+    for k, v in spec.items():
+        if v is None:
+            continue
+        t = (
+            Sdf.ValueTypeNames.String
+            if isinstance(v, str)
+            else Sdf.ValueTypeNames.Double
+        )
+        root.CreateAttribute(f"reference:{k}", t, custom=True).Set(v)
+
+    def finish(obj, mat):
+        UsdShade.MaterialBindingAPI.Apply(obj.GetPrim()).Bind(
+            UsdShade.Material.Get(stage, "/World/Looks/" + mat)
+        )
+
+    def disc(name, p, r, d, mat, axis="Z"):
+        o = UsdGeom.Cylinder.Define(stage, "/World/" + name)
+        o.CreateAxisAttr(axis)
+        o.CreateHeightAttr(float(d))
+        o.CreateRadiusAttr(float(r))
+        o.AddTranslateOp().Set(Gf.Vec3d(*p))
+        finish(o, mat)
+
+    # Grip texture is a continuous rubber winding.
+    t = np.linspace(0, 2 * np.pi * 32, 1200)
+    z = plan["length"] - 0.241 + 0.232 * t / t[-1]
+    pts = np.stack((0.014 * np.cos(t), 0.014 * np.sin(t), z), axis=1)
+    curve = UsdGeom.BasisCurves.Define(stage, "/World/Shaft/Cord")
+    curve.CreateTypeAttr("linear")
+    curve.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(pts.astype("f")))
+    curve.CreateCurveVertexCountsAttr([len(t)])
+    curve.CreateWidthsAttr([0.00063])
+    curve.SetWidthsInterpolation("constant")
+    finish(curve, "Rubber")
+    if wood:
+        disc("Shaft/Sleeve", (0, 0, 0.038), 0.0081, 0.043, "Graphite")
+        disc("Shaft/Band", (0, 0, 0.052), 0.0083, 0.002, "Alloy")
+        factor = 1 if club == "Driver" else 0.79
+        disc(
+            "Head/Port",
+            (-0.073 * factor, 0, -0.025 * factor),
+            0.009 * factor,
+            0.006,
+            "Steel",
+        )
+        disc(
+            "Head/Weight",
+            (-0.073 * factor, 0, -0.028 * factor),
+            0.006 * factor,
+            0.002,
+            "Rubber",
+        )
+    else:
+        for i in range(9):
+            disc(
+                f"Shaft/Step{i}",
+                (0, 0, 0.128 + i * 0.048),
+                0.0051 + i * 0.00014,
+                0.048,
+                "Steel",
+            )
+        # Bounce is a reference for this short, rounded sole patch only.
+        if spec["bounce_deg"]:
+            sole = UsdGeom.Sphere.Define(stage, "/World/Head/Bounce")
+            sole.CreateRadiusAttr(1.0)
+            sole.AddTranslateOp().Set(Gf.Vec3d(-0.012, 0, -0.008))
+            sole.AddRotateYOp().Set(float(-spec["bounce_deg"]))
+            sole.AddScaleOp().Set(Gf.Vec3f(0.011, 0.031, 0.003))
+            finish(sole, "Steel")
+
+    # Wear is independent of the particular ball contact point and outcome.
+    count = int(rng.integers(20, 55))
+    y, z = rng.uniform([-0.022, -0.004], [0.022, 0.010], (count, 2)).T
+    a = rng.uniform(-0.003, 0.003, count)
+    b = rng.uniform(0.001, 0.004, count)
+    strips = np.stack(
+        [
+            np.column_stack(
+                (np.full(count, 0.000065), y + i * a, z + i * b + j * 0.00009)
+            )
+            for i, j in ((0, 0), (1, 0), (1, 1), (0, 1))
+        ],
+        axis=1,
+    )
+    marks = UsdGeom.Mesh.Define(stage, "/World/Head/Scuffs")
+    marks.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(strips.reshape(-1, 3).astype("f")))
+    marks.CreateFaceVertexCountsAttr([4] * count)
+    marks.CreateFaceVertexIndicesAttr(list(range(4 * count)))
+    marks.CreateDoubleSidedAttr(True)
+    marks.CreateSubdivisionSchemeAttr("none")
+    finish(marks, "Alloy")

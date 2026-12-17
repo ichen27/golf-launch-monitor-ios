@@ -167,6 +167,8 @@ class SceneSwing(WholeSwing):
             # The vertical displacement fades to zero at address and delivery.
             lift = ease(m[2] - self.address_z, 0.05, 0.83)
             m[2:9:3] -= self.drop * lift * ease(-u, 0.045, 0.19)
+        if hasattr(self, "specification"):
+            m[:3] = m[6:9] + (self.grip_length - 0.1) * m[9:12]
         if self.miss:
             m[:9].reshape(3, 3)[:, 1] -= 0.16
         return m
@@ -211,14 +213,35 @@ def setup(event, row, arc):
 def sample(swing, t, style):
     from vision.omni_golfer import sample_golfer
 
-    return dict(
+    pose = dict(
         pose_at(swing, t), seconds=float(t), golfer=sample_golfer(swing, t, style)
     )
+    if hasattr(swing, "specification"):
+        pose["socket"] = (swing.motion(t)[6:9] + swing.lift).tolist()
+    return pose
 
 
-def prepare_scene(event, row, arc, samples=16):
+def prepare_scene(
+    event, row, arc, samples=16, *, fidelity=False, motion_profile=None, fit_arms=False
+):
     if type(samples) is not int or not 1 <= samples <= 128:
         raise ValueError("Expected 1–128 subframes per frame")
+    if fit_arms and not motion_profile:
+        raise ValueError("Reach fit requires a 7-iron motion profile")
+    if motion_profile and not fidelity:
+        raise ValueError("Set fidelity for motion profiles")
+    if fidelity:
+        from copy import deepcopy
+        from dataclasses import asdict
+
+        from vision.omni_contact import make_interaction
+        from vision.omni_equipment import equip
+        from vision.omni_motion import wrap_swing
+        from vision.omni_phone import PhoneProfile
+
+        row = deepcopy(row)
+        lens = row["scene"]["camera"]
+        lens.update(focal=677.27272727, exposure=0.000999, readout=0.0025)
     swing, cam = setup(event, row, arc)
     spec = row["scene"]
     lens = spec["camera"]
@@ -243,6 +266,33 @@ def prepare_scene(event, row, arc, samples=16):
         samples=samples,
         frames=[],
     )
+    if fidelity:
+        plan["equipment"] = equip(swing, row["club"])
+        plan["length"] = swing.grip_length
+        if motion_profile and row["club"] != "7i":
+            raise ValueError("Body reference is restricted to 7 irons")
+        swing = wrap_swing(swing, motion_profile)
+        if fit_arms:
+            from vision.omni_motion import fit_reach
+
+            swing = fit_reach(swing)
+            plan["fit_reach"] = True
+        plan["motion_profile"] = motion_profile
+        plan["interaction"] = make_interaction(swing, row)
+        spec["disturbance"] = plan["interaction"]["kind"]
+        plan["venue"] = "photographic-v1"
+        plan["phone"] = asdict(
+            PhoneProfile(
+                width=cam.width,
+                height=cam.height,
+                focal_px=cam.focal,
+                exposure_s=plan["exposure"],
+                readout_s=cam.readout,
+                samples=samples,
+                iso=3432,
+                observation_count=14,
+            )
+        )
     labels = []
     for frame in OFFSETS:
         t = frame / FPS
@@ -303,11 +353,21 @@ def main():
     parser.add_argument("--samples", type=int, default=16)
     parser.add_argument("--usd", action="store_true")
     parser.add_argument("--motion", action="store_true")
+    parser.add_argument("--fidelity", action="store_true")
+    parser.add_argument("--fit-reach", action="store_true")
+    parser.add_argument("--motion-profile", choices=("quick", "measured", "extended"))
     args = parser.parse_args()
     events = read_events(args.events)
     rows = assignments(events)
     if args.row is None:
-        if args.usd or args.motion or args.arc:
+        if (
+            args.usd
+            or args.motion
+            or args.arc
+            or args.fidelity
+            or args.motion_profile
+            or args.fit_reach
+        ):
             parser.error("Select a row to build its stage")
         args.output.mkdir(parents=True, exist_ok=False)
         for name, items in (
@@ -327,14 +387,30 @@ def main():
                 "Use course or practice-swing events for long follow-through previews"
             )
     event = next(e for e in events if e["id"] == row["event"])
-    plan, answers, swing = prepare_scene(event, row, args.arc, args.samples)
+    plan, answers, swing = prepare_scene(
+        event,
+        row,
+        args.arc,
+        args.samples,
+        fidelity=args.fidelity,
+        motion_profile=args.motion_profile,
+        fit_arms=args.fit_reach,
+    )
     args.output.mkdir(parents=True, exist_ok=False)
     for name, data in (("plan", plan), ("answers", answers)):
         (args.output / f"{name}.json").write_text(
             json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n"
         )
+    if args.fidelity:
+        from vision.omni_venue import stage_maps
+
+        stage_maps(args.output)
     if args.usd:
         export_usd(plan, args.output / "impact.usdc")
+        if args.fidelity:
+            from vision.omni_venue import binding_manifest
+
+            binding_manifest(args.output / "impact.usdc")
     if args.motion:
         export_motion(plan, swing, args.output / "motion.usdc")
 

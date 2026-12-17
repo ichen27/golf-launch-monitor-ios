@@ -34,6 +34,8 @@ def pose_transforms(pose, wood):
     head = np.asarray(pose["head"])
     face = np.asarray(pose["face"])
     base = head - 0.011 * face[:, 0] - (0.046 if wood else 0.041) * face[:, 1]
+    if "socket" in pose:
+        base = np.asarray(pose["socket"])
     shaft = np.asarray(pose["shaft"], dtype=float)
     # The shaft is a surface of revolution, so only its direction matters.
     cross = np.cross(shaft, face[:, 0])
@@ -158,7 +160,8 @@ def build_stage(stage, plan):
     if scene:
         rng = np.random.default_rng(scene["seed"])
         if not simulator:
-            _outdoors(scene, rng, material, mesh, cylinder)
+            if "venue" not in plan:
+                _outdoors(scene, rng, material, mesh, cylinder)
             if scene["environment"] == "range":
                 _practice_bay(stage, rng, finish, material, box, cylinder, mesh)
         else:
@@ -170,6 +173,12 @@ def build_stage(stage, plan):
 
     if scene:
         _lighting(stage, scene["lighting"])
+        if "venue" in plan:
+            if __package__:
+                from .omni_venue import build_venue
+            else:
+                from omni_venue import build_venue
+            build_venue(stage, scene, mesh, box, cylinder, material)
     else:
         sky = UsdLux.DomeLight.Define(stage, "/World/Sky")
         sky.CreateIntensityAttr(420.0)
@@ -224,6 +233,12 @@ def build_stage(stage, plan):
             (x, 0.062 * np.sin(t) * np.cos(phi), 0.030 * np.sin(t) * np.sin(phi)),
             axis=2,
         )
+        if plan.get("equipment", {}).get("volume_cc"):
+            if __package__:
+                from .omni_equipment import resize_crown
+            else:
+                from omni_equipment import resize_crown
+            points = resize_crown(points, plan["equipment"]["volume_cc"])
         faces = []
         for r in range(rings - 1):
             for i in range(sides):
@@ -276,8 +291,21 @@ def build_stage(stage, plan):
             black,
         )
 
+    if "equipment" in plan:
+        if __package__:
+            from .omni_equipment import details
+        else:
+            from omni_equipment import details
+        details(stage, plan)
+
     disturbance = None
-    if scene and scene["disturbance"] != "none":
+    if plan.get("interaction") is not None:
+        if __package__:
+            from .omni_contact import contact_effect
+        else:
+            from omni_contact import contact_effect
+        disturbance = contact_effect(plan["interaction"], mesh, material)
+    elif scene and scene["disturbance"] != "none":
         disturbance = _disturbance(scene["disturbance"], rng, mesh, material)
 
     def update(pose, time=None):
