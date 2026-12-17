@@ -190,6 +190,7 @@ final class GameTests: XCTestCase {
     }
     XCTAssertNotEqual(preview.id, original.id)
     XCTAssertEqual(preview.previewSession, true)
+    XCTAssertEqual([preview, original].firstResumable?.id, original.id)
     session.open(original)
     XCTAssertTrue(session.startHorizontal(preview: false))
     XCTAssertEqual(session.round?.id, original.id)
@@ -351,6 +352,38 @@ extension GameTests {
 }
 
 extension GameTests {
+  func testCameraAndStorageBeforeRecording() throws {
+    let floor = CaptureReadiness.minimumBytes
+    XCTAssertThrowsError(try CaptureReadiness.check(cameraAllowed: false, free: floor * 3))
+    XCTAssertThrowsError(try CaptureReadiness.check(cameraAllowed: true, free: floor - 1))
+    XCTAssertNoThrow(try CaptureReadiness.check(cameraAllowed: true, free: floor))
+  }
+
+  @MainActor func testFoamClubEligibilityMatchesThePackagedAdapter() {
+    let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)
+    let clubs = ClubBag.groups.flatMap(\.clubs)
+    XCTAssertEqual(clubs.count, 39)
+    XCTAssertEqual(clubs.filter(ClubBag.foamPlayable).count, 24)
+    for club in clubs {
+      let launch = ClubImpact.launch(club: club, delivery: delivery, elevation: 22.654, direction: 0.410)
+      XCTAssertEqual(ClubBag.foamPlayable(club), launch != nil, club)
+    }
+    let session = Session()
+    session.demo = false
+    session.prepareHorizontal(.range, options: GameOptions())
+    session.calibration.foam = PracticeBall()
+    session.reference.club = "3 hybrid"
+    XCTAssertTrue(session.trailScoringIssue?.contains("review-only") == true)
+    session.round = RoundRecord(.shotLab, camera: .horizontal)
+    XCTAssertNil(session.trailScoringIssue)
+    session.round = RoundRecord(.range, camera: .horizontal)
+    session.reference.club = "Driver"
+    session.phase = .ready
+    session.updateTrigger(.waiting)
+    XCTAssertFalse(session.selectDetectedClub("3 hybrid"))
+    XCTAssertEqual(session.reference.club, "Driver")
+  }
+
   func testFoamImpactUsesAnglesAndDeliveryOnly() throws {
     // Paired simulator fixture, 84 mph 6i, path +2, attack -4, 28.5° loft, square face.
     let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)

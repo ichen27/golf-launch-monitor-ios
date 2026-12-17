@@ -462,7 +462,7 @@ final class StrikeConfig {
           let directory = URL.documentsDirectory
           if let free = try directory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
             .volumeAvailableCapacity,
-            free < 256 * 1024 * 1024
+            Int64(free) < CaptureReadiness.minimumBytes
           {
             return "Low storage. Burst not saved."
           }

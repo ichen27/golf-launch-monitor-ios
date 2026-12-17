@@ -50,6 +50,19 @@ struct Callout: Equatable {
   }
 }
 
+extension Launch {
+  var partialSummary: String {
+    String(format: "Unscored · %.0f mph · Start %+.1f° · Carry unavailable", mph, direction)
+  }
+  var partialCallout: Callout {
+    let start = abs(direction) < 0.05 ? "straight" :
+      String(format: "%.1f degrees %@", abs(direction), direction > 0 ? "right" : "left")
+    // No fixed clip exists for this measurement. Use the local speech fallback.
+    return Callout("state.partial_measurement",
+      String(format: "%.0f miles per hour. Start %@. Carry unavailable.", mph, start))
+  }
+}
+
 struct SpokenResult: Equatable {
   let id: UUID
   let phrases: [Callout]

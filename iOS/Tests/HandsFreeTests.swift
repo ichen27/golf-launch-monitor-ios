@@ -3,6 +3,14 @@ import XCTest
 @testable import SwingScope
 
 final class HandsFreeTests: XCTestCase {
+  func testLaunchOnlyKeepsMeasuredSpeedAndDirectionWithoutInventingCarry() {
+    let ball = Launch(mph: 84.4, elevation: 12, direction: -2.5, impactSeconds: 1, medianPixelError: 1)
+    XCTAssertTrue(ball.partialSummary.contains("84 mph"))
+    XCTAssertTrue(ball.partialCallout.text.contains("left"))
+    XCTAssertTrue(ball.partialCallout.text.contains("Carry unavailable"))
+    XCTAssertNotEqual(ball.partialCallout, .noRead)
+  }
+
   func testEntirePackAndRounding() {
     let bag = ClubBag.groups.flatMap(\.clubs)
     XCTAssertEqual(Set(bag.compactMap { Callout.club($0)?.key }).count, 39)

@@ -199,14 +199,15 @@ struct ResultHistory {
     guard shot.sourceSignal?.reviewOnly != true, shot.error == nil else { return }
     guard let flight = shot.rangeFlight ?? shot.analysis?.regulationProjection
     else {
-      noRead(shot.id)
+      if let ball = shot.analysis?.launch { launchOnly(shot.id, ball) }
+      else { noRead(shot.id) }
       return
     }
     result(id: shot.id, carry: flight.carryYards, side: flight.sideYards)
   }
 
-  func launchOnly(_ id: UUID) {
-    let cue = Callout("state.launch_only", "Launch saved. Carry unavailable.")
+  func launchOnly(_ id: UUID, _ launch: Launch?) {
+    let cue = launch?.partialCallout ?? Callout("state.launch_only", "Launch saved. Carry unavailable.")
     read(SpokenResult(id: id, miss: cue), repeatable: false)
   }
 

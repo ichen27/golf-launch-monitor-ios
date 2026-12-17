@@ -291,7 +291,7 @@ struct CourseView: View {
   private var live: Bool {
     started && automatic && !state.demo && scene == .active && state.round != nil
       && state.round?.ended == nil && !state.alignmentLost && !loading && !failed && !playerFailed
-      && !menu && !editingDelay && !library && !recording && replay == nil && state.notice == nil
+      && !menu && !editingDelay && !library && !inspectingMap && !recording && replay == nil && state.notice == nil
   }
   private var canSelect: Bool {
     pendingWatch != nil && state.automatic && !state.busy && !saving && !state.savingHistory
@@ -359,7 +359,7 @@ struct CourseView: View {
           }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving,
           inspecting: $inspectingMap, swingBusy: state.busy || state.savingHistory || state.pendingImpacts > 0, onLanding: announceLanding,
           onAccepted: { if live { awaitingLanding = $0 } }
-        ).ignoresSafeArea()
+        ).id(room.id).ignoresSafeArea()
           .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
           .accessibilityHidden(state.showDetection || countdown.remaining > 0)
       } else {
@@ -616,14 +616,15 @@ struct CourseView: View {
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        let unscored = shot.analysis?.launch != nil
-          && (shot.calibration.foam != nil || shot.calibration.opticalOnly == true
-            || (shot.reference.club == "Driver" && shot.analysis?.spin?.source == .unavailable))
-        let message = shot.error != nil ? "Check recording" : (unscored ? shot.status : "No read · shot saved")
-        // The live watch remains armed across no-reads.
-        hint = message
-        if live, shot.error == nil, shot.sourceSignal?.reviewOnly != true {
-          assist.noRead(shot.id)
+        let report = live && shot.error == nil && shot.sourceSignal?.reviewOnly != true
+        if shot.error != nil {
+          hint = "Check recording"
+        } else if let ball = shot.analysis?.launch {
+          hint = ball.partialSummary
+          if report { assist.launchOnly(shot.id, ball) }
+        } else {
+          hint = "No read · shot saved"
+          if report { assist.noRead(shot.id) }
         }
         return
       }
