@@ -321,7 +321,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Daylight.mat",
       "CoastalKit/SkyDome.jpg"
     ],
-    "revision": "759503bc8b58",
+    "revision": "3b5657d28533",
     "guid": "b0644c6999456492bb82e42142bdfe4b"
   },
   {
@@ -342,7 +342,7 @@ const pieces = [
       "CoastalKit/Finish.shader",
       "CoastalKit/Generated/Materials/Swell.mat"
     ],
-    "revision": "412815a1ea78",
+    "revision": "9f90c3c04387",
     "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
   },
   {
@@ -364,7 +364,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Pearl.mat",
       "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
     ],
-    "revision": "cd87577549de",
+    "revision": "5beb1dfd3445",
     "guid": "7f9998482f5004301ad5d5eeed19cde6"
   },
   {
@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "358dea10e62e",
+    "revision": "4f430370f863",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -431,7 +431,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "fe72fc32728e",
+    "revision": "7cfd2e62c22a",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +450,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "2b7fb206ce91",
+    "revision": "320d0d65d11d",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,7 +470,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "73630a713acc",
+    "revision": "9e5f05e691b4",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -489,7 +489,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "96860c481d8a",
+    "revision": "9c94148c7985",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -526,7 +526,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "51c45755d63d",
+    "revision": "85e08c394ffa",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -545,7 +545,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "fc4d102b703b",
+    "revision": "9137caecccef",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -563,7 +563,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "f4b841de7258",
+    "revision": "04627bdaab9a",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -603,7 +603,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "9e2b9a87a2f8",
+    "revision": "b84de03b12cb",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -623,7 +623,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "3b3eb0973f57",
+    "revision": "616ff7df7040",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "b4ba4ede72b7",
+    "revision": "eab987427231",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -670,7 +670,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "a6e2e515444c",
+    "revision": "b53148feb0b1",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -696,8 +696,35 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "9bbeba3c86c2",
+    "revision": "8e3cd593e064",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
+  },
+  {
+    "name": "Arc Lab practice maps",
+    "category": "Rendering",
+    "source": "ArcPracticeChart.cs",
+    "description": "Free camera and half-yard charts for the five range greens and ten Closest to Pin targets.",
+    "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
+    "views": [
+      "range/unity/arc-range.png",
+      "range/unity/arc-pins.png"
+    ],
+    "related": [
+      "ArcReplay.cs",
+      "Editor/CoveBuild.cs",
+      "CoveModel.cs",
+      "CoveRange.cs",
+      "CoveGrove.cs",
+      "GolfTurf.cs",
+      "Tour/LinksTerrain.cs",
+      "CoastalKit/Finish.shader",
+      "Resources/Cove.json",
+      "Resources/LinksPins.bytes",
+      "Resources/LinksRange.bytes"
+    ],
+    "kind": "Component",
+    "revision": "503dfd24b416",
+    "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {
     "name": "2019 held finish",
@@ -716,7 +743,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "23cafd7554d6",
+    "revision": "5714ba06597e",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];

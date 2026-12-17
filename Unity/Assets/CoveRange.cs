@@ -116,25 +116,40 @@ namespace SwingScope
             var xs = new List<float>();
             var ys = new List<float>();
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // Continue the flat test ground beyond the authored map for long shots.
-            // A yard grid retains the mapped cuts without a second full-resolution practice field.
-            xs.Add(-1400);
-            for (int x = -100; x <= 100; x++)
-                xs.Add(x);
-            xs.Add(1400);
-            ys.Add(-1400);
-            for (int y = -340; y <= 20; y++)
-                ys.Add(y);
-            ys.Add(1400);
-#else
-            for (int x = -200; x <= 200; x++)
-                xs.Add(x * .5f);
-            for (int y = -680; y <= 40; y++)
-                ys.Add(y * .5f);
+            if (map.ReplayPlane)
+            {
+                // Continue the flat test ground beyond the authored map for long shots.
+                // A yard grid retains the mapped cuts without a second full-resolution practice field.
+                xs.Add(-1400);
+                for (int x = -100; x <= 100; x++)
+                    xs.Add(x);
+                xs.Add(1400);
+                ys.Add(-1400);
+                for (int y = -340; y <= 20; y++)
+                    ys.Add(y);
+                ys.Add(1400);
+            }
+            else
 #endif
+            {
+                for (int x = -200; x <= 200; x++)
+                    xs.Add(x * .5f);
+                for (int y = -680; y <= 40; y++)
+                    ys.Add(y * .5f);
+            }
             map.Build(bed, waves, xs, ys, trees, style.DaylightRay);
             var grove = Grove(trees, map);
             DressMap(map, bed, group, Vector3.zero, Vector3.forward);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (map == explorerGround)
+            {
+                explorerLanes = land;
+                fieldDetails.Add(bed);
+                fieldDetails.Add(waves);
+                fieldDetails.Add(grove);
+                return group.gameObject;
+            }
+#endif
             if (map.pins)
             {
                 targets = land;
@@ -309,6 +324,10 @@ namespace SwingScope
                 Destroy(rangeTrees);
             if (drillTrees)
                 Destroy(drillTrees);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (explorerLanes)
+                Destroy(explorerLanes);
+#endif
             if (lanes)
                 Destroy(lanes);
             if (targets)

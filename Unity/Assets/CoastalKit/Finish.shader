@@ -46,7 +46,7 @@ Shader "SwingScope/TourFinish"
                 return lerp(lerp(waveHash(a),waveHash(a+float2(1,0)),u.x),
                     lerp(waveHash(a+float2(0,1)),waveHash(a+1),u.x),u.y);
             }
-            float _ArcHeight;
+            float _ArcHeight, _ArcPractice;
             half4 Frag(Varyings i,bool facing:SV_IsFrontFace):SV_Target
             {
                 float3 ray=i.world-_WorldSpaceCameraPos;
@@ -83,6 +83,11 @@ Shader "SwingScope/TourFinish"
                     {
                         float2 grid=float2(p.x,-p.y);
                         float2 margin=min(grid,float2(2300,2200)-grid);
+                        if(_ArcPractice>0)
+                        {
+                            grid=float2(100+p.x,340-p.y);
+                            margin=min(grid,float2(200,360)-grid);
+                        }
                         edge=lerp(40,edge,smoothstep(0,20,min(margin.x,margin.y)));
                         if(unity_OrthoParams.w>.5)
                         {

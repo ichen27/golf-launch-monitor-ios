@@ -395,6 +395,30 @@
       ]
     },
     {
+      "name": "Arc Lab practice maps",
+      "category": "Rendering",
+      "source": "ArcPracticeChart.cs",
+      "description": "Free camera and half-yard charts for the five range greens and ten Closest to Pin targets.",
+      "use": "Build the Web player and keep practice-v1, range.png and pins.png with its runtime. Open #range or #pins in Arc Lab. Use ShowCourse with the selected map and one-based target index. Practice layouts are fictional. The separate level range still displays recorded trajectories.",
+      "views": [
+        "range/unity/arc-range.png",
+        "range/unity/arc-pins.png"
+      ],
+      "related": [
+        "ArcReplay.cs",
+        "Editor/CoveBuild.cs",
+        "CoveModel.cs",
+        "CoveRange.cs",
+        "CoveGrove.cs",
+        "GolfTurf.cs",
+        "Tour/LinksTerrain.cs",
+        "CoastalKit/Finish.shader",
+        "Resources/Cove.json",
+        "Resources/LinksPins.bytes",
+        "Resources/LinksRange.bytes"
+      ]
+    },
+    {
       "name": "2019 held finish",
       "category": "Rendering",
       "source": "Editor/FinishBuild.cs",
