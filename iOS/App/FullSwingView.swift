@@ -280,7 +280,7 @@ import simd
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
-    if zoneMode && zone == nil { return "Tap the mat or drag a box around your hitting area." }
+    if zoneMode && zone == nil { return "Tap the mat for a large square or drag to set its size." }
     if markingLine {
       return firstFloorMark == nil
         ? "Tap the near end of a floor line parallel to your target."
@@ -292,7 +292,7 @@ import simd
     }
     if zoneMode {
       return
-        "\(club) · \(selection.position). Tap Start Auto, then place one white ball inside the box."
+        "\(club) · \(selection.position). Tap Start Auto, then place one white ball in the square."
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
       if mode == .practice {
@@ -673,10 +673,10 @@ struct FullSwingView: View {
               "Point the upright phone down the target line. For better direction estimates, choose Mark aim and tap two points on a straight floor line toward the target.",
               systemImage: "iphone")
             Label(
-              "Tap the mat or draw a box on the preview. You can leave the zone empty.",
+              "Tap the mat for a large square or drag to set its size. The zone can start empty.",
               systemImage: "viewfinder")
             Label(
-              "Pick your club and tap Start Auto. Place a white ball inside the zone and wait for Ready to swing.",
+              "Pick your club and tap Start Auto. Place one white ball anywhere in the square and wait for Ready to swing.",
               systemImage: "circle.dotted")
             Text("Measure lens height for better estimates. A steady side view works best.")
               .foregroundStyle(quiet)

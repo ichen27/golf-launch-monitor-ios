@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreVideo
 import Foundation
 
-/// Camera-queue trigger for the fixed trail-arm station. Keep the sensor axes
+/// Camera-queue trigger for the upright trail-arm view. Keep the sensor axes
 /// here (960 × 540). Only a saved clip's analysis can validate an outgoing track.
 final class PortraitTrigger {
   enum State: Equatable { case searching, armed, departed }
@@ -10,16 +10,47 @@ final class PortraitTrigger {
   private(set) var impactTime: Double?
   private(set) var center: Pixel?
 
-  // The regulation ball is about 11 pixels across at this station. Each
-  // spoke crosses its edge, then samples the surrounding mat or background.
   private static let side = 41
   private static let middle = side * side / 2
-  private static let spokes: [(inside: Int, outside: Int, far: Int)] = (0..<8).map { i in
-    let angle = Double(i) * .pi / 4
-    func offset(_ radius: Double) -> Int {
-      Int((cos(angle) * radius).rounded()) + Int((sin(angle) * radius).rounded()) * side
+
+  // Depth varies across a square on the mat. Use the two measured chords
+  // to choose a ring once per lock. Radius here is on the half-size tile.
+  private struct Ring {
+    let spokes: [(inside: Int, outside: Int, far: Int)]
+
+    init(_ inner: Int, _ outer: Int) {
+      spokes = (0..<8).map { i in
+        let angle = Double(i) * .pi / 4
+        func offset(_ radius: Int) -> Int {
+          Int((cos(angle) * Double(radius)).rounded())
+            + Int((sin(angle) * Double(radius)).rounded()) * PortraitTrigger.side
+        }
+        return (offset(inner), offset(outer), offset(11))
+      }
     }
-    return (offset(4), offset(7), offset(11))
+  }
+
+  // The farthest probe must fit the 20 px margin even during a ±9 px search.
+  private static let rings = [Ring(2, 5), Ring(3, 6), Ring(4, 7), Ring(5, 10), Ring(6, 11)]
+  private static let standardScale = 2
+  private var ring = rings[standardScale]
+
+  // Sample both sides of a circular edge in native pixels. Bright print,
+  // shoe seams and mat edges can meet the chord test in two axes.
+  private static let rims = (0...35).map { diameter in
+    (0..<16).map { i in
+      let a = Double(i) * .pi / 8
+      func offset(_ scale: Double) -> (x: Int, y: Int) {
+        let r = Double(diameter) * 0.5 * scale
+        return (Int((r * cos(a)).rounded()) * 4, Int((r * sin(a)).rounded()))
+      }
+      return (inside: offset(0.45), outside: offset(1.34), beyond: offset(1.9))
+    }
+  }
+
+  private struct Disk {
+    let point: Pixel
+    let scale: Int
   }
 
   private struct Sample {
@@ -38,6 +69,16 @@ final class PortraitTrigger {
   private var stableSince: Double?
   private var anchor: Sample?
   private var background = [Int](repeating: 0, count: 8)
+  // Peripheral color separates the exposed mat from a passing sleeve or leg
+  // with similar luminance. Keep the reference from before the club crossed.
+  private static let surround = [
+    (16, 0), (11, 11), (0, 16), (-11, 11),
+    (-16, 0), (-11, -11), (0, -16), (11, -11),
+  ]
+  private var mat = [SIMD3<Int>](repeating: .zero, count: 8)
+  private var priorMat = [SIMD3<Int>]()
+  private var referenceMat = [SIMD3<Int>]()
+  private var lastMatTime = -Double.infinity
   private var missingSince: Double?
   private var cleared = 0
   private var replacement: (point: Pixel, time: Double)?
@@ -96,6 +137,7 @@ final class PortraitTrigger {
     anchor = nil
     last = nil
     lastScan = -.infinity
+    lastMatTime = -.infinity
     stableSince = nil
     missingSince = nil
     cleared = 0
@@ -117,12 +159,14 @@ final class PortraitTrigger {
       if seconds - lastScan < (zone == nil ? 0.03 : 0.05) { return .searching }
       if let zone {
         lastScan = seconds
-        guard let point = search(pixel, in: zone) else {
+        guard let disk = search(pixel, in: zone) else {
           candidate = nil
           anchor = nil
           stableSince = nil
           return .searching
         }
+        let point = disk.point
+        ring = Self.rings[disk.scale]
         // A new position must earn its own stable lock, even if it looks
         // exactly like the previous ball in its local image.
         if candidate.map({ point.distance($0) > 2.5 }) ?? true {
@@ -146,7 +190,7 @@ final class PortraitTrigger {
       missingSince = nil
       cleared = 0
       replacement = nil
-      rememberBackground(anchor.index)
+      rememberBackground(anchor.index, at: seconds)
       return .armed
     }
 
@@ -169,7 +213,7 @@ final class PortraitTrigger {
           reset()
           return .searching
         }
-        if let zone, let point = search(pixel, in: zone) {
+        if let zone, let point = search(pixel, in: zone)?.point {
           guard let replacement else {
             replacement = (point, seconds)
             return .armed
@@ -206,7 +250,7 @@ final class PortraitTrigger {
       center = Pixel(
         Double(x - 20 + sample.index % Self.side), Double(y - 20 + sample.index / Self.side))
       self.anchor = sample
-      rememberBackground(sample.index)
+      rememberBackground(sample.index, at: time)
       return .armed
     }
     anchor = sample
@@ -218,7 +262,7 @@ final class PortraitTrigger {
     var light = Int(image[index]) * 4
     var edges = 0
     var strength = 0
-    for ray in Self.spokes {
+    for ray in ring.spokes {
       let inner = Int(image[index + ray.inside])
       let difference = inner - Int(image[index + ray.outside])
       light += inner
@@ -244,22 +288,34 @@ final class PortraitTrigger {
     return best
   }
 
-  private func rememberBackground(_ index: Int) {
-    for (n, ray) in Self.spokes.enumerated() { background[n] = Int(image[index + ray.far]) }
+  private func rememberBackground(_ index: Int, at time: Double) {
+    if zone != nil, time - lastMatTime >= 0.12 {
+      referenceMat = lastMatTime.isFinite ? priorMat : mat
+      priorMat = mat
+      lastMatTime = time
+    }
+    for (n, ray) in ring.spokes.enumerated() { background[n] = Int(image[index + ray.far]) }
   }
 
   private func backgroundVisible(_ index: Int) -> Bool {
     var matched = 0
-    for (n, ray) in Self.spokes.enumerated() {
+    for (n, ray) in ring.spokes.enumerated() {
       if abs(Int(image[index + ray.far]) - background[n]) < 30 { matched += 1 }
     }
-    return matched >= 4
+    guard matched >= 4 else { return false }
+    if zone == nil { return true }
+    var clear = 0
+    for i in mat.indices {
+      let difference = mat[i] &- referenceMat[i]
+      if abs(difference.x) < 30 && abs(difference.y) < 30 && abs(difference.z) < 30 { clear += 1 }
+    }
+    return clear >= 6
   }
 
   /// At most 20 searches per second while acquiring. Probe a three-pixel
   /// grid, then locate both sides of promising disks on the native raster.
   /// Evaluate the actual center, not a peak clipped to the user's boundary.
-  private func search(_ pixel: CVPixelBuffer, in zone: PortraitZone) -> Pixel? {
+  private func search(_ pixel: CVPixelBuffer, in zone: PortraitZone) -> Disk? {
     guard CVPixelBufferGetWidth(pixel) == 1920, CVPixelBufferGetHeight(pixel) == 1080,
       CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_32BGRA,
       CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess
@@ -274,53 +330,108 @@ final class PortraitTrigger {
     func span(_ p: Int, _ step: Int, _ threshold: Int) -> (shift: Int, width: Int)? {
       var before = 1
       var after = 1
-      while before <= 18 && light(p - before * step) >= threshold { before += 1 }
-      while after <= 18 && light(p + after * step) >= threshold { after += 1 }
+      while before <= 23 && light(p - before * step) >= threshold { before += 1 }
+      while after <= 23 && light(p + after * step) >= threshold { after += 1 }
       let width = before + after - 1
-      guard before <= 18, after <= 18, (15...29).contains(width) else { return nil }
+      guard before <= 23, after <= 23, (10...35).contains(width) else { return nil }
       return (after - before, width)
     }
-    var best: Pixel?
+    // The original center fit and the wider search use different sampling
+    // radii but share the same coordinate conversion and bounds checks.
+    func chords(_ u: Int, _ v: Int, radius: Int)
+      -> (point: Pixel, center: Int, horizontal: Int, vertical: Int, contrast: Int)?
+    {
+      let p = (2 * v + 1) * row + (2 * u + 1) * 4
+      let core = light(p)
+      guard core >= 65 else { return nil }
+      let rim =
+        (light(p - radius * 4) + light(p + radius * 4)
+          + light(p - radius * row) + light(p + radius * row)) / 4
+      let contrast = core - rim
+      guard contrast >= 22 else { return nil }
+      let threshold = rim + contrast * 2 / 5
+      guard let h = span(p, 4, threshold), let vertical = span(p, row, threshold),
+        abs(h.width - vertical.width) <= 6
+      else { return nil }
+      // Chord midpoints are in native pixel centers. Convert once to the
+      // half-size sensor grid used by taps and the local tracker.
+      let cx = (Double(u) + Double(h.shift + 1) * 0.25).rounded()
+      let cy = (Double(v) + Double(vertical.shift + 1) * 0.25).rounded()
+      let point = Pixel(cx, cy)
+      guard zone.contains(point) else { return nil }
+      let c = (2 * Int(cy) + 1) * row + (2 * Int(cx) + 1) * 4
+      return (point, c, h.width, vertical.width, contrast)
+    }
+    var best: Disk?
     var score = 0
     for v in stride(from: zone.minY - 1, through: zone.maxY + 1, by: 3) {
       for u in stride(from: zone.minX - 1, through: zone.maxX + 1, by: 3) {
-        let index = (2 * v + 1) * row + (2 * u + 1) * 4
-        let core = light(index)
-        guard core >= 65 else { continue }
-        let rim =
-          (light(index - 64) + light(index + 64)
-            + light(index - 16 * row) + light(index + 16 * row)) / 4
-        let contrast = core - rim
-        guard contrast >= 22 else { continue }
-        let threshold = rim + contrast * 2 / 5
-        guard let horizontal = span(index, 4, threshold),
-          let vertical = span(index, row, threshold),
-          abs(horizontal.width - vertical.width) <= 6
-        else { continue }
-        // Each chord midpoint is in native pixel centers. Convert once to
-        // the half-size sensor grid used by the taps and the local tracker.
-        let cx = (Double(u) + Double(horizontal.shift + 1) * 0.25).rounded()
-        let cy = (Double(v) + Double(vertical.shift + 1) * 0.25).rounded()
-        let point = Pixel(cx, cy)
-        guard zone.contains(point) else { continue }
-        // A crossing shaft or bright club edge can pass the two chords.
-        // Check the disk in both diagonal directions before accepting it
-        // for acquisition or treating it as a repositioned ball.
-        let c = (2 * Int(cy) + 1) * row + (2 * Int(cx) + 1) * 4
-        var diagonal = 0
-        for step in [row + 4, row - 4, -row + 4, -row - 4] {
-          if light(c + 6 * step) - light(c + 10 * step) >= 18 { diagonal += 1 }
+        guard let disk = chords(u, v, radius: 21) else { continue }
+        // Verify the rim at the measured scale before ranking. A bright
+        // corner or stripe in a wider box must not hide a valid ball.
+        let diameter = (disk.horizontal + disk.vertical) / 2
+        let scale = min(Self.rings.count - 1, max(0, (diameter - 11) / 5))
+        let c = disk.center
+        var edges = 0
+        var strength = 0
+        for spoke in Self.rims[diameter] {
+          let inside = light(c + spoke.inside.x + spoke.inside.y * row)
+          let outside = light(c + spoke.outside.x + spoke.outside.y * row)
+          let beyond = light(c + spoke.beyond.x + spoke.beyond.y * row)
+          let difference = inside - max(outside, beyond)
+          if difference >= 18 {
+            edges += 1
+            strength += min(120, difference)
+          }
         }
-        guard diagonal >= 3 else { continue }
+        // A replacement can veto a shot after just two scans, so require
+        // clearer edges there and on small glints from shoes or clothing.
+        // On a bright mat a nearly complete rim can have low contrast.
+        let minimumContrast = edges >= 15 ? 22 : 32
+        guard edges >= (diameter < 16 || center != nil ? 14 : 12),
+          strength >= 16 * minimumContrast
+        else {
+          continue
+        }
         let value =
-          contrast + 10 * diagonal - 3 * (abs(horizontal.width - 22) + abs(vertical.width - 22))
+          strength / 8 + 10 * edges - 3 * abs(disk.horizontal - disk.vertical)
+          - 2 * abs(diameter - 22)
         if value > score {
           score = value
-          best = point
+          best = Disk(point: disk.point, scale: scale)
         }
       }
     }
-    return best
+    // The flight solver uses the resting center as a geometric reference.
+    // At the trained scale preserve the original center measurement locally
+    // without letting another object outside this disk win the search.
+    guard let best, center == nil, (1...3).contains(best.scale) else { return best }
+    var refined = best
+    var highest = 0
+    let x0 = zone.minX - 1
+    let y0 = zone.minY - 1
+    let x1 = x0 + 3 * max(0, (Int(best.point.x) - x0 - 6) / 3)
+    let y1 = y0 + 3 * max(0, (Int(best.point.y) - y0 - 6) / 3)
+    for v in stride(from: y1, through: min(zone.maxY + 1, y1 + 15), by: 3) {
+      for u in stride(from: x1, through: min(zone.maxX + 1, x1 + 15), by: 3) {
+        guard let disk = chords(u, v, radius: 16),
+          (15...29).contains(disk.horizontal), (15...29).contains(disk.vertical),
+          disk.point.distance(best.point) <= 3
+        else { continue }
+        let c = disk.center
+        var edges = 0
+        for step in [row + 4, row - 4, -row + 4, -row - 4] {
+          if light(c + 6 * step) - light(c + 10 * step) >= 18 { edges += 1 }
+        }
+        let value =
+          disk.contrast + 10 * edges - 3 * (abs(disk.horizontal - 22) + abs(disk.vertical - 22))
+        if edges >= 3 && value > highest {
+          highest = value
+          refined = Disk(point: disk.point, scale: best.scale)
+        }
+      }
+    }
+    return refined
   }
 
   // Never retain a camera-owned buffer. Downsample only the local 82 × 82
@@ -335,6 +446,12 @@ final class PortraitTrigger {
       return false
     }
     let stride = CVPixelBufferGetBytesPerRow(pixel)
+    if zone != nil {
+      for (i, (dx, dy)) in Self.surround.enumerated() {
+        let p = (2 * (y + dy) + 1) * stride + (2 * (x + dx) + 1) * 4
+        mat[i] = SIMD3(Int(bytes[p]), Int(bytes[p + 1]), Int(bytes[p + 2]))
+      }
+    }
     func luma(_ i: Int) -> Int {
       29 * Int(bytes[i]) + 150 * Int(bytes[i + 1]) + 77 * Int(bytes[i + 2])
     }
