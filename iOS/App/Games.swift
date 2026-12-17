@@ -134,6 +134,9 @@ struct RoundRecord: Codable, Identifiable {
   var started = Date()
   var ended: Date?
   var checkpoint: GameCheckpoint?
+  // A checkpoint and its receipt are one atomic file replacement.
+  var gameReceipts: [String: UUID]?
+  var previewSession: Bool?
   // Missing on legacy rounds. Preserve their original hole numbering and rules.
   var options: GameOptions?
   var holeNumbers: [Int] { (options?.holes ?? .all).numbers }
@@ -355,11 +358,20 @@ extension Session {
 
   /// Only publish a new session once calibration succeeds. A resume or a
   /// second alignment in the same game must keep the original checkpoint.
-  func startHorizontal() -> Bool {
-    guard let item = round, item.camera == .horizontal, item.ended == nil else { return false }
-    if rounds.contains(where: { $0.id == item.id }) { return true }
+  func startHorizontal(preview: Bool? = nil) -> Bool {
+    guard var item = round, item.camera == .horizontal, item.ended == nil else { return false }
+    let persisted = rounds.contains { $0.id == item.id }
+    if let preview, let map = item.map {
+      // A resumed legacy game is treated as live. Preserve its original history.
+      if persisted && (item.previewSession ?? false) != preview {
+        item = RoundRecord(map, options: item.options, camera: .horizontal)
+      }
+      item.previewSession = preview
+    }
+    if item.id == round?.id && persisted { round = item; return true }
     do {
       try item.save()
+      round = item
       rounds.insert(item, at: 0)
       return true
     } catch {

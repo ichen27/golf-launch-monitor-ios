@@ -134,7 +134,7 @@ struct CoursePage: UIViewRepresentable {
         case "inspect":
           // Keep the pending watch intact, but prohibit scoring while editing.
           // A swing already departing or being committed wins the race.
-          let allowed = watching && !parent.swingBusy && !parent.saving
+          let allowed = watching && !parent.swingBusy && !parent.saving && parent.state.pendingImpacts == 0
           if allowed { parent.inspecting = true }
           replyHandler(allowed, nil)
         case "return":
@@ -188,7 +188,7 @@ struct CoursePage: UIViewRepresentable {
             replyHandler(true, nil)
           }
         } catch {
-          if active && parent.room.camera == .swing {
+          if active && (parent.automatic || parent.room.camera == .swing) {
             parent.state.notice = error.localizedDescription
             parent.failed = true
           }
@@ -273,6 +273,7 @@ struct CourseView: View {
   @State private var automatic = false
   @State private var pendingWatch: GameReply?
   @State private var samplePlayed = false
+  @State private var inspectingMap = false
   @State private var hint = ""
   private var live: Bool {
     started && automatic && !state.demo && scene == .active && state.round != nil
@@ -291,7 +292,7 @@ struct CourseView: View {
         RecorderView(
           state: state,
           startGame: { enabled in
-            guard state.startHorizontal() else {
+            guard state.startHorizontal(preview: state.demo) else {
               state.phase = .setup
               return
             }
@@ -343,7 +344,7 @@ struct CourseView: View {
             pendingWatch = callback
             if !state.demo || !samplePlayed { listen() }
           }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving,
-          inspecting: .constant(false), swingBusy: state.busy, onLanding: announceLanding,
+          inspecting: $inspectingMap, swingBusy: state.busy || state.savingHistory || state.pendingImpacts > 0, onLanding: announceLanding,
           onAccepted: { if live { awaitingLanding = $0 } }
         ).ignoresSafeArea()
           .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
@@ -353,6 +354,11 @@ struct CourseView: View {
           Text("The map could not load.")
           if failed { Button("Try again") { failed = false } }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      if state.round?.previewSession == true {
+        Text("Preview · separate session").font(.caption.bold()).padding(6)
+          .background(.black.opacity(0.75), in: Capsule()).foregroundStyle(.white)
+          .frame(maxWidth: .infinity, alignment: .center).allowsHitTesting(false)
       }
       if loading && !failed && !playerFailed {
         ProgressView("Preparing \(state.round?.title ?? "game")")
@@ -478,7 +484,7 @@ struct CourseView: View {
     .onChange(of: live) { _, active in
       if !active { awaitingLanding = nil }
     }
-    .onChange(of: menu || editingDelay || library || replay != nil) { _, paused in
+    .onChange(of: menu || editingDelay || library || replay != nil || inspectingMap) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }
       if paused { state.disarm("play paused") } else if !state.demo { listen() }
     }
@@ -583,13 +589,14 @@ struct CourseView: View {
     cancelWatch()
     state.leave()
     state.phase = .setup
+    inspectingMap = false
     failed = false
     playerFailed = false
     started = false
     hint = ""
   }
   private func listen(previous: String = "") {
-    guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, replay == nil,
+    guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, !inspectingMap, replay == nil,
       !state.busy
     else { return }
     hint = previous

@@ -652,10 +652,10 @@ function scorecard() {
             "</b></button>",
         )
         .join("") +
-      '</div>' + (portrait || complete ? "" :
+      '</div>' + (portrait || complete || !round.mulligans ? "" :
         '<p>Choose a hole to restart it. Completed scores are replaced when you finish that hole again.</p><button id="new" class="hot">New round from 1</button>'),
   );
-  if (portrait || complete) {
+  if (portrait || complete || !round.mulligans) {
     $("panel").querySelectorAll("[data-hole]").forEach(b => b.disabled = true);
     return;
   }

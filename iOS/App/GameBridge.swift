@@ -8,6 +8,28 @@ struct GameEvent: Decodable {
 }
 
 extension Session {
+  // Keep the old shot readable until the round accepts the new stroke.
+  // A failed final compaction is harmless. Store.list resolves the receipt.
+  @MainActor func commitGame(
+    _ stroke: GameStroke, for shot: Shot, in room: RoundRecord,
+    checkpoint: (RoundRecord) throws -> Void
+  ) throws -> Shot {
+    guard room.id == shot.roundID, stroke.id == shot.id else { throw Issue("Wrong shot or session.") }
+    var item = room
+    var staged = shot
+    let receipt = UUID()
+    staged.stagedGame = .init(receipt: receipt, stroke: stroke)
+    try staged.save()
+    var receipts = item.gameReceipts ?? [:]
+    receipts[shot.id.uuidString] = receipt
+    item.gameReceipts = receipts
+    try checkpoint(item)
+    staged.resolveGame(in: item)
+    try? staged.save()
+    replace(staged)
+    return staged
+  }
+
   // A renderer cannot choose a session or attach an arbitrary file.
   @MainActor func accept(_ event: GameEvent, in roundID: UUID) async throws {
     guard var item = round, item.id == roundID, item.ended == nil, let map = item.map else {
@@ -54,14 +76,13 @@ extension Session {
         shot.reference.club = stroke.club
         shot.hole = map.mode == .course ? stroke.hole : nil
       }
-      if shot.game == nil {
-        shot.game = stroke
-        shot.mapID = item.mapID
-        try shot.save()
-        replace(shot)
+      if let preview = item.previewSession,
+        preview != (stroke.source != .capture || shot.capture.demo) {
+        throw Issue("Keep examples and recorded swings in separate sessions.")
       }
+      shot.mapID = item.mapID
       item.checkpoint = event.state
-      try persist(item)
+      shot = try commitGame(stroke, for: shot, in: item, checkpoint: persist)
       if shot.virtual && !shot.hasMovie {
         do {
           try await FlightMovie.write(stroke, to: shot.movie)
@@ -90,13 +111,14 @@ extension Session {
     case .mulligan:
       guard item.options?.mulligans != false else { throw Issue("Mulligans are off.") }
       guard let id = previous, event.state.pending == nil,
-        var shot = currentShots.first(where: { $0.id == id }), shot.game != nil
+        let shot = currentShots.first(where: { $0.id == id }), var stroke = shot.game
       else {
         throw Issue("No pending stroke.")
       }
-      shot.game?.mulligan = true
-      try shot.save()
-      replace(shot)
+      stroke.mulligan = true
+      item.checkpoint = event.state
+      _ = try commitGame(stroke, for: shot, in: item, checkpoint: persist)
+      return
     case .record, .checkpoint:
       guard event.state.pending == nil else { throw Issue("Invalid checkpoint.") }
     }

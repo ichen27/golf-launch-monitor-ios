@@ -434,7 +434,7 @@ final class Session: ObservableObject {
   }
 
   private var reservations = [UUID: (round: UUID?, sequence: Int)]()
-  private var pendingImpacts: Int { reservations.count - reviewWrites }
+  var pendingImpacts: Int { reservations.count - reviewWrites }
 
   func nextSequence(in id: UUID) -> Int {
     let pending = reservations.values.filter { $0.round == id }.map { $0.sequence }.max() ?? 0
