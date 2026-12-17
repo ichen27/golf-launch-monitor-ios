@@ -12,6 +12,10 @@ Do not infer player identity from sessions, selected club or handedness. Report 
 
 Use the [SwingScope build guide](iOS/README.md#unity-graphics-in-swingscope) from the intended revision. Rebuild the simulator player if the graphics changed or its origin is uncertain. Install the regular SwingScope scheme on the selected simulator and verify the installed Unity framework UUID and scene data against the export. Check a rendered frame in the requested mode before sharing a preview. Identify the simulator and revision used.
 
+## Camera measurement and training
+
+Use docs/MEASUREMENT-STANDARD.md and examples/measurement/RUN.md for new detection, launch, delivery, impact or spin studies. Run the combined split check in docs/MEASUREMENT-SPLITS.md before fitting, including the exact BallNet training file check where applicable. Keep independent attempt rosters, reference labels and blind inference inputs separate. Use docs/MEASUREMENT-SCORE.md to compare returned and evidence-supported estimates by camera. Preserve the specialized protocols below.
+
 ## Launch model evaluation
 
 Use docs/LAUNCH-BENCHMARK.md for all post-shot launch model comparisons. Reserve v1 development and test seeds from training. Select candidates on development, freeze them before test scoring and keep the held-out answer key separate from inference. Report all four panels, include no-reads, and label any change to the tracker or solver as a system comparison.

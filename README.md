@@ -4,6 +4,8 @@ SwingScope is an experiment in estimating golf launch conditions from one iPhone
 
 The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors and type](iOS/README.md#brand) are separate from this research project, which keeps the SwingScope name. So do the Xcode project, scheme and bundle identifier, which lets saved sessions carry over.
 
+**[Dimple measurement standard](docs/MEASUREMENT-STANDARD.md)** · Define ball, club and impact evidence, check training splits and [score model returns](docs/MEASUREMENT-SCORE.md) against every attempted shot.
+
 Choose [Play → Shot Lab](iOS/README.md#shot-lab) for a live camera, shot numbers and impact diagrams. The same session keeps the footage and readings together. Use **More → Arc Lab → Build a shot** to explore hypothetical swings.
 
 [Compare portrait and landscape recordings](docs/WHOLE-SWING.md) with independent calibration, per-view models and held-out shot scoring. Choose **More → Record only** for standalone capture. With the optional [trail-arm models](docs/PORTRAIT-TRAINING.md), choose **Range → Behind → Set up camera**, confirm your club, ball and hitting area, then choose **Start Range** for [hands-free capture and experimental gameplay](docs/WHOLE-SWING-IOS.md#automatic-portrait-sessions). Review recordings under **Sessions → Clips**. Comparative evaluation runs offline.

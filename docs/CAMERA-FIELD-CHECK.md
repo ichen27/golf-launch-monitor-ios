@@ -1,5 +1,7 @@
 # Dimple camera field check
 
+Use the [measurement standard](MEASUREMENT-STANDARD.md) for the attempt log and [export saved regulation comparisons](MEASUREMENT-SAVED.md) separately from gameplay.
+
 Keep the existing app and its recordings until the recording archive has been copied and verified. Never uninstall to resolve an upgrade problem. Keep exports and completed logs outside Git.
 
 ## Freeze the comparison
