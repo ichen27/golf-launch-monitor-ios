@@ -402,7 +402,8 @@ struct RecorderView: View {
   private func trailSetup(_ startGame: @escaping (Bool) -> Void) -> some View {
     let marking = step == .aim
     let aligned = aimStage == .aligned
-    let ready = heightEntered && aligned && aimIssue == nil && Assets.hasDetector
+    let issue = state.trailScoringIssue
+    let ready = issue == nil && heightEntered && aligned && aimIssue == nil && Assets.hasDetector
       && state.preview != nil && state.format != nil && !state.busy
     return VStack(alignment: .leading, spacing: 7) {
       ScrollView {
@@ -441,6 +442,10 @@ struct RecorderView: View {
             }.frame(minHeight: 44).accessibilityIdentifier("trailQuickAim")
           }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(accent)
           trailEquipment
+          if let issue {
+            Text(issue).font(.footnote).foregroundStyle(linen)
+              .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trailScoringIssue")
+          }
           if !lab { ShotDelayMenu() }
         }
       }.scrollBounceBehavior(.basedOnSize)

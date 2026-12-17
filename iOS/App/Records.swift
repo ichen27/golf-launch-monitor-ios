@@ -1,4 +1,27 @@
+import AVFoundation
 import Foundation
+
+enum CaptureReadiness {
+  // Match the burst writer's existing minimum. The final write can still fail.
+  static let minimumBytes: Int64 = 256 * 1024 * 1024
+
+  static func check(cameraAllowed: Bool, free: Int64?) throws {
+    guard cameraAllowed else { throw Issue("Allow camera access in Settings to record.") }
+    if let free, free < minimumBytes {
+      throw Issue("Low storage. Free at least 256 MB before starting a recording.")
+    }
+  }
+
+  static func live() throws {
+    #if targetEnvironment(simulator)
+      let allowed = true  // Fixture playback has no camera.
+    #else
+      let allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    #endif
+    let space = try URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+    try check(cameraAllowed: allowed, free: space.volumeAvailableCapacity.map(Int64.init))
+  }
+}
 
 struct Reference: Codable {
   var player = ""
@@ -188,6 +211,14 @@ enum ClubBag {
     Group(title: "Hybrids", clubs: (2...9).map { "\($0) hybrid" }),
     Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "6 wood", "7 wood", "8 wood", "9 wood"]),
   ]
+  // Only labels with an actual regulation impact profile can score foam.
+  // A head mass by itself cannot supply a contact model.
+  static func foamPlayable(_ name: String) -> Bool {
+    guard !name.isEmpty, valid(name) else { return false }
+    let key = name.hasSuffix("°") ? String(name.prefix(2)) : name
+    return ["Driver", "3 wood", "5 wood", "4 iron", "5 iron", "6 iron", "7 iron",
+      "8 iron", "9 iron", "PW", "GW", "SW", "LW"].contains(key)
+  }
   static let key = "SwingScope.liveClub"
   static func valid(_ name: String) -> Bool {
     name.isEmpty || groups.contains { $0.clubs.contains(name) }

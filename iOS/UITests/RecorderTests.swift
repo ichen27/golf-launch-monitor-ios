@@ -1614,7 +1614,8 @@ extension RecorderTests {
     XCTAssertTrue(app.buttons["nextExample"].label.contains("No read"))
     app.buttons["replayLast"].tap()
     XCTAssertTrue(
-      app.staticTexts["No reliable ball path · video only"].waitForExistence(timeout: 6))
+      app.staticTexts["No reliable ball path"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["replayClock"].exists)
     XCTAssertFalse(app.buttons["toggleTracer"].exists)
     XCTAssertFalse(app.buttons["replayFlight"].exists)
     XCTAssertFalse(app.buttons["videoCourseReplay"].exists)

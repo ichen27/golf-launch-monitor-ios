@@ -29,7 +29,7 @@ struct HorizontalLab: View {
         dashboard
       } else {
         RecorderView(state: state, startGame: { automatic in
-          guard automatic, state.startHorizontal() else {
+          guard automatic, state.startHorizontal(preview: state.demo) else {
             state.phase = .setup
             return
           }
@@ -157,7 +157,7 @@ struct HorizontalLab: View {
       if SessionSummary.standalone(shot, in: round) {
         assist.shot(shot)
       } else if shot.labReading(in: round) != nil {
-        assist.launchOnly(shot.id)
+        assist.launchOnly(shot.id, shot.analysis?.launch)
       } else {
         assist.noRead(shot.id)
       }

@@ -12,13 +12,15 @@ struct GameHost: View {
           #if targetEnvironment(macCatalyst)
             RecorderView(state: state)
           #else
-            HorizontalLab(state: state).id(round.id)
+            HorizontalLab(state: state).id(round.mapID)
           #endif
         case .web(let resource):
           #if targetEnvironment(macCatalyst)
             RecorderView(state: state)
           #else
-            CourseView(state: state, resource: resource).id(round.id)
+            // Preview isolation can replace the round during the Start tap.
+            // Keep setup mounted and give only the player the new session identity.
+            CourseView(state: state, resource: resource).id(round.mapID)
           #endif
         }
       } else {
@@ -384,7 +386,9 @@ struct PlayHome: View {
     #else
       #if targetEnvironment(simulator)
         if CommandLine.arguments.contains("-exampleRecorder") {
-          if let resume { state.open(resume) } else { state.begin(map) }
+          if let resume { state.open(resume) }
+          else if case .practice = map.renderer { state.begin(map) }
+          else { state.prepareHorizontal(map, options: GameOptions()) }
           return
         }
       #endif
@@ -403,6 +407,6 @@ struct PlayHome: View {
 
 extension Array where Element == RoundRecord {
   var firstResumable: RoundRecord? {
-    first { $0.ended == nil && $0.map != nil }
+    first { $0.ended == nil && $0.map != nil && $0.previewSession != true }
   }
 }

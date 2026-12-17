@@ -626,6 +626,7 @@ struct PortraitSetup: Codable {
   func startAuto(_ play: PortraitPlay) {
     guard canStart(play.mode), viewpoint == .trailArm, let info else { return }
     do {
+      try CaptureReadiness.live()
       var id = UUID()
       #if targetEnvironment(simulator)
         if let zoneFixtureID, zoneMode { id = zoneFixtureID }
@@ -642,6 +643,7 @@ struct PortraitSetup: Codable {
     guard ready, let info else { return }
     let clip = snapshot(info)
     do {
+      try CaptureReadiness.live()
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
       try clip.write()
     } catch {

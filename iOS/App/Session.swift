@@ -16,9 +16,33 @@ final class Session: ObservableObject {
     }
   }
   @Published var reference = Reference(club: ClubBag.current())
+  var trailScoringIssue: String? {
+    guard !demo, let round, round.mode != .shotLab, round.camera == .horizontal else { return nil }
+    if calibration.foam != nil {
+      guard ClubBag.foamPlayable(reference.club) else {
+        return "For foam scoring choose Driver, 3 or 5 wood, 4–9 iron or a wedge. Other clubs are review-only in Shot Lab."
+      }
+      if format?.fps != 240 || !ClubLab.available {
+        return "Foam scoring requires 240 fps and the club model. Use Shot Lab for review."
+      }
+    } else if SpinModels.current == nil {
+      return "Spin model missing. Use Shot Lab to review launch without scoring."
+    }
+    return nil
+  }
+
+  private func canSwitchClub(_ name: String) -> Bool {
+    if phase != .setup, let round, round.camera == .horizontal, round.mode != .shotLab,
+      calibration.foam != nil, !ClubBag.foamPlayable(name) {
+      notice = "This club is review-only for foam. Club selection unchanged."
+      return false
+    }
+    return true
+  }
+
   func selectClub(_ club: String, defaults: UserDefaults = .standard) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      ClubBag.valid(club)
+      ClubBag.valid(club), canSwitchClub(club)
     else { return }
     reference.club = club
     defaults.set(club, forKey: ClubBag.key)
@@ -29,7 +53,7 @@ final class Session: ObservableObject {
   /// Preserve a measured mat/tee position across other club changes.
   func selectDetectedClub(_ name: String, defaults: UserDefaults = .standard) -> Bool {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      !name.isEmpty, ClubBag.valid(name) else { return false }
+      !name.isEmpty, ClubBag.valid(name), canSwitchClub(name) else { return false }
     if name == "Driver" && reference.club != "Driver" {
       let height = defaults.object(forKey: "Dimple.trailDriverTeeMM") as? Int ?? 35
       applyTee(height, club: name, defaults: defaults)
@@ -43,7 +67,7 @@ final class Session: ObservableObject {
 
   func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      (0...70).contains(millimeters), ClubBag.valid(club)
+      (0...70).contains(millimeters), ClubBag.valid(club), canSwitchClub(club)
     else { return }
     if club == "Driver" { defaults.set(millimeters, forKey: "Dimple.trailDriverTeeMM") }
     let height = Double(millimeters) / 1000
@@ -623,6 +647,10 @@ final class Session: ObservableObject {
   }
   func lockForPlay() {
     do {
+      if !demo {
+        try CaptureReadiness.live()
+        if let issue = trailScoringIssue { throw Issue(issue) }
+      }
       guard demo || zone.ground(calibration) != nil else {
         throw Issue("Move the center of the box onto the mat and check lens height.")
       }
@@ -659,6 +687,7 @@ final class Session: ObservableObject {
     guard phase == .ready, let info = format else { return }
     var shot = Shot(calibration: calibration, capture: info, reference: reference)
     do {
+      if !demo { try CaptureReadiness.live() }
       try link(&shot)
       if demo {
         shot.reference = Reference()

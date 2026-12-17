@@ -154,7 +154,7 @@ struct StrikeView: View {
       if let round = state.round, SessionSummary.standalone(latest, in: round) {
         assist.shot(latest)
       } else if latest.labReading(in: state.round) != nil {
-        assist.launchOnly(id)
+        assist.launchOnly(id, latest.analysis?.launch)
       } else {
         assist.noRead(id)
       }
@@ -229,6 +229,8 @@ struct StrikeView: View {
 
   private func start() {
     guard cameraActive, canBegin, !monitor.unsaved else { return }
+    do { try CaptureReadiness.live() }
+    catch { failure = error.localizedDescription; return }
     equipment = false
     if monitor.useFoam {
       // Foam never creates a scorecard or changes a regulation session.

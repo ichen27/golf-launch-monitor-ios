@@ -420,8 +420,8 @@ struct StrikeGame: View {
       if usable {
         monitor.setWatching(false)
       } else if let launch = attempt.launch {
-        feedback.wrappedValue = String(format: "%.0f mph · Launch saved · Flight unavailable", launch.mph)
-        assist?.launchOnly(shot.id)
+        feedback.wrappedValue = launch.partialSummary
+        assist?.launchOnly(shot.id, launch)
       } else {
         feedback.wrappedValue = "No read · Impact saved"
         assist?.noRead(shot.id)
