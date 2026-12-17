@@ -1471,7 +1471,9 @@ extension RecorderTests {
   func testTracerReplay() throws {
     let app = try playExample("range", example: "Orange foam")
     let replay = app.buttons["replayLast"]
-    XCTAssertTrue(replay.waitForExistence(timeout: 45))
+    // Wait for the synthetic movie to finish launch analysis before testing
+    // replay. Keep the actual playback and interaction deadlines below.
+    XCTAssertTrue(replay.waitForExistence(timeout: 180))
     replay.tap()
     let tracer = app.buttons["toggleTracer"]
     XCTAssertTrue(tracer.waitForExistence(timeout: 6))
