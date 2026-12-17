@@ -9,25 +9,25 @@ Dimple remembers the last position you used for play. **Sessions** and the home 
 | Position | Phone placement | What the recording supports |
 | --- | --- | --- |
 | [Behind](../docs/WHOLE-SWING-IOS.md) | Stand the phone upright behind you, in line with your hands. | Full-body replay with automatic joint and shaft overlays and a [motion inspector](../docs/SWING-MOTION.md). Body points are two-dimensional. Small club and ball details can be hard to resolve. |
-| [Trail side](#horizontal-setup) | Place the phone behind the ball, to the right of the target line looking downrange. Turn the top edge left. | Closer clubhead and ball footage. A rear view cannot directly show the striking surface at contact. Spin can still be estimated or unavailable. |
-| [Lead side](../docs/STRIKE.md) | Range or Shot Lab. Mount the phone high across from the player and slightly downrange. | Experimental impact review with a white regulation ball. Foam supports detection and unscored replay. Bursts are saved separately. This position creates no game or score and leaves your last game position unchanged. |
+| [Trail side](#horizontal-setup) | Place the phone behind the ball, right of the target line, with the top edge left. | Standard Trail records video. [Close Trail](../docs/TRAIL-IMPACT.md) uses a separate high mount, short bursts and a Driver or 7 iron. |
+| [Lead side](../docs/STRIKE.md) | Mount the phone high across from the player and slightly downrange. | Captures a short sequence around impact. Use a white regulation ball for play, or foam for unscored detection and replay. |
 
-**Behind** and **Trail side** estimate launch and share the same flight, bounce and roll simulation. Accuracy, trigger reliability and latency still need real-device measurements.
+All four camera setups support Range, Course, Closest to the Pin and Shot Lab. A playable regulation shot needs launch and supported spin. [Horizontal delivery](../docs/HORIZONTAL-DELIVERY.md) explains which readings come from the image and which are inferred. Accuracy, trigger reliability and latency still need real-device measurements.
 
 Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
-[Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
+See [horizontal capture exports](#horizontal-capture-exports) for the build settings and [model sources](../vision/models/README.md) for training and export. The standard Trail and Behind foam simulations require a reliable club reading. Lead and close Trail use foam for review only.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
 ## Collect a simulator session
 
-Choose **Shot Lab** for continuous capture without game playback. Start with **Behind** for full swings or **Trail side** for close-up launch footage. The Lead and optional Trail impact cameras record shorter, unscored attempts. These are separate views with different mounting requirements.
+Choose **Shot Lab** for continuous capture without game playback. Use **Behind** for full swings, standard **Trail side** for landscape video or Lead and close Trail for short impact bursts.
 
 1. Switch from **Foam** to **Regulation** before hitting a real ball. Confirm the actual club and the gap under the ball when using a tee. Recheck the lens height and aim after moving the phone.
 2. Put the box over the ball. Check the detection, remove the ball and verify the cue clears. Replace it. Tap **Start** and wait for **Ready**.
 3. Hit one easy iron and check the new clip and reading. If a swing fails to trigger, tap **Keep last 6s** (the rewind button) immediately while the camera is live. This saves up to six seconds of rolling video, including any available frames before a lock. A manual save never creates a score.
-4. In **Sessions**, open the session to review game or Shot Lab shots. For impact cameras use **Saved impacts** for automatic bursts or **Clips** for manually kept videos. Leave **Save every burst** on for data collection. Check available storage before a long session. At 27 MB per burst, 60 attempts can use about 1.6 GB before any manually kept movies.
+4. In **Sessions**, open the game or Shot Lab session for results. For Lead and close Trail, use **Saved impacts** for automatic bursts or **Clips** for manually kept video. Regulation sessions save all triggered bursts, including no-reads. At 27 MB per burst, 60 attempts can use about 1.6 GB before any manually kept movies.
 
 Keep the reference monitor's shot order, including misses and no-reads. A detected ball, a saved video, a launch estimate and a scored shot are four separate outcomes.
 
@@ -60,7 +60,7 @@ Open **Sessions → Clips → Play swing** on a 240 fps portrait recording. **Tr
 
 ## Shot Lab
 
-Choose **Play → Shot Lab → Behind** for an upright, full-body view or **Trail side** for a closer look at the ball. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
+Choose **Play → Shot Lab**, then select **Behind**, **Trail side** or **Lead side**. Trail also offers the closer impact mount. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
 
 - **Live** pairs the camera with ball speed, launch angle and direction, carry, total, apex, spin, club speed and smash factor. Tap the arrows on the camera to expand it or return to the readings.
 - **Numbers** shows the shot in detail. Carry ends at first landing. Total includes bounce and roll on a simulated level fairway in still air. Offline distance and deviation describe each endpoint relative to the target line. Left and right are from behind the ball looking toward the target.
@@ -124,7 +124,9 @@ The [portrait bundle](../docs/PORTRAIT-TRAINING.md) is required for live scoring
 
 ### Horizontal setup
 
-For an unscored experiment, open **Trail side → Impact review** in Range or Shot Lab. This uses a different mount from the game. Choose Driver or 7 iron and follow the [trail-side impact guide](../docs/TRAIL-IMPACT.md). The optional `TRAIL_FIT` build setting points to the fitted JSON file. Without it, only launch is available.
+For **Lead side**, follow the [high-angle setup](../docs/STRIKE.md). For **Trail side → Use the closer impact mount**, select Driver or 7 iron and follow the [close Trail guide](../docs/TRAIL-IMPACT.md). Close Trail needs the [TRAIL_FIT calibration](#horizontal-capture-exports) for spin and scored flight. Both mounts save regulation bursts before sending a playable shot to the game. Retry failed saves before swinging again. Use **Review** between shots or **Sessions → Saved impacts** for the original frames. Foam review leaves game scores unchanged.
+
+For standard Trail video, choose **Trail side → Set up camera**. The following steps use that setup.
 
 Select **Trail side → Placement guide** to compare **Reference** and **Closer · Trial**. The diagram shows the lens position for right-handed play, looking downrange. The reference is 1.77 m behind the ball and 57 cm right of the target line. The trial is 1.65 m behind and 60 cm right. Both use an 89 cm lens height. Use your measured height and recheck aim after every move. The guide does not set calibration or change the estimator. The [matched simulation](../docs/HORIZONTAL-VIEWS.md) found a larger image but fewer usable club tracks at the closer mount.
 
@@ -140,7 +142,7 @@ Keep the stand in your own bay, clear of the golfer, shot path and divider. Swit
 
 **Ball outline** — Enter the tee height first. Hold a white regulation ball still in the zone at 1080p. **Measure ball outline** applies a lens height from three recent previews. Compare it with the ruler measurement before starting. Occlusion, a soft edge or clipped highlights can bias this estimate.
 
-**Marked ball** — In **Ball settings**, enable **Marked ball · optical spin only** for a white regulation ball with irregular dark dots. Use bright light and 1080p at 240 fps. A shot without enough consistent optical evidence stays in history with launch data when available. It does not score. With this option off, regulation spin may come from the existing historical estimator. See the [measurement and simulation checks](../docs/PHONE-ACCURACY.md).
+**Marked ball** — In **Ball settings**, enable **Marked ball · optical spin only** for a white regulation ball with irregular dark dots. Use bright light and 1080p at 240 fps. A shot without enough consistent optical evidence stays in history with launch data when available. It does not score. With this option off, regulation spin can use [club delivery](../docs/HORIZONTAL-DELIVERY.md) or a historical launch estimate. See the [measurement and simulation checks](../docs/PHONE-ACCURACY.md).
 
 **Tee height** is the clearance under the ball. Use zero on the ground. In **Lens / tee**, choose **Mark ball on mat** with the ball directly on the hitting surface. Tee it up at the same spot, then tap **Use estimate** and check the millimeters. Even a small movement toward or away from the lens can look like a change in height. The stepper accepts a measured value. Use **Reset to ground** before returning to the mat. Selecting a club does not change this setting.
 
@@ -182,7 +184,7 @@ Select a shot in **Sessions** or use **Views → Impact** during play. The targe
 
 The [7 iron](../examples/ios/impact/7-iron.png) and [driver](../examples/ios/impact/driver.png) screenshots show the native [ImpactDiagram](App/ImpactDiagram.swift) with illustrative inputs. For regulation clips, [clubhead review](../docs/PORTRAIT-CLUB.md) explains the tracking evidence and validation limits.
 
-For a landscape 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. For a known club and reliable regulation delivery, the experimental review separately estimates face angle, face-to-path and dynamic loft by inverting a centered collision. An off-center strike can bias all three. The contact point remains unknown. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
+For a landscape 240 fps swing with a reliable launch, tap **Club** in the replay for a close-up that spans the available takeaway, downswing and follow-through. Use **Impact** to jump to the last tracked frame before contact or **Finish** for the last supported frame. Filled positions show an interpolation notice and have no angle. The edge line appears only when the camera sees a consistent moving highlight on the clubhead. Its tilt is relative to screen horizontal, positive when rising to the right. Reflections, perspective and camera roll can change it. Review shows the saved [horizontal delivery](../docs/HORIZONTAL-DELIVERY.md) when available. A clear track may support contact on one or both face axes. For older recordings without saved delivery, review may estimate face angle, face-to-path and dynamic loft assuming centered contact. Off-center strikes can bias those estimates. Club delivery also appears near the top of the shot details. Missing model weights or uncertain estimates can leave the trail visible without a speed. All review overlays are computed locally and leave the recording and score unchanged.
 
 ### Horizontal camera and examples
 
@@ -190,7 +192,7 @@ In the horizontal camera setup, tap **Club** or the selected club. Tap **Irons**
 
 For a driver, choose **Woods → Driver**. Measure the gap from the mat to the bottom of the ball in millimeters, then tap **Apply**. For a ball resting directly on the mat, tap **Ball on mat · 0 mm**. The live button shows the current gap. Check this each time you set up the camera, even when the club is remembered. To change the gap, select Driver again. When switching away from a raised tee, confirm the new gap or return to the mat. Wait for **Ready** after any change.
 
-Use 240 fps for [driver recovery](../docs/CAPTURE.md#driver-capture). An unscored result can still contain ball speed, angles, an experimental club reading and a video. Open the shot in Sessions for details. Dimple needs usable spin to play a regulation shot. A launch outside the spin model's range can stay unscored.
+Use 240 fps for [driver recovery](../docs/CAPTURE.md#driver-capture). An unscored result can still contain ball speed, angles, club estimates and a video. Open the shot in Sessions for details. Dimple needs usable spin to play a regulation shot. A launch outside the spin model's range can stay unscored.
 
 For a foam practice ball, open **Ball → Ball type** and select **Foam**. Check the mass and diameter. The optional per-install preset in the app container at `Library/Application Support/DefaultPracticeBall.json` uses the same JSON as a saved practice ball (for example `{"material":"EVA","grams":9,"diameterMM":42.6}`). An explicit profile selection takes precedence, including switching back to Regulation.
 
@@ -228,13 +230,31 @@ For the earlier manual analysis flow, launch the simulator with `-exampleRecorde
 
 **Foam at Home** uses the [club-based simulation](../docs/FOAM-PHYSICS.md#club-based-scoring). Select the club before each swing and use 240 fps. A successful estimate can count in the range, pin challenge and course. A missing club selection, short clip, unavailable model or uncertain delivery leaves the shot unscored. The original video and available launch metrics stay in Sessions. The bundled foam examples lack a full club track and demonstrate launch-only behavior. Previous scores and replay files are preserved.
 
-**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. For regulation balls, an inconclusive match uses a [labeled estimate](../examples/ios/automatic-spin.png) from historical launches within the training bounds. A weak track or unsupported launch can leave both fields unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The regulation simulation derives spin from impact.
+**Automatic spin** tries to match surface rotation across multiple windows of high-speed video. Dots can help. Standard Trail can estimate regulation spin from a supported 240 fps club track and launch. A [historical launch estimate](../examples/ios/automatic-spin.png) remains available within its training bounds when the club fit is unavailable. A weak track or unsupported launch can leave spin unavailable. For foam balls, only accepted optical rotation is shown in the foam reading. The regulation simulation derives spin from impact.
 
 ## Enable inference
 
+### Horizontal capture exports
+
+Set absolute paths as Xcode build settings. A checkout without private exports still builds. The build log lists the selected files. Rebuilding with the settings removed clears the corresponding bundled models.
+
+| Setting | Assets and behavior |
+| --- | --- |
+| `DIMPLE_HORIZONTAL_DIR` | Standard Trail pack. Requires `BallNet.bin`, `DenseBall.bin`, `PrecisionNet.bin`, `SpinModels.json` v1 and `Delivery.bin`. `CLUB_MODEL_DIR` can supply the last file separately. The first four replace the corresponding local fixture exports in the build only. |
+| `CLUB_MODEL_DIR` | Directory containing `Delivery.bin`. Works on its own with the existing detector setup. The on-device path remains `Experimental/Delivery.bin` so club review and foam scoring can share it. |
+| `TRAIL_FIT` | Close Trail calibration JSON file, version 2. Separate from ordinary Trail. |
+| `STRIKE_FIT` | Lead calibration JSON file, version 1. Can be used without neural refinements. |
+| `STRIKE_NETWORK_DIR` | Lead refinements. Requires `STRIKE_FIT` and v1 `ball.json`, `club.json` and `optical.json`. Optional `approach.json` requires both `launch.json` and `spin.json`. |
+
+Without a pack, the existing `iOS/Fixtures` detector and spin exports remain available. BallNet can stand alone. DenseBall and PrecisionNet must be supplied together with BallNet. The legacy `SWINGSCOPE_EXPERIMENTS=YES` still selects `private/club-lab/Delivery.bin` when no directory is supplied. Explicit `NO` disables standalone `CLUB_MODEL_DIR` with a warning. The full pack is independent of this flag. Study assets still require both `DIMPLE_STUDY=YES` and `SWINGSCOPE_EXPERIMENTS=YES`.
+
+The build checks the repository exporters’ Core ML header signatures and JSON versions, dimensions and weights using Python 3. It copies only known files from the selected locations. Verify exported models on Apple hardware for compilation, numerical parity and camera accuracy. Keep private exports and training data outside Git.
+
+### Standard Trail detector setup
+
 For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
 
-A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
+Without a bundled BallNet, standard Trail retains capture, playback, alignment and export in collection mode. The Lead and close Trail trackers run independently. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
 
 ```sh
 python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'

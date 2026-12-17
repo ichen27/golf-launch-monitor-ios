@@ -7,6 +7,15 @@ struct GameEvent: Decodable {
   let shot: GameStroke?
 }
 
+extension Shot {
+  // Course and Range use different fallbacks for an empty club. Send the same
+  // literal to both so that a missing selection cannot accept an arbitrary club.
+  var impactGameClub: String {
+    let name = impactClub ?? reference.club
+    return name.isEmpty ? "Recorded swing" : name
+  }
+}
+
 extension Session {
   // Keep the old shot readable until the round accepts the new stroke.
   // A failed final compaction is harmless. Store.list resolves the receipt.
@@ -55,6 +64,12 @@ extension Session {
         stroke.altitude == event.state.altitude, stroke.wind == event.state.wind,
         stroke.bearing == event.state.bearing
       else { throw Issue("Shot conditions do not match this turn.") }
+      if item.camera.usesBurst {
+        guard stroke.source == .capture, let original = currentShots.first(where: { $0.id == stroke.id }),
+          original.impactCamera == item.camera,
+          original.impactGameClub == stroke.club
+        else { throw Issue("This stroke does not match the impact camera or club.") }
+      }
       var shot: Shot
       if let existing = saved.first(where: { $0.id == stroke.id }) {
         guard existing.roundID == roundID, existing.hole == stroke.hole || map.mode != .course,

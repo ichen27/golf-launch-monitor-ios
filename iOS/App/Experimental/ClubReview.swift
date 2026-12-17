@@ -6,8 +6,12 @@ struct ClubReplay {
   let samples: [ClubTrack.Sample]
   let reading: ClubLab.Reading?
   let failure: String?
+  var savedDelivery: HorizontalDelivery?
 
   static func load(_ shot: Shot, launch: Launch?, firstDetection: Double? = nil) async -> Self {
+    guard shot.impactCamera == nil, shot.portraitClipID == nil else {
+      return Self(samples: [], reading: nil, failure: "Use the original capture for replay.")
+    }
     let flight = shot.analysis?.track ?? []
     let diameter = flight.first?.diameter ?? 0
     func expanded(_ window: ClubTrack.Window) async -> [ClubTrack.Sample] {
@@ -30,6 +34,20 @@ struct ClubReplay {
       else { return Self(samples: [], reading: nil, failure: "No timed club approach.") }
       return Self(samples: await expanded(window), reading: nil, failure: nil)
     }
+    if let saved = shot.analysis?.horizontalDelivery {
+      // Replay may be opened on another build. Use the saved metrics and
+      // decode the visual path only, independent of the installed models.
+      var window = try? await ClubTrack.decode(
+        shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
+      if window == nil && !Task.isCancelled && shot.reference.club == "Driver" {
+        window = try? await ClubTrack.decode(
+          shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds, includeLastFrame: true)
+      }
+      if let window {
+        return Self(samples: await expanded(window), reading: nil, failure: nil, savedDelivery: saved)
+      }
+      return Self(samples: [], reading: nil, failure: "No reliable club track.", savedDelivery: saved)
+    }
     do {
       guard ClubLab.available else { throw Issue("Club speed model unavailable.") }
       let (window, reading) = try await ClubLab.measure(
@@ -44,12 +62,15 @@ struct ClubReplay {
     }
   }
 
-  var speed: String? { reading.map { String(format: "%.1f mph", $0.speed) } }
+  var speed: String? {
+    (savedDelivery?.speed ?? reading?.speed).map { String(format: "%.1f mph", $0) }
+  }
 }
 
 extension Shot {
   var supportsClubReplay: Bool {
-    !virtual && !capture.demo && capture.fps == 240 && hasMovie
+    impactCamera == nil && portraitClipID == nil && !virtual && !capture.demo
+      && capture.fps == 240 && hasMovie
   }
 }
 
@@ -59,8 +80,16 @@ struct ClubReview: View {
   @State private var result: ClubReplay?
 
   var body: some View {
-    Section("Experimental · Club delivery") {
-      if let result {
+    Section("Club delivery") {
+      if shot.analysis?.horizontalDelivery != nil, let data = ImpactReading.saved(shot) {
+        ImpactDiagram(data: data).listRowInsets(EdgeInsets())
+        if let measured = shot.analysis?.clubDelivery {
+          Text(String(format: "%d pre-impact frames · Estimated speed error %.1f mph",
+            measured.count, measured.speedError)).font(.footnote)
+        }
+        Text("Club estimates use simulated training data. Open Replay swing and tap Club for a close-up.")
+          .font(.caption).foregroundStyle(.secondary)
+      } else if let result {
         if let data = ImpactReading.saved(shot, reading: result.reading) {
           ImpactDiagram(data: data).listRowInsets(EdgeInsets())
         }
@@ -117,7 +146,7 @@ struct ClubReview: View {
         ProgressView("Tracking the clubhead…")
       }
     }.listRowBackground(panel).task {
-      guard result == nil else { return }
+      guard result == nil, shot.analysis?.horizontalDelivery == nil else { return }
       let replay = await ClubReplay.load(shot, launch: launch)
       if !Task.isCancelled { result = replay }
     }
@@ -148,7 +177,7 @@ struct ClubZoom: View {
     VStack(spacing: 4) {
       HStack {
         Text("Club delivery").bold()
-        Text("Experimental").font(.caption.bold()).foregroundStyle(clubColor)
+        Text("Video track").font(.caption.bold()).foregroundStyle(clubColor)
         Spacer()
         Button {
           dismiss()
@@ -240,10 +269,12 @@ struct ClubZoom: View {
               if sample.interpolated {
                 Text("Interpolated position · edge unavailable").foregroundStyle(clubColor)
               }
-              if let reading = club.reading {
-                LabeledContent("Club speed", value: String(format: "%.1f mph", reading.speed))
-                LabeledContent("Club path", value: String(format: "%+.1f°", reading.path))
-                LabeledContent("Attack angle", value: String(format: "%+.1f°", reading.attack))
+              if let speed = club.speed, let path = club.savedDelivery?.path ?? club.reading?.path {
+                LabeledContent("Club speed", value: speed)
+                LabeledContent("Club path", value: String(format: "%+.1f°", path))
+                if let attack = club.savedDelivery?.attack ?? club.reading?.attack {
+                  LabeledContent("Attack angle", value: String(format: "%+.1f°", attack))
+                }
                 Text("Estimates for the strike, shared across frames.").font(.caption)
                   .foregroundStyle(quiet)
               } else if let failure = club.failure {

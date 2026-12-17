@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import tempfile
@@ -17,7 +18,11 @@ class TrailTest(unittest.TestCase):
             folder = Path(tmp)
             (folder / "Fixtures").mkdir()
             model = folder / "Model.json"
-            model.write_text('{"version": 2}')
+            regression = fit(np.ones((8, 34)), np.ones((8, 8)), LAUNCH, 1.0)
+            family = dict(
+                simple=regression, motion=regression, use=[False] * 8, speedScale=1.0
+            )
+            model.write_text(json.dumps(dict(version=2, driver=family, iron=family)))
             staged = folder / "App/Experimental/TrailFit.json"
 
             def build(path):
@@ -37,6 +42,10 @@ class TrailTest(unittest.TestCase):
             self.assertEqual(staged.read_bytes(), model.read_bytes())
             self.assertEqual(build("").returncode, 0)
             self.assertFalse(staged.exists())
+            model.write_text('{"version": 2}')
+            self.assertNotEqual(build(str(model)).returncode, 0)
+            model.write_text(json.dumps(dict(version=1, driver=family, iron=family)))
+            self.assertNotEqual(build(str(model)).returncode, 0)
             self.assertNotEqual(build(str(folder / "Missing.json")).returncode, 0)
 
     def test_separation(self):

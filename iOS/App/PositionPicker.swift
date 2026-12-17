@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// These names describe where to put the phone. Only the two game positions
-/// have a persistent GameCamera value. The lead-side trial never starts a round.
+/// The two Trail mounts share a position on the placement diagram.
 enum PhonePosition: String {
   case behind, trail, lead
 
   init(_ camera: GameCamera) {
-    self = camera == .swing ? .behind : .trail
+    switch camera {
+    case .swing: self = .behind
+    case .horizontal, .closeTrail: self = .trail
+    case .lead: self = .lead
+    }
   }
 
-  var camera: GameCamera? {
+  var camera: GameCamera {
     switch self {
     case .behind: return .swing
     case .trail: return .horizontal
-    case .lead: return nil
+    case .lead: return .lead
     }
   }
 
@@ -47,7 +50,6 @@ enum PhonePosition: String {
 
 struct PositionPicker: View {
   @Binding var selection: PhonePosition
-  let allowsLead: Bool
   let showGuide: () -> Void
 
   var body: some View {
@@ -62,7 +64,7 @@ struct PositionPicker: View {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
           .font(.subheadline.bold()).accessibilityIdentifier("positionTitle")
         if selection == .lead {
-          Text("Experimental · Unscored impact review")
+          Text("Regulation for play · Foam for replay only")
             .font(.footnote.weight(.semibold)).foregroundStyle(caution)
             .accessibilityIdentifier("leadNotice")
         }
@@ -93,7 +95,7 @@ struct PositionPicker: View {
           .accessibilityHidden(true)
         marker(.behind, point: behind)
         marker(.trail, point: trail)
-        if allowsLead { marker(.lead, point: lead) }
+        marker(.lead, point: lead)
       }
     }
     .frame(height: 210)
@@ -137,7 +139,7 @@ struct PositionPicker: View {
     .buttonStyle(.plain)
     .accessibilityIdentifier("position." + position.rawValue)
     .accessibilityLabel(position.title)
-    .accessibilityHint(position == .lead ? "Experimental, unscored impact review. " + position.instructions : position.instructions)
+    .accessibilityHint(position.instructions)
     .accessibilityAddTraits(selected ? .isSelected : [])
     .position(x: point.x + (left ? -offset : offset), y: point.y)
   }

@@ -205,6 +205,11 @@ struct ResultHistory {
     result(id: shot.id, carry: flight.carryYards, side: flight.sideYards)
   }
 
+  func launchOnly(_ id: UUID) {
+    let cue = Callout("state.launch_only", "Launch saved. Carry unavailable.")
+    read(SpokenResult(id: id, miss: cue), repeatable: false)
+  }
+
   func noRead(_ id: UUID) {
     // A rejected foam read must never fall back to a translated distance.
     read(SpokenResult(id: id, miss: .noRead), repeatable: false)

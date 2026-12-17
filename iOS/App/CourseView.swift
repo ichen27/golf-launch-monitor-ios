@@ -91,6 +91,10 @@ struct CoursePage: UIViewRepresentable {
   var mapRequest = 0
   var onLanding: () -> Void = {}
   var onAccepted: (GameStroke) -> Void = { _ in }
+  private var demo: Bool { state.demo && !room.camera.usesBurst }
+  // A native results strip also owns map inspection while a swing is pending.
+  var nativeResults = false
+  var beginInspection: () -> Bool = { true }
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     var parent: CoursePage
@@ -134,7 +138,8 @@ struct CoursePage: UIViewRepresentable {
         case "inspect":
           // Keep the pending watch intact, but prohibit scoring while editing.
           // A swing already departing or being committed wins the race.
-          let allowed = watching && !parent.swingBusy && !parent.saving && parent.state.pendingImpacts == 0
+          let allowed = watching && !parent.swingBusy && !parent.saving
+            && parent.state.pendingImpacts == 0 && parent.beginInspection()
           if allowed { parent.inspecting = true }
           replyHandler(allowed, nil)
         case "return":
@@ -147,10 +152,18 @@ struct CoursePage: UIViewRepresentable {
         }
         return
       }
-      guard message.frameInfo.isMainFrame, message.webView?.url == parent.file,
-        let json = message.body as? String, json.utf8.count <= 512000,
-        let event = try? JSONDecoder().decode(GameEvent.self, from: Data(json.utf8)), !parent.saving
+      guard active, message.frameInfo.isMainFrame, message.webView?.url == parent.file, !parent.saving
       else {
+        replyHandler(nil, "Invalid session event.")
+        return
+      }
+      guard let json = message.body as? String, json.utf8.count <= 512000,
+        let event = try? JSONDecoder().decode(GameEvent.self, from: Data(json.utf8))
+      else {
+        if parent.nativeResults {
+          parent.state.notice = "The game could not read this event. Return to camera setup."
+          parent.failed = true
+        }
         replyHandler(nil, "Invalid session event.")
         return
       }
@@ -170,7 +183,7 @@ struct CoursePage: UIViewRepresentable {
           } ?? false
           try await parent.state.accept(event, in: parent.room.id)
           if active, parent.automatic, event.action == .shot, fresh, let stroke = event.shot,
-            !parent.state.demo, parent.state.round?.id == parent.room.id {
+            !parent.demo, parent.state.round?.id == parent.room.id {
             parent.onAccepted(stroke)
           }
           if event.action == .record {
@@ -188,7 +201,7 @@ struct CoursePage: UIViewRepresentable {
             replyHandler(true, nil)
           }
         } catch {
-          if active && (parent.automatic || parent.room.camera == .swing) {
+          if active && (parent.automatic || parent.room.camera == .swing || parent.nativeResults) {
             parent.state.notice = error.localizedDescription
             parent.failed = true
           }
@@ -212,8 +225,8 @@ struct CoursePage: UIViewRepresentable {
       let data = try state.initialGameData(room)
       let options = try state.initialGameOptions(room)
       let script =
-        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.camera == .swing); "
-        + "window.swingScopeDemo = \(state.demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
+        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.camera == .swing || nativeResults); "
+        + "window.swingScopeDemo = \(demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
         + data + ";"
       controller.addUserScript(
         WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))

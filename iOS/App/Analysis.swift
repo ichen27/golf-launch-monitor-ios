@@ -417,7 +417,14 @@ struct Analysis: Codable {
     return agrees ? "Both tracks agree within 3 mph and 1.5°."
       : "Tracks disagree. Review the video. The check does not change scoring."
   }
+  // Keep the original pre-impact network reading separate from the fitted
+  // regulation impact. Both are optional for previously saved shots.
   var clubDelivery: ClubImpact.Delivery?
+  // Partial club evidence must never unlock a complete delivery or foam score.
+  var partialClubMPH: Double?
+  var partialClubErrorMPH: Double?
+  var diagnosticSpin: SpinReading?
+  var horizontalDelivery: HorizontalDelivery?
   var projectionClub: String?
 }
 
@@ -566,7 +573,7 @@ enum Analyzer {
     let reason =
       !useNetwork
       ? "Collection only · no model"
-      : result == nil ? "No reliable flight" : "Experimental estimate"
+      : result == nil ? "No reliable flight" : "Launch from video"
     var votes = [SpinVote?]()
     if let result, let models {
       votes = RotationFit.votes(

@@ -1,10 +1,10 @@
 # Trail-side impact
 
-In Range or Shot Lab, **Trail side → Impact review** opens a separate, unscored camera for a right-handed swing with a plain white regulation ball. Choose **Driver** or **7 iron**. Choose **Foam** on the camera screen for detection and replay only. Use **Set up camera** on the normal [Trail side screen](../iOS/README.md#horizontal-setup) for regular play. Impact review leaves the saved game, club and preferred camera alone.
+In Range, Course, Closest to the Pin or Shot Lab, choose **Trail side → Use the closer impact mount**, then **Driver** or **7 iron**. This mount assumes a right-handed swing and a plain white regulation ball. Choose **Foam** on the camera screen for unscored detection and replay only. For ordinary landscape video, use **Trail side → Set up camera** and the [standard Trail guide](../iOS/README.md#horizontal-setup).
 
 <img src="../examples/trail-impact/range.jpg" alt="Trail side selected in Range" width="250"> <img src="../examples/trail-impact/setup.jpg" alt="Trail-side impact placement and club choice" width="250">
 
-Setup screens from the iPhone 18 Pro simulator on iOS 27.0, app revision `9576e5b`. The simulator cannot validate live impact tracking.
+Earlier setup screens from the iPhone 18 Pro simulator on iOS 27.0, app revision `9576e5b`. The simulator cannot validate live impact tracking.
 
 ## Mount and record
 
@@ -12,11 +12,11 @@ Setup screens from the iPhone 18 Pro simulator on iOS 27.0, app revision `9576e5
 2. Turn the top edge left, level the long edge and aim at a point **16 cm downrange and 17 cm above the mat** on the target line. These offsets imply about 19.1° forward from square and 52.4° down. Gravity supplies tilt and roll. The forward angle is assumed, so an aim error biases direction and face estimates.
 3. Use bright light and the rear wide camera at 240 fps. Move the square over the hitting area. The ball should sit just left of and below center and depart toward screen right. Move the camera if prompted. Tap **Start** and wait for the ball to lock and **Ready** to appear.
 4. Review the frames. Orange marks detected ball positions and blue marks club positions. Estimates include speed, path, face angle, face to path, dynamic loft, heel/toe and vertical contact, spin rate and axis. A rejected shot can have launch alone or no read at all. Spin is inferred. The camera cannot see through the club and ball.
-5. Leave **Save every burst** on for a series or choose **Save burst to Files** during review if automatic saving is off. Reopen bursts in **Sessions → Saved impacts**. If detection misses, use **Keep last 6s** immediately and look under **Sessions → Clips**. Each exported folder under **Horizontal Close** contains original gray frames and `capture.json` with timing, calibration assumptions, club, camera ID `horizontalClose` and available estimates. Missing estimates stay absent. A swing that never triggers a burst needs a separate entry in a field log.
+5. Regulation sessions save every triggered burst, including no-reads. Retry a failed save before the next swing. Only foam review can turn off **Save every burst**. If you do, tap **Save burst** before the next swing to keep those frames. Reopen bursts in **Sessions → Saved impacts**. If detection misses, use **Keep last 6s** immediately and look under **Sessions → Clips**. Each exported folder under **Horizontal Close** contains original gray frames and `capture.json` with timing, calibration assumptions, club, camera ID `horizontalClose` and available estimates. Missing estimates stay absent. A swing that never triggers a burst needs a separate entry in a field log.
 
 ## What carries over
 
-This keeps the original landscape approach of using the known 42.67 mm ball, timed flight positions and camera geometry, then estimating delivery from moving club pixels. The closer, higher view needs its own calibration. The app shares the [high-angle capture pipeline](STRIKE.md) and [perspective solver](../iOS/App/StrikeLaunch.swift). It removes camera roll, accounts for a nominal 3 ms sensor sweep and transforms the flight heading into the target frame. It bypasses the lead-side neural and marked-ball optical models.
+This keeps the original landscape approach of using the known 42.67 mm ball, timed flight positions and camera geometry, then estimating delivery from moving club pixels. The closer, higher view needs its own calibration. The app shares the [high-angle capture pipeline](STRIKE.md) and [perspective solver](../iOS/App/StrikeLaunch.swift). It removes camera roll, accounts for a nominal 3 ms sensor sweep and transforms the flight heading into the target frame. It bypasses the lead-side neural and marked-ball optical models. Scored flight requires launch and spin from this mount’s calibration. The [shared impact fit](HORIZONTAL-DELIVERY.md) can supply additional delivery estimates but cannot replace missing close Trail spin.
 
 [TrailImpact](../iOS/App/TrailImpact.swift) masks the ball and compares each image with the resting background. It fits broad moving shapes on both sides of contact, downweights the shaft and compensates for row timing. It needs two observations on each side. Unknown shutters and exposures longer than 1/5000 s cannot contribute. A narrow field of view, a fast shot leaving too early, insufficient light or a missing calibration can prevent a reading. There is no center-hit substitution.
 
@@ -24,7 +24,7 @@ This keeps the original landscape approach of using the known 42.67 mm ball, tim
 
 ## Held-out simulation
 
-The final model was frozen before rendering an independent panel of **288 strikes and 24 whiffs**. The app's Swift processing code received 960 × 540 luma frames, timestamps, field of view, tilt, a noisy ball tap and the selected club. The evaluator retained the separate labels. No TrackMan inputs or phone recordings were used. The [summary](../examples/trail-impact/summary.json) includes all counts and [per-attempt data](../examples/trail-impact/trials.csv) include rejected shots.
+The original close Trail calibration was frozen before rendering an independent panel of **288 strikes and 24 whiffs**. The app's Swift processing code received 960 × 540 luma frames, timestamps, field of view, tilt, a noisy ball tap and the selected club. The evaluator retained the separate labels. No TrackMan inputs or phone recordings were used. The [summary](../examples/trail-impact/summary.json) includes all counts and [per-attempt data](../examples/trail-impact/trials.csv) include rejected shots.
 
 | Club | Ball reads | Contact and spin reads | Contact within 5 mm on both axes | Spin within 300 rpm and 5° |
 | --- | ---: | ---: | ---: | ---: |
@@ -63,8 +63,8 @@ python -m vision.trail_audit private/trail/audit private/trail/test.jsonl test -
 python -m vision.trail_score private/trail/test.jsonl private/trail/TrailFit.json
 ```
 
-Set the Xcode build setting `TRAIL_FIT` to the absolute path of `TrailFit.json` alongside the normal [app build inputs](../iOS/README.md). A build without this setting removes the optional export and shows launch only. The model file is private. The first eight test blocks were used to evaluate the first fit and excluded from this final panel. The second fit used 988 training clips and 312 development clips, including whiffs. The two clubs contributed 374 and 438 matched training strikes, then 103 and 140 development strikes.
+Set the Xcode build setting `TRAIL_FIT` to the absolute path of `TrailFit.json` version 2. See [horizontal capture exports](../iOS/README.md#horizontal-capture-exports). Without this setting, the app can save bursts and launch readings, but cannot score close Trail shots. The model file is private. The first eight test blocks were used to evaluate the first fit and excluded from this final panel. The second fit used 988 training clips and 312 development clips, including whiffs. The two clubs contributed 374 and 438 matched training strikes, then 103 and 140 development strikes.
 
 The [renderer](../vision/trail_scene.py) varies eye position by ±2 cm, aim by ±1.5 cm, tap by ±3 pixels, sensor sweep from 2.7 to 3.3 ms and focal length from 710 to 740 pixels. It uses six lighting presets, simplified club shapes, level roll, exact tilt and 1/6000 s exposure. It shares its collision assumptions across splits. Glare, mount drift, different head shapes, other phone lenses, exposure fluctuations and motion outside the brief window may all change the result.
 
-Before scoring real shots, compare the same swings against independent face marks, launch and measured spin on multiple days. Record the club, lighting, camera placement and every no-trigger or rejected attempt. Split by day, freeze the calibration before evaluation and compare matched returns against launch alone. In particular, check driver axis and the proportion of drivers that leave the frame too early.
+Before relying on these estimates, compare the same swings against independent face marks, launch and measured spin on multiple days. Record the club, lighting, camera placement and every no-trigger or rejected attempt. Split by day, freeze the calibration before evaluation and compare matched returns against launch alone. In particular, check driver axis and the proportion of drivers that leave the frame too early.

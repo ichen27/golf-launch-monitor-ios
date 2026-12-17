@@ -752,13 +752,21 @@ final class Session: ObservableObject {
           analysis = await ClubLab.projectFoam(
             analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
             fps: item.capture.fps)
-        } else if analysis.launch != nil,
-          study.spin || item.reference.club == "Driver" || item.mapID == GameMap.shotLab.id
-        {
+        } else if analysis.launch != nil {
+          // Use the selection frozen with this recording, even if the player
+          // has changed clubs while a previous shot is in the analysis queue.
+          if !item.capture.demo && !study.enabled {
+            if analysis.spin?.source != .unavailable {
+              analysis.status = "Launch from video"
+            } else if item.calibration.opticalOnly != true {
+              analysis.status = "Launch saved without spin · unscored"
+            }
+          }
           do {
             analysis = try await StudyPipeline.refine(
               analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
-              fps: item.capture.fps, automatic: impactWindow,
+              fps: item.capture.fps, automatic: impactWindow, demo: item.capture.demo,
+              slowShutter: item.capture.slowShutter,
               includeDelivery: item.mapID == GameMap.shotLab.id)
             if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
               log?.record("driver club speed", value: delivery.speed, shot: item.id)

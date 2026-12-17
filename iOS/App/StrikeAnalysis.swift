@@ -1,17 +1,30 @@
 import Foundation
 
-/// A captured attempt is deliberately independent of the scored session.
+/// One camera attempt. Scoring is a separate decision by the active game turn.
 struct StrikeAttempt {
   let burst: StrikeCapture
   let ballRefinements: Int
   let launch: Launch?
   let club: StrikeClub?
+  let horizontalDelivery: HorizontalDelivery?
   // Image-space observations are independent of a fitted club delivery.
   let replayHead: [StrikeSample]
   let optical: StrikeRotation?
   let spin: SpinReading
   let calculated: SpinReading
   let flight: RegulationProjection?
+
+  static func delivery(
+    _ burst: StrikeCapture, _ launch: Launch?, _ head: StrikeClub?, optical: SpinReading? = nil
+  ) -> HorizontalDelivery? {
+    guard let head, let launch, burst.foam == nil else { return nil }
+    let club = burst.close ? (burst.closeDriver ? "Driver" : "7 iron") : (burst.club ?? "")
+    return HorizontalDelivery.fit(
+      launch: launch, club: club, speed: head.speedMPS / 0.44704, path: head.pathDeg,
+      attack: nil, face: head.faceDeg, loft: head.loftDeg, lateralMM: head.lateralMM,
+      heightMM: head.heightMM, source: burst.close ? "Trail impact" : "Lead projected edge",
+      opticalSpin: optical, projectedEdge: !burst.close)
+  }
 
   var readings: [String: Any] {
     var values = [String: Any]()
@@ -33,6 +46,17 @@ struct StrikeAttempt {
     } else {
       values["edgeDegrees"] = club?.faceDeg
       values["edgeOffsetMM"] = club?.lateralMM
+    }
+    if let delivery = horizontalDelivery {
+      values["deliverySource"] = delivery.source
+      values["estimatedAttackDegrees"] = delivery.attack
+      values["deliveryInferred"] = delivery.inferred.map(\.rawValue).sorted()
+      values["opticalDelivery"] = delivery.usesOpticalSpin
+      // The visible Lead edge has a different origin from face-center contact.
+      if delivery.inferred.contains(.face) { values["estimatedFaceDegrees"] = delivery.face }
+      if delivery.inferred.contains(.loft) { values["estimatedLoftDegrees"] = delivery.loft }
+      if delivery.inferred.contains(.lateralMM) { values["estimatedLateralMM"] = delivery.lateralMM }
+      if delivery.inferred.contains(.heightMM) { values["estimatedHeightMM"] = delivery.heightMM }
     }
     if !replayHead.isEmpty {
       values["clubPoints"] = replayHead.map {
@@ -87,6 +111,7 @@ struct StrikeAttempt {
       launch = nil
       ballRefinements = 0
       club = nil
+      horizontalDelivery = nil
       replayHead = StrikeClub.replayPoints(burst, launch: nil)
       calculated = .none("Foam practice · Detection only")
       spin = calculated
@@ -112,8 +137,10 @@ struct StrikeAttempt {
       }
       club = pair?.0
       replayHead = tracked?.points ?? StrikeClub.replayPoints(burst, launch: raw)
-      calculated =
-        pair?.1
+      horizontalDelivery = Self.delivery(burst, launch, club)
+      // This fit is calibrated for the close mount and the observed club motion.
+      // Never replace it (or a rejected result) with the general impact law.
+      calculated = pair?.1
         ?? .none(model == nil ? "Close calibration unavailable." : "Insufficient club evidence.")
       spin = calculated
       if let launch, let rpm = spin.rpm, let axis = spin.axisDegrees {
@@ -152,10 +179,14 @@ struct StrikeAttempt {
       opticalEnabled ? (raw ?? estimate).flatMap { StrikeRotation.measure(burst, launch: $0) } : nil
     // Retain the independent prediction for paired marked/unmarked audits.
     // A supported optical reading always controls the displayed flight.
+    let unmarked = Self.delivery(burst, launch, club)
     if let launch {
-      let prior =
-        StrikeDeliveryML.spin(launch, head: club, burst: burst)
-        ?? StrikeFit.current?.predict(launch, head)
+      // The calibrated Lead models consume path, speed, projected face and
+      // contact directly. Preserve their input conventions and prefer them to
+      // a dry impact calculation. Launch alone is the last resort.
+      let fromClub = StrikeDeliveryML.spin(launch, head: club, burst: burst)
+        ?? StrikeFit.current?.predict(launch, head, requiresClub: true)
+      let prior = fromClub ?? StrikeFit.current?.predict(launch, nil)
         ?? SpinModels.current?.estimate(launch)
         ?? .none("No supported spin estimate.")
       calculated = StrikeDeliveryML.refineSpin(prior, launch: launch, head: club, burst: burst)
@@ -165,9 +196,13 @@ struct StrikeAttempt {
     if let optical {
       spin = SpinReading(
         source: .optical, rpm: optical.rpm, axisDegrees: optical.axisDeg,
-        reason: "Experimental · optical markers")
+        reason: "Optical markers")
+      // Rotation can constrain delivery without leaking the observed spin into
+      // the independent calculated prediction used in marked-ball audits.
+      horizontalDelivery = Self.delivery(burst, launch, club, optical: spin) ?? unmarked
     } else {
       spin = calculated
+      horizontalDelivery = unmarked
     }
     if let launch, let rpm = spin.rpm, let axis = spin.axisDegrees {
       flight = RegulationFlight.flight(
@@ -251,12 +286,15 @@ struct StrikeFit: Decodable {
     return x
   }
 
-  func predict(_ launch: Launch, _ head: StrikeClub?) -> SpinReading? {
+  func predict(_ launch: Launch, _ head: StrikeClub?, requiresClub: Bool = false) -> SpinReading? {
     guard version == 1, (25...185).contains(launch.mph), (3...45).contains(launch.elevation),
       abs(launch.direction) <= 16
     else { return nil }
     let x = Self.features(launch, head)
-    for branch in branches where [9, 14, 17, 19].contains(branch.count) && branch.count <= x.count {
+    // Export order is not a measure of how much evidence a branch uses.
+    for branch in branches.sorted(by: { $0.count > $1.count }) {
+      guard [9, 14, 17, 19].contains(branch.count), branch.count <= x.count else { continue }
+      if requiresClub && branch.count == 9 { continue }
       guard branch.rpm.count == branch.count, branch.axis.count == branch.count else { continue }
       func dot(_ weights: [Double]) -> Double { zip(weights, x).reduce(0) { $0 + $1.0 * $1.1 } }
       let rate = dot(branch.rpm)

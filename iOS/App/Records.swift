@@ -97,11 +97,15 @@ struct Shot: Identifiable, Codable {
   // Portrait captures own their original movie in FullSwings. Keep the immutable
   // launch used by the game in rangeFlight, even if the clip is reanalyzed.
   var portraitClipID: UUID?
+  // Burst archives share the shot UUID. A retained analysis need not have raw frames.
+  var impactCamera: GameCamera?
+  // Equipment used by inference stays independent of editable session notes.
+  var impactClub: String?
   var status: String {
     if let error { return error }
     if portraitClipID != nil {
       if sourceSignal?.reviewOnly == true { return "Portrait · Review only" }
-      return game == nil && launchForPlay == nil ? "Portrait · No read" : "Portrait · Experimental"
+      return game == nil && launchForPlay == nil ? "Portrait · No read" : "Behind · Estimated"
     }
     return analysis?.status
       ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed")

@@ -1,5 +1,20 @@
 import SwiftUI
 
+extension Shot {
+  /// A flight is required for carry statistics. A reliable launch alone can
+  /// still populate the live numbers, including the sides of a partial read.
+  func labReading(in round: RoundRecord?) -> Shot? {
+    guard let round, round.mode == .shotLab, roundID == round.id, mapID == round.mapID,
+      game == nil, error == nil, sourceSignal?.reviewOnly != true else { return nil }
+    if SessionSummary.standalone(self, in: round) { return self }
+    // Never revive a rejected projection or present it as a measured launch.
+    guard rangeFlight == nil, analysis?.regulationProjection == nil,
+      let launch = analysis?.launch, launch.mph.isFinite, launch.mph > 0,
+      launch.elevation.isFinite, launch.direction.isFinite else { return nil }
+    return self
+  }
+}
+
 /// The camera belongs to the session. Switching panels never starts or stops capture.
 struct LabDashboard<Camera: View>: View {
   let shot: Shot?
@@ -88,7 +103,11 @@ struct LabDashboard<Camera: View>: View {
                 Spacer(minLength: 8)
                 shotLabel(result)
               }
-              pair(result.carry, result.total, compact: true)
+              if result.flight == nil {
+                launchNotice(result)
+              } else {
+                pair(result.carry, result.total, compact: true)
+              }
             } else {
               HStack(spacing: 16) {
                 let width = min(area.size.width * 0.45, max(126, area.size.height * 0.31))
@@ -97,15 +116,21 @@ struct LabDashboard<Camera: View>: View {
                   shotLabel(result)
                   speed(result, size: 49)
                   Divider()
-                  value(result.carry, size: 32)
-                  value(result.total, size: 32)
+                  if result.flight == nil {
+                    launchNotice(result)
+                  } else {
+                    value(result.carry, size: 32)
+                    value(result.total, size: 32)
+                  }
                 }
               }
             }
             pair(result.launch, result.direction, compact: wide)
             pair(result.apex, result.spin, compact: wide)
             pair(result.clubSpeed, result.smash, compact: wide)
-            Text(result.flightNote).font(.caption).foregroundStyle(quiet)
+            if result.flight != nil {
+              Text(result.flightNote).font(.caption).foregroundStyle(quiet)
+            }
           }.frame(maxWidth: .infinity, minHeight: area.size.height, alignment: .center)
         }.scrollBounceBehavior(.basedOnSize)
       }.accessibilityIdentifier("labLive")
@@ -113,6 +138,7 @@ struct LabDashboard<Camera: View>: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
           shotLabel(result)
+          if result.flight == nil { launchNotice(result) }
           if panel == .numbers {
             InspectionData(shot: result.shot, reading: result.reading)
           } else if let reading = result.reading {
@@ -123,6 +149,11 @@ struct LabDashboard<Camera: View>: View {
         }.padding(.vertical, 8)
       }.id(panel)
     }
+  }
+
+  private func launchNotice(_ result: LabResult) -> some View {
+    Text(result.flightNote).font(.subheadline.weight(.semibold)).foregroundStyle(caution)
+      .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("labLaunchOnly")
   }
 
   private func shotLabel(_ result: LabResult) -> some View {
@@ -188,7 +219,12 @@ private struct LabResult {
       .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
   }
   var flightNote: String {
-    foam ? "Foam launch · Simulated regulation distances and apex"
+    if flight == nil {
+      if foam { return "Foam launch saved · Regulation carry unavailable" }
+      if reading?.spin == nil || reading?.axis == nil { return "Launch saved · Spin unavailable" }
+      return "Launch saved · Carry unavailable"
+    }
+    return foam ? "Foam launch · Simulated regulation distances and apex"
       : "Simulated flight · Still air, level fairway"
   }
   var ballSpeed: LabMetric {

@@ -45,6 +45,7 @@ def prompts():
         {
             "state.ready": "Ready.",
             "state.no_read": "No read. Try again.",
+            "state.launch_only": "Launch saved. Carry unavailable.",
             "state.no_ball": "Place a ball in the zone.",
             "state.aim": "Check your aim line.",
             "state.moved": "Camera moved. Check your setup.",

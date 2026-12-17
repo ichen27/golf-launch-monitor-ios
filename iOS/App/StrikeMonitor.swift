@@ -84,7 +84,7 @@ extension StrikeAttempt {
   }
 }
 
-private final class StrikeConfig {
+final class StrikeConfig {
   private let lock = NSLock()
   private var aim: StrikeProcessor.Aim?
   private var revision = 0
@@ -96,7 +96,7 @@ private final class StrikeConfig {
 
   // Recheck under the same lock that records departure. Revoke the previous
   // aim before changing the UI and tee, even if preferences take time to save.
-  func beginClubChange() -> Bool {
+  func beginEdit() -> Bool {
     lock.withLock {
       guard !collecting, !committed else { return false }
       revision += 1
@@ -105,13 +105,19 @@ private final class StrikeConfig {
     }
   }
 
-  func noteFrame(revision: Int, collecting: Bool, committed: Bool) {
+  func noteFrame(revision: Int, collecting: Bool, committed: Bool) -> Bool {
     lock.withLock {
-      guard self.revision == revision else { return }
+      guard self.revision == revision, !self.committed else { return false }
       self.collecting = collecting
-      // Hold the lock through the handoff to receive() on the main queue.
-      self.committed = self.committed || committed
+      self.committed = committed
+      return true
     }
+  }
+
+  // stop() can invalidate the camera between enqueue and receive. Retain
+  // ownership of an already committed burst until processing takes over.
+  func received() {
+    lock.withLock { committed = false }
   }
 
   func snapshot() -> (StrikeProcessor.Aim?, Int, Bool) { lock.withLock { (aim, revision, marked) } }
@@ -119,7 +125,6 @@ private final class StrikeConfig {
     lock.withLock {
       revision += 1
       collecting = false
-      committed = false
       aim = value
       self.marked = marked
     }
@@ -131,7 +136,23 @@ private final class StrikeConfig {
   static let closeClubs = ["Driver", "7 iron"]
   private let camera: StrikeCamera
   private let config = StrikeConfig()
-  private let sessionID = UUID()
+  private let standaloneID = UUID()
+  private var sessionID: UUID?
+  private var savedBurstID: UUID?
+  // A linked game must durably store the burst before it may consume its watch.
+  // If the second save fails, retry only that step with the same attempt ID.
+  var onSavedImpact: ((StrikeAttempt) throws -> Void)?
+
+  func setSessionID(_ id: UUID?) {
+    guard sessionID != id, !watching, !captureLocked else { return }
+    sessionID = id
+    onSavedImpact = nil
+    attempt = nil
+    count = 0
+    savedBurstID = nil
+    saveStatus = ""
+    saveFailed = false
+  }
   private static let saveKey = "Dimple.impact.autoSave"
   @Published private(set) var watching = false
   @Published private(set) var keeping = false
@@ -160,7 +181,7 @@ private final class StrikeConfig {
   @Published private(set) var firstMark: CGPoint?
   @Published private(set) var target: CGPoint?
   @Published private(set) var markError: String?
-  @Published var useFoam = Session.liveProfile() != nil {
+  @Published var useFoam: Bool {
     didSet {
       SetupBallPreference.save(useFoam ? SetupBallPreference.foamProfile() : nil)
       camera.setFoamExposure(useFoam)
@@ -181,12 +202,17 @@ private final class StrikeConfig {
   @Published var index = 0
   private var active = false
 
-  init(close: Bool = false, closeDriver: Bool = false) {
-    club = close ? (closeDriver ? "Driver" : "7 iron") : ClubBag.current()
+  init(
+    close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil
+  ) {
+    // Restoring a regulation session must leave the user's next ball choice intact.
+    _useFoam = Published(initialValue: !regulation && Session.liveProfile() != nil)
+    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current())
+    club = initialClub
     self.close = close
     let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
     lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
-    teeMM = (close ? closeDriver : ClubBag.current() == "Driver") ? 35 : 0
+    teeMM = initialClub == "Driver" ? 35 : 0
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
     camera = StrikeCamera(close: close)
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
@@ -199,9 +225,8 @@ private final class StrikeConfig {
         luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
         tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
         exposure: exposure, chroma: chroma, inZone: ground?.contains)
-      config.noteFrame(revision: revision, collecting: processor.collectingFlight,
-        committed: update?.burst != nil)
-      guard let update else { return }
+      guard config.noteFrame(revision: revision, collecting: processor.collectingFlight,
+        committed: update?.burst != nil), let update else { return }
       // Copy only sparse intensities before releasing the borrowed sensor plane.
       let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
       // As soon as the processor commits an attempt the frames are owned.
@@ -217,7 +242,10 @@ private final class StrikeConfig {
           }
           self.update = update
         }
-        if let burst = update.burst { self.receive(burst, marked: marked) }
+        if let burst = update.burst {
+          self.receive(burst, marked: marked)
+          config.received()
+        }
       }
     }
     camera.onHistoryError = { [weak self] message in
@@ -268,6 +296,16 @@ private final class StrikeConfig {
     refresh()
   }
 
+  var captureLocked: Bool { processing || config.clubLocked }
+
+  /// Map and review use the same lock as changing club. A swing with a
+  /// departure on the capture queue keeps priority over an incoming tap.
+  func pauseForInspection() -> Bool {
+    guard !processing, !keeping, config.beginEdit() else { return false }
+    setWatching(false)
+    return true
+  }
+
   var canSelectClub: Bool {
     !reviewing && !marking && !keeping && !processing && !saveFailed && !config.clubLocked
   }
@@ -276,7 +314,7 @@ private final class StrikeConfig {
     guard canSelectClub, ClubBag.valid(name), !close || Self.closeClubs.contains(name)
     else { return false }
     guard name != club else { return true }
-    guard config.beginClubChange() else { return false }
+    guard config.beginEdit() else { return false }
     club = name
     teeMM = name == "Driver" ? 35 : 0
     if !close { UserDefaults.standard.set(name, forKey: ClubBag.key) }
@@ -306,7 +344,7 @@ private final class StrikeConfig {
   }
 
   private func receive(_ burst: StrikeCapture, marked: Bool) {
-    let keep = autoSave
+    let keep = autoSave || sessionID != nil
     processing = true
     attempt = nil
     count += 1
@@ -332,7 +370,7 @@ private final class StrikeConfig {
     let aim = StrikeProcessor.Aim(
       x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
       foam: useFoam ? SetupBallPreference.foamProfile() : nil,
-      editing: !watching || marking, club: club, sessionID: sessionID,
+      editing: !watching || marking, club: club, sessionID: sessionID ?? standaloneID,
       placement: .init(lensCM: lensCM, teeMM: teeMM,
         first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }))
     config.set(aim, marked: !close && !useFoam && opticalEnabled)
@@ -388,9 +426,14 @@ private final class StrikeConfig {
     refresh()
   }
 
-  func review() {
-    guard let attempt else { return }
+  func suspendForConfirmation() -> Bool {
+    guard !processing, !keeping, config.beginEdit() else { return false }
     stop()
+    return true
+  }
+
+  func review() {
+    guard let attempt, suspendForConfirmation() else { return }
     reviewing = true
     index = attempt.burst.departure
   }
@@ -405,14 +448,16 @@ private final class StrikeConfig {
   }
 
   func save() {
-    guard let attempt, !processing, saveStatus.isEmpty || saveFailed else { return }
+    guard let attempt, !processing, saveStatus.isEmpty || saveFailed, config.beginEdit() else { return }
     processing = true
     saveFailed = false
     refresh()
     let folder = close ? "Horizontal Close" : "Strike"
     saveStatus = "Saving…"
+    let alreadySaved = savedBurstID == attempt.burst.id
     Task {
       let error = await Task.detached(priority: .utility) { () -> String? in
+        if alreadySaved { return nil }
         do {
           let directory = URL.documentsDirectory
           if let free = try directory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
@@ -426,9 +471,22 @@ private final class StrikeConfig {
           return nil as String?
         } catch { return error.localizedDescription }
       }.value
+      do {
+        if let error { throw Issue(error) }
+        savedBurstID = attempt.burst.id
+        if let id = sessionID {
+          guard attempt.burst.sessionID == id, let onSavedImpact else {
+            throw Issue("Check the current impact session.")
+          }
+          try onSavedImpact(attempt)
+        }
+        saveStatus = "Saved in Sessions → Saved impacts"
+      } catch {
+        saveFailed = true
+        let saved = savedBurstID == attempt.burst.id
+        saveStatus = (saved ? "Impact saved. Shot save failed. " : "") + error.localizedDescription
+      }
       processing = false
-      saveFailed = error != nil
-      saveStatus = error ?? "Saved in Sessions → Saved impacts"
       refresh()
     }
   }

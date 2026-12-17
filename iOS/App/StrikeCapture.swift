@@ -122,7 +122,7 @@ struct StrikeCapture {
     try files.moveItem(
       at: staging, to: root.appendingPathComponent(id.uuidString, isDirectory: true))
   }
-  private let recordedAt = Date()
+  let recordedAt = Date()
 }
 
 /// Confined to the camera's serial output queue. Delay committing the short pre-impact

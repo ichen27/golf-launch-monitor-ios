@@ -123,7 +123,7 @@ extension GameOptions {
 struct GameSetup: View {
   let map: GameMap
   let backToCourses: () -> Void
-  let openPilot: ((ImpactPilot) -> Void)?
+  let openPilot: (ImpactPilot, GameOptions) -> Void
   @State private var position: PhonePosition
   let proceed: (GameOptions, GameCamera) -> Void
   @State private var options: GameOptions
@@ -134,7 +134,7 @@ struct GameSetup: View {
   @Environment(\.dynamicTypeSize) private var typeSize
 
   init(map: GameMap, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
-       openPilot: ((ImpactPilot) -> Void)? = nil,
+       openPilot: @escaping (ImpactPilot, GameOptions) -> Void,
        proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
     self.backToCourses = backToCourses
@@ -146,22 +146,21 @@ struct GameSetup: View {
 
   var body: some View {
     Group {
-      if closeSetup, let openPilot {
-        HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }, open: openPilot)
+      if closeSetup {
+        HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }) { pilot in
+          options.remember(for: map)
+          openPilot(pilot, options)
+        }
       } else {
         gameSettings
       }
     }
     .presentationDetents(closeSetup || map.mode == .course || typeSize > .large
-      ? [.large] : [.height(map.mode == .closest ? 688 : (supportsImpactReview && position == .trail ? 704 : 630)), .large])
+      ? [.large] : [.height(map.mode == .closest ? 688 : (position == .trail ? 704 : 630)), .large])
     .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
     }
-  }
-
-  private var supportsImpactReview: Bool {
-    openPilot != nil && (map.mode == .range || map.mode == .shotLab)
   }
 
   private var gameSettings: some View {
@@ -183,15 +182,15 @@ struct GameSetup: View {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
-            PositionPicker(selection: $position, allowsLead: supportsImpactReview) {
+            PositionPicker(selection: $position) {
               placement = true
             }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
-            if supportsImpactReview && position == .trail {
+            if position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
                   VStack(alignment: .leading, spacing: 3) {
-                    Text("Impact review").font(.subheadline.bold()).foregroundStyle(linen)
-                    Text("Closer mount · Experimental · Unscored").font(.caption)
+                    Text("Use the closer impact mount").font(.subheadline.bold()).foregroundStyle(linen)
+                    Text("Driver or 7 iron · Regulation for play").font(.caption)
                   }
                   Spacer()
                   Image(systemName: "chevron.right").foregroundStyle(accent)
@@ -209,10 +208,10 @@ struct GameSetup: View {
             if map.mode == .shotLab {
               Divider()
               Text(position == .lead
-                ? "Review the ball and club frame by frame. Find saved attempts in Sessions → Saved impacts."
+                ? "Check launch, club delivery and contact. Review saved frames in Sessions → Saved impacts."
                 : "See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
                 .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
-            } else if position.camera != nil {
+            } else {
               DelayPicker()
               Divider()
               if map.mode == .course {
@@ -225,10 +224,10 @@ struct GameSetup: View {
           }.padding(.horizontal, 23)
         }
       }.scrollBounceBehavior(.basedOnSize)
-      Button("Set up camera") {
-        guard let camera = position.camera else { openPilot?(.strike); return }
+      Button(position == .trail ? "Set up standard Trail camera" : "Set up camera") {
+        let camera = position.camera
         options.remember(for: map)
-        camera.remember()
+        if !camera.usesBurst { camera.remember() }
         proceed(options, camera)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
@@ -292,8 +291,7 @@ struct GameSetup: View {
   }
 }
 
-/// Pick a club before opening the camera. Trial captures never start a game
-/// or replace the club and camera stored for scored play.
+/// Choose the matching close-mount calibration before opening the camera.
 private struct HorizontalCloseSetup: View {
   let destination: String
   let back: () -> Void
@@ -307,7 +305,7 @@ private struct HorizontalCloseSetup: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
           Text("Trail-side impact").font(.title.bold()).accessibilityAddTraits(.isHeader)
-          Text("Experimental · Unscored").font(.subheadline.bold()).foregroundStyle(accent)
+          Text("Driver or 7 iron · Regulation for play").font(.subheadline.bold()).foregroundStyle(accent)
           Text("For a right-handed swing. Choose Foam to check detection and replay a burst. Use a plain white regulation ball for spin and contact estimates.")
           placement
           Text("Place the rear lens").font(.headline)
@@ -369,7 +367,7 @@ struct HorizontalGuide: View {
           .foregroundStyle(quiet)
         Picker("Compare positions", selection: $closer) {
           Text("Reference").tag(false)
-          Text("Closer · Trial").tag(true)
+          Text("Closer").tag(true)
         }.pickerStyle(.segmented).accessibilityIdentifier("comparePositions")
         GeometryReader { geo in
           let x = geo.size.width * 0.45

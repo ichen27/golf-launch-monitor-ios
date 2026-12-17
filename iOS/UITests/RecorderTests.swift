@@ -119,7 +119,7 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["positionTitle"].label, button.label)
         XCTAssertEqual(app.buttons["horizontalGuide"].exists, trail.isSelected)
         XCTAssertEqual(app.staticTexts["leadNotice"].exists, lead.isSelected)
-        XCTAssertEqual(app.buttons["shotDelay"].exists, !lead.isSelected)
+        XCTAssertTrue(app.buttons["shotDelay"].exists)
         XCTAssertFalse(app.buttons["cameraGuide"].exists)
         capture("Range " + button.label)
       }
@@ -142,18 +142,18 @@ final class RecorderTests: XCTestCase {
         openGame(game, in: app)
         let trail = app.buttons["position.trail"]
         XCTAssertTrue(trail.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["position.lead"].exists, game == "range" || game == "shotLabMode")
+        XCTAssertTrue(app.buttons["position.lead"].exists)
         if game == "range" { trail.tap() }
         XCTAssertTrue(trail.isSelected)
         XCTAssertTrue(app.buttons["horizontalGuide"].exists)
-        XCTAssertEqual(app.buttons["horizontalClose"].exists, game == "range" || game == "shotLabMode")
+        XCTAssertTrue(app.buttons["horizontalClose"].exists)
         capture("Camera options " + game)
         if game == "range" {
           app.buttons["horizontalGuide"].tap()
           let guide = app.segmentedControls["comparePositions"]
           XCTAssertTrue(guide.waitForExistence(timeout: 5))
-          guide.buttons["Closer · Trial"].tap()
-          XCTAssertTrue(guide.buttons["Closer · Trial"].isSelected)
+          guide.buttons["Closer"].tap()
+          XCTAssertTrue(guide.buttons["Closer"].isSelected)
           capture("Closer horizontal mount")
           app.buttons["closeSetup"].firstMatch.tap()
           XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
@@ -171,6 +171,42 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["cameraGuide"].waitForExistence(timeout: 8))
       checkRotation(landscape: false)
       app.buttons["Done"].tap()
+    }
+
+    func testImpactSetupsReturnToTheSelectedCourseOrPinChallenge() {
+      for (game, title) in [("course", "Course"), ("closest", "Closest to the Pin")] {
+        let app = XCUIApplication()
+        app.launch()
+        openGame(game, in: app)
+        let lead = app.buttons["position.lead"]
+        XCTAssertTrue(lead.waitForExistence(timeout: 5))
+        lead.tap()
+        app.buttons["setUpCamera"].tap()
+        let leadBack = app.buttons["returnToSwing"]
+        XCTAssertTrue(leadBack.waitForExistence(timeout: 8))
+        XCTAssertEqual(leadBack.label, title)
+        leadBack.tap()
+        XCTAssertTrue(lead.waitForExistence(timeout: 8))
+        XCTAssertTrue(lead.isSelected)
+
+        let trail = app.buttons["position.trail"]
+        trail.tap()
+        let mount = app.buttons["horizontalClose"]
+        XCTAssertTrue(mount.waitForExistence(timeout: 5))
+        if !mount.isHittable { app.swipeUp() }
+        mount.tap()
+        let driver = app.buttons["closeDriver"]
+        XCTAssertTrue(driver.waitForExistence(timeout: 5))
+        driver.tap()
+        let trailBack = app.buttons["returnToHorizontal"]
+        XCTAssertTrue(trailBack.waitForExistence(timeout: 8))
+        XCTAssertEqual(trailBack.label, title)
+        trailBack.tap()
+        XCTAssertTrue(trail.waitForExistence(timeout: 8))
+        XCTAssertTrue(trail.isSelected)
+        XCTAssertTrue(app.buttons[game == "course" ? "closeSetup" : "targetYards"].exists)
+        app.terminate()
+      }
     }
 
     func testHorizontalCourseAndPin() throws {
@@ -276,7 +312,7 @@ final class RecorderTests: XCTestCase {
       capture("Saved impact library")
     }
 
-    func testStrikeOpensFromRangeAndReturnsToSwing() {
+    func testStrikeOpensFromRangeAndPreservesLeadSelection() {
       let app = XCUIApplication()
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
@@ -286,7 +322,7 @@ final class RecorderTests: XCTestCase {
       lead.tap()
       XCTAssertTrue(lead.isSelected)
       XCTAssertTrue(app.staticTexts["leadNotice"].exists)
-      XCTAssertFalse(app.buttons["shotDelay"].exists)
+      XCTAssertTrue(app.buttons["shotDelay"].exists)
       capture("Lead side")
       app.buttons["setUpCamera"].tap()
       let back = app.buttons["returnToSwing"]
@@ -307,7 +343,8 @@ final class RecorderTests: XCTestCase {
       back.tap()
       let behind = app.buttons["position.behind"]
       XCTAssertTrue(behind.waitForExistence(timeout: 5))
-      XCTAssertTrue(behind.isSelected)
+      XCTAssertTrue(lead.isSelected)
+      behind.tap()
       XCTAssertTrue(app.buttons["shotDelay"].exists)
       capture("Behind")
     }

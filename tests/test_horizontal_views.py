@@ -25,6 +25,8 @@ class HorizontalViewTests(unittest.TestCase):
     def test_failed_model_and_missing_track_stay_distinct(self):
         raw = dict(launch={}, clubError="Experimental club model unavailable.")
         self.assertEqual(compact(raw)["club_status"], "model_unavailable")
+        raw["clubError"] = "Club model unavailable."
+        self.assertEqual(compact(raw)["club_status"], "model_unavailable")
         raw["clubError"] = "No clear clubhead path. Try brighter lighting."
         self.assertEqual(compact(raw)["club_status"], "no_path")
         raw["clubError"] = "Unrecognized error."

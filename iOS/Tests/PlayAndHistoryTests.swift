@@ -17,12 +17,14 @@ final class PlayAndHistoryTests: XCTestCase {
     return shot
   }
 
-  func testPhonePositionsPreserveTheTwoExistingGameCameras() {
+  func testPhonePositionsRouteBothTrailMountsAndLead() {
     XCTAssertEqual(PhonePosition(.swing), .behind)
     XCTAssertEqual(PhonePosition(.horizontal), .trail)
     XCTAssertEqual(PhonePosition.behind.camera, .swing)
     XCTAssertEqual(PhonePosition.trail.camera, .horizontal)
-    XCTAssertNil(PhonePosition.lead.camera)
+    XCTAssertEqual(PhonePosition.lead.camera, .lead)
+    XCTAssertEqual(PhonePosition(.closeTrail), .trail)
+    XCTAssertEqual(PhonePosition(.lead), .lead)
     XCTAssertEqual(GameCamera.swing.label, "Behind · Full body")
     XCTAssertEqual(GameCamera.horizontal.label, "Trail-side close-up")
   }
@@ -137,6 +139,37 @@ final class PlayAndHistoryTests: XCTestCase {
     XCTAssertEqual(summary.accepted.map(\.id), [read.id])
     XCTAssertEqual(summary.accepted.first?.carry, 120)
     XCTAssertNil(summary.session.checkpoint)
+  }
+
+  func testLabRetainsLaunchOnlyReadWithoutCountingCarry() throws {
+    for camera in [GameCamera.horizontal, .lead, .closeTrail] {
+      let round = RoundRecord(.shotLab, options: GameOptions(), camera: camera)
+      var partial = shot(in: round)
+      partial.game = nil
+      partial.mapID = round.mapID
+      partial.impactCamera = camera.usesBurst ? camera : nil
+      let launch = Launch(mph: 112, elevation: 15, direction: 2, impactSeconds: 0.1, medianPixelError: 0.3)
+      partial.analysis = Analysis(times: [], track: [], launch: launch, status: "Launch saved")
+      let displayed = try XCTUnwrap(partial.labReading(in: round))
+      XCTAssertEqual(ImpactReading.review(displayed)?.ball, 112)
+      XCTAssertNil(displayed.carry)
+      XCTAssertFalse(SessionSummary.standalone(partial, in: round))
+      XCTAssertNil(partial.labReading(in: RoundRecord(.shotLab, camera: camera)))
+
+      var rejected = partial
+      rejected.sourceSignal = .overflow
+      XCTAssertNil(rejected.labReading(in: round))
+      rejected = partial
+      rejected.error = "Could not save"
+      XCTAssertNil(rejected.labReading(in: round))
+      rejected = partial
+      rejected.analysis?.launch = nil
+      XCTAssertNil(rejected.labReading(in: round))
+      rejected = partial
+      rejected.analysis?.launch = Launch(mph: .nan, elevation: 15, direction: 2,
+        impactSeconds: 0.1, medianPixelError: 0.3)
+      XCTAssertNil(rejected.labReading(in: round))
+    }
   }
 
   func testResumeSkipsFinishedAndUnavailableRounds() throws {
