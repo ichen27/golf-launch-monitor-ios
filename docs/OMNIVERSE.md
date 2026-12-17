@@ -2,6 +2,12 @@
 
 This experiment asks whether both renderers put the club and ball in the expected place during an exposure. It uses one [shared engine](ENGINE.md) delivery at a time. It changes no model weights, shot decisions or phone builds.
 
+[Watch the 12-second geometry preview](../examples/omniverse/scene-check.mp4) · [Inspect the driver frame](../examples/omniverse/scene-check.jpg)
+
+![Simulated driver departure with a synchronized view of the exported stage](../examples/omniverse/scene-check.jpg)
+
+The preview is an independent **Blender 5.2.1 Cycles** check of the three exported stages. It shows Dimple on the left and Blender on the right. The right panel uses the USD camera and 10 samples per pixel. Blender imported some primitives without their bindings, so the preview reapplies their USD surface values and adjusts display exposure (−7.6 stops for day, −7.35 for warm). Its 0.24-frame shutter is global. Use it to check framing and motion only. It provides no evidence about RTX capture, segmentation or real sensor accuracy. Each of the 16 source frames per shot is held for 0.25 s.
+
 ## Open the sample scenes
 
 | Animated OpenUSD | Camera and action |
