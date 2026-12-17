@@ -8,6 +8,17 @@ final class RecorderTests: XCTestCase {
     add(image)
   }
 
+  private func openGame(_ id: String, in app: XCUIApplication) {
+    let game = app.buttons[id]
+    XCTAssertTrue(game.waitForExistence(timeout: 12), id)
+    game.tap()
+    if id == "course" {
+      let pebble = app.buttons["course.pebble"]
+      XCTAssertTrue(pebble.waitForExistence(timeout: 5))
+      pebble.tap()
+    }
+  }
+
   private func openLabChooser(_ app: XCUIApplication) {
     let menu = app.buttons["morePlay"]
     XCTAssertTrue(menu.waitForExistence(timeout: 8))
@@ -128,8 +139,7 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
       }
       for game in ["range", "course", "closest", "shotLabMode"] {
-        XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 10))
-        app.buttons[game].tap()
+        openGame(game, in: app)
         let trail = app.buttons["position.trail"]
         XCTAssertTrue(trail.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["position.lead"].exists, game == "range" || game == "shotLabMode")
@@ -168,8 +178,7 @@ final class RecorderTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-SwingScope.shotDisplayDelay", "0"]
         app.launch()
-        XCTAssertTrue(app.buttons[game].waitForExistence(timeout: 12))
-        app.buttons[game].tap()
+        openGame(game, in: app)
         app.buttons["position.trail"].tap()
         app.buttons["setUpCamera"].tap()
         XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 10))
@@ -415,6 +424,31 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 8))
     }
 
+    func testCourseSelectionBeforeRoundSetup() {
+      let app = XCUIApplication()
+      app.launch()
+      let course = app.buttons["course"]
+      XCTAssertTrue(course.waitForExistence(timeout: 10))
+      course.tap()
+      let pebble = app.buttons["course.pebble"]
+      guard pebble.waitForExistence(timeout: 5) else {
+        return XCTFail("Play a Course must offer Pebble Beach before round setup")
+      }
+      XCTAssertTrue(pebble.label.contains("Pebble Beach"))
+      XCTAssertFalse(app.buttons["setUpCamera"].exists)
+      capture("Course selection")
+      pebble.tap()
+      XCTAssertTrue(app.buttons["roundHoles"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["setUpCamera"].exists)
+      app.buttons["closeSetup"].tap()
+      XCTAssertTrue(pebble.waitForExistence(timeout: 5))
+      app.buttons["closeSetup"].tap()
+      XCTAssertTrue(pebble.waitForNonExistence(timeout: 5))
+      XCTAssertTrue(course.isHittable)
+      course.tap()
+      XCTAssertTrue(pebble.waitForExistence(timeout: 5))
+    }
+
     func testPortraitHomeRoutes() throws {
       let app = XCUIApplication()
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
@@ -432,9 +466,7 @@ final class RecorderTests: XCTestCase {
                           ("fullSwing", "Capture only"), ("clips", "Clips")] {
         if id == "fullSwing" { app.buttons["morePlay"].tap() }
         if id == "clips" { app.buttons["sessions"].tap() }
-        let entry = app.buttons[id]
-        XCTAssertTrue(entry.waitForExistence(timeout: 8), id)
-        entry.tap()
+        openGame(id, in: app)
         if id == "course" || id == "closest" {
           XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 6))
           XCTAssertFalse(app.buttons["cameraGuide"].exists)
@@ -611,8 +643,7 @@ final class RecorderTests: XCTestCase {
         app.launchArguments += ["-Dimple.gameCamera", "swing"]
         app.launchArguments += ["-portraitAutoReplay", "selected", "-SwingScope.shotDisplayDelay", "0"]
         app.launch()
-        XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 10))
-        app.buttons[id].tap()
+        openGame(id, in: app)
         XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
         app.buttons["setUpCamera"].tap()
         guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 12) else {
@@ -997,9 +1028,7 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(play.waitForExistence(timeout: 20))
       app.buttons["closeLab"].tap()
       for mode in ["range", "closest", "course"] {
-        let button = app.buttons[mode]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.tap()
+        openGame(mode, in: app)
         app.buttons["previewMode"].tap()
         let hit = web.buttons["Hit shot"]
         XCTAssertTrue(hit.waitForExistence(timeout: 25))
@@ -1161,7 +1190,7 @@ final class RecorderTests: XCTestCase {
     home.name = "Game modes"
     home.lifetime = .keepAlways
     add(home)
-    course.tap()
+    openGame("course", in: app)
     app.buttons["previewMode"].tap()
     let web = app.webViews.firstMatch
     let hit = web.buttons["Hit shot"]
@@ -1447,7 +1476,7 @@ extension RecorderTests {
     let app = XCUIApplication()
     app.launchArguments.append("-exampleRecorder")
     app.launch()
-    app.buttons[mode].tap()
+    openGame(mode, in: app)
     XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 8))
     if app.staticTexts["Capture only · BallNet unavailable"].exists {
       throw XCTSkip("Requires the local camera model.")

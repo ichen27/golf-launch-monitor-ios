@@ -143,8 +143,7 @@ struct PlayHome: View {
               }
               Divider()
               destination("Play a Course", artwork: "PlayCourse", id: "course", height: rowHeight) {
-                if GameMap.courses.count == 1 { start(GameMap.courses.first) }
-                else { sheet = .catalog }
+                sheet = .catalog
               }
               Divider()
               destination(GameMap.closest.name, artwork: "PlayPrecision", id: "closest", height: rowHeight) {
@@ -289,7 +288,9 @@ struct PlayHome: View {
   @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
     switch item {
     case .game(let map, let initialCamera):
-      GameSetup(map: map, initialCamera: initialCamera, openPilot: { trial in
+      GameSetup(map: map, initialCamera: initialCamera, backToCourses: {
+        advance { sheet = .catalog }
+      }, openPilot: { trial in
         advance { impact = ImpactEntry(map: map, pilot: trial) }
       }) {
         options, model in
@@ -301,19 +302,30 @@ struct PlayHome: View {
         }
       }
     case .catalog:
-      NavigationStack {
-        List(GameMap.courses) { course in
-          Button {
-            advance { start(course) }
-          } label: {
-            VStack(alignment: .leading) {
-              if course.id == "pebble" { CoursePhoto(height: 135).clipShape(.rect(cornerRadius: 14)) }
-              Text(course.name).font(.headline)
-              Text("\(course.holes) holes").foregroundStyle(quiet)
-            }
-          }.buttonStyle(.plain)
-        }.reviewSurface().navigationTitle("Courses")
-      }
+      ScrollView {
+        VStack(spacing: 16) {
+          SetupTitle(title: "Courses")
+          ForEach(GameMap.courses) { course in
+            Button {
+              advance { start(course) }
+            } label: {
+              VStack(spacing: 0) {
+                if course.id == "pebble" { CoursePhoto(height: 184) }
+                HStack {
+                  VStack(alignment: .leading, spacing: 4) {
+                    Text(course.name).font(.title2.bold())
+                    Text(course.summary).font(.subheadline).foregroundStyle(quiet)
+                  }
+                  Spacer()
+                  Image(systemName: "arrow.right").font(.title3).foregroundStyle(accent)
+                    .accessibilityHidden(true)
+                }.padding(16)
+              }.surface(fill: raised).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("course.\(course.id)")
+          }
+        }.padding(22)
+      }.scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     case .more:
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {

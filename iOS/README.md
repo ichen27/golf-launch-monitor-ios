@@ -2,7 +2,7 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. Under [Position](../examples/ios/README.md#choose-a-position), tap a dot to see how to place the phone, then tap **Set up camera**. The diagram shows a right-handed golfer from above.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For **Play a Course**, select **Pebble Beach** to open round settings, even while it is the only course. Under [Position](../examples/ios/README.md#choose-a-position), tap a dot to see how to place the phone, then tap **Set up camera**. The diagram shows a right-handed golfer from above.
 
 Dimple remembers the last position you used for play. **Sessions** and the home screen’s resume card show the position saved for each game. Resume keeps that position, the original round settings and the current lie. Start a new game to change positions.
 
@@ -108,7 +108,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 These steps cover **Behind**. For **Trail side**, use the [landscape instructions](#horizontal-setup).
 
-1. On **Play**, choose a game and tap **Behind** under **Position**. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
+1. On **Play**, choose a game and tap **Behind** under **Position**. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course → Pebble Beach** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
 2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the box onto the mat, drag a corner to resize it or tap to reposition. An empty box is fine. Use **Mark aim** and tap the floor near you, then farther toward the target, to override the default camera direction.
 3. Tap **Start Range**, **Start challenge** or **Start round**. Place one ball in the box and wait for **Ready to swing**. **Auto** switches from the camera to the game when the tracker and game are ready. Tap **Camera** or **Game** to hold that view until you select **Auto** again.
 4. Use the club menu between swings. The grid button opens **Views** for **Map**, **Impact**, **Data** or **Replay** when available. Scoring pauses during inspection. Wait for a fresh Ready cue on return. **Play now** skips the current playback delay.
