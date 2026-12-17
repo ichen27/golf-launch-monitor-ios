@@ -6,7 +6,7 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 
 [Compare portrait and landscape recordings](docs/WHOLE-SWING.md) with independent calibration, per-view models and held-out shot scoring. Choose **Full swing** in Dimple to record either view. With the optional [trail-arm models](docs/PORTRAIT-TRAINING.md), choose **Side · Portrait → Frame swing**, tap the mat or draw a hitting zone, then choose **Start Auto** for [hands-free capture and experimental gameplay](docs/WHOLE-SWING-IOS.md#automatic-portrait-sessions). Review saved video and launch, club, spin and flight estimates in **Clips**. Comparative evaluation runs offline.
 
-[Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin. The optional [Unity replay](docs/ARC-LAB.md#unity-replay) draws both paths on a level version of the Dimple range. The same Web player lets you [explore all 18 holes at Pebble Beach](docs/ARC-LAB.md#explore-pebble-beach).
+[Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin. The optional [Unity replay](docs/ARC-LAB.md#unity-replay) draws both paths on a level version of the Dimple range. The same Web player lets you [visit Range and Closest to the Pin](docs/ARC-LAB.md#explore-range-and-closest-to-the-pin) or [explore all 18 holes at Pebble Beach](docs/ARC-LAB.md#explore-pebble-beach).
 
 [Check automatic screen alignment and sensor timing](docs/SCREEN-CHECK.md), [test spin rate and axis separately](docs/DELIVERY-CALIBRATION.md) and [compare flight calibrations](docs/FLIGHT-CALIBRATION.md) on matched replays. These studies run offline.
 

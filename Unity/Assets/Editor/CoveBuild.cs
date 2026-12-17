@@ -142,6 +142,7 @@ namespace SwingScope
                     throw new InvalidDataException("Expected 18 Pebble Beach routes.");
                 ArcChart.Write("Builds/range/Build/pebble.png");
                 File.WriteAllText("Builds/range/Build/pebble-v1", JsonUtility.ToJson(nav));
+                ArcPracticeChart.Write("Builds/range/Build");
             }
             finally
             {

@@ -18,6 +18,8 @@ The ball stays 42.67 mm across at address, in flight, on the ground and during r
 
 The web explorer uses the [Pebble Beach grid](PEBBLE.md#scope-and-evidence) directly in metres. The chart covers 2,300 × 2,200 m at 1,150 × 1,100 pixels. A pixel represents two metres on both axes. The [top-down camera](ARC-LAB.md#explore-pebble-beach) uses one orthographic scale independent of aspect ratio. A camera in flight follows the visible terrain triangles, including reduced elevation detail outside the selected hole.
 
+The [two practice maps](ARC-LAB.md#explore-range-and-closest-to-the-pin) each span 200 × 360 yd. The 400 × 720 navigation charts use half a yard per pixel on both axes. The tee is 100 yd from the left and 340 yd from the top. To reach Unity world space, divide the browser’s east, south and height by 0.9144, subtract 100 from east, and subtract south from 340 for the forward distance. The explorer follows the visible relief. Shot comparisons continue to use the separate level range.
+
 ## Terrain checks
 
 Keep the [geographic outlines and elevation grid](PEBBLE.md#scope-and-evidence) together. Each hole has its own shape. These comparisons check scale and are approximate. The source dates, mowing lines and survey methods differ.

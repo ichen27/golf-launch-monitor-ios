@@ -40,6 +40,8 @@ namespace SwingScope
             }
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
+        public bool ReplayPlane { get; set; }
+
         // Keep 1 m surface boundaries even where distant terrain uses a coarse
         // mesh. A 20 m triangle alone can miss an entire bunker or green.
         public void BindContours(Material land)
@@ -110,7 +112,7 @@ namespace SwingScope
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Arc Lab's supplied range traces use a level plane, even on a mismatched landing lie.
-            if (layout == LinksStyle.Layout.Range)
+            if (layout == LinksStyle.Layout.Range && ReplayPlane)
                 return 0;
 #endif
             float turf = Blend(0, 3.8f, cut.x);
@@ -143,11 +145,8 @@ namespace SwingScope
                           Vector3 daylightRay)
         {
 #if UNITY_WEBGL
-            if (Course)
-            {
-                eastAxis = xs;
-                southAxis = ys;
-            }
+            eastAxis = xs;
+            southAxis = ys;
 #endif
             int w = xs.Count, h = ys.Count;
             var grid = new Vector3[w * h];

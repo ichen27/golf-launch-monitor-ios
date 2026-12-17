@@ -121,12 +121,61 @@ namespace SwingScope
         [Serializable]
         sealed class CourseView
         {
+            public string map;
             public int hole;
             public float east, south, height, yaw, pitch, fov;
         }
 
-        // This is a separate camera feed. Never enter round play, load player
-        // preferences, simulate a shot or convert metres to range yards here.
+        GameObject exploring, explorerRange;
+        LinksTerrain explorerGround;
+        Material explorerLanes;
+
+        // Keep the flat range used by the supplied replay positions intact.
+        // The explorer loads each native practice terrain once, on demand.
+        void LoadPractice(bool pins)
+        {
+            if (pins && !challenge)
+            {
+                pinGround = new LinksTerrain(LinksStyle.Layout.Pins);
+                challenge = Ground("Field", pinGround, model.trees);
+                foreach (var p in model.pins)
+                    Flag(pinGround.At(p.x, p.z), PebbleCourse.Yard, p.color);
+            }
+            if (!pins && !explorerRange)
+            {
+                explorerGround = new LinksTerrain(LinksStyle.Layout.Range, null, model);
+                explorerRange = Ground("Practice range", explorerGround, model.woods);
+                foreach (var spot in model.spots)
+                    Flag(explorerGround.At(spot.x, spot.z), PebbleCourse.Yard, "#ed4226");
+            }
+            group = null;
+        }
+
+        void Explore(GameObject scene)
+        {
+            if (exploring == scene)
+                return;
+            if (exploring)
+                exploring.SetActive(false);
+            else
+            {
+                range.SetActive(false);
+                portrait.SetActive(false);
+                ball.gameObject.SetActive(false);
+                pinnedBall.gameObject.SetActive(false);
+                trace.enabled = pinnedTrace.enabled = pinnedRing.enabled = landingDiamond.enabled = false;
+                ArcGolfer.Apply(null);
+                Shader.SetGlobalFloat("_ArcRange", 0);
+                eye.farClipPlane = 8500;
+            }
+            exploring = scene;
+            exploring.SetActive(true);
+            mat.SetActive(scene != coastline);
+            Shader.SetGlobalFloat("_ArcPractice", scene == coastline ? 0 : 1);
+        }
+
+        // Camera positions enter in metres. Never open a round, load player
+        // preferences or simulate a shot from this camera feed.
         [Preserve]
         public void ShowCourse(string json)
         {
@@ -149,49 +198,67 @@ namespace SwingScope
                                   view.east >= 0 && view.south >= 0))
                 return;
 
-            if (coast == null)
+            Vector3 position;
+            float height = view.height;
+            if (view.map == "range" || view.map == "pins")
             {
-                LoadCoast();
-                coastline.SetActive(false);
-                round = new Round();
-                fairways.BindContours(landMaterial);
+                bool pins = view.map == "pins";
+                int index = view.hole - 1;
+                if (index >= (pins ? model.pins.Length : model.spots.Length) ||
+                    view.east > 182.88f || view.south > 329.184f)
+                    return;
+                LoadPractice(pins);
+                Explore(pins ? challenge : explorerRange);
+                var point = pins ? model.pins[index].Center
+                                 : new Vector3(model.spots[index].x, 0, model.spots[index].z);
+                (pins ? targets : explorerLanes).SetVector("_Pin", new Vector4(point.x, point.z, 0, 0));
+                mat.transform.rotation = pins ? Quaternion.LookRotation(point) : Quaternion.identity;
+                // Both practice grids run from -100 to +100 yards across and
+                // from +340 to -20 down the image. The tee is world zero.
+                float east = view.east / PebbleCourse.Yard - 100;
+                float south = view.south / PebbleCourse.Yard - 340;
+                height /= PebbleCourse.Yard;
+                position = (pins ? pinGround : explorerGround).CameraGround(east, south) + Vector3.up * height;
             }
-            if (!(view.east <= coast.width && view.south <= coast.height))
-                return;
-            if (!coastline.activeSelf)
+            else
             {
-                range.SetActive(false);
-                mat.SetActive(false);
-                portrait.SetActive(false);
-                ball.gameObject.SetActive(false);
-                pinnedBall.gameObject.SetActive(false);
-                trace.enabled = pinnedTrace.enabled = pinnedRing.enabled = landingDiamond.enabled = false;
-                ArcGolfer.Apply(null);
-                Shader.SetGlobalFloat("_ArcRange", 0);
-                coastline.SetActive(true);
-                eye.farClipPlane = 8500;
+                if (!string.IsNullOrEmpty(view.map) && view.map != "pebble")
+                    return;
+                if (coast == null)
+                {
+                    LoadCoast();
+                    coastline.SetActive(false);
+                    round = new Round();
+                    fairways.BindContours(landMaterial);
+                }
+                if (!(view.east <= coast.width && view.south <= coast.height))
+                    return;
+                Explore(coastline);
+                round.number = view.hole - 1;
+                BuildHole();
+                position = fairways.CameraGround(view.east, view.south) + Vector3.up * view.height;
             }
-            round.number = view.hole - 1;
-            BuildHole(); // Cached while the camera travels across this hole.
-            var position = fairways.CameraGround(view.east, view.south) + Vector3.up * view.height;
             eye.enabled = true;
-            eye.nearClipPlane = Mathf.Clamp(view.height * .01f, .075f, 10);
+            eye.nearClipPlane = Mathf.Clamp(height * .01f, .075f, 10);
             eye.orthographic = view.pitch == -90;
             eye.fieldOfView = view.fov;
-            eye.orthographicSize = view.height * Mathf.Tan(view.fov * Mathf.Deg2Rad * .5f);
+            eye.orthographicSize = height * Mathf.Tan(view.fov * Mathf.Deg2Rad * .5f);
             eye.transform.SetPositionAndRotation(position, Quaternion.Euler(-view.pitch, view.yaw, 0));
-            Shader.SetGlobalFloat("_ArcHeight", view.height);
+            Shader.SetGlobalFloat("_ArcHeight", height);
         }
 
         void ReturnToRange()
         {
-            if (!coastline || !coastline.activeSelf)
+            if (!exploring)
                 return;
-            coastline.SetActive(false);
+            exploring.SetActive(false);
+            exploring = null;
             range.SetActive(true);
             mat.SetActive(true);
+            mat.transform.rotation = Quaternion.identity;
             ball.gameObject.SetActive(true);
             Shader.SetGlobalFloat("_ArcHeight", 0);
+            Shader.SetGlobalFloat("_ArcPractice", 0);
             Shader.SetGlobalFloat("_ArcRange", 1);
             eye.orthographic = false;
             eye.farClipPlane = 2100;

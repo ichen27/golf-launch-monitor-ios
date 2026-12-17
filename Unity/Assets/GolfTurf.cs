@@ -76,7 +76,9 @@ namespace SwingScope
             bluffMaterial = Dressing(4, style.cliff);
             practiceSea = style.Sea(false);
             practiceGround = new LinksTerrain(LinksStyle.Layout.Range, null, model);
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR
+            practiceGround.ReplayPlane = true;
+#else
             pinGround = new LinksTerrain(LinksStyle.Layout.Pins);
 #endif
         }

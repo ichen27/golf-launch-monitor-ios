@@ -349,7 +349,7 @@ test("Arc Lab uses the existing range in a dedicated Web player with level, host
   assert.match(source("ArcGolfer"), /^#if UNITY_WEBGL && !UNITY_EDITOR/);
   assert.match(source("CoveRange"), /#if UNITY_WEBGL && !UNITY_EDITOR\s+PrepareArcReplay\(\);\s+#else\s+Switch\(Mode\.Pebble\)/);
   assert.match(source("Editor/CoveBuild"), /Build\(BuildTarget\.WebGL, "Builds\/range"\)/);
-  assert.match(source("Tour/LinksTerrain"), /if \(layout == LinksStyle\.Layout\.Range\)\s+return 0;/);
+  assert.match(source("Tour/LinksTerrain"), /if \(layout == LinksStyle\.Layout\.Range && ReplayPlane\)\s+return 0;/);
   assert.match(replay, /gameObject\.name = "ArcReplay"/);
   assert.match(replay, /public void ShowFrame\(string json\)/);
   assert.match(replay, /new Vector3\(xyz\[i \+ 1\], xyz\[i \+ 2\], xyz\[i\]\) \/ PebbleCourse\.Yard/);
@@ -365,12 +365,72 @@ test("Arc Lab's course camera uses the Dimple mesh and never advances or saves a
   assert.match(replay, /round\.number = view\.hole - 1;\s+BuildHole\(\)/);
   assert.match(replay, /CameraGround\(view\.east, view\.south\) \+ Vector3\.up \* view\.height/);
   assert.match(replay, /Quaternion\.Euler\(-view\.pitch, view\.yaw, 0\)/);
-  assert.match(replay, /eye\.orthographicSize = view\.height \* Mathf\.Tan\(view\.fov \* Mathf\.Deg2Rad \* \.5f\)/);
+  assert.match(replay, /eye\.orthographicSize = height \* Mathf\.Tan\(view\.fov \* Mathf\.Deg2Rad \* \.5f\)/);
   assert.match(replay, /ReturnToRange\(\);\s+eye\.enabled = true/);
   assert.doesNotMatch(replay, /PlayerPrefs|\b(?:Switch|StartHole|Ready|Save)\(/);
   const terrain = source("Tour/LinksTerrain");
   assert.match(terrain, /new Vector3\(east, Mathf\.Max\(floor, water\), -south\)/);
   assert.match(terrain, /cuts\.LoadRawTextureData\(field\)/);
+});
+
+test("practice exploration keeps physical relief separate from the flat replay", () => {
+  const source = file => read("../Unity/Assets/" + file + ".cs").toString();
+  const replay = source("ArcReplay");
+  assert.match(source("GolfTurf"), /practiceGround\.ReplayPlane = true/);
+  assert.match(source("CoveRange"), /if \(map\.ReplayPlane\)/);
+  assert.match(replay, /explorerGround = new LinksTerrain\(LinksStyle\.Layout\.Range, null, model\)/);
+  assert.match(replay, /pinGround = new LinksTerrain\(LinksStyle\.Layout\.Pins\)/);
+  assert.match(replay, /view\.map == "range" \|\| view\.map == "pins"/);
+  assert.match(replay, /!string\.IsNullOrEmpty\(view\.map\) && view\.map != "pebble"/);
+  assert.match(replay, /index >= \(pins \? model\.pins\.Length : model\.spots\.Length\)/);
+  assert.match(replay, /view\.east \/ PebbleCourse\.Yard - 100/);
+  assert.match(replay, /view\.south \/ PebbleCourse\.Yard - 340/);
+  assert.match(replay, /height \/= PebbleCourse\.Yard/);
+  assert.match(replay, /\(pins \? pinGround : explorerGround\)\.CameraGround\(east, south\)/);
+  assert.match(source("Editor/CoveBuild"), /ArcPracticeChart\.Write\("Builds\/range\/Build"\)/);
+  const water = read("../Unity/Assets/CoastalKit/Finish.shader").toString();
+  assert.ok(water.includes("grid=float2(100+p.x,340-p.y)"));
+  assert.ok(water.includes("float2(200,360)-grid"));
+  assert.match(source("ArcPracticeChart"), /pixels\[\(height - row - 1\) \* width \+ col\]/);
+});
+
+test("the practice charts project all 15 targets onto their real greens at half a yard per pixel", () => {
+  const { pins, spots } = JSON.parse(resource("Cove.json"));
+  assert.deepEqual(spots.map(p => Math.round(Math.hypot(p.x, p.z))), [52, 102, 151, 226, 307]);
+  assert.deepEqual(pins.map(p => p.yd), [50, 75, 100, 125, 150, 175, 200, 225, 250, 300]);
+  const path = "../Unity/Builds/range/Build/";
+  const built = existsSync(new URL(path + "range.wasm", import.meta.url));
+  const nav = built ? JSON.parse(read(path + "practice-v1")) : null;
+  if (built) assert.deepEqual(Object.keys(nav).sort(), ["pins", "range"]);
+  for (const [name, targets, field] of [["range", spots, "Range"], ["pins", pins, "Pins"]]) {
+    const cut = contours(field, 200, 360, 2);
+    const map = nav?.[name];
+    if (built) {
+      assert.deepEqual(Object.keys(map).sort(), ["height", "holes", "width"]);
+      assert.ok(Math.abs(map.width - 200 * scale.yard) < .0001);
+      assert.ok(Math.abs(map.height - 360 * scale.yard) < .0001);
+      assert.equal(map.holes.length, targets.length);
+      const png = read(path + name + ".png");
+      assert.equal(png.toString("ascii", 1, 4), "PNG");
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 720]);
+    }
+    for (const [i, p] of targets.entries()) {
+      const yards = p.yd ?? Math.round(Math.hypot(p.x, p.z));
+      const tee = [100 * scale.yard, 340 * scale.yard];
+      const pin = [(100 + p.x) * scale.yard, (340 - p.z) * scale.yard];
+      assert.equal(Math.round(dist(tee, pin) / scale.yard), yards);
+      const hole = map?.holes[i];
+      if (built) {
+        assert.deepEqual(Object.keys(hole).sort(), ["route", "yards"]);
+        assert.equal(hole.yards, yards);
+        assert.equal(hole.route.length, 2);
+        assert.ok(dist(pair(hole.route[0]), tee) < .0001);
+        assert.ok(dist(pair(hole.route[1]), pin) < .0001);
+      }
+      const [east, south] = built ? pair(hole.route[1]) : pin;
+      assert.ok(cut(east / scale.yard, south / scale.yard, 0) < -3);
+    }
+  }
 });
 
 test("Arc Lab chart and all 18 routes share one north-up metric grid", () => {

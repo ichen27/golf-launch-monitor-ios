@@ -47,7 +47,7 @@ Treat the comparison as a development diagnostic. It uses reference spin as an i
 ![A seven iron at address in the web version of the range](../examples/range/unity/arc-address.png)
 ![Comparing two paths on the same clock](../examples/range/unity/arc-flight.png)
 
-Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v4.1) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The Web and iOS builds disable the Unity splash screen during scene preparation. Rebuild the player to pick up this setting. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
+Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v5) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The Web and iOS builds disable the Unity splash screen during scene preparation. Rebuild the player to pick up this setting. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
 
 ```sh
 bash Unity/build.sh web
@@ -56,9 +56,32 @@ node --test course/unity.test.js
 
 Set `ARC_UNITY_DIR` in the [Arc Lab server](https://github.com/ichen27/arc-lab) to the absolute path of `Unity/Builds/range/Build`. Open the site with `#unity`. Try **Tests → Examples → 7 iron · Opposite curves, same landing**. Pause at Apex, drag backward and compare the same instant in Side or Top. Those charts also work in the standalone HTML.
 
+### Explore Range and Closest to the Pin
+
+Open `#range` in [Arc Lab](https://github.com/ichen27/arc-lab) for the five Cypress Cove range greens, or `#pins` for all ten Closest to the Pin targets. The v5 Web player loads each practice layout on first use. Move the camera freely or jump to a target. Returning to a shot restores the level replay surface. Exploring leaves shot data, attempts and scores alone.
+
+[Range](../examples/range/unity/arc-range.png) · [Closest to the Pin](../examples/range/unity/arc-pins.png)
+
+Keep `practice-v1`, `range.png` and `pins.png` beside the Web build products. The [chart exporter](../Unity/Assets/ArcPracticeChart.cs) uses the same half-yard contours, banks and elevation model as the player. The navigation JSON contains only map dimensions and tee-to-target routes. Its source is [Cove.json](../Unity/Assets/Resources/Cove.json).
+
+| Map | Web camera selector | Targets in order, yd |
+| --- | --- | --- |
+| Range | `range` | 52, 102, 151, 226, 307 |
+| Closest to the Pin | `pins` | 50, 75, 100, 125, 150, 175, 200, 225, 250, 300 |
+
+The range distances are rounded horizontal distances to the flags. Closest to the Pin uses Dimple’s target labels. Both are fictional practice layouts. Tour Range is a separate mode.
+
+Pass the map selector to `ArcReplay.ShowCourse`. Here `hole` is the one-based target index. This example aims from the tee towards the fifth pin at 150 yd.
+
+```json
+{"map":"pins","hole":5,"east":91.44,"south":310.896,"height":2,"yaw":0,"pitch":-7,"fov":51}
+```
+
+Browser coordinates use metres east and south from the top left. The charts cover 182.88 × 329.184 m, with the tee at (91.44, 310.896). Unity converts once to practice yards, including height and orthographic span. Omitting `map` or using `pebble` opens Pebble Beach. After building, use `node --test course/unity.test.js` to verify every exported target, both charts and the original course.
+
 ### Explore Pebble Beach
 
-In Arc Lab, open `#pebble` with the v4 player to fly over the course or inspect any of the 18 tees and greens. Switching back to replay restores the level practice range. The explorer is a camera view. It never opens a round, changes saved shots or records a score.
+In Arc Lab, open `#pebble` with player v4 or later to fly over the course or inspect any of the 18 tees and greens. Switching back to replay restores the level practice range. The explorer is a camera view. It never opens a round, changes saved shots or records a score.
 
 [Overhead view](../examples/pebble/unity/arc-map.png) · [On the course](../examples/pebble/unity/arc-course.png)
 
