@@ -644,7 +644,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "c0b71003c5d4",
+    "revision": "b4ba4ede72b7",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -670,7 +670,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "db6faa95af5d",
+    "revision": "a6e2e515444c",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -696,7 +696,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "216e661e9ca6",
+    "revision": "9bbeba3c86c2",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -716,7 +716,7 @@ const pieces = [
       "Resources/CoveLit.mat"
     ],
     "kind": "Component",
-    "revision": "71be73fbd722",
+    "revision": "23cafd7554d6",
     "guid": "a184453150e8f409ea4b6a9c1d7aa364"
   }
 ];
