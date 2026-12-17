@@ -199,7 +199,7 @@ struct RecorderView: View {
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
     .onChange(of: aimStage) { _, stage in
-      // Ground marks stay fixed as the square moves to a different hitting spot.
+      // Ground marks stay fixed as the box moves to a different hitting spot.
       if !state.demo && stage == .aligned { step = .zone }
     }
     .onChange(of: state.calibration.height) { _, _ in
@@ -288,7 +288,9 @@ struct RecorderView: View {
   }
 
   private var aimIssue: String? {
-    guard let setup = state.gameSetup else { return "Move the square onto the mat and check lens height." }
+    guard let setup = state.gameSetup, state.demo || state.zone.ground(setup) != nil else {
+      return "Move the center of the box onto the mat and check lens height."
+    }
     if aimStage == .first || (aimStage != .example && state.calibration.matStart == nil) {
       if state.calibration.screenEdge == true {
         return "Tap the left end of the screen’s level bottom edge."
@@ -327,17 +329,19 @@ struct RecorderView: View {
     if state.preview == nil { return "Starting camera…" }
     if state.calibration.up.y <= 0.7 { return "Level the phone with the top edge left." }
     if step == .aim { return aimIssue ?? "Drag either point to adjust." }
-    if !heightEntered { return "Drag the square over the mat. Enter the rear lens height." }
-    if state.gameSetup == nil { return "Move the square off the stripes or check lens height." }
+    if !heightEntered { return "Move the box onto the mat. Enter the rear lens height." }
+    if state.gameSetup == nil || (!state.demo && state.zone.ground(state.calibration) == nil) {
+      return "Move the box off the stripes or check lens height."
+    }
     if aimStage == .aligned, let issue = aimIssue { return issue }
     if state.slowScan || state.outsideBall != nil || (state.candidate != nil && !state.candidateUsable) {
       return state.placementHint
     }
     if state.format?.lightWarning == true { return "Add light around the hitting spot." }
-    if aimStage != .aligned { return "Use Mark aim to set the line with two taps." }
+    if aimStage != .aligned { return "Walls follow the camera. Mark aim along the mat." }
     return state.canStartTracking
       ? "Ball found. Wait for Ready after starting."
-      : "Start with an empty mat or test one ball in the square."
+      : "Start with an empty mat or test one ball in the box."
   }
 
   private var trailEquipment: some View {
@@ -552,7 +556,7 @@ struct RecorderView: View {
                 : "Record one swing. Capture stops after 8 seconds.")
               : state.demo
                 ? "Drag the ring to the ball. Aim the arrow along the ground."
-                : "Move the square over the ball. Aim the arrow along the ground."
+                : "Move the box over the ball. Aim the arrow along the ground."
           ).foregroundStyle(quiet).font(.footnote)
           if !state.demo && !locked, let format = state.format, format.slowShutter {
             Label(
@@ -598,7 +602,7 @@ struct RecorderView: View {
           } else {
             Text(
               state.ballConfirmed || state.demo
-                ? "Check height, tilt and target." : "Waiting for a stable ball in the square."
+                ? "Check height, tilt and target." : "Waiting for a stable ball in the box."
             ).font(.caption).foregroundStyle(caution)
           }
           if !locked {
@@ -696,12 +700,6 @@ struct AlignmentView: View {
                 }
               }
           }
-          // Keep the ball status and measurement above the projected walls.
-          if step != nil, aimStage == .aligned, state.calibration.matStart != nil,
-            let setup = state.gameSetup
-          {
-            aimLane(setup, scale: scale)
-          }
           if state.demo {
             marker(a, ball: true, scale: scale)
           } else {
@@ -762,25 +760,6 @@ struct AlignmentView: View {
         .position(x: geo.size.width / 2, y: geo.size.height / 2)
     }
   }
-  @ViewBuilder private func aimLane(_ setup: Calibration, scale: CGFloat) -> some View {
-    // A screen edge is transverse and a mat edge may be well to the side.
-    // Project the calibrated direction through the ball or empty zone instead.
-    let placed = state.canStartTracking ? state.candidate.flatMap { setup.placed(at: $0) } : nil
-    if let pose = try? (placed ?? setup).solve() {
-      let ground = pose.center - pose.up * (setup.tee + setup.ballRadius)
-      let end = ground + pose.forward * 2
-      if ground.z > 0, end.z > 0 {
-        let foot = setup.project(ground)
-        let target = setup.project(end)
-        SetupLane(
-          origin: CGPoint(x: (foot.x + 0.5) * scale, y: (foot.y + 0.5) * scale),
-          target: CGPoint(x: (target.x + 0.5) * scale, y: (target.y + 0.5) * scale),
-          width: 2 * PlacementZone.half * scale
-        ).allowsHitTesting(false)
-      }
-    }
-  }
-
   private func matMarker(_ point: CGPoint, first: Bool, scale: CGFloat) -> some View {
     Text(first ? "1" : "2").font(.callout.bold()).foregroundStyle(.black)
       .frame(width: 24, height: 24).background(accent, in: Circle())

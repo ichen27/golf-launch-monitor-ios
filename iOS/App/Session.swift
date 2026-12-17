@@ -177,6 +177,7 @@ final class Session: ObservableObject {
 
   func setZone(_ p: Pixel) {
     zone = PlacementZone(p)
+    surface = SurfaceMap()
     clearDetection()
   }
 
@@ -190,7 +191,7 @@ final class Session: ObservableObject {
   func updateBall(_ points: [Pixel], age: TimeInterval = 0) {
     slowScan = age >= BallAlignment.freshness
     let candidates = slowScan ? [] : points
-    let match = alignment.update(candidates, in: zone)
+    let match = alignment.update(candidates, in: zone.projected(in: calibration))
     candidate = alignment.candidate
     outsideBall =
       candidate == nil
@@ -211,6 +212,7 @@ final class Session: ObservableObject {
   }
   var candidateUsable: Bool {
     guard let candidate else { return false }
+    guard zone.ground(calibration)?.contains(candidate) == true else { return false }
     if phase == .setup { return calibration.inRange(candidate) }
     return calibration.placed(at: candidate) != nil
   }
@@ -226,7 +228,7 @@ final class Session: ObservableObject {
   var placementHint: String {
     if slowScan { return "Detection delayed · wait for a fresh scan" }
     guard candidate != nil else {
-      return outsideBall == nil ? swingStatus : "Move the ball inside the square"
+      return outsideBall == nil ? swingStatus : "Move the ball inside the box"
     }
     if !candidateUsable { return "Move ball off stripes or adjust setup" }
     return canStartTracking ? "Ball found · checking stability" : "Hold the ball still"
@@ -237,7 +239,7 @@ final class Session: ObservableObject {
     switch event {
     case .waiting:
       inspectCamera = false
-      swingStatus = "Place the ball inside the square"
+      swingStatus = "Place the ball inside the box"
     case .armed: swingStatus = "Ready · swing now"
     case .impact:
       swingStatus = "Checking ball"
@@ -251,7 +253,7 @@ final class Session: ObservableObject {
   // while marking the mat. PlacementTracker supplies the origin for each shot.
   var gameSetup: Calibration? {
     if demo { return calibration }
-    guard let point = zone.previewPoint(in: calibration) else { return nil }
+    guard let point = zone.projected(in: calibration).previewPoint(in: calibration) else { return nil }
     var setup = calibration
     setup.ball = point
     return setup
@@ -603,6 +605,9 @@ final class Session: ObservableObject {
   }
   func lockForPlay() {
     do {
+      guard demo || zone.ground(calibration) != nil else {
+        throw Issue("Move the center of the box onto the mat and check lens height.")
+      }
       guard let setup = gameSetup, format != nil, demo || setup.matStart != nil else {
         throw Issue("Check the ball zone and mark both aim points.")
       }
@@ -625,7 +630,7 @@ final class Session: ObservableObject {
   func lock() {
     do {
       guard hasBall, format != nil else {
-        throw Issue("Place the square over the resting ball.")
+        throw Issue("Place the box over the resting ball.")
       }
       _ = try calibration.solve()
       lockCamera()

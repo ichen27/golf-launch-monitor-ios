@@ -10,6 +10,17 @@ final class FullSwingTests: XCTestCase {
       camera: "Test camera", demo: false)
   }
 
+  func testPracticeMatOnWiderLensKeepsVideoWithoutScoring() throws {
+    let up = V3(-1, 0, 0)
+    let line = PortraitTargetLine(nearRaw: Pixel(750, 270), farRaw: Pixel(615, 270))
+    for marks in [nil, line] {
+      let heading = try PortraitGeometry.zoneForward(marks, up: up, focal: 600, lensCM: 90)
+      XCTAssertEqual(heading.z, 1, accuracy: 0.001)
+      XCTAssertThrowsError(try PortraitGeometry.zoneAlignment(
+        ballRaw: Pixel(700, 270), up: up, focal: 600, lensCM: 90, teeMM: 0, targetLine: marks))
+    }
+  }
+
   func testMeasuredAimShowsSignedAngleInUprightPreview() throws {
     // A horizontal camera facing a line 2–4 m ahead. On the upright
     // display, increasing lateral position decreases the sensor row.

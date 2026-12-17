@@ -37,6 +37,7 @@ enum PortraitMode: String, CaseIterable {
   let countdown = FlightCountdown()
   @Published var mode = PortraitMode.range
   @Published private(set) var zone: PortraitZone?
+  @Published private(set) var restingBall: Pixel?
   @Published private(set) var active = false
   @Published private(set) var armed = false
   @Published private(set) var pending = false
@@ -258,6 +259,7 @@ enum PortraitMode: String, CaseIterable {
     }
     captureFailure = nil
     self.zone = zone
+    restingBall = nil
     monitor = source
     active = true
     #if targetEnvironment(simulator)
@@ -302,6 +304,7 @@ enum PortraitMode: String, CaseIterable {
     reading = nil
     feedback = ""
     armed = false
+    restingBall = nil
     if needsMarks {
       // The old measured aim depends on the original ball height. A pause
       // preserves this round and lets the player mark the new position.
@@ -322,6 +325,8 @@ enum PortraitMode: String, CaseIterable {
 
   func receive(_ event: PortraitMonitor.Event) {
     switch event {
+    case .located(let point):
+      restingBall = point
     case .armed, .searching, .lowContrast:
       candidateEligible = nil
       if case .armed = event, !paused {
@@ -330,9 +335,11 @@ enum PortraitMode: String, CaseIterable {
         captureFailure = nil
       } else {
         armed = false
+        restingBall = nil
       }
       if case .lowContrast = event { lowContrast = true } else { lowContrast = false }
     case .checking:
+      restingBall = nil
       if candidateEligible == nil { candidateEligible = canPlay }
       armed = false
     case .review(let id):
@@ -343,6 +350,7 @@ enum PortraitMode: String, CaseIterable {
       reading = nil
       feedback = "Saving video for review"
     case .departure(let id):
+      restingBall = nil
       guard capturing.insert(id).inserted else { return }
       last = id
       captureFailure = nil
@@ -524,6 +532,7 @@ enum PortraitMode: String, CaseIterable {
     active = false
     token = UUID()
     monitor = nil
+    restingBall = nil
     recorder.monitor(nil)
     countdown.finish(play: false)
     let cancel = reply

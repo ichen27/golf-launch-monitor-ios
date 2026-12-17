@@ -20,6 +20,19 @@ struct SurfaceMap {
   /// tile suppresses small reflections, dimples and gaps between floorboards.
   struct Samples {
     let colors: [SIMD3<Float>]
+    init?(luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int) {
+      guard width >= columns, height >= rows, stride >= width else { return nil }
+      colors = (0..<(columns * rows)).map { index in
+        let x = index % columns * step + 7
+        let y = index / columns * step + 7
+        func sample(_ dx: Int, _ dy: Int) -> UInt8 {
+          luma[((y + dy) * height / 540) * stride + (x + dx) * width / 960]
+        }
+        let a = sample(-4, -4), b = sample(0, 0), c = sample(4, 4)
+        return SIMD3(repeating: Float(max(min(a, b), min(max(a, b), c))))
+      }
+    }
+
     init?(_ image: CVPixelBuffer) {
       guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
         CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess
@@ -48,7 +61,17 @@ struct SurfaceMap {
 
   init() {}
   init(_ samples: Samples, zone: PlacementZone, calibration: Calibration) {
-    guard calibration.focal > 100, calibration.up.y > 0.7, calibration.height > 0 else { return }
+    self.init(samples, center: zone.center, calibration: calibration)
+  }
+
+  init(_ samples: Samples, center: Pixel, calibration: Calibration) {
+    guard calibration.focal > 100, abs(simd_length(calibration.up) - 1) < 0.025,
+      calibration.height > 0 else { return }
+    // The lower half of the preview is +X on an upright phone. Near a
+    // straight-down mount use the image rows as the sampling direction.
+    let vertical = SIMD2(-calibration.up.x, calibration.up.y)
+    let downImage = simd_length(vertical) > 0.05 ? simd_normalize(vertical) : SIMD2(0, 1)
+    let acrossImage = SIMD2(downImage.y, -downImage.x)
     let colors = samples.colors
     var eligible = [Bool](repeating: false, count: colors.count)
     var seeds = [Int]()
@@ -60,7 +83,8 @@ struct SurfaceMap {
         colors[i].max() > 24
       else { continue }
       eligible[i] = true
-      if abs(point.x - zone.center.x) < 55 && (18...76).contains(point.y - zone.center.y) {
+      let delta = SIMD2(point.x - center.x, point.y - center.y)
+      if abs(simd_dot(acrossImage, delta)) < 55 && (18...76).contains(simd_dot(downImage, delta)) {
         seeds.append(i)
       }
     }

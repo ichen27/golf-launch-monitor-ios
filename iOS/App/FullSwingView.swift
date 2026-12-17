@@ -71,7 +71,7 @@ struct PortraitSetup: Codable {
     guard viewpoint == .trailArm, mounted, !busy, !markingLine, preview != nil,
       supportsAuto, PortraitAnalysis.available
     else { return nil }
-    if zoneMode { return zone.map { .zone($0, foam: useFoam) } }
+    if zoneMode { return projectedZone.map { .zone($0, foam: useFoam) } }
     return marks.first.map { .mark(viewpoint.rawPoint($0), foam: useFoam) }
   }
 
@@ -95,6 +95,35 @@ struct PortraitSetup: Codable {
 
   private var timer: Task<Void, Never>?
   private var up = V3.zero
+  // Suppress sensor jitter without rearming the trigger on every preview frame.
+  private var planeUp = V3.zero
+  private var monitoring = false
+  private(set) var surface = SurfaceMap()
+  private var matCalibration: Calibration {
+    var c = Calibration.initial
+    c.up = planeUp
+    c.focal = focal / 2
+    c.height = Double(lensCM) / 100
+    c.tee = Double(teeMM) / 1000
+    c.foam = useFoam && profile.isValid ? profile : nil
+    return c
+  }
+
+  func ground(_ area: PortraitZone, ball: Pixel?) -> GroundGuide? {
+    let c = matCalibration
+    guard let direction = try? PortraitGeometry.zoneForward(area.targetLine,
+      up: c.up, focal: c.focal, lensCM: lensCM) else { return nil }
+    let half = Double(min(area.maxX - area.minX, area.maxY - area.minY)) / 2
+    return GroundGuide(calibration: c, center: area.center, half: half, forward: direction,
+      ball: ball, length: 6, wallHeight: 0.48)
+  }
+
+  var projectedZone: PortraitZone? {
+    guard var zone, let guide = ground(zone, ball: nil) else { return nil }
+    zone.footprint = guide.footprint
+    return zone
+  }
+
   private var focal = 0.0
   private var active: FullSwingClip?
   @Published private(set) var preview: CGImage?
@@ -169,6 +198,7 @@ struct PortraitSetup: Codable {
     status = ""
     let line = box?.targetLine ?? zone?.targetLine
     zone = box
+    surface = SurfaceMap()
     if box == nil { clearLine() } else { zone?.targetLine = line }
     marks = []
   }
@@ -224,7 +254,10 @@ struct PortraitSetup: Codable {
 
   func canStart(_ mode: PortraitMode) -> Bool {
     guard ready, supportsAuto, mode == .practice || selection.problem == nil else { return false }
-    if zoneMode { return !markingLine && zone?.valid == true }
+    if zoneMode {
+      return !markingLine && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
+        && projectedZone?.valid == true
+    }
     return !marks.isEmpty && (mode == .practice || gameProblem == nil)
   }
   @Published private(set) var sweeping = false
@@ -263,6 +296,7 @@ struct PortraitSetup: Codable {
       lensCM = take.lensCM ?? 90
       info = take.capture
       up = V3(take.upRaw)
+      planeUp = up
       focal = take.focalPixels
       readout = take.configuredReadoutSeconds
       status = ""
@@ -402,16 +436,24 @@ struct PortraitSetup: Codable {
         let preferred = ExposureLimit.saved()
         let limit: ExposureLimit = viewpoint == .trailArm && preferred == .auto ? .twoMS : preferred
         camera.start(exposureLimit: limit, scanPreview: false) {
-          [weak self] frame, up, f, _, _, info in
+          [weak self] frame, up, f, _, samples, info in
           guard let self, self.requested else { return }
           self.preview = frame
           self.up = up
+          if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
+            self.planeUp = up
+          }
           if let lineUp = self.lineUp, simd_distance(up, lineUp) >= 0.035 {
             self.clearLine()
             self.zone = nil
             self.status = "Phone moved. Check the zone and mark the line again."
           }
           self.focal = f * Double(info.width) / 960
+          if let samples, let zone = self.zone, self.zoneMode {
+            self.surface = SurfaceMap(samples, center: zone.center, calibration: self.matCalibration)
+          } else if self.zone == nil {
+            self.surface = SurfaceMap()
+          }
           if self.info?.timingKey != info.timingKey {
             if self.info == nil {
               self.status = ""
@@ -482,7 +524,7 @@ struct PortraitSetup: Codable {
     guard let info, mounted else { return "Mount the phone upright." }
     if let correction = PortraitGeometry.tiltCorrection(up) { return correction }
     if marks.isEmpty {
-      return "Tap the center of the ball in the square."
+      return "Tap the center of the ball in the box."
     }
     if marks.count == 1 {
       return "Tap the floor 1–2 m beyond the ball, straight toward the target."
@@ -512,7 +554,7 @@ struct PortraitSetup: Codable {
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
     if zoneMode && zone == nil {
-      return "Tap the mat to place the square."
+      return "Tap the mat to place the box."
     }
     if markingLine {
       return firstFloorMark == nil
@@ -527,6 +569,12 @@ struct PortraitSetup: Codable {
       return mode == .practice ? "Video only · No estimates for this club and tee." : issue
     }
     if zoneMode {
+      if projectedZone == nil { return "Move the box onto the ground and check lens height." }
+      if !PortraitGeometry.trainedFocal.contains(focal / 2) {
+        return mode == .practice
+          ? "Video only · This lens is outside the trained field of view."
+          : "Lens unsupported for estimates. Choose Record only for video."
+      }
       if useFoam && !profile.isValid { return "Check the foam ball’s weight and diameter." }
       if useFoam && mode != .practice && !ClubLab.available {
         return "Foam scoring unavailable. Use Record only."
@@ -534,7 +582,10 @@ struct PortraitSetup: Codable {
       switch detection {
       case .found: return "Ball found · Start before swinging."
       case .lowContrast: return "Low contrast · Try brighter light or a different mat."
-      case .searching: return "Move the square onto the mat. Place one ball inside to check."
+      case .searching:
+        return surface.visible
+          ? "Ground estimated · Place one ball in the box."
+          : "Move the box onto the mat. Place one ball inside to check."
       }
     }
     if viewpoint == .trailArm, PortraitAnalysis.available {
@@ -561,6 +612,7 @@ struct PortraitSetup: Codable {
   }
 
   func monitor(_ source: PortraitMonitor?) {
+    monitoring = source != nil
     camera.setPortraitMonitor(source)
     status = ""
   }
@@ -580,7 +632,7 @@ struct PortraitSetup: Codable {
       #endif
       try play.start(
         snapshot(info, id: id), recorder: self,
-        ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? zone : nil)
+        ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? projectedZone : nil)
       rememberSetup()
       savedPortrait = nil
     } catch { status = error.localizedDescription }
@@ -972,7 +1024,7 @@ struct FullSwingView: View {
                 recorder.toggleLine()
                 guide = false
               }.disabled(recorder.zone == nil).accessibilityIdentifier("markPortraitAim")
-              Button("Reset square and aim") {
+              Button("Reset box and aim") {
                 recorder.resetZone()
                 guide = false
               }
@@ -995,7 +1047,7 @@ struct FullSwingView: View {
             )
             Text(
               recorder.zoneMode
-                ? "Tap to move the square or drag a corner to resize it. You can start with an empty mat. Use one ball in the square. Mark aim with two taps on a floor line 1–2 m apart, near end first. Mark again if you move the phone."
+                ? "Tap to move the box or drag a corner to resize it. You can start with an empty mat. Use one ball in the box. Mark aim with two taps on a floor line 1–2 m apart, near end first. Mark again if you move the phone."
                 : "Tap the ball, then a point on the floor 1–2 m ahead on the target line. Replace each ball on the same mark."
             )
             Text(
@@ -1255,7 +1307,7 @@ struct PortraitZoneBox: View {
     }
     .allowsHitTesting(false)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Ball placement square")
+    .accessibilityLabel("Ball placement box")
     .accessibilityIdentifier("portraitStanceGuide")
   }
 }
@@ -1275,32 +1327,36 @@ private struct PortraitBallConfirmation: View {
 }
 
 /// The aim lane follows a measured resting ball during setup. If the mat is
-/// empty, its origin is only a visual guide at the middle of the square.
+/// empty, its origin is only a visual guide at the middle of the box.
 struct PortraitZoneGuide: View {
   @ObservedObject var recorder: FullSwingRecorder
   let zone: PortraitZone?
   var locked = false
   var editing = false
+  var liveBall: Pixel?
 
   var body: some View {
     GeometryReader { geo in
       if let zone, !recorder.markingLine {
-        let found = editing && zone == recorder.zone ? recorder.displayedBall : nil
-        let origin = found ?? Pixel(zone.displayed.midX, zone.displayed.midY)
-        if let walls = recorder.aimLane(from: origin, line: zone.targetLine) {
-          PortraitAimLane(ball: origin, walls: walls, marked: zone.targetLine != nil)
-        }
-        PortraitZoneBox(zone: zone, locked: locked || found != nil)
-        if let found { PortraitBallConfirmation(point: found, size: geo.size) }
-        if editing {
-          let rect = zone.displayed
-          ForEach(0..<4, id: \.self) { index in
-            Circle().fill(.white).frame(width: 9, height: 9)
-              .shadow(color: .black.opacity(0.6), radius: 1)
-              .position(
-                x: (index % 2 == 0 ? rect.minX : rect.maxX) * geo.size.width,
-                y: (index < 2 ? rect.minY : rect.maxY) * geo.size.height)
+        let raw = editing && zone == recorder.zone ? recorder.detection.center : liveBall
+        if let guide = recorder.ground(zone, ball: raw) {
+          GroundOverlay(guide: guide, portrait: true, locked: locked || guide.ball != nil,
+            surface: recorder.surface, handles: editing)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Projected mat and direction walls")
+            .accessibilityValue(zone.targetLine == nil ? "Camera aim" : "Floor aim")
+            .accessibilityIdentifier("portraitAimLane")
+          Color.clear.accessibilityElement().accessibilityLabel("Ball placement box")
+            .accessibilityIdentifier("portraitStanceGuide")
+          if let found = guide.ball {
+            if let frame = recorder.preview {
+              AddressShaft(frame: frame, ball: found, diameter: guide.diameter, portrait: true)
+            }
+            PortraitBallConfirmation(
+              point: Pixel((539.5 - found.y) / 540, (found.x + 0.5) / 960), size: geo.size)
           }
+        } else {
+          PortraitZoneBox(zone: zone)
         }
       }
     }.allowsHitTesting(false)
@@ -1313,7 +1369,7 @@ private struct PortraitZonePicker: View {
   var body: some View {
     GeometryReader { geo in
       let box: (DragGesture.Value) -> PortraitZone = { drag in
-        let initial = recorder.zone ?? .suggested(low: recorder.lowFraming)
+        let initial = recorder.projectedZone ?? recorder.zone ?? .suggested(low: recorder.lowFraming)
         return initial.adjusted(from: drag.startLocation, to: drag.location, in: geo.size)
       }
       if recorder.preview != nil && recorder.mounted {

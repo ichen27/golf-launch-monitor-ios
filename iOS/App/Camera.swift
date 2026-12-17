@@ -553,7 +553,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // center check runs on every frame and the detector only verifies it.
     let interval = watch?.event == .waiting ? 0.078 : 0.15
     let scan = scanPreview && recording == nil && pts.seconds - lastScan >= interval
-    if scan { lastScan = pts.seconds }
+    // The portrait scanner runs separately at sensor cadence. Share the
+    // throttled preview pass for its mat samples, without a second ball scan.
+    let sampleMat = scan || (!scanPreview && recording == nil && sweep == nil
+      && pts.seconds - lastScan >= 0.15)
+    if sampleMat { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
     let began = ProcessInfo.processInfo.systemUptime
@@ -579,7 +583,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
       }
       let marks: PreviewScan? = suggestions.map { ($0, began) }
-      let samples = scan ? SurfaceMap.Samples(pixel) : nil
+      let samples = sampleMat ? SurfaceMap.Samples(pixel) : nil
       DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, samples, info) }
     }
   }

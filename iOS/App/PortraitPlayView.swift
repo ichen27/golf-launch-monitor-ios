@@ -389,7 +389,7 @@ struct PortraitPlayView: View {
           .aspectRatio(9.0 / 16, contentMode: .fit)
           .overlay {
             if let zone = play.zone {
-              PortraitZoneGuide(recorder: recorder, zone: zone, locked: ready)
+              PortraitZoneGuide(recorder: recorder, zone: zone, locked: ready, liveBall: play.restingBall)
             } else if let mark = recorder.marks.first {
               GeometryReader { geo in
                 Circle().stroke(ready ? Color.green : .white, lineWidth: 2)
@@ -404,7 +404,7 @@ struct PortraitPlayView: View {
       if !ready && !finishing && !awaitingChoice && !rendererError && !play.paused
         && play.displayedLabShot == nil
       {
-        Text(play.zone == nil ? "Place the ball on the mark" : "Place one ball in the square")
+        Text(play.zone == nil ? "Place the ball on the mark" : "Place one ball in the box")
           .font(.footnote.weight(.semibold)).foregroundStyle(.white)
           .padding(.horizontal, 12).padding(.vertical, 9)
           .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
