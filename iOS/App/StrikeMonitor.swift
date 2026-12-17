@@ -89,11 +89,37 @@ private final class StrikeConfig {
   private var aim: StrikeProcessor.Aim?
   private var revision = 0
   private var marked = false
+  private var collecting = false
+  private var committed = false
+
+  var clubLocked: Bool { lock.withLock { collecting || committed } }
+
+  // Recheck under the same lock that records departure. Revoke the previous
+  // aim before changing the UI and tee, even if preferences take time to save.
+  func beginClubChange() -> Bool {
+    lock.withLock {
+      guard !collecting, !committed else { return false }
+      revision += 1
+      aim = nil
+      return true
+    }
+  }
+
+  func noteFrame(revision: Int, collecting: Bool, committed: Bool) {
+    lock.withLock {
+      guard self.revision == revision else { return }
+      self.collecting = collecting
+      // Hold the lock through the handoff to receive() on the main queue.
+      self.committed = self.committed || committed
+    }
+  }
 
   func snapshot() -> (StrikeProcessor.Aim?, Int, Bool) { lock.withLock { (aim, revision, marked) } }
   func set(_ value: StrikeProcessor.Aim?, marked: Bool = false) {
     lock.withLock {
       revision += 1
+      collecting = false
+      committed = false
       aim = value
       self.marked = marked
     }
@@ -101,7 +127,8 @@ private final class StrikeConfig {
 }
 
 @MainActor final class StrikeMonitor: ObservableObject {
-  let close, closeDriver: Bool
+  let close: Bool
+  static let closeClubs = ["Driver", "7 iron"]
   private let camera: StrikeCamera
   private let config = StrikeConfig()
   private let sessionID = UUID()
@@ -157,7 +184,6 @@ private final class StrikeConfig {
   init(close: Bool = false, closeDriver: Bool = false) {
     club = close ? (closeDriver ? "Driver" : "7 iron") : ClubBag.current()
     self.close = close
-    self.closeDriver = close && closeDriver
     let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
     lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
     teeMM = (close ? closeDriver : ClubBag.current() == "Driver") ? 35 : 0
@@ -169,12 +195,13 @@ private final class StrikeConfig {
       let ground = aim.flatMap {
         StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close)
       }
-      guard
-        let update = processor.observe(
-          luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
-          tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
-          exposure: exposure, chroma: chroma, inZone: ground?.contains)
-      else { return }
+      let update = processor.observe(
+        luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
+        tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
+        exposure: exposure, chroma: chroma, inZone: ground?.contains)
+      config.noteFrame(revision: revision, collecting: processor.collectingFlight,
+        committed: update?.burst != nil)
+      guard let update else { return }
       // Copy only sparse intensities before releasing the borrowed sensor plane.
       let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
       // As soon as the processor commits an attempt the frames are owned.
@@ -241,11 +268,26 @@ private final class StrikeConfig {
     refresh()
   }
 
-  func selectClub(_ name: String) {
-    guard !close, ClubBag.valid(name), name != club else { return }
-    UserDefaults.standard.set(name, forKey: ClubBag.key)
+  var canSelectClub: Bool {
+    !reviewing && !marking && !keeping && !processing && !saveFailed && !config.clubLocked
+  }
+
+  @discardableResult func selectClub(_ name: String) -> Bool {
+    guard canSelectClub, ClubBag.valid(name), !close || Self.closeClubs.contains(name)
+    else { return false }
+    guard name != club else { return true }
+    guard config.beginClubChange() else { return false }
     club = name
     teeMM = name == "Driver" ? 35 : 0
+    if !close { UserDefaults.standard.set(name, forKey: ClubBag.key) }
+    return true
+  }
+
+  var ready: Bool {
+    guard watching, canStart, !reviewing, !config.clubLocked,
+      let update, let ball = update.ball else { return false }
+    if useFoam { return true }
+    return close ? TrailImpact.usableExposure(update.exposure) : (13...26).contains(ball.diameter)
   }
 
   func keepHistory() {

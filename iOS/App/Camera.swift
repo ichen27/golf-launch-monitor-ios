@@ -561,6 +561,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     previewing = true
     lastPreview = pts.seconds
     let began = ProcessInfo.processInfo.systemUptime
+    let portraitFrame = !scanPreview
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
@@ -584,7 +585,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       }
       let marks: PreviewScan? = suggestions.map { ($0, began) }
       let samples = sampleMat ? SurfaceMap.Samples(pixel) : nil
-      DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, samples, info) }
+      DispatchQueue.main.async {
+        self.previewCallback?(frame, up, f, marks, samples, info)
+        ClubScanner.shared.offer(frame, orientation: portraitFrame ? .right : .up, capturedAt: began)
+      }
     }
   }
 }

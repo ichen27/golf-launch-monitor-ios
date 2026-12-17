@@ -380,6 +380,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     // At most one preview may be rendering or waiting for the main queue.
     guard time - lastPreview >= 0.08, previewSlot.wait(timeout: .now()) == .success else { return }
     lastPreview = time
+    let began = ProcessInfo.processInfo.systemUptime
     render.async {
       let scale = 960 / CGFloat(CVPixelBufferGetWidth(pixel))
       let image = CIImage(cvPixelBuffer: pixel).transformed(by: .init(scaleX: scale, y: scale))
@@ -393,6 +394,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
           return
         }
         self.onPreview?(frame)
+        ClubScanner.shared.offer(frame, orientation: .up, capturedAt: began)
       }
     }
   }

@@ -53,8 +53,10 @@ enum PortraitMode: String, CaseIterable {
   }
 
   struct Reading {
+    let id: UUID
     let speed: Double
     let carry: Double
+    let side: Double
   }
   @Published private(set) var reading: Reading?
   @Published private(set) var feedback = ""
@@ -288,7 +290,8 @@ enum PortraitMode: String, CaseIterable {
   }
 
   private func changeSelection(_ next: PortraitClubSelection, recorder: FullSwingRecorder) {
-    guard active, !finishingSwing, next.problem == nil, recorder.selection != next else { return }
+    guard active, !finishingSwing, !checking, (mode == .practice || next.problem == nil),
+      recorder.selection != next else { return }
     let needsMarks = zone == nil && recorder.teeMM != next.teeMM
     if recorder.club == next.name {
       recorder.setTeeHeight(next.teeMM)
@@ -443,7 +446,8 @@ enum PortraitMode: String, CaseIterable {
       }
       reads += 1
       if last == clip.id {
-        reading = Reading(speed: flight.launch.mph, carry: flight.carryYards)
+        reading = Reading(id: clip.id, speed: flight.launch.mph, carry: flight.carryYards,
+          side: flight.sideYards)
         feedback = mode != .practice && !eligible ? "Video only" : ""
       }
       guard let payload, let callback = reply else { return }

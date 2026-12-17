@@ -125,7 +125,27 @@ test("pin scoring uses first contact even if roll crosses the green edge", () =>
   assert.equal(hold.carry, practice.carry);
 });
 
-import { courseCamera, playback, rangeCamera, swingInput } from "./playback.js";
+import { courseCamera, gameNotice, playback, rangeCamera, swingInput } from "./playback.js";
+
+test("live Trail reports landings without opting into portrait aim controls", async (t) => {
+  const calls = [];
+  globalThis.window = {
+    webkit: {messageHandlers: {swingWatch: {postMessage: (command) => calls.push(command)}}}
+  };
+  t.after(() => { delete globalThis.window; });
+  await gameNotice("landed"); // preview
+  assert.deepEqual(calls, []);
+  window.swingScopeAuto = true;
+  await gameNotice("inspect");
+  await gameNotice("return");
+  await gameNotice("landed");
+  assert.deepEqual(calls, ["landed"]);
+  window.swingScopePortrait = true;
+  await gameNotice("inspect");
+  await gameNotice("return");
+  await gameNotice("landed");
+  assert.deepEqual(calls, ["landed", "inspect", "return", "landed"]);
+});
 
 test("the ball and tracer use first contact and actual trajectory times", () => {
   const capture = {id:"real",club:"Iron",speed:102,loft:22,direction:6,spin:5800,axis:8};

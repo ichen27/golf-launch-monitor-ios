@@ -72,33 +72,3 @@ extension PortraitZone {
     return Self(minX: x, maxX: x + width - 1, minY: y, maxY: y + width - 1, targetLine: targetLine)
   }
 }
-
-/// Speech is optional and never takes ownership of the camera's audio session.
-@MainActor final class PortraitCallouts: ObservableObject {
-  private lazy var voice: AVSpeechSynthesizer = {
-    let synth = AVSpeechSynthesizer()
-    synth.usesApplicationAudioSession = false
-    return synth
-  }()
-  private var announcedReady = false
-  private var speaking = false
-
-  func stop() {
-    if speaking { voice.stopSpeaking(at: .immediate) }
-    speaking = false
-  }
-
-  func ready() {
-    guard !announcedReady else { return }
-    announcedReady = true
-    say("Ready to swing.")
-  }
-
-  func say(_ words: String) {
-    stop()
-    let cue = AVSpeechUtterance(string: words)
-    cue.voice = AVSpeechSynthesisVoice(language: "en-US")
-    voice.speak(cue)
-    speaking = true
-  }
-}

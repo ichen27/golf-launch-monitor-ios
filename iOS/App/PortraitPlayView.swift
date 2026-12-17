@@ -23,8 +23,7 @@ struct PortraitPlayView: View {
   @ObservedObject var countdown: FlightCountdown
   @ObservedObject var session: Session
   let leave: () -> Void
-  @AppStorage("Dimple.speakShots") private var speak = false
-  @StateObject private var speech = PortraitCallouts()
+  @StateObject private var assist = HandsFree()
   @State private var loading = true
   @State private var failed = false
   @State private var unavailable = false
@@ -141,6 +140,15 @@ struct PortraitPlayView: View {
       footer
     }
     .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
+    .handsFree(
+      assist, active: !finished && !play.paused && !rendererError && !end && !editingTee,
+      canSelect: play.active && play.canPlay && !finishing && !awaitingChoice,
+      club: recorder.club, ready: ready
+    ) { name in
+      guard play.canPlay, !finishing, !awaitingChoice else { return false }
+      play.changeClub(name, recorder: recorder)
+      return recorder.club == name
+    }
     .onAppear {
       UIApplication.shared.isIdleTimerDisabled = true
       if play.mode.rendersGame {
@@ -148,7 +156,6 @@ struct PortraitPlayView: View {
       }
     }
     .onDisappear {
-      speech.stop()
       UIApplication.shared.isIdleTimerDisabled = false
     }
     .onChange(of: rendererError, initial: true) { _, error in
@@ -159,24 +166,26 @@ struct PortraitPlayView: View {
       }
     }
     .onChange(of: play.paused) { _, paused in
-      if paused { speech.stop() } else { play.recheckBall(recorder) }
+      if !paused { play.recheckBall(recorder) }
     }
-    .onChange(of: speak) { _, enabled in if !enabled { speech.stop() } }
-    .onChange(of: ready) { wasReady, nowReady in
-      if speak && nowReady { speech.ready() }
-      if wasReady && !nowReady { speech.stop() }
+    .onChange(of: play.checking) { _, checking in
+      if checking { assist.silence() }
+    }
+    .onChange(of: play.captureFailure) { _, failure in
+      if failure != nil { assist.error() }
     }
     .onChange(of: play.missedID) { _, id in
-      if speak && id != nil && !play.paused && !inFlight { speech.say("Video saved. No score.") }
+      if let id, !play.paused && !inFlight { assist.noRead(id) }
+    }
+    .onChange(of: play.reading?.id) { _, _ in
+      if practice, let reading = play.reading {
+        assist.result(id: reading.id, carry: reading.carry, side: reading.side)
+      }
     }
     .onChange(of: play.displayedLabShot?.id) { _, _ in
-      guard let shot = play.displayedLabShot,
-        let flight = shot.rangeFlight ?? shot.analysis?.regulationProjection
-      else { return }
-      announce(carry: flight.carryYards, side: flight.sideYards)
+      if let shot = play.displayedLabShot { assist.shot(shot) }
     }
     .onChange(of: recorder.club) { _, _ in
-      speech.stop()
       resultID = nil
     }
     .onChange(of: play.reservation) { _, id in
@@ -284,6 +293,7 @@ struct PortraitPlayView: View {
       Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
       Spacer()
       if !finished {
+        HandsFreeButton(assist: assist)
         Button {
           play.keepRecent()
         } label: {
@@ -472,15 +482,7 @@ struct PortraitPlayView: View {
     else { return }
     lastGameShot = shot
     resultID = id
-    announce(carry: game.carry / 0.9144, side: game.signedOffline(at: game.end) / 0.9144)
-  }
-
-  private func announce(carry: Double, side: Double) {
-    guard speak && !play.paused else { return }
-    let miss =
-      abs(side) < 0.5
-      ? "on line" : String(format: "%.0f yards ", abs(side)) + (side < 0 ? "left" : "right")
-    speech.say(String(format: "%.0f yards carry, ", carry) + miss + ".")
+    assist.game(game)
   }
 
   private func results(_ shot: GameStroke) -> some View {
@@ -545,7 +547,7 @@ struct PortraitPlayView: View {
         .accessibilityIdentifier("portraitLiveTee")
       }
       ForEach(ClubBag.groups.reversed(), id: \.title) { group in
-        let clubs = group.clubs.filter { PortraitGeometry.clubKey($0) != nil }
+        let clubs = group.clubs.filter { practice || PortraitGeometry.clubKey($0) != nil }
         if !clubs.isEmpty {
           Section(group.title) {
             ForEach(clubs, id: \.self) { club in

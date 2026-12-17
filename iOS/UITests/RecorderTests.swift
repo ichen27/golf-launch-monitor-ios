@@ -32,6 +32,58 @@ final class RecorderTests: XCTestCase {
       XCTAssertLessThan(app.frame.width, app.frame.height)
     }
 
+    func testHandsFreeOptionsFollowCameraChanges() {
+      let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.commands", "NO"]
+      app.launch()
+      let control = app.buttons["handsFree"]
+      func toggle(_ id: String, _ label: String) {
+        XCTAssertTrue(control.waitForExistence(timeout: 12))
+        control.tap()
+        let item = app.descendants(matching: .any).matching(
+          NSPredicate(format: "identifier == %@ OR label == %@", id, label)
+        ).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        if !item.waitForNonExistence(timeout: 2) {
+          app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6)).tap()
+        }
+      }
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 15))
+      app.buttons["range"].tap()
+      XCTAssertTrue(app.buttons["position.behind"].waitForExistence(timeout: 6))
+      app.buttons["position.behind"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(control.waitForExistence(timeout: 10))
+      let before = control.value as? String ?? ""
+      toggle("speakShots", "Speak shot results")
+      XCTAssertNotEqual((control.value as? String ?? "").contains("Spoken results"),
+        before.contains("Spoken results"))
+      toggle("scanClubs", "Detect club markings")
+      let changed = control.value as? String ?? ""
+      XCTAssertNotEqual(changed.contains("Club detection"), before.contains("Club detection"))
+      capture("Hands-free Behind")
+      app.buttons["Done"].tap()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 8))
+      app.buttons["shotLabMode"].tap()
+      app.buttons["position.lead"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(control.waitForExistence(timeout: 10))
+      XCTAssertEqual(control.value as? String ?? "", changed)
+      capture("Hands-free Lead")
+      app.buttons["returnToSwing"].tap()
+      XCTAssertTrue(app.buttons["position.trail"].waitForExistence(timeout: 8))
+      app.buttons["position.trail"].tap()
+      app.buttons["setUpCamera"].tap()
+      XCTAssertTrue(app.buttons["primary"].waitForExistence(timeout: 12))
+      XCTAssertTrue(control.waitForExistence(timeout: 6))
+      XCTAssertEqual(control.value as? String ?? "", changed)
+      toggle("scanClubs", "Detect club markings")
+      toggle("speakShots", "Speak shot results")
+      XCTAssertEqual(control.value as? String ?? "", before)
+      capture("Hands-free Trail")
+    }
+
     func testPositionDiagramSwitchesBeforeStarting() {
       let app = XCUIApplication()
       app.launchArguments += ["-Dimple.gameCamera", "swing"]
@@ -697,6 +749,40 @@ final class RecorderTests: XCTestCase {
       app.buttons["Auto"].tap()
       XCTAssertTrue(app.buttons["Auto"].isSelected)
       exitPortraitGame(app)
+    }
+
+    func testOptionalHandsFreeDuringRange() throws {
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-Dimple.gameCamera", "swing", "-Dimple.speakShots", "YES", "-Dimple.commands", "NO",
+        "-Dimple.clubScan", "NO", "-portraitAutoReplay", "selected", "-SwingScope.shotDisplayDelay", "0",
+      ]
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 15))
+      app.buttons["range"].tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 8))
+      app.buttons["setUpCamera"].tap()
+      guard app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 20) else {
+        throw XCTSkip("Provision a synthetic portrait 7 iron swing and the portrait models.")
+      }
+      waitForPortraitRead(app, timeout: 200)
+      let controls = app.buttons["handsFree"]
+      XCTAssertTrue(controls.isHittable)
+      capture("Range after a read")
+      controls.tap()
+      let repeatResult = app.buttons["Repeat last result"]
+      XCTAssertTrue(repeatResult.waitForExistence(timeout: 6))
+      XCTAssertTrue(repeatResult.isEnabled)
+      capture("Range voice controls")
+      repeatResult.tap()
+      controls.tap()
+      let speak = app.descendants(matching: .any).matching(
+        NSPredicate(format: "identifier == 'speakShots' OR label == 'Speak shot results'")
+      ).firstMatch
+      XCTAssertTrue(speak.waitForExistence(timeout: 6))
+      speak.tap()
+      XCTAssertFalse((controls.value as? String ?? "").contains("Spoken results"))
+      XCTAssertTrue(app.staticTexts["portraitWatchStatus"].exists)
     }
 
     func testOptionalPortraitAutoRange() throws {

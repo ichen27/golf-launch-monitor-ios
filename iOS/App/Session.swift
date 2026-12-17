@@ -25,10 +25,27 @@ final class Session: ObservableObject {
     if automatic { camera.setClub(club, tee: calibration.tee) }
   }
 
+  /// Use the last measured driver tee, or the same starting suggestion as Behind.
+  /// Preserve a measured mat/tee position across other club changes.
+  func selectDetectedClub(_ name: String, defaults: UserDefaults = .standard) -> Bool {
+    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
+      !name.isEmpty, ClubBag.valid(name) else { return false }
+    if name == "Driver" && reference.club != "Driver" {
+      let height = defaults.object(forKey: "Dimple.trailDriverTeeMM") as? Int ?? 35
+      applyTee(height, club: name, defaults: defaults)
+    } else if name != "Driver" && reference.club == "Driver" {
+      applyTee(0, club: name, defaults: defaults)
+    } else {
+      selectClub(name, defaults: defaults)
+    }
+    return reference.club == name
+  }
+
   func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
       (0...70).contains(millimeters), ClubBag.valid(club)
     else { return }
+    if club == "Driver" { defaults.set(millimeters, forKey: "Dimple.trailDriverTeeMM") }
     let height = Double(millimeters) / 1000
     if height != calibration.tee {
       calibration.tee = height
@@ -40,6 +57,7 @@ final class Session: ObservableObject {
   @Published var round: RoundRecord?
   @Published var saved = Store.list()
   @Published var selected: Shot?
+  @Published private(set) var newRecordingID: UUID?
   @Published var notice: String?
   @Published var seconds = 0
   @Published var example = Example.iron
@@ -788,6 +806,7 @@ final class Session: ObservableObject {
           return
         }
         selected = shot
+        newRecordingID = shot.id
       } catch {
         log?.record("metadata write failed", shot: item.id)
         notice = error.localizedDescription

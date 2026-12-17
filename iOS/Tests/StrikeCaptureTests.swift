@@ -10,6 +10,59 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)
   }
 
+  @MainActor func testCloseClubSelectionStaysWithinCalibratedModels() {
+    let monitor = StrikeMonitor(close: true, closeDriver: true)
+    XCTAssertEqual(monitor.club, "Driver")
+    for unsupported in ["", "3 wood", "5 iron", "7 hybrid", "PW"] {
+      XCTAssertFalse(monitor.selectClub(unsupported))
+    }
+    XCTAssertEqual(monitor.club, "Driver")
+    XCTAssertEqual(monitor.teeMM, 35)
+    XCTAssertTrue(monitor.selectClub("7 iron"))
+    XCTAssertEqual(monitor.teeMM, 0)
+    monitor.teeMM = 4
+    XCTAssertTrue(monitor.selectClub("7 iron"))
+    XCTAssertEqual(monitor.teeMM, 4)
+    monitor.toggleAim()
+    XCTAssertFalse(monitor.selectClub("Driver"))
+    monitor.toggleAim()
+    XCTAssertTrue(monitor.selectClub("Driver"))
+    XCTAssertEqual(monitor.teeMM, 35)
+  }
+
+  func testTrailBurstUsesSelectedClubAndDetectsDepartureBeforePreview() throws {
+    let mat = [UInt8](repeating: 55, count: 960 * 540)
+    var ball = mat
+    for y in 323...347 {
+      for x in 388...412 where hypot(Double(x - 400), Double(y - 335)) < 11.5 {
+        ball[960 * y + x] = 222
+      }
+    }
+    for driver in [true, false] {
+      let processor = StrikeProcessor(close: true, closeDriver: !driver)
+      let club = driver ? "Driver" : "7 iron"
+      let aim = StrikeProcessor.Aim(x: 400, y: 335, direction: 1, club: club)
+      var captured: StrikeCapture?
+      for frame in 0...45 {
+        let update = (frame <= 22 ? ball : mat).withUnsafeBufferPointer { pixels in
+          processor.observe(
+            luma: pixels.baseAddress!, width: 960, height: 540, stride: 960,
+            time: Double(frame) / 240, fov: 65, tilt: 52.38, roll: 0, aim: aim, revision: 1)
+        }
+        if frame == 22 { XCTAssertFalse(processor.collectingFlight) }
+        if frame == 23 {
+          XCTAssertNil(update)
+          XCTAssertTrue(processor.collectingFlight)
+        }
+        if let burst = update?.burst { captured = burst }
+      }
+      let burst = try XCTUnwrap(captured)
+      XCTAssertFalse(processor.collectingFlight)
+      XCTAssertEqual(burst.club, club)
+      XCTAssertEqual(burst.closeDriver, driver)
+    }
+  }
+
   func testAlignmentAndDropRecovery() {
     XCTAssertNil(StrikeProcessor.alignment(tilt: 58, roll: 1))
     for (tilt, roll) in [(30.0, 0.0), (58, 4), (.nan, 0), (60, 180), (90, 0)] {

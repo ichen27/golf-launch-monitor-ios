@@ -15,6 +15,17 @@ while IFS= read -r -d '' path; do
   esac
 done < <(find "$SRCROOT/Fixtures" -type f -print0)
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+voice="$resources/DimpleVoice"
+rm -rf "${voice:?}"
+if [[ -n "${DIMPLE_VOICE_DIR:-}" ]]; then
+  test -s "$DIMPLE_VOICE_DIR/state.ready.mp3" || { echo "error: Missing offline Ready prompt."; exit 1; }
+  mkdir -p "$voice"
+  # Ship only audio. Keep credentials, generation logs and manifests off the device.
+  (
+    shopt -s nullglob
+    cp "$DIMPLE_VOICE_DIR"/{club,state,carry,left,right}.*.mp3 "$voice/"
+  )
+fi
 fixtures="$resources/Fixtures"
 mkdir -p "$fixtures"
 # Preserve the installed regulation aerodynamics without shipping any translation weights.
