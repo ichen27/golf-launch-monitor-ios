@@ -590,7 +590,39 @@ extension ClubTrack {
     let swing = Array(before.path.dropFirst(seed.count).reversed()) + after.path
     // Do not let a moving arm or shirt prolong the trail after the head
     // disappears. Require repeated edge support within each short run.
-    return takeaway + supported(swing, through: last.time)
+    let replay = takeaway + supported(swing, through: last.time)
+    return shaft == nil ? replay : consistentShafts(replay)
+  }
+
+  /// A single high-contrast mat edge can look like a shaft. Require a
+  /// coherent run of three actual frames at 240 fps. Keep the original
+  /// segments and all head samples, without smoothing or bridging a miss.
+  static func consistentShafts(_ samples: [Sample]) -> [Sample] {
+    var output = samples
+    var run = 0
+    var previous: Double?
+    for (i, sample) in samples.enumerated() {
+      output[i].shaft = nil
+      guard let line = sample.shaft, !sample.interpolated,
+        line.top.distance(line.bottom) > 1 else {
+        previous = nil
+        run = 0
+        continue
+      }
+      let angle = atan2(line.bottom.x - line.top.x, line.bottom.y - line.top.y)
+      if let previous, i > 0, sample.time > samples[i - 1].time,
+        sample.time - samples[i - 1].time <= 0.005,
+        abs((angle - previous).remainder(dividingBy: .pi)) <= 18 * .pi / 180 {
+        run += 1
+      } else {
+        run = 1
+      }
+      previous = angle
+      if run >= 3 {
+        for j in (i - 2)...i { output[j].shaft = samples[j].shaft }
+      }
+    }
+    return output
   }
 
   // Trim waggles at address. End the trace if it sticks to the player's

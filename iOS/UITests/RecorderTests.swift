@@ -683,7 +683,8 @@ final class RecorderTests: XCTestCase {
       capture("Portrait zone selected")
       auto.tap()
       XCTAssertTrue(app.staticTexts["portraitWatchStatus"].waitForExistence(timeout: 8))
-      waitForPortraitRead(app)
+      // The simulator decodes, records and analyzes the full 240 fps fixture.
+      waitForPortraitRead(app, timeout: 240)
       XCTAssertTrue(app.buttons["portraitLiveClub"].exists)
       capture("Portrait zone flight")
       app.buttons["Camera"].tap()
@@ -793,22 +794,19 @@ final class RecorderTests: XCTestCase {
       XCTAssertEqual(app.buttons["portraitZoom"].label, "Close-up")
     }
 
-    func testOptionalSavedPortraitReplay() throws {
+    func testOptionalSavedPortraitMotion() throws {
       let app = XCUIApplication()
       app.launch()
       app.buttons["sessions"].tap()
       app.buttons["clips"].tap()
       let play = app.buttons["Play swing"].firstMatch
-      guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires an analyzed portrait clip.") }
+      guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires a portrait clip.") }
       play.tap()
-      guard app.buttons["inspectFace"].waitForExistence(timeout: 12) else {
-        throw XCTSkip("Requires a saved result with a face estimate.")
-      }
       let motion = app.buttons["motionToggle"]
       XCTAssertTrue(motion.waitForExistence(timeout: 75))
       XCTAssertEqual(app.buttons["toggleTracer"].value as? String, "On")
       let tracked = expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: motion)
-      wait(for: [tracked], timeout: 120)
+      wait(for: [tracked], timeout: 240)
       XCTAssertFalse(app.buttons["motionDetails"].exists)
       app.buttons["toggleTracer"].tap()
       XCTAssertEqual(motion.value as? String, "Off")
@@ -818,6 +816,19 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["motionDetails"].waitForExistence(timeout: 5))
       capture("Behind automatic motion")
       motion.tap()
+    }
+
+    func testOptionalSavedPortraitReplay() throws {
+      let app = XCUIApplication()
+      app.launch()
+      app.buttons["sessions"].tap()
+      app.buttons["clips"].tap()
+      let play = app.buttons["Play swing"].firstMatch
+      guard play.waitForExistence(timeout: 5) else { throw XCTSkip("Requires an analyzed portrait clip.") }
+      play.tap()
+      guard app.buttons["inspectFace"].waitForExistence(timeout: 45) else {
+        throw XCTSkip("Requires a saved result with a face estimate.")
+      }
       app.buttons["portraitZoom"].tap()
       app.sliders["Replay time"].adjust(toNormalizedSliderPosition: 0.95)
       inspectContact(app)

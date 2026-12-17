@@ -75,6 +75,25 @@ final class ClubTests: XCTestCase {
     XCTAssertEqual(try render(interpolated, time: 0.5), try render(withShaft, time: 0.5))
   }
 
+  func testShaftReplayRejectsAbruptChangesAndIsolatedEdgesWithoutLosingHeads() {
+    func sample(_ index: Int, _ degrees: Double) -> ClubTrack.Sample {
+      let angle = degrees * .pi / 180
+      let head = Pixel(200 + Double(index), 300)
+      let top = Pixel(head.x - 90 * sin(angle), head.y - 90 * cos(angle))
+      return ClubTrack.Sample(point: head, time: Double(index) / 240, shaft: (top, head))
+    }
+    let shots = [sample(0, -28), sample(1, 5), sample(2, -15), sample(3, -10), sample(4, -6),
+                 sample(6, 0), sample(7, 3)]
+    let kept = ClubTrack.consistentShafts(shots)
+    XCTAssertEqual(kept.map(\.point), shots.map(\.point))
+    XCTAssertEqual(kept.map { $0.shaft != nil }, [false, false, true, true, true, false, false])
+    var gap = Array(shots[2...4])
+    gap[1].interpolated = true
+    XCTAssertTrue(ClubTrack.consistentShafts(gap).allSatisfy { $0.shaft == nil })
+    let split = [sample(0, 56), sample(1, 67), sample(2, 35), sample(3, 40)]
+    XCTAssertTrue(ClubTrack.consistentShafts(split).allSatisfy { $0.shaft == nil })
+  }
+
   func testGapFillRequiresTwoRealEndpointsAndShortSpan() throws {
     let edge = ClubTrack.Edge(center: Pixel(10, 20), slope: 0.2)
     let a = ClubTrack.Sample(point: Pixel(10, 20), time: 1, edge: edge)
