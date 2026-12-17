@@ -47,7 +47,7 @@ Treat the comparison as a development diagnostic. It uses reference spin as an i
 ![A seven iron at address in the web version of the range](../examples/range/unity/arc-address.png)
 ![Comparing two paths on the same clock](../examples/range/unity/arc-flight.png)
 
-Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v4) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
+Use the [versioned web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v4.1) or build it from a clean checkout on macOS with Unity 6000.3.12f1 and Web Build Support. Run the command below from this repository. Set `UNITY_EDITOR` if the editor is outside the usual Hub folder. The Web and iOS builds disable the Unity splash screen during scene preparation. Rebuild the player to pick up this setting. The build generates settings and texture import metadata locally. It also runs the existing ball and map scale checks.
 
 ```sh
 bash Unity/build.sh web
