@@ -1,4 +1,4 @@
-"""Capture one retargeted delivery from fitted portrait range cameras in Kit."""
+"""Capture one retargeted delivery from fitted or fixed range cameras in Kit."""
 
 import argparse
 import json
@@ -21,6 +21,7 @@ else:
 STYLES = {"daylight": 0.8, "overcast": 2.5, "olive": 1.7, "dusk": 5.0}
 # rate -> first and last frame relative to the modeled contact
 WINDOWS = {30: (-40, 20), 240: (-12, 12)}
+RANGE_VIEWS = ("trail", "lead", "behind")
 
 
 def schedule(shot, style, probe=False):
@@ -51,6 +52,19 @@ def schedule(shot, style, probe=False):
             )
 
 
+def define_camera(stage, path, camera, transform, focal):
+    """Use the same USD optics for the live render product and saved cameras."""
+    from pxr import Gf, UsdGeom
+
+    cam = UsdGeom.Camera.Define(stage, path)
+    cam.CreateHorizontalApertureAttr(36.0)
+    cam.CreateVerticalApertureAttr(36.0 * camera["height"] / camera["width"])
+    cam.CreateFocalLengthAttr(float(focal))
+    cam.CreateClippingRangeAttr(Gf.Vec2f(0.04, 500))
+    cam.CreateFStopAttr(0.0)
+    cam.AddTransformOp().Set(Gf.Matrix4d(transform.tolist()))
+
+
 def setup(stage, folder, camera, shot, style):
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
 
@@ -60,8 +74,8 @@ def setup(stage, folder, camera, shot, style):
         import matched_venue as venue
 
     transform, focal = camera_pose(camera, shot)
-    if (camera["width"], camera["height"]) not in ((540, 960), (720, 960)):
-        raise ValueError("Expected a portrait half-resolution camera")
+    if (camera["width"], camera["height"]) not in ((540, 960), (720, 960), (960, 540)):
+        raise ValueError("Expected a supported half-resolution camera")
     UsdGeom.SetStageMetersPerUnit(stage, 1)
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     world = UsdGeom.Xform.Define(stage, "/World")
@@ -70,13 +84,7 @@ def setup(stage, folder, camera, shot, style):
         stage, folder, shot["ball_m"], transform[3, :3] @ TO_STAGE.T, style
     )
     light(*venue.LIGHTS[style])
-    cam = UsdGeom.Camera.Define(stage, "/World/Camera")
-    cam.CreateHorizontalApertureAttr(36.0)
-    cam.CreateVerticalApertureAttr(36.0 * camera["height"] / camera["width"])
-    cam.CreateFocalLengthAttr(float(focal))
-    cam.CreateClippingRangeAttr(Gf.Vec2f(0.04, 500))
-    cam.CreateFStopAttr(0.0)
-    cam.AddTransformOp().Set(Gf.Matrix4d(transform.tolist()))
+    define_camera(stage, "/World/Camera", camera, transform, focal)
     ball = UsdGeom.Sphere.Define(stage, "/World/ShotBall")
     ball.CreateRadiusAttr(BALL_RADIUS)
     mat = UsdShade.Material.Define(stage, "/World/BallPaint")
@@ -99,12 +107,15 @@ def setup(stage, folder, camera, shot, style):
     return place
 
 
-def capture_scene(args, app, stage, style, camera, shot):
+def capture_scene(args, app, stage, style, camera, shot, *, view=None):
     import omni.replicator.core as rep
 
     start = time.monotonic()
-    place = setup(stage, args.folder, camera, shot, style)
-    model, update, count = prepare(stage, args.folder, "Iron")
+    folder = args.folder
+    if view and (folder / "Scene").is_dir():
+        folder = folder / "Scene"
+    place = setup(stage, folder, camera, shot, style)
+    model, update, count = prepare(stage, folder, "Iron")
     if count != 593:
         raise ValueError("Unexpected neutral swing length")
     w, h = camera["width"] * args.scale, camera["height"] * args.scale
@@ -112,7 +123,8 @@ def capture_scene(args, app, stage, style, camera, shot):
     product = rep.create.render_product("/World/Camera", (w, h))
     rgb = rep.AnnotatorRegistry.get_annotator("rgb")
     rgb.attach([product])
-    out = args.out / style
+    name = view or style
+    out = args.out / name
     out.mkdir()
     rows = []
     lut = (np.arange(256, dtype=np.float32) / 255.0) ** 2.2
@@ -137,7 +149,7 @@ def capture_scene(args, app, stage, style, camera, shot):
                     if j == k == 0:
                         print(
                             "BUFFER",
-                            style,
+                            name,
                             frame.shape,
                             frame.dtype,
                             np.mean(frame),
@@ -154,7 +166,7 @@ def capture_scene(args, app, stage, style, camera, shot):
                         break
                 else:
                     raise RuntimeError(
-                        f"Invalid RGB at {style} {record}, {frame.shape} {frame.dtype} min={frame.min(initial=255)} max={frame.max(initial=0)}"
+                        f"Invalid RGB at {name} {record}, {frame.shape} {frame.dtype} min={frame.min(initial=255)} max={frame.max(initial=0)}"
                     )
                 data = frame[:, :, :3]
                 if args.scale == 2:
@@ -172,7 +184,7 @@ def capture_scene(args, app, stage, style, camera, shot):
             if j % 10 == 0:
                 print(
                     "FRAME",
-                    style,
+                    name,
                     stem,
                     j + 1,
                     round(time.monotonic() - start, 2),
@@ -190,7 +202,7 @@ def capture_scene(args, app, stage, style, camera, shot):
         seconds=time.monotonic() - start,
     )
     (out / "frames.json").write_text(json.dumps(manifest, indent=2, allow_nan=False))
-    print("DONE", style, round(manifest["seconds"], 1), flush=True)
+    print("DONE", name, round(manifest["seconds"], 1), flush=True)
     return manifest
 
 
@@ -209,13 +221,20 @@ def render(args, app):
     shot = json.loads((args.folder / "shot.json").read_text())
     result = {}
     ctx = omni.usd.get_context()
-    for i, style in enumerate(args.styles):
+    for i, name in enumerate(args.range_views or args.styles):
+        style = "daylight" if args.range_views else name
         if i:
             ctx.new_stage()
             for _ in range(8):
                 app.update()
-        result[style] = capture_scene(
-            args, app, ctx.get_stage(), style, cameras[style], shot
+        result[name] = capture_scene(
+            args,
+            app,
+            ctx.get_stage(),
+            style,
+            cameras[name],
+            shot,
+            view=name if args.range_views else None,
         )
     return dict(
         scenes=result,
@@ -232,7 +251,14 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--probe", action="store_true")
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--range-views",
+        nargs="+",
+        choices=RANGE_VIEWS,
+        help="Use fixed cameras on the same daylight range and swing",
+    )
+    selection.add_argument(
         "--styles", nargs="+", choices=list(STYLES), default=list(STYLES)
     )
     parser.add_argument("--spp", type=int, default=5)
@@ -240,9 +266,10 @@ def main():
     parser.add_argument("--steps", type=int, choices=(1, 2, 3), default=2)
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
+    names = args.range_views or args.styles
     if (
         any(args.out.iterdir())
-        or len(set(args.styles)) != len(args.styles)
+        or len(set(names)) != len(names)
         or not 1 <= args.spp <= 128
     ):
         parser.error("Use a fresh folder, unique scenes and a valid sample count")
