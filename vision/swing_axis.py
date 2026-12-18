@@ -1,0 +1,569 @@
+"""One right-handed 7-iron study. Source timing, controlled grip and rigid delivery."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial.transform import Rotation
+
+from vision.video_club_assets import sweet_spot, wrist_offsets
+from vision.video_club_export import head_vertices, write
+from vision.video_club_motion import _axes
+from vision.video_swing_rig import (
+    _CALF,
+    _LOWER,
+    _THIGH,
+    _UPPER,
+    _body,
+    _limb,
+    _norm,
+    _positions,
+    _project,
+    _unit,
+)
+
+FPS = 240
+RADIUS = 0.04267 / 2
+
+
+def smooth(x, sigma=4.0):
+    return gaussian_filter1d(x, sigma, axis=0, mode="nearest")
+
+
+def turn(p):
+    return np.rad2deg(np.unwrap(np.arctan2(-p[:, 2], p[:, 0])))
+
+
+def bend(a, b):
+    return np.rad2deg(np.arccos(np.clip((_unit(a) * _unit(b)).sum(1), -1, 1)))
+
+
+def curve(t, table, width=3):
+    k, v = np.asarray(table, dtype=float).T
+    return smooth(PchipInterpolator(k, v)(t.clip(k[0], k[-1])), width)
+
+
+def shaft_frame(t):
+    # Nominal 7i delivery clock. The first coordinate is an unwrapped
+    # backswing / release angle, the next is elevation off the guide.
+    table = np.array(
+        [
+            [-1.35, -2, 2, 0],
+            [-1.21, -2, 2, 0],
+            [-1.10, -22, 4, -10],
+            [-0.945, -67, 5, -31],
+            [-0.865, -90, 3, -45],
+            [-0.71, -147, 6, -68],
+            [-0.55, -195, 6, -81],
+            [-0.40, -218, 7, -91],
+            [-0.30, -222, 6, -94],
+            [-0.225, -216, 1, -91],
+            [-0.157, -193, -3, -80],
+            [-0.11, -160, -6, -69],
+            [-0.075, -121, -7, -54],
+            [-0.048, -77, -5, -41],
+            [-0.023, -39, -2, -23],
+            [0, -6, 0, -3],
+            [0.026, 34, 1, 22],
+            [0.06, 82, 1, 55],
+            [0.105, 134, 0, 78],
+            [0.18, 198, -2, 97],
+            [0.26, 235, -12, 104],
+            [0.36, 250, -14, 100],
+            [0.48, 258, -15, 99],
+            [0.65, 258, -14, 100],
+            [0.85, 254, -14, 100],
+            [1.12, 253, -14, 100],
+        ]
+    )
+    phase, tilt, roll = (
+        np.deg2rad(curve(t, table[:, [0, 1]], 4)),
+        np.deg2rad(curve(t, table[:, [0, 2]], 4)),
+        np.deg2rad(curve(t, table[:, [0, 3]], 4)),
+    )
+    # Tune the local approach of this specific take towards a descending,
+    # near-tangent strike. These angles do not describe a ball flight law.
+    tilt += np.deg2rad(-127 * t * np.exp(-((t / 0.044) ** 2)))
+    lie = np.deg2rad(62.5)
+    base = np.array([0, -np.sin(lie), np.cos(lie)])
+    normal = np.array([0, np.cos(lie), np.sin(lie)])
+    x = np.array([1.0, 0, 0])
+    angle = phase[:, None]
+    nominal = np.cos(angle) * base + np.sin(angle) * x
+    radial = np.cos(angle) * x - np.sin(angle) * base
+    shaft = nominal * np.cos(tilt[:, None]) + normal * np.sin(tilt[:, None])
+    # Unwind the forearms during release without spinning the handle into
+    # the inside of the lead wrist. Preserve the intended face at delivery.
+    roll += np.deg2rad(
+        curve(
+            t,
+            [
+                (-0.25, 0),
+                (-0.15, -11),
+                (-0.09, -29),
+                (-0.055, -41),
+                (-0.037, -37),
+                (0, 0),
+                (0.061, 26),
+                (0.099, 15),
+                (0.18, 0),
+            ],
+            2,
+        )
+    )
+    roll += np.deg2rad(5.15 * np.exp(-((t / 0.032) ** 2)))
+    return _axes(shaft, radial, roll), np.rad2deg(phase)
+
+
+def torso(t, p):
+    n = len(t)
+    r = np.tile(np.eye(3), (n, 21, 1, 1))
+    # Map initial IMU yaw to the square address of this study, retaining
+    # distinct shoulder / pelvis reversal timing and the upper body tilt.
+    upper = smooth(p[:, 6] - p[:, 10], 6)
+    lower = smooth(p[:, 13] - p[:, 17], 6)
+    sy, hy = turn(upper), turn(lower)
+    sy -= np.mean(sy[:20])
+    hy -= hy[0]
+    sy *= curve(t, [(-1.3, 0.91), (-0.26, 0.91), (0, 0.87), (0.37, 0.77), (0.8, 0.76)])
+    # Use the measured turn through strike. Taper the finish to keep the
+    # lead foot planted on this shorter body without a late over-rotation.
+    hy -= 10 * np.logaddexp(0, (hy - 98) / 10)
+    root = np.column_stack(
+        [
+            curve(
+                t,
+                [
+                    (-1.3, 0.016),
+                    (-0.52, -0.032),
+                    (-0.35, -0.023),
+                    (-0.22, 0.005),
+                    (-0.08, 0.055),
+                    (0.08, 0.101),
+                    (0.42, 0.164),
+                    (0.78, 0.176),
+                ],
+            ),
+            curve(
+                t,
+                [
+                    (-1.3, 0.897),
+                    (-0.42, 0.882),
+                    (-0.15, 0.852),
+                    (0, 0.864),
+                    (0.23, 0.907),
+                    (0.60, 0.932),
+                ],
+            ),
+            curve(
+                t,
+                [
+                    (-1.3, -0.125),
+                    (-0.45, -0.132),
+                    (-0.16, -0.155),
+                    (0.08, -0.116),
+                    (0.38, -0.061),
+                    (0.7, -0.029),
+                ],
+            ),
+        ]
+    )
+    lean = curve(
+        t,
+        [
+            (-1.3, 33),
+            (-0.42, 30),
+            (-0.13, 35.5),
+            (0, 34),
+            (0.12, 30),
+            (0.31, 15),
+            (0.60, 6),
+            (0.86, 4),
+        ],
+    )
+    side = curve(
+        t,
+        [
+            (-1.3, -4),
+            (-0.49, -6),
+            (-0.28, -7),
+            (-0.08, -12),
+            (0.025, -13),
+            (0.25, -5),
+            (0.56, -6),
+            (0.82, -9),
+        ],
+    )
+
+    def along(f):
+        return _unit(
+            np.stack(
+                [
+                    np.tan(np.deg2rad(side * f)),
+                    np.ones(n),
+                    np.tan(np.deg2rad(lean * f)),
+                ],
+                axis=1,
+            )
+        )
+
+    def line(yaw):
+        return Rotation.from_euler("y", yaw, degrees=True).as_matrix()[:, :, 0]
+
+    # A projection of a horizontal vector onto the plane perpendicular
+    # to a tilted spine can bias its yaw. Solve only the vertical component.
+    pelvis = line(hy)
+    up = along(0.51)
+    pelvis[:, 1] = -(pelvis * up).sum(1) / up[:, 1]
+    r[:, 0] = _body(pelvis, up)
+    r[:, 1] = _body(line((hy + sy) / 2), along(1.36))
+    slant = np.rad2deg(np.arcsin(_unit(upper)[:, 1]))
+    slant += curve(
+        t,
+        [
+            (-1.35, 13.1),
+            (-1.13, 9),
+            (-0.78, 2),
+            (-0.40, 2),
+            (-0.12, 1),
+            (0, 14),
+            (0.11, 7),
+            (0.35, 0),
+            (0.8, 0),
+        ],
+    )
+    x = line(sy) * np.cos(np.deg2rad(slant[:, None]))
+    x[:, 1] = np.sin(np.deg2rad(slant))
+    y = _unit(_project(along(1.0), x))
+    r[:, 2] = r[:, 5] = r[:, 9] = np.stack([x, y, np.cross(x, y)], axis=2)
+    yaw = curve(
+        t,
+        [
+            (-1.3, 0),
+            (-0.43, -10),
+            (-0.08, -4),
+            (0.025, 0),
+            (0.14, 21),
+            (0.38, 76),
+            (0.63, 93),
+        ],
+    )
+    r[:, 3] = _body(line(yaw), along(0.99))
+    pitch = curve(
+        t,
+        [
+            (-1.3, 44),
+            (-0.33, 39),
+            (-0.065, 48),
+            (0.04, 45),
+            (0.21, 29),
+            (0.44, 6),
+            (0.65, -1),
+        ],
+    )
+    r[:, 4] = Rotation.from_euler(
+        "YX", np.stack([yaw, pitch], 1), degrees=True
+    ).as_matrix()
+    return root, r
+
+
+def feet(t, root, r):
+    # Rotation about the toe of a rigid shoe as the trail heel lifts.
+    ankles = []
+    for k, sign in [(13, 1), (17, -1)]:
+        yaw = (
+            np.full_like(t, 18.0)
+            if sign == 1
+            else curve(t, [(-0.11, -8), (0.04, 3), (0.21, 31), (0.42, 60), (0.67, 72)])
+        )
+        pitch = (
+            np.zeros_like(t)
+            if sign == 1
+            else curve(
+                t,
+                [
+                    (-0.12, 0),
+                    (-0.055, 2),
+                    (0, 11),
+                    (0.12, 29),
+                    (0.31, 52),
+                    (0.59, 64),
+                    (0.85, 62),
+                ],
+            )
+        )
+        q = Rotation.from_euler(
+            "YX", np.stack([yaw, pitch], 1), degrees=True
+        ).as_matrix()
+        r[:, k + 2] = r[:, k + 3] = q
+        rest = np.array([sign * 0.205, 0.07, 0.0])
+        # Preserve the pivot at the toe. Compensate for the small bevel.
+        pivot = np.array([0.0, -0.07, 0.200])
+        ankle = rest + q[0] @ pivot - q @ pivot
+        a = np.deg2rad(pitch)
+        ankle[:, 1] = np.maximum.reduce(
+            [
+                (0.07 - y) * np.cos(a) + z * np.sin(a)
+                for y, z in [
+                    (0, 0.185),
+                    (0.003, 0.194),
+                    (0.011, 0.205),
+                    (0.016, 0.206),
+                    (0.025, 0.206),
+                ]
+            ]
+        )
+        ankles.append(ankle)
+        hip = r[:, 0, :, 0] * sign * 0.098
+        reach = np.sqrt(
+            np.maximum(
+                0.1,
+                (_THIGH + _CALF - 0.003) ** 2
+                - np.sum((root[:, [0, 2]] + hip[:, [0, 2]] - ankle[:, [0, 2]]) ** 2, 1),
+            )
+        )
+        ceiling = ankle[:, 1] + reach - hip[:, 1]
+        root[:, 1] = np.minimum(root[:, 1], ceiling)
+    root[:, 1] = smooth(root[:, 1], 2)
+    for i, (k, sign) in enumerate([(13, 1), (17, -1)]):
+        hip = root + r[:, 0, :, 0] * sign * 0.098
+        heading = curve(
+            t,
+            [
+                (-1.3, 12 * sign),
+                (-0.33, -5 if sign == 1 else -16),
+                (0, 22 if sign == 1 else 29),
+                (0.33, 31 if sign == 1 else 60),
+                (0.75, 27 if sign == 1 else 78),
+            ],
+        )
+        pole = Rotation.from_euler("y", heading, degrees=True).as_matrix()[:, :, 2]
+        a, b, h = _limb(
+            hip, (hip + ankles[i]) * 0.5 + pole * 0.15, ankles[i], _THIGH, _CALF, pole
+        )
+        for j, v in [(k, a), (k + 1, b)]:
+            x = -h
+            y = -_unit(v)
+            r[:, j] = np.stack([x, y, np.cross(x, y)], axis=2)
+
+
+def grasp(t, p, root, r, axes):
+    shoulder = _positions(root, r)[:, [6, 10]]
+    # Retarget the measured arm directions to the length of each rigid
+    # link, then take the closest point on the two reach spheres.
+    lead = bend(p[:, 7] - p[:, 6], p[:, 8] - p[:, 7])
+    trail = bend(p[:, 11] - p[:, 10], p[:, 12] - p[:, 11])
+    lead = smooth(lead, 5) * 0.93 + curve(
+        t,
+        [
+            (-1.3, 6),
+            (-0.67, 5),
+            (-0.22, 3),
+            (0, 4),
+            (0.15, 3),
+            (0.36, 5),
+            (0.62, -12),
+            (0.9, -13),
+        ],
+    )
+    trail = smooth(trail, 5) * 1.02 + curve(
+        t,
+        [
+            (-1.3, 9),
+            (-0.64, 5),
+            (-0.30, 8),
+            (-0.16, 4),
+            (0, -3),
+            (0.062, -7),
+            (0.11, 1),
+            (0.35, -3),
+            (0.61, -8),
+            (0.84, -10),
+        ],
+    )
+
+    def radius(angle):
+        return np.sqrt(
+            _UPPER**2 + _LOWER**2 + 2 * _UPPER * _LOWER * np.cos(np.deg2rad(angle))
+        )
+
+    sockets = wrist_offsets(False) @ axes.transpose(0, 2, 1)
+    centers = shoulder - sockets
+    left, right = centers[:, 0], centers[:, 1]
+    desired = (
+        centers
+        + _unit(p[:, [8, 12]] - p[:, [6, 10]])
+        * np.stack([radius(lead), radius(trail)], 1)[:, :, None]
+    ).mean(1)
+    desired[:, 2] += curve(
+        t,
+        [
+            (-1.35, 0.134),
+            (-1.12, 0.17),
+            (-0.84, 0.13),
+            (-0.54, 0.05),
+            (-0.25, 0),
+            (0.22, 0),
+            (0.38, -0.026),
+            (0.58, -0.15),
+            (0.84, -0.29),
+        ],
+    )
+    desired[:, 0] += curve(t, [(0.27, 0), (0.42, 0.18), (0.65, 0.39), (0.84, 0.44)])
+    axis = _unit(right - left)
+    length = _norm(right - left)
+    s = (radius(lead)[:, None] ** 2 - radius(trail)[:, None] ** 2 + length**2) / (
+        2 * length
+    )
+    height_sq = radius(lead)[:, None] ** 2 - s**2
+    if np.any(height_sq < 0) or not np.isfinite(height_sq).all():
+        raise ValueError("Paired wrist targets are outside the shared reach")
+    h = np.sqrt(height_sq)
+    pole = _unit(_project(smooth(desired - left, 4), axis))
+    grip = left + axis * s + pole * h
+    return grip, shoulder, sockets
+
+
+def arms(p, r, shoulder, wrists):
+    for i, k in enumerate([6, 10]):
+        sign = 1 - 2 * i
+        aim = wrists[:, i] - shoulder[:, i]
+        src = p[:, k + 2] - p[:, k]
+        observed = _project(p[:, k + 1] - p[:, k], _unit(src))
+        pole = smooth(observed, 7)
+        if i == 0:
+            pole -= 0.055 * r[:, 2, :, 2]
+        hint = shoulder[:, i] + 0.5 * aim + 0.13 * _unit(pole)
+        a, b, h = _limb(
+            shoulder[:, i], hint, wrists[:, i], _UPPER, _LOWER, -r[:, 2, :, 2]
+        )
+        for j, v in [(k, a), (k + 1, b)]:
+            x = sign * _unit(v)
+            y = sign * h
+            r[:, j] = np.stack([x, y, np.cross(x, y)], axis=2)
+
+
+def solve(t, p, head):
+    # This is a one-take reconstruction. Phase markers are in seconds
+    # relative to the normalized hand crossing, before club fitting.
+    if (
+        t.ndim != 1
+        or len(t) < 530
+        or p.shape != (len(t), 21, 3)
+        or head.ndim != 2
+        or head.shape[1] != 3
+        or not len(head)
+        or not np.isfinite(p).all()
+        or not np.isfinite(head).all()
+        or not np.allclose(t, (np.arange(len(t)) - 324) / FPS, atol=1e-8, rtol=0)
+    ):
+        raise ValueError("Expected a complete 240 Hz reference and clubhead in metres")
+    root, r = torso(t, p)
+    axes, phase = shaft_frame(t)
+    trial, _, _ = grasp(t, p, root, r, axes)
+    sole = trial[:, 1] + np.min(head @ axes[:, 1, :].T, axis=0)
+    hit = np.argmin(abs(t))
+    root[:, 1] += (0.003 - sole[hit]) * np.exp(-((t / 0.11) ** 2))
+    root[:, 1] += (0.003 - sole[0]) * curve(t, [(-1.35, 1), (-1.24, 1), (-0.95, 0)])
+    feet(t, root, r)
+    center, shoulder, sockets = grasp(t, p, root, r, axes)
+    arms(p, r, shoulder, center[:, None] + sockets)
+    r[:, 8] = r[:, 12] = axes
+    body = _positions(root, r)
+    if not np.isfinite(body).all() or not np.allclose(
+        body[:, [8, 12]], center[:, None] + sockets, atol=1e-6, rtol=0
+    ):
+        raise ValueError("Could not seat both hands on the grip")
+    return body, r, center, axes, phase
+
+
+def landmarks(t, p, a, phase):
+    hit = int(np.argmin(abs(t)))
+    top = int(np.argmin(phase))
+    arm = p[:, 8, 1] - p[:, 6, 1]
+
+    def nearest(f, lo, hi):
+        return lo + int(np.argmin(abs(f[lo:hi])))
+
+    key2 = nearest(a[:, 1, 2], 0, top)
+    key6 = nearest(a[:, 1, 2], top, hit)
+    key8 = nearest(a[:, 1, 2], hit, hit + 36)
+    events = [
+        0,
+        key2,
+        nearest(arm, key2 + 1, top),
+        top,
+        nearest(arm, top + 1, key6),
+        key6,
+        hit,
+        key8,
+        nearest(arm, key8 + 1, hit + 72),
+        len(t) - 1,
+    ]
+    if np.any(np.diff(events) <= 0):
+        raise ValueError("Unordered phase markers")
+    return {f"P{i + 1}": k for i, k in enumerate(events)}
+
+
+def ball_center(face, normal):
+    # Put a ball on the floor tangent to the lofted striking surface.
+    xz = normal[[0, 2]]
+    home = face.copy()
+    home[1] = RADIUS
+    home[[0, 2]] += xz * (RADIUS - normal[1] * (RADIUS - face[1])) / np.dot(xz, xz)
+    return home
+
+
+def capture(events):
+    n = events["P10"] + 1
+    k = events["P7"]
+    keys = sorted(
+        set(range(0, n, 4))
+        | set(range(k - 80, k + 78, 2))
+        | set(range(k - 40, k + 29))
+        | set(events.values())
+    )
+    return dict(
+        keys=keys,
+        views={
+            "front": dict(eye=[-0.06, 1.08, 9], aim=[-0.06, 1.08, 0], span=2.96),
+            "line": dict(eye=[-9, 1.08, 0.12], aim=[0, 1.08, 0.12], span=2.72),
+            "angle": dict(eye=[-6.6, 3.15, 5.3], aim=[0, 1.12, 0.05], span=2.95),
+        },
+    )
+
+
+def build(source, dest):
+    from vision.video_club_assets import _face
+
+    with np.load(source, allow_pickle=False) as data:
+        t, p = data["t"], data["xyz"]
+    model = dest / "assets/blue_R.usdc"
+    tool = dest / "assets/7i_R.usdc"
+    b, r, g, a, phase = solve(t, p, head_vertices(tool))
+    events = landmarks(t, b, a, phase)
+    k = events["P7"]
+    face = g + a @ sweet_spot("7i", False)
+    ball = ball_center(face[k], a[k] @ _face("7i", False)[1][0])
+    shot = dict(
+        ball_m=ball.tolist(),
+        velocity_mps=[36.0, 12.8, 0.76],
+        fps=FPS,
+        impact=k,
+        top=events["P4"],
+    )
+    write(dest / "animated/Iron.usdc", model, tool, FPS, b, r, g, a)
+    for name, d in [("shot", shot), ("events", events), ("capture", capture(events))]:
+        (dest / (name + ".json")).write_text(json.dumps(d, indent=2) + "\n")
+    print(events, shot)
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("source", type=Path)
+    args.add_argument("dest", type=Path)
+    options = args.parse_args()
+    build(options.source, options.dest)

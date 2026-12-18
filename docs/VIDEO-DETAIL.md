@@ -2,6 +2,8 @@
 
 This offline extension produces three outdoor comparisons and a separate indoor phone study. The private delivery includes the edited 21-joint OpenUSD animations, the sampled contact report, camera choices, rig examples and movies. No player build, model training or live tracking changes are involved.
 
+For the separate one-swing skeleton, detailed finger chains and optional skin binding, see [Review one iron swing as a skeleton](SWING-AXIS.md).
+
 ## Prepare a swing
 
 Use the Python 3.13 environment, body tracks and equipment from [the paired-club export](VIDEO-CLUBS.md). Preserve an unchanged earlier copy. Replace the six body files and add the four PNGs from [the golfer build](VIDEO-GOLFER.md). Read [the fitting guide](VIDEO-REFINE.md) for motion and arm controls. The shared skeleton is metrically identical across the three appearances. A different body shape needs its own reach, clothing and socket checks.
