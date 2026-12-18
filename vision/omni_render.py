@@ -85,6 +85,13 @@ def build_scene(stage, plan):
             from omni_venue import cloth_shader
         apparel = attach_apparel(stage, plan)
         cloth_shader(stage, plan)
+    hands = None
+    if plan.get("smooth_grip"):
+        if __package__:
+            from .omni_hands import attach_hands
+        else:
+            from omni_hands import attach_hands
+        hands = attach_hands(stage, plan)
 
     def update(pose, time=None):
         move_club(pose, time)
@@ -93,6 +100,8 @@ def build_scene(stage, plan):
             tailor(pose, time)
         if apparel is not None:
             apparel(pose, time)
+        if hands is not None:
+            hands(pose, time)
 
     return update
 

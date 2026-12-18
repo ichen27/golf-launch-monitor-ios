@@ -31,3 +31,15 @@ In the private comparison, the smooth grip uses [a separate surface per hand](..
 Run the [scan and grip checks](../tests/test_omni_scan.py) with scikit-image installed to check the winding direction and clearance at the blended triangle centres. With the private package supplied, the tests also check the shoes and sampled forearm vertices along the handle for all 205 motion poses and 128 additional shutter samples. A previous version of the scanned right forearm crossed the butt shortly after impact. That regression is covered by the pose check and a synthetic elbow crossing.
 
 These are geometric checks of one synthetic swing. The grip stays fixed to the club during the swing. Wrist and forearm surfaces adapt to the elbow direction. Hand dimensions, overlap and finger bends are modeled assumptions. Local surfaces intersect at their joins. The checks do not establish exact soft-tissue contact, grip pressure, anatomical joint limits, full collision avoidance or a match to a specific golfer.
+
+## Overlap and animated clearance
+
+![Two angles on the modeled overlap](../examples/omniverse/grip.jpg)
+
+This close-up is a Blender studio view of the procedural grasp. The overlapping little finger, covered lead thumb and lower trail index are based on the positioning shown in [Alex Elliott’s grip guide](https://www.golfmonthly.com/videos/golf-swing-tips/step-by-step-guide-to-the-perfect-golf-grip). [PGA instruction on grip styles](https://www.pga.com/story/get-a-grip-the-right-grip-for-you) illustrates why one grip cannot represent every player.
+
+The smooth path now constructs both hands on one grid. Each volume is clipped against the opposing hand and an expanded shaft envelope before surface extraction. Nail caps follow local fingertip contours. The grip stays rigid and the cuffs bridge the motion to the forearms. Rebuild the local bake before use. The compact procedural fallback still uses separate finger strips.
+
+The final mesh check found no transverse edge crossings between the two main hand shells. The nearest triangle centres in nine pad regions sit 0.076–0.082 mm above the 14.315 mm winding envelope. These are numerical distances to the outer cylinder. An individual winding groove can have a larger gap. The right little finger rests over the glove. The test excludes moving cuffs, nails and seam trims. Neither distance nor lack of crossings establishes real contact force.
+
+The [motion library](OMNI-LIBRARY.md) also checks the grip during playback. Under linear matrix interpolation a 926.27 mm shaft briefly shortened by 13.39 mm between keys. The stage now interpolates the grip position and orientation with fixed offsets to the shaft and head. The ball rotates independently. Authored positions stay unchanged.
