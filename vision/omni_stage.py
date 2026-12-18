@@ -239,6 +239,12 @@ def build_stage(stage, plan):
             else:
                 from omni_equipment import resize_crown
             points = resize_crown(points, plan["equipment"]["volume_cc"])
+        if plan.get("lie") and club in ("3W", "5W"):
+            if __package__:
+                from .omni_equipment import fairway_shell
+            else:
+                from omni_equipment import fairway_shell
+            points = fairway_shell(points, club)
         faces = []
         for r in range(rings - 1):
             for i in range(sides):
@@ -259,7 +265,7 @@ def build_stage(stage, plan):
             mesh("Head/SolePlate", sole.reshape(-1, 3), _grid(9, 11), brushed)
         groove_width = 0.064 * scale
     elif scene:
-        _forged_head(club, mesh, brushed, trim, carbon)
+        _forged_head(club, mesh, brushed, trim, carbon, bool(plan.get("lie")))
         groove_width = 0.063
     else:
         # Wide sole, thin topline, higher toe. Local -Y is the golfer's toe.
@@ -319,7 +325,7 @@ def build_stage(stage, plan):
     return update
 
 
-def _forged_head(club, mesh, finish, trim, carbon):
+def _forged_head(club, mesh, finish, trim, carbon, sole_profile=False):
     """Rounded heel, cambered sole and cavity. These profiles are illustrative."""
     wedge = not club.endswith("i")
     progression = (
@@ -340,10 +346,27 @@ def _forged_head(club, mesh, finish, trim, carbon):
     profile = np.stack((y, z), axis=1)
     center = np.array([0, height - 0.010])
 
+    # The old rear wall followed the face normal, dipping the trailing edge
+    # underground even at address. Extrude along the nominal sole instead.
+    # Bounce away from the face is estimated at 4 degrees for unspecified irons.
+    grind = 0.0
+    if sole_profile:
+        if __package__:
+            from .omni_equipment import club_spec
+        else:
+            from omni_equipment import club_spec
+        spec = club_spec(club)
+        grind = np.deg2rad(spec["loft_deg"] - (spec["bounce_deg"] or 4))
+
     def ring(x, scale):
-        return np.column_stack(
+        result = np.column_stack(
             (np.broadcast_to(x, len(angle)), center + scale * (profile - center))
         )
+
+        if sole_profile:
+            result[:, 2] -= result[:, 0] * np.sin(grind)
+            result[:, 0] *= np.cos(grind)
+        return result
 
     def band(name, rows, paint, closed=False):
         n = len(angle)
