@@ -5,8 +5,19 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from vision.range_review import LIGHTS, MODES, PHOTO_FIELDS, POSE_FIELDS, payload
+import numpy as np
+from PIL import Image
+
+from vision.range_review import (
+    LIGHTS,
+    MODES,
+    PHOTO_FIELDS,
+    POSE_FIELDS,
+    contact_sheet,
+    payload,
+)
 
 
 class RangeReviewTests(unittest.TestCase):
@@ -38,9 +49,9 @@ class RangeReviewTests(unittest.TestCase):
                 )
         with self.table.open("w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["condition", *PHOTO_FIELDS])
+            w.writerow(["condition", *PHOTO_FIELDS, "impact_area_ratio"])
             for name in ["iPhone", *self.names]:
-                w.writerow([name, None, 1.28, 12, 3])
+                w.writerow([name, None, 1.28, 12, 3, None])
         (self.root / "comparison" / "metrics.json").write_text(
             json.dumps({"hero": "sun-baseline"})
         )
@@ -54,6 +65,25 @@ class RangeReviewTests(unittest.TestCase):
         self.assertEqual(data["poses"][12]["ball_u_px"], 13)
         self.assertIsNone(data["metrics"]["sun-short"]["diameter_px"])
         self.assertNotIn("private", json.dumps(data))
+
+    def test_grid_uses_ordered_impact_frames_even_when_area_is_missing(self):
+        def clip(path):
+            light, mode = path.parent.name.split("-")
+            rgb = np.zeros((540, 960, 3), np.uint8)
+            rgb[:, :, 0] = list(LIGHTS).index(light) * 40
+            rgb[:, :, 2] = list(MODES).index(mode) * 60
+            return {12: rgb}
+
+        with patch("vision.range_reference._clip", side_effect=clip) as read:
+            contact_sheet(self.root, self.root, payload(self.root))
+        self.assertEqual(read.call_count, 20)
+        with Image.open(self.root / "Grid.jpg") as image:
+            for i, mode in enumerate(("short", "baseline", "long", "rolling")):
+                for j in range(5):
+                    actual = image.getpixel((550 + 336 * i, 298 + 222 * j))
+                    np.testing.assert_allclose(
+                        actual, [40 * j, 0, 60 * list(MODES).index(mode)], atol=4
+                    )
 
     def test_rejects_subframes_and_duplicate_rows(self):
         source = self.poses.read_text()

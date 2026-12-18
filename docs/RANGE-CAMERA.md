@@ -43,7 +43,7 @@ python -m vision.range_review "$RUN" "$RUN/Review"
 python -m unittest discover -s tests -p 'test_range*.py'
 ```
 
-Keep the review private. The paired video includes a crop of the original recording. Place an overview named Range.jpg and a separately checked synthetic download named Study.zip in Review for those two links. Open Review/index.html and select a time before comparing settings. The preview uses JPEG strips decoded from each movie. Use the original clips for measurements.
+Keep the review private. The paired video includes a crop of the original recording. Place an overview named Range.jpg and a separately checked synthetic download named Study.zip in Review for those two links. Open Review/index.html and select a time before comparing settings. The preview uses JPEG strips decoded from each movie. Use the original clips for measurements. Grid.jpg compares the 20 decoded strike frames and gives the visible orange area as a percentage of each resting area.
 
 ## How to read the outputs
 

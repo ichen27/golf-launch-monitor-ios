@@ -128,6 +128,95 @@ def _strips(clip, dest, name):
         raise ValueError(f"Missing preview strip for {name}")
 
 
+def contact_sheet(root, output, data):
+    """Place the same pixel window beside the full camera for each daylight."""
+    from PIL import Image, ImageDraw
+
+    from .omni_pair import BG, FG, MINT, SKY, SUB, text
+    from .range_reference import _clip
+
+    rows = _read(root / "comparison" / "metrics.csv")
+    visible = {r["condition"]: r["impact_area_ratio"] for r in rows}
+    sheet = Image.new("RGB", (1800, 1380), BG)
+    ink = ImageDraw.Draw(sheet)
+    text(ink, (36, 47), "7-iron   /   At contact", 42, FG, "bold")
+    text(
+        ink,
+        (1764, 47),
+        "ONE STRIKE     /     240 FPS     /     FRAME 12",
+        22,
+        MINT,
+        "demi",
+        "rm",
+    )
+    text(
+        ink,
+        (36, 103),
+        "Rows change the sunlight. Columns change the shutter. Each percentage compares the visible orange area at contact with the resting ball.",
+        24,
+        SUB,
+    )
+    text(ink, (36, 167), "Baseline view", 25, FG, "demi")
+    order = ("short", "baseline", "long", "rolling")
+    for i, mode in enumerate(order):
+        x = 430 + 336 * i
+        text(
+            ink, (x, 167), mode.title(), 25, MINT if mode == "baseline" else FG, "demi"
+        )
+        text(
+            ink,
+            (x + 318, 167),
+            f"{data['exposure'][mode]:.4g} ms",
+            22,
+            SUB,
+            "normal",
+            "rm",
+        )
+    for j, light in enumerate(LIGHTS):
+        y = 198 + j * 222
+        for i, mode in enumerate(order):
+            name = f"{light}-{mode}"
+            frame = Image.fromarray(_clip(root / "conditions" / name / "clip.mp4")[12])
+            if mode == "baseline":
+                sheet.paste(frame.resize((368, 207), Image.Resampling.LANCZOS), (36, y))
+                ink.rectangle((36, y, 186, y + 36), fill=BG)
+                text(ink, (44, y + 17), light.title(), 21, SKY, "demi")
+            x = 430 + 336 * i
+            patch = frame.crop((484, 376, 590, 445))
+            sheet.paste(patch.resize((318, 207), Image.Resampling.LANCZOS), (x, y))
+            value = visible[name]
+            ink.rectangle((x + 244, y + 166, x + 317, y + 206), fill=BG)
+            text(
+                ink,
+                (x + 281, y + 186),
+                f"{float(value):.0%}" if value else "—",
+                22,
+                FG,
+                "demi",
+                "mm",
+            )
+    pct = visible["iPhone"]
+    phone = f"{float(pct):.0%}" if pct else "unmeasured"
+    text(
+        ink,
+        (36, 1336),
+        f"Indoor iPhone reference    /    {phone} at estimated contact in a different swing",
+        23,
+        SKY,
+        "demi",
+    )
+    text(
+        ink,
+        (1764, 1336),
+        "3× crops    /    Rolling readout simulated",
+        22,
+        SUB,
+        "normal",
+        "rm",
+    )
+    sheet.save(output / "Grid.jpg", quality=96, subsampling=0)
+
+
 def export(root, output):
     data = payload(root)
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
@@ -144,6 +233,7 @@ def export(root, output):
         _strips(clip, frames, name)
     for folder, name in (("comparison", "Reference.mp4"), ("answers", "Overlay.mp4")):
         shutil.copyfile(root / folder / name, output / name)
+    contact_sheet(root, output, data)
     if (root / "Swing.mp4").is_file():
         shutil.copyfile(root / "Swing.mp4", output / "Swing.mp4")
         html = html.replace('href="Range.jpg">Wide view', 'href="Swing.mp4">Full swing')
