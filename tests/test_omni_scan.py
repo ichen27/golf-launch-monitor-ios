@@ -32,6 +32,29 @@ class ScanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "training labels"):
                 process_folder(source, source / "out", answers=source / "answers.json")
 
+    @unittest.skipUnless(find_spec("skimage"), "requires scikit-image")
+    def test_blended_fingers_keep_open_shaft_passage(self):
+        from vision.omni_grasp import prepare
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "grasp.npz"
+            prepare(path)
+            with np.load(path, allow_pickle=False) as parts:
+                for side in ("Lead", "Trail"):
+                    points = parts[side + "points"]
+                    triangles = parts[side + "faces"]
+                    normal = parts[side + "normals"]
+                    self.assertTrue(np.isfinite(points).all())
+                    self.assertEqual(points.shape, normal.shape)
+                    face = points[triangles]
+                    centers = face.mean(1)
+                    self.assertGreater(
+                        np.linalg.norm(centers[:, :2], axis=1).min(), 0.01432
+                    )
+                    cross = np.cross(face[:, 1] - face[:, 0], face[:, 2] - face[:, 0])
+                    dot = np.einsum("ij,ij->i", cross, normal[triangles[:, 0]])
+                    self.assertGreater((dot > 0).mean(), 0.999)
+
     def test_bone_rotation_preserves_cross_section(self):
         a = np.array([0, 0, 0.31])
         for b in ([0.0, 0.0, 0.32], [0.0, 0.0, -0.35], [0.1, -0.19, 0.21]):
@@ -96,6 +119,22 @@ class ScanTests(unittest.TestCase):
             local = (xyz - center) @ axes.T
             handle = local[(local[:, 2] < 0.10) & (local[:, 2] > -0.14)]
             self.assertGreater(np.linalg.norm(handle[:, :2], axis=1).min(), 0.0145)
+
+
+@unittest.skipUnless(find_spec("cv2"), "requires OpenCV")
+class EdgeTests(unittest.TestCase):
+    def test_known_edge_width_and_fixed_contact_scale(self):
+        from vision.omni_pair import _soften, fit_edges
+
+        grid = np.indices((320, 640))[1] // 32 % 2
+        sharp = np.repeat((grid * 180 + 34).astype(np.uint8)[..., None], 3, axis=2)
+        real = _soften(sharp, 0.9)
+        fitted = fit_edges(real, sharp)
+        self.assertAlmostEqual(fitted["sigma_px"], 0.9, delta=0.05)
+        frozen = fit_edges(sharp, sharp, fitted["sigma_px"])
+        self.assertEqual(frozen["matched"], fitted["matched"])
+        with self.assertRaisesRegex(ValueError, "isolated edges"):
+            fit_edges(sharp * 0, sharp)
 
 
 if __name__ == "__main__":

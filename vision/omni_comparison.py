@@ -71,6 +71,7 @@ def comparison(events, arc, manifest, device):
     plan.update(
         room=True,
         scan=True,
+        smooth_grip=True,
         review_only=True,
         light="warm",
         camera=camera,

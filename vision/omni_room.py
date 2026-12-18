@@ -12,9 +12,9 @@ def build_room(stage, mesh, box, cylinder, material):
     else:
         from omni_venue import MAT, NORMAL, _texture, _uv
 
-    ivory = material("Plaster", (0.76, 0.72, 0.615), 0.88)
+    ivory = material("Plaster", (0.775, 0.753, 0.695), 0.88)
     ceramic = material("Enamel", (0.82, 0.8, 0.74), 0.33)
-    linen = material("Linen", (0.58, 0.55, 0.48), 0.72)
+    linen = material("Linen", (0.69, 0.67, 0.59), 0.72)
     iron = material("PaintedSteel", (0.016, 0.018, 0.021), 0.35, 0.38)
     graphite = material("Vinyl", (0.019, 0.021, 0.028), 0.59)
     walnut = material("Timber", (0.22, 0.108, 0.056), 0.49)
@@ -36,6 +36,29 @@ def build_room(stage, mesh, box, cylinder, material):
         )
         rot = Gf.Rotation(Gf.Vec3d(0, 0, 1), Gf.Vec3d(*(delta / length)))
         xf.AddOrientOp().Set(Gf.Quatf(rot.GetQuat()))
+
+    def cloth_grid(name, x, y, z, paint):
+        # Irregular ridges are triangulated to keep the folds nonplanar.
+        n = x.shape[1]
+        k = np.arange(x.size).reshape(x.shape)[:-1, :-1].ravel()
+        cells = (k[:, None] + [0, n, n + 1, 0, n + 1, 1]).reshape(-1, 3)
+        pts = np.stack([x, y, z], axis=2).reshape(-1, 3)
+        mesh(name, pts, cells, paint).CreateDoubleSidedAttr(True)
+
+    def bundled(name, center, radii, height, phase, paint):
+        # A wrinkled garment settles from its raised centre onto a tabletop.
+        a, r = np.meshgrid(
+            np.linspace(0, 2 * np.pi, 82), np.linspace(0.001, 1, 23), indexing="ij"
+        )
+        fold = 4 * a + 0.83 * np.sin(3 * a + phase) + 2.7 * r + phase
+        ripple = 0.09 * np.sin(fold) + 0.06 * np.sin(7 * a - 3 * r + phase)
+        x = center[0] + r * radii[0] * np.cos(a) * (1 + ripple)
+        y = center[1] + r * radii[1] * np.sin(a) * (1 + ripple)
+        lift = (1 - r**2) ** 0.65
+        z = center[2] + height * lift * (
+            0.82 + 0.26 * r * np.sin(fold) + 0.23 * r * np.cos(11 * a + 6 * r + phase)
+        )
+        cloth_grid(name, x, y, z, paint)
 
     def mapped(name, points, coords, paint, asset, scale, bias, normal=False):
         top = mesh(name, points, [[0, 1, 2, 3]], paint)
@@ -65,10 +88,10 @@ def build_room(stage, mesh, box, cylinder, material):
         "Floor",
         floor,
         floor[:, [1, 0]] / [1.95, 1.80],
-        material("Oak", (0.29, 0.21, 0.16), 0.46),
+        material("Oak", (0.22, 0.195, 0.17), 0.60),
         "wood.jpg",
-        (0.91, 1.26, 1.54),
-        (0.075, 0.126, 0.126),
+        (0.357, 0.469, 0.658),
+        (0.0154, 0.0203, 0.0259),
     )
     # Footprint estimated on the calibrated ground plane. Dimple Y is mirrored.
     corners = np.array(
@@ -78,10 +101,10 @@ def build_room(stage, mesh, box, cylinder, material):
         "Mat",
         corners,
         np.array([[1, 1], [0, 1], [0, 0], [1, 0]]) * [0.85, 0.54],
-        material("PracticeTurf", (0.024, 0.08, 0.044), 0.93),
+        material("PracticeTurf", (0.006, 0.029, 0.025), 0.93),
         MAT,
-        (0.128, 0.245, 0.68),
-        (0.001, 0.005, 0.012),
+        (0.031, 0.124, 0.76),
+        (0.001, 0.0018, 0.007),
         True,
     )
     mesh(
@@ -91,7 +114,7 @@ def build_room(stage, mesh, box, cylinder, material):
         graphite,
     )
     rng = np.random.default_rng(764)
-    uv = rng.uniform(0.004, 0.996, (2, 5400, 1))
+    uv = rng.uniform(0.004, 0.996, (2, 15400, 1))
     u, v = uv
     roots = (1 - u) * ((1 - v) * corners[0] + v * corners[3]) + u * (
         (1 - v) * corners[1] + v * corners[2]
@@ -99,12 +122,12 @@ def build_room(stage, mesh, box, cylinder, material):
     tips = roots + rng.uniform(
         [-0.002, -0.002, 0.0005], [0.002, 0.002, 0.0023], roots.shape
     )
-    tufts = np.stack((roots, roots + [0.0013, 0, 0], tips), axis=1)
+    tufts = np.stack((roots, roots + [0.0019, 0, 0], tips), axis=1)
     mesh(
         "Pile",
         tufts.reshape(-1, 3),
         np.arange(tufts.size // 3).reshape(-1, 3),
-        material("Filament", (0.013, 0.065, 0.044), 0.94),
+        material("Filament", (0.003, 0.019, 0.016), 0.94),
     ).CreateDoubleSidedAttr(True)
     box("WovenTab", (0.09, -0.195, 0.0012), (0.080, 0.051, 0.001), ceramic)
     box("WovenStripe", (0.09, -0.195, 0.0018), (0.018, 0.051, 0.0004), blue)
@@ -156,36 +179,84 @@ def build_room(stage, mesh, box, cylinder, material):
                     iron,
                 )
 
+    # Recessed cupboard trim beyond the games table.
+    for i, y in enumerate((-2.87, -2.14)):
+        box(f"Cabinet{i}", (4.273, y, 1.085), (0.061, 0.719, 2.18), ceramic)
+        box(f"Inset{i}", (4.241, y, 1.07), (0.013, 0.622, 1.96), ivory)
+        rod(
+            f"Knob{i}",
+            (4.23, y + 0.292 * (1 - 2 * i), 0.88),
+            (4.18, y + 0.292 * (1 - 2 * i), 0.88),
+            0.018,
+            brass,
+        )
+
     # Desk, laptop with open lid, thermal bottle and a small can.
     box("Desk", (0.74, 1.85, 0.659), (1.96, 0.606, 0.039), maple)
     box("Apron", (0.74, 1.85, 0.612), (1.936, 0.595, 0.057), iron)
     for i, x in enumerate((0.02, 1.48)):
         box(f"DeskPost{i}", (x, 1.77, 0.299), (0.055, 0.075, 0.61), iron)
         box(f"DeskFoot{i}", (x, 1.82, 0.011), (0.058, 0.58, 0.034), iron)
-    box("Notebook", (0.535, 1.842, 0.688), (0.284, 0.359, 0.016), alloy)
-    box("Keys", (0.477, 1.842, 0.697), (0.13, 0.317, 0.004), iron)
-    box("Lid", (0.675, 1.842, 0.809), (0.014, 0.354, 0.233), alloy)
+    box("Notebook", (0.45, 1.875, 0.688), (0.292, 0.389, 0.016), alloy)
+    box("Keys", (0.508, 1.875, 0.697), (0.13, 0.317, 0.004), iron)
+    box(
+        "Lid",
+        (0.619, 1.875, 0.836),
+        (0.011, 0.389, 0.282),
+        material("SatinSilver", (0.43, 0.455, 0.515), 0.38, 0.39),
+    )
     lid = UsdGeom.Xformable(stage.GetPrimAtPath("/World/Lid"))
     # Translate then tilt before applying the non-uniform scale.
     tr, sz = lid.GetOrderedXformOps()
     tilt = lid.AddRotateYOp()
-    tilt.Set(-9.0)
+    tilt.Set(10.0)
     lid.SetXformOpOrder([tr, tilt, sz])
-    rod("Hinge", (0.662, 1.683, 0.699), (0.662, 2.001, 0.699), 0.011, iron)
+    rod("Hinge", (0.594, 1.694, 0.699), (0.594, 2.055, 0.699), 0.011, iron)
     for name, h0, h1, r, mat in (
-        ("Bottle", 0.68, 0.911, 0.044, orange),
-        ("Collar", 0.91, 0.928, 0.035, orange),
-        ("Cap", 0.927, 0.96, 0.029, alloy),
+        ("Bottle", 0.68, 0.937, 0.046, orange),
+        ("Collar", 0.937, 0.952, 0.039, orange),
+        ("Cap", 0.952, 0.982, 0.031, alloy),
         ("BottleBase", 0.679, 0.693, 0.0442, alloy),
     ):
-        cylinder(name, h0, h1, r, mat, (1.158, 1.664))
-    cylinder("Can", 0.679, 0.846, 0.035, pink, (0.972, 1.659))
-    cylinder("Rim", 0.845, 0.851, 0.036, alloy, (0.972, 1.659))
-    cylinder("Coaster", 0.679, 0.685, 0.081, iron, (0.93, 1.64))
+        cylinder(name, h0, h1, r, mat, (0.904, 1.674))
+    cylinder("Can", 0.679, 0.846, 0.035, pink, (0.61, 1.61))
+    cylinder("Rim", 0.845, 0.851, 0.036, alloy, (0.61, 1.61))
+    cylinder("Coaster", 0.679, 0.685, 0.081, iron, (0.61, 1.64))
+
+    bundled("Sweatshirt", (0.155, 1.892, 0.68), (0.14, 0.213), 0.124, 2.15, graphite)
+    cylinder("WaterBottle", 0.68, 0.918, 0.034, ceramic, (0.121, 1.616))
+    cylinder("WaterLabel", 0.744, 0.858, 0.0344, blue, (0.121, 1.616))
+    cylinder("WaterCap", 0.918, 0.942, 0.019, alloy, (0.121, 1.616))
+    # Loose lead behind the desk, running along the floor.
+    wire = UsdGeom.BasisCurves.Define(stage, "/World/PowerLead")
+    wire.CreateTypeAttr("cubic")
+    wire.CreateBasisAttr("catmullRom")
+    wire.CreateCurveVertexCountsAttr([12])
+    wire.CreateWidthsAttr([0.006])
+    wire.SetWidthsInterpolation("constant")
+    wire.CreatePointsAttr(
+        [
+            (0.64, 2.04, 0.69),
+            (0.64, 2.158, 0.682),
+            (0.63, 2.182, 0.593),
+            (0.78, 2.19, 0.15),
+            (0.93, 2.03, -0.002),
+            (0.94, 1.71, -0.002),
+            (0.82, 1.62, -0.002),
+            (0.71, 1.85, -0.002),
+            (0.85, 1.79, -0.002),
+            (1.23, 1.72, -0.002),
+            (1.68, 2.09, -0.002),
+            (1.78, 2.33, 0.22),
+        ]
+    )
+    from pxr import UsdShade
+
+    UsdShade.MaterialBindingAPI.Apply(wire.GetPrim()).Bind(iron)
 
     # Powder coated steel folding chairs with skid bases.
-    for i, (x, y) in enumerate(((-0.29, 1.283), (1.11, 1.345))):
-        box(f"Seat{i}", (x, y, 0.402), (0.40, 0.37, 0.046), graphite)
+    for i, (x, y) in enumerate(((-0.16, 1.331), (1.11, 1.345))):
+        box(f"Seat{i}", (x, y, 0.402), (0.40, 0.37, 0.033), graphite)
         box(f"Rest{i}", (x, y + 0.162, 0.684), (0.41, 0.041, 0.20), graphite)
         for side, sd in enumerate((-1, 1)):
             k = x + 0.167 * sd
@@ -197,7 +268,7 @@ def build_room(stage, mesh, box, cylinder, material):
                 (k, y - 0.135, 0.39),
             ]
             for idx, (a, b) in enumerate(zip(path, path[1:])):
-                rod(f"Frame{i}_{side}_{idx}", a, b, 0.0115, iron)
+                rod(f"Frame{i}_{side}_{idx}", a, b, 0.0082, iron)
     # Rear games table, overhanging rails, loose folds and storage carton.
     box("GamesTable", (2.98, -0.145, 0.605), (1.45, 2.24, 0.177), graphite)
     box("Cloth", (2.98, -0.145, 0.701), (1.51, 2.33, 0.045), blue)
@@ -214,31 +285,28 @@ def build_room(stage, mesh, box, cylinder, material):
         box(f"EndRail{j}", (2.98, y, 0.711), (1.38, 0.122, 0.08), iron)
     box("Storage", (2.57, -0.16, 0.136), (0.56, 0.668, 0.28), linen)
     box("CartonTape", (2.286, -0.16, 0.136), (0.012, 0.048, 0.28), walnut)
-    # A draped towel curls around the near cushion.
-    a, b = np.meshgrid(np.linspace(0, 1, 30), np.linspace(0, 1, 22), indexing="ij")
-    x = 2.57 - 0.41 * np.minimum(1, a * 1.65)
-    y = 0.21 + 0.385 * b + 0.018 * np.sin(5 * a)
+    # The upper part gathers at the cushion, then one sleeve hangs free.
+    bundled("CanvasBag", (2.568, 0.766, 0.724), (0.205, 0.148), 0.218, 0.52, walnut)
+    bundled("Sweater", (2.63, 0.439, 0.724), (0.253, 0.194), 0.189, 1.91, blue)
+    bundled("Shirt", (2.378, 0.257, 0.754), (0.15, 0.244), 0.102, 3.26, pink)
+    a, b = np.meshgrid(np.linspace(0, 1, 55), np.linspace(-1, 1, 42), indexing="ij")
+    bend = np.clip((a - 0.30) / 0.24, 0, 1)
+    hang = np.maximum(0, (a - 0.54) / 0.46)
+    crease = b * 7.8 + 1.6 * np.sin(4.1 * a + b) + 2 * b**2
+    width = 0.106 + 0.086 * (1 - bend) - 0.035 * hang
+    length = 0.245 + 0.033 * np.sin(3 * b + 0.7) + 0.036 * b
+    x = 2.205 + 0.57 * np.maximum(0, 0.3 - a) - 0.053 * np.sin(1.57 * bend)
+    x += 0.011 * bend * np.cos(crease) + 0.008 * hang * b
+    y = 0.285 + width * b + 0.043 * a - 0.023 * np.sin(a * 6.1 + b)
     z = (
-        0.767
-        + 0.028 * np.sin(7 * np.pi * b + a) * (0.6 + 0.4 * a)
-        - 0.72 * np.maximum(a - 0.59, 0)
+        0.824
+        - 0.018 * np.sin(crease)
+        - 0.024 * b * b
+        - 0.065 * (1 - np.cos(1.57 * bend))
+        - hang * length
     )
-    x += 0.012 * np.sin(7 * np.pi * b) * a**2
-    idx = np.arange(a.size).reshape(a.shape)[:-1, :-1].ravel()
-    mesh(
-        "Towel",
-        np.stack([x, y, z], axis=-1).reshape(-1, 3),
-        idx[:, None] + [0, 1, 23, 22],
-        pink,
-    ).CreateDoubleSidedAttr(True)
-    for j in range(3):
-        rod(
-            f"Roll{j}",
-            (2.31, 0.7 - 0.235 * j, 0.806),
-            (2.63, 0.745 - 0.23 * j, 0.806),
-            0.069,
-            (walnut, blue, linen)[j],
-        )
+    z += 0.016 * np.sin(a * 4 + b * 11) * (1 - bend)
+    cloth_grid("Towel", x, y, z, pink)
 
     sky = UsdLux.DomeLight.Define(stage, "/World/Sky")
     sky.CreateIntensityAttr(105.0)
@@ -248,5 +316,14 @@ def build_room(stage, mesh, box, cylinder, material):
         lamp.CreateWidthAttr(0.88)
         lamp.CreateHeightAttr(1.35)
         lamp.CreateIntensityAttr(power)
-        lamp.CreateColorAttr((1, 0.86, 0.695))
+        lamp.CreateColorAttr((1, 0.89, 0.76))
         lamp.AddTranslateOp().Set(Gf.Vec3d(x, y, 2.945))
+
+    # Broad, cool bounced light from the side opposite the closet.
+    fill = UsdLux.RectLight.Define(stage, "/World/SideFill")
+    fill.CreateWidthAttr(1.80)
+    fill.CreateHeightAttr(1.34)
+    fill.CreateIntensityAttr(2650.0)
+    fill.CreateColorAttr((0.76, 0.86, 1.0))
+    fill.AddTranslateOp().Set(Gf.Vec3d(1.24, -3.38, 1.77))
+    fill.AddRotateXOp().Set(78.0)

@@ -155,7 +155,7 @@ def recorded(movie, rows, size):
             raise RuntimeError("Failed iPhone decode")
 
 
-def rendered(tick, folder, burst=None):
+def panel(tick, folder, burst=None):
     if burst is not None and 426 <= tick <= 441:
         source = Image.fromarray(burst[tick - 426])
     else:
@@ -167,9 +167,72 @@ def rendered(tick, folder, burst=None):
             if img.mode == "RGBA" and img.getextrema()[3] != (255, 255):
                 raise ValueError(f"Transparent render at tick {tick}")
             source = img.convert("RGB")
-    return source.crop((0, 0, source.width * 2 // 3, source.height)).resize(
-        (PW, PH), Image.Resampling.LANCZOS
-    )
+    return source.crop((0, 0, source.width * 2 // 3, source.height))
+
+
+def _soften(rgb, sigma):
+    if not sigma:
+        return rgb
+    import cv2
+
+    return cv2.GaussianBlur(rgb, (0, 0), sigma)
+
+
+def _edge_stats(rgb):
+    from vision.omni_lens import _edge_widths
+
+    y = np.einsum("...c,c->...", rgb, np.array([0.2126, 0.7152, 0.0722], np.float32))
+    widths = _edge_widths(y)
+    if len(widths) < 100:
+        raise ValueError("Too few isolated edges to estimate relative sharpness")
+    return dict(count=len(widths), median_px=float(np.median(widths)))
+
+
+def fit_edges(reference, candidate, sigma=None):
+    """Match rendered edge softness, in display RGB, to one crop of equal scale."""
+    if (
+        reference.shape != candidate.shape
+        or reference.ndim != 3
+        or reference.shape[2] != 3
+    ):
+        raise ValueError("Expected equal-size RGB crops")
+    observed = _edge_stats(reference)
+    raw = _edge_stats(candidate)
+
+    def score(item):
+        return abs(observed["median_px"] - item[1]["median_px"])
+
+    if sigma is None:
+        # A coarse search avoids assuming that different edges survive the
+        # isolation check at every scale. Never sharpen or fit a spatial warp.
+        options = [(0.0, raw)] + [
+            (i / 20, _edge_stats(_soften(candidate, i / 20))) for i in range(8, 31)
+        ]
+        sigma, matched = min(options, key=score)
+    else:
+        matched = _edge_stats(_soften(candidate, sigma))
+    return dict(sigma_px=sigma, recorded=observed, rendered=raw, matched=matched)
+
+
+def check_edges(movie, rows, folder, burst):
+    # Estimate one value using only the first address frame. Hold that value
+    # fixed at contact and throughout playback. The phone remains unchanged.
+    report = {}
+    sigma = None
+    selected = [r for r in rows if r["tick"] in (TICKS[0], ANCHOR)]
+    for tick, image in recorded(movie, selected, (1280, 1080)):
+        frame = panel(tick, folder, burst)
+        stats = fit_edges(np.asarray(image), np.asarray(frame), sigma)
+        sigma = stats["sigma_px"]
+        report["contact" if tick == ANCHOR else "address"] = stats
+    return report
+
+
+def rendered(tick, folder, burst=None, sigma=0.0):
+    image = panel(tick, folder, burst)
+    if sigma:
+        image = Image.fromarray(_soften(np.asarray(image), sigma))
+    return image.resize((PW, PH), Image.Resampling.LANCZOS)
 
 
 @lru_cache(None)
@@ -206,14 +269,16 @@ def caps(draw, pos, content, size, color):
         x += font(size, "bold").getlength(ch) + 2.3
 
 
-def heading(canvas, camera_name="iPhone"):
+def heading(canvas, camera_name="iPhone", matched=False):
     draw = ImageDraw.Draw(canvas)
     for x, color, tag, title, context in [
         (LEFT, MINT, "RECORDED", camera_name, "7-iron   ·   Indoors"),
         (
             RIGHT,
             SKY,
-            "RENDERED",
+            "RENDERED   ·   EDGE SOFTNESS MATCHED AT ADDRESS"
+            if matched
+            else "RENDERED",
             "NVIDIA Omniverse",
             "7-iron   ·   Indoors",
         ),
@@ -265,18 +330,18 @@ def footer(canvas, tick, mode, detail):
     )
 
 
-def pair(real, synth, tick, mode, detail=False, camera_name="iPhone"):
+def pair(real, synth, tick, mode, detail=False, camera_name="iPhone", matched=False):
     canvas = Image.new("RGB", (W, H), BG)
-    heading(canvas, camera_name)
+    heading(canvas, camera_name, matched)
     canvas.paste(real, (LEFT, TOP))
     canvas.paste(synth, (RIGHT, TOP))
     footer(canvas, tick, mode, detail)
     return canvas
 
 
-def still(images, camera_name="iPhone"):
+def still(images, camera_name="iPhone", matched=False):
     canvas = Image.new("RGB", (W, 1940), BG)
-    heading(canvas, camera_name)
+    heading(canvas, camera_name, matched)
     draw = ImageDraw.Draw(canvas)
     for i, (tick, label) in enumerate([(72, "Address"), (432, "Impact")]):
         y = TOP + i * (PH + 74)
@@ -318,7 +383,7 @@ def playlist():
     yield 448, "After impact", True, 14
 
 
-def video(path, images, camera_name="iPhone", crf=17):
+def video(path, images, camera_name="iPhone", crf=17, matched=False):
     command = [
         "ffmpeg",
         "-nostdin",
@@ -365,7 +430,9 @@ def video(path, images, camera_name="iPhone", crf=17):
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as proc:
         for tick, mode, detail, repeats in playlist():
-            rgb = pair(*images(tick), tick, mode, detail, camera_name).tobytes()
+            rgb = pair(
+                *images(tick), tick, mode, detail, camera_name, matched
+            ).tobytes()
             for _ in range(repeats):
                 proc.stdin.write(rgb)
         proc.stdin.close()
@@ -446,6 +513,10 @@ def assemble(args, stage, rows):
     if missing:
         raise FileNotFoundError(f"Missing render ticks {missing}")
 
+    edges = (
+        check_edges(args.movie, rows, args.folder, burst) if args.match_edges else None
+    )
+    sigma = edges["address"]["sigma_px"] if edges else 0.0
     # The three passes reuse phone frames. Keep only a few pairs in RAM.
     with tempfile.TemporaryDirectory(dir=stage) as tmp:
         cache = Path(tmp)
@@ -456,16 +527,23 @@ def assemble(args, stage, rows):
         @lru_cache(maxsize=4)
         def images(tick):
             with Image.open(cache / f"{tick}.ppm") as source:
-                return source.copy(), rendered(tick, args.folder, burst)
+                return source.copy(), rendered(tick, args.folder, burst, sigma)
 
         for tick, title in [(TICKS[0], "Address"), (ANCHOR, "Impact")]:
-            pair(*images(tick), tick, title, camera_name=args.camera_name).save(
-                stage / (title.lower() + ".png")
-            )
-        still(images, args.camera_name).save(stage / "comparison.png")
+            pair(
+                *images(tick),
+                tick,
+                title,
+                camera_name=args.camera_name,
+                matched=bool(sigma),
+            ).save(stage / (title.lower() + ".png"))
+        still(images, args.camera_name, matched=bool(sigma)).save(
+            stage / "comparison.png"
+        )
         report = dict(
             anchor_tick=ANCHOR,
             frame_pairs=rows,
+            display_edge_fit=edges,
             max_pair_error_ms=max(abs(item["delta_ms"]) for item in rows),
             synthetic_burst_ticks=[426, 441] if burst is not None else None,
             crop_xywh=[0, 0, 1280, 1080],
@@ -474,7 +552,9 @@ def assemble(args, stage, rows):
             report["playback"] = [
                 dict(tick=t, mode=m, frames=r) for t, m, _, r in playlist()
             ]
-            report["stream"] = video(stage / "comparison.mp4", images, args.camera_name)
+            report["stream"] = video(
+                stage / "comparison.mp4", images, args.camera_name, matched=bool(sigma)
+            )
             report["video_bytes"] = (stage / "comparison.mp4").stat().st_size
         (stage / "timing.json").write_text(
             json.dumps(report, indent=2, allow_nan=False) + "\n"
@@ -499,6 +579,11 @@ def main():
         default="iPhone",
         help="Verified camera label for the recording",
     )
+    parser.add_argument(
+        "--match-edges",
+        action="store_true",
+        help="Fit one presentation blur at address using native-width crops",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--crop-check",
@@ -507,6 +592,10 @@ def main():
     )
     mode.add_argument("--stills-only", action="store_true")
     args = parser.parse_args()
+    if args.match_edges:
+        import cv2
+
+        cv2.setNumThreads(2)
     if Image is None:
         parser.error("Install the vision requirements for Pillow")
     if not args.crop_check and not args.folder:

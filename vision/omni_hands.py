@@ -8,7 +8,7 @@ import numpy as np
 
 _MIRROR = np.array([1.0, -1.0, 1.0])
 # Left (lead) and right (trail) anatomical wrist centres, NOT grip contact points.
-_WRISTS = np.array([[45, -35, 64], [-48, -38, -19]], float)
+_WRISTS = np.array([[35, -34, 64], [-36, -39, -19]], float)
 _SIDES = 16
 _ANGLE = np.arange(_SIDES) * (2 * np.pi / _SIDES)
 _COS = np.cos(_ANGLE)[None, :, None]
@@ -279,7 +279,7 @@ def forearm_offsets(pose, length, side, fraction):
     return 0.001 * np.interp(fraction, _ARM_FRACTION, correction)[:, None] * axes[1]
 
 
-def _cuffs(paths):
+def _cuffs(paths, smooth=False):
     """Bridge the palm heel to the incoming arm at each pose."""
     parts = {}
     for i, (side, mat) in enumerate((("Lead", "Glove"), ("Trail", "Skin"))):
@@ -303,6 +303,13 @@ def _cuffs(paths):
             xyz[:, :, :2] *= np.maximum(1, 16 / np.maximum(dist, 1e-6))
             parts[side + name] = (material, xyz)
 
+        if smooth:
+            band("Wrist", [-10, 0, 11, 24, 34], [16, 23, 26, 27, 14], mat)
+            cloth = "Glove" if i == 0 else "Band"
+            band("Edge", [0, 2, 29, 30], [26, 33, 33, 26], cloth)
+            for n in (5, 26):
+                band(f"Stitch{n}", [n - 1, n, n + 1], [32.9, 33.4, 32.9], "Thread")
+            continue
         band(
             "Wrist",
             [-26, -21, -12, 0, 12, 22, 29, 32],
@@ -430,7 +437,8 @@ def attach_hands(stage, plan):
         ("Skin", skin),
         ("Glove", [0.82, 0.80, 0.74]),
         ("Nail", 0.7 * np.asarray(skin) + [0.24, 0.14, 0.11]),
-        ("Thread", [0.32, 0.35, 0.37]),
+        ("Thread", [0.21, 0.23, 0.25]),
+        ("Band", [0.022, 0.029, 0.037]),
     ):
         path = "/World/Looks/Hands" + name
         mat = UsdShade.Material.Define(stage, path)
@@ -445,6 +453,13 @@ def attach_hands(stage, plan):
         mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
         materials[name] = mat
     hold = _hold()
+    if plan.get("smooth_grip"):
+        if __package__:
+            from .omni_grasp import attach
+        else:
+            from omni_grasp import attach
+        attach(stage, materials)
+        hold = {k: v for k, v in hold.items() if k.endswith(("Nail", "Patch", "Tab"))}
     _geometry(stage, "/World/Hands/Hold", hold, materials)(hold, Usd.TimeCode.Default())
     wrists = None
     body = UsdGeom.Mesh.Get(stage, "/World/Golfer")
@@ -474,7 +489,7 @@ def attach_hands(stage, plan):
             )
         local = 1000 * (elbows - center) @ axes.T
         paths = [_arm_path(w, e) for w, e in zip(_WRISTS, local, strict=True)]
-        cuffs = _cuffs(paths)
+        cuffs = _cuffs(paths, plan.get("smooth_grip", False))
         procedural = (
             body
             and sample is not None

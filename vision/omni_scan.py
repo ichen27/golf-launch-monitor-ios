@@ -110,6 +110,24 @@ class Rig:
         return xyz
 
 
+def trouser_faces(positions, triangles, st):
+    """Expand from the knees to the boundaries of both trouser UV islands."""
+    _, links = np.unique(st, axis=0, return_inverse=True)
+    links = links.reshape(-1, 3)
+    z = positions[triangles, 2].mean(axis=1)
+    selected = (z > 0.43) & (z < 0.61)
+    mask = np.zeros(links.max() + 1, bool)
+    while True:
+        mask[links[selected]] = True
+        grown = mask[links].any(axis=1)
+        if np.array_equal(grown, selected):
+            break
+        selected = grown
+    if not selected.any() or (z[selected] < 0.085).any() or (z[selected] > 0.9).any():
+        raise ValueError("Expected the separate clothing atlas of the evaluation rig")
+    return np.flatnonzero(selected).astype("i")
+
+
 def attach_scan(stage, plan):
     from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
 
@@ -134,14 +152,27 @@ def attach_scan(stage, plan):
         "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.faceVarying
     )
     uv.Set(Vt.Vec2fArray.FromNumpy(rig.st))
-    path = "/World/Looks/Player"
-    mat = UsdShade.Material.Define(stage, path)
-    shader = UsdShade.Shader.Define(stage, path + "/Surface")
-    shader.CreateIdAttr("UsdPreviewSurface")
-    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.69)
-    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
-    _texture(stage, path, "albedo.jpg")
-    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
+
+    def material(name, tint=None):
+        path = "/World/Looks/" + name
+        mat = UsdShade.Material.Define(stage, path)
+        shader = UsdShade.Shader.Define(stage, path + "/Surface")
+        shader.CreateIdAttr("UsdPreviewSurface")
+        shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.69)
+        mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+        _texture(stage, path, "albedo.jpg")
+        if tint:
+            tex = UsdShade.Shader.Get(stage, path + "/Color")
+            tex.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set((*tint, 1.0))
+        return mat
+
+    binding = UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim())
+    binding.Bind(material("Player"))
+    faces = trouser_faces(rig.rest, rig.triangles, rig.st)
+    subset = binding.CreateMaterialBindSubset("Trousers", Vt.IntArray.FromNumpy(faces))
+    UsdShade.MaterialBindingAPI.Apply(subset.GetPrim()).Bind(
+        material("Slate", (0.17, 0.205, 0.24))
+    )
 
     def vec(values):
         return Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(values, dtype="f"))

@@ -90,6 +90,8 @@ class TrackTests(unittest.TestCase):
             "Bottle",
             "Lid",
             "Towel",
+            "SideFill",
+            "PowerLead",
             "Floor",
             "Panel0",
             "Panel1",
@@ -98,6 +100,10 @@ class TrackTests(unittest.TestCase):
         ):
             self.assertTrue(stage.GetPrimAtPath("/World/" + name))
         self.assertFalse(stage.GetPrimAtPath("/World/ImpactScreen"))
+        towel = np.asarray(stage.GetAttributeAtPath("/World/Towel.points").Get())
+        self.assertTrue(np.isfinite(towel).all())
+        self.assertGreater(np.ptp(towel[:, 2]), 0.3)
+        self.assertTrue(stage.GetAttributeAtPath("/World/Towel.doubleSided").Get())
         mat = np.asarray(stage.GetAttributeAtPath("/World/Mat.points").Get())
         np.testing.assert_allclose(mat[0], [0.433, 0.296, 0])
         np.testing.assert_allclose(mat[:, 2], 0)

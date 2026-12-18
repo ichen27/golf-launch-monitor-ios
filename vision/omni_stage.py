@@ -114,16 +114,17 @@ def build_stage(stage, plan):
     chrome = material("Steel", (0.59, 0.64, 0.67), 0.23, 0.91)
     brushed = material("Brushed", (0.42, 0.47, 0.49), 0.41, 0.61)
     carbon = material("Graphite", (0.018, 0.034, 0.051), 0.19, 0.47)
+    room = plan.get("room")
     color = scene["ball"] if scene else "white"
     ivory = material(
         "Cover",
         {
             "white": (0.86, 0.86, 0.82),
             "yellow": (0.94, 0.92, 0.022),
-            "orange": (1.0, 0.22, 0.012),
+            "orange": (0.92, 0.055, 0.004) if room else (1.0, 0.22, 0.012),
             "pink": (0.98, 0.064, 0.39),
         }[color],
-        0.34,
+        0.74 if room else 0.34,
     )
     if scene:
         brushed = {"chrome": chrome, "satin": brushed, "black": carbon}[scene["finish"]]
@@ -132,7 +133,6 @@ def build_stage(stage, plan):
     felt = material("Felt", (0.036, 0.055, 0.063), 0.83)
     screen = material("Screen", (0.36, 0.39, 0.38), 0.93)
 
-    room = plan.get("room")
     simulator = not room and (not scene or scene["environment"] == "simulator")
     if simulator:
         box("Floor", (0, 0, -0.06), (14, 9, 0.04), felt)

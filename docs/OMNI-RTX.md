@@ -1,5 +1,7 @@
 # Golf swings in NVIDIA Omniverse
 
+The [indoor camera comparison](OMNI-COMPARISON.md) follows this study with a scanned golfer, inertial motion and an overlapping grip.
+
 [Watch the review](../examples/omniverse/rtx/review.mp4) · [Play the 1080p swing](../examples/omniverse/rtx/swing.mp4) · [Download eight full-size stills](../examples/omniverse/rtx/stills.zip) · [Open the editable swing](../examples/omniverse/rtx/swing.zip)
 
 ![The outdoor range, indoor simulator, bunker and heavy iron shot rendered on an L40](../examples/omniverse/rtx/gallery.jpg)
