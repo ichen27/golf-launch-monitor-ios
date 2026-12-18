@@ -108,6 +108,29 @@ def verify_capture(plan, capture, light):
         raise ValueError(f"Missing or mismatched shutter samples for {light}")
 
 
+def check_ball(rgb, camera, shot, key):
+    """Check a well-separated orange ball in the sharp image against its pose."""
+    from .range_labels import project
+    from .swing_stage import ball_position
+
+    origin = np.array(shot["ball_m"], float)
+    origin[1] = 0
+    point = (ball_position(shot, key) - origin)[[0, 2, 1]]
+    expected, _ = project(camera, point)
+    x, y = np.rint(expected).astype(int)
+    crop = rgb[y - 12 : y + 13, x - 12 : x + 13].astype(np.int16)
+    if crop.shape != (25, 25, 3):
+        raise ValueError("Expected an in-frame ball checkpoint")
+    yy, xx = np.where(crop[:, :, 0] - crop[:, :, 1:].max(2) > 50)
+    if len(xx) < 15:
+        raise ValueError(f"No orange ball near the projected position at key {key}")
+    center = [x - 12 + np.mean(xx), y - 12 + np.mean(yy)]
+    error = float(np.linalg.norm(center - expected))
+    if error > 2:
+        raise ValueError(f"Ball and pose differ by {error:.2f} pixels at key {key}")
+    return error
+
+
 def acquire(plan, source, dest, light):
     """Reuse the same eight sharp times for four counterfactual camera exposures."""
     from PIL import Image
@@ -125,7 +148,8 @@ def acquire(plan, source, dest, light):
     )
     if plan != expected or light not in plan["lights"]:
         raise ValueError("Plan and acquisition disagree")
-    verify_capture(plan, json.loads((source / "complete.json").read_text()), light)
+    capture = json.loads((source / "complete.json").read_text())
+    verify_capture(plan, capture, light)
     seed = 7620 + list(LIGHTS).index(light)
     views = {}
     for mode, shutter in plan["shutter"].items():
@@ -153,6 +177,17 @@ def acquire(plan, source, dest, light):
         for j in range(SAMPLES):
             with Image.open(source / light / f"{i:02d}-{j}.png") as f:
                 images.append(np.asarray(f.convert("RGB")))
+        # Test actual pixels before and after contact. A plausible manifest
+        # does not reveal a previous transform arriving one update late.
+        if i in (0, plan["impact_index"] + 5):
+            for j, rgb in enumerate(images):
+                key = (
+                    capture["shot"]["impact"]
+                    + i
+                    - plan["impact_index"]
+                    + plan["fps"] * plan["offsets_s"][j]
+                )
+                check_ball(rgb, c, capture["shot"], key)
         for phone, frames in views.values():
             frames.append(phone.frame(images))
     for mode, (phone, frames) in views.items():

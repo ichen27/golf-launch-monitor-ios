@@ -16,6 +16,16 @@ class RangeReviewTests(unittest.TestCase):
         self.root = Path(folder.name)
         (self.root / "comparison").mkdir()
         (self.root / "answers").mkdir()
+        (self.root / "plan.json").write_text(
+            json.dumps(
+                {
+                    "shutter": {
+                        name: {"exposure_s": e * 0.0008, "readout_s": r * 0.0008}
+                        for name, (e, r) in MODES.items()
+                    }
+                }
+            )
+        )
         self.poses = self.root / "answers" / "labels.csv"
         self.table = self.root / "comparison" / "metrics.csv"
         self.names = [f"{light}-{mode}" for light in LIGHTS for mode in MODES]
@@ -38,6 +48,8 @@ class RangeReviewTests(unittest.TestCase):
     def test_selects_only_displayed_fields_and_preserves_missing_data(self):
         data = payload(self.root)
         self.assertEqual(len(data["names"]), 20)
+        self.assertAlmostEqual(data["exposure"]["short"], 0.4)
+        self.assertAlmostEqual(data["readout"], 0.8)
         self.assertEqual(data["hero"], "sun-baseline")
         self.assertEqual(data["poses"][12]["ball_u_px"], 13)
         self.assertIsNone(data["metrics"]["sun-short"]["diameter_px"])

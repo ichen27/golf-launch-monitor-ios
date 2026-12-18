@@ -60,7 +60,16 @@ def payload(root):
     )
     if reference["hero"] not in names:
         raise ValueError("Unknown condition in reference clip")
-    return dict(names=names, poses=poses, metrics=metrics, hero=reference["hero"])
+    shutter = json.loads((root / "plan.json").read_text())["shutter"]
+    exposure = {mode: shutter[mode]["exposure_s"] * 1000 for mode in MODES}
+    return dict(
+        names=names,
+        poses=poses,
+        metrics=metrics,
+        hero=reference["hero"],
+        exposure=exposure,
+        readout=1000 * shutter["rolling"]["readout_s"],
+    )
 
 
 def _strips(clip, dest, name):
@@ -135,6 +144,9 @@ def export(root, output):
         _strips(clip, frames, name)
     for folder, name in (("comparison", "Reference.mp4"), ("answers", "Overlay.mp4")):
         shutil.copyfile(root / folder / name, output / name)
+    if (root / "Swing.mp4").is_file():
+        shutil.copyfile(root / "Swing.mp4", output / "Swing.mp4")
+        html = html.replace('href="Range.jpg">Wide view', 'href="Swing.mp4">Full swing')
     (output / "index.html").write_text(html, encoding="utf-8")
 
 

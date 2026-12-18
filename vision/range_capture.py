@@ -139,6 +139,9 @@ def render(args, app):
     plan = json.loads((args.folder / "plan.json").read_text())
     shot = json.loads((args.folder / "shot.json").read_text())
     samples = requests(plan, shot, args.probe)
+    if args.overview:
+        # Separate context movie. The neutral iron has keys 0...592 at 240 Hz.
+        samples = [(f"{i:03d}", k) for i, k in enumerate(range(0, 593, 4))]
     stage = omni.usd.get_context().get_stage()
     model, pose, light, select = setup(stage, args.folder, plan, shot)
     names = args.lights or list(plan["lights"])
@@ -158,6 +161,10 @@ def render(args, app):
     def capture(folder, stem, k, first=False, wide=False):
         start = time.monotonic()
         pose(k)
+        # Hydra consumes rigid transform edits one update later than deformed
+        # mesh points on this Kit path. Flush both at the same frozen time.
+        # Extra subframes alone can still leave the previous club in the shot.
+        rep.orchestrator.step(rt_subframes=1, delta_time=0.0)
         for attempt in range(18 if first else 2):
             rep.orchestrator.step(
                 rt_subframes=10 if attempt or first else args.steps, delta_time=0.0
@@ -196,9 +203,9 @@ def render(args, app):
             light(*plan["lights"][name])
             output = args.out / name
             output.mkdir(exist_ok=False)
-            select(False)
+            select(args.overview)
             for i, (tag, k) in enumerate(samples):
-                capture(output, tag, k, first=i == 0)
+                capture(output, tag, k, first=i == 0, wide=args.overview)
                 if i % 20 == 0:
                     print("CAPTURE", results[-1], flush=True)
             if args.probe:
@@ -232,7 +239,13 @@ def main():
     a.add_argument("--spp", type=int, default=6)
     a.add_argument("--scale", type=int, choices=[1, 2], default=2)
     a.add_argument("--steps", type=int, choices=[1, 2, 3], default=2)
-    a.add_argument("--probe", action="store_true")
+    mode = a.add_mutually_exclusive_group()
+    mode.add_argument("--probe", action="store_true")
+    mode.add_argument(
+        "--overview",
+        action="store_true",
+        help="Wide context at 60 Hz, separate from the impact study.",
+    )
     a.add_argument("--lights", nargs="+")
     args = a.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)

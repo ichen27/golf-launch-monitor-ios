@@ -191,10 +191,10 @@ footer p{margin:0;max-width:77ch}
 <div class="divider exposure">
 <div class="cap"><h2>Shutter</h2><span>Exposure</span></div>
 <div class="choices" id="exposures">
-<button data-value="baseline">Baseline<small>0.999 ms</small></button>
-<button data-value="short">Short<small>0.500 ms</small></button>
-<button data-value="long">Long<small>1.998 ms</small></button>
-<button data-value="rolling">Rolling<small>0.999 ms</small></button>
+<button data-value="baseline">Baseline<small></small></button>
+<button data-value="short">Short<small></small></button>
+<button data-value="long">Long<small></small></button>
+<button data-value="rolling">Rolling<small></small></button>
 </div>
 <p id="shutterNote" class="note"></p>
 </div>
@@ -220,11 +220,15 @@ const groups = ["lights","exposures"];
 const [light, mode] = data.hero.split("-");
 const selected = {lights:light, exposures:mode};
 el("fixed").textContent="Both videos use "+light+" / "+mode+".";
+const millis = ms => (Math.round(ms * 10000) / 10000).toString()+" ms";
+for(const control of el("exposures").children){
+  control.querySelector("small").textContent=millis(data.exposure[control.dataset.value]);
+}
 const notes = {
   baseline:"The exposure matches the phone recording. All rows start together in this simulation.",
   short:"Half the baseline exposure. Compare the length of the streak as the club approaches the ball.",
   long:"Twice the baseline exposure. Watch how the club and ball blur together at impact.",
-  rolling:"Rows start progressively later from top to bottom. The 0.999 ms readout is an assumption."
+  rolling:"Rows start progressively later from top to bottom. The "+millis(data.readout)+" readout is an assumption."
 };
 let index = 12, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let generation = 0, images, playingSince = 0;

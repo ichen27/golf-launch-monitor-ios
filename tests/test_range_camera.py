@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from vision.range_camera import plan_for, row_weights, verify_capture
+from vision.range_camera import check_ball, plan_for, row_weights, verify_capture
 from vision.range_capture import camera_pose, half_size, requests
 from vision.range_labels import project
 from vision.swing_stage import TO_STAGE
@@ -115,6 +115,19 @@ class CameraStudy(unittest.TestCase):
         expected, depth = project(camera, world)
         np.testing.assert_allclose(expected, check)
         np.testing.assert_allclose(depth, -xyz[:, 2])
+
+    def test_reject_stale_ball_transform_even_with_correct_manifest(self):
+        shot = dict(self.shot, velocity_mps=[36, 12, 2])
+        img = np.zeros((540, 960, 3), np.uint8)
+        camera = dict(self.plan["camera"], eye=[-2, 0.13, 0.58])
+        px, _ = project(camera, [0, 0, shot["ball_m"][1]])
+        x, y = np.rint(px).astype(int)
+        img[y - 5 : y + 6, x - 5 : x + 6, 0] = 245
+        self.assertLess(check_ball(img, camera, shot, 312), 1)
+        with self.assertRaisesRegex(ValueError, "No orange ball"):
+            check_ball(img, camera, shot, 329)
+        with self.assertRaisesRegex(ValueError, "Ball and pose"):
+            check_ball(np.roll(img, 4, axis=1), camera, shot, 312)
 
     def test_raster_box_filter_ignores_alpha_and_avoids_overflow(self):
         rgba = np.full((4, 6, 4), 255, dtype=np.uint8)
