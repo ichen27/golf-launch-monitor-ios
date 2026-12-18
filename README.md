@@ -8,6 +8,8 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 
 **[Dimple measurement standard](docs/MEASUREMENT-STANDARD.md)** · Define ball, club and impact evidence, check training splits and [score model returns](docs/MEASUREMENT-SCORE.md) against every attempted shot.
 
+[One golfer across three environments](docs/SHARED-GOLFER.md) uses the same hands, seven-iron, swing and camera positions in the outdoor range, practice room and simulator.
+
 [Trail replay and three-camera rendering](docs/TRAIL-ROOM.md) compares ball selection on 216 recorded clips and separates the effect of room training from changes to tracking.
 
 Choose [Play → Shot Lab](iOS/README.md#shot-lab) for a live camera, shot numbers and impact diagrams. The same session keeps the footage and readings together. Use **More → Arc Lab → Build a shot** to explore hypothetical swings.

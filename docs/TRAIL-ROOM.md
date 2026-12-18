@@ -2,6 +2,8 @@
 
 This is an offline development experiment with recorded iPhone clips. It does not change the live detector. A joint success requires the right starting ball within three pixels at 960 × 540, at least three linked outgoing observations and a departure in the window from two frames before last rest to two frames after first motion.
 
+For new visual comparisons use the [shared golfer and seven-iron](SHARED-GOLFER.md). The measurements below use the earlier study assets.
+
 ## First locked comparison
 
 | Trail recordings | Clips | Strikes | Previous | Revised | Revised + room |
