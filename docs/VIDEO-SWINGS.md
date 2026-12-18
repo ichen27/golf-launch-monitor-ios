@@ -2,6 +2,8 @@
 
 A motion ID selects a body movement independently of the character, environment, lens and light. The [timing study](OMNI-LIBRARY.md) changes the clock on an existing swing. This path instead fits each visible golfer to a common 21-joint skeleton. It does not modify the iPhone tracker, physics model or training inputs.
 
+For paired hands and a moving club on the reference rig, use the [club animation and comparison workflow](VIDEO-CLUBS.md).
+
 ## Review a motion
 
 In a private export, pick an ID from `roster.csv`, check its `index.csv` row and open `motions/ID.usdc`. Play from zero to `frames - 1` at the file's own rate. The Y-up stage uses metres. The skeleton is at `/Swing/Skeleton`, the local animation at `/Swing/Animation`, and the optional line display at `/Swing/Preview`. A BVH with the same ID uses centimetres, absolute pelvis translation, intrinsic ZXY rotations and Y up. Blender import settings are scale 0.01, forward -Z and up Y. Preserve the file frame rate.
