@@ -1,5 +1,6 @@
-"""Lightweight indoor simulator study, metres in the matched-camera convention.
+"""Legacy indoor simulator study, metres in the matched-camera convention.
 
+Use vision.shared_scenes for matched golfer and club comparisons.
 The view is pinhole-projected, with an analytic floor and ball shader. The
 golfer, equipment, screen and lighting are procedural proxies. No recorded
 image or label is sampled. This is an address and short impact stress test.
