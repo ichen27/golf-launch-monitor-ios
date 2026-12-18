@@ -258,7 +258,7 @@ def _mesh(stage, item, attrs, mat, textured):
     UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
 
 
-def author(src, dest, name, panel_gain=1.0, projector=1.4):
+def author(src, dest, name, panel_gain, projector):
     from pxr import Gf, Tf, Usd, UsdGeom, UsdLux, UsdUtils
 
     if name not in SETS or not all(
@@ -306,9 +306,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--blender", default="blender")
-    parser.add_argument("--home-gain", type=float, default=1.0)
-    parser.add_argument("--bay-gain", type=float, default=1.0)
-    parser.add_argument("--projector", type=float, default=1.4)
+    parser.add_argument("--home-gain", type=float, default=3.5)
+    parser.add_argument("--bay-gain", type=float, default=5.0)
+    parser.add_argument("--projector", type=float, default=1.2)
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.out) as tmp:

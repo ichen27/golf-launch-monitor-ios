@@ -32,6 +32,8 @@ Copy the resulting tree and only the three modules omni_swing_capture.py, shared
 /isaac-sim/python.sh omni_swing_capture.py "$SCENES" frames --spp 12
 ```
 
+In the RTX preview, the original indoor panel levels obscured the shaft. The exporter defaults use gains of 3.5 in the room and 5 in the bay with a projector multiplier of 1.2. These are visual choices for this review. The lamps have not been measured on location.
+
 The capture evaluates the shared skeleton and rigid equipment at each selected tick before reading all three camera buffers. It samples every eighth tick from 4 to 588 inclusive, with no optical flow or synthetic intermediate frames. The 74 frames per view play at 30 fps. The 41st frame is impact. Return the frames directory, including complete.json, to the local project.
 
 ```sh
@@ -39,6 +41,6 @@ python -m vision.omni_swing_movies frames "$SCENES" review
 python -m unittest discover -s tests -p 'test_omni_*.py'
 ```
 
-The encoder rejects incomplete or mismatched runs. The twelve individual MP4s keep the camera aspect and resolution. The three All movies place the corresponding views side by side with a mark at impact. Each JPG uses the first frame of the corresponding movie.
+The encoder rejects incomplete or mismatched runs. The twelve individual MP4s keep the camera aspect and resolution. The three All movies place the corresponding views side by side with a mark at impact. Each JPG uses the first frame of the corresponding movie. Open review/index.html to switch cameras at a fixed time, jump to the strike or step through individual frames. All-videos.zip contains the portable gallery. Scenes.zip holds all four USD stages with their dependencies and checksums.
 
 These are synthetic visual checks. Ball finish, surroundings and light vary. This comparison cannot isolate a surface effect or establish real-device detection accuracy. The fixed grip and original swing are unchanged. The scene tree, private rig and footage stay out of Git.
