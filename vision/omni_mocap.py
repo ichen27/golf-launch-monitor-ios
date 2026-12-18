@@ -310,3 +310,122 @@ def retarget(swing, track):
     result.motion = motion
     result.body = body
     return result
+
+
+def reference_arc(swing):
+    """Sample the solver's grip in the same coordinates as the motion library."""
+    from vision.omni_library import hand_landmarks
+
+    grid = np.linspace(-1, 0, 241)
+    heights = np.array([(j["grip"] - j["pelvis"])[2] for j, _ in map(swing.body, grid)])
+    return hand_landmarks(grid, heights)
+
+
+def phase_clock(source, target):
+    """Map a recorded rise and apex onto the rig. Protect delivery and finish.
+
+    Never use the descending half-height or any launch data to fit this clock.
+    Require positive bounded rates across entire cubics, including extrema.
+    """
+    from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
+
+    def knots(marks):
+        pair = np.asarray(marks, dtype=float)
+        if (
+            pair.shape != (2,)
+            or not np.isfinite(pair).all()
+            or not -1 < pair[0] < pair[1] < -0.08
+        ):
+            raise ValueError("Invalid timing landmarks")
+        return np.r_[-1.8, pair, -0.08]
+
+    x, y = knots(target), knots(source)
+    slopes = PchipInterpolator(x, y).derivative()(x)
+    slopes[[0, -1]] = 1
+    spline = CubicHermiteSpline(x, y, slopes, extrapolate=False)
+    extrema = spline.derivative(2).roots(extrapolate=False)
+    rates = spline.derivative()(np.r_[x, extrema[np.isfinite(extrema)]])
+    if rates.min() < 0.4 or rates.max() > 2.0:
+        raise ValueError("Excessive change in tempo")
+
+    def clock(t):
+        return float(spline(t)) if -1.8 < t < -0.08 else t
+
+    return clock
+
+
+def match_timing(swing, row):
+    """Retime one fitted right-handed 7-iron pose path from a development row."""
+    if (
+        getattr(swing, "specification", {}).get("loft_deg") != 30
+        or row["club"] != "7-iron"
+        or row["usage"] != "development"
+        or row["clock_or_track_flags"] != "none"
+        or row["status"] != "arc"
+    ):
+        raise ValueError("Expected a screened 7-iron timing record")
+    source, _ = reference_arc(swing)
+    clock = phase_clock(source[:2], [row["rise_half_s"], row["apex_s"]])
+    result = copy(swing)
+    result.motion = lambda t: swing.motion(clock(t))
+    result.body = lambda t: swing.body(clock(t))
+    result.events = {
+        name: brentq(lambda t: clock(t) - event, -2, 2)
+        for name, event in swing.events.items()
+    }
+    return result
+
+
+def rigid_playback(stage):
+    """Interpolate a single moving grip frame, with fixed mounts for the club.
+
+    USD linearly interpolates matrix coefficients, shortening a rotating shaft.
+    Keep the existing prim paths, but factor the common transform into a
+    translation and quaternion. Apply each rigid local offset *after* interpolation.
+    """
+    from pxr import Gf, Usd, UsdGeom
+
+    names = ("Hands", "Shaft", "Head", "Ball")
+    prims = {
+        name: UsdGeom.Xformable(stage.GetPrimAtPath("/World/" + name)) for name in names
+    }
+    times = prims["Hands"].GetTimeSamples()
+    if not times or any(prim.GetTimeSamples() != times for prim in prims.values()):
+        raise ValueError("Expected synchronized hand and club keys")
+    frames = {
+        name: [prim.GetLocalTransformation(t) for t in [Usd.TimeCode.Default(), *times]]
+        for name, prim in prims.items()
+    }
+    mounts = {}
+    for name in names:
+        reference = frames["Ball" if name == "Ball" else "Hands"]
+        local = np.array(
+            [
+                np.array(m) @ np.linalg.inv(np.array(g))
+                for m, g in zip(frames[name], reference, strict=True)
+            ]
+        )
+        if not np.allclose(local, local[0], rtol=0, atol=1e-7):
+            raise ValueError("Club mount moves relative to the grip")
+        mounts[name] = Gf.Matrix4d(*local[0].ravel())
+    for name, prim in prims.items():
+        old = prim.GetOrderedXformOps()
+        prim.ClearXformOpOrder()
+        for op in old:
+            prim.GetPrim().RemoveProperty(op.GetOpName())
+        pos = prim.AddTranslateOp()
+        rot = prim.AddOrientOp(UsdGeom.XformOp.PrecisionDouble)
+        if name in ("Head", "Shaft"):
+            prim.AddTransformOp(opSuffix="mount").Set(mounts[name])
+        previous = None
+        for t, matrix in zip(
+            [Usd.TimeCode.Default(), *times],
+            frames["Ball" if name == "Ball" else "Hands"],
+            strict=True,
+        ):
+            q = matrix.ExtractRotationQuat().GetNormalized()
+            if previous is not None and Gf.Dot(previous, q) < 0:
+                q = -q
+            pos.Set(matrix.ExtractTranslation(), t)
+            rot.Set(q, t)
+            previous = q

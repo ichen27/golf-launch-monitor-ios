@@ -1,6 +1,7 @@
 """Build a private visual comparison. No source pixels, identity or labels in plans."""
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from vision.engine_video import read_events
 from vision.omni_exposure import schedule
 from vision.omni_hands import wrist_targets
 from vision.omni_lens import native_capture
-from vision.omni_mocap import load_track, retarget
+from vision.omni_mocap import load_track, match_timing, retarget
 from vision.omni_pilot import pose_at
 from vision.omni_scenes import assignments, prepare_scene
 from vision.scene import Camera
@@ -32,7 +33,7 @@ def sample(swing, seconds):
     return pose
 
 
-def comparison(events, arc, manifest, device):
+def comparison(events, arc, manifest, device, *, timing=None):
     row = assignments(events)[71]
     if row["split"] != "train" or row["club"] != "7i":
         raise ValueError("Expected the screened 7-iron pilot row")
@@ -53,6 +54,8 @@ def comparison(events, arc, manifest, device):
     if plan["lie"]["variant"] != "original" or not plan["interaction"]["training_ok"]:
         raise ValueError("Expected a clear, flat impact surface")
     swing = retarget(swing, load_track(manifest))
+    if timing is not None:
+        swing = match_timing(swing, timing)
     camera, phone = device["camera"], device["phone"]
     offsets = np.array(device["timing"]["times_from_impact_s"])
     if offsets.shape != (16,) or not np.allclose(
@@ -132,12 +135,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ["events", "arc", "manifest", "device", "out"]:
         parser.add_argument(key, type=Path)
+    parser.add_argument(
+        "--timing",
+        nargs=2,
+        metavar=("SWINGS_CSV", "SHOT"),
+        help="Apply one screened hand arc to the body and club clock",
+    )
     args = parser.parse_args()
+    timing = None
+    if args.timing:
+        filename, shot = args.timing
+        with Path(filename).open(newline="", encoding="utf-8-sig") as f:
+            matches = [r for r in csv.DictReader(f) if r["shot"] == shot]
+        if len(matches) != 1:
+            parser.error("Expected one matching shot")
+        timing = matches[0]
     p, a = comparison(
         read_events(args.events),
         args.arc,
         args.manifest,
         json.loads(args.device.read_text()),
+        timing=timing,
     )
     args.out.mkdir(exist_ok=True, parents=True)
     for name, obj in [
