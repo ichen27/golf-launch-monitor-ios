@@ -1,0 +1,60 @@
+"""Check the offline camera review data without any device or RTX inputs."""
+
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from vision.range_review import LIGHTS, MODES, PHOTO_FIELDS, POSE_FIELDS, payload
+
+
+class RangeReviewTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / "comparison").mkdir()
+        (self.root / "answers").mkdir()
+        self.poses = self.root / "answers" / "labels.csv"
+        self.table = self.root / "comparison" / "metrics.csv"
+        self.names = [f"{light}-{mode}" for light in LIGHTS for mode in MODES]
+        with self.poses.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["frame", "sample", "t_s", *POSE_FIELDS, "unused"])
+            for i in range(25):
+                w.writerow(
+                    [i, -1, (i - 12) / 240, *([i + 1] * len(POSE_FIELDS)), "private"]
+                )
+        with self.table.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["condition", *PHOTO_FIELDS])
+            for name in ["iPhone", *self.names]:
+                w.writerow([name, None, 1.28, 12, 3])
+        (self.root / "comparison" / "metrics.json").write_text(
+            json.dumps({"hero": "sun-baseline"})
+        )
+
+    def test_selects_only_displayed_fields_and_preserves_missing_data(self):
+        data = payload(self.root)
+        self.assertEqual(len(data["names"]), 20)
+        self.assertEqual(data["hero"], "sun-baseline")
+        self.assertEqual(data["poses"][12]["ball_u_px"], 13)
+        self.assertIsNone(data["metrics"]["sun-short"]["diameter_px"])
+        self.assertNotIn("private", json.dumps(data))
+
+    def test_rejects_subframes_and_duplicate_rows(self):
+        source = self.poses.read_text()
+        self.poses.write_text(source.replace("12,-1,", "12,0,"))
+        with self.assertRaisesRegex(ValueError, "centre poses"):
+            payload(self.root)
+        self.poses.write_text(source)
+        with self.table.open("a", newline="") as f:
+            csv.writer(f).writerow(["sun-short", 14, 1, 1, 0])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            payload(self.root)
+
+    def test_rejects_an_incomplete_sweep(self):
+        self.table.write_text("\n".join(self.table.read_text().splitlines()[:-1]))
+        with self.assertRaisesRegex(ValueError, "lighting"):
+            payload(self.root)
