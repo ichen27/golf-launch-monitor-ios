@@ -81,6 +81,30 @@ class Composition(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("pxr"), "OpenUSD optional")
 class Staging(unittest.TestCase):
+    def test_hand_color_matches_map_and_preserves_shared_layer(self):
+        from pxr import Gf, Sdf, Usd, UsdShade
+
+        from vision.video_club_export import match_trail_hand
+
+        stage = Usd.Stage.CreateInMemory()
+        mat = UsdShade.Shader.Define(stage, "/Equipment/Looks/Skin/Surface")
+        trail = mat.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f)
+        original = Gf.Vec3f(0.52, 0.275, 0.145)
+        trail.Set(original)
+        match_trail_hand(stage)
+        self.assertEqual(trail.Get(), original)
+        body = UsdShade.Shader.Define(stage, "/Golfer/Looks/Skin/Map")
+        asset = body.CreateInput("file", Sdf.ValueTypeNames.Asset)
+        asset.Set(Sdf.AssetPath("./blue.png"))
+        match_trail_hand(stage)
+        self.assertEqual(trail.Get(), original)
+        asset.Set(Sdf.AssetPath("./coral.png"))
+        stage.SetEditTarget(stage.GetSessionLayer())
+        match_trail_hand(stage)
+        np.testing.assert_allclose(trail.Get(), [0.16137, 0.05684, 0.02547], atol=1e-5)
+        stage.GetSessionLayer().Clear()
+        self.assertEqual(trail.Get(), original)
+
     def test_tangent_and_changing_venues(self):
         from pxr import Usd, UsdGeom
 

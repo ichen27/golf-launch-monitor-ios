@@ -68,6 +68,24 @@ def quaternions(matrices):
     return q.astype("f")
 
 
+def match_trail_hand(stage):
+    """Match the bare hand to the darker wrist without modifying the shared club."""
+    from pxr import Gf
+
+    skin = stage.GetAttributeAtPath("/Golfer/Looks/Skin/Map.inputs:file")
+    if skin and skin.Get() and Path(skin.Get().path).name == "coral.png":
+        # Approximate median sRGB of the distal 110 mm of the forearm,
+        # converted to linear albedo with the body texture multiplier.
+        channel = np.array([101.0, 62.0, 42.0]) / 255.0
+        albedo = ((channel + 0.055) / 1.055) ** 2.4 * [1.24, 1.18, 1.10]
+        trail = stage.GetAttributeAtPath(
+            "/Equipment/Looks/Skin/Surface.inputs:diffuseColor"
+        )
+        if not trail:
+            raise ValueError("Missing trail hand material")
+        trail.Set(Gf.Vec3f(*albedo.tolist()))
+
+
 def write(path, model, tool, fps, body, world, center, axes):
     from pxr import Gf, Usd, UsdGeom, UsdSkel, Vt
 
@@ -84,6 +102,7 @@ def write(path, model, tool, fps, body, world, center, axes):
     golfer.GetPrim().GetReferences().AddReference(str(model.resolve()))
     equipment = UsdGeom.Xform.Define(stage, "/Equipment")
     equipment.GetPrim().GetReferences().AddReference(str(tool.resolve()))
+    match_trail_hand(stage)
     xyz = equipment.AddTranslateOp()
     orient = equipment.AddOrientOp()
     anim = UsdSkel.Animation.Define(stage, "/Golfer/ClubAnimation")
