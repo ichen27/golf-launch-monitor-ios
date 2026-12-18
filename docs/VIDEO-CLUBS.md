@@ -2,6 +2,8 @@
 
 This optional extension to [the body animation library](VIDEO-SWINGS.md) fits a rigid club and two closed hands to each selected real-time take. The exported golfer is a stylised reference rig. A club model is a proxy for the equipment class. Each source remains private review material pending rights and quality checks. The iPhone tracker, game and training sets are unchanged.
 
+See [Textured golfers, outdoor views and an indoor phone comparison](VIDEO-DETAIL.md) for the later review pass.
+
 ## Playback
 
 Keep `assets` beside `animated`. Open `animated/ID.usdc` as a whole stage and play keys zero through `frames - 1` at the authored rate. Both top-level prims are required. The golfer has a 21-joint skeleton bound to `/Golfer/ClubAnimation`. The hands, grip, shaft and head move together under `/Equipment`. The hand sockets on the reference rig are mirrored for left-handed play. For a different body, solve both arms again with the new bone lengths, fit the cuffs and check every pose. Scale or rotation changes to one root alone break the attachment.

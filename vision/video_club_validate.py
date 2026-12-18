@@ -282,7 +282,10 @@ def skinned(stage, cache, query, names, times, lefty):
         records.append((cache.GetSkinningQuery(prim), points, offset))
         offset += len(points)
     require(
-        len(records) == 8 and len(shoes) > 0 and glove_checked,
+        len(records) >= 8
+        and len(shoes) > 0
+        and glove_checked
+        and set(labels) == {0, 1, 2},
         "body meshes or glove missing",
     )
     vertices = np.empty((len(times), offset, 3), dtype="f")
@@ -474,7 +477,7 @@ Playback and attachment
 - Rebuilt the 21-joint hierarchy from local channels for each base clip and
   fitted animation. Maximum position difference from OpenUSD playback was
   {max(col("joint_fk_mm")):.6f} mm. Horizontal pelvis motion and trunk and head orientation
-  agree with the base. All eight body meshes skinned to finite vertices.
+  agree with the base. All body meshes skinned to finite vertices.
 - Compared both wrist joints with independent local anchors transformed by
   the assembled club. Largest gap was {max(col("left_wrist_mm")):.6f} mm on the left and {max(col("right_wrist_mm")):.6f} mm
   on the right across {2 * frames:,} comparisons. Both orientations matched.

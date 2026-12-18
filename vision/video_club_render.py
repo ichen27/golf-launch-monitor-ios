@@ -129,6 +129,16 @@ def prepare(stage, folder, key):
         target.CreateFaceVertexIndicesAttr(indices)
         target.CreateSubdivisionSchemeAttr("none")
         target.CreateDoubleSidedAttr(True)
+        # Copy authored face-varying UVs as well as vertex UVs. Indexing is
+        # independent of the positions, especially at skin and clothing seams.
+        st = UsdGeom.PrimvarsAPI(prim).GetPrimvar("st")
+        if st and st.HasAuthoredValue():
+            dest = UsdGeom.PrimvarsAPI(target).CreatePrimvar(
+                "st", st.GetTypeName(), st.GetInterpolation()
+            )
+            dest.Set(st.Get())
+            if st.IsIndexed():
+                dest.SetIndices(st.GetIndices())
         mat = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0]
         if not mat:
             raise ValueError("Missing material")
@@ -184,6 +194,25 @@ def prepare(stage, folder, key):
     return model, update, int(src.GetEndTimeCode()) + 1
 
 
+def samples(view, count, venue, probe):
+    """Yield output key, subfolder and actual sampling time in animation keys."""
+    hit = view["impact"]
+    top = view["top"]
+    if not 0 < top < hit < count:
+        raise ValueError("Out-of-range swing events")
+    if venue == "phone":
+        if not 29.8 < view["fps"] < 30.1 or hit < 45 or hit + 2 >= count:
+            raise ValueError("Phone comparison requires a 30 Hz strike window")
+        ids = [hit - 45, top, hit, hit + 2] if probe else range(hit - 45, hit + 3)
+    else:
+        ids = [0, top, hit, count - 1] if probe else range(count)
+    for i in ids:
+        if venue == "phone" and not probe and hit - 4 <= i <= hit + 2:
+            yield i, "before", i - 0.01123
+            yield i, "after", i + 0.01123
+        yield i, "", i
+
+
 def render(args, app):
     import carb.settings
     import omni.replicator.core as rep
@@ -195,18 +224,44 @@ def render(args, app):
     cfg.set("/rtx/pathtracing/totalSpp", args.spp)
     cfg.set("/rtx/pathtracing/optixDenoiser/enabled", True)
     cfg.set("/rtx/post/motionblur/enabled", False)
+    cfg.set("/rtx/domeLight/visibleInPrimaryRay", True)
     stage = omni.usd.get_context().get_stage()
-    camera = studio(stage)
-    views = json.loads((args.folder / "views.json").read_text())
+    folder = args.folder
+    views = json.loads((folder / "views.json").read_text())
+    if args.keys:
+        views = {key: views[key] for key in args.keys}
+    if not views or (args.venue == "phone" and len(views) != 1):
+        raise ValueError("Specify a single --keys ID for a phone comparison")
     tracks = {}
     for key in views:
-        model, update, n = prepare(stage, args.folder, key)
+        model, update, n = prepare(stage, folder, key)
         model.MakeInvisible()
         update(0)
         tracks[key] = model, update, n
-    camera(next(iter(views.values())))
-    size = args.size
-    product = rep.create.render_product("/World/Camera", (size, size))
+    first = next(iter(views))
+    if args.venue == "phone":
+        if __package__:
+            from .video_detail_phone import install_phone
+        else:
+            from video_detail_phone import install_phone
+        ball = install_phone(
+            stage,
+            folder / "phone",
+            tracks[first][0],
+            folder / "animated" / (first + ".usdc"),
+        )
+    else:
+        if args.venue == "course":
+            if __package__:
+                from .video_detail_course import frame_grip, install_course
+            else:
+                from video_detail_course import frame_grip, install_course
+            camera = install_course(stage, folder)
+        else:
+            camera = studio(stage)
+        ball = camera(views[first])
+    width, height = (1920, 1080) if args.venue == "phone" else (args.size, args.size)
+    product = rep.create.render_product("/World/Camera", (width, height))
     rgb = rep.AnnotatorRegistry.get_annotator("rgb")
     rgb.attach([product])
     results = []
@@ -215,46 +270,69 @@ def render(args, app):
             app.update()
         for key, view in views.items():
             model, update, n = tracks[key]
-            camera(view)
+            if key != first:
+                ball = camera(view)
             model.MakeVisible()
-            output = args.out / key
+            output = args.out / ("phone" if args.venue == "phone" else key)
             output.mkdir(parents=True, exist_ok=True)
-            ids = (
-                [0, view["top"], view["impact"], n - 1]
-                if args.probe
-                else list(range(n))
-            )
+            ids = list(samples(view, n, args.venue, args.probe))
+            update(ids[0][2])
+            if ball:
+                ball(ids[0][2])
             rep.orchestrator.step(rt_subframes=10, delta_time=0.0)
-            for j in ids:
-                update(j)
-                rep.orchestrator.step(rt_subframes=3, delta_time=0.0)
-                pixels = np.asarray(rgb.get_data())
-                if j == 0:
-                    print("IMAGE", key, pixels.shape, pixels.dtype, flush=True)
-                if (
-                    pixels.shape[:2] != (size, size)
-                    or pixels.dtype != np.uint8
-                    or pixels.std() < 2
-                ):
-                    raise ValueError(
-                        f"Bad capture {pixels.shape}, {pixels.dtype}, {pixels.std()}"
+            for index, (j, side, t) in enumerate(ids):
+                update(t)
+                if ball:
+                    ball(t)
+                if args.grip:
+                    frame_grip(stage, view, model)
+                # The first GPU read may precede shader compilation. Repeat
+                # only that pose, without advancing the animation or capture ID.
+                for attempt in range(6 if not index else 1):
+                    rep.orchestrator.step(
+                        rt_subframes=3 if not attempt else 12, delta_time=0.0
                     )
-                png(output / f"{j:04d}.png", np.ascontiguousarray(pixels[:, :, :3]))
+                    pixels = np.asarray(rgb.get_data())
+                    if (
+                        pixels.ndim == 3
+                        and pixels.shape[:2] == (height, width)
+                        and pixels.shape[2] >= 3
+                        and pixels.dtype == np.uint8
+                        and pixels[:, :, :3].std() >= 2
+                    ):
+                        break
+                    print(
+                        "Incomplete RGB",
+                        key,
+                        index,
+                        pixels.shape,
+                        pixels.dtype,
+                        flush=True,
+                    )
+                else:
+                    raise ValueError(f"Bad capture {pixels.shape}, {pixels.dtype}")
+                path = output / side
+                path.mkdir(exist_ok=True)
+                png(path / f"{j:04d}.png", np.ascontiguousarray(pixels[:, :, :3]))
                 results.append(
-                    dict(key=key, frame=j, mean=float(pixels[:, :, :3].mean()))
+                    dict(
+                        key=key, frame=j, sample=t, mean=float(pixels[:, :, :3].mean())
+                    )
                 )
-                if j % 10 == 0:
-                    print("CAPTURE", key, j, n, flush=True)
+                if index % 10 == 0:
+                    print("CAPTURE", key, index, len(ids), flush=True)
             model.MakeInvisible()
             print("DONE", key, flush=True)
     finally:
         rgb.detach([product])
         product.destroy()
     return dict(
+        grip_inspection=args.grip,
         renderer=cfg.get("/rtx/rendermode"),
         spp=cfg.get("/rtx/pathtracing/spp"),
-        width=size,
-        height=size,
+        venue=args.venue,
+        width=width,
+        height=height,
         captures=results,
     )
 
@@ -266,7 +344,16 @@ def main():
     p.add_argument("--size", type=int, default=800)
     p.add_argument("--spp", type=int, default=12)
     p.add_argument("--probe", action="store_true")
+    p.add_argument(
+        "--grip",
+        action="store_true",
+        help="Render course grip details in a 48 cm window",
+    )
+    p.add_argument("--venue", choices=["studio", "course", "phone"], default="studio")
+    p.add_argument("--keys", nargs="+", help="Only render the given IDs")
     args = p.parse_args()
+    if args.grip and args.venue != "course":
+        p.error("Grip inspection uses the course camera")
     if args.spp < 1 or args.size < 1:
         p.error("Image size and samples must be positive")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -276,8 +363,8 @@ def main():
     app = SimulationApp(
         dict(
             headless=True,
-            width=args.size,
-            height=args.size,
+            width=1920 if args.venue == "phone" else args.size,
+            height=1080 if args.venue == "phone" else args.size,
             renderer="PathTracing",
             samples_per_pixel_per_frame=args.spp,
             denoiser=True,
