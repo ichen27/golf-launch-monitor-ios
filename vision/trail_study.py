@@ -114,7 +114,7 @@ def stream(path):
             raise RuntimeError("Decode failed")
 
 
-def on_movie(item, models, expected=None, *, refine=False):
+def on_movie(item, models, expected=None, *, refine=False, combined=False):
     path = Path(item["path"])
     if digest(path) != item["sha256"]:
         raise ValueError("Movie changed")
@@ -128,11 +128,16 @@ def on_movie(item, models, expected=None, *, refine=False):
     np.save(blob, start[0])
     if expected and hashlib.sha256(blob.getvalue()).hexdigest() != expected:
         raise ValueError("Different address raster")
-    points = locate([start[i - anchor] for i in offsets], models, refine=refine)
+    points = locate(
+        [start[i - anchor] for i in offsets], models, refine=refine, combined=combined
+    )
     observed = chain([start[-1]], frames) if refine else chain(start, frames)
     if refine:
         anchor = offsets[-1]
-    paths = track(observed, {k: v["point"] if v else None for k, v in points.items()})
+    options = {"slow": True} if combined else {}
+    paths = track(
+        observed, {k: v["point"] if v else None for k, v in points.items()}, **options
+    )
     for p in paths.values():
         if p["frame"] is not None:
             p["frame"] += anchor
@@ -141,7 +146,8 @@ def on_movie(item, models, expected=None, *, refine=False):
     return dict(points=points, motion=paths)
 
 
-def run(root, workers, refine=False):
+def run(root, workers, refine=False, combined=False):
+    refine = refine or combined
     import cv2
 
     cv2.setNumThreads(1)
@@ -182,6 +188,7 @@ def run(root, workers, refine=False):
             source=source,
             trees=digest(out / "trees.pkl"),
             refine=refine,
+            combined=combined,
             **report,
         ),
     )
@@ -190,7 +197,9 @@ def run(root, workers, refine=False):
 
     def task(item):
         name = item["stem"]
-        result = on_movie(item, models, anchors.get(name), refine=refine)
+        result = on_movie(
+            item, models, anchors.get(name), refine=refine, combined=combined
+        )
         save(out / (name + ".json"), result)
         return name, result
 
@@ -221,5 +230,10 @@ if __name__ == "__main__":
         "--refine",
         action="store_true",
         help="Development-only cover check and shorter setup window",
+    )
+    parser.add_argument(
+        "--combined",
+        action="store_true",
+        help="Use additive cover evidence and include low-speed orange trajectories",
     )
     run(**vars(parser.parse_args()))

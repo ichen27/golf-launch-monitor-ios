@@ -37,6 +37,21 @@ def check(film):
 
 
 class TrailFlightTests(unittest.TestCase):
+    def test_slow_overlap_has_measured_centres(self):
+        film = clip(motion=(1, -4), radius=(6, 6))
+        r = track(film, {"a": ORIGIN}, slow=True)["a"]
+        self.assertEqual(r["reason"], "compact_orange_path")
+        self.assertEqual(r["frame"], DEPART)
+        self.assertGreaterEqual(len(r["path"]), 4)
+        for tick, u, v in r["path"]:
+            self.assertAlmostEqual(u, ORIGIN[0] + tick - DEPART + 1)
+            self.assertAlmostEqual(v, ORIGIN[1] - 4 * (tick - DEPART + 1))
+
+    def test_no_slow_call_for_loss_or_sideways_motion(self):
+        for motion in (None, (4, 0), (0, 4), (0, -1)):
+            r = track(clip(motion=motion, radius=(6, 6)), {"a": ORIGIN}, slow=True)["a"]
+            self.assertIsNone(r["frame"])
+
     def test_color_survives_low_luminance_and_bright_glare(self):
         # Low-contrast orange streak against gray, covered by a white club
         # at address. Its departure is invisible to a loss of brightness.

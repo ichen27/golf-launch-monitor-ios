@@ -65,7 +65,55 @@ def _departure(window, origin, base, orange):
     return _follow(candidates, origin, "trail")
 
 
-def track(frames, points):
+def _slow_path(window, origin):
+    """Fit compact orange discs when adjacent images overlap on low-speed shots."""
+    x, y = origin
+    left, top = max(0, x - 65), max(0, y - 92)
+    marks = []
+    for t, frame in enumerate(list(window)[_BEFORE - 1 :], -1):
+        red = _signals(frame[top : y + 18, left : x + 66])[1]
+        labels, n = ndimage.label(red >= 55)
+        if n > 100:
+            return []
+        choices = []
+        for j, region in enumerate(ndimage.find_objects(labels), 1):
+            h, w = (a.stop - a.start for a in region)
+            if min(h, w) < 4 or max(h, w) > 30 or h > 2 * w or w > 2 * h:
+                continue
+            v, u = np.nonzero(labels[region] == j)
+            if len(u) < 0.42 * h * w:
+                continue
+            a = left + region[1].start + float(u.mean())
+            b = top + region[0].start + float(v.mean())
+            if y - b < 3 or abs(a - x) > 1.4 * (y - b) + 3:
+                continue
+            choices.append((len(u), a, b))
+        if choices:
+            _, a, b = max(choices)
+            marks.append((t, a, b))
+    if len(marks) < 4:
+        return []
+    samples = np.asarray(marks)
+    time = samples[:, 0]
+    delta = samples[:, 1:] - origin
+    speed, bias = np.linalg.lstsq(
+        np.column_stack((time, np.ones_like(time))), delta, rcond=None
+    )[0]
+    norm = np.linalg.norm(speed)
+    if not 2.1 <= norm <= 13 or speed[1] >= 0 or np.linalg.norm(delta[-1]) < 15:
+        return []
+    offset = -float(bias @ speed) / (norm**2)
+    residual = delta - (time[:, None] * speed + bias)
+    if (
+        abs(offset) > 3
+        or np.linalg.norm(bias + offset * speed) > 4
+        or np.linalg.norm(residual, axis=1).max() > 3.5
+    ):
+        return []
+    return marks
+
+
+def track(frames, points, *, slow=False):
     """Check independent named [x, y] addresses (or None) in one stream pass.
 
     Both the loss frame and [frame, x, y] path rows are zero based relative
@@ -114,6 +162,16 @@ def track(frames, points):
             if results[p]["reason"] == "insufficient_frames":
                 results[p] = _result("no_sustained_loss")
             orange = sorted(list(red)[:_BEFORE])[1] >= 80
+            if slow and orange and red[-1] < 50:
+                marks = _slow_path(window, p)
+                if marks:
+                    # Report first observed movement, not a projected crossing.
+                    results[p] = _result(
+                        "compact_orange_path", tick - _AFTER + 1, marks
+                    )
+                    results[p]["frame"] += marks[0][0]
+                    del traces[p]
+                    continue
             base = _loss(red if orange else bright)
             if base is None:
                 continue

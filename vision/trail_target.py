@@ -139,7 +139,7 @@ def cover_scores(p, white, orange, spots):
     return np.maximum(neutral, tinted)
 
 
-def locate(frames, models, *, refine=False):
+def locate(frames, models, *, refine=False, combined=False):
     if len(frames) != len(OFFSETS) or any(
         frame.shape != (540, 960, 3) for frame in frames
     ):
@@ -160,7 +160,10 @@ def locate(frames, models, *, refine=False):
             strength = np.clip((support - 0.75) * 4, 0, 1)
             p = p + 0.46 * (1 - p) * strength * (p >= 0.055)
             if refine:
-                p = cover_scores(p, support, orange, spots)
+                gated = cover_scores(p, support, orange, spots)
+                # Keep partial white balls eligible. Apply the new evidence
+                # as a bonus to orange covers, not a veto on neutral covers.
+                p = np.maximum(p, gated) if combined else gated
             ids = np.flatnonzero(p >= 0.12)
             select = ids[np.argsort(-p[ids], kind="stable")[:36]]
             observations[arm].append(np.column_stack([spots[select], p[select]]))
