@@ -1,5 +1,7 @@
 # Dimple swing and camera study
 
+[View the subsequent NVIDIA L40 renders](OMNI-RTX.md) for the corrected sole geometry, 1080p swing, exposure comparison and remaining limitations.
+
 [Watch the 15-second review](../examples/omniverse/fidelity/review.mp4) · [Download the editable swing](../examples/omniverse/fidelity/course-swing.zip) · [Inspect the unlabeled impact clip](../examples/omniverse/fidelity/impact-240fps.mp4)
 
 ![A dusk range, cool simulator, sand shot, heavy iron, strike and miss](../examples/omniverse/fidelity/scenes.jpg)

@@ -39,6 +39,12 @@ def masks(packet, shape):
 def build_scene(stage, plan):
     """Keep the original three-file render package usable for club-only scenes."""
     move_club = build_stage(stage, plan)
+    if plan.get("lie"):
+        if __package__:
+            from .omni_lie import apply_lie
+        else:
+            from omni_lie import apply_lie
+        apply_lie(stage, plan)
     if "golfer" not in plan.get("scene", {}):
         return move_club
     if __package__:
@@ -46,6 +52,13 @@ def build_scene(stage, plan):
     else:
         from omni_golfer import attach_golfer
     move_player = attach_golfer(stage, plan)
+    tailor = None
+    if plan.get("tailored"):
+        if __package__:
+            from .omni_tailor import attach_tailor
+        else:
+            from omni_tailor import attach_tailor
+        tailor = attach_tailor(stage, plan)
     apparel = None
     if plan.get("venue"):
         if __package__:
@@ -60,6 +73,8 @@ def build_scene(stage, plan):
     def update(pose, time=None):
         move_club(pose, time)
         move_player(pose, time)
+        if tailor is not None:
+            tailor(pose, time)
         if apparel is not None:
             apparel(pose, time)
 

@@ -103,6 +103,7 @@ def details(stage, plan):
         o.CreateRadiusAttr(float(r))
         o.AddTranslateOp().Set(Gf.Vec3d(*p))
         finish(o, mat)
+        return o
 
     # Grip texture is a continuous rubber winding.
     t = np.linspace(0, 2 * np.pi * 32, 1200)
@@ -118,21 +119,39 @@ def details(stage, plan):
     if wood:
         disc("Shaft/Sleeve", (0, 0, 0.038), 0.0081, 0.043, "Graphite")
         disc("Shaft/Band", (0, 0, 0.052), 0.0083, 0.002, "Alloy")
-        factor = 1 if club == "Driver" else 0.79
-        disc(
-            "Head/Port",
-            (-0.073 * factor, 0, -0.025 * factor),
-            0.009 * factor,
-            0.006,
-            "Steel",
-        )
-        disc(
-            "Head/Weight",
-            (-0.073 * factor, 0, -0.028 * factor),
-            0.006 * factor,
-            0.002,
-            "Rubber",
-        )
+        if plan.get("lie") and club in ("3W", "5W"):
+            # Anchor the weight to the actual lower meridian and follow its
+            # normal. The legacy port would be suspended below the revised hull.
+            hull = UsdGeom.Mesh.Get(stage, "/World/Head/Crown")
+            keel = np.asarray(hull.GetPointsAttr().Get(), dtype=float).reshape(
+                -1, 40, 3
+            )[:, 30]
+            dx, _, dz = keel[11] - keel[9]
+            normal = np.array([dz, 0, -dx]) / math.hypot(dx, dz)
+            for name, inset, radius, height, finish_name in (
+                ("Head/Port", 0.0025, 0.0071, 0.006, "Steel"),
+                ("Head/Weight", 0.00005, 0.0047, 0.002, "Rubber"),
+            ):
+                part = disc(
+                    name, keel[10] + inset * normal, radius, height, finish_name
+                )
+                part.AddRotateYOp().Set(math.degrees(math.atan2(dz, -dx)))
+        else:
+            factor = 1 if club == "Driver" else 0.79
+            disc(
+                "Head/Port",
+                (-0.073 * factor, 0, -0.025 * factor),
+                0.009 * factor,
+                0.006,
+                "Steel",
+            )
+            disc(
+                "Head/Weight",
+                (-0.073 * factor, 0, -0.028 * factor),
+                0.006 * factor,
+                0.002,
+                "Rubber",
+            )
     else:
         for i in range(9):
             disc(
@@ -143,7 +162,7 @@ def details(stage, plan):
                 "Steel",
             )
         # Bounce is a reference for this short, rounded sole patch only.
-        if spec["bounce_deg"]:
+        if spec["bounce_deg"] and not plan.get("lie"):
             sole = UsdGeom.Sphere.Define(stage, "/World/Head/Bounce")
             sole.CreateRadiusAttr(1.0)
             sole.AddTranslateOp().Set(Gf.Vec3d(-0.012, 0, -0.008))
@@ -172,3 +191,19 @@ def details(stage, plan):
     marks.CreateDoubleSidedAttr(True)
     marks.CreateSubdivisionSchemeAttr("none")
     finish(marks, "Alloy")
+
+
+def fairway_shell(points, club):
+    """Build a level rearward axis at address while retaining the lofted face."""
+    if club not in ("3W", "5W"):
+        raise ValueError("Expected a fairway wood")
+    hull = np.array(points, dtype=float, copy=True)
+    x = hull[:, :, 0].copy()
+    loft = math.radians(club_spec(club)["loft_deg"])
+    # Keep each transverse ring in its own plane. The front stays unchanged.
+    # The lower half of the ellipse gives the sole its heel-to-toe camber.
+    # Taper the crown and sole slightly toward the tail without flattening it.
+    fraction = np.clip(-x / 0.083, 0, 1)
+    hull[:, :, 0] = x * math.cos(loft)
+    hull[:, :, 2] = hull[:, :, 2] * (1 - 0.16 * fraction) - x * math.sin(loft)
+    return hull

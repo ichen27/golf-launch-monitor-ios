@@ -1,0 +1,39 @@
+{
+  "measured": {
+    "luma_median": 101.15359497070312,
+    "luma_p95_minus_p05": 172.27060317993164,
+    "edge_width_p50_px": 4.20638657361269,
+    "flat_temporal_p50": 0.0,
+    "edge_count": 424,
+    "flat_tile_count": 854
+  },
+  "delta_from_median": {
+    "luma_median": -7.146405029296872,
+    "luma_p95_minus_p05": -23.813396820068363,
+    "edge_width_p50_px": 1.6913865736126898,
+    "flat_temporal_p50": -0.356
+  },
+  "reference_clips": 14,
+  "reference_min_median_max": {
+    "luma_median": [
+      104.111,
+      108.3,
+      117.323
+    ],
+    "luma_p95_minus_p05": [
+      194.256,
+      196.084,
+      198.662
+    ],
+    "edge_width_p50_px": [
+      2.298,
+      2.515,
+      2.686
+    ],
+    "flat_temporal_p50": [
+      0.315,
+      0.356,
+      0.811
+    ]
+  }
+}

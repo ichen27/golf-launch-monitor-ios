@@ -1,5 +1,7 @@
 # Omniverse impact pilot
 
+[View the subsequent NVIDIA L40 renders](OMNI-RTX.md) for the corrected sole geometry, 1080p swing, exposure comparison and remaining limitations.
+
 See the [swing and camera study](SCENE-FIDELITY.md) for the later OpenUSD scenes, video and phone sample workflow.
 
 This experiment asks whether both renderers put the club and ball in the expected place during an exposure. It uses one [shared engine](ENGINE.md) delivery at a time. It changes no model weights, shot decisions or phone builds.

@@ -313,8 +313,8 @@ def _quality(path, frames, decoded, crf):
     expected = dict(
         codec_name="h264",
         profile="High",
-        width=960,
-        height=540,
+        width=frames.shape[2],
+        height=frames.shape[1],
         pix_fmt="yuv420p",
         has_b_frames=0,
         avg_frame_rate="240/1",
@@ -348,8 +348,14 @@ def process_folder(source, destination, *, frames=16, crf=18, answers=None):
             "Ground screen failed. Keep the stage for geometry inspection only."
         )
     p = PhoneProfile(**plan["phone"])
-    if (p.width, p.height, p.fps) != (960, 540, 240) or frames < 1:
-        raise ValueError("The pilot requires a nonempty 960x540 clip at 240 fps")
+    if (
+        (p.width, p.height) not in ((960, 540), (1920, 1080))
+        or p.fps != 240
+        or frames < 1
+    ):
+        raise ValueError(
+            "The pilot requires a nonempty 960x540 or 1920x1080 clip at 240 fps"
+        )
     camera = PhoneCamera(p, seed=plan["scene"]["seed"])
     intrinsics = plan["camera"]
     if intrinsics.get("focal", p.focal_px) != p.focal_px:
@@ -417,7 +423,7 @@ def process_folder(source, destination, *, frames=16, crf=18, answers=None):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Expose sharp subframes and encode a blind 960x540 H.264 clip."
+        description="Expose sharp subframes and encode a blind 540p or 1080p H.264 clip."
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
