@@ -45,6 +45,22 @@ def build_scene(stage, plan):
         else:
             from omni_lie import apply_lie
         apply_lie(stage, plan)
+    if plan.get("scan"):
+        if __package__:
+            from .omni_hands import attach_hands
+            from .omni_scan import attach_scan
+        else:
+            from omni_hands import attach_hands
+            from omni_scan import attach_scan
+        scan = attach_scan(stage, plan)
+        hands = attach_hands(stage, plan)
+
+        def animate(pose, time=None):
+            move_club(pose, time)
+            scan(pose, time)
+            hands(pose, time)
+
+        return animate
     if "golfer" not in plan.get("scene", {}):
         return move_club
     if __package__:
@@ -110,6 +126,9 @@ def save_sharp(folder, index, slot, image):
 
 
 def capture(plan, output, app, sharp=False):
+    if plan.get("review_only") or plan.get("scan"):
+        raise ValueError("Visual comparisons cannot produce labeled training captures")
+
     import omni.replicator.core as rep
     import omni.usd
     from isaacsim.core.utils.semantics import add_labels
