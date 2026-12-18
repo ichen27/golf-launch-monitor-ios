@@ -101,3 +101,58 @@ class ReviewTests(unittest.TestCase):
                 self.assertFalse(row["profile_ok"])
                 self.assertTrue(row["ground_ok"])
                 self.assertEqual(row["variant"], "recessed-tee")
+
+    def test_capture_hashes_and_still_correspondence(self):
+        import hashlib
+        import zipfile
+
+        from vision.omni_render import plan_hash
+
+        folder = Path(__file__).resolve().parents[1] / "examples/omniverse/rtx"
+        runs = json.loads((folder / "captures.json").read_text())["runs"]
+        self.assertEqual(len(runs), 10)
+        with (
+            zipfile.ZipFile(folder / "inputs.zip") as inputs,
+            zipfile.ZipFile(folder / "stills.zip") as stills,
+        ):
+            self.assertEqual(len(stills.namelist()), 8)
+            for name, run in runs.items():
+                plan = json.loads(inputs.read(str(run["row"]) + ".json"))
+                if name == "native":
+                    plan = native_capture(plan)
+                motion = (
+                    json.loads(inputs.read("swing.json")) if name == "swing" else None
+                )
+                self.assertEqual(run["planHash"], plan_hash(plan))
+                self.assertEqual(
+                    run["motionHash"], plan_hash(motion) if motion else None
+                )
+                self.assertEqual(run["renderer"], "PathTracing")
+                poses = frames(plan, run["mode"], motion)[1]
+                self.assertEqual(len(poses), len(run["captures"]))
+                by_digest = {}
+                for (tick, pose), capture in zip(poses, run["captures"], strict=True):
+                    self.assertEqual(tick, capture["frame"])
+                    self.assertEqual(capture["seconds"], pose["seconds"])
+                    key = f"sharp-{tick:03d}-{capture['slot']:02d}.png"
+                    digest = run["sha256"][key]
+                    state = {k: v for k, v in pose.items() if k != "seconds"}
+                    self.assertEqual(by_digest.setdefault(digest, state), state)
+                self.assertEqual(run["uniqueFrames"], len(by_digest))
+                if "still" in run:
+                    item = run["still"]
+                    self.assertEqual(
+                        hashlib.sha256(stills.read(item["file"])).hexdigest(),
+                        run["sha256"][item["source"]],
+                    )
+        for prefix, width in (("phone", 960), ("native", 1920)):
+            info = json.loads((folder / (prefix + "-quality.json")).read_text())
+            self.assertEqual(info["stream"]["width"], width)
+            self.assertEqual(info["stream"]["avg_frame_rate"], "240/1")
+            self.assertEqual(info["repeated_adjacent_frames"], 0)
+            self.assertEqual(
+                info["sha256"],
+                hashlib.sha256(
+                    (folder / (prefix + "-240fps.mp4")).read_bytes()
+                ).hexdigest(),
+            )
