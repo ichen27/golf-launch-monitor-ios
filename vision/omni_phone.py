@@ -343,6 +343,8 @@ def process_folder(source, destination, *, frames=16, crf=18, answers=None):
 
     source, destination = Path(source), Path(destination)
     plan = json.loads((source / "plan.json").read_text())
+    if answers is not None and (plan.get("review_only") or plan.get("scan")):
+        raise ValueError("Visual comparisons cannot be paired with training labels")
     if plan.get("interaction", {}).get("training_ok") is False:
         raise ValueError(
             "Ground screen failed. Keep the stage for geometry inspection only."
