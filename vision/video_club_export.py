@@ -162,6 +162,11 @@ def build(motions, labels, cameras, observations, output):
             ev,
             [int(i) for i in row.get("review_keys", "").split()],
             [int(i) for i in row.get("recheck_keys", "").split()],
+            detail_keys=[int(i) for i in row.get("detail_keys", "").split()],
+            detail_asset=model,
+            smooth=float(row.get("smooth", 0)),
+            elbow_smooth=float(row.get("elbow_smooth", 0)),
+            address_backoff_mm=float(row.get("address_backoff_mm", 0)),
         )
         body, world, center, axes, report = args
         if not np.isfinite(axes).all() or report["max_grip_gap_mm"] > 0.1:

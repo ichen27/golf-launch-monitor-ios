@@ -44,6 +44,8 @@ def repair(
     length,
     impact,
     original_center=None,
+    *,
+    accept_pose=None,
 ):
     """Adjust marked samples only, preserving arm reach and the strike pose.
 
@@ -61,6 +63,13 @@ def repair(
     rng[160:320, :5] = 0
     rng[320:480, :3] = 0
     rng[0] = 0
+    if accept_pose:
+        # Include gentle translations with no extra roll or elbow twist.
+        # Fine changes are often sufficient to clear a garment seam.
+        rng[:480, 6:] *= 0.35
+        rng[480:960, 3:] = 0
+        rng[480:960, :3] *= 0.42
+        rng[960:1680] *= 0.35
     delta = rng * np.array([0.060, 0.060, 0.060, 0.130, 0.130, 0.088, 0.44, 0.44])
     if original_center is not None:
         # A second review uses smaller displacements around the first solution.
@@ -118,6 +127,16 @@ def repair(
                     penalty += 2 * avoid(mid + side * 0.070 * direction, 0.116)
             brim = xyz[k, 4] + rotations[k, 4] @ np.array([side * 0.045, 0.015, 0.119])
             penalty += avoid(brim, 0.067)
+        if accept_pose:
+            # Include the space behind the neck occupied by longer hair.
+            for drop, reach in [
+                (0.045, 0.144),
+                (0.115, 0.165),
+                (0.176, 0.153),
+                (0.225, 0.148),
+            ]:
+                tail = xyz[k, 4] + rotations[k, 4] @ np.array([0.0, -drop, -reach])
+                penalty += avoid(tail, 0.04)
         arm = []
         for i, j in enumerate((6, 10)):
             shoulder = xyz[k, j]
@@ -207,12 +226,25 @@ def repair(
             valid &= _norm(shift - original_center[k])[:, 0] < 0.098
             if not valid[0]:
                 penalty[0] += 100
-        valid[0] = True
+        valid[0] = accept_pose is None
+        if accept_pose:
+            # Prefer small corrections. Never skip the final skin test just
+            # because a capsule approximation gives a candidate a low cost.
+            penalty += np.sum((delta[:, :3] / 0.012) ** 2, axis=1)
+            penalty += np.sum((delta[:, 3:6] / 0.048) ** 2, axis=1)
+            penalty += np.sum((delta[:, 6:] / 0.15) ** 2, axis=1)
         chosen = 0
-        for i in np.argsort(np.where(valid, penalty, np.inf)):
+        order = np.argsort(np.where(valid, penalty, np.inf))
+        for i in order[:256] if accept_pose else order:
             if not valid[i] or i == 0:
                 break
             if shift[i, 1] + np.min(head @ basis[i, 1]) >= 0.0006:
+                if accept_pose:
+                    proposal = rotations[k].copy()
+                    for j, upper, lower in arm:
+                        proposal[j : j + 3] = [upper[i], lower[i], basis[i]]
+                    if not accept_pose(xyz[k, 0], proposal, shift[i], basis[i], length):
+                        continue
                 chosen = i
                 break
         if chosen:

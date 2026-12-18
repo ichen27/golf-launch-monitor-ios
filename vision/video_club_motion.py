@@ -8,6 +8,12 @@ from scipy.spatial.transform import Rotation
 from vision.omni_equipment import club_spec
 from vision.video_club_assets import sweet_spot, wrist_offsets
 from vision.video_club_clearance import repair
+from vision.video_club_refine import (
+    fit_spans,
+    smooth_hinge,
+    smooth_samples,
+    smooth_twist,
+)
 from vision.video_swing_rig import (
     _CALF,
     _LOWER,
@@ -386,12 +392,21 @@ def solve(
     events=None,
     review_keys=(),
     recheck_keys=(),
+    smooth=0.0,
+    elbow_smooth=0.0,
+    address_backoff_mm=0.0,
+    detail_keys=(),
+    detail_asset=None,
 ):
     """Return a rigid grip, a retargeted skeleton and per-clip diagnostics.
 
     Matrices act on column vectors. No hand-to-club drift is permitted at
     keyed samples. The club's face roll and ground location remain inferred.
     """
+    if not 0 <= smooth <= 4 or not 0 <= elbow_smooth <= 4:
+        raise ValueError("Expected a smoothing strength between 0 and 4")
+    if not 0 <= address_backoff_mm <= 60:
+        raise ValueError("Address backoff must be between 0 and 60 mm")
     count = len(xyz)
     t = np.arange(count)
     hands = xyz[:, [8, 12]].mean(1)
@@ -423,6 +438,8 @@ def solve(
         shaft, sideways, hands, xyz, camera, rays, length, hit, start
     )
     axes = _axes(shaft, sideways, roll)
+    if smooth:
+        axes = fit_spans(axes, camera, rays, length, hit, start)
     # Soften discontinuities across low-frame-rate release frames.
     for _ in range(4):
         previous = Rotation.from_matrix(
@@ -458,6 +475,9 @@ def solve(
     center += shift / np.maximum(1, support[:, None]) * 0.86
 
     axes = fit_roll(axes, xyz[:, [6, 10]], xyz[:, [7, 11]], center, lefty, hit, start)
+    fixed = (t <= start) | (t == hit)
+    if smooth:
+        axes = smooth_twist(axes, fixed, smooth * 3.0)
     offsets = wrist_offsets(lefty) @ axes.transpose(0, 2, 1)
     # Use one estimated lie at address and at the marked strike. Blend
     # toward it over nearby keys without pinning the grip across a swing.
@@ -502,6 +522,27 @@ def solve(
         offsets,
         world[:, 2, :, 2],
     )
+    if smooth:
+        # Filter the common wrist midpoint. Cap each displacement and
+        # project both sockets onto the simultaneous arm-reach constraint.
+        midpoint = center + offsets.mean(1)
+        desired = smooth_samples(midpoint, fixed, smooth * 1.35)
+        displacement = desired - midpoint
+        displacement *= np.minimum(1.0, 0.135 / np.maximum(_norm(displacement), 1e-8))
+        adjusted = _seated(shoulders, center + displacement, offsets)
+        center[~fixed] = adjusted[~fixed]
+    if address_backoff_mm:
+        # Match a stationary ball in the review scene. Move the grasp
+        # back along the target line, and taper out across the takeaway.
+        # Keep the strike and the rest of the motion unchanged.
+        end = min(start + max(3, 0.17 * fps), float(top))
+        progress = np.clip((t - start - 0.5) / max(end - start - 0.5, 0.01), 0, 1)
+        amount = 1 - progress**2 * (3 - 2 * progress)
+        amount[t >= top] = 0
+        proposed = center.copy()
+        proposed[:, 0] -= forward * amount * address_backoff_mm / 1000
+        moved = _seated(shoulders, proposed, offsets)
+        center[amount > 0] = moved[amount > 0]
     # Clamp estimated head clearances after collision constraints.
     for _ in range(6):
         gap = np.maximum(0.0008 - (center[:, 1] + clearance), 0)
@@ -522,6 +563,8 @@ def solve(
             -world[:, 2, :, 2],
         )
         a, b, hinge = bend_clear(a, b, hinge, shoulders[:, i], center, shaft)
+        if elbow_smooth:
+            a, b, hinge = smooth_hinge(a, b, hinge, elbow_smooth)
         for j, bone in [(k, a), (k + 1, b)]:
             x = sign * _unit(bone)
             y = sign * hinge
@@ -541,7 +584,7 @@ def solve(
             x = -hinge
             out[:, j] = np.stack([x, y, np.cross(x, y)], axis=2)
     body = _positions(root, out)
-    if review_keys or recheck_keys:
+    if review_keys or recheck_keys or detail_keys:
         original_center = center.copy()
         repair(review_keys, body, out, center, axes, head, lefty, length, hit)
         repair(
@@ -556,6 +599,23 @@ def solve(
             hit,
             original_center,
         )
+        if detail_keys:
+            from vision.video_detail_fit import accepts
+
+            if detail_asset is None:
+                raise ValueError("Detailed clearance requires a skinned golfer")
+            repair(
+                detail_keys,
+                body,
+                out,
+                center,
+                axes,
+                head,
+                lefty,
+                length,
+                hit,
+                accept_pose=accepts(detail_asset),
+            )
         body = _positions(root, out)
         shaft = -axes[:, :, 2]
         wrists = center[:, None] + wrist_offsets(lefty) @ axes.transpose(0, 2, 1)

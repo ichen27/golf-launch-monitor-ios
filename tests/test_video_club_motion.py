@@ -10,6 +10,7 @@ import numpy as np
 from vision.video_club_assets import make_character, make_equipment, wrist_offsets
 from vision.video_club_export import build, head_vertices, quaternions, write
 from vision.video_club_motion import ray_error, reference, refine, solve
+from vision.video_club_projection import measure
 from vision.video_club_render import png, prepare, studio
 from vision.video_swing_rig import _PARENT, _positions
 
@@ -126,6 +127,38 @@ class Constraints(unittest.TestCase):
             with self.assertRaises(ValueError):
                 solve(*args, recheck_keys=[54])
 
+    def test_address_clearance_pins_the_strike_and_both_wrist_anchors(self):
+        for lefty in (False, True):
+            args = pose(lefty) + (
+                23,
+                32,
+                30.0,
+                "7i",
+                lefty,
+                CAMERA,
+                [],
+                np.array([[0.0, 0.0, -0.83]]),
+                [10, 15, 28, 35],
+            )
+            baseline = solve(*args, smooth=1, elbow_smooth=2)
+            xyz, _, centers, axes, _ = solve(
+                *args, smooth=1, elbow_smooth=2, address_backoff_mm=30
+            )
+            self.assertAlmostEqual(
+                centers[0, 0] - baseline[2][0, 0], 0.030 if lefty else -0.030
+            )
+            np.testing.assert_allclose(centers[23:], baseline[2][23:], atol=1.0e-12)
+            np.testing.assert_allclose(axes, baseline[3], atol=1.0e-12)
+            wrists = centers[:, None] + wrist_offsets(lefty) @ axes.transpose(0, 2, 1)
+            np.testing.assert_allclose(xyz[:, [8, 12]], wrists, atol=1.0e-5)
+        for opts in (
+            dict(smooth=4.1),
+            dict(elbow_smooth=-1.0),
+            dict(address_backoff_mm=61),
+        ):
+            with self.assertRaises(ValueError):
+                solve(*args, **opts)
+
     def test_signed_frames_and_fixed_grip_for_both_sides(self):
         for lefty in [False, True]:
             xyz, world, centers, axes, stats = synthetic(lefty)
@@ -175,6 +208,19 @@ class PublishedMotion(unittest.TestCase):
                     expected,
                     atol=1e-6,
                 )
+            mark = dict(
+                key=23, dx=1.0, dy=0.0, hand_x=12.0, hand_y=15.0, confidence=0.6
+            )
+            result = list(
+                measure(dest, "X", [mark], CAMERA, dict(CAMERA, distance_m=10.0))
+            )
+            self.assertEqual([r["projection"] for r in result], ["weak", "pinhole"])
+            self.assertTrue(all(r["head_px"] is None for r in result))
+            self.assertAlmostEqual(
+                result[0]["shaft_deg"],
+                ray_error(-axes[:, :, 2], CAMERA, [mark])[0],
+                places=4,
+            )
             preview = Usd.Stage.CreateInMemory()
             studio(preview)(CAMERA)
             with self.assertRaisesRegex(ValueError, "identifier"):
