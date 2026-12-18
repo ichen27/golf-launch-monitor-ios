@@ -1,12 +1,12 @@
-# Review one iron swing as a skeleton
+# Review a seven-iron swing on one neutral golfer
 
-This study explores whether a golfer and a club can share a consistent set of joints before rendering a human surface. It covers one right-handed seven-iron swing. The shared video library is unchanged.
+This study fits one faceless golfer to a right-handed seven-iron motion. A charcoal suit, a visor and pale gloves keep attention on the golfer’s posture, grip and club. The model and skeleton share the same poses. The shared video library is unchanged.
 
 ## What to inspect
 
-Open the exported HTML in a WebGL browser. It carries the complete scene, motion and Three.js license offline. The initial view shows the bare skeleton. Drag to orbit, switch to the down-the-line camera, scrub or step frame by frame. The ten buttons mark the address, backswing, return, impact, release and finish positions.
+Open the exported HTML in a WebGL browser. It carries the complete scene, motion and Three.js license offline. The neutral golfer opens in **Model**. Switch to **Skeleton** to see the same frame as joints and vectors. The textured variant still opens in Skeleton. On the neutral model, **Trail** shows the most recent 145 milliseconds of clubhead motion. Tap to expand to the full path and again to hide it. **Plane** and **Body** toggle anatomical and club guides. Drag to orbit, switch to the down-the-line camera, scrub or step frame by frame. The ten buttons mark the address, backswing, return, impact, release and finish positions.
 
-Select **Grip** and choose **Underside** to see the trail little finger overlap the lead index and middle fingers. Pick a joint to inspect the length and world direction of its incoming link. The opening slider is a separate 31-position articulation test. It pauses playback. Returning to the swing restores the closed hands. The info panel exports the full hand data and motion CSV.
+Select **Grip** and choose **Underside** to see the trail little finger overlap the lead index and middle fingers. Switch to **Skeleton** in this view and pick a joint to inspect the length and world direction of its incoming link. The opening slider is a separate 31-position articulation test. It pauses playback. Returning to the swing restores the closed hands. The info panel exports the full hand data and motion CSV.
 
 | File | Contents |
 | --- | --- |
@@ -15,7 +15,7 @@ Select **Grip** and choose **Underside** to see the trail little finger overlap 
 | hand_frame.json | Parents, closed positions, lengths, grip-local directions and the opening exercise |
 | animated/Iron.usdc | Intermediate paired body and rigid equipment for the closed swing, browser preview and studio plates |
 | events.json, shot.json, capture.json | Ordered keys, illustrative launch and calibrated virtual cameras |
-| audit.json | Shaft centreline crossings, wrist offsets, shoe and sole height, sampled sphere gap |
+| audit.json | Shaft centreline crossings, wrist offsets, forearm and palm angles, shoe and sole height, sampled sphere gap |
 
 The wrist is shared between the body and each hand. Each thumb has a carpometacarpal joint, knuckle, interphalangeal joint and tip. Each long finger has a metacarpal base, knuckle, two interphalangeal joints and a tip. A node count includes endpoints. It does not imply an equal number of independently observed rotations.
 
@@ -28,14 +28,14 @@ python -m pip install -r requirements.txt Pillow usd-core==26.11 scikit-image==0
 python -m unittest discover -s tests -p 'test_swing*.py'
 ```
 
-For the fitted study, start from a private development trajectory exported by vision.omni_library with time_s and joints_m. The numerical controls are tuned to one normalized recording. Supply the existing [textured golfer](VIDEO-GOLFER.md) and [iron template](VIDEO-CLUBS.md) in ASSETS. Use a new working directory and output names. The following commands assume the repository root is on the Python import path.
+For the fitted study, start from a private development trajectory exported by vision.omni_library with time_s and joints_m. The numerical controls are tuned to one normalized recording. Supply the [iron template](VIDEO-CLUBS.md) in ASSETS. The procedural golfer needs no photographs or body textures. The asset slot is named blue_R.usdc for compatibility with the existing paired export. Use a new working directory and output names. The following commands assume the repository root is on the Python import path.
 
 ```sh
 mkdir -p Study/assets
-cp "$ASSETS"/blue_R.usdc "$ASSETS"/blue.png "$ASSETS"/eyes.png Study/assets/
+python -m vision.swing_mannequin Study/assets/blue_R.usdc
 python -m vision.swing_source "$TRACK" normalized.npz
 python -m vision.swing_fingers Study/hand_frame.json
-python -m vision.swing_grip "$ASSETS/7i_R.usdc" Study/assets/7i_R.usdc
+python -m vision.swing_grip "$ASSETS/7i_R.usdc" Study/assets/7i_R.usdc --gloves
 python -m vision.swing_axis normalized.npz Study
 python -m vision.swing_skeleton Study > Study/skeleton-check.json
 python -m vision.swing_bind Study > Study/binding-check.json
@@ -47,11 +47,21 @@ python -m vision.swing_orbit Study/animated/Iron.usdc Study/events.json .venv/or
 For a two-angle slow-motion film, set CHROME_PATH to an installed Chromium executable, install FFmpeg with libx264 and run the following commands. Use only your own trusted offline HTML. The capture script relies on this viewer's controls and should be used with the matching version. Playback holds the key positions and samples more densely near contact. The signed time readout keeps the animation clock.
 
 ```sh
-NODE_PATH="$PWD/.venv/orbit/node_modules" node vision/swing_film.cjs Iron.html film
+NODE_PATH="$PWD/.venv/orbit/node_modules" node vision/swing_studio.cjs Iron.html film
 python -m vision.swing_film Review.mp4 film
 ```
 
-For separate studio inspection, put vision/swing_stage.py beside vision/video_club_render.py on an Isaac Sim machine. With the Isaac Sim Python interpreter, run `swing_stage.py Study plates --probe --size 800 --spp 20` to sample four positions per camera. Inspect an actual key using `python -m vision.swing_review Study plates Inspection.png --still 324 --views angle line`. The full studio compositor needs the entire capture schedule. The WebGL film uses the skeleton directly and has no GPU service dependency.
+The recording starts with a camera move around the closed hands. The swing appears in synchronized front and down-the-line views. The recorder also produces film/Positions.jpg, a six-pose sheet at one scale. Add `--test` to the Node command for a short camera check. Use `vision/swing_film.cjs` in a separate output directory for the bare skeleton and the finger opening exercise.
+
+For the earlier [textured golfer](VIDEO-GOLFER.md), copy the original blue_R.usdc, blue.png and eyes.png into the assets folder instead of running swing_mannequin. Omit `--gloves` to keep a skin tone on the trail hand. Regenerate the club, hand landmarks and motion together. Old wrist anchors do not fit the revised hands.
+
+For separate studio inspection, put vision/swing_stage.py beside vision/video_club_render.py on an Isaac Sim machine. With the Isaac Sim Python interpreter, run `swing_stage.py Study plates --probe --size 800 --spp 20` to sample four positions per camera. Inspect an actual key using `python -m vision.swing_review Study plates Inspection.png --still 324 --views angle line`. The full studio compositor needs the entire capture schedule. The WebGL capture runs without a GPU service.
+
+## Geometry checks
+
+The body uses one continuous sleeve and torso surface and a separate pair of fitted trousers. The sleeve follows the shortest rotation between consecutive arm axes to reduce twisting at the shoulder. The two glove meshes use separately weighted finger chains in Fitted.usdc.
+
+The forearm check compares elbow-to-wrist direction against the ray from that wrist to the mean of the index, middle, ring and little finger knuckles. An angle greater than 90° points the palm back toward the elbow. Review the maximum, its frame and the number of reversals for each side in audit.json. A pass only rules out that failure. The metric combines several axes and does not validate anatomical wrist flexion, thumb placement or grip pressure.
 
 ## Assumptions and limitations
 

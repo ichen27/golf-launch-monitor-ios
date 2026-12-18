@@ -18,6 +18,7 @@ async function record(source, target, test) {
     await page.waitForSelector("#pnum:not(:empty)", {timeout:15000});
     const ev = await page.evaluate(() => {
       play(false);
+      if (!showRig) representation(true);
       if (!showRig || !fingers || !handTest) throw Error("Expected the detailed skeleton");
       window.panel = document.createElement("canvas");
       panel.width = 1440;

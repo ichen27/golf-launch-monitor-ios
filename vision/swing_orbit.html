@@ -277,8 +277,8 @@ Model</button>
 <dialog id="help">
 <div class="cap"><h2>Reading this swing</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <p>This is one modeled right-handed swing. Times are relative to the designated strike at P7. Measurements describe the rig. The ball follows an illustrative launch with gravity. The animation does not measure foot pressure or infer launch from club impact.</p>
-<p><b>Skeleton.</b> The spheres mark joints and end points. Bars connect each child to its parent. Arrowheads show segment direction. Mint is the lead side and orange is the trail side. Model previews the skinned figure in the same swing pose.</p>
-<p id="handNote"><b>Hands.</b> In Grip, select a joint to see the parent link and its length. Finger test pauses playback and opens the fingers without changing the recorded swing. The model uses a fixed grasp. Playback, seeking and leaving Grip restore that grasp. The hand JSON contains the closed grip in world coordinates at every key and a separate local opening test.</p>
+<p><b>Skeleton.</b> The spheres mark joints and end points. Bars connect each child to its parent. Arrowheads show segment direction. Mint is the lead side and orange is the trail side. Model previews the skinned figure in the same swing pose.<span id="pathNote" hidden> In Model, tap Trail to show the full path, then tap Full path to hide it. The short trail spans 145 ms.</span></p>
+<p id="handNote"><b>Hands.</b> In Skeleton → Grip, select a joint to see the parent link and its length. Finger test pauses playback and opens the fingers without changing the recorded swing. The model uses a fixed grasp. Playback, seeking and leaving Grip restore that grasp. The hand JSON contains the closed grip in world coordinates at every key and a separate local opening test.</p>
 <p><b>Gold plane.</b> The plane crosses the center of the score lines at P7 and runs parallel to the target line and the impact shaft. The angle uses the down-the-line view. Plane offset is the signed perpendicular distance from the clubhead marker to that fixed plane. Positive offsets are on the upper side of the plane. The marker lies on the plane at P7 by construction.</p>
 <p><b>Mint path.</b> The center of the clubface grooves is tracked through every pose. The faint line previews the rest of the motion. The live shaft angle uses its full 3D elevation above horizontal, so it can differ from the plane angle.</p>
 <p><b>Body guides.</b> The dashed spine runs from pelvis to shoulder midpoint. Forward bend is measured from vertical in the down-the-line view. Shoulder and pelvic turns are horizontal changes from P1. Negative is backswing, positive is opening toward the target. Hip shift is positive toward the target. Elbow flexion is zero when straight.</p>
@@ -302,8 +302,14 @@ const finalKey = count-1;
 const impact = data.events[6];
 const guide = data.guide;
 const mint = "#67f6d3", gold = "#f8b85f", ice = "#a7d5ff";
-let showRig=true, spread=0;
-const wideGuides = {body:true, axes:true, path:true, plane:true};
+const studio=data.meshes.some(m=>m.name==="/Golfer/Jersey");
+if(studio){
+  el("stage").style.background="radial-gradient(ellipse at 50% 46%, #3a4049, #181c23 83%)";
+  el("model").title="Inspect the neutral golfer";
+  el("pathNote").hidden=false;
+}
+let showRig=!studio, spread=0, fullPath=false;
+const wideGuides = {body:!studio, axes:true, path:true, plane:!studio};
 const detailGuides = {body:false, axes:true, path:false, plane:false};
 let guideOn = wideGuides;
 function unpack(s, Type=Float32Array) {
@@ -367,6 +373,26 @@ const colors={
   Rubber:0x202d38, Band:0x1a2630, Grip:0x172631, Winding:0x364857, Tube:0xd2ece9,
   Hosel:0xc2d1df, Blade:0xb8d1da, Cavity:0x405663, Grooves:0x405462,
 };
+if(studio) {
+  Object.assign(colors,{
+    Jersey:0x424448, Trousers:0x37393f, Mask:0x44464b, Neck:0x393b42,
+    LeftEar:0x3e434d, RightEar:0x3e434d,
+    Cap:0x333944, Canvas:0x343a45, Cord:0x515763,Rubber:0x242933,
+    Lead:0xe6e7e7,Trail:0xc4cbd1,TrailNail:0xc4cbd1,GloveTab:0xaab6c0,
+    Grip:0x54616d,Winding:0x647483,Butt:0x86929d,Ferrule:0x657581,
+    Tube:0xeaf0fa,Blade:0xe3ecfa,Hosel:0xe7eef5
+  });
+  keylight.position.set(3.1,5,4);
+  keylight.color.setHex(0xfff6ec);
+  keylight.intensity=2.8;
+  light(0xfff6ef,1.05,vec(-3,2,4));
+  if(renderer.extensions.has("EXT_color_buffer_float"))renderer.shadowMap.type=T.VSMShadowMap;
+  keylight.shadow.radius=7;
+  keylight.shadow.blurSamples=9;
+  keylight.shadow.mapSize.set(1024,1024);
+  Object.assign(keylight.shadow.camera,{left:-1.6,right:1.6,top:2.6,bottom:-.6});
+  keylight.shadow.camera.updateProjectionMatrix();
+}
 const studioMaterials = new Map();
 for (const item of data.meshes) {
   const geometry=new T.BufferGeometry();
@@ -382,6 +408,25 @@ for (const item of data.meshes) {
     paint.metalness=0;
     paint.roughness=name==="TrailNail"?.42:.70;
   }
+  if(studio&&item.joints) {
+    // A cool grazing light separates overlapping limbs without outlining the skeleton.
+    paint.roughness=.76;
+    paint.metalness=.04;
+    paint.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+        float facing = clamp(abs(normal.z), 0., 1.);
+        float edge = pow(1.-facing, 3.4);
+        outgoingLight += vec3(.049,.106,.148)*edge;
+        #include <opaque_fragment>
+      `);
+    };
+  }
+  if(studio&&metal) {
+    paint.metalness=.30;
+    paint.emissive.setHex(name==="Tube"?0x697681:0x37404b);
+  }
+  if(studio&&item.name.startsWith("/Equipment/Shaft/")&&!metal)
+    paint.emissive.setHex(0x303a41);
   studioMaterials.set(item.name,paint);
   let mesh;
   if (item.joints) {
@@ -521,7 +566,12 @@ function updateRig(){
 }
 // Keep the same metal club in either representation. The handle turns into
 // a transparent cylinder only while examining the finger links.
+function pathLabel(){
+  const button=document.querySelector('[data-guide="path"]');
+  button.lastChild.textContent=studio&&!showRig?(fullPath?"Full path":"Trail"):"Clubhead";
+}
 function setRepresentation(){
+  pathLabel();
   for(const mesh of modelMeshes)mesh.visible=!showRig;
   rig.visible=showRig;
   if(wrap)wrap.visible=!renderGrip();
@@ -560,7 +610,8 @@ const ground=planeMesh(13,13,new T.ShaderMaterial({
   }`
 }));
 ground.renderOrder=-4;
-const shadow=planeMesh(10,10,new T.ShadowMaterial({opacity:.42,depthWrite:false}));
+if(studio)ground.visible=false;
+const shadow=planeMesh(10,10,new T.ShadowMaterial({opacity:studio?.24:.42,depthWrite:false}));
 shadow.position.y=.0001;
 shadow.receiveShadow=true;
 shadow.renderOrder=-3;
@@ -678,6 +729,7 @@ function aim() {
   const eye=vec(Math.sin(yaw*rad)*cp,Math.sin(pitch*rad),Math.cos(yaw*rad)*cp);
   const tracking=guideOn===detailGuides;
   camera.near=.01;
+  camera.far=studio&&tracking?10.18:36;
   camera.up.set(0,1,0);
   if(tracking&&detail==="free"){
     eye.copy(detailDirection);
@@ -852,7 +904,15 @@ function annotations() {
       dot(projected,gold,2.3*s);
     }
   }
-  if(guideOn.path){
+  if(guideOn.path&&studio&&!showRig&&!fullPath){
+    // Draw the last 145 ms of actual 3D samples, fading the oldest first.
+    const span=Math.round(data.fps*.145);
+    for(let i=0;i<12;i++){
+      const start=key-Math.round(span*(12-i)/12);
+      const end=key-Math.round(span*(11-i)/12);
+      if(end>0)line(pathPx.slice(Math.max(0,start),end+1),mint,(1.6+i*.13)*s,(i+1)/12);
+    }
+  }else if(guideOn.path){
     line(pathPx.slice(key),mint,1.6*s,.34,[4,5]);
     line(pathPx.slice(0,key+1),"#042221",4*s,.44);
     line(pathPx.slice(0,key+1),mint,2.05*s,.94);
@@ -1013,8 +1073,12 @@ function syncGrip(){
   studioMaterials.get("/Golfer/White")?.color.setHex(isDetail?colors.Lead:colors.White);
   rim.color.setHex(isDetail?0xd1e3f2:0x82e6f8);
   rim.intensity=isDetail?1.55:3.6;
+  if(studio&&!isDetail){
+    rim.color.setHex(0xafd6fa);rim.intensity=4.2;
+  }
   bounce.color.setHex(isDetail?0xffdece:0x8aace4);
   bounce.intensity=isDetail?.90:1.35;
+  if(studio)keylight.intensity=isDetail?1.65:2.8;
   document.querySelectorAll("[data-detail]").forEach(b=>
     b.setAttribute("aria-pressed",String(detail===b.dataset.detail)));
   el("macro").setAttribute("aria-pressed",String(zoom>=1.5));
@@ -1045,7 +1109,11 @@ function magnify(v){
 document.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>changeView(b.dataset.cam));
 document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=()=>{
   const name=guideName(b);
-  guideOn[name]=!guideOn[name];
+  if(studio&&!showRig&&name==="path"){
+    if(guideOn.path&&!fullPath)fullPath=true;
+    else{guideOn.path=!guideOn.path; fullPath=false;}
+    pathLabel();
+  }else guideOn[name]=!guideOn[name];
   b.setAttribute("aria-pressed",String(guideOn[name]));
   render();
 });
@@ -1152,6 +1220,7 @@ function handMotion(){
 el("fingers").onclick=()=>download("seven-iron-hands.json",JSON.stringify(handMotion()),"application/json");
 
 syncControls();
+syncGrip();
 new ResizeObserver(resize).observe(el("stage"));
 resize();
 pose(0);
