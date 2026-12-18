@@ -99,3 +99,27 @@ class FingerTests(unittest.TestCase):
                 j = 25 * side + (1 if digit == 0 else 6 + (digit - 1) * 5)
                 centers = path[[0, 4, 9, 14]].mean(1)
                 np.testing.assert_allclose(centers, p[j : j + 4], atol=1e-8)
+
+
+class PelvisTests(unittest.TestCase):
+    def test_forward_bend_preserves_yaw_at_delivery_then_limits_finish(self):
+        from vision.swing_axis import torso, turn
+
+        t = np.arange(-324, 269) / 240.0
+        samples = np.zeros((len(t), 21, 3))
+        yaw = np.deg2rad(
+            np.interp(
+                t,
+                [-1.35, -1.25, -0.55, -0.42, -0.08, 0.08, 0.48, 0.78],
+                [0, 0, -53, -53, 49, 49, 137, 137],
+            )
+        )
+        samples[:, 13, 0] = np.cos(yaw) * 0.2
+        samples[:, 13, 2] = -np.sin(yaw) * 0.2
+        samples[:, 6, 0] = 0.39
+        _, world = torso(t, samples)
+        hips = turn(world[:, 0, :, 0])
+        self.assertAlmostEqual(hips[210], -53, delta=0.2)
+        self.assertAlmostEqual(hips[324], 49, delta=0.2)
+        self.assertGreater(hips[-1], 96)
+        self.assertLess(hips.max(), 98.01)

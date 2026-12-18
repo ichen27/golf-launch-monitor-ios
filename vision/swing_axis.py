@@ -127,9 +127,11 @@ def torso(t, p):
     lower = smooth(p[:, 13] - p[:, 17], 6)
     sy, hy = turn(upper), turn(lower)
     sy -= np.mean(sy[:20])
-    hy -= np.mean(hy[:20])
+    hy -= hy[0]
     sy *= curve(t, [(-1.3, 0.91), (-0.26, 0.91), (0, 0.87), (0.37, 0.77), (0.8, 0.76)])
-    hy *= curve(t, [(-1.3, 0.88), (-0.3, 0.88), (0, 0.70), (0.45, 0.68), (0.85, 0.67)])
+    # Use the measured turn through strike. Taper the finish to keep the
+    # lead foot planted on this shorter body without a late over-rotation.
+    hy -= 10 * np.logaddexp(0, (hy - 98) / 10)
     root = np.column_stack(
         [
             curve(
@@ -211,7 +213,12 @@ def torso(t, p):
     def line(yaw):
         return Rotation.from_euler("y", yaw, degrees=True).as_matrix()[:, :, 0]
 
-    r[:, 0] = _body(line(hy), along(0.51))
+    # A projection of a horizontal vector onto the plane perpendicular
+    # to a tilted spine can bias its yaw. Solve only the vertical component.
+    pelvis = line(hy)
+    up = along(0.51)
+    pelvis[:, 1] = -(pelvis * up).sum(1) / up[:, 1]
+    r[:, 0] = _body(pelvis, up)
     r[:, 1] = _body(line((hy + sy) / 2), along(1.36))
     slant = np.rad2deg(np.arcsin(_unit(upper)[:, 1]))
     slant += curve(
