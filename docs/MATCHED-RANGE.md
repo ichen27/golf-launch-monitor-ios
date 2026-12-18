@@ -15,7 +15,7 @@ The 25-frame synthetic burst covers −50 to +50 ms with a 1 ms exposure at 240 
 
 ## Reproduce with authorized recordings
 
-Use the [range camera prerequisites](RANGE-CAMERA.md) and a fresh private directory in RUN. The regular interpreter needs OpenUSD for the scene export and geometry. Hardware capture needs the Isaac Sim Python environment on an RTX machine. The development run used Isaac Sim 6.0.1. Work from the repository root. Keep recordings, markup, fitted cameras, data and review output outside the checkout.
+Use the [range camera prerequisites](RANGE-CAMERA.md) and a fresh private directory in RUN. The regular interpreter needs OpenUSD for the scene export and geometry. Hardware capture needs the Isaac Sim Python environment on an RTX machine. The development run used Isaac Sim 6.0.1. Run these commands in Bash or Zsh from the repository root. Keep recordings, markup, fitted cameras, data and review output outside the checkout.
 
 Set RECORDINGS to a folder of upright or rotation-tagged .MP4 files at twice the table resolution. Supply two local JSON maps keyed by all four scene keys.
 
@@ -35,6 +35,7 @@ python -c 'import sys; from vision.range_venue import prepare; prepare(sys.argv[
 mv "$RUN/input/venue/range.hdr" "$RUN/input/venue/park.hdr"
 curl -fL https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/lythwood_field_2k.hdr -o "$RUN/input/venue/lythwood_field_2k.hdr"
 cp examples/omniverse/fidelity/maps/sunset_fairway_2k.hdr "$RUN/input/venue/"
+cp docs/MATCHED-MAPS.md "$RUN/input/venue/SOURCES.md"
 cp vision/{matched_capture,matched_venue,range_capture,range_venue,swing_stage,omni_stage,video_club_render,video_detail_course}.py "$RUN/input/"
 python -m vision.matched_stage "$RUN/input" "$RUN/study/Scene"
 ```
@@ -48,13 +49,14 @@ Transfer just the synthetic input directory to the GPU. In that environment set 
 "$ISAAC_PYTHON" "$INPUT/matched_capture.py" "$INPUT" "$PWD/capture" --scale 2 --spp 4 --steps 1
 ```
 
-Bring capture back to RUN. Complete the private review locally. A separate optional Study.zip next to index.html can provide the editable scenes, clean synthetic clips and labels. Keep the original phone clips and the annotated comparisons out of that package.
+Bring capture back to RUN. Complete the private review locally. The header download requires a Study.zip next to index.html. The last command creates a synthetic-only archive with the editable scenes, clean clips and labels. Keep the original phone clips and the annotated comparisons out of that package.
 
 ```sh
 python -m vision.matched_export "$RUN/input" "$RUN/capture" "$RUN/study" --landmarks "$RUN/landmarks.json"
 python -m vision.matched_pair "$RUN/study"
 python -m vision.matched_review "$RUN/study" "$RUN/review"
 cp "$RUN/study/Matched.jpg" "$RUN/review/"
+(cd "$RUN/study" && zip -qr ../review/Study.zip Scene */Render.mp4 */Fast.mp4 */burst.csv)
 python -m unittest discover -s tests -p 'test_matched*.py'
 ```
 
@@ -62,5 +64,5 @@ python -m unittest discover -s tests -p 'test_matched*.py'
 
 - The path tracer renders fractional poses at double output resolution. The capture averages midpoint samples in approximate linear light using gamma 2.2. These are hypothetical global exposures. Rolling readout, exact sensor response, distortion, autoexposure and denoising remain uncalibrated.
 - Each metrics.json uses decoded frames 4 through 33 before the strike. A local threshold at half contrast locates a white or yellow patch near the known centre. Its area gives an equivalent circular diameter. Mat brightness is the weighted RGB value of the median colour in an 18 to 36 pixel annulus. Report the accepted observation count. Shadows, a nearby club and compression can affect both measures. The fitted centre is a registration check, never an independent accuracy score.
-- Each burst.csv contains one nominal row per exposure with sample −1 plus four fractional samples. It gives 3D coordinates, camera projections and an in-frame flag for the ball and club landmarks. The clubhead point is the centre of the scoring lines. These synthetic geometry labels do not account for occlusion or visibility. The prescribed launch is about 38.8 m/s and uses gravity over a short interval. The real shots provide no launch or spin labels.
+- Each burst.csv contains one nominal row per exposure with sample −1 plus four fractional samples. It gives 3D coordinates, camera projections and an in-frame flag for the ball and club landmarks. The clubhead point is the centre of the scoring lines. These synthetic geometry labels do not account for occlusion or visibility. The prescribed launch is about 38.8 m/s and uses gravity through the entire follow-through. The impact-only default in the older studio setup hides the ball after 120 ms. The portrait sequences disable that cutoff. Air resistance, lift and spin remain unmodeled. The real shots provide no launch or spin labels.
 - Group all four renders as one motion. Exclude the fitting clips and related takes from a held-out test. To assess training benefit, compare the same tracking system trained with and without the synthetic clips on independent phone sessions, reporting coverage and time error alongside localization error.

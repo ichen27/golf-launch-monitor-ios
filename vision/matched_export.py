@@ -16,7 +16,8 @@ from .range_labels import row, scene
 
 def validate(info, camera, shot, style):
     if (
-        info["camera"] != camera
+        info.get("flight_end_key") != 592
+        or info["camera"] != camera
         or info["shot"] != shot
         or info["style"] != style
         or info["frames"] != list(schedule(shot, style))

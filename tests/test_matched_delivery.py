@@ -9,6 +9,7 @@ from vision.matched_export import validate
 from vision.matched_measure import appearance, foot_error
 from vision.matched_reference import window
 from vision.range_labels import project
+from vision.swing_stage import ball_position
 
 
 class MatchedDeliveryTests(unittest.TestCase):
@@ -23,6 +24,19 @@ class MatchedDeliveryTests(unittest.TestCase):
         self.assertAlmostEqual(foot_error(self.camera, landmarks), 5)
         with self.assertRaises(ValueError):
             foot_error(self.camera, landmarks[:2])
+
+    def test_ball_stays_in_the_scene_after_the_impact_window(self):
+        shot = dict(self.shot, ball_m=[0, 0.021335, 0], velocity_mps=[36, 12, 2])
+        last = shot["impact"] + 160
+        self.assertIsNone(ball_position(shot, last))
+        np.testing.assert_allclose(
+            ball_position(shot, last, flight_seconds=None),
+            [24, 0.021335 + 8 - 4.905 * 4 / 9, 4 / 3],
+        )
+        for key in [0, shot["impact"], shot["impact"] + 12]:
+            np.testing.assert_array_equal(
+                ball_position(shot, key), ball_position(shot, key, flight_seconds=None)
+            )
 
     def test_dual_clock_includes_contact_and_centred_exposures(self):
         frames = list(schedule(self.shot, "dusk"))
@@ -61,9 +75,16 @@ class MatchedDeliveryTests(unittest.TestCase):
 
     def test_validate_rejects_incomplete_or_mismatched_captures(self):
         frames = list(schedule(self.shot, "daylight"))
-        info = dict(camera=self.camera, shot=self.shot, style="daylight", frames=frames)
+        info = dict(
+            camera=self.camera,
+            shot=self.shot,
+            style="daylight",
+            frames=frames,
+            flight_end_key=592,
+        )
         validate(info, self.camera, self.shot, "daylight")
         for change in [
+            dict(flight_end_key=352),
             dict(camera=dict(self.camera, focal=510)),
             dict(shot=dict(self.shot, impact=376)),
             dict(style="dusk"),

@@ -58,15 +58,15 @@ def project(points, view, size):
     return size * (0.5 + (focal / APERTURE) * xyz[..., :2] * [1, -1] / depth)
 
 
-def ball_position(shot, key):
-    """Illustrative, short launch from the supplied ball centre in Y-up metres."""
+def ball_position(shot, key, *, flight_seconds=FLIGHT_SECONDS):
+    """Ballistic launch in Y-up metres. Use None for the full follow-through."""
     rate = float(shot["fps"])
     if not np.isfinite(rate) or rate <= 0:
         raise ValueError("Invalid animation rate")
     home = _point(shot["ball_m"])
     velocity = _point(shot["velocity_mps"])
     t = max(0.0, (key - shot["impact"]) / rate)
-    if t > FLIGHT_SECONDS:
+    if flight_seconds is not None and t > flight_seconds:
         return None
     return home + velocity * t - [0.0, 4.905 * t * t, 0.0]
 

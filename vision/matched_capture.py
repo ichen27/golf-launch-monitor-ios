@@ -92,12 +92,8 @@ def setup(stage, folder, camera, shot, style):
     pos = ball.AddTranslateOp()
 
     def place(key, time_code=Usd.TimeCode.Default()):
-        pt = ball_position(shot, key)
-        if pt is None:
-            ball.CreateVisibilityAttr().Set("invisible", time_code)
-        else:
-            ball.CreateVisibilityAttr().Set("inherited", time_code)
-            pos.Set(Gf.Vec3d(*(pt @ TO_STAGE).tolist()), time_code)
+        pt = ball_position(shot, key, flight_seconds=None)
+        pos.Set(Gf.Vec3d(*(pt @ TO_STAGE).tolist()), time_code)
 
     place(0)
     return place
@@ -190,6 +186,7 @@ def capture_scene(args, app, stage, style, camera, shot):
         style=style,
         shot=shot,
         frames=rows,
+        flight_end_key=592,
         seconds=time.monotonic() - start,
     )
     (out / "frames.json").write_text(json.dumps(manifest, indent=2, allow_nan=False))
