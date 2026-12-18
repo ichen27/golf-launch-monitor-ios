@@ -29,6 +29,26 @@ class AxisTests(unittest.TestCase):
         for k in ["P2", "P6", "P8"]:
             self.assertLess(abs(r[events[k], 1, 2]), 0.04)
 
+    def test_face_on_shaft_matches_takeaway_and_wraps_past_the_player(self):
+        axes, phase = shaft_frame(self.t)
+        shaft = -axes[:, :, 2]
+        # A single camera constrains the projection, not depth. Match broad
+        # windows around the recorded frames rather than exact spline knots.
+        angle = np.rad2deg(np.arctan2(shaft[:, 1], shaft[:, 0])) % 360
+        for ms, expected in [
+            (-867, 151),
+            (-300, 45),
+            (400, 180),
+            (567, 270),
+            (800, 347),
+            (1100, 351),
+        ]:
+            k = np.argmin(abs(self.t - ms / 1000))
+            self.assertAlmostEqual(angle[k], expected, delta=8)
+        self.assertGreater(phase[-1], 390)
+        self.assertLess(shaft[-1, 1], 0)
+        self.assertGreater(shaft[-1, 0], 0.5)
+
     def test_contact_is_tangent_to_face_and_ground(self):
         v = np.array([0.91, 0.38, 0.03])
         n = v / np.linalg.norm(v)
@@ -101,7 +121,7 @@ class FingerTests(unittest.TestCase):
 
 
 class PelvisTests(unittest.TestCase):
-    def test_forward_bend_preserves_yaw_at_delivery_then_limits_finish(self):
+    def test_forward_bend_preserves_yaw_through_the_full_finish(self):
         from vision.swing_axis import torso, turn
 
         t = np.arange(-324, 269) / 240.0
@@ -120,5 +140,4 @@ class PelvisTests(unittest.TestCase):
         hips = turn(world[:, 0, :, 0])
         self.assertAlmostEqual(hips[210], -53, delta=0.2)
         self.assertAlmostEqual(hips[324], 49, delta=0.2)
-        self.assertGreater(hips[-1], 96)
-        self.assertLess(hips.max(), 98.01)
+        self.assertAlmostEqual(hips[-1], 137, delta=0.2)

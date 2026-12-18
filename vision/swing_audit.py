@@ -107,13 +107,34 @@ def _surfaces(stage, cache, names):
     return skin, offset, regions, shoes
 
 
-def _screen(stage, cache, query, names, club, limits, hit, fps):
+def _head_clearance(vertices, triangles, club, limits, radius):
+    """Lower bound for a shaft cylinder and the projected golfer head at each key."""
+    local = (vertices - club[:, None, 3, :3]) @ club[:, :3, :3].swapaxes(1, 2)
+    z = local[:, :, 2][:, triangles]
+    key, face = np.where((z.min(2) <= limits[1]) & (z.max(2) >= limits[0]))
+    xy = local[key[:, None], triangles[face], :2]
+    neighbor = np.roll(xy, -1, axis=1)
+    cross = xy[..., 0] * neighbor[..., 1] - xy[..., 1] * neighbor[..., 0]
+    inside = (cross > 0).all(1) | (cross < 0).all(1)
+    # Outside the triangle, or on a degenerate projection, use the nearest
+    # point on each finite edge. A zero-length edge contributes its endpoint.
+    edge = neighbor - xy
+    denom = (edge * edge).sum(2)
+    u = -(xy * edge).sum(2) / np.where(denom > 0, denom, 1)
+    d = norm(xy + np.clip(u, 0, 1)[..., None] * edge).min(1)
+    result = np.full(len(vertices), np.inf)
+    np.minimum.at(result, key, np.where(inside, 0, d) - radius)
+    return result
+
+
+def _screen(stage, cache, query, names, club, limits, hit, fps, radius):
     from pxr import Vt
 
     skin, n, regions, shoes = _surfaces(stage, cache, names)
     groups = ("exposed", "handle", "distal")
     crossings = {g: set() for g in groups}
     details = {}
+    clearance = []
     floor = {side: [] for side in shoes}
     toe = {side: [] for side in shoes}
     for start in range(0, len(club), 24):
@@ -130,6 +151,8 @@ def _screen(stage, cache, query, names, club, limits, hit, fps):
                 v[j, base : base + len(posed)] = np.asarray(posed)
         require(np.isfinite(v).all(), "Invalid skinned surface")
         for region, (ids, tri, labels) in regions.items():
+            if region == "head":
+                clearance.extend(_head_clearance(v[:, ids], tri, batch, limits, radius))
             metrics = overlaps(v[:, ids], tri, labels, batch, *limits)
             for g in groups:
                 keys = [start + int(i) for i in metrics[g + "_indices"].split()]
@@ -144,6 +167,19 @@ def _screen(stage, cache, query, names, club, limits, hit, fps):
     summary = {
         g: dict(keys=len(ids), runs=_runs(ids, hit, fps))
         for g, ids in crossings.items()
+    }
+    closest = int(np.argmin(clearance))
+    summary["head_clearance"] = {
+        "radius_mm": float(radius * 1000),
+        "min": dict(**_sample(closest, hit, fps), mm=float(clearance[closest] * 1000))
+        if np.isfinite(clearance[closest])
+        else None,
+        "definition": (
+            "Conservative radial margin to golfer head triangles at authored keys. "
+            "Uses the widest shaft or grip radius throughout and full XY projections "
+            "of triangles overlapping shaft Z. A nonpositive value is a warning, "
+            "not proof of contact. Excludes the clubhead and between-key motion."
+        ),
     }
     summary["by_region"] = {
         name: {g: _runs(ids, hit, fps) for g, ids in rows.items()}
@@ -246,7 +282,14 @@ def audit(folder):
         ]
     )
     sole = (rot[:, :, 1] @ head.T).min(1) + translation[:, 1]
-    body_hits, floor, toe = _screen(stage, cache, query, names, club, limits, hit, fps)
+    radius = max(
+        norm(points(p.GetPath())[:, :2]).max()
+        for p in Usd.PrimRange(stage.GetPrimAtPath("/Equipment/Shaft"))
+        if p.IsA(UsdGeom.Mesh)
+    )
+    body_hits, floor, toe = _screen(
+        stage, cache, query, names, club, limits, hit, fps, radius
+    )
     # Older paired exports have fixed sockets and no individual landmarks.
     frame = folder / "hand_frame.json"
     palms = None

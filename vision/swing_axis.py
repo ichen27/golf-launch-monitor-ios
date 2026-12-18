@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
@@ -47,78 +47,86 @@ def curve(t, table, width=3):
     return smooth(PchipInterpolator(k, v)(t.clip(k[0], k[-1])), width)
 
 
+# Seconds from impact, then degrees of unwrapped swing, off-plane tilt
+# and handle roll. The front-view shaft cues constrain the timing. Depth
+# and roll are fitted, including a complete wrap instead of a reversal.
+_DELIVERY = np.array(
+    [
+        [-1.21, -2.6, 2, 0],
+        [-1.1, -42.63, 3.94, -15.95],
+        [-0.98, -87.86, 3.97, -38.02],
+        [-0.865, -121.98, 3.07, -57.84],
+        [-0.71, -161.95, 5.95, -70.99],
+        [-0.55, -195, 6.02, -81.03],
+        [-0.4, -217.85, 6.97, -90.96],
+        [-0.31, -222, 5.98, -93.9],
+        [-0.27, -221.35, 4.6, -93.6],
+        [-0.22, -214.5, 0.76, -91.63],
+        [-0.157, -184.42, -0.56, -73.64],
+        [-0.11, -150.6, -6.25, -73.16],
+        [-0.075, -113.04, -5.9, -68.51],
+        [-0.048, -77.52, -2.74, -55.06],
+        [-0.026, -46, -0.09, -33.4],
+        [0, -6.15, -0.27, 1.71],
+        [0.025, 32.05, -0.29, 36.39],
+        [0.05, 66.25, 2.13, 63.69],
+        [0.075, 96.75, 2.79, 80.33],
+        [0.11, 133.26, 1.46, 90.57],
+        [0.155, 171.42, 0.81, 94.12],
+        [0.19, 197.26, 0.98, 94.51],
+        [0.26, 225.07, 1.19, 92.23],
+        [0.35, 260.28, 11, 96.41],
+        [0.4, 284.16, 27.18, 105.22],
+        [0.47, 320.92, 40.8, 125],
+        [0.53, 346.7, 43, 144],
+        [0.57, 360.4, 46.5, 156],
+        [0.61, 372.46, 44.91, 179],
+        [0.68, 392.05, 39.48, 207],
+        [0.8, 410.24, 39.5, 224],
+        [0.94, 412.4, 43.1, 228],
+        [1.12, 410.1, 44.2, 226],
+    ]
+)
+
+# Small corrections to the arm reach and shoulder line at release. These
+# share the shaft clock so the constrained wrists can decelerate together.
+# Columns are time in seconds, trail flexion and shoulder tilt in degrees.
+_RELEASE = np.array(
+    [
+        [-0.22, 0, 0],
+        [-0.157, -2.23, 0.75],
+        [-0.11, -1.75, 1.68],
+        [-0.075, -1.31, 0.61],
+        [-0.048, -0.01, -2.04],
+        [-0.026, 1.01, -3.86],
+        [0, 1.2, -1.7],
+        [0.025, 0.1, 3.1],
+        [0.05, -0.48, 4.07],
+        [0.075, -0.4, 2.47],
+        [0.11, -0.11, 0.32],
+        [0.155, 0.03, -0.19],
+        [0.19, 0, 0],
+    ]
+)
+
+
+def _sample_controls(t, table):
+    times = table[:, 0]
+    return CubicSpline(times, table[:, 1:], bc_type="clamped")(
+        t.clip(times[0], times[-1])
+    ).T
+
+
 def shaft_frame(t):
-    # Nominal 7i delivery clock. The first coordinate is an unwrapped
-    # backswing / release angle, the next is elevation off the guide.
-    table = np.array(
-        [
-            [-1.35, 0, 2, 0],
-            [-1.21, 0, 2, 0],
-            [-1.10, -22, 4, -10],
-            [-0.945, -67, 5, -31],
-            [-0.865, -90, 3, -45],
-            [-0.71, -147, 6, -68],
-            [-0.55, -195, 6, -81],
-            [-0.40, -218, 7, -91],
-            [-0.30, -222, 6, -94],
-            [-0.225, -216, 1, -91],
-            [-0.157, -193, -3, -80],
-            [-0.11, -160, -6, -69],
-            [-0.075, -121, -7, -54],
-            [-0.048, -77, -5, -41],
-            [-0.023, -39, -2, -23],
-            [0, -7.4, 0, -3],
-            [0.026, 34, 1, 22],
-            [0.06, 82, 1, 55],
-            [0.105, 134, 0, 78],
-            [0.18, 198, -2, 97],
-            [0.26, 235, -12, 104],
-            [0.36, 250, -14, 100],
-            [0.48, 258, -15, 99],
-            [0.65, 258, -14, 100],
-            [0.85, 254, -14, 100],
-            [1.12, 253, -14, 100],
-        ]
-    )
-    phase, tilt, roll = (
-        np.deg2rad(curve(t, table[:, [0, 1]], 4)),
-        np.deg2rad(curve(t, table[:, [0, 2]], 4)),
-        np.deg2rad(curve(t, table[:, [0, 3]], 4)),
-    )
-    # Tune the local approach of this specific take towards a descending,
-    # near-tangent strike. These angles do not describe a ball flight law.
-    tilt += np.deg2rad(-127 * t * np.exp(-((t / 0.044) ** 2)))
+    phase, tilt, roll = np.deg2rad(_sample_controls(t, _DELIVERY))
     lie = np.deg2rad(62.5)
     base = np.array([0, -np.sin(lie), np.cos(lie)])
     normal = np.array([0, np.cos(lie), np.sin(lie)])
     x = np.array([1.0, 0, 0])
-    # Let the shaft finish short of the old overrun, which folded the
-    # lead knuckles back toward the forearm after the release.
-    phase -= np.deg2rad(curve(t, [(0.10, 0), (0.33, 20)]))
     angle = phase[:, None]
     nominal = np.cos(angle) * base + np.sin(angle) * x
     radial = np.cos(angle) * x - np.sin(angle) * base
     shaft = nominal * np.cos(tilt[:, None]) + normal * np.sin(tilt[:, None])
-    # Unwind the forearms during release without spinning the handle into
-    # the inside of the lead wrist. Preserve the intended face at delivery.
-    roll += np.deg2rad(
-        curve(
-            t,
-            [
-                (-0.25, 0),
-                (-0.15, -11),
-                (-0.09, -29),
-                (-0.055, -41),
-                (-0.037, -37),
-                (0, 0),
-                (0.061, 26),
-                (0.099, 15),
-                (0.18, 0),
-            ],
-            2,
-        )
-    )
-    roll += np.deg2rad(5.15 * np.exp(-((t / 0.032) ** 2)))
     return _axes(shaft, radial, roll), np.rad2deg(phase)
 
 
@@ -132,10 +140,7 @@ def torso(t, p):
     sy, hy = turn(upper), turn(lower)
     sy -= np.mean(sy[:20])
     hy -= hy[0]
-    sy *= curve(t, [(-1.3, 0.91), (-0.26, 0.91), (0, 0.87), (0.37, 0.77), (0.8, 0.76)])
-    # Use the measured turn through strike. Taper the finish to keep the
-    # lead foot planted on this shorter body without a late over-rotation.
-    hy -= 10 * np.logaddexp(0, (hy - 98) / 10)
+    sy *= curve(t, [(-1.3, 0.97), (-0.26, 0.97), (0, 0.87), (0.15, 1.0)])
     root = np.column_stack(
         [
             curve(
@@ -239,6 +244,7 @@ def torso(t, p):
             (0.8, 0),
         ],
     )
+    slant += _sample_controls(t, _RELEASE)[1]
     x = line(sy) * np.cos(np.deg2rad(slant[:, None]))
     x[:, 1] = np.sin(np.deg2rad(slant))
     y = _unit(_project(along(1.0), x))
@@ -281,7 +287,7 @@ def feet(t, root, r):
         yaw = (
             np.full_like(t, 18.0)
             if sign == 1
-            else curve(t, [(-0.11, -8), (0.04, 3), (0.21, 31), (0.42, 60), (0.67, 72)])
+            else curve(t, [(-0.11, -8), (0.04, 3), (0.21, 31), (0.42, 70), (0.67, 99)])
         )
         pitch = (
             np.zeros_like(t)
@@ -294,8 +300,8 @@ def feet(t, root, r):
                     (0, 11),
                     (0.12, 29),
                     (0.31, 52),
-                    (0.59, 64),
-                    (0.85, 62),
+                    (0.59, 76),
+                    (0.85, 78),
                 ],
             )
         )
@@ -360,6 +366,9 @@ def grasp(t, p, root, r, axes):
     # link, then take the closest point on the two reach spheres.
     lead = bend(p[:, 7] - p[:, 6], p[:, 8] - p[:, 7])
     trail = bend(p[:, 11] - p[:, 10], p[:, 12] - p[:, 11])
+    # At the finish the source wrists are farther apart than the two
+    # sockets on the modeled grip. Allow extra lead-arm fold to reach
+    # the filmed hand position while clearing the head and visor.
     lead = smooth(lead, 5) * 0.93 + curve(
         t,
         [
@@ -368,9 +377,10 @@ def grasp(t, p, root, r, axes):
             (-0.22, 3),
             (0, 4),
             (0.15, 3),
-            (0.36, 5),
-            (0.62, -12),
-            (0.9, -13),
+            (0.36, 1),
+            (0.62, 23),
+            (0.78, 32),
+            (1.05, 30),
         ],
     )
     trail = smooth(trail, 5) * 1.02 + curve(
@@ -383,11 +393,13 @@ def grasp(t, p, root, r, axes):
             (0, -3),
             (0.062, -7),
             (0.11, 1),
-            (0.35, -3),
-            (0.61, -8),
-            (0.84, -10),
+            (0.35, -1),
+            (0.62, -9),
+            (0.84, -6),
         ],
     )
+
+    trail += _sample_controls(t, _RELEASE)[0]
 
     def radius(angle):
         return np.sqrt(
@@ -411,9 +423,6 @@ def grasp(t, p, root, r, axes):
             (-0.54, 0.05),
             (-0.25, 0),
             (0.22, 0),
-            (0.38, -0.026),
-            (0.58, -0.15),
-            (0.84, -0.29),
         ],
     )
     # Seat the new wrist centres behind the fingers while keeping the
@@ -430,7 +439,8 @@ def grasp(t, p, root, r, axes):
             (0.10, 0),
         ],
     )
-    desired[:, 0] += curve(t, [(0.27, 0), (0.42, 0.18), (0.65, 0.39), (0.84, 0.44)])
+    # Swing the grip around the trail side with room for the visor.
+    desired[:, 2] += curve(t, [(0.43, 0), (0.67, 0.076), (0.80, 0.132), (1.12, 0.157)])
     axis = _unit(right - left)
     length = _norm(right - left)
     s = (radius(lead)[:, None] ** 2 - radius(trail)[:, None] ** 2 + length**2) / (
@@ -445,7 +455,7 @@ def grasp(t, p, root, r, axes):
     return grip, shoulder, sockets
 
 
-def arms(p, r, shoulder, wrists):
+def arms(p, r, shoulder, wrists, t):
     for i, k in enumerate([6, 10]):
         sign = 1 - 2 * i
         aim = wrists[:, i] - shoulder[:, i]
@@ -454,6 +464,11 @@ def arms(p, r, shoulder, wrists):
         pole = smooth(observed, 7)
         if i == 0:
             pole -= 0.055 * r[:, 2, :, 2]
+        else:
+            # Keep the trail elbow behind the hands during the wrap.
+            pole[:, 2] -= curve(
+                t, [(0.40, 0), (0.61, 0.048), (0.80, 0.135), (1.12, 0.135)]
+            )
         hint = shoulder[:, i] + 0.5 * aim + 0.13 * _unit(pole)
         a, b, _ = _limb(
             shoulder[:, i], hint, wrists[:, i], _UPPER, _LOWER, -r[:, 2, :, 2]
@@ -496,7 +511,7 @@ def solve(t, p, head):
     root[:, 1] += (0.003 - sole[0]) * curve(t, [(-1.35, 1), (-1.24, 1), (-0.95, 0)])
     feet(t, root, r)
     center, shoulder, sockets = grasp(t, p, root, r, axes)
-    arms(p, r, shoulder, center[:, None] + sockets)
+    arms(p, r, shoulder, center[:, None] + sockets, t)
     r[:, 8] = r[:, 12] = axes
     body = _positions(root, r)
     if not np.isfinite(body).all() or not np.allclose(
@@ -574,9 +589,18 @@ def build(source, dest):
     k = events["P7"]
     face = g + a @ sweet_spot("7i", False)
     ball = ball_center(face[k], a[k] @ _face("7i", False)[1][0])
+    # Replay the launch reported for this take. Y is up and +Z points
+    # to the right of a player looking downrange along +X.
+    elevation, right = np.deg2rad([18.7, 2.9])
+    speed = 38.8
+    horizontal = speed * np.cos(elevation)
     shot = dict(
         ball_m=ball.tolist(),
-        velocity_mps=[36.0, 12.8, 0.76],
+        velocity_mps=[
+            horizontal * np.cos(right),
+            speed * np.sin(elevation),
+            horizontal * np.sin(right),
+        ],
         fps=FPS,
         impact=k,
         top=events["P4"],
