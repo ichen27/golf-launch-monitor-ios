@@ -98,8 +98,8 @@ def consensus(rows):
     return best if best["rank"] >= 0.18 and best["score"] >= 0.32 else None
 
 
-def cap_support(rgb, spots):
-    """Measure white upper-rim contrast when the iron hides the lower half."""
+def cap_support(rgb, spots, *, orange=False):
+    """Measure upper-rim contrast when the iron hides the lower half."""
     import cv2
 
     angle = np.deg2rad(np.linspace(199, 341, 15))
@@ -116,6 +116,11 @@ def cap_support(rgb, spots):
         borderMode=cv2.BORDER_REFLECT,
     )
     inner, outer = pix.astype(float).reshape(len(spots), 2, 15, 3).transpose(1, 0, 2, 3)
+    if orange:
+        # Red excess must fall sharply across the rim, not just be strong inside.
+        ci = inner[:, :, 0] - inner[:, :, 1:].max(axis=2)
+        co = outer[:, :, 0] - outer[:, :, 1:].max(axis=2)
+        return ((ci > 64) & (ci - co > 46)).mean(1)
     white = (
         (inner.min(2) > 180)
         & (np.ptp(inner, axis=-1) < 35)
@@ -124,7 +129,17 @@ def cap_support(rgb, spots):
     return white.mean(1)
 
 
-def locate(frames, models):
+def cover_scores(p, white, orange, spots):
+    """Favor a complete orange rim and abstain on poorly supported neutral blobs."""
+    red = np.clip((orange - 0.60) / 0.34, 0, 1)
+    red = np.where((spots[:, 2] >= 4) & (spots[:, 1] >= 270), red, 0.0)
+    # Keep weak shoe, mat-label and club highlights out of the neutral list.
+    neutral = np.where((white >= 0.48) & (p >= 0.64), p, 0.0)
+    tinted = np.where((p >= 0.055) & (red > 0), p + 0.79 * (1 - p) * red, 0.0)
+    return np.maximum(neutral, tinted)
+
+
+def locate(frames, models, *, refine=False):
     if len(frames) != len(OFFSETS) or any(
         frame.shape != (540, 960, 3) for frame in frames
     ):
@@ -133,6 +148,8 @@ def locate(frames, models):
     for frame in frames:
         spots, x = extract(frame, "trail")
         support = cap_support(frame, spots) if len(spots) else None
+        if refine and len(spots):
+            orange = cap_support(frame, spots, orange=True)
         for arm, trees in models.items():
             if not len(x):
                 observations[arm].append(np.empty((0, 4)))
@@ -142,6 +159,8 @@ def locate(frames, models):
             # A near-complete upper arc can rescue a partly hidden white cover.
             strength = np.clip((support - 0.75) * 4, 0, 1)
             p = p + 0.46 * (1 - p) * strength * (p >= 0.055)
+            if refine:
+                p = cover_scores(p, support, orange, spots)
             ids = np.flatnonzero(p >= 0.12)
             select = ids[np.argsort(-p[ids], kind="stable")[:36]]
             observations[arm].append(np.column_stack([spots[select], p[select]]))

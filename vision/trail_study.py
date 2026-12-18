@@ -114,23 +114,25 @@ def stream(path):
             raise RuntimeError("Decode failed")
 
 
-def on_movie(item, models, expected=None):
+def on_movie(item, models, expected=None, *, refine=False):
     path = Path(item["path"])
     if digest(path) != item["sha256"]:
         raise ValueError("Movie changed")
     frames = stream(path)
-    anchor = OFFSETS[0]
-    start = list(islice(frames, OFFSETS[-1] - anchor + 1))
-    if len(start) != OFFSETS[-1] - anchor + 1:
+    offsets = (60, 88, 116) if refine else OFFSETS
+    anchor = offsets[0]
+    start = list(islice(frames, offsets[-1] - anchor + 1))
+    if len(start) != offsets[-1] - anchor + 1:
         raise ValueError("Insufficient address frames")
     blob = io.BytesIO()
     np.save(blob, start[0])
     if expected and hashlib.sha256(blob.getvalue()).hexdigest() != expected:
         raise ValueError("Different address raster")
-    points = locate([start[i - anchor] for i in OFFSETS], models)
-    paths = track(
-        chain(start, frames), {k: v["point"] if v else None for k, v in points.items()}
-    )
+    points = locate([start[i - anchor] for i in offsets], models, refine=refine)
+    observed = chain([start[-1]], frames) if refine else chain(start, frames)
+    if refine:
+        anchor = offsets[-1]
+    paths = track(observed, {k: v["point"] if v else None for k, v in points.items()})
     for p in paths.values():
         if p["frame"] is not None:
             p["frame"] += anchor
@@ -139,7 +141,7 @@ def on_movie(item, models, expected=None):
     return dict(points=points, motion=paths)
 
 
-def run(root, workers):
+def run(root, workers, refine=False):
     import cv2
 
     cv2.setNumThreads(1)
@@ -175,14 +177,20 @@ def run(root, workers):
         pickle.dump(models, f)
     save(
         out / "fit.json",
-        dict(inputs=inputs, source=source, trees=digest(out / "trees.pkl"), **report),
+        dict(
+            inputs=inputs,
+            source=source,
+            trees=digest(out / "trees.pkl"),
+            refine=refine,
+            **report,
+        ),
     )
     movies = load(root / "base/movies.json")
     anchors = load(root / "base/frame-hashes.json")
 
     def task(item):
         name = item["stem"]
-        result = on_movie(item, models, anchors.get(name))
+        result = on_movie(item, models, anchors.get(name), refine=refine)
         save(out / (name + ".json"), result)
         return name, result
 
@@ -209,4 +217,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
+    parser.add_argument(
+        "--refine",
+        action="store_true",
+        help="Development-only cover check and shorter setup window",
+    )
     run(**vars(parser.parse_args()))

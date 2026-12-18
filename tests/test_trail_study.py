@@ -13,7 +13,7 @@ from vision.indoor_study import save
 from vision.trail_room import sample
 from vision.trail_room_score import evaluate, sealed, summarize
 from vision.trail_study import fit, on_movie, verify
-from vision.trail_target import consensus, extract, locate
+from vision.trail_target import cap_support, consensus, cover_scores, extract, locate
 from vision.transfer_study import digest
 
 
@@ -103,6 +103,29 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(result["motion"]["room"]["frame"], 180)
             self.assertEqual(result["motion"]["room"]["path"][-1], [182, 16, 16])
 
+    def test_shorter_window_only_tracks_from_final_view(self):
+        def result(stream, points):
+            self.assertEqual(next(stream).item(), 116)
+            return {"room": dict(frame=12, path=[[12, 1, 2], [13, 2, 3], [14, 3, 4]])}
+
+        with (
+            patch("vision.trail_study.digest", return_value="h"),
+            patch(
+                "vision.trail_study.stream",
+                return_value=iter([np.array([i]) for i in range(60, 180)]),
+            ),
+            patch(
+                "vision.trail_study.locate", return_value={"room": {"point": [4, 5]}}
+            ) as choose,
+            patch("vision.trail_study.track", side_effect=result),
+        ):
+            record = on_movie(dict(path="fake.mov", sha256="h"), {}, refine=True)
+            self.assertEqual(
+                [a.item() for a in choose.call_args.args[0]], [60, 88, 116]
+            )
+            self.assertEqual(record["motion"]["room"]["frame"], 128)
+            self.assertEqual(record["motion"]["room"]["path"][-1][0], 130)
+
     def test_changed_predictions_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -144,6 +167,29 @@ class StudyTests(unittest.TestCase):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_cover_requires_supported_lower_frame_red_or_strong_white(self):
+        spots = np.array(
+            [[470, 372, 7], [481, 92, 7], [360, 408, 6], [570, 370, 7], [510, 365, 7]]
+        )
+        p = cover_scores(
+            np.array([0.39, 0.39, 0.61, 0.83, 0.87]),
+            np.array([0, 0, 0.95, 1, 0]),
+            np.array([1, 1, 0, 0, 0]),
+            spots,
+        )
+        self.assertGreater(p[0], p[3])
+        self.assertEqual(p[3], 0.83)
+        self.assertEqual(p[[1, 2, 4]].tolist(), [0, 0, 0])
+
+    @unittest.skipUnless(find_spec("cv2"), "OpenCV optional")
+    def test_red_rim_needs_an_edge(self):
+        img = np.full((540, 960, 3), 80, np.uint8)
+        y, x = np.ogrid[:540, :960]
+        img[(x - 500) ** 2 + (y - 380) ** 2 <= 9**2] = [242, 60, 33]
+        img[335:425, 300:400] = [242, 60, 33]
+        score = cap_support(img, np.array([[500, 380, 9], [350, 380, 9]]), orange=True)
+        self.assertEqual(score.tolist(), [1.0, 0.0])
+
     def test_consensus_no_multiple_votes_from_one_frame(self):
         glare = np.tile([430, 350, 7, 0.81], (15, 1))
         ball = [510, 360, 7, 0.72]
