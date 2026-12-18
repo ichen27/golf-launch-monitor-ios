@@ -45,13 +45,23 @@ def render(plan, args, app, motion):
     import carb.settings
     import omni.replicator.core as rep
     import omni.usd
-    from pxr import UsdLux
+    from pxr import Gf, UsdLux
 
     view, sequence = frames(plan, args.mode, motion)
     stage = omni.usd.get_context().get_stage()
     update = build_scene(stage, view)
     sky = UsdLux.DomeLight.Get(stage, "/World/Sky")
     initial = sky.GetIntensityAttr().Get()
+    screen = stage.GetAttributeAtPath("/World/Looks/ScreenLight/Color.inputs:scale")
+    if args.projector and not screen:
+        raise ValueError("A projector requires an indoor bay")
+    if args.panels != 1:
+        for i in range(2):
+            light = UsdLux.RectLight.Get(stage, f"/World/Panel{i}")
+            if not light:
+                raise ValueError("Panel gain requires an indoor bay")
+            intensity = light.GetIntensityAttr()
+            intensity.Set(intensity.Get() * args.panels)
     settings = carb.settings.get_settings()
     settings.set("/rtx/rendermode", "PathTracing")
     settings.set("/rtx/pathtracing/spp", args.spp)
@@ -71,8 +81,11 @@ def render(plan, args, app, motion):
         rep.orchestrator.step(rt_subframes=8, delta_time=0.0)
         for j, (ix, pose) in enumerate(sequence):
             update(pose)
-            for gain in args.sky:
+            for level in args.projector or args.sky:
+                gain = args.sky[0] if args.projector else level
                 sky.GetIntensityAttr().Set(initial * gain)
+                if args.projector:
+                    screen.Set(Gf.Vec4f(level, level, level, 1))
                 rep.orchestrator.step(rt_subframes=3, delta_time=0.0)
                 pixels = np.asarray(rgb.get_data())
                 if (
@@ -91,6 +104,7 @@ def render(plan, args, app, motion):
                     slot=slot,
                     seconds=pose["seconds"],
                     gain=gain,
+                    projector=level if args.projector else None,
                     mean=float(a.mean()),
                     std=float(a.std()),
                 )
@@ -107,6 +121,7 @@ def render(plan, args, app, motion):
         width=w,
         height=h,
         mode=args.mode,
+        panelGain=args.panels,
         captures=result,
     )
 
@@ -120,7 +135,29 @@ def main():
     parser.add_argument("--scale", type=int, choices=(1, 2), default=1)
     parser.add_argument("--spp", type=int, default=8)
     parser.add_argument("--sky", type=float, nargs="+", default=[1.0])
+    parser.add_argument(
+        "--projector",
+        type=float,
+        nargs="+",
+        help="Indoor emission scale on the projected panorama",
+    )
+    parser.add_argument(
+        "--panels",
+        type=float,
+        default=1,
+        help="Gain for the two overhead simulator lights",
+    )
     args = parser.parse_args()
+    if not 0 < args.panels <= 32:
+        parser.error("Use a panel multiplier between zero and 32")
+    if args.projector and (
+        len(args.sky) > 1
+        or (len(args.projector) > 1 and args.mode != "probe")
+        or not all(0 < n <= 4096 for n in args.projector)
+    ):
+        parser.error(
+            "Use one sky gain and positive projector values. Only probes accept several values."
+        )
     if (args.mode == "motion") != bool(args.motion):
         parser.error("Only motion mode requires a separate timeline")
     if args.mode == "burst" and args.scale != 1:

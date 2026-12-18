@@ -44,6 +44,32 @@ def matched_profile(**overrides):
     return PhoneProfile(**(parameters | overrides))
 
 
+def native_capture(plan):
+    """Request the full phone raster for the same physical field of view.
+
+    Reuse the normalized camera transform, poses and exposure times. Only
+    matched plans can be promoted. Original pixel labels remain at 960x540.
+    """
+    cam = plan["camera"]
+    p = plan["phone"]
+    if (
+        (cam["width"], cam["height"]) != (WIDTH, HEIGHT)
+        or p["width"] != WIDTH
+        or p["height"] != HEIGHT
+        or cam["focal"] != p["focal_px"]
+    ):
+        raise ValueError("Expected matching half-resolution cameras")
+    if p["blur_sigma_px"] != 0 or p["k1"] != 0:
+        raise ValueError("Use a matched profile without assumed blur or distortion")
+    lens = dict(plan["scene"]["camera"], focal=cam["focal"] * 2)
+    return dict(
+        plan,
+        scene=dict(plan["scene"], camera=lens),
+        camera=dict(cam, width=2 * WIDTH, height=2 * HEIGHT, focal=cam["focal"] * 2),
+        phone=dict(p, width=2 * WIDTH, height=2 * HEIGHT, focal_px=p["focal_px"] * 2),
+    )
+
+
 def _edge_widths(image):
     """Pool strong isolated transitions over horizontal and vertical transects."""
     profiles = []

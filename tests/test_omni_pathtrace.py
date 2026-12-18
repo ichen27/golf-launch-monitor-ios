@@ -2,11 +2,13 @@
 
 import json
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
 from vision.omni_contact import _sole
+from vision.omni_lens import matched_profile, native_capture
 from vision.omni_pathtrace import frames
 
 
@@ -50,6 +52,32 @@ class ReviewTests(unittest.TestCase):
         for mode in ("probe", "look", "motion", "burst"):
             with self.assertRaisesRegex(ValueError, "screened"):
                 frames(self.plan, mode)
+
+    def test_native_capture_preserves_ray_geometry_and_timing(self):
+        phone = matched_profile(samples=8)
+        plan = dict(
+            self.plan,
+            scene={"camera": {"focal": phone.focal_px}},
+            phone=asdict(phone),
+            camera=dict(
+                width=960, height=540, focal=phone.focal_px, matrix=np.eye(3).tolist()
+            ),
+        )
+        full = native_capture(plan)
+        self.assertEqual(
+            (full["camera"]["width"], full["camera"]["height"]), (1920, 1080)
+        )
+        self.assertEqual(full["camera"]["focal"] / 1920, plan["camera"]["focal"] / 960)
+        self.assertEqual(full["phone"]["focal_px"], full["camera"]["focal"])
+        self.assertEqual(full["phone"]["exposure_s"], plan["phone"]["exposure_s"])
+        self.assertEqual(full["frames"], plan["frames"])
+        self.assertEqual(plan["camera"]["width"], 960)
+        self.assertEqual(full["camera"]["matrix"], plan["camera"]["matrix"])
+        with self.assertRaises(ValueError):
+            native_capture(full)
+        plan["phone"]["k1"] = -0.05
+        with self.assertRaises(ValueError):
+            native_capture(plan)
 
     def test_new_sole_keeps_face_coordinates(self):
         for name, loft in (("7i", 30), ("SW", 56), ("LW", 60)):
