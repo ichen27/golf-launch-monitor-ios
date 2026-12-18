@@ -54,3 +54,5 @@ Keep the review private. The paired video includes a crop of the original record
 - The ball has a 42.67 mm diameter. Launch velocity is supplied to the animation and the short flight uses gravity. Spin, compression, turf impact, lift and drag are unmodeled. A launch specified at contact does not measure the player's strike.
 - comparison/metrics.csv measures the visible orange region with a shared rule. Blanks mean insufficient evidence. Diameter is the diameter of a circle with that area. Thresholds, shading, occlusion and compression change it. Report setup and flight counts alongside the measurements. The phone clock uses the app's estimated impact and the nearest presentation time. Different swings, surfaces and lighting limit interpretation to camera and appearance checks.
 - Keep the clean clips separate from labels, overlays and the real reference. Any test of training benefit needs new independent phone recordings and matched evaluation with and without the synthetic data.
+
+See the [portrait range study](MATCHED-RANGE.md) to compare four fitted outdoor views against phone recordings.
