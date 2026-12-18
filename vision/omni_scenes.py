@@ -222,11 +222,21 @@ def sample(swing, t, style):
 
 
 def prepare_scene(
-    event, row, arc, samples=16, *, fidelity=False, motion_profile=None, fit_arms=False
+    event,
+    row,
+    arc,
+    samples=16,
+    *,
+    fidelity=False,
+    motion_profile=None,
+    fit_arms=False,
+    review=False,
 ):
     if type(samples) is not int or not 1 <= samples <= 128:
         raise ValueError("Expected 1–128 subframes per frame")
-    if fit_arms and not motion_profile:
+    if review and not fidelity:
+        raise ValueError("Review requires fidelity")
+    if fit_arms and not motion_profile and not review:
         raise ValueError("Reach fit requires a 7-iron motion profile")
     if motion_profile and not fidelity:
         raise ValueError("Set fidelity for motion profiles")
@@ -241,7 +251,17 @@ def prepare_scene(
 
         row = deepcopy(row)
         lens = row["scene"]["camera"]
-        lens.update(focal=677.27272727, exposure=0.000999, readout=0.0025)
+        if review:
+            from vision.omni_lens import matched_profile
+
+            profile = matched_profile(samples=samples)
+            lens.update(
+                focal=profile.focal_px,
+                exposure=profile.exposure_s,
+                readout=profile.readout_s,
+            )
+        else:
+            lens.update(focal=677.27272727, exposure=0.000999, readout=0.0025)
     swing, cam = setup(event, row, arc)
     spec = row["scene"]
     lens = spec["camera"]
@@ -272,17 +292,25 @@ def prepare_scene(
         if motion_profile and row["club"] != "7i":
             raise ValueError("Body reference is restricted to 7 irons")
         swing = wrap_swing(swing, motion_profile)
+        if review:
+            from vision.omni_lie import fit_lie
+
+            swing, plan["lie"], plan["interaction"] = fit_lie(swing, row)
+            plan["tailored"] = True
+        else:
+            plan["interaction"] = make_interaction(swing, row)
         if fit_arms:
             from vision.omni_motion import fit_reach
 
             swing = fit_reach(swing)
             plan["fit_reach"] = True
         plan["motion_profile"] = motion_profile
-        plan["interaction"] = make_interaction(swing, row)
         spec["disturbance"] = plan["interaction"]["kind"]
         plan["venue"] = "photographic-v1"
         plan["phone"] = asdict(
-            PhoneProfile(
+            profile
+            if review
+            else PhoneProfile(
                 width=cam.width,
                 height=cam.height,
                 focal_px=cam.focal,
@@ -317,6 +345,20 @@ def prepare_scene(
         launch=None if row["control"] else event["launch"],
     )
     return plan, answers, swing
+
+
+def inspection_motion(plan, swing):
+    """Generate 30 Hz inspection poses, switching to 240 Hz around impact."""
+    camera = plan["camera"]
+    wide = Camera(np.array(camera["eye"]), np.array([0, -0.46, 1.10]), camera["focal"])
+    ticks = [*range(80, 416, 8), *range(416, 449), *range(456, 681, 8)]
+    return dict(
+        camera=dict(camera, matrix=wide.matrix.tolist()),
+        ticks=ticks,
+        poses=[
+            sample(swing, (tick - 432) / FPS, plan["scene"]["golfer"]) for tick in ticks
+        ],
+    )
 
 
 def export_motion(plan, swing, path):
@@ -355,6 +397,11 @@ def main():
     parser.add_argument("--motion", action="store_true")
     parser.add_argument("--fidelity", action="store_true")
     parser.add_argument("--fit-reach", action="store_true")
+    parser.add_argument(
+        "--review",
+        action="store_true",
+        help="Fit the sole, check the lie and use the observed capture mode with the reshaped golfer",
+    )
     parser.add_argument("--motion-profile", choices=("quick", "measured", "extended"))
     args = parser.parse_args()
     events = read_events(args.events)
@@ -367,6 +414,7 @@ def main():
             or args.fidelity
             or args.motion_profile
             or args.fit_reach
+            or args.review
         ):
             parser.error("Select a row to build its stage")
         args.output.mkdir(parents=True, exist_ok=False)
@@ -395,6 +443,7 @@ def main():
         fidelity=args.fidelity,
         motion_profile=args.motion_profile,
         fit_arms=args.fit_reach,
+        review=args.review,
     )
     args.output.mkdir(parents=True, exist_ok=False)
     for name, data in (("plan", plan), ("answers", answers)):
@@ -413,6 +462,15 @@ def main():
             binding_manifest(args.output / "impact.usdc")
     if args.motion:
         export_motion(plan, swing, args.output / "motion.usdc")
+        if args.review:
+            (args.output / "swing.json").write_text(
+                json.dumps(
+                    inspection_motion(plan, swing),
+                    allow_nan=False,
+                    separators=(",", ":"),
+                )
+                + "\n"
+            )
 
 
 if __name__ == "__main__":
