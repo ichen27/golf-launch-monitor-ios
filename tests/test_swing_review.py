@@ -15,6 +15,7 @@ from vision.swing_review import (
     HEADER,
     SIZE,
     display,
+    font,
     graphics,
     plane,
     playback,
@@ -79,6 +80,22 @@ class CalibratedViews(unittest.TestCase):
             self.assertAlmostEqual(np.dot(point - g["origin"], g["normal"]), 0)
         a, b = project([base, top], d["capture"]["views"]["line"], SIZE)
         self.assertAlmostEqual(np.degrees(np.arctan2(a[1] - b[1], a[0] - b[0])), 60)
+
+    def test_renderer_without_system_fonts(self):
+        from PIL import ImageFont
+
+        original = ImageFont.truetype
+
+        def no_files(path, *args, **kwargs):
+            if isinstance(path, str):
+                raise OSError("No system fonts")
+            return original(path, *args, **kwargs)
+
+        with (
+            patch("vision.swing_review.Path.exists", return_value=False),
+            patch("vision.swing_review.ImageFont.truetype", side_effect=no_files),
+        ):
+            self.assertGreater(font(37).getlength("Plane"), 40)
 
     def test_head_tracker_and_trail_never_expose_future_motion(self):
         d = sample()

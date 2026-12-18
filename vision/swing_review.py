@@ -146,7 +146,12 @@ def font(size, bold=False):
     mac = Path("/System/Library/Fonts/Avenir Next.ttc")
     if mac.exists():
         return ImageFont.truetype(str(mac), size, index=2 if bold else 5)
-    return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size)
+    try:
+        return ImageFont.truetype(
+            "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size
+        )
+    except OSError:
+        return ImageFont.load_default(size=size)
 
 
 def label(draw, xy, text, size, color=WHITE, bold=False, anchor="mm"):
