@@ -14,8 +14,8 @@ Select **Grip** and choose **Underside** to see the trail little finger overlap 
 | Fitted.usdc | The same skeleton with the study golfer and weighted finger surfaces. Keep this file beside Rig.usdc and assets/ |
 | hand_frame.json | Parents, closed positions, lengths, grip-local directions and the opening exercise |
 | animated/Iron.usdc | Intermediate paired body and rigid equipment for the closed swing, browser preview and studio plates |
-| events.json, shot.json, capture.json | Ordered keys, illustrative launch and calibrated virtual cameras |
-| audit.json | Shaft centreline crossings, wrist offsets, forearm and palm angles, shoe and sole height, sampled sphere gap |
+| events.json, shot.json, capture.json | Ordered keys, replayed launch and calibrated virtual cameras |
+| audit.json | Shaft centreline crossings, shaft radius clearance at the head, wrist offsets, forearm and palm angles, shoe and sole height, sampled sphere gap |
 
 The wrist is shared between the body and each hand. Each thumb has a carpometacarpal joint, knuckle, interphalangeal joint and tip. Each long finger has a metacarpal base, knuckle, two interphalangeal joints and a tip. A node count includes endpoints. It does not imply an equal number of independently observed rotations.
 
@@ -53,11 +53,28 @@ python -m vision.swing_film Review.mp4 film
 
 The recording starts with a camera move around the closed hands. The swing appears in synchronized front and down-the-line views. The recorder also produces film/Positions.jpg, a six-pose sheet at one scale. Add `--test` to the Node command for a short camera check. Use `vision/swing_film.cjs` in a separate output directory for the bare skeleton and the finger opening exercise.
 
+## Compare two revisions
+
+Export the motion CSV from both viewers. Use the same normalized take, strike key and sample rate. The comparison uses the two models’ actual joint positions. It checks turn and bend angles, wrist positions relative to the shoulders in units of arm length and modeled speed at and around the strike. Results measure the fit to the motion used during development. The reported speed of 28.3 m/s was a fitting target. A centered difference of the viewer’s clubface tracker can differ slightly from one evaluated at the ideal strike point.
+
+```sh
+python -m vision.swing_fidelity normalized.npz previous.csv revised.csv fidelity.json
+mkdir -p comparison
+NODE_PATH="$PWD/.venv/orbit/node_modules" node vision/swing_compare.cjs Previous.html Iron.html paired
+python -m vision.swing_film comparison/Review.mp4 paired
+```
+
+The recorder uses one camera and a shared clock. Both exports must be trusted neutral golfer viewers. Add `--line` for a down-the-line comparison or `--test` to inspect only the phase markers. Use fresh output directories.
+
+The shaft angles use the front view to guide the early hinge and wrap. The finish allows the pelvis and shoulders to follow the recorded turn. The forearms, shoulder tilt and handle roll adapt to the fixed two-hand grip. The lead elbow folds farther than the source at the finish. Ball speed, elevation and horizontal direction replay the launch values for this take. The animation does not solve impact dynamics.
+
 For the earlier [textured golfer](VIDEO-GOLFER.md), copy the original blue_R.usdc, blue.png and eyes.png into the assets folder instead of running swing_mannequin. Omit `--gloves` to keep a skin tone on the trail hand. Regenerate the club, hand landmarks and motion together. Old wrist anchors do not fit the revised hands.
 
 For separate studio inspection, put vision/swing_stage.py beside vision/video_club_render.py on an Isaac Sim machine. With the Isaac Sim Python interpreter, run `swing_stage.py Study plates --probe --size 800 --spp 20` to sample four positions per camera. Inspect an actual key using `python -m vision.swing_review Study plates Inspection.png --still 324 --views angle line`. The full studio compositor needs the entire capture schedule. The WebGL capture runs without a GPU service.
 
 ## Geometry checks
+
+The head check bounds the handle and shaft with a cylinder using the widest measured shaft assembly radius. It tests the projected head triangles that overlap the axial extent at each sampled pose. Positive clearance is a lower bound for those surfaces at those instants. Review any warning in 3D since whole triangles can extend beyond the end of the cylinder. The other body regions have a centreline check only.
 
 The body uses one continuous sleeve and torso surface and a separate pair of fitted trousers. The sleeve follows the shortest rotation between consecutive arm axes to reduce twisting at the shoulder. The two glove meshes use separately weighted finger chains in Fitted.usdc.
 
