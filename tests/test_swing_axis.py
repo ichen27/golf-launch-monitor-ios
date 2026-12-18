@@ -3,9 +3,8 @@ import unittest
 import numpy as np
 
 from vision.swing_axis import RADIUS, ball_center, landmarks, shaft_frame, solve
-from vision.swing_fingers import CORE_MM, frame, layout
+from vision.swing_fingers import CORE_MM, WRISTS_MM, frame, layout
 from vision.swing_grip import hands
-from vision.video_club_assets import wrist_offsets
 
 
 class AxisTests(unittest.TestCase):
@@ -51,7 +50,7 @@ class FingerTests(unittest.TestCase):
         parent = np.array(f["parents"])
         p = np.array(f["xyz_m"])
         self.assertEqual(len(set(names)), 50)
-        np.testing.assert_allclose(p[parent == -1], wrist_offsets(False))
+        np.testing.assert_allclose(p[parent == -1], WRISTS_MM * 0.001)
         self.assertEqual(names.count("LeftThumbIP"), 1)
         idx = np.array(f["child"])
         self.assertEqual(len(idx), 48)

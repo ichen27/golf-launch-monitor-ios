@@ -9,7 +9,8 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial.transform import Rotation
 
-from vision.video_club_assets import sweet_spot, wrist_offsets
+from vision.swing_fingers import WRISTS_MM
+from vision.video_club_assets import sweet_spot
 from vision.video_club_export import head_vertices, write
 from vision.video_club_motion import _axes
 from vision.video_swing_rig import (
@@ -51,8 +52,8 @@ def shaft_frame(t):
     # backswing / release angle, the next is elevation off the guide.
     table = np.array(
         [
-            [-1.35, -2, 2, 0],
-            [-1.21, -2, 2, 0],
+            [-1.35, 0, 2, 0],
+            [-1.21, 0, 2, 0],
             [-1.10, -22, 4, -10],
             [-0.945, -67, 5, -31],
             [-0.865, -90, 3, -45],
@@ -66,7 +67,7 @@ def shaft_frame(t):
             [-0.075, -121, -7, -54],
             [-0.048, -77, -5, -41],
             [-0.023, -39, -2, -23],
-            [0, -6, 0, -3],
+            [0, -7.4, 0, -3],
             [0.026, 34, 1, 22],
             [0.06, 82, 1, 55],
             [0.105, 134, 0, 78],
@@ -91,6 +92,9 @@ def shaft_frame(t):
     base = np.array([0, -np.sin(lie), np.cos(lie)])
     normal = np.array([0, np.cos(lie), np.sin(lie)])
     x = np.array([1.0, 0, 0])
+    # Let the shaft finish short of the old overrun, which folded the
+    # lead knuckles back toward the forearm after the release.
+    phase -= np.deg2rad(curve(t, [(0.10, 0), (0.33, 20)]))
     angle = phase[:, None]
     nominal = np.cos(angle) * base + np.sin(angle) * x
     radial = np.cos(angle) * x - np.sin(angle) * base
@@ -224,12 +228,12 @@ def torso(t, p):
     slant += curve(
         t,
         [
-            (-1.35, 13.1),
-            (-1.13, 9),
+            (-1.35, 7.6),
+            (-1.13, 5.93),
             (-0.78, 2),
             (-0.40, 2),
             (-0.12, 1),
-            (0, 14),
+            (0, 6.9),
             (0.11, 7),
             (0.35, 0),
             (0.8, 0),
@@ -390,7 +394,7 @@ def grasp(t, p, root, r, axes):
             _UPPER**2 + _LOWER**2 + 2 * _UPPER * _LOWER * np.cos(np.deg2rad(angle))
         )
 
-    sockets = wrist_offsets(False) @ axes.transpose(0, 2, 1)
+    sockets = (WRISTS_MM * 0.001) @ axes.transpose(0, 2, 1)
     centers = shoulder - sockets
     left, right = centers[:, 0], centers[:, 1]
     desired = (
@@ -410,6 +414,20 @@ def grasp(t, p, root, r, axes):
             (0.38, -0.026),
             (0.58, -0.15),
             (0.84, -0.29),
+        ],
+    )
+    # Seat the new wrist centres behind the fingers while keeping the
+    # face at the ball. The two arm lengths and shaft length stay fixed.
+    desired[:, 2] += curve(
+        t,
+        [
+            (-1.35, 0.150),
+            (-1.13, 0.150),
+            (-0.75, 0),
+            (-0.30, 0),
+            (-0.10, 0.185),
+            (0, 0.185),
+            (0.10, 0),
         ],
     )
     desired[:, 0] += curve(t, [(0.27, 0), (0.42, 0.18), (0.65, 0.39), (0.84, 0.44)])
@@ -437,13 +455,21 @@ def arms(p, r, shoulder, wrists):
         if i == 0:
             pole -= 0.055 * r[:, 2, :, 2]
         hint = shoulder[:, i] + 0.5 * aim + 0.13 * _unit(pole)
-        a, b, h = _limb(
+        a, b, _ = _limb(
             shoulder[:, i], hint, wrists[:, i], _UPPER, _LOWER, -r[:, 2, :, 2]
         )
-        for j, v in [(k, a), (k + 1, b)]:
-            x = sign * _unit(v)
-            y = sign * h
-            r[:, j] = np.stack([x, y, np.cross(x, y)], axis=2)
+        # Use the shortest turn from the parent segment for the circular
+        # sleeve. A free twist here can fold the fitted shoulder inside out.
+        parent = r[:, 2]
+        for j, v in ((k, a), (k + 1, b)):
+            start = parent[:, :, 0]
+            end = sign * _unit(v)
+            cos = np.sum(start * end, axis=1)
+            if cos.min() < -0.99999:
+                raise ValueError("Ambiguous upper-arm rotation")
+            delta = Rotation.from_quat(np.column_stack((np.cross(start, end), 1 + cos)))
+            parent = delta.as_matrix() @ parent
+            r[:, j] = parent
 
 
 def solve(t, p, head):

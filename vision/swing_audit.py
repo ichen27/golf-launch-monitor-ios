@@ -157,6 +157,45 @@ def _screen(stage, cache, query, names, club, limits, hit, fps):
     return summary, floor, toe
 
 
+def palm_geometry(frame):
+    """Recover both sockets and wrist-to-knuckle directions in club space."""
+    xyz = np.asarray(frame["xyz_m"], float)
+    names = frame["names"]
+    require(
+        xyz.shape == (50, 3)
+        and np.isfinite(xyz).all()
+        and len(set(names)) == len(names) == 50,
+        "Expected both hand landmark sets",
+    )
+    sockets, directions = [], []
+    for side in ("Left", "Right"):
+        origin = xyz[names.index(side + "Wrist")]
+        knuckles = [
+            names.index(side + d + "MCP") for d in ("Index", "Middle", "Ring", "Little")
+        ]
+        sockets.append(origin)
+        ray = xyz[knuckles].mean(0) - origin
+        require(np.linalg.norm(ray) > 1e-6, "Collapsed palm axis")
+        directions.append(ray / np.linalg.norm(ray))
+    return np.array(sockets), np.array(directions)
+
+
+def wrist_bend(forearm, palm, hit, fps):
+    """Zero means a straight continuation. Over 90 degrees doubles back."""
+    length = np.linalg.norm(forearm, axis=1)
+    require(np.all(length > 1e-6), "Collapsed forearm")
+    cosine = np.sum(forearm * palm, axis=1) / length
+    angle = np.degrees(np.arccos(np.clip(cosine, -1, 1)))
+    peak = int(np.argmax(angle))
+    return {
+        "address_deg": float(angle[0]),
+        "impact_deg": float(angle[hit]),
+        "finish_deg": float(angle[-1]),
+        "max": dict(**_sample(peak, hit, fps), degrees=float(angle[peak])),
+        "over_90_keys": int((angle > 90).sum()),
+    }
+
+
 def audit(folder):
     from pxr import Usd, UsdGeom
 
@@ -208,13 +247,23 @@ def audit(folder):
     )
     sole = (rot[:, :, 1] @ head.T).min(1) + translation[:, 1]
     body_hits, floor, toe = _screen(stage, cache, query, names, club, limits, hit, fps)
-    anchors = (WRIST * [1, -1, 1]) @ rot + translation[:, None]
+    # Older paired exports have fixed sockets and no individual landmarks.
+    frame = folder / "hand_frame.json"
+    palms = None
+    sockets = WRIST * [1, -1, 1]
+    if frame.is_file():
+        sockets, palms = palm_geometry(json.loads(frame.read_text()))
+    anchors = sockets @ rot + translation[:, None]
+    bend = {}
     wrists = {}
     feet = {}
     for i, (side, limb) in enumerate([("lead", "Left"), ("trail", "Right")]):
         hand = joints[:, names.index(limb + "Hand")]
         ankle = joints[:, names.index(limb + "Foot"), 3, :3]
         wrists[side] = _mm(norm(hand[:, 3, :3] - anchors[:, i]), hit, fps)
+        if palms is not None:
+            elbow = joints[:, names.index(limb + "ForeArm"), 3, :3]
+            bend[side] = wrist_bend(hand[:, 3, :3] - elbow, palms[i] @ rot, hit, fps)
         feet[side] = dict(
             outsole_floor=_mm(floor[side], hit, fps),
             toe_tip_horizontal_drift=_mm(
@@ -246,6 +295,7 @@ def audit(folder):
         impact=_sample(hit, hit, fps),
         shaft=body_hits,
         wrist_offset=wrists,
+        forearm_to_palm=bend,
         club_sole_floor=_mm(sole, hit, fps),
         feet=feet,
         contact=contact,
