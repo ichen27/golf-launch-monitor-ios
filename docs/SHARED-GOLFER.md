@@ -4,6 +4,8 @@ Use the same right-handed golfer, both hand meshes, grip, seven-iron, motion and
 
 The source of truth is the versioned range rig. The USD range references it directly. Blender imports it once for both indoor sets. The two Blender scenes share the same live collection of player, equipment and camera objects. The ball centres start at 21.335 mm above a common ground plane. A 10.5 mm stance pad brings the home room floor under the feet up to the level of the mat.
 
+Use [the four-location Omniverse capture](OMNIVERSE-VENUES.md) for new comparisons. The following steps produce its source assets and the earlier two-renderer baseline.
+
 ## Reproduce with private study assets
 
 Use Python with NumPy and OpenUSD, Blender 5.2 and the original outdoor study folder containing shot.json and Scene. Keep the folder private. The player meshes, motion, room study and packaged scenes are excluded from source control. Unit tests use small fixtures. To run them from a checkout without the private study, use `python -m unittest discover -s tests -p 'test_shared*.py'`. Tests that read USD require the pxr module.
