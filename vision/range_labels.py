@@ -36,8 +36,9 @@ def project(camera, points):
     """Dimple world in metres to pixel centres. Preserve off-screen coordinates."""
     eye, axes = (np.asarray(camera[k], float) for k in ("eye", "matrix"))
     focal = camera["focal"]
+    size = camera["width"], camera["height"]
     if (
-        (camera["width"], camera["height"]) != SIZE
+        size not in (SIZE, (540, 960), (720, 960))
         or axes.shape != (3, 3)
         or eye.shape != (3,)
         or not np.allclose(axes @ axes.T, np.eye(3), atol=1e-6)
@@ -49,7 +50,7 @@ def project(camera, points):
     xyz = (np.asarray(points) - eye) @ axes.T
     if not np.isfinite(xyz).all() or np.any(xyz[..., 2] <= 0):
         raise ValueError("Expected finite landmarks in front of camera")
-    px = (np.array(SIZE) - 1) / 2 + focal * xyz[..., :2] * [1, -1] / xyz[..., 2:]
+    px = (np.array(size) - 1) / 2 + focal * xyz[..., :2] * [1, -1] / xyz[..., 2:]
     return px, xyz[..., 2]
 
 
@@ -112,14 +113,13 @@ def scene(study):
 def row(index, sample, time, shot, pose, camera):
     points, normal = pose(time)
     px, depth = project(camera, list(points.values()))
+    size = np.array([camera["width"], camera["height"]])
     values = dict(frame=index, sample=sample, t_s=time, key=shot["impact"] + time * FPS)
     for i, (name, xyz) in enumerate(points.items()):
         for axis, x in zip("xyz", xyz):
             values[f"{name}_{axis}_m"] = x
         values[name + "_u_px"], values[name + "_v_px"] = px[i]
-        values[name + "_in_frame"] = int(
-            np.all((px[i] >= -0.5) & (px[i] < np.array(SIZE) - 0.5))
-        )
+        values[name + "_in_frame"] = int(np.all((px[i] >= -0.5) & (px[i] < size - 0.5)))
         if name == "ball":
             values["ball_diameter_paraxial_px"] = (
                 2 * camera["focal"] * BALL_RADIUS / depth[i]
@@ -145,6 +145,8 @@ def export(study, plan, output):
     shot, pose = scene(study)
     frames, samples = clock(plan["offsets_s"])
     camera = plan["camera"]
+    if (camera["width"], camera["height"]) != SIZE:
+        raise ValueError("The overlay needs the landscape camera")
     centers = [row(i, -1, t, shot, pose, camera) for i, t in enumerate(frames)]
     sharp = [
         row(i, j, samples[i, j], shot, pose, camera)
