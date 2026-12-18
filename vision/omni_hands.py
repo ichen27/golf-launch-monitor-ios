@@ -58,7 +58,7 @@ def _hold():
 
     def nail(path, normal, widths):
         # A shallow convex nail plate embedded into each bare fingertip.
-        return _sweep(path, widths, normal, width=0.24)
+        return _sweep(path, widths, normal, width=0.17)
 
     # z, central radius, lateral thickness, depth, fore-aft offset.
     rows = np.array(
@@ -125,28 +125,36 @@ def _hold():
                 * radius
             )
             r = 14.65 + widths
-            r[:6] += [15, 11, 8, 5, 2.8, 1.2]
+            # Raised proximal knuckle, then progressively flexed middle
+            # and distal segments. The heel pad draws the little finger
+            # closer than the trigger finger on the lower hand.
+            r[:6] += [14, 11.7, 8.9, 5.1, 2.4, 0.95]
+            r[:5] += (level / 30) * np.array([-1.3, -1.0, -0.8, -0.5, -0.2])
             r[-3:] = r[-4]
             z = z0 + level - 3 * np.sin(angle) - 4 * angle / np.pi
             if sign == -1:
                 z += 5 + 4 * np.sin(angle)
+                if digit == "Index":
+                    # Open a small gap from the middle finger, returning
+                    # the pad towards the opposing thumb on the far side.
+                    z -= 5 * np.sin(angle) + 2
             path = np.column_stack([sign * r * np.cos(angle), r * np.sin(angle), z])
             if digit == "Little" and sign < 0:
-                # Overlap the lead index instead of leaving separated fists.
+                # Settle over the groove between lead index and middle.
                 path = np.array(
                     [
                         [-33, 11, -10],
                         [-32, 17, -9],
                         [-30, 22, -7],
                         [-26, 28, -6],
-                        [-21, 33, -2],
-                        [-15, 38, 2],
-                        [-8, 41, 5],
-                        [0, 42, 7],
-                        [8, 41, 7],
-                        [14, 39, 8],
-                        [19, 36, 8],
-                        [21, 34, 9],
+                        [-21, 33, -1],
+                        [-15, 36, 4],
+                        [-8, 38, 8],
+                        [0, 38.5, 11],
+                        [8, 37, 13],
+                        [14, 35, 14],
+                        [18, 33, 15],
+                        [20, 31, 15],
                     ],
                     float,
                 )
@@ -167,12 +175,12 @@ def _hold():
                 [32, -28, 34],
                 [24, -29, 26],
                 [15, -28, 17],
-                [7, -26, 8],
-                [2, -25, -2],
-                [-2, -25, -14],
-                [-4, -24, -24],
-                [-4, -24, -30],
-                [-4, -24, -33],
+                [7, -25, 8],
+                [2, -24.4, -2],
+                [-2, -24, -14],
+                [-4, -23.5, -24],
+                [-4, -23.3, -30],
+                [-4, -23.3, -33],
             ]
         else:
             path = [
@@ -181,12 +189,12 @@ def _hold():
                 [-29, -41, -23],
                 [-19, -44, -31],
                 [-10, -41, -39],
-                [-5, -35, -49],
-                [0, -30, -59],
-                [5, -26, -69],
-                [9, -24, -77],
-                [11, -23, -83],
-                [11, -23, -86],
+                [-5, -33, -46],
+                [0, -28, -54],
+                [5, -23.9, -60],
+                [9, -21.9, -67],
+                [11, -21, -71],
+                [11, -21, -74],
             ]
         add(
             "Thumb",
@@ -199,11 +207,11 @@ def _hold():
                 "ThumbNail",
                 nail(
                     [
-                        [6, -33.8, -68],
-                        [7, -33.4, -71],
-                        [9, -32, -76],
-                        [11, -30, -80],
-                        [12, -28, -82],
+                        [6, -31.6, -58],
+                        [7, -31.3, -61],
+                        [9, -30.3, -65],
+                        [11, -28.7, -68],
+                        [12, -26.2, -71],
                     ],
                     [0, -1, 0],
                     [1, 5.3, 6.7, 5.9, 1],
@@ -245,14 +253,44 @@ def _hold():
                     0.22,
                 ),
             )
-    # Shorten the trail thumb to settle beside the trail index fingertip.
-    for key in ("TrailThumb", "TrailThumbNail"):
-        thumb = parts[key][1]
-        thumb[:, :, 2] += 12 * np.clip((-thumb[:, :, 2] - 30) / 50, 0, 1)
     return parts
 
 
 _ARM_FRACTION = np.array([0, 0.09, 0.25, 0.56, 1.0])
+
+
+def _fit_nails(parts, points, normals):
+    """Seat each nail on a small quadratic patch of the baked fingertip."""
+    for name, (mat, rings) in parts.items():
+        if mat != "Nail":
+            continue
+        centers = rings.mean(1)
+        center = centers[2]
+        along = _unit(centers[-1] - centers[0])
+        out = np.array([0, -1, 0]) if name == "TrailThumbNail" else center * [1, 1, 0]
+        across = _unit(np.cross(out, along))
+        outward = np.cross(along, across)
+        basis = np.stack([along, across, outward])
+        # Use only the exposed side of this digit. A single fitted arch
+        # follows the skin without copying individual voxel ripples.
+        x, y, z = (points - center).T
+        near = (x * x + y * y + z * z < 100) & (normals @ outward > 0.42)
+        x, y, z = ((points[near] - center) @ basis.T).T
+
+        def quad(u, v):
+            return np.stack([np.ones_like(u), u, v, u * u, v * v, u * v], axis=-1)
+
+        coeff = np.linalg.lstsq(quad(x, y), z, rcond=None)[0]
+        length, width = (5.5, 4.1) if "Little" in name else (6.25, 4.55)
+        if "Thumb" in name:
+            length, width = 6.6, 5.1
+        # Rounded free edge and cuticle. Embed the underside in the pad.
+        angle = np.linspace(-1.51, 1.51, 17)[:, None, None]
+        x = np.broadcast_to(length * np.sin(angle), (17, _SIDES, 1))
+        span = np.cos(angle) ** 0.7
+        y = width * span * _COS
+        z = quad(x, y) @ coeff - 0.24 + 0.9 * span * _SIN
+        parts[name] = (mat, center + np.concatenate([x, y, z], axis=-1) @ basis)
 
 
 def _arm_path(root, elbow):
@@ -282,6 +320,7 @@ def forearm_offsets(pose, length, side, fraction):
 def _cuffs(paths, smooth=False):
     """Bridge the palm heel to the incoming arm at each pose."""
     parts = {}
+    theta = np.linspace(0, 2 * np.pi, 48 if smooth else _SIDES, endpoint=False)[:, None]
     for i, (side, mat) in enumerate((("Lead", "Glove"), ("Trail", "Skin"))):
         root = _WRISTS[i]
         direction = _unit(paths[i][1] - root)
@@ -297,7 +336,7 @@ def _cuffs(paths, smooth=False):
         def band(name, offsets, widths, material):
             centers = root + np.asarray(offsets)[:, None] * direction
             xyz = centers[:, None, :] + np.array(widths)[:, None, None] * (
-                _COS * a + 0.86 * _SIN * b
+                np.cos(theta) * a + 0.86 * np.sin(theta) * b
             )
             dist = np.linalg.norm(xyz[:, :, :2], axis=2, keepdims=True)
             xyz[:, :, :2] *= np.maximum(1, 16 / np.maximum(dist, 1e-6))
@@ -306,9 +345,20 @@ def _cuffs(paths, smooth=False):
         if smooth:
             band("Wrist", [-10, 0, 11, 24, 34], [16, 23, 26, 27, 14], mat)
             cloth = "Glove" if i == 0 else "Band"
-            band("Edge", [0, 2, 29, 30], [26, 33, 33, 26], cloth)
-            for n in (5, 26):
-                band(f"Stitch{n}", [n - 1, n, n + 1], [32.9, 33.4, 32.9], "Thread")
+            # Turn both cuff rims inwards, with narrow inset piping.
+            band(
+                "Edge",
+                [0, 0.4, 1, 2.5, 4, 6, 14, 24, 26, 27.5, 29, 29.6, 30],
+                [24, 28, 31, 32.6, 33, 32.6, 32.2, 32.6, 33, 32.6, 31, 28, 24],
+                cloth,
+            )
+            for n in (5.5, 24.5):
+                band(
+                    "Stitch" + str(int(n)),
+                    [n - 0.48, n - 0.25, n, n + 0.25, n + 0.48],
+                    [32.5, 32.88, 32.98, 32.88, 32.5],
+                    "Thread",
+                )
             continue
         band(
             "Wrist",
@@ -368,17 +418,17 @@ def _geometry(stage, path, parts, materials):
     counts, ids, names = [], [], []
     start = 0
     for mat, xyz in parts.values():
-        n = len(xyz)
-        first = np.arange((n - 1) * _SIDES)
-        nxt = first + 1 - (first % _SIDES == _SIDES - 1) * _SIDES
-        quads = np.stack([first, nxt, nxt + _SIDES, first + _SIDES], axis=1)
+        n, sides, _ = xyz.shape
+        first = np.arange((n - 1) * sides)
+        nxt = first + 1 - (first % sides == sides - 1) * sides
+        quads = np.stack([first, nxt, nxt + sides, first + sides], axis=1)
         ids.extend((start + quads.ravel()).tolist())
-        cap = start + np.arange(_SIDES)
+        cap = start + np.arange(sides)
         ids.extend(cap[::-1].tolist())
-        ids.extend((cap + (n - 1) * _SIDES).tolist())
-        counts.extend([4] * len(first) + [_SIDES, _SIDES])
+        ids.extend((cap + (n - 1) * sides).tolist())
+        counts.extend([4] * len(first) + [sides, sides])
         names.extend([mat] * (len(first) + 2))
-        start += n * _SIDES
+        start += n * sides
     mesh.CreateFaceVertexCountsAttr(counts)
     mesh.CreateFaceVertexIndicesAttr(ids)
     binding = UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim())
@@ -436,7 +486,7 @@ def attach_hands(stage, plan):
     for name, color in (
         ("Skin", skin),
         ("Glove", [0.82, 0.80, 0.74]),
-        ("Nail", 0.7 * np.asarray(skin) + [0.24, 0.14, 0.11]),
+        ("Nail", 0.8 * np.asarray(skin) + [0.18, 0.12, 0.115]),
         ("Thread", [0.21, 0.23, 0.25]),
         ("Band", [0.022, 0.029, 0.037]),
     ):
@@ -458,7 +508,8 @@ def attach_hands(stage, plan):
             from .omni_grasp import attach
         else:
             from omni_grasp import attach
-        attach(stage, materials)
+        points, normals = attach(stage, materials)
+        _fit_nails(hold, points, normals)
         hold = {k: v for k, v in hold.items() if k.endswith(("Nail", "Patch", "Tab"))}
     _geometry(stage, "/World/Hands/Hold", hold, materials)(hold, Usd.TimeCode.Default())
     wrists = None

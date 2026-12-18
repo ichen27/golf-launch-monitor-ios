@@ -383,6 +383,10 @@ def export_motion(plan, swing, path):
     for i in sorted(set(range(0, 721, 4)).union(range(420, 445))):
         pose = sample(swing, (i - 432) / FPS, plan["scene"]["golfer"])
         update(pose, time=i)
+    if plan.get("smooth_grip"):
+        from vision.omni_mocap import rigid_playback
+
+        rigid_playback(stage)
     stage.GetRootLayer().Save()
 
 
