@@ -12,8 +12,8 @@ import numpy as np
 
 from vision.omni_grasp import _surfaces
 from vision.omni_hands import _sweep
-from vision.swing_fingers import LEFT, RIGHT
-from vision.video_club_assets import _material, _mesh, wrist_offsets
+from vision.swing_fingers import LEFT, RIGHT, WRISTS_MM
+from vision.video_club_assets import _material, _mesh
 
 
 def digit_surface(row, thumb=False, little=False):
@@ -57,10 +57,9 @@ def digit_surface(row, thumb=False, little=False):
 
 def hands():
     """Use the same anatomical chains for the skin and the joint study."""
-    sockets = wrist_offsets(False) * 1000
     result = []
     for i, chains in enumerate((LEFT, RIGHT)):
-        wrist = sockets[i]
+        wrist = WRISTS_MM[i]
         hand = [
             digit_surface(row, digit == "Thumb", digit == "Little")
             for digit, row in chains.items()
@@ -80,29 +79,30 @@ def hands():
                     mcp,
                 ]
             )
-            hand.append(_sweep(path, [17, 17, 15, 14, 13, 11], [0, 0, 1], 1.05))
+            hand.append(_sweep(path, [20, 20, 17, 16, 15, 13], [0, 0, 1], 1.05))
+        # The broad heel follows the carpus into the sleeve, then thins
+        # toward the thumb. Keep the overlap pads on the shaft side.
         if not i:
             hand.append(
                 _sweep(
                     [
-                        [35, 32, 66],
-                        [39, 25, 56],
-                        [42, 13, 47],
-                        [42, 1, 39],
-                        [39, -11, 29],
-                        [34, -19, 18],
-                        [31, -22, 9],
-                        [27, -24, 2],
+                        [46, -73, 65],
+                        wrist,
+                        [41, -51, 49],
+                        [39, -35, 39],
+                        [39, -23, 27],
+                        [37, -17, 15],
+                        [34, -12, 4],
                     ],
-                    [21, 22, 21, 19, 17, 15, 12, 7],
+                    [18, 23, 24, 23, 21, 18, 12],
                     [1, 0, 0],
-                    1.12,
+                    1.07,
                 )
             )
             hand.append(
                 _sweep(
                     [
-                        [33, 3, 56],
+                        [34, -39, 56],
                         [27, -15, 49],
                         [17, -22, 38],
                         [6, -25, 26],
@@ -117,8 +117,8 @@ def hands():
             hand.append(
                 _sweep(
                     [
-                        [37, 25, 62],
-                        [39, 10, 48],
+                        [34, -26, 61],
+                        [37, -18, 49],
                         [37, -1, 37],
                         [33, -12, 24],
                         [28, -19, 12],
@@ -134,24 +134,23 @@ def hands():
             hand.append(
                 _sweep(
                     [
-                        [-34, 38, -15],
-                        [-39, 29, -20],
-                        [-42, 17, -25],
-                        [-43, 6, -31],
-                        [-42, -5, -39],
-                        [-37, -14, -48],
-                        [-33, -19, -58],
-                        [-29, -20, -71],
+                        [-61, -51, 9],
+                        wrist,
+                        [-52, -37, -12],
+                        [-46, -28, -23],
+                        [-42, -21, -35],
+                        [-40, -14, -50],
+                        [-37, -10, -63],
                     ],
-                    [21, 23, 21, 20, 18, 16, 13, 6],
+                    [17, 23, 24, 23, 21, 17, 12],
                     [1, 0, 0],
-                    1.14,
+                    1.09,
                 )
             )
             hand.append(
                 _sweep(
                     [
-                        [-37, 9, -9],
+                        [-45, -32, -5],
                         [-35, -12, -9],
                         [-29, -23, -15],
                         [-20, -32, -21],
@@ -168,8 +167,8 @@ def hands():
             hand.append(
                 _sweep(
                     [
-                        [-40, 17, -19],
-                        [-42, 4, -24],
+                        [-44, -22, -18],
+                        [-40, -14, -23],
                         [-40, -10, -32],
                         [-35, -20, -42],
                         [-28, -27, -52],
@@ -257,7 +256,7 @@ def patch(points, triangles, normal, along, center, width, height, roundness):
     return (pos @ frame.T + center) * 0.001, faces
 
 
-def fit(template, output, mesh):
+def fit(template, output, mesh, *, gloves=False):
     from pxr import Usd, UsdGeom, Vt
 
     if template.resolve() == output.resolve():
@@ -309,6 +308,21 @@ def fit(template, output, mesh):
         *nail,
         _material(stage, "Nail", (0.64, 0.39, 0.27), 0.43),
     )
+    if gloves:
+        # Keep the closed hand surfaces in the two neutral glove tones even
+        # when the stage is opened without the browser's studio lighting.
+        from pxr import Gf, UsdShade
+
+        for part, color in {
+            "Lead": (0.79, 0.80, 0.80),
+            "Trail": (0.55, 0.60, 0.64),
+            "TrailNail": (0.55, 0.60, 0.64),
+            "GloveTab": (0.40, 0.47, 0.53),
+        }.items():
+            glove = UsdGeom.Mesh.Get(stage, "/Equipment/Hands/" + part)
+            material = _material(stage, "Studio" + part, color, 0.72)
+            UsdShade.MaterialBindingAPI.Apply(glove.GetPrim()).Bind(material)
+            glove.GetDisplayColorAttr().Set([Gf.Vec3f(*color)])
     if not stage.GetRootLayer().Export(str(output)):
         raise OSError(output)
 
@@ -318,8 +332,11 @@ if __name__ == "__main__":
     parser.add_argument("template", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument(
+        "--gloves", action="store_true", help="Use two neutral glove tones"
+    )
     args = parser.parse_args()
     data = sculpt()
     if args.archive:
         np.savez_compressed(args.archive, **data)
-    fit(args.template, args.output, data)
+    fit(args.template, args.output, data, gloves=args.gloves)

@@ -11,7 +11,10 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.video_club_assets import wrist_offsets
+# The wrist centres are on the heel side of the palms. Placing the
+# wrists next to the curled fingers reverses the metacarpals at the top
+# of the swing even when both wrist constraints are satisfied exactly.
+WRISTS_MM = np.array([[44, -66, 60], [-57, -46, 1]], float)
 
 CORE_MM = 14.315
 
@@ -19,36 +22,36 @@ CORE_MM = 14.315
 # The lead thumb points down the handle. The right thenar pad lies over it.
 # Right little finger crosses the groove between left index and middle.
 LEFT = {
-    "Thumb": [[39, 6, 46], [18, -29, 25], [-5, -25, -5], [-8, -23, -34]],
-    "Index": [[40, 16, 48], [41, -10, -6], [18, 23, -11], [-9, 25, -11], [-22, 9, -7]],
-    "Middle": [[39, 15, 54], [41, -14, 13], [17, 23, 9], [-10, 25, 9], [-24, 6, 11]],
-    "Ring": [[35, 15, 58], [37, -15, 32], [17, 22, 29], [-9, 25, 29], [-23, 8, 31]],
-    "Little": [[31, 17, 63], [32, -15, 48], [20, 19, 49], [0, 25, 49], [-18, 15, 51]],
+    "Thumb": [[34, -47, 44], [18, -29, 25], [-5, -25, -5], [-8, -23, -34]],
+    "Index": [[44, -48, 29], [41, -10, -6], [18, 23, -11], [-9, 25, -11], [-22, 9, -7]],
+    "Middle": [[44, -47, 39], [41, -14, 13], [17, 23, 9], [-10, 25, 9], [-24, 6, 11]],
+    "Ring": [[42, -46, 50], [37, -15, 32], [17, 22, 29], [-9, 25, 29], [-23, 8, 31]],
+    "Little": [[38, -44, 61], [32, -15, 48], [20, 19, 49], [0, 25, 49], [-18, 15, 51]],
 }
 RIGHT = {
-    "Thumb": [[-38, 11, -24], [-27, -37, -33], [-2, -32, -56], [14, -20, -82]],
+    "Thumb": [[-42, -44, -23], [-27, -37, -33], [-2, -32, -56], [14, -20, -82]],
     "Index": [
-        [-40, 19, -36],
+        [-53, -36, -28],
         [-41, -9, -67],
         [-18, 23, -72],
         [9, 25, -72],
         [23, 7, -69],
     ],
     "Middle": [
-        [-40, 17, -30],
+        [-52, -34, -18],
         [-42, -11, -45],
         [-17, 23, -48],
         [10, 25, -48],
         [24, 6, -46],
     ],
     "Ring": [
-        [-37, 18, -24],
+        [-50, -32, -9],
         [-40, -10, -27],
         [-18, 23, -29],
         [8, 25, -29],
         [23, 8, -28],
     ],
-    "Little": [[-44, 21, -20], [-44, -8, -17], [-34, 25, -4], [-9, 41, 1], [10, 40, 6]],
+    "Little": [[-51, -31, 0], [-44, -8, -17], [-34, 25, -4], [-9, 41, 1], [10, 40, 6]],
 }
 
 
@@ -60,7 +63,7 @@ def layout():
         names.append(prefix + "Wrist")
         parents.append(-1)
         roles.append("wrist")
-        points.append(wrist_offsets(False)[i] * 1000)
+        points.append(WRISTS_MM[i])
         radii.append(6.5)
         for digit, chain in hand.items():
             labels = (
