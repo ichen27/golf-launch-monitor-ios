@@ -18,8 +18,8 @@ _PILE = {
 }
 
 
-@lru_cache(maxsize=16)
-def _sole(club, volume_cc=None, sole_profile=False):
+@lru_cache(maxsize=96)
+def _sole(club, volume_cc=None, sole_profile=False, level_driver=False):
     """Standard head proxy in face-local Dimple coordinates, +Y toward toe."""
     if club == "Driver" or club[0].isdigit() and club.endswith(("W", "H")):
         scale = 1.0 if club == "Driver" else 0.79 if club.endswith("W") else 0.67
@@ -29,18 +29,18 @@ def _sole(club, volume_cc=None, sole_profile=False):
         shell = scale * np.stack(
             (x, 0.062 * np.sin(a) * np.cos(b), 0.030 * np.sin(a) * np.sin(b)), axis=2
         )
+        if sole_profile and (club != "Driver" or level_driver):
+            if __package__:
+                from .omni_equipment import fairway_shell
+            else:
+                from omni_equipment import fairway_shell
+            shell = fairway_shell(shell, club)
         if club == "Driver" and volume_cc is not None:
             if __package__:
                 from .omni_equipment import resize_crown
             else:
                 from omni_equipment import resize_crown
             shell = resize_crown(shell, volume_cc)
-        if sole_profile and club in ("3W", "5W"):
-            if __package__:
-                from .omni_equipment import fairway_shell
-            else:
-                from omni_equipment import fairway_shell
-            shell = fairway_shell(shell, club)
         return shell[:, [*range(20, 40), 0]].reshape(-1, 3) * [1, -1, 1]
 
     if __package__:
@@ -71,6 +71,7 @@ def make_interaction(swing, row):
         row["club"],
         (getattr(swing, "specification", None) or {}).get("volume_cc"),
         getattr(swing, "sole_profile", False),
+        "tee_mm" in scene,
     )
     times = np.arange(-320, 321) * 0.00025
     samples = [swing.pose(t) for t in times]

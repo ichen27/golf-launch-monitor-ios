@@ -26,7 +26,7 @@ def features(m, trace):
         or not np.isfinite(eye).all()
         or not 0 < focal < 1e5
         or not 0 <= scan <= 0.01
-        or not 0 <= tee <= 60
+        or not 0 <= tee <= 102
         or points.shape != (5, 2)
         or np.shape(m["offset"]) != (2,)
         or np.shape(m["address"]) != (2,)

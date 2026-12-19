@@ -47,7 +47,7 @@ def apply(raw, meta):
         or not ((offset >= 0) & (offset <= [76, 768])).all()
         or not 655 <= focal <= 700
         or not 0 <= scan <= 0.01
-        or not 0 <= tee <= 0.06
+        or not 0 <= tee <= 0.102
     ):
         return raw
     yaw = np.arctan2(matrix[2, 1], matrix[2, 0])

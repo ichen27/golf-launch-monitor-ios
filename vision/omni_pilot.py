@@ -12,6 +12,7 @@ from vision.engine_video import (
     Sensor,
     club_name,
     digest,
+    event_tee,
     read_events,
     scan_projection,
     synthetic_profile,
@@ -43,7 +44,9 @@ def prepare(
     if club not in ("Driver", "7i"):
         raise ValueError("Pilot geometry supports Driver and 7 iron")
     cal = synthetic_profile().calibration
-    cal.update(tee=0.035 if club == "Driver" else 0.0, readout=readout)
+    declared = event_tee(event)
+    default = 0.035 if club == "Driver" else 0.0
+    cal.update(tee=default if declared is None else declared, readout=readout)
     cam = Sensor(cal)
     cam.width //= 2
     cam.height //= 2

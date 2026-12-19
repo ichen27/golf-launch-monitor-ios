@@ -41,7 +41,7 @@ def apply(raw, meta):
         or not ((offset >= 0) & (offset <= [76, 768])).all()
         or not 655 <= focal <= 700
         or not 0 <= scan <= 0.01
-        or not 0 <= tee <= 0.06
+        or not 0 <= tee <= 0.102
         or not 4.4 <= station[15] <= 7.6
     ):
         return raw

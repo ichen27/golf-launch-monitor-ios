@@ -20,6 +20,7 @@ def fit_lie(swing, row):
     head relative to the lower insert. No world-space transform changes here.
     """
     from vision.omni_contact import _PILE, _sole, make_interaction
+    from vision.omni_equipment import tee_height
 
     swing.sole_profile = False
     original = make_interaction(swing, row)
@@ -29,13 +30,15 @@ def fit_lie(swing, row):
     lie = dict(
         variant="original",
         recess_m=0.0,
-        support_m=0.035 if club == "Driver" else 0.0,
+        support_m=tee_height(club, row["scene"]),
         original_overlap_m=original["overlap"],
         profile_overlap_m=before["overlap"],
         profile_exclusions=before["exclusions"],
         original_exclusions=original["exclusions"],
     )
-    if before["exclusions"] != ["mat_overlap"]:
+    # An explicit zero must remain a true deck shot. Never silently change a
+    # declared support height to rescue an invalid sweep through the ground.
+    if "tee_mm" in row["scene"] or before["exclusions"] != ["mat_overlap"]:
         return swing, lie, before
     # Choose a real setting, leaving 0.25 mm allowance below the audit limit.
     depth = next(

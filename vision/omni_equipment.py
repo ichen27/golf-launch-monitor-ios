@@ -20,13 +20,45 @@ _BAG = {
     "LW": ("SM10 60.08 M", 60, 64, 35),
 }
 
+# Additional picker options are illustrative, without manufacturer references.
+# Reuse the hybrid and fairway woods loft series from vision/curriculum.py.
+# Keep this file self-contained for the standalone Isaac render package.
+for n, loft in enumerate((15, 16.5, 18, 19.5, 21, 22.5, 24), 3):
+    _BAG.setdefault(
+        f"{n}W", ("Generic fairway wood", loft, 56.5 + (n - 3) / 2, 43 - (n - 3) / 2)
+    )
+for n, loft in enumerate((17.5, 20, 22.5, 25.5, 29, 33, 37, 41), 2):
+    _BAG[f"{n}H"] = ("Generic hybrid", loft, 58 + (n - 2) / 2, 40.75 - (n - 2) / 2)
+_BAG["2i"] = ("Generic long iron", 17, 60, 39.5)
+_BAG["3i"] = ("Generic long iron", 19, 60.5, 39)
+for loft in range(44, 65, 2):
+    group = "PW" if loft <= 48 else "GW" if loft <= 52 else "SW" if loft <= 56 else "LW"
+    _BAG[f"{group}{loft}°"] = (
+        "Generic loft wedge",
+        loft,
+        64,
+        35.875 - (loft - 44) / 16,
+    )
+
+
+def tee_height(club, scene):
+    """Ball-to-ground gap in metres. Preserve default lies for legacy scenes."""
+    mm = scene.get("tee_mm", 35 if club == "Driver" else 0)
+    if type(mm) is not int or not 0 <= mm <= 102:
+        raise ValueError("tee_mm must be an integer from 0 to 102")
+    return mm / 1000
+
 
 def club_spec(club):
     name, loft, lie, inches = _BAG[club]
     playing = inches * 0.0254
     # The modeled shaft starts inside the head, above the sole. Estimate the
     # unmodeled lower segment along the shaft with the reference address lie.
-    clearance = {"Driver": 0.028, "3W": 0.021, "5W": 0.019}.get(club, 0.012)
+    clearance = 0.028 if club == "Driver" else 0.012
+    if club[0].isdigit() and club.endswith("W"):
+        clearance = (24 - int(club[0])) / 1000
+    if club.endswith("H"):
+        clearance = 0.016
     length = playing - clearance / math.sin(math.radians(lie))
     return dict(
         reference=name,
@@ -35,7 +67,7 @@ def club_spec(club):
         playing_m=playing,
         shaft_span_m=length,
         assumed_socket_height_m=clearance,
-        bounce_deg={"SW": 12, "LW": 8}.get(club),
+        bounce_deg={"SW": 12, "LW": 8}.get(club[:2]),
         volume_cc=460 if club == "Driver" else None,
     )
 
@@ -44,6 +76,7 @@ def equip(swing, club):
     """Set the wrist midpoint 100 mm below the butt, keeping original delivery."""
     spec = club_spec(club)
     swing.grip_length = spec["shaft_span_m"]
+    swing.equipment_club = club
     swing.specification = spec
     return spec
 
@@ -78,7 +111,7 @@ def details(stage, plan):
 
     spec = plan["equipment"]
     club = plan["club"]
-    wood = club in ("3W", "5W", "Driver")
+    wood = club == "Driver" or club[0].isdigit() and club.endswith(("W", "H"))
     rng = np.random.default_rng(plan["scene"]["seed"] + 910)
     root = stage.GetPrimAtPath("/World/Head")
     for k, v in spec.items():
@@ -119,7 +152,7 @@ def details(stage, plan):
     if wood:
         disc("Shaft/Sleeve", (0, 0, 0.038), 0.0081, 0.043, "Graphite")
         disc("Shaft/Band", (0, 0, 0.052), 0.0083, 0.002, "Alloy")
-        if plan.get("lie") and club in ("3W", "5W"):
+        if plan.get("lie") and (club != "Driver" or "tee_mm" in plan["scene"]):
             # Anchor the weight to the actual lower meridian and follow its
             # normal. The legacy port would be suspended below the revised hull.
             hull = UsdGeom.Mesh.Get(stage, "/World/Head/Crown")
@@ -137,7 +170,7 @@ def details(stage, plan):
                 )
                 part.AddRotateYOp().Set(math.degrees(math.atan2(dz, -dx)))
         else:
-            factor = 1 if club == "Driver" else 0.79
+            factor = 1 if club == "Driver" else 0.79 if club.endswith("W") else 0.67
             disc(
                 "Head/Port",
                 (-0.073 * factor, 0, -0.025 * factor),
@@ -195,8 +228,8 @@ def details(stage, plan):
 
 def fairway_shell(points, club):
     """Build a level rearward axis at address while retaining the lofted face."""
-    if club not in ("3W", "5W"):
-        raise ValueError("Expected a fairway wood")
+    if club != "Driver" and not (club[0].isdigit() and club.endswith(("W", "H"))):
+        raise ValueError("Expected a metalwood or hybrid")
     hull = np.array(points, dtype=float, copy=True)
     x = hull[:, :, 0].copy()
     loft = math.radians(club_spec(club)["loft_deg"])
