@@ -390,7 +390,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "cc893d85d29b",
+    "revision": "b1876af49b88",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -424,7 +424,7 @@ const pieces = [
       "range/cuts/before/edge.jpg"
     ],
     "kind": "Component",
-    "revision": "86bd3072934c",
+    "revision": "82b7b63d6248",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -447,7 +447,7 @@ const pieces = [
       "Tour/LinksMap.cs"
     ],
     "kind": "Component",
-    "revision": "f4c958967bd7",
+    "revision": "4cf2238df160",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -476,7 +476,7 @@ const pieces = [
       "range/distance/before/fescue.jpg"
     ],
     "kind": "Component",
-    "revision": "b04c5f6a3e0e",
+    "revision": "3303c588eaf9",
     "guid": "b1323be79ac046b7add56b7807f9def4"
   },
   {
@@ -484,7 +484,7 @@ const pieces = [
     "category": "Landscapes",
     "source": "TurfSurface.cs",
     "description": "Keeps grass rooted on the same triangles as the visible slopes. Supports regular practice grids and the variable spacing on Pebble Beach.",
-    "use": "Supply ascending east and south axes, terrain heights, rough distance and a cut sampler. Match the terrain diagonal and water level. One yard spans 1 unit on the ranges and 0.9144 units on Pebble. Refresh the surface each time the mesh changes.",
+    "use": "Supply ascending east and south axes, terrain heights, rough distance and a cut sampler. Match the terrain diagonal and water level. One yard spans 1 unit on the ranges and 0.9144 units on Pebble. Refresh the surface on a mesh change. Use RenderedPoint for tee markers, grass and resting balls on mapped slopes.",
     "views": [
       "range/layouts/after/pin-rough.jpg",
       "range/layouts/after/pebble-fescue.jpg"
@@ -501,7 +501,7 @@ const pieces = [
       "range/layouts/before/pebble-fescue.jpg"
     ],
     "kind": "Component",
-    "revision": "75f4cf8a31ed",
+    "revision": "d464f41ac04d",
     "guid": "fee2de79f5c64d15b43646fd8369b233"
   },
   {
@@ -529,7 +529,7 @@ const pieces = [
       "range/layouts/before/tour-160.jpg"
     ],
     "kind": "Component",
-    "revision": "81b0cdc56b44",
+    "revision": "6bb811a77e59",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -548,7 +548,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "23f94d720682",
+    "revision": "7cf383b02aab",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -568,7 +568,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "2c6948db6892",
+    "revision": "4d58a3c4d0cd",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -594,7 +594,7 @@ const pieces = [
       "range/layouts/before/pebble-10-tee.jpg"
     ],
     "kind": "Component",
-    "revision": "f9e2fb9f73c1",
+    "revision": "3f55d85f3ee8",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -633,7 +633,7 @@ const pieces = [
       "CoastalKit/Generated/Prefabs/Open Water.prefab"
     ],
     "kind": "Component",
-    "revision": "d3ed0642bcca",
+    "revision": "df690c7665e3",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -653,7 +653,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "d1421ae551bc",
+    "revision": "35c20aa8d148",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -678,7 +678,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "763b79dd8d72",
+    "revision": "0a2c17c8633a",
     "guid": "01393309db114e149e5e32834ca583dd"
   },
   {
@@ -696,7 +696,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "9895ff04bc8b",
+    "revision": "aa338cdc36cf",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -704,10 +704,10 @@ const pieces = [
     "category": "Cameras",
     "source": "Tour/TourWorld.cs",
     "description": "Continuous tee, flight and landing views for Tour Range, with separate framing for mapped holes and embedded replays.",
-    "use": "Use TourRange.DrawShot with the shot path and impact sample. For embedded shots pass the recorded path in metres to DisplayShot. Update close grass after the active camera has settled for the frame.",
+    "use": "Use TourRange.DrawShot with the shot path and impact sample. Convert the impact point to yards before stabilizing the camera. Limit the look back toward the landing point during a long roll. For embedded shots pass the recorded path in metres to DisplayShot. Update close grass after the active camera has settled for the frame.",
     "views": [
-      "tour/follow.png",
-      "tour/landing.png"
+      "range/layouts/gameplay/tour-275-impact.jpg",
+      "range/layouts/gameplay/tour-275-rest.jpg"
     ],
     "related": [
       "Tour/TourRange.cs",
@@ -719,7 +719,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "234360ae1dcf",
+    "revision": "96dabac30f83",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
   },
   {
@@ -740,7 +740,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "9aabe4af1743",
+    "revision": "568c7fc033eb",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -760,7 +760,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "14d8f77aae86",
+    "revision": "4be76fd51c97",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -781,7 +781,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "3ebf7027aed4",
+    "revision": "fdb86abfbc71",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -807,7 +807,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "0b0075712041",
+    "revision": "a0176bd2456e",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -835,7 +835,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "5a093cb73fbc",
+    "revision": "7b6c72fa967a",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -865,7 +865,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "ccdac7535a9f",
+    "revision": "bb5790fcb469",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {

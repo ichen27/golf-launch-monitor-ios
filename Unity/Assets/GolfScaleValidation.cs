@@ -30,9 +30,7 @@ namespace SwingScope
                 CheckTurfSurface(new[] { -1f, -.5f, 0f }, new[] { -2f, -1.5f, -1f }, 1);
                 CheckTurfSurface(new[] { 985.5f, 1005.5f, 1006.5f }, new[] { 1368.5f, 1372.5f, 1392.5f },
                                  PebbleCourse.Yard);
-#if UNITY_WEBGL
-                CheckCourseCamera(style);
-#endif
+                CheckRenderedCourse(style);
                 Debug.Log("Golf scale verified for both ball units and all three map formats.");
             }
             finally
@@ -71,11 +69,10 @@ namespace SwingScope
                 }
         }
 
-#if UNITY_WEBGL
         // Exercise both triangular halves, changing grid spacing and the
         // water floor at the seventh. Follow the mesh indices independently
         // so even a change to the diagonal will break the check.
-        static void CheckCourseCamera(LinksStyle style)
+        static void CheckRenderedCourse(LinksStyle style)
         {
             var course = new LinksTerrain(LinksStyle.Layout.Course, PebbleCourse.Load());
             var land = new Mesh();
@@ -90,12 +87,17 @@ namespace SwingScope
                 for (int i = 0; i < indices.Length; i += 3)
                 {
                     var p = (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3;
+                    var contact = course.RenderedPoint(p.x, p.z);
+                    if (!(Vector3.Distance(p, contact) < .002f))
+                        throw new BuildFailedException($"Turf contact missed the rendered triangle at {p}.");
+#if UNITY_WEBGL
                     p.y = Mathf.Max(p.y, course.water);
                     var floor = course.CameraGround(p.x, -p.z);
                     if (!(Vector3.Distance(p, floor) < .002f))
                         throw new BuildFailedException($"Course camera lost the rendered surface at {p}.");
+#endif
                 }
-                Debug.Log($"Course camera verified on {indices.Length / 3} shoreline triangles.");
+                Debug.Log($"Turf contact verified on {indices.Length / 3} shoreline triangles.");
             }
             finally
             {
@@ -103,7 +105,6 @@ namespace SwingScope
                 Object.DestroyImmediate(water);
             }
         }
-#endif
 
         static void CheckBall(Transform ball, float metresPerUnit)
         {

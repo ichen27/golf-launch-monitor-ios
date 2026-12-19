@@ -227,6 +227,9 @@ namespace SwingScope
                 var p = new Vector3(pos.x, map.Height(pos.x, pos.z, surface), pos.z);
                 if (p.y <= map.water + .15f || (p - tee).sqrMagnitude < .012f)
                     continue;
+                // Test the original placement first so the seeded draws for
+                // neighboring shrubs do not change when a root is adjusted.
+                p = map.RenderedPoint(pos.x, pos.z);
                 float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
                 float growth = 1;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -318,7 +321,7 @@ namespace SwingScope
                 {
                     for (int k = 0; k < 8; k++)
                     {
-                        var root = map.At(p.x + R(-.18f, .18f), p.z + R(-.18f, .18f));
+                        var root = map.RenderedPoint(p.x + R(-.18f, .18f), p.z + R(-.18f, .18f));
                         planting.Tuft(root, yard * R(.08f, .27f), Color.Lerp(olive, oat, R(.26f, .90f)));
                     }
                 }
@@ -330,7 +333,7 @@ namespace SwingScope
                     {
                         float x = p.x + R(-.28f, .28f), z = p.z + R(-.28f, .28f);
                         var surface = map.Cuts(x, z);
-                        var root = new Vector3(x, map.Height(x, z, surface), z);
+                        var root = map.RenderedPoint(x, z);
                         if (collar)
                         {
                             planting.Tuft(root, yard * R(.08f, .22f) * noise, Color.Lerp(olive, oat, R(.13f, .93f)));

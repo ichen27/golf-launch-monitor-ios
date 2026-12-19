@@ -25,10 +25,12 @@ namespace SwingScope
         readonly Texture2D image;
         int peak;
 
-        internal LayoutProof()
+        readonly bool gameplay;
+        internal LayoutProof(bool gameplay = false)
         {
-            int w = int.Parse(Environment.GetEnvironmentVariable("PIXELS") ?? "1280");
-            int h = w * 9 / 16;
+            this.gameplay = gameplay;
+            int w = gameplay ? 1748 : int.Parse(Environment.GetEnvironmentVariable("PIXELS") ?? "1280");
+            int h = gameplay ? 804 : w * 9 / 16;
             Directory.CreateDirectory(Output);
             ShaderUtil.allowAsyncCompilation = false;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
@@ -47,7 +49,7 @@ namespace SwingScope
             camera.enabled = false;
             camera.allowMSAA = false;
             camera.targetTexture = target;
-            camera.aspect = 16f / 9;
+            camera.aspect = (float)image.width / image.height;
             camera.rect = new Rect(0, 0, 1, 1);
         }
 
@@ -146,7 +148,7 @@ namespace SwingScope
         internal void Capture(string name, MonoBehaviour owner, Camera camera, Transform ball)
         {
             Refresh(owner, ball);
-            if (verify)
+            if (verify && !gameplay)
                 CheckGrass(name, owner, camera, ball);
             if (only.Count != 0 && !only.Contains(name))
                 return;
@@ -169,10 +171,13 @@ namespace SwingScope
             {
                 RenderTexture.active = previous;
             }
-            File.WriteAllBytes(Path.Combine(Output, name + ".png"), image.EncodeToPNG());
+            if (gameplay)
+                File.WriteAllBytes(Path.Combine(Output, name + ".jpg"), image.EncodeToJPG(94));
+            else
+                File.WriteAllBytes(Path.Combine(Output, name + ".png"), image.EncodeToPNG());
         }
 
-        internal void Finish(LinksStyle style)
+        internal void Finish(LinksStyle style, int expected = 62)
         {
             target.Release();
             UnityEngine.Object.Destroy(target);
@@ -180,7 +185,7 @@ namespace SwingScope
             foreach (var shader in new[] { style.surface, style.grove, style.finish })
                 if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
                     throw new InvalidOperationException("Unsupported layout shader " + shader);
-            if (only.Count == 0 ? written.Count != 62 : !written.SetEquals(only))
+            if (only.Count == 0 ? written.Count != expected : !written.SetEquals(only))
                 throw new InvalidOperationException("Incomplete layout set, wrote " + written.Count);
             Debug.Log($"LAYOUT frames={written.Count} peak={peak}");
         }
@@ -188,6 +193,10 @@ namespace SwingScope
 
     public sealed partial class CoveRange
     {
+        // The session fixture is optional. The older comparison project can
+        // still compile this file without the new terrain sampling types.
+        partial void SelectSessionProof(ref IEnumerator sequence);
+
         public static void ProveLayouts()
         {
             EditorSceneManager.OpenScene("Assets/CypressCove.unity");
@@ -206,7 +215,9 @@ namespace SwingScope
                 var owner = FindFirstObjectByType<CoveRange>();
                 if (!owner || !owner.eye || !owner.lanes)
                     throw new InvalidOperationException("Cypress Cove did not initialize");
-                owner.StartCoroutine(StepLayouts(owner.InspectLayouts()));
+                var sequence = owner.InspectLayouts();
+                owner.SelectSessionProof(ref sequence);
+                owner.StartCoroutine(StepLayouts(sequence));
             }
             catch (Exception ex)
             {

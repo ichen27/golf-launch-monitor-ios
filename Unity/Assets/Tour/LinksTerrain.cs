@@ -140,6 +140,18 @@ namespace SwingScope
 
         public Vector3 At(float x, float z) => new Vector3(x, Height(x, z, Cuts(x, z)), z);
         public Vector3 At(Vector2 point) => At(point.x, -point.y);
+        // Place visible objects on the triangles actually drawn. Between grid
+        // vertices the smooth height field can miss a sloping lie by a ball or more.
+        // Keep At/Height for generating the grid and for the flight reference.
+        public Vector3 RenderedPoint(float x, float z)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (Surface != null && Surface.Contains(x, z, 0))
+                return new Vector3(x, Surface.Sample(x, z).x, z);
+#endif
+            return At(x, z);
+        }
+
         public float Height(float x, float z, Vector4 cut)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR

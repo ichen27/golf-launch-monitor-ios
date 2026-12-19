@@ -215,7 +215,7 @@
       "category": "Landscapes",
       "source": "TurfSurface.cs",
       "description": "Keeps grass rooted on the same triangles as the visible slopes. Supports regular practice grids and the variable spacing on Pebble Beach.",
-      "use": "Supply ascending east and south axes, terrain heights, rough distance and a cut sampler. Match the terrain diagonal and water level. One yard spans 1 unit on the ranges and 0.9144 units on Pebble. Refresh the surface each time the mesh changes.",
+      "use": "Supply ascending east and south axes, terrain heights, rough distance and a cut sampler. Match the terrain diagonal and water level. One yard spans 1 unit on the ranges and 0.9144 units on Pebble. Refresh the surface on a mesh change. Use RenderedPoint for tee markers, grass and resting balls on mapped slopes.",
       "views": [
         "range/layouts/after/pin-rough.jpg",
         "range/layouts/after/pebble-fescue.jpg"
@@ -405,10 +405,10 @@
       "category": "Cameras",
       "source": "Tour/TourWorld.cs",
       "description": "Continuous tee, flight and landing views for Tour Range, with separate framing for mapped holes and embedded replays.",
-      "use": "Use TourRange.DrawShot with the shot path and impact sample. For embedded shots pass the recorded path in metres to DisplayShot. Update close grass after the active camera has settled for the frame.",
+      "use": "Use TourRange.DrawShot with the shot path and impact sample. Convert the impact point to yards before stabilizing the camera. Limit the look back toward the landing point during a long roll. For embedded shots pass the recorded path in metres to DisplayShot. Update close grass after the active camera has settled for the frame.",
       "views": [
-        "tour/follow.png",
-        "tour/landing.png"
+        "range/layouts/gameplay/tour-275-impact.jpg",
+        "range/layouts/gameplay/tour-275-rest.jpg"
       ],
       "related": [
         "Tour/TourRange.cs",
