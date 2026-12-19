@@ -189,7 +189,7 @@ final class StrikeProcessor {
     self.closeDriver = close && closeDriver
   }
 
-  // The preview is throttled to 12.5 Hz. A whole 75 ms departure can
+  // The preview is throttled to 12.5 Hz. A normal 75 ms departure can
   // happen between updates, so guard club changes from the sensor frames.
   var collectingFlight: Bool {
     guard pose != nil, let rest = tracker?.locked else { return false }
@@ -274,7 +274,13 @@ final class StrikeProcessor {
           time: time, closeFOV: close ? fov : nil, inZone: inZone)
         clubEdge = preview(luma, pitch: stride)
       }
-      if aligned && (tracker?.locked != nil || samples != nil || pose != nil) {
+      if pose != nil && tracker?.locked == nil && samples == nil {
+        // A rejected obstruction ends this address without a saved attempt.
+        // Do not carry earlier pixels into the next ball's reference frame.
+        clear()
+        lastUpdate = -Double.infinity
+      }
+      if aligned && (tracker?.locked != nil || samples != nil) {
         if pose == nil { pose = (tilt, roll, fov) }
         var pixels = Data(capacity: width * height)
         if stride == width {

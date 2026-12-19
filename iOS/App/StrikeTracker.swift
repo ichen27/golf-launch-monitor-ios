@@ -22,6 +22,7 @@ final class StrikeTracker {
   var restingLuma: [UInt8] { background }
   private var frameWidth = 0
   private var partialFrames = 0
+  private var covered = false
   private var outgoing = [StrikeSample]()
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
@@ -74,18 +75,49 @@ final class StrikeTracker {
     let partial = !sameBall && frame.hasRestingRim(rest, threshold: threshold, reference: background)
     partialFrames = partial ? partialFrames + 1 : 0
     if sameBall || partialFrames >= 3 || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
+      covered = false
       outgoing.removeAll(keepingCapacity: true)
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
     }
-    if time - rest.time >= 0.075 {
+    let absence = time - rest.time
+    var blocked = false
+    if !foam && closeFOV == nil {
+      // Lead only. A change beyond the ball silhouette means a foreground
+      // object can explain the missing ball. Keep the original address and
+      // its actual PTS. Never advance the clock with a fabricated sighting.
+      switch frame.cover(at: rest, reference: background) {
+      case .wide:
+        reset()
+        return nil
+      case .local:
+        blocked = true
+        covered = true
+      case .clear:
+        break
+      }
+    }
+    if absence >= 0.075 {
+      // Wait for the original spot to clear. A moving reflection on the
+      // head may itself look like an outgoing ball while it is covered.
+      if blocked || (covered && outgoing.count < 2) {
+        if absence >= 0.120 { reset() }
+        return nil
+      }
       let result = [rest] + outgoing
       reset()
       return result
     }
-    // Stop searching after an 18 ms gap. Delayed unrelated
-    // motion in the hitting area must not start a new track.
-    if time - (outgoing.last ?? rest).time <= 0.018, let next = flight(frame, rest: rest) {
+    // Under a passing head the first visible flight sample can be late.
+    // Allow a bounded search near the address, never across the full frame
+    // for the entire hold. Subsequent samples keep the usual 18 ms limit.
+    if covered, outgoing.count == 1, let first = outgoing.first, time - first.time > 0.018 {
+      outgoing.removeAll(keepingCapacity: true)
+    }
+    let retry = covered && outgoing.isEmpty && absence > 0.018 && absence <= 0.050
+    if retry || time - (outgoing.last ?? rest).time <= 0.018,
+      let next = flight(frame, rest: rest, retry: retry)
+    {
       outgoing.append(next)
     }
     return nil
@@ -93,6 +125,7 @@ final class StrikeTracker {
 
   private func reset() {
     partialFrames = 0
+    covered = false
     candidate = nil
     locked = nil
     background.removeAll()
@@ -174,13 +207,13 @@ final class StrikeTracker {
     }
   }
 
-  private func flight(_ frame: Frame, rest: StrikeSample) -> StrikeSample? {
+  private func flight(_ frame: Frame, rest: StrikeSample, retry: Bool) -> StrikeSample? {
     let prior = outgoing.last ?? rest
     let d = rest.diameter
     let elapsed = frame.time - prior.time
     // Conservative projected search radius at 110 m/s, allowing for
     // perspective. Impact can occur anywhere in the first frame interval.
-    let reach = 110 * elapsed / 0.04267 * max(d, prior.diameter)
+    let reach = retry ? min(18 * d, 360) : 110 * elapsed / 0.04267 * max(d, prior.diameter)
     let end = prior.x + direction * reach
     var cx = (prior.x + end) / 2
     var cy = prior.y
@@ -226,6 +259,29 @@ extension StrikeTracker {
     let image: UnsafePointer<UInt8>
     let width, height, pitch: Int
     let time: Double
+
+    enum Cover { case clear, local, wide }
+
+    // Compare two sparse rings with the stationary camera image. A moving
+    // ball by itself covers only a small arc just outside its old position.
+    // A foot, trouser leg or displaced camera changes the wider surroundings.
+    func cover(at rest: StrikeSample, reference: [UInt8]) -> Cover {
+      guard reference.count == width * height else { return .wide }
+      func changed(_ scale: Double) -> Int {
+        var count = 0
+        let r = rest.diameter * scale
+        for ray in Self.rays {
+          let x = Int((rest.x + r * ray.x).rounded())
+          let y = Int((rest.y + r * ray.y).rounded())
+          guard x >= 0, x < width, y >= 0, y < height else { continue }
+          let difference = Int(image[y * pitch + x]) - Int(reference[y * width + x])
+          if abs(difference) >= 16 { count += 1 }
+        }
+        return count
+      }
+      guard changed(0.80) >= 7 else { return .clear }
+      return changed(3.5) >= 13 ? .wide : .local
+    }
 
     // A club resting near the ball can obscure part of its edge. Require a
     // compact patch of the reference color signal at the original address.

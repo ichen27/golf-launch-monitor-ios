@@ -29,6 +29,14 @@ final class StrikeTrackerTests: XCTestCase {
       }
     }
 
+    mutating func cover(x: Int, y: Int, halfWidth: Int = 22, halfHeight: Int = 17) {
+      for row in (y - halfHeight)...(y + halfHeight) {
+        for col in (x - halfWidth)...(x + halfWidth) {
+          data[row * Image.pitch + col] = 31
+        }
+      }
+    }
+
     func observe(_ tracker: StrikeTracker, _ frame: Int, fps: Double = 240) -> [StrikeSample]? {
       data.withUnsafeBufferPointer { bytes in
         tracker.process(
@@ -289,6 +297,105 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertEqual(tracker.locked?.time, 60.0 / 240)
     for i in 80...110 { XCTAssertNil(mat.observe(tracker, i)) }
     XCTAssertNil(tracker.locked)
+  }
+
+  func testLeadPracticePassKeepsAddressThroughFullCoverAndGlint() throws {
+    let mat = Image()
+    var ball = mat
+    ball.ball(x: 330, y: 300)
+    var club = mat
+    club.cover(x: 330, y: 300)
+    let tracker = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    for i in 0...20 { XCTAssertNil(ball.observe(tracker, i)) }
+    // The original 75 ms timeout occurs before the club clears at 92 ms.
+    for i in 21...42 {
+      var frame = club
+      if i == 23 || i == 24 { frame.ball(x: 379 + Double(i - 23) * 40, y: 300) }
+      XCTAssertNil(frame.observe(tracker, i))
+    }
+    XCTAssertEqual(try XCTUnwrap(tracker.locked).time, 20.0 / 240)
+    XCTAssertNil(ball.observe(tracker, 43))
+    XCTAssertEqual(try XCTUnwrap(tracker.locked).time, 43.0 / 240)
+    // A real shot can immediately follow the rehearsal.
+    for i in 44...47 {
+      var flight = mat
+      flight.ball(x: 330 + Double(i - 43) * 55, y: 300 - Double(i - 43) * 10)
+      XCTAssertNil(flight.observe(tracker, i))
+    }
+    let shots = (48...70).compactMap { mat.observe(tracker, $0) }
+    XCTAssertEqual(shots.count, 1)
+    XCTAssertEqual(shots.first?.count, 5)
+    XCTAssertEqual(shots.first?.first?.time, 43.0 / 240)
+  }
+
+  func testLeadFindsLateFlightAfterFullCoverWithoutInventingRestFrames() throws {
+    let mat = Image()
+    for fps in [120.0, 240.0] {
+      for sign in [-1.0, 1.0] {
+        var ball = mat
+        ball.ball(x: 480, y: 270)
+        var club = mat
+        club.cover(x: 480, y: 270)
+        let tracker = StrikeTracker(seedX: 480, seedY: 270, direction: sign)
+        for i in 0...20 { XCTAssertNil(ball.observe(tracker, i, fps: fps)) }
+        let lastHidden = 20 + Int(fps * 0.025)
+        for i in 21...lastHidden { XCTAssertNil(club.observe(tracker, i, fps: fps)) }
+        for i in 1...4 {
+          var flight = mat
+          flight.ball(x: 480 + sign * Double(i) * 60, y: 270 - Double(i) * 8)
+          XCTAssertNil(flight.observe(tracker, lastHidden + i, fps: fps))
+        }
+        let shots = ((lastHidden + 5)...50).compactMap { mat.observe(tracker, $0, fps: fps) }
+        XCTAssertEqual(shots.count, 1)
+        let samples = try XCTUnwrap(shots.first)
+        XCTAssertEqual(samples.count, 5)
+        XCTAssertEqual(samples.first?.time, 20 / fps)
+        XCTAssertEqual(samples.dropFirst().first?.time, Double(lastHidden + 1) / fps)
+        XCTAssertEqual(try XCTUnwrap(samples.last).x, 480 + sign * 240, accuracy: 0.35)
+        // The 18 ms launch fit limit still applies to the saved raw observations.
+        XCTAssertNil(StrikeLaunch.solve(samples: samples, width: 960, height: 540,
+          horizontalFOVDegrees: 65, downTiltDegrees: 58, direction: sign))
+      }
+    }
+  }
+
+  func testLeadAbandonsLongCoverAndPasserbyWithoutCooldownOrStaleBuffer() throws {
+    let mat = Image()
+    var ball = mat
+    ball.ball(x: 330, y: 300)
+    for broad in [false, true] {
+      var obstruction = mat
+      let size = broad ? 90 : 20
+      obstruction.cover(x: 330, y: 300, halfWidth: size, halfHeight: size)
+      let processor = StrikeProcessor()
+      let aim = StrikeProcessor.Aim(x: 330, y: 300, direction: 1, club: "Driver")
+      var bursts = [StrikeCapture]()
+      func feed(_ i: Int, _ image: Image) {
+        let update = image.data.withUnsafeBufferPointer { bytes in
+          processor.observe(luma: bytes.baseAddress!, width: Image.width, height: Image.height,
+            stride: Image.pitch, time: Double(i) / 240, fov: 65, tilt: 58, roll: 0,
+            aim: aim, revision: 0)
+        }
+        if let capture = update?.burst { bursts.append(capture) }
+      }
+      for i in 0...20 { feed(i, ball) }
+      feed(21, obstruction)
+      XCTAssertEqual(processor.collectingFlight, !broad)
+      for i in 22...52 { feed(i, obstruction) }
+      XCTAssertFalse(processor.collectingFlight)
+      XCTAssertTrue(bursts.isEmpty)
+      for i in 53...71 { feed(i, ball) }
+      for i in 72...75 {
+        var flight = mat
+        flight.ball(x: 330 + Double(i - 71) * 60, y: 300 - Double(i - 71) * 6)
+        feed(i, flight)
+      }
+      for i in 76...96 { feed(i, mat) }
+      XCTAssertEqual(bursts.count, 1)
+      let burst = try XCTUnwrap(bursts.first)
+      XCTAssertEqual(burst.samples.count, 5)
+      XCTAssertGreaterThan(try XCTUnwrap(burst.frames.first?.time), 52.0 / 240)
+    }
   }
 
   func testShadedBallWithBrightClutterAndPartialClubCoverage() throws {
