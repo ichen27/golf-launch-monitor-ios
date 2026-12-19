@@ -12,6 +12,8 @@ python arc_export.py saved examples/arc-lab/range-shot.json --out private/exampl
 python -m unittest discover -s tests -p 'test_arc_export.py' -v
 ```
 
+For this public preset, the [ready-to-import JSON](../examples/arc-lab/range-replay.json) contains the same test as the command above. Open **Tests → Import JSON** in [Arc Lab](https://github.com/ichen27/arc-lab) and select the file. Look for **Range · #1**, 100.4 yd carry and 103.7 yd total. The sample uses only synthetic data. Keep exports from personal sessions private.
+
 The [fixture](../examples/arc-lab/range-shot.json) is a shortened preset trace from [rangeStroke](../course/rangeSession.js) aimed five degrees right. Substitute one or more local `shot.json` files to inspect saved games. This mode accepts still-air range and pin games with a complete level trace. It rejects sloped courses and missing games.
 
 The adapter rotates each stored sample into the aim frame, removes the ball radius from the center height and drops duplicate terminal samples. It preserves the saved launch and first-contact time. Saved games have no velocity samples, so speed after launch is the average over the preceding interval, with zero at rest. A saved trace has no reference or spin substitution. The original fitted coefficients cannot be recovered from the record.
