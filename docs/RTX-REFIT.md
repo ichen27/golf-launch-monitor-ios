@@ -49,13 +49,13 @@ done
 python -m vision.rtx_register "$RUN" train --baseline "$REGISTER"
 ```
 
-Render only the replacement plans from RUN/plans using the [continuous RTX capture pipeline](TEMPORAL-CAMERA.md). Verify each source transfer against the renderer SHA-256 and supply its original clubNN.npz filename. Execute the stages in order.
+Render only the replacement plans from RUN/plans using the [continuous RTX capture pipeline](TEMPORAL-CAMERA.md). Verify each source transfer against the renderer SHA-256 and supply its original clubNN.npz filename. Supply the historical bag audit/streams.json as PRIOR_BAG_STREAMS for both variants of every previous camera event. Numeric-only exposure records have no video bytes. They remain part of the original event, family and seed checks. Execute the stages in order.
 
 ```bash
 for panel in "$CAPTURE"/club??.npz; do
   python -m vision.rtx_data "$RUN" --new "$panel"
 done
-python -m vision.rtx_audit "$RUN" --full --exposed "${EXPOSED[@]}"
+python -m vision.rtx_audit "$RUN" --full --camera-assets "$PRIOR_BAG_STREAMS" --exposed "${EXPOSED[@]}"
 for stage in freeze predict score; do
   python -m vision.rtx_run "$RUN" "$stage"
 done
@@ -64,3 +64,21 @@ done
 The run stores model artifacts and training manifests under each arm, the full video audit in protocol, and hash receipts in frozen.json and predictions.json. The predictors consume decoded pixels and declared settings. Scoring opens the held-out key only after all returns have been sealed. Treat newly scored families as exposed on the next run.
 
 The aligned regressors require a club, a setup view and an impact window unavailable in the [locked launch benchmark](LAUNCH-BENCHMARK.md). Three separate development transfer checks use only DenseBall and PrecisionNet with the benchmark's original calibrated trajectory solver. They test the weights on the same rear-biased clips. They do not evaluate true Trail or Lead placements. No official v1 test submission or deployment is implied.
+
+## Frozen weight transfer · launch v1 development
+
+These are four runs on the same benchmark cameras. The row names identify which weights the solver used. The baseline is the published development example. A pass requires all three launch tolerances on a single attempt. Failures include no-reads.
+
+| Weights | Core passed / 240 | Core no-reads | Stress passed / 60 | Foam passed / 60 | False launches / 40 controls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Published example | 223 | 2 | 54 | 8 | 0 |
+| Behind | 151 | 16 | 29 | 14 | 1 |
+| Trail | 113 | 47 | 25 | 17 | 2 |
+| Lead | 60 | 94 | 19 | 4 | 3 |
+
+None improved on the reference for core regulation strikes. Retain the previous app weights. To reproduce a transfer, unpack only the locked development clips under DEV with dev-inputs.json. Run this for each position name in lowercase.
+
+```bash
+python -m vision.benchmark_run "$DEV" dev "$RUN/ball/$VIEW-DenseBall.pt" "$RUN/ball/$VIEW-PrecisionNet.pt" "$VIEW-dev.json" --device mps
+python -m vision.benchmark_score dev examples/benchmark/dev-answers.json "$VIEW-dev.json" --baseline examples/benchmark/dev-example.json
+```

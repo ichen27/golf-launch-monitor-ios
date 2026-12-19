@@ -154,6 +154,15 @@ class AuditTests(unittest.TestCase):
                 self.run_audit(full=True)
             self.assertFalse((self.protocol / "verified-full.json").exists())
 
+    def test_require_variant_for_prior_camera_but_not_numeric(self):
+        item = row(402, "behind", "train")
+        missing = {k: v for k, v in item.items() if k != "asset_sha256"}
+        history = [missing, {"modality": "numeric"}]
+        with self.assertRaisesRegex(ValueError, "Incomplete camera"):
+            audit.camera_history(history, [])
+        variants = [dict(item, variant="strike"), dict(item, variant="control")]
+        self.assertEqual(audit.camera_history(history, variants), variants)
+
     def test_missing_exposure_history(self):
         with self.assertRaisesRegex(ValueError, "exposure history"):
             audit.audit(self.root, full=True)

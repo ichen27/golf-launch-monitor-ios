@@ -50,7 +50,31 @@ def inspect_split(root, split, inventory):
     return files
 
 
-def audit(root, full=False, exposed=()):
+def camera_history(old, variants):
+    """Keep numeric exposure in the design check and require every camera digest."""
+
+    def key(row):
+        return tuple(
+            row[k]
+            for k in ("dataset", "version", "split", "event_id", "family_id", "view")
+        )
+
+    covered = {key(row) for row in variants}
+    assets = []
+    required = set()
+    for row in old:
+        if row["modality"] == "numeric":
+            continue
+        if "asset_sha256" not in row:
+            required.add(key(row))
+        else:
+            assets.append(row)
+    if not required.issubset(covered):
+        raise ValueError("Incomplete camera exposure history")
+    return assets + variants
+
+
+def audit(root, full=False, exposed=(), camera_assets=()):
     protocol = root / "protocol"
     previous, _ = sources(root)
     old = read(previous / "protocol/assets.json")
@@ -81,7 +105,9 @@ def audit(root, full=False, exposed=()):
             raise ValueError("Training or development files changed after verification")
 
     checked = [r for r in inventory if r["split"] in selected]
-    options = dict(require_hashes=True, exposed=old if full else None)
+    variants = [row for path in camera_assets for row in read(path)]
+    history = camera_history(old, variants) if full else None
+    options = dict(require_hashes=True, exposed=history)
     report = dict(
         main=check(checked, three_views=True, check_holdout=full, **options),
         combined=check(checked + supplement, **options),
@@ -98,6 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--camera-assets", nargs="*", type=Path, default=[])
     parser.add_argument("--exposed", nargs="*", type=Path, default=[])
     result = audit(**vars(parser.parse_args()))
     print(result["main"], flush=True)
