@@ -95,13 +95,15 @@ def studio(stage):
     return set_camera
 
 
-def prepare(stage, folder, key):
+def prepare(stage, folder, key, *, override=None):
     """Evaluate the actual UsdSkel skin and rigid tool for each integer key."""
     from pxr import Usd, UsdGeom, UsdShade, UsdSkel, Vt
 
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", key):
         raise ValueError("Invalid clip identifier")
-    src = Usd.Stage.Open(str((folder / "animated" / (key + ".usdc")).resolve()))
+    src = Usd.Stage.Open(
+        str((override or folder / "animated" / (key + ".usdc")).resolve())
+    )
     cache = UsdSkel.Cache()
     cache.Populate(UsdSkel.Root.Get(src, "/Golfer"), Usd.PrimDefaultPredicate)
     query = cache.GetSkelQuery(UsdSkel.Skeleton.Get(src, "/Golfer/Skeleton"))
@@ -114,6 +116,7 @@ def prepare(stage, folder, key):
     equipment = UsdGeom.Xformable(src.GetPrimAtPath("/Equipment"))
     xf = gear.AddTransformOp()
     body = []
+    flex = []
     for prim in src.Traverse():
         if not prim.IsA(UsdGeom.Mesh):
             continue
@@ -162,6 +165,9 @@ def prepare(stage, folder, key):
                 (cache.GetSkinningQuery(prim), m, target, np.asarray(triangles))
             )
         else:
+            if m.GetPointsAttr().ValueMightBeTimeVarying():
+                flex.append((m.GetPointsAttr(), target))
+                continue
             normals = m.GetNormalsAttr().Get()
             if normals:
                 target.CreateNormalsAttr(normals)
@@ -172,6 +178,10 @@ def prepare(stage, folder, key):
     def update(t, _source=src):
         skin = query.ComputeSkinningTransforms(t)
         xf.Set(equipment.GetLocalTransformation(t))
+        for attr, mesh in flex:
+            pts = attr.Get(t)
+            mesh.GetPointsAttr().Set(pts)
+            mesh.GetExtentAttr().Set(UsdGeom.PointBased.ComputeExtent(pts))
         for binding, m, target, triangles in body:
             pts = m.GetPointsAttr().Get()
             if not binding.ComputeSkinnedPoints(skin, pts, t):
