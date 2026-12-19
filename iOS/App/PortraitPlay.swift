@@ -427,6 +427,13 @@ enum PortraitMode: String, CaseIterable {
         result.model == PortraitAnalysis.version(for: clip),
         (clip.foam != nil) == (result.foam != nil)
       else { throw Issue("No matching automatic reading.") }
+      if result.timingUncertain == true {
+        if last == clip.id {
+          missedID = clip.id
+          feedback = "Ball tracked · Impact hidden · No score"
+        }
+        return
+      }
       if result.launchOnly {
         guard result.values.count == 3, result.values[0] > 0, !result.track.isEmpty else {
           throw Issue("No usable ball track.")

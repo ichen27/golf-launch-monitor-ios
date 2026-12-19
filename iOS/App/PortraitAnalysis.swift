@@ -19,7 +19,7 @@ struct PortraitAnalysis: Codable {
   var refinedFoamBall: Pixel?
   var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v1" }
   var projection: RegulationProjection? {
-    if launchOnly { return nil }
+    if launchOnly || timingUncertain == true { return nil }
     if let foam { return foam.regulationProjection }
     return flight
   }
@@ -38,6 +38,17 @@ struct PortraitAnalysis: Codable {
   var centersOnly: Bool?
   // Historical correction v1 is never consumed by projection or gameplay.
   var historyV1: [Double]?
+  // Keep the recovered track for visual review without feeding an uncertain
+  // impact time to the game, the flight projection or shared delivery.
+  var timingUncertain: Bool?
+
+  static func requiresTimingReview(hint: Double?, frameTime: Double, prolonged: Bool) -> Bool {
+    if prolonged { return true }
+    guard let hint else { return false }
+    // Permit adjacent sensor frames of disagreement plus rounding to the
+    // nearest frame. The regulation model requires a 240 Hz burst.
+    return abs(frameTime - hint) * 240 > 1.5
+  }
 
   static let version = "trail-arm-v6"
   static var directory: URL {
@@ -119,6 +130,37 @@ struct PortraitAnalysis: Codable {
     })
   }
 
+  private struct Proposal {
+    let frame: Int
+    let address: [Double]
+    let rows: [[[Double]]]
+  }
+
+  private static func flightCenter(
+    clip: FullSwingClip, geometry: PortraitGeometry, detector: PortraitDetector,
+    times: [Double], nearby: Set<Int>
+  ) async throws -> Proposal? {
+    guard let first = nearby.min(), let last = nearby.max() else { return nil }
+    // Include the complete 6-before / 9-after burst even for an onset
+    // at the edge of the search. The extra frames cannot become centers.
+    let span = max(0, first - 6)..<min(last + 10, times.count)
+    guard (16...128).contains(span.count) else { return nil }
+    let images = try await PortraitMovie.readFrames(
+      clip: clip, origin: geometry.offset, burst: span, color: false)
+    let rows = try detector.searchCandidates(images.luma)
+    let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
+    guard let reference = confirmedAddress(rows, near: SIMD2<Double>(geometry.address)),
+      let center = PortraitSolver.outwardCenter(
+        frames: images.luma, candidates: rows, address: SIMD2<Double>(reference),
+        diameter: diameter),
+      nearby.contains(span.lowerBound + center), center >= 6, center + 9 < rows.count
+    else { return nil }
+    // Keep the observations measured against the unobscured reference.
+    // The first image of a new 16-frame burst may already be a club.
+    return Proposal(
+      frame: span.lowerBound + center, address: reference, rows: Array(rows[(center - 6)...(center + 9)]))
+  }
+
   static func confirmedAddress(_ rows: [[[Double]]], near origin: SIMD2<Double>) -> [Double]? {
     let rest = PortraitSolver.restingBall(rows, near: origin)
     return rest.stable ? [rest.center.x, rest.center.y] : nil
@@ -132,6 +174,8 @@ struct PortraitAnalysis: Codable {
     let launchOnly = version(for: clip) == launchVersion
     let locked = clip.foam == nil && clip.automatic?.ballRaw != nil
       && clip.automatic?.detectedAt != nil && manual == nil
+    let prolonged = locked && (clip.automatic?.coverSeconds ?? 0) > 0.040
+    var proposal: Proposal?
     var centers: [Int]
     if let manual {
       centers = [manual]
@@ -144,6 +188,19 @@ struct PortraitAnalysis: Codable {
       }
       centers = PortraitMovie.departures(
         patches.luma, cb: patches.cb, cr: patches.cr, near: locked ? nearby : nil)
+      // This extra pass can fail on a truncated movie. Keep the original
+      // patch candidates and validate the chosen burst against its own clock.
+      if locked, let nearby, let candidate = try? await flightCenter(
+        clip: clip, geometry: geometry, detector: detector, times: times, nearby: nearby),
+        prolonged || (centers.first.map({ abs($0 - candidate.frame) > 1 }) ?? true)
+      {
+        proposal = candidate
+        centers = [candidate.frame] + centers.filter { $0 != candidate.frame }.prefix(2)
+      }
+      // A change at address by itself could be either edge of a long cover.
+      // Keep the video for review if there is no supported outward path.
+      if prolonged { centers = proposal.map { [$0.frame] } ?? [] }
+      try Task.checkCancellation()
       // Keep the original post-ranking filter on foam and older unlocked clips.
       if !locked, let nearby { centers = centers.filter(nearby.contains) }
     }
@@ -208,12 +265,13 @@ struct PortraitAnalysis: Codable {
         continue
       }
       let frames = burst.luma
-      let rows = try detector.candidates(frames)
+      let recovered = proposal?.frame == center ? proposal : nil
+      let rows = try recovered?.rows ?? detector.candidates(frames)
       // The first burst image can already show the head instead of the
       // ball. Preserve the live lock unless multiple sightings agree.
       let mark: [Double]?
       if locked {
-        mark = confirmedAddress(rows, near: SIMD2<Double>(geometry.address))
+        mark = recovered?.address ?? confirmedAddress(rows, near: SIMD2<Double>(geometry.address))
       } else {
         mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
       }
@@ -225,6 +283,15 @@ struct PortraitAnalysis: Codable {
           scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
           teeMM: geometry.teeMM, launchOnly: launchOnly, locked: locked)
       else { continue }
+      if recovered != nil && !(result.values[1] > 0 && result.values[1] < 90) { continue }
+      if locked && requiresTimingReview(
+        hint: clip.automatic?.offsetSeconds, frameTime: times[center], prolonged: prolonged)
+      {
+        return Self(
+          clipID: clip.id, model: version(for: clip), frame: center, manual: false,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, centersOnly: result.centersOnly, timingUncertain: true)
+      }
       if launchOnly {
         return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
           addressRefined: mark != nil, values: result.values, track: result.track,

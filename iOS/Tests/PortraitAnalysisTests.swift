@@ -479,6 +479,40 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertTrue(PortraitMovie.departures(images, near: []).isEmpty)
   }
 
+  func testLongOrDisputedContactTimingStaysOutOfScoring() {
+    XCTAssertTrue(PortraitAnalysis.requiresTimingReview(hint: 1, frameTime: 1, prolonged: true))
+    for sign in [-1.0, 1.0] {
+      XCTAssertFalse(PortraitAnalysis.requiresTimingReview(
+        hint: 1, frameTime: 1 + sign / 240, prolonged: false))
+      XCTAssertTrue(PortraitAnalysis.requiresTimingReview(
+        hint: 1, frameTime: 1 + sign * 2 / 240, prolonged: false))
+    }
+  }
+
+  func testOutgoingEvidenceLocatesAHiddenDepartureBeforeSelectingTheBurst() {
+    let images = Array(repeating: [UInt8](repeating: 70, count: 464 * 192), count: 44)
+    var rows = Array(repeating: [[Double]](), count: images.count)
+    func proposed() -> Int? {
+      PortraitSolver.outwardCenter(
+        frames: images, candidates: rows, address: SIMD2(200, 150), diameter: 10)
+    }
+    // No visible ball in the address patch for most of the interval.
+    // A highlight and two outward samples cannot establish a trajectory.
+    rows[7] = [[220, 140, 10, 0.90]]
+    rows[28] = [[200, 130, 10, 0.90]]
+    rows[29] = [[200, 120, 10, 0.90]]
+    XCTAssertNil(proposed())
+    rows[30] = [[200, 110, 10, 0.90]]
+    XCTAssertEqual(proposed(), 26)
+    // Do not extrapolate an object that first appears far from the tee.
+    for i in 28...30 { rows[i][0][1] -= 50 }
+    XCTAssertNil(proposed())
+    for i in 28...30 { rows[i][0][1] += 50 }
+    // A confirmed return makes the whole window ineligible.
+    for i in 40...43 { rows[i] = [[200, 150, 10, 0.98]] }
+    XCTAssertNil(proposed())
+  }
+
   func testAutoBallReferenceIgnoresIsolatedClubheadDuringFirstFrame() throws {
     let origin = SIMD2<Double>(195, 120)
     var rows = Array(repeating: [[Double]](), count: 16)

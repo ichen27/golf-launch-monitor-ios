@@ -30,6 +30,13 @@ final class SharedImpactCaptureTests: XCTestCase {
         track: [], optical: [6100, -6, 0.92], flight: nil, clubFromLaunch: false)
     }
     XCTAssertNil(SharedImpactCapture.behind(portrait(manual: true), club: "7 iron"))
+    var covered = portrait(manual: false)
+    covered.timingUncertain = true
+    let saved = try JSONDecoder().decode(
+      PortraitAnalysis.self, from: JSONEncoder().encode(covered))
+    XCTAssertTrue(saved.timingUncertain == true)
+    XCTAssertNil(saved.projection)
+    XCTAssertNil(SharedImpactCapture.behind(saved, club: "7 iron"))
     var result = portrait(manual: false)
     let impact = try XCTUnwrap(SharedImpactCapture.behind(result, club: "7 iron"))
     XCTAssertEqual(impact.view, .behind)

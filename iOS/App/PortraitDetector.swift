@@ -132,6 +132,15 @@ final class PortraitDetector {
     guard frames.count == 16, frames.allSatisfy({ $0.count == Self.area }) else {
       throw Issue("Expected 16 grayscale portrait frames at 464 × 192.")
     }
+    return try searchCandidates(frames)
+  }
+
+  // A delayed reveal can put the first outbound sample outside a 16-frame
+  // burst. Reuse the same image models to propose a burst, bounded in time.
+  func searchCandidates(_ frames: [[UInt8]]) throws -> [[[Double]]] {
+    guard (8...128).contains(frames.count), frames.allSatisfy({ $0.count == Self.area }) else {
+      throw Issue("Invalid portrait search interval.")
+    }
     let pair = try MLMultiArray(shape: [1, 2, 96, 232], dataType: .float32)
     let patch = try MLMultiArray(shape: [1, 2, 32, 32], dataType: .float32)
     Self.half(frames[0], into: pair, plane: 1)

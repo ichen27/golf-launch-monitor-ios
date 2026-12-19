@@ -59,7 +59,12 @@ struct PortraitReview: View {
               .font(.footnote).foregroundStyle(quiet)
           }
           if let result {
-            readings(result)
+            if result.timingUncertain == true {
+              Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
+                .font(.footnote).foregroundStyle(quiet)
+            } else {
+              readings(result)
+            }
           }
           if !running {
             Button(result == nil ? "Analyze swing" : "Find impact again") {
