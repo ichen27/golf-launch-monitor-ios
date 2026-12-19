@@ -38,7 +38,7 @@ enum SwingDelivery {
     guard points.count == 5, address.count == 2, offset.count == 2,
       eye.count == 3, eye.allSatisfy(\.isFinite),
       matrix.count == 3, matrix.allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isFinite) }),
-      focal > 0, focal < 1e5, (0...0.01).contains(scan), (0...60).contains(teeMM)
+      focal > 0, focal < 1e5, (0...0.01).contains(scan), Calibration.teeRangeMM.contains(teeMM)
     else { return nil }
     let rotation = simd_double3x3(rows: matrix.map { SIMD3<Double>($0) })
     let gram = rotation.transpose * rotation

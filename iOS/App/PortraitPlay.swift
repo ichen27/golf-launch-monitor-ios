@@ -165,7 +165,7 @@ enum PortraitMode: String, CaseIterable {
     }
     guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
     if mode != .practice,
-      let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem
+      let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem(foam: setup.foam != nil)
     {
       throw Issue(issue)
     }
@@ -290,7 +290,8 @@ enum PortraitMode: String, CaseIterable {
   }
 
   private func changeSelection(_ next: PortraitClubSelection, recorder: FullSwingRecorder) {
-    guard active, !finishingSwing, !checking, (mode == .practice || next.problem == nil),
+    guard active, !finishingSwing, !checking, next.problem == nil,
+      mode == .practice || next.problem(foam: recorder.useFoam) == nil,
       recorder.selection != next else { return }
     let needsMarks = zone == nil && recorder.teeMM != next.teeMM
     if recorder.club == next.name {
@@ -426,6 +427,16 @@ enum PortraitMode: String, CaseIterable {
         result.model == PortraitAnalysis.version(for: clip),
         (clip.foam != nil) == (result.foam != nil)
       else { throw Issue("No matching automatic reading.") }
+      if result.launchOnly {
+        guard result.values.count == 3, result.values[0] > 0, !result.track.isEmpty else {
+          throw Issue("No usable ball track.")
+        }
+        if last == clip.id {
+          missedID = clip.id
+          feedback = String(format: "Ball tracked at %.1f mph · No score · Video saved", result.values[0])
+        }
+        return
+      }
       guard let flight = result.projection else {
         if let foam = result.foam, let launch = foam.launch, launch.mph.isFinite, launch.mph > 0 {
           if last == clip.id {
@@ -490,7 +501,8 @@ enum PortraitMode: String, CaseIterable {
   {
     guard let round = session.round, round.camera == .swing, round.ended == nil,
       clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
-      clip.id == result.clipID, !result.manual,
+      clip.id == result.clipID, !result.manual, !result.launchOnly,
+      PortraitGeometry.clubKey(clip.club) != nil,
       result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
       round.portraitFoam == clip.foam, (result.foam != nil) == (clip.foam != nil),
       !clip.mountChanged, !clip.interrupted, clip.clock != nil,
@@ -510,7 +522,9 @@ enum PortraitMode: String, CaseIterable {
       }
       calibration = try PortraitGeometry(clip).foamSetup(clip, refinedBall: result.refinedFoamBall)
     } else {
-      calibration = .initial
+      var config = Calibration.initial
+      config.tee = Double(clip.teeMM ?? 0) / 1000
+      calibration = config
     }
     var shot = Shot(
       id: clip.id, date: clip.automatic?.detectedAt ?? clip.requestedAt,

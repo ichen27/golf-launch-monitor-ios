@@ -24,6 +24,11 @@ struct StudyOptions: Codable, Equatable {
 }
 
 struct Calibration: Codable {
+  /// Vertical clearance from the local hitting surface to the ball bottom.
+  /// A tee's buried length never enters camera projection.
+  static let teeRangeMM = 0...102
+  static let maximumTee = Double(teeRangeMM.upperBound) / 1000
+
   // Camera coordinates are image right, image up and optical forward.
   // All pixel coordinates use the 960 × 540 analysis image.
   var up: V3
@@ -71,7 +76,7 @@ struct Calibration: Codable {
     }
     guard foam?.isValid != false else { throw Issue("Check foam weight and diameter.") }
     let radius = ballRadius
-    guard height > tee + radius + 0.01, height <= 2, tee >= 0, tee < 0.09 else {
+    guard height > tee + radius + 0.01, height <= 2, (0...Self.maximumTee).contains(tee) else {
       throw Issue("Check lens and tee height.")
     }
     let normal = simd_normalize(up)

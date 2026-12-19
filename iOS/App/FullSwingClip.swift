@@ -130,7 +130,7 @@ struct FullSwingAlignment: Codable {
     ball center: Pixel, projectedTarget: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
   ) throws {
     guard abs(simd_length(up) - 1) < 0.02, focal > 100, focal < 4000,
-      (30...160).contains(lensCM), (0...80).contains(teeMM),
+      (30...160).contains(lensCM), Calibration.teeRangeMM.contains(teeMM),
       (-0.5...959.5).contains(center.x), (-0.5...539.5).contains(center.y),
       projectedTarget.x.isFinite, projectedTarget.y.isFinite
     else { throw Issue("Check the mount and tap two points.") }

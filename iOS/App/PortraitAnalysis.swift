@@ -17,14 +17,18 @@ struct PortraitAnalysis: Codable {
   // simulated regulation outputs stay separate from the recorded launch.
   var foam: Analysis?
   var refinedFoamBall: Pixel?
+  var launchOnly: Bool { model == Self.launchVersion }
   var projection: RegulationProjection? {
+    if launchOnly { return nil }
     if let foam { return foam.regulationProjection }
     return flight
   }
 
   static let foamVersion = "trail-arm-foam-v1"
+  static let launchVersion = "trail-arm-ball-v1"
   static func version(for clip: FullSwingClip) -> String {
-    clip.foam == nil ? version : foamVersion
+    if clip.foam != nil { return foamVersion }
+    return PortraitGeometry.clubKey(clip.club) == nil ? launchVersion : version
   }
 
   var clubApproach: PortraitClubTrace.Approach?
@@ -58,7 +62,7 @@ struct PortraitAnalysis: Codable {
 
   private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
     var files = [url(clip)]
-    if clip.foam == nil {
+    if version(for: clip) == version {
       files += ["trail-arm-v4.json", "trail-arm-v3.json", "trail-arm-v2.json"].map { clip.folder.appending(path: $0) }
     }
     for source in files {
@@ -66,7 +70,9 @@ struct PortraitAnalysis: Codable {
         let r = try? JSONDecoder().decode(Self.self, from: data),
         r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
         (clip.foam != nil) == (r.foam != nil),
-        r.values.count == (r.foam == nil ? 12 : 3),
+        r.values.count == (r.foam == nil && !r.launchOnly ? 12 : 3),
+        !r.launchOnly || (r.flight == nil && r.optical == nil && r.historyV1 == nil
+          && r.values.allSatisfy(\.isFinite) && r.values[0] > 0 && !r.track.isEmpty),
         clip.clock?.seconds.indices.contains(r.frame) == true,
         r.optical.map({ $0.count == 3 }) ?? true
       else { continue }
@@ -106,6 +112,7 @@ struct PortraitAnalysis: Codable {
     guard available else { throw Issue("Portrait weights are absent from this build.") }
     guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
     let detector = try PortraitDetector()
+    let launchOnly = version(for: clip) == launchVersion
     var centers: [Int]
     if let manual {
       centers = [manual]
@@ -128,7 +135,7 @@ struct PortraitAnalysis: Codable {
       }
       let burst = try await PortraitMovie.readFrames(
         clip: clip, origin: geometry.offset, burst: range, color: clip.foam != nil,
-        club: clip.foam == nil && PortraitClubHead.bundled != nil)
+        club: clip.foam == nil && !launchOnly && PortraitClubHead.bundled != nil)
       if clip.foam != nil {
         let setup = try geometry.foamSetup(clip)
         let pose = try setup.solve()
@@ -188,8 +195,13 @@ struct PortraitAnalysis: Codable {
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
           scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
-          teeMM: geometry.teeMM)
+          teeMM: geometry.teeMM, launchOnly: launchOnly)
       else { continue }
+      if launchOnly {
+        return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, centersOnly: result.centersOnly)
+      }
       // Optical rotation is supplemental. A no-read never changes contact spin.
       let optical = try? PortraitOptical.estimate(
         frames: frames, track: result.track, launch: Array(result.values.prefix(3)),

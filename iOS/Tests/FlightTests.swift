@@ -1346,7 +1346,7 @@ extension FlightTests {
     var mat = try Assets.replay("Drive/")
     mat.tee = 0
     let pose = try mat.solve()
-    for mm in [10.0, 35, 70] {
+    for mm in [10.0, 35, 70, 102] {
       var raised = mat
       raised.ball = mat.project(pose.center + pose.up * (mm / 1000))
       XCTAssertEqual(try XCTUnwrap(raised.clearance(above: mat)), mm / 1000, accuracy: 0.001)
@@ -1357,6 +1357,11 @@ extension FlightTests {
       XCTAssertNil(raised.clearance(above: mat))
     }
     XCTAssertNil(mat.clearance(above: mat))
+    var high = mat
+    high.tee = 0.103
+    high.ball = mat.project(pose.center + pose.up * high.tee)
+    XCTAssertNil(high.clearance(above: mat))
+    XCTAssertThrowsError(try high.solve())
   }
 
   func testSlowChipRequiresSustainedMotion() throws {

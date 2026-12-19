@@ -13,7 +13,7 @@ struct StrikeGround {
 
   init?(aim: StrikeProcessor.Aim, fov: Double, tilt: Double, roll: Double, close: Bool) {
     guard let placement = aim.placement, (30...110).contains(fov), (10...85).contains(tilt),
-      roll.isFinite, (50...250).contains(placement.lensCM), (0...60).contains(placement.teeMM)
+      roll.isFinite, (50...250).contains(placement.lensCM), Calibration.teeRangeMM.contains(placement.teeMM)
     else { return nil }
     let pitch = tilt * .pi / 180
     let bank = roll * .pi / 180
@@ -174,7 +174,8 @@ final class StrikeConfig {
       refresh()
     }
   }
-  @Published var teeMM: Int { didSet { refresh() } }
+  @Published private(set) var teeMM: Int
+  private let defaults: UserDefaults
   static let zoneRadius = 84
   @Published private(set) var zoneCenter: CGPoint
   @Published private(set) var marking = false
@@ -203,16 +204,19 @@ final class StrikeConfig {
   private var active = false
 
   init(
-    close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil
+    close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil,
+    defaults: UserDefaults = .standard
   ) {
+    self.defaults = defaults
     // Restoring a regulation session must leave the user's next ball choice intact.
     _useFoam = Published(initialValue: !regulation && Session.liveProfile() != nil)
-    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current())
+    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(defaults: defaults))
     club = initialClub
     self.close = close
     let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
     lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
-    teeMM = initialClub == "Driver" ? 35 : 0
+    teeMM = close ? (initialClub == "Driver" ? 35 : 0)
+      : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
     camera = StrikeCamera(close: close)
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
@@ -316,8 +320,19 @@ final class StrikeConfig {
     guard name != club else { return true }
     guard config.beginEdit() else { return false }
     club = name
-    teeMM = name == "Driver" ? 35 : 0
-    if !close { UserDefaults.standard.set(name, forKey: ClubBag.key) }
+    teeMM = close ? (name == "Driver" ? 35 : 0)
+      : ClubBag.TeeSetup.lead.height(name, defaults: defaults)
+    if !close { defaults.set(name, forKey: ClubBag.key) }
+    refresh()
+    return true
+  }
+
+  @discardableResult func setTeeHeight(_ height: Int) -> Bool {
+    guard canSelectClub, Calibration.teeRangeMM.contains(height), config.beginEdit() else { return false }
+    teeMM = height
+    if !close { ClubBag.TeeSetup.lead.remember(height, for: club, defaults: defaults) }
+    // A fresh lock must use the new ball plane. Keep the ground line unchanged.
+    refresh()
     return true
   }
 

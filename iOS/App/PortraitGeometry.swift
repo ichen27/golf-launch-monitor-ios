@@ -11,7 +11,7 @@ struct PortraitGeometry {
   let focal, scan: Double
   let club: String
   let teeMM: Int
-  static let teeRange = 0...60
+  static let teeRange = Calibration.teeRangeMM
   static let trainedFocal = 655.0...700.0
 
   // Aim the preview at the lower stance line. No digital crop or sensor translation.
@@ -262,11 +262,11 @@ struct PortraitGeometry {
       !clip.interrupted, !clip.mountChanged, !info.demo,
       info.fps == 240, info.width == 1920, info.height == 1080
     else { throw Issue("Use an uninterrupted upright trail-arm recording at 1080p and 240 fps.") }
-    guard let label = Self.clubKey(clip.club) else {
-      throw Issue("Supported clubs are driver, 3 or 5 wood, 4–9 iron, PW, GW, SW and LW.")
-    }
+    guard !clip.club.isEmpty, ClubBag.valid(clip.club) else { throw Issue("Choose a club from the bag.") }
+    let label = Self.clubKey(clip.club)
+    guard clip.foam == nil || label != nil else { throw Issue("No foam model for this club.") }
     guard let tee = clip.teeMM, Self.teeRange.contains(tee) else {
-      throw Issue("Enter the height from the mat to the bottom of the ball, 0–60 mm.")
+      throw Issue("Enter the height from the mat to the bottom of the ball, 0–\(Self.teeRange.upperBound) mm.")
     }
     teeMM = tee
     let zone = clip.automatic?.zone
@@ -339,7 +339,8 @@ struct PortraitGeometry {
     matrix = (0..<3).map { [forward[$0], right[$0], n[$0]] }
     offset = crop
     address = [xy[0] - Double(crop[0]), xy[1] - Double(crop[1])]
-    club = label
+    // Keep the actual selection for geometric launch when no forest exists.
+    club = label ?? clip.club
     focal = f
     scan = readout
   }

@@ -73,6 +73,36 @@ final class HandsFreeTests: XCTestCase {
     }
   }
 
+  @MainActor func testTrailManualAndVoiceRestoreEachClubIndependently() throws {
+    let name = UUID().uuidString
+    let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { preferences.removePersistentDomain(forName: name) }
+    let session = Session()
+    session.demo = false
+    preferences.set(47, forKey: "Dimple.trailDriverTeeMM")
+    XCTAssertEqual(ClubBag.TeeSetup.trail.height("Driver", defaults: preferences), 47)
+    let bag = ClubBag.groups.flatMap(\.clubs)
+    for (index, club) in bag.enumerated() {
+      session.applyTee(index + 1, club: club, defaults: preferences)
+      XCTAssertEqual(session.reference.club, club)
+      let saved = try JSONDecoder().decode(Calibration.self, from: JSONEncoder().encode(session.calibration))
+      XCTAssertEqual(saved.tee, Double(index + 1) / 1000, accuracy: 1e-9)
+    }
+    for (index, club) in bag.enumerated() {
+      XCTAssertTrue(session.selectDetectedClub(club, defaults: preferences))
+      XCTAssertEqual(session.calibration.tee, Double(index + 1) / 1000, accuracy: 1e-9)
+    }
+    session.applyTee(0, club: "Driver", defaults: preferences)
+    session.applyTee(102, club: "PW 44°", defaults: preferences)
+    session.selectClub("Driver", defaults: preferences)
+    XCTAssertEqual(session.calibration.tee, 0)
+    session.selectClub("PW 44°", defaults: preferences)
+    XCTAssertEqual(session.calibration.tee, 0.102)
+    session.applyTee(-1, club: "PW 44°", defaults: preferences)
+    XCTAssertEqual(session.calibration.tee, 0.102)
+    XCTAssertNil(ClubBag.TeeSetup.lead.saved("PW 44°", defaults: preferences))
+  }
+
   @MainActor func testIndependentPreferencesAndCaptureLock() throws {
     let domain = UUID().uuidString
     let storage = try XCTUnwrap(UserDefaults(suiteName: domain))

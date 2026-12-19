@@ -5,10 +5,10 @@ cd "$(dirname "$0")/../.."
 output="${1:?Pass the output executable path, next to the private Portrait directory}"
 scratch="$(mktemp -d)"
 trap 'rm -f "$scratch/CaptureInfo.swift"; rmdir "$scratch"' EXIT
-# Import only the capture metadata. The rest of Records owns the app UI and game state.
+# Import only capture metadata and the club labels used to validate geometry. The rest of Records owns the app UI and game state.
 {
   echo 'import Foundation'
-  sed -n '/^enum ExposureLimit:/,/^}/p; /^struct CaptureInfo:/,/^}/p' iOS/App/Records.swift
+  sed -n '/^enum ExposureLimit:/,/^}/p; /^struct CaptureInfo:/,/^}/p; /^enum ClubBag {$/,/^}/p' iOS/App/Records.swift
 } > "$scratch/CaptureInfo.swift"
 xcrun swiftc -whole-module-optimization \
   iOS/Core/{Calibration,Launch,Ball,Spin,HorizontalDelivery,FoamFlight,Placement,Rotation}.swift \

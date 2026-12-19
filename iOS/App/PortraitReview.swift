@@ -116,7 +116,11 @@ struct PortraitReview: View {
     if let data = ImpactReading.portrait(result, club: clip.club) {
       ImpactDiagram(data: data)
     }
-    if let foam = result.foam {
+    if result.launchOnly && v.count == 3 {
+      group("Ball launch", [
+        ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
+      ])
+    } else if let foam = result.foam {
       if let launch = foam.regulationProjection?.launch {
         group(
           "Simulated regulation launch",
@@ -132,7 +136,7 @@ struct PortraitReview: View {
       if let club = foam.clubDelivery {
         Text("Tracked club positions · \(club.count)").font(.caption).foregroundStyle(quiet)
       }
-    } else {
+    } else if v.count == 12 {
       group(
         "Estimated strike location",
         [
@@ -160,7 +164,9 @@ struct PortraitReview: View {
     }
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
-      if result.foam != nil {
+      if result.launchOnly {
+        Text("Estimated from the camera and ball path. Club delivery, spin, carry and scoring are unavailable for this club.")
+      } else if result.foam != nil {
         Text(
           "The simulation uses club motion and both launch angles. Foam speed and spin are excluded from the impact calculation."
         )
@@ -202,7 +208,7 @@ struct PortraitReview: View {
             format:
               "Optical check · %.0f rpm · %@. Shown separately from the spin used for flight.",
             spin[0], direction(spin[1])))
-      } else if result.foam == nil {
+      } else if result.foam == nil && !result.launchOnly {
         Text("Optical spin unavailable. Spin is estimated from launch and impact.")
       }
       ShareLink(item: PortraitAnalysis.savedURL(clip)) {

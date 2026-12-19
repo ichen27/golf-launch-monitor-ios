@@ -302,7 +302,7 @@ extension GameTests {
     session.demo = false
     session.phase = .ready
     session.updateTrigger(.armed)
-    session.applyTee(71, club: "Driver", defaults: defaults)
+    session.applyTee(103, club: "Driver", defaults: defaults)
     XCTAssertTrue(session.readyToSwing)
     XCTAssertEqual(session.calibration.tee, 0)
     session.applyTee(35, club: "Driver", defaults: defaults)

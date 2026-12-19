@@ -837,7 +837,7 @@ struct ClubMenu: View {
       HStack(spacing: 6) {
         Image(systemName: "figure.golf")
         Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
-        if state.reference.club == "Driver" {
+        if state.reference.club == "Driver" || state.calibration.tee > 0 {
           Text("\(Int((state.calibration.tee * 1000).rounded())) mm")
             .font(.caption.bold()).foregroundStyle(accent)
         }
@@ -848,8 +848,8 @@ struct ClubMenu: View {
       .frost()
     }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
       .accessibilityLabel("Select club").accessibilityValue(
-        state.reference.club == "Driver"
-          ? "Driver, tee \(Int((state.calibration.tee * 1000).rounded())) mm"
+        state.reference.club == "Driver" || state.calibration.tee > 0
+          ? "\(state.reference.club), tee \(Int((state.calibration.tee * 1000).rounded())) mm"
           : (state.reference.club.isEmpty ? "No club" : state.reference.club)
       )
       .popover(isPresented: $showing) {
@@ -881,12 +881,17 @@ private struct ClubPicker: View {
 
   private func select(_ club: String) {
     if club == "Driver" || (state.reference.club == "Driver" && state.calibration.tee > 0) {
-      gap = min(70, max(0, Int((state.calibration.tee * 1000).rounded())))
-      teeClub = club
+      editTee(club)
     } else {
       state.selectClub(club)
       showing = false
     }
+  }
+
+  private func editTee(_ club: String) {
+    let measured = Int((state.calibration.tee * 1000).rounded())
+    gap = club == state.reference.club ? measured : ClubBag.TeeSetup.trail.height(club)
+    teeClub = club
   }
 
   private func teePicker(_ club: String) -> some View {
@@ -902,10 +907,10 @@ private struct ClubPicker: View {
         }.font(.headline).foregroundStyle(accent).frame(minHeight: 44)
       }
       Text("Measure from the mat to the bottom of the ball.").font(.subheadline)
-      Stepper("Tee height · \(gap) mm", value: $gap, in: 0...70)
+      Stepper("Tee height · \(gap) mm", value: $gap, in: Calibration.teeRangeMM)
         .accessibilityIdentifier("teeStepper")
       Slider(value: Binding(get: { Double(gap) }, set: { gap = Int($0.rounded()) }),
-        in: 0...70, step: 1).tint(accent).accessibilityLabel("Tee height in millimeters")
+        in: 0...Double(Calibration.teeRangeMM.upperBound), step: 1).tint(accent).accessibilityLabel("Tee height in millimeters")
       Button("Ball on mat · 0 mm") {
         state.applyTee(0, club: club)
         showing = false
@@ -919,7 +924,9 @@ private struct ClubPicker: View {
   private var picker: some View {
     VStack(spacing: 8) {
       HStack {
-        Text("Select club").font(.headline)
+        Button("Tee · \(Int((state.calibration.tee * 1000).rounded())) mm") {
+          editTee(state.reference.club)
+        }.accessibilityIdentifier("editClubTee").foregroundStyle(accent)
         Spacer()
         Button("Clear club") { select("") }
           .disabled(state.reference.club.isEmpty)

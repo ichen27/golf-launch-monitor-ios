@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import simd
 import XCTest
 
 @testable import SwingScope
@@ -352,6 +353,45 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertTrue(play.feedback.contains("No target"))
   }
 
+  func testUnsupportedClubStoresOnlyGeometricLaunchAndNeverProjects() throws {
+    var take = try clip(club: "2 hybrid", readout: 0)
+    let g = try PortraitGeometry(take)
+    let frames = Array(repeating: [UInt8](repeating: 0, count: 464 * 192), count: 16)
+    var candidates = Array(repeating: [[Double]](), count: 16)
+    // Project one finite flight into the calibrated crop. No forest is needed.
+    for i in 7..<14 {
+      let t = Double(i - 6) / 240
+      let dt = t * (1 - 0.003 * hypot(40.0, 10.0) * t)
+      let p = V3(40 * dt, 0, radius + 10 * dt - 4.903325 * t * t) - V3(g.eye)
+      let camera = g.matrix.map { simd_dot(V3($0), p) }
+      let x = 269.5 + g.focal * camera[0] / camera[2] - Double(g.offset[0])
+      let y = 479.5 - g.focal * camera[1] / camera[2] - Double(g.offset[1])
+      candidates[i] = [[x, y, 2 * radius * g.focal / camera[2], 1]]
+    }
+    let fit = try XCTUnwrap(PortraitSolver.solve(
+      frames: frames, candidates: candidates, address: g.address, eye: g.eye, matrix: g.matrix,
+      focal: g.focal, offset: g.offset, scan: 0, exposure: 0.001, club: g.club, teeMM: 0,
+      launchOnly: true))
+    XCTAssertEqual(fit.values.count, 3)
+    XCTAssertEqual(fit.values[0], hypot(40.0, 10.0) / 0.44704, accuracy: 1)
+    XCTAssertTrue(fit.station.isEmpty)
+    XCTAssertNil(try PortraitAnalysis.project(fit.values))
+    take.clock = try FullSwingClock(times: (0..<16).map { Double($0) / 240 }, requestedFPS: 240)
+    let record = PortraitAnalysis(clipID: take.id, model: PortraitAnalysis.version(for: take),
+      frame: 6, manual: false, addressRefined: false, values: fit.values,
+      track: fit.track, optical: nil, flight: nil)
+    let fm = FileManager.default
+    try fm.createDirectory(at: take.folder, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: take.folder) }
+    try JSONEncoder().encode(record).write(to: PortraitAnalysis.url(take))
+    let loaded = try XCTUnwrap(PortraitAnalysis.saved(take))
+    XCTAssertTrue(loaded.launchOnly)
+    XCTAssertEqual(loaded.values, fit.values)
+    XCTAssertNil(loaded.projection)
+    XCTAssertNil(ImpactReading.portrait(loaded, club: take.club))
+    XCTAssertNil(SharedImpactCapture.behind(loaded, club: take.club))
+  }
+
   func testTrailArmGeometryAndCameraChecks() throws {
     let g = try PortraitGeometry(clip())
     XCTAssertEqual(g.club, "7i")
@@ -366,7 +406,12 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertThrowsError(try PortraitGeometry(clip(readout: -0.004)))
     XCTAssertThrowsError(try PortraitGeometry(clip(readout: 0.005)))
     XCTAssertEqual(try PortraitGeometry(clip(club: "Driver")).teeMM, 0)
-    XCTAssertThrowsError(try PortraitGeometry(clip(club: "4 hybrid")))
+    XCTAssertEqual(try PortraitGeometry(clip(club: "4 hybrid")).club, "4 hybrid")
+    XCTAssertThrowsError(try PortraitGeometry(clip(club: "unlisted")))
+    var foam = try clip(club: "4 hybrid")
+    foam.foam = PracticeBall()
+    XCTAssertThrowsError(try PortraitGeometry(foam))
+    XCTAssertNotNil(PortraitClubSelection("4 hybrid").problem(foam: true))
     XCTAssertEqual(try PortraitGeometry(clip(tee: 10)).teeMM, 10)
     XCTAssertEqual(PortraitGeometry.clubKey("GW 50°"), "GW")
     XCTAssertNil(PortraitGeometry.clubKey("GW 52°"))
@@ -711,8 +756,8 @@ final class PortraitAnalysisTests: XCTestCase {
     let take = try clip()
     let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
     XCTAssertThrowsError(
-      try play.start(clip(club: "Driver", tee: 61), recorder: recorder, zone: zone))
-    XCTAssertThrowsError(try play.start(clip(club: "4 hybrid"), recorder: recorder, zone: zone))
+      try play.start(clip(club: "Driver", tee: 103), recorder: recorder, zone: zone))
+    XCTAssertThrowsError(try play.start(clip(club: "unlisted"), recorder: recorder, zone: zone))
     try play.start(take, recorder: recorder, zone: zone)
     let round = try XCTUnwrap(play.session.round)
     defer {
@@ -735,7 +780,8 @@ final class PortraitAnalysisTests: XCTestCase {
     play.analyzed(take, .failure(Issue("Late analysis")))
     XCTAssertTrue(play.feedback.isEmpty)
     play.changeClub("4 hybrid", recorder: recorder)
-    XCTAssertEqual(recorder.club, "Driver")
+    XCTAssertEqual(recorder.club, "4 hybrid")
+    XCTAssertTrue(recorder.selection.launchOnly)
     play.changeClub("SW 56°", recorder: recorder)
     XCTAssertEqual(recorder.club, "SW 56°")
     XCTAssertEqual(recorder.teeMM, 0)

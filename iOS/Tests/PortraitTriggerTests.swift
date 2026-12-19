@@ -233,24 +233,26 @@ final class PortraitTriggerTests: XCTestCase {
     }
     for _ in 0..<80 { _ = observe(ball) }
     XCTAssertEqual(observe(ball), .armed)
-    for (index, name) in ["Driver", "3 wood", "SW 56°"].enumerated() {
-      monitor.setClub(PortraitClubSelection(name))
+    let tests = [("Driver", 0), ("3 wood", 8), ("SW 56°", 1), ("4 hybrid", 102), ("Driver", 43)]
+    for (index, selection) in tests.enumerated() {
+      let (name, height) = selection
+      monitor.setClub(PortraitClubSelection(name, teeMM: height))
       // Removing a previous ball after changing clubs must not fire a stroke.
       for _ in 0..<65 { XCTAssertEqual(observe(mat), .searching) }
       for _ in 0..<80 { _ = observe(ball) }
       XCTAssertEqual(observe(ball), .armed)
       let saved = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
       XCTAssertEqual(saved.club, name)
-      XCTAssertEqual(saved.teeMM, index == 0 ? 35 : 0)
+      XCTAssertEqual(saved.teeMM, height)
       XCTAssertEqual(saved.automatic?.zone?.targetLine, line)
       let expected = try PortraitGeometry.zoneAlignment(
-        ballRaw: mark, up: up, focal: setup.focalPixels / 2, lensCM: 90, teeMM: index == 0 ? 35 : 0,
+        ballRaw: mark, up: up, focal: setup.focalPixels / 2, lensCM: 90, teeMM: height,
         targetLine: line)
       let alignment = try XCTUnwrap(saved.alignment)
       XCTAssertEqual(alignment.targetRaw.distance(expected.targetRaw), 0, accuracy: 1e-7)
       XCTAssertEqual(saved.automatic?.session, session)
       XCTAssertEqual(saved.automatic?.sequence, 4 + index)
-      XCTAssertEqual(try PortraitGeometry(saved).club, PortraitGeometry.clubKey(name))
+      XCTAssertEqual(try PortraitGeometry(saved).club, PortraitGeometry.clubKey(name) ?? name)
     }
   }
 
