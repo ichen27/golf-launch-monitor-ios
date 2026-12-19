@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .omni_pair import BG, FG, MINT, text
+from .omni_pair import BG, FG, MINT, SUB, text
 from .omni_swing_capture import VIEWS, frame_name, ticks
 from .omni_swing_movies import _individual, _video
 
@@ -37,9 +37,45 @@ def _frame(src, view, tick):
         return image.convert("RGB")
 
 
+def _swing(strike, arc, tick):
+    """Keep the whole golfer in frame next to the two app close-ups."""
+    from PIL import Image, ImageDraw
+
+    frame = Image.new("RGB", (960, 540), BG)
+    for name, pos, size in [
+        ("Behind", (0, 0), (304, 540)),
+        ("Trail", (312, 0), (472, 266)),
+        ("Lead", (312, 274), (472, 266)),
+    ]:
+        frame.paste(
+            _frame(strike, name, tick).resize(size, Image.Resampling.LANCZOS), pos
+        )
+    draw = ImageDraw.Draw(frame)
+    delivery = arc["delivery"]
+    text(draw, (803, 35), "AT IMPACT", 17, MINT, "bold")
+    for row, (title, key, unit) in enumerate(
+        [
+            ("Club speed", "club_speed_mps", " m/s"),
+            ("Attack angle", "attack_deg", "°"),
+            ("Club path", "path_deg", "°"),
+            ("Face angle", "face_deg", "°"),
+            ("Dynamic loft", "dynamic_loft_deg", "°"),
+        ]
+    ):
+        top = 91 + row * 92
+        text(draw, (803, top), title, 16, SUB)
+        text(draw, (803, top + 31), f"{delivery[key]:.2f}{unit}", 22, FG, "demi")
+    return frame
+
+
 def _stages(strike, flight, arc):
     for t in ticks():
-        yield _frame(strike, "Trail", t), "01    SEVEN-IRON", "Trail   /   Real time", t
+        yield (
+            _swing(strike, arc, t),
+            "01    SEVEN-IRON",
+            "Behind   /   Trail   /   Lead",
+            t,
+        )
     keys = ticks(detail=True)
     for t in keys:
         if 322 <= t <= 452:

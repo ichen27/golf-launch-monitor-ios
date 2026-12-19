@@ -37,7 +37,7 @@ Return the three complete frame folders and manifests. Use the local Python envi
 python -m vision.physics_review "$OUTPUT" "$FRAMES" "$MOVIES"
 export ARC_LAB_CHECKOUT="$ARC_LAB" SHOT_BUNDLE="$OUTPUT"
 node --test tests/arc_trajectory.test.mjs
-PYTHONPATH=.:tests python -m unittest test_club_delivery test_course_contact test_divot_stage test_swing_response test_turf_cut test_turf_debris test_turf_surface test_omni_venues
+PYTHONPATH=.:tests python -m unittest test_club_delivery test_course_contact test_divot_stage test_swing_response test_turf_cut test_turf_debris test_turf_surface test_omni_venues test_physics_review
 ```
 
 The review edits together a normal-speed swing, contact replay and a fresh look at flight from impact. The contact edit uses 1/64 speed from ticks 322 to 329, 1/8 speed to 356, then real time. These are sub-tick samples of a model driven by a 240 Hz animation. Live camera capture at 1,920 fps would supply additional independent information.
