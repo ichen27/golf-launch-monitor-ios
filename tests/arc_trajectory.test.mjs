@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import test from 'node:test'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import * as compliant from '../vision/compliant_strike.mjs'
 import { bake, bakeImpact } from '../vision/arc_trajectory.mjs'
 
 const shot = { fps: 240, impact: 324, velocity_mps: [32, 11, -2] }
@@ -131,3 +136,66 @@ test('predictive shot matches direct Arc impact and turf without supplied launch
   assert.ok(worked.launch.speed_mps < predicted.launch.speed_mps)
   assert.throws(() => bakeImpact(physics, impact, shot, { ...delivery, toe_mm: 36 }), RangeError)
 })
+
+test('finite-contact export isolates head rotation and checks the actual flight impulse', () => {
+  const profile = { shearRatio: 0.42, friction: 0.22 }
+  const request = { ...delivery, prior_work_j: 7 }
+  const arc = bakeImpact(stub, compliant, shot, request, profile)
+  const e = arc.impact_result
+  assert.ok(e.diagnostics.contact_ms > 0 && e.diagnostics.compression_mm > 0 && e.head_rotation_j > 0)
+  assert.ok(!('contact_mass_kg' in e) && !('trace' in arc.model.contact_profile))
+  assert.equal(arc.model.contact_profile.shearRatio, 0.42)
+  assert.equal(arc.model.contact_profile.stepUs, compliant.defaults.stepUs)
+  close(e.dissipation_j, e.diagnostics.damping_j + e.diagnostics.sliding_j + e.diagnostics.internal_at_release_j)
+  close(e.initial_club_j, 7 + e.post_club_j + e.head_rotation_j + e.ball_translational_j
+    + e.ball_rotational_j + e.dissipation_j)
+  close(e.balance_error_j, 0)
+  const altered = { ...stub, simulate(input, air) {
+    return stub.simulate({ ...input, direction: input.direction + 0.1 }, air)
+  } }
+  assert.throws(() => bakeImpact(altered, compliant, shot, request, profile), /diagnostics disagree/)
+})
+
+test('export profile allows only bounded numeric options, never trace or inferred launch', () => {
+  for (const invalid of [null, [], 'json', { trace: false }, { trace: true }, { spin: 2600 },
+    { friction: 1.1 }, { friction: null }, { shearRatio: { value: 0.4 } }, { stepUs: NaN }])
+    assert.throws(() => bakeImpact(stub, compliant, shot, delivery, invalid), RangeError)
+  assert.throws(() => bakeImpact(stub, impactStub, shot, delivery, {}), RangeError)
+})
+
+test('CLI pins contact profile and solver bytes and keeps legacy launch modes separate',
+  { skip: !checkout }, () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'strike-export-'))
+    const entry = fileURLToPath(new URL('../vision/arc_trajectory.mjs', import.meta.url))
+    const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex')
+    const input = (name, data) => {
+      const path = resolve(dir, name + '.json')
+      writeFileSync(path, JSON.stringify(data))
+      return path
+    }
+    try {
+      const timing = input('shot', shot)
+      const request = input('delivery', delivery)
+      const profile = input('profile', { friction: 0.19 })
+      const run = (name, ...args) => {
+        const out = resolve(dir, name + '.json')
+        execFileSync(process.execPath, [entry, checkout, timing, ...args, out], { stdio: 'pipe' })
+        return JSON.parse(readFileSync(out, 'utf8'))
+      }
+      const legacy = run('legacy', '--delivery', request)
+      assert.equal(legacy.model.impact_sha256, digest(resolve(checkout, 'src/impact.js')))
+      assert.equal(legacy.model.contact_profile, undefined)
+      const arc = run('candidate', '--delivery', request, '--contact', profile)
+      assert.equal(arc.model.contact_profile.friction, 0.19)
+      assert.equal(arc.model.contact_profile_sha256, digest(profile))
+      assert.equal(arc.model.impact_sha256, digest(new URL('../vision/compliant_strike.mjs', import.meta.url)))
+      assert.equal(arc.model.physics_sha256, legacy.model.physics_sha256)
+      assert.equal(arc.model.ground_sha256, legacy.model.ground_sha256)
+      assert.equal(arc.model.contact_dependencies_sha256['course/range/freeHead.js'],
+        digest(new URL('../course/range/freeHead.js', import.meta.url)))
+      assert.ok(arc.impact_result.diagnostics.peak_normal_n > 0)
+      assert.throws(() => run('bad', '5000', '0', '--contact', profile), /requires a profile/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })

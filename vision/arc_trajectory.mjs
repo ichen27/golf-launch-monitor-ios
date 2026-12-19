@@ -149,9 +149,45 @@ function ledger(physics, delivery, speed, ball, spin) {
   }
 }
 
+function contactProfile(defaults, input) {
+  if (!defaults || input === null || typeof input !== 'object' || Array.isArray(input)
+      || Object.entries(input).some(([key, value]) =>
+        key === 'trace' || !Object.hasOwn(defaults, key) || !Number.isFinite(value)))
+    throw RangeError('Expected a flat contact profile with numeric solver options and no trace')
+  const profile = { ...defaults, ...input }
+  delete profile.trace
+  return profile
+}
+
+// Independently reconstruct impulse and kinetic energy from the launch that
+// actually reaches flight. Reconcile before separating rotation from losses.
+function checkContact(result, d) {
+  const close = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 1e-7
+  const shared = ['pre_club_j', 'post_club_j', 'ball_translational_j', 'ball_rotational_j',
+    'normal_impulse_ns', 'tangential_impulse_ns']
+  if (!d || !shared.every(key => close(d[key], result[key]))
+      || !Array.isArray(d.impulse_vector_ns) || d.impulse_vector_ns.length !== 3
+      || !result.impulse_vector_ns.every((v, i) => close(d.impulse_vector_ns[i], v))
+      || ![d.contact_ms, d.compression_mm, d.peak_normal_n].every(v => Number.isFinite(v) && v > 0)
+      || ![d.slip_fraction, d.restitution].every(v => Number.isFinite(v) && v >= 0 && v <= 1 + 1e-9)
+      || ![d.head_rotation_j, d.damping_j, d.sliding_j, d.internal_at_release_j]
+        .every(v => Number.isFinite(v) && v >= 0)
+      || !close(d.dissipation_j, d.damping_j + d.sliding_j + d.internal_at_release_j)
+      || !close(result.dissipation_j, d.head_rotation_j + d.dissipation_j)
+      || !close(d.balance_error_j, 0) || !close(d.momentum_error_ns, 0) || !close(d.angular_error_nms, 0))
+    throw RangeError('Finite-contact diagnostics disagree with launch or energy balance')
+  // The empirical offset multiplier only describes the original Arc solver.
+  delete result.contact_mass_kg
+  result.balance_error_j += result.dissipation_j - d.head_rotation_j - d.dissipation_j
+  result.dissipation_j = d.dissipation_j
+  result.head_rotation_j = d.head_rotation_j
+  result.diagnostics = d
+  result.assumption = 'Free head with resolved rotation. Loss includes damping, slip and residual internal energy. Uniform sphere inertia.'
+}
+
 // Delivery is the sole strike input. The original shot contributes timing only.
 // Pass the combined exports of src/physics.js and packages/physics/ground.js.
-export function bakeImpact(physics, impactModule, shot, delivery) {
+export function bakeImpact(physics, impactModule, shot, delivery, contact) {
   checkTiming(shot)
   const { club_speed_mps, attack_deg, path_deg, face_deg, dynamic_loft_deg,
     toe_mm, high_mm, effective_mass_kg, prior_work_j = 0 } = delivery
@@ -171,15 +207,25 @@ export function bakeImpact(physics, impactModule, shot, delivery) {
     club, clubSpeed: speed / mph, attack: attack_deg, path: path_deg,
     face: face_deg, dynamicLoft: dynamic_loft_deg, side: toe_mm, height: high_mm,
   }
-  const flight = impactModule.impactShot(settings(physics), deliveryArc,
-    input => physics.simulate(input, air))
+  const simulate = input => physics.simulate(input, air)
+  const profile = contact === undefined ? undefined : contactProfile(impactModule.defaults, contact)
+  const flight = profile
+    ? impactModule.impactShot(settings(physics), deliveryArc, simulate, profile)
+    : impactModule.impactShot(settings(physics), deliveryArc, simulate)
   const { speed: ballMph, loft, direction, spin, axis } = flight.input
   const ball = vector(ballMph * mph, direction * rad, loft * rad)
   const result = ledger(physics, data, speed, ball, spin)
+  const compliant = profile !== undefined || flight.diagnostics !== undefined
+  if (compliant) checkContact(result, flight.diagnostics)
   const trajectory = bakeFlight(physics, shot, flight, [ball[0], ball[2], ball[1]], {
     backspin_rpm: spin * Math.cos(axis * rad), sidespin_rpm: spin * Math.sin(axis * rad),
-    source: 'Arc Lab 7 Iron impact from supplied club delivery.',
+    source: compliant ? 'Dimple finite-contact 7 Iron from supplied club delivery.'
+      : 'Arc Lab 7 Iron impact from supplied club delivery.',
   })
+  if (compliant) {
+    trajectory.model.impact_model = 'compliant_strike'
+    trajectory.model.contact_profile = profile ?? contactProfile(impactModule.defaults, {})
+  }
   return { ...trajectory, delivery: data, impact_result: result }
 }
 
@@ -188,8 +234,12 @@ function sha256(path) {
 }
 
 async function main(args) {
+  const index = args.indexOf('--contact')
+  const contactPath = index === -1 ? undefined : args.splice(index, 2)[1]
+  if (index !== -1 && (!contactPath?.trim() || args.includes('--contact') || args[2] !== '--delivery'))
+    throw Error('--contact requires a profile and --delivery mode')
   if (args.length !== 5 || args.some(arg => !arg.trim()))
-    throw Error('Usage: node vision/arc_trajectory.mjs <arc-lab-checkout> <shot.json> (<backspin-rpm> <sidespin-rpm> | --delivery <delivery.json>) <output.json>')
+    throw Error('Usage: node vision/arc_trajectory.mjs <arc-lab-checkout> <shot.json> (<backspin-rpm> <sidespin-rpm> | --delivery <delivery.json> [--contact <profile.json>]) <output.json>')
   const [checkout, source, mode, value, output] = args
   const flightPath = resolve(checkout, 'src/physics.js')
   const groundPath = resolve(checkout, 'packages/physics/ground.js')
@@ -200,9 +250,19 @@ async function main(args) {
   const shot = JSON.parse(readFileSync(source, 'utf8'))
   let trajectory
   if (mode === '--delivery') {
-    const impactPath = resolve(checkout, 'src/impact.js')
-    const impact = await import(pathToFileURL(impactPath).href)
-    trajectory = bakeImpact(physics, impact, shot, JSON.parse(readFileSync(value, 'utf8')))
+    const impactPath = contactPath ? new URL('./compliant_strike.mjs', import.meta.url)
+      : pathToFileURL(resolve(checkout, 'src/impact.js'))
+    const impact = await import(impactPath.href)
+    const profile = contactPath ? readFileSync(contactPath) : undefined
+    trajectory = bakeImpact(physics, impact, shot, JSON.parse(readFileSync(value, 'utf8')),
+      profile && JSON.parse(profile.toString('utf8')))
+    if (profile) {
+      trajectory.model.contact_profile_sha256 = createHash('sha256').update(profile).digest('hex')
+      const dependencies = ['course/range/freeHead.js', 'course/range/impact.js', 'course/scale.js',
+        'course/physics.js', 'course/engine/flight.js']
+      trajectory.model.contact_dependencies_sha256 = Object.fromEntries(dependencies.map(path =>
+        [path, sha256(new URL('../' + path, import.meta.url))]))
+    }
     trajectory.model.impact_sha256 = sha256(impactPath)
   } else {
     trajectory = bake(physics, shot, Number(mode), Number(value))
