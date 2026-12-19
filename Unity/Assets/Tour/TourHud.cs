@@ -24,6 +24,7 @@ namespace SwingScope
             eye.pixelRect = frame;
             eye.aspect = W / H;
             MoveView();
+            UpdateCloseGrass();
             overview.Update(transform, 0, new Vector3(-12, 0, 148), Vector3.forward, 336);
         }
 

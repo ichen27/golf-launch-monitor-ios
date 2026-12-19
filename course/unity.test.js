@@ -524,7 +524,7 @@ test("the range pond carries a mesh tag through the bank and never selects the o
 test("flight softens the fairway and the camera recovers the full cut at landing", () => {
   const shader = read("../Unity/Assets/Tour/Links.shader").toString();
   const frames = JSON.parse(read("../examples/range/turf/capture/frames.json"));
-  const [,low,high] = shader.match(/flight=practiceView \? smoothstep\(([\d.]+),([\d.]+),_WorldSpaceCameraPos.y-i.world.y\)/).map(Number);
+  const [,low,high] = shader.match(/flight=shotView \? smoothstep\(([\d.]+),([\d.]+),_WorldSpaceCameraPos.y-i.world.y\)/).map(Number);
   const [,reduction] = shader.match(/1-([\d.]+)\*flight\)\*mowing/).map(Number);
   assert.equal(reduction, .25);
   assert.ok(low < high && low > 0);
@@ -532,12 +532,12 @@ test("flight softens the fairway and the camera recovers the full cut at landing
   // highest point on this downhill stretch is below the tee.
   for (const f of [0,180,210,240]) assert.ok(frames[f].eye[1] - frames[f].ball[1] + .03 < low);
   assert.ok(frames[94].eye[1] > high);
-  assert.match(shader, /practiceView=mapped && !course && !overhead && !explorer/);
+  assert.match(shader, /shotView=!overhead && !explorer/);
   assert.match(shader, /if\(dist<13 && !overhead\)\s*\{[^}]*SAMPLE_TEXTURE2D_GRAD\(_Grass,[^}]*smoothstep\(3,13,dist\)/);
   assert.match(shader, /fill=putting\*contact\*\(1-bed\)\*\(1-lip\)/);
 });
 
-test("native range planting protects the tee and keeps the seeded draw order", () => {
+test("native planting protects tees on both practice fields and all mapped holes and keeps the seeded draw order", () => {
   const turf = read("../Unity/Assets/GolfTurf.cs").toString();
   const planting = read("../Unity/Assets/Tour/LinksPlanting.cs").toString();
   const [,radius] = turf.match(/\.magnitude - ([.\d]+)f;/).map(Number);
@@ -547,7 +547,7 @@ test("native range planting protects the tee and keeps the seeded draw order", (
   const minX = Math.sqrt((radius+margin)**2 - (.5*scaleZ)**2) / scaleX;
   assert.ok(minX - .086 > 1.6 + scale.markerDiameter / (2*scale.yard));
   assert.ok(minX < 5.9, "outer rough must remain reachable");
-  assert.match(turf, /edge && map.layout == LinksStyle.Layout.Range\)\s+growth = RangeRough/);
+  assert.match(turf, /if \(edge\)\s+growth = TeeRough\(x \/ yard, z \/ yard, surface \/ yard, patch, map.Course\)/);
   const tuft = planting.slice(planting.indexOf("internal void Tuft("));
   const blade = tuft.slice(0,tuft.indexOf("herbs.Tri("));
   assert.equal(blade.match(/\bR\(/g).length, 5);
@@ -566,7 +566,7 @@ test("near turf is world anchored, filtered and independent of the overhead map"
   assert.match(uv, /p\.y/);
   assert.doesNotMatch(uv, /_GolfBall|_WorldSpaceCameraPos|_Time|toBall|focus|medium|footprint/);
   assert.match(uv, /float2\(rawTufts,rawMottling\)/);
-  assert.match(shader, /if\(mapped && !explorer && _GolfBall\.w>0\)/);
+  assert.match(shader, /if\(shotView && _GolfBall\.w>0\)/);
   assert.match(shader, /ddx\(napUV\)[^;]*ddy\(napUV\);\s*UNITY_BRANCH if\(!overhead && visible>0\)\s*\{\s*float nap=SAMPLE_TEXTURE2D_GRAD/);
 
   // Read back the actual camera fade. It must cover both the embedded camera

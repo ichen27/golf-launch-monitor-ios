@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SwingScope
@@ -11,10 +12,47 @@ namespace SwingScope
         static float Valley(float z) => -14.5f * (1 - Mathf.Exp(-Mathf.Max(0, z - 2.3f) * .059f)) +
                                         7 * Blend(61, 315, z);
 
+        static float CoastEdge(float x, float z) =>
+            Mathf.Max(x - Shore(z), z - 326 + 7 * Mathf.Sin(x * .14f));
+
+        // Keep the authored sinuous fairway and the mown tee deck. Distances
+        // here are in scene yards. Scoring still uses SurfaceAt.
+        static float FairwayEdge(float x, float z)
+        {
+            float lane = Mathf.Abs(x + 6 * Mathf.Sin(z * .059f)) - Mathf.Lerp(2.9f, 38, Blend(1, 100, z));
+            float deck = new Vector2(x * .87f, z * .66f).magnitude - 2.64f;
+            return Mathf.Min(lane, deck);
+        }
+
+        Vector4 TourCuts(float x, float z)
+        {
+            // Reuse the exact contours for blade roots and mesh channels.
+            // Cull distant shapes before evaluating the lobes. Turf grades
+            // stop changing beyond 24 yards, sand lips need only four.
+            float green = 24, sand = 4;
+            foreach (var g in greens)
+            {
+                float span = 1.5f * (g.radius + green);
+                if (Mathf.Abs(z - g.pos.y) > span || Mathf.Abs(x - g.pos.x) > span)
+                    continue;
+                green = Mathf.Min(green, (g.Contour(x, z) - 1) * g.radius);
+            }
+            foreach (var b in traps)
+            {
+                float scale = Mathf.Min(b.z, b.w);
+                float span = 1.25f + sand / scale;
+                if (Mathf.Abs(z - b.y) > span * b.w || Mathf.Abs(x - b.x) > span * b.z)
+                    continue;
+                sand = Mathf.Min(sand, (TrapDistance(x, z, b) - 1) * scale);
+            }
+            // The cliff starts two yards inland of the nominal shoreline.
+            return new Vector4(green, sand, FairwayEdge(x, z), -2 - CoastEdge(x, z));
+        }
+
         // All geometry is in yards. GolfFlight uses metres with north along negative map Y.
         float Ground(float x, float z)
         {
-            float edge = Mathf.Max(x - Shore(z), z - 326 + 7 * Mathf.Sin(x * .14f));
+            float edge = CoastEdge(x, z);
             if (edge >= 6)
                 return SeaLevel - 2;
             float height = Valley(z);
@@ -91,6 +129,8 @@ namespace SwingScope
             const int columns = 385, rows = 753;
             Vector3[] grid = new Vector3[columns * rows];
             Vector2[] uv = new Vector2[grid.Length];
+            var cuts = new Vector4[grid.Length];
+            var cover = new Vector3[grid.Length];
             int[] tris = new int[(columns - 1) * (rows - 1) * 6];
             int index = 0;
             for (int r = 0; r < rows; r++)
@@ -100,6 +140,8 @@ namespace SwingScope
                     float x = c * .5f - 120, z = r * .5f - 32;
                     grid[i] = new Vector3(x, Ground(x, z), z);
                     uv[i] = new Vector2((x + 100) / 200, (z + 28) / 400);
+                    var cut = cuts[i] = TourCuts(x, z);
+                    cover[i].z = Mathf.Max(0, Mathf.Min(cut.x, cut.z));
                     if (c == 0 || r == 0)
                         continue;
                     tris[index++] = i - columns - 1;
@@ -115,14 +157,37 @@ namespace SwingScope
             mesh.uv = uv;
             mesh.triangles = tris;
             mesh.RecalculateNormals();
-            Geometry("Headland", mesh, land);
+            var headland = Geometry("Headland", mesh, land);
             Instantiate(library.sky, eye.transform, false);
             var ocean = Instantiate(library.ocean);
             ocean.transform.position = new Vector3(0, SeaLevel, 200);
             var sea = ocean.GetComponent<MeshRenderer>();
             sea.sharedMaterial = Keep(style.Sea(true));
             PlantLibrary();
-            DressShore(mesh, grid, columns);
+            DressShore(grid, columns, cover, cuts);
+            mesh.SetUVs(1, cover);
+            mesh.SetUVs(2, cuts);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            // Mesh rows run north. Reverse only the scratch arrays after the
+            // upload so the shared sampler follows the same triangle diagonal
+            // as the other layouts, with rows running south.
+            for (int r = 0; r < rows / 2; ++r)
+                for (int c = 0; c < columns; ++c)
+                {
+                    int a = r * columns + c, b = (rows - r - 1) * columns + c;
+                    (grid[a], grid[b]) = (grid[b], grid[a]);
+                    (cover[a], cover[b]) = (cover[b], cover[a]);
+                }
+            var east = new List<float>(columns);
+            var south = new List<float>(rows);
+            for (int c = 0; c < columns; ++c)
+                east.Add(grid[c].x);
+            for (int r = 0; r < rows; ++r)
+                south.Add(-grid[r * columns].z);
+            turfSurface = new TurfSurface(east, south, grid, cover, TourCuts, SeaLevel, 1);
+            closeGrass = new CloseGrass(headland.transform, Keep(style.CloseGrassMaterial()));
+            Keep(closeGrass.mesh);
+#endif
         }
     }
 }

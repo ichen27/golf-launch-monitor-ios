@@ -338,7 +338,7 @@ namespace SwingScope
                 if (hasCuts)
                 {
                     if (!batch)
-                        batch = range.transform.Find("Grass around the ball")?.GetComponent<MeshRenderer>();
+                        batch = GameObject.Find("Grass around the ball")?.GetComponent<MeshRenderer>();
                     bool active = batch && batch.enabled;
                     if ((k >= 401 && k <= 406 || k == 0 || k == 240 || k >= 500) && !active)
                         throw new Exception($"Missing near grass at {k}");

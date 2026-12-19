@@ -57,6 +57,25 @@ namespace SwingScope
                         stone.Tri(first + 3 * sides, at, at - 1);
                 }
         }
+        static readonly Color Short = Hex("629338"), Rough = Hex("557D38"), Deep = Hex("405E2E"),
+                              Olive = Hex("657626"), Oat = Hex("EAC177");
+
+        // Shared middle distance between individual blades and the field
+        // shader. Sites may be rejected without shifting the seeded scenery.
+        internal void RoughTuft(Vector3 root, float yard, float outside, float noise, bool secondary,
+                                bool emit = true)
+        {
+            float deep = Blend(5.25f, 6.75f, outside);
+            float meadow = Blend(11, 15, outside + (noise - .5f) * 6);
+            float dry = meadow * Mathf.Lerp(.52f, 1, Mathf.InverseLerp(.31f, .74f, noise));
+            float length = secondary ? .044f : Mathf.Lerp(.088f, .19f, deep) + .28f * dry;
+            float width = secondary ? .003f : Mathf.Lerp(.0035f, .0055f, deep);
+            float height = yard * length * R(.78f, 1.21f);
+            var tint = secondary ? Short : Color.Lerp(Rough, Deep, deep);
+            tint = Color.Lerp(tint, Color.Lerp(Olive, Oat, R(0, 1)), dry);
+            Tuft(root, height, tint, emit, yard * width);
+        }
+
         // Clumps of tapered blades. Short collars leave a clean edge around the tee.
         internal void Tuft(Vector3 p, float h, Color tint, bool emit = true, float width = .013f)
         {

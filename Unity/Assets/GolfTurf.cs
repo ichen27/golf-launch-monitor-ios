@@ -96,16 +96,16 @@ namespace SwingScope
             holeMeshes.Clear();
         }
 
-        // The range's fairway outline spans the whole tee. Use the local deck
+        // The practice fairways span the whole tee. Use the local deck
         // and widening apron from Links.shader before blending into that cut.
-        static float RangeRough(float x, float z, Vector4 cut, float patch)
+        static float TeeRough(float x, float z, Vector4 cut, float patch, bool course)
         {
             if (cut.x < .6f || cut.y < .2f)
                 return 0;
             float deck = new Vector2(.87f * x, .66f * z).magnitude - 2.64f;
             float margin = Mathf.Abs(x) - (2.42f + .33f * Mathf.Max(0, z));
             float approach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(11, 28, z));
-            float apron = Mathf.Lerp(margin, cut.z, approach);
+            float apron = course ? Mathf.Min(cut.z, cut.w) : Mathf.Lerp(margin, cut.z, approach);
             float clearance = Mathf.Min(deck, apron);
             float edge = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.25f, 1.5f, clearance));
             float cluster = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.32f, .58f, patch));
@@ -134,8 +134,6 @@ namespace SwingScope
             var olive = Tint("#657626");
             var oat = Tint("#EAC177");
             var shortGrass = Tint("#629338");
-            var roughGrass = Tint("#557D38");
-            var deepGrass = Tint("#405E2E");
             var right = Vector3.Cross(Vector3.up, forward);
             void Plant(Vector3 p, int i, float size)
             {
@@ -241,8 +239,8 @@ namespace SwingScope
                         continue;
                 }
 #else
-                if (edge && map.layout == LinksStyle.Layout.Range)
-                    growth = RangeRough(x, z, surface, patch);
+                if (edge)
+                    growth = TeeRough(x / yard, z / yard, surface / yard, patch, map.Course);
 #endif
                 // Consume the same seeded draws even at excluded sites so the
                 // rest of the grove, rocks and bunkers stay in place.
@@ -305,7 +303,7 @@ namespace SwingScope
                     continue;
                 // Reserve woody plants for the outer cuts. Keep all placement
                 // trials so suppressing a shrub never moves the next outcrop.
-                float outside = cover[j].z;
+                float outside = cover[j].z / yard;
                 bool scrub = outside > 5.5f;
                 float noise = Mathf.PerlinNoise(.17f * p.x + 61, .17f * p.z + 17);
                 if (wild && !collar && noise > .61f && heath < 620 && cut.x > 2.4f &&
@@ -328,9 +326,6 @@ namespace SwingScope
                 {
                     // The signed cuts saturate near four units. The extended
                     // distance lets deep grass and dry fescue form separate belts.
-                    float deep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(5.25f, 6.75f, outside));
-                    float meadow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(11, 15, outside + (noise - .5f) * 6));
-                    float dry = meadow * Mathf.Lerp(.52f, 1, Mathf.InverseLerp(.31f, .74f, noise));
                     for (int k = 0; k < 4; k++)
                     {
                         float x = p.x + R(-.28f, .28f), z = p.z + R(-.28f, .28f);
@@ -343,16 +338,12 @@ namespace SwingScope
                         }
                         // Check each scattered root so a clump cannot straddle
                         // the putting surround or grow back onto the fairway.
-                        bool open = surface.x > 1.40f && surface.z > .10f && surface.y > .10f;
-                        bool secondary = surface.x < 2.8f || surface.z < 1.65f;
+                        bool open = surface.x > 1.40f * yard && surface.z > .10f * yard &&
+                                    surface.y > .10f * yard && (!map.Course || surface.w > .35f);
+                        bool secondary = surface.x < 2.8f * yard || surface.z < 1.65f * yard ||
+                                         (map.Course && surface.w < 1.65f * yard);
                         int count = secondary ? 1 : outside < 6 ? 2 : noise < .47f ? 3 : 4;
-                        float length = secondary ? .044f : Mathf.Lerp(.088f, .19f, deep) + .28f * dry;
-                        float width = secondary ? .003f : Mathf.Lerp(.0035f, .0055f, deep);
-                        float height = yard * length * R(.78f, 1.21f);
-                        float variation = R(0, 1);
-                        var tint = secondary ? shortGrass : Color.Lerp(roughGrass, deepGrass, deep);
-                        tint = Color.Lerp(tint, Color.Lerp(olive, oat, variation), dry);
-                        planting.Tuft(root, height, tint, open && k < count, yard * width);
+                        planting.RoughTuft(root, yard, outside, noise, secondary, open && k < count);
                     }
                     clumps++;
                 }

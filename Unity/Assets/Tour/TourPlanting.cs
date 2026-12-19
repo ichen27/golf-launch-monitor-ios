@@ -7,11 +7,10 @@ namespace SwingScope
 {
     public sealed partial class TourRange
     {
-        void DressShore(Mesh ground, Vector3[] grid, int columns)
+        void DressShore(Vector3[] grid, int columns, Vector3[] cover, Vector4[] cuts)
         {
             // The main light resolves individual branches near the camera. Project a
             // coarser copy of each crown onto the grid for the distant tree shadows.
-            var skyAccess = new Vector2[grid.Length];
             var ray = RenderSettings.sun.transform.forward;
             void Occlude(Vector3 point, float radius, bool cast)
             {
@@ -31,9 +30,9 @@ namespace SwingScope
                         float weight =
                             1 - Mathf.Clamp01((delta.x * delta.x + delta.z * delta.z) / (radius * radius));
                         if (cast)
-                            skyAccess[index].x = Mathf.Max(skyAccess[index].x, weight);
+                            cover[index].x = Mathf.Max(cover[index].x, weight);
                         else
-                            skyAccess[index].y = Mathf.Max(skyAccess[index].y, weight);
+                            cover[index].y = Mathf.Max(cover[index].y, weight);
                     }
             }
             var random = new System.Random(171);
@@ -132,16 +131,21 @@ namespace SwingScope
                 if (x > Shore(z) - 1)
                     continue;
                 float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
-                planting.Tuft(OnGround(x, z), R(.08f, .64f) * patch * Blend(2.3f, 3.12f, Mathf.Abs(x)),
-                              Color.Lerp(olive, oat, patch * R(.55f, 1.45f)));
+                // Feather the long grass beyond the actual mowing line.
+                // Suppressed tufts consume the same draws as the original grove.
+                float growth = Blend(.25f, 1.5f, FairwayEdge(x, z)) * Blend(.32f, .58f, patch);
+                float height = R(.08f, .64f) * patch * growth;
+                planting.Tuft(OnGround(x, z), height, Color.Lerp(olive, oat, patch * R(.55f, 1.45f)),
+                              height > .017f && CoastEdge(x, z) < -2);
             }
             // Fine tufts at the transition between the teeing ground and rough.
             for (int j = 0; j < 8400; j++)
             {
                 float x = R(-3.48f, 3.48f), z = R(-2, 2.49f);
-                float edge = Blend(1.9f, 2.9f, Mathf.Abs(x));
+                float edge = Blend(.05f, .9f, FairwayEdge(x, z));
                 float height = R(.012f, .026f) + edge * R(.04f, .127f);
-                planting.Tuft(OnGround(x, z), height, Color.Lerp(Hex("5E893A"), Hex("88A656"), R(0, 1)));
+                planting.Tuft(OnGround(x, z), height, Color.Lerp(Hex("5E893A"), Hex("88A656"), R(0, 1)),
+                              x * x + z * z > .012f && CoastEdge(x, z) < -2);
             }
             var trap = traps[2];
             for (int i = 0; i < 3900; i++)
@@ -203,7 +207,27 @@ namespace SwingScope
                 renderer.shadowCastingMode = casts ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
             }
             var hills = planting.Headlands();
-            ground.uv2 = skyAccess;
+            // Extend the rough through the middle distance. Sample one root
+            // per jittered 1.5-yard cell, after all seeded scenery is complete.
+            for (int row = 0; row + 2 < grid.Length / columns; row += 3)
+                for (int col = 0; col + 2 < columns; col += 3)
+                {
+                    int i = (row + random.Next(3)) * columns + col + random.Next(3);
+                    var p = grid[i];
+                    var cut = cuts[i];
+                    if (p.z < 8 || cut.z < .20f || cut.x < 1.45f || cut.y < .4f || cut.w < .6f)
+                        continue;
+                    float outside = cover[i].z;
+                    float noise = Mathf.PerlinNoise(p.x * .17f + 61, p.z * .17f + 17);
+                    // Cross-fade with the tee clumps and scatter the outer
+                    // edge so no strip ends at a fixed distance from play.
+                    float density = Blend(8, 21, p.z) * (1 - Blend(17, 35, cut.z));
+                    if (noise < .31f || density <= R(0, 1))
+                        continue;
+                    bool trimmed = cut.x < 2.8f || cut.z < 1.65f;
+                    planting.RoughTuft(p, 1, outside, noise, trimmed);
+                }
+
             Install(hills, "Distant bluffs", 4, style.cliff, false);
             Install(wood, "Cypress trunks", 0, style.bark, true);
             Install(leaves, "Cypress sprays", 1, library.needles, true);

@@ -38,7 +38,8 @@ Shader "SwingScope/TourGrove"
                     // short press near contact keeps the regulation ball readable.
                     float3 root=o.world-uv.xyz;
                     float2 base=root.xz-_GolfBall.xz;
-                    float d=length(base);
+                    // The mesh is in scene units. Express all cut radii in yards.
+                    float d=length(base)*_GrassFade.z;
                     float3 camera=_WorldSpaceCameraPos-_GolfBall.xyz;
                     float fade=1-smoothstep(.23+.38*color.a,.99+.33*color.a,d);
                     if(uv.w>0)
@@ -67,8 +68,8 @@ Shader "SwingScope/TourGrove"
                     float start=dot(base,lateral), end=dot(offset,lateral);
                     float across=start*end<0 ? 0 : min(abs(start),abs(end));
                     float front=max(dot(base,along),dot(offset,along));
-                    float ceiling=_GolfBall.y+min(dot(base,along),dot(offset,along))*camera.y/planar-.007;
-                    float guard=(1-smoothstep(.022,.04,across))*smoothstep(0,.035,front);
+                    float ceiling=_GolfBall.y+min(dot(base,along),dot(offset,along))*camera.y/planar-.007*_GrassFade.w;
+                    float guard=(1-smoothstep(.022,.04,across*_GrassFade.z))*smoothstep(0,.035,front*_GrassFade.z);
                     o.world.y-=guard*clamp(o.world.y-ceiling,0,o.world.y-root.y);
                 }
                 if(unity_OrthoParams.w>.5) o.world.y-=1;
@@ -146,9 +147,11 @@ Shader "SwingScope/TourGrove"
                         clip(.37-(.29+.24*tone)*i.uv.y-edge);
                         c*=.76+.52*tone;
                     }
-                    half contact=smoothstep(.018,.049,distance(p.xz,_GolfBall.xz));
+                    half contact=smoothstep(.018,.049,distance(p.xz,_GolfBall.xz)*_GrassFade.z);
                     c*=half3(.46,.52,.60)+half3(.76,.69,.53)*.78*shade;
                     c*=lerp(.51,1,contact);
+                    // Match the coastal late light when the sun warms at sunset.
+                    c*=lerp(half3(1,1,1),half3(1.04,.91,.79),saturate((1-sun.color.b)*2.56-.5));
                     return half4(c,1);
                 }
                 if(_Kind==0)

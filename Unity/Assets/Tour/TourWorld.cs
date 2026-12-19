@@ -10,6 +10,10 @@ namespace SwingScope
         Transform ball, shadow;
         LineRenderer trail;
         Material land;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        TurfSurface turfSurface;
+        CloseGrass closeGrass;
+#endif
         readonly LinksMap overview = new();
         readonly List<Object> resources = new();
         T Keep<T>(T item)
@@ -54,6 +58,7 @@ namespace SwingScope
             Vector4[] circles = new Vector4[greens.Length];
             for (int i = 0; i < greens.Length; i++)
                 circles[i] = new Vector4(greens[i].pos.x, greens[i].pos.y, greens[i].radius, 0);
+            land.SetVector("_Tee", new Vector4(0, 0, 0, 1));
             land.SetVectorArray("_Green", circles);
             land.SetVectorArray("_Sand", traps);
             Landscape();
@@ -194,8 +199,18 @@ namespace SwingScope
             trail.SetPosition(sample - first + 1, ball.position);
         }
 
+        void UpdateCloseGrass()
+        {
+            var p = ball.position;
+            Shader.SetGlobalVector("_GolfBall", new Vector4(p.x, p.y, p.z, ball.localScale.x * .56f));
+#if !UNITY_WEBGL || UNITY_EDITOR
+            closeGrass.Update(turfSurface, eye, ball, wideLanding: approach);
+#endif
+        }
+
         void OnDestroy()
         {
+            Shader.SetGlobalVector("_GolfBall", Vector4.zero);
             if (strike)
                 Destroy(strike);
             if (tap)

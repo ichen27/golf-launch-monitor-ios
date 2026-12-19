@@ -92,7 +92,9 @@ namespace SwingScope
                                         -a.z <= bottom + 160)
                             .ToArray();
 #endif
-            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay);
+            var tee = fairways.At(Hole.Tee);
+            var forward = Horizontal((Hole.route[1] - Hole.Tee).normalized);
+            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay, tee, forward);
             if (pines)
             {
                 var old = coastline.transform.Find("Windward cypress").gameObject;
@@ -104,13 +106,11 @@ namespace SwingScope
             pines = Grove(trees, fairways);
             group = null;
             flag.position = fairways.At(Hole.Pin);
-            teeMarkers.position = fairways.At(Hole.Tee);
-            var tee = teeMarkers.position;
-            var forward = Horizontal((Hole.route[1] - Hole.Tee).normalized);
+            teeMarkers.position = tee;
             landMaterial.SetVector("_Tee", new Vector4(tee.x, tee.z, forward.x, forward.z));
             landMaterial.SetVector("_Pin", new Vector4(flag.position.x, flag.position.z, 0, 0));
             DressMap(fairways, terrain, coastline.transform, tee, forward);
-            teeMarkers.rotation = Quaternion.LookRotation(Horizontal((Hole.route[1] - Hole.Tee).normalized));
+            teeMarkers.rotation = Quaternion.LookRotation(forward);
             foreach (Transform marker in teeMarkers)
             {
                 var point = marker.position;

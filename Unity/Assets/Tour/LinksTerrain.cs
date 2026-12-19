@@ -20,9 +20,36 @@ namespace SwingScope
         public readonly LinksStyle.Layout layout;
         public bool Course => course != null;
 #if !UNITY_WEBGL || UNITY_EDITOR
-        // Native range only. Each entry matches one terrain vertex in row order
-        // and stores (surface elevation, distance from maintained grass).
-        internal Vector2[] BladeGrid { get; private set; }
+        public TurfSurface Surface { get; private set; }
+        Vector3 tee, forward;
+
+        // The fourth contour is water on the ranges but a tee box on
+        // Pebble. Normalize the meaning at the visual boundary, never in
+        // Cuts(), which also determines physical surface elevation.
+        Vector4 BladeCuts(float x, float z)
+        {
+            Vector4 cut = Cuts(x, z);
+            if (Course)
+            {
+                cut /= PebbleCourse.Yard;
+                cut.z = Mathf.Min(cut.z, cut.w);
+                cut.w = (Surface.Sample(x, z).x - water) / PebbleCourse.Yard;
+            }
+            float yard = Surface.yard;
+            float dx = (x - tee.x) / yard, dz = (z - tee.z) / yard;
+            float along = dx * forward.x + dz * forward.z;
+            float across = dx * forward.z - dz * forward.x;
+            float deck = new Vector2(.87f * across, .66f * along).magnitude - 2.64f;
+            // Only the practice fields have a manufactured apron. On a
+            // measured hole use every surveyed tee and the actual fairway.
+            if (!Course && along >= -4 && along < 28)
+            {
+                float margin = Mathf.Abs(across) - (2.42f + .33f * Mathf.Max(0, along));
+                cut.z = Mathf.Lerp(margin, cut.z, Blend(11, 28, along));
+            }
+            cut.z = Mathf.Min(deck, cut.z);
+            return cut;
+        }
 #endif
         public LinksTerrain(LinksStyle.Layout layout, PebbleCourse course = null, CoveModel range = null)
         {
@@ -147,12 +174,15 @@ namespace SwingScope
         // Signed contour bytes saturate just below four scene units. Seed from
         // the reliable part of that band and extend only the visual distance
         // outside greens and fairways. Leave the original signed cuts intact.
-        static void ExtendRoughDistance(Vector3[] grid, Vector4[] cuts, Vector3[] cover, int width)
+        void ExtendRoughDistance(Vector3[] grid, Vector4[] cuts, Vector3[] cover, int width)
         {
             const float seedBand = 3.5f, limit = 24f;
             for (int i = 0; i < grid.Length; i++)
             {
                 float edge = Mathf.Min(cuts[i].x, cuts[i].z);
+                // Only the coastal course stores maintained tee contours in W.
+                if (Course)
+                    edge = Mathf.Min(edge, cuts[i].w);
                 cover[i].z = edge <= seedBand ? Mathf.Max(0, edge) : limit;
             }
 
@@ -189,7 +219,7 @@ namespace SwingScope
         // All mapped layouts use the same indexed ground, shadow and surf channels.
         // The axis spacing is denser at the active hole and around the tee.
         public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees,
-                          Vector3 daylightRay)
+                          Vector3 daylightRay, Vector3? teePosition = null, Vector3? direction = null)
         {
 #if UNITY_WEBGL
             eastAxis = xs;
@@ -247,21 +277,9 @@ namespace SwingScope
 
             ExtendRoughDistance(grid, cuts, cover, w);
 #if !UNITY_WEBGL || UNITY_EDITOR
-            static bool HalfYardAxis(List<float> axis, float start)
-            {
-                for (int i = 0; i < axis.Count; i++)
-                    if (axis[i] != start + i * .5f) return false;
-                return true;
-            }
-            if (layout == LinksStyle.Layout.Range && w == 401 && h == 721 &&
-                HalfYardAxis(xs, -100) && HalfYardAxis(ys, -340))
-            {
-                BladeGrid ??= new Vector2[grid.Length];
-                for (int i = 0; i < grid.Length; i++)
-                    BladeGrid[i] = new Vector2(grid[i].y, cover[i].z);
-            }
-            else
-                BladeGrid = null;
+            tee = teePosition ?? Vector3.zero;
+            forward = direction ?? Vector3.forward;
+            Surface = new TurfSurface(xs, ys, grid, cover, BladeCuts, water, Course ? PebbleCourse.Yard : 1);
 #endif
 
             void Shade(float x, float z, float radius, bool cast)
