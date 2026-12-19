@@ -29,10 +29,12 @@ final class StrikeTrackerTests: XCTestCase {
       }
     }
 
-    mutating func cover(x: Int, y: Int, halfWidth: Int = 22, halfHeight: Int = 17) {
+    mutating func cover(
+      x: Int, y: Int, halfWidth: Int = 22, halfHeight: Int = 17, luma: UInt8 = 31
+    ) {
       for row in (y - halfHeight)...(y + halfHeight) {
         for col in (x - halfWidth)...(x + halfWidth) {
-          data[row * Image.pitch + col] = 31
+          data[row * Image.pitch + col] = luma
         }
       }
     }
@@ -355,6 +357,40 @@ final class StrikeTrackerTests: XCTestCase {
         // The 18 ms launch fit limit still applies to the saved raw observations.
         XCTAssertNil(StrikeLaunch.solve(samples: samples, width: 960, height: 540,
           horizontalFOVDegrees: 65, downTiltDegrees: 58, direction: sign))
+      }
+    }
+  }
+
+  func testLeadLowContrastHeadHidesTurfUntilReleaseOrBallReturn() throws {
+    let mat = Image()
+    var ball = mat
+    ball.ball(x: 330, y: 300)
+    var club = mat
+    // Turf spans 65...81, so this head matches its mean without retaining
+    // the texture. A high-contrast foreground test alone cannot see it.
+    club.cover(x: 330, y: 300, luma: 73)
+    for practice in [true, false] {
+      let tracker = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+      for i in 0...20 { XCTAssertNil(ball.observe(tracker, i)) }
+      for i in 21...40 { XCTAssertNil(club.observe(tracker, i)) }
+      XCTAssertEqual(try XCTUnwrap(tracker.locked).time, 20.0 / 240)
+      var shots = [[StrikeSample]]()
+      for i in 41...65 {
+        var frame = practice ? ball : mat
+        if !practice && i <= 45 {
+          frame.ball(x: 330 + Double(i - 40) * 55, y: 300 - Double(i - 40) * 9)
+        }
+        if let shot = frame.observe(tracker, i) { shots.append(shot) }
+      }
+      if practice {
+        XCTAssertTrue(shots.isEmpty)
+        XCTAssertEqual(tracker.locked?.time, 65.0 / 240)
+      } else {
+        XCTAssertEqual(shots.count, 1)
+        let samples = try XCTUnwrap(shots.first)
+        XCTAssertGreaterThan(samples.count, 2)
+        XCTAssertEqual(samples.first?.time, 20.0 / 240)
+        XCTAssertEqual(samples.dropFirst().first?.time, 41.0 / 240)
       }
     }
   }
