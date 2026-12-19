@@ -118,6 +118,11 @@ enum StudyPipeline {
       return result
     }
     result.recordClub(reading)
+    if club == "7 iron", let cue = contact?.ironEvidence {
+      result.ironSpeedMPH = cue.speed
+      result.ironLateralMM = cue.lateralMM
+      result.ironHeightMM = cue.heightMM
+    }
     guard let fit = HorizontalDelivery.fit(
       launch: launch, club: club, speed: reading.speed, path: reading.path,
       attack: reading.attack, face: nil, loft: nil, lateralMM: contact?.lateralMM,
