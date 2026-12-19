@@ -17,7 +17,15 @@ def sample(state, rng):
     for label, limit in enumerate((12, 18, 16, 20, 16, 16)):
         k = np.flatnonzero(state == label)
         keep.extend(rng.choice(k, limit, replace=False) if len(k) > limit else k)
-    return np.sort(keep).astype(int)
+    # A ball lifted after a whiff resembles a launch. Retain the edges of
+    # every placement/removal as hard negatives, even in long empty runs.
+    empty = state == STATES.index("empty")
+    boundary = np.flatnonzero(empty[1:] != empty[:-1]) + 1
+    for offset in range(-5, 7):
+        ids = boundary + offset
+        ids = ids[(ids >= 0) & (ids < len(state))]
+        keep.extend(ids[empty[ids]])
+    return np.unique(keep).astype(int)
 
 
 def sensor_floor(raw, rng):

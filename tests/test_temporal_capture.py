@@ -9,7 +9,7 @@ from sklearn.ensemble import ExtraTreesClassifier
 
 from vision.measurement_splits import check
 from vision.temporal_features import STATES, peaks, signals, window
-from vision.temporal_model import Forest, export, sensor_floor
+from vision.temporal_model import Forest, export, sample, sensor_floor
 from vision.temporal_plan import schedule
 from vision.temporal_score import match
 from vision.temporal_sequences import labels
@@ -55,6 +55,13 @@ class Continuous(unittest.TestCase):
             check(inventory)
         with self.assertRaises(ValueError):
             schedule(names[:10], "bad")
+
+    def test_removal_not_lost_to_idle_sampling(self):
+        y = np.zeros(350, dtype=int)
+        y[40:130] = STATES.index("stationary")
+        sampled = set(sample(y, np.random.default_rng(3)))
+        self.assertTrue(set(range(130, 137)) <= sampled)
+        self.assertTrue(set(range(35, 40)) <= sampled)
 
     def test_training_noise_preserves_observations(self):
         x = np.zeros((26, 33), dtype="f")
