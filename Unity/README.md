@@ -75,6 +75,8 @@ The [Coastal Kit library](../examples/kit/README.md) pairs two views of each pie
 
 Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes use the Tour ground shader for grass cuts, mowing grain, relief, bunker edges and near and distant shadows. They share the daylight sky, animated water, trees, rock and fescue geometry and ball. Each layout controls its own elevations, contours and planting. The sunset option uses a separate sky. Tree and rock positions are illustrative, with simpler crowns for distant trees.
 
+[Compare the seven cuts at Cypress Cove](../examples/range/cuts/README.md). The green uses close, crossed grain. The surround, fairway, secondary cut, rough, deep rough and fescue add progressively taller grass near the ball on the native driving range. The same course contours still determine play.
+
 [See the four practice range refinements](../examples/range/refinements/README.md) in a matched drive. Compare the mowing stripes in flight, sheltered water, shade on the putting green and clearance around both tee markers.
 
 [Compare near turf at address and landing](../examples/range/turf/README.md). The ground shader samples the existing ryegrass at two scales. The finer detail stays fixed to the ground as the camera follows the ball. The second layer fades with distance and skips overhead views.

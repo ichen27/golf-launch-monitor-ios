@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7945035c5ec5",
+    "revision": "269a3df8684f",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "cd84fdc9c764",
+    "revision": "8c94adddd6c5",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7a497e67e13b",
+    "revision": "35d1d1115111",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "e4d6b2646be3",
+    "revision": "b695cb6668ff",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "49d21a919e38",
+    "revision": "c5f858ed393c",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "f2caf0f6302a",
+    "revision": "b79c2beaf9ee",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -387,22 +387,24 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "d4455dded3dd",
+    "revision": "183139c3eb72",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
     "name": "Turf and sand shading",
     "category": "Rendering",
     "source": "Tour/Links.shader",
-    "description": "Two scales of ryegrass keep texture around the ball. Flight softens the practice mowing bands. Sky light opens shadows on putting surfaces.",
-    "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 and set _GolfBall to the ball center and radius in scene units. The second texture layer skips the overhead view. The extra green fill excludes bunker edges and cup contact.",
+    "description": "A fine double cut on the green, a darker surround and distinct bands from fairway through deep rough into fescue. Distant turf uses filtered grain.",
+    "use": "Use LinksStyle.Land with a LinksTerrain mesh. UV2.z extends the distance to maintained ground and UV3 supplies the original signed cuts. Set _GolfBall in scene units for contact shading and the second ryegrass layer.",
     "views": [
-      "range/refinements/after/flight.png",
-      "range/refinements/after/green.png"
+      "range/cuts/after/approach.jpg",
+      "range/cuts/after/edge.jpg"
     ],
     "related": [
       "Tour/LinksStyle.cs",
       "CoastalKit/Generated/Textures/Ryegrass.png",
+      "CoastalKit/Generated/Textures/Bentgrass.png",
+      "CoastalKit/Generated/Textures/Tall fescue.png",
       "Tour/Grass.png",
       "Tour/Fescue.jpg",
       "Tour/FescueNormal.jpg",
@@ -410,14 +412,33 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "3af57d137ca2",
+    "revision": "0c2832ca1908",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
+  },
+  {
+    "name": "Grass around the ball",
+    "category": "Landscapes",
+    "source": "CloseGrass.cs",
+    "description": "Tapered blades follow the native practice range mesh from the putting collar to tall meadow grass. Selected stems bend so the ball stays visible.",
+    "use": "Use CoveRange with the half-yard LinksTerrain range grid. The close mesh rebuilds when the ball crosses a third of a yard. The putting green uses filtered grain and needs no individual blades.",
+    "views": [
+      "range/cuts/after/rough.jpg",
+      "range/cuts/after/fescue.jpg"
+    ],
+    "related": [
+      "GolfTurf.cs",
+      "Tour/LinksTerrain.cs",
+      "CoastalKit/Grove.shader"
+    ],
+    "kind": "Component",
+    "revision": "3ab535e183bc",
+    "guid": "b1323be79ac046b7add56b7807f9def4"
   },
   {
     "name": "Terrain contours",
     "category": "Landscapes",
     "source": "Tour/LinksTerrain.cs",
-    "description": "Distance fields shape practice terrain and preserve the Pebble elevation grid.",
+    "description": "The original cut channels define greens, bunkers and fairways. A separate distance field extends the rough across coarse and fine terrain.",
     "use": "Run npm run unity from course to bake the outlines. Use the corresponding layout and terrain data when building the mesh.",
     "views": [
       "range/unity/flight.png",
@@ -432,7 +453,7 @@ const pieces = [
       "PebbleWorld.cs"
     ],
     "kind": "Component",
-    "revision": "049731a29500",
+    "revision": "5cd4346807de",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -451,7 +472,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "1e0eb56d804a",
+    "revision": "bd5fae414b9a",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -471,14 +492,14 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "8c35f61f10d6",
+    "revision": "24effdf0b537",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
     "name": "Tee grass and scrub",
     "category": "Landscapes",
     "source": "GolfTurf.cs",
-    "description": "Short blades around the markers, with uneven groups of taller fescue beyond the practice tee.",
+    "description": "Short blades at the practice markers and sparse clumps that grow taller and drier toward the outer grass. Woody scrub stays clear of the secondary cut.",
     "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. On the native driving range the local tee and apron determine where rough can grow. Preserve the planting sequence when hiding blades.",
     "views": [
       "range/refinements/after/tee.png",
@@ -490,7 +511,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "ad6bb2e25c93",
+    "revision": "bae3ade62dbe",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -509,7 +530,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "9dbbcc8f55e8",
+    "revision": "5d47bbcf1b5b",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -527,7 +548,7 @@ const pieces = [
       "Tour/LinksTerrain.cs"
     ],
     "kind": "Component",
-    "revision": "11a24a404af4",
+    "revision": "2a0e20528572",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -546,7 +567,7 @@ const pieces = [
       "Tour/TourWorld.cs"
     ],
     "kind": "Component",
-    "revision": "df3947ceeb92",
+    "revision": "a3bb62185156",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -564,7 +585,7 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "185604ec6738",
+    "revision": "12132a9bf963",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
@@ -604,7 +625,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "975aae0856c3",
+    "revision": "c9bb0cc9b7ff",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -624,7 +645,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "abe059a5de47",
+    "revision": "53934bc3dfb7",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -645,7 +666,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "63c90031b1aa",
+    "revision": "a37c2b84fa42",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -671,7 +692,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "c910dc2c8edf",
+    "revision": "89f4105331c9",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -699,7 +720,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "10f6eb515985",
+    "revision": "5fcae3cfdc88",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -729,7 +750,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "e29936bb6dba",
+    "revision": "3a9897622c43",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {

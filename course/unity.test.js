@@ -299,6 +299,49 @@ test("Tour practice cuts keep every target, pond and ocean on the correct side",
   for (const field of [range, drill]) assert.ok(field(100, 340, 3) > 3);
 });
 
+test("the seven range lies retain their green, sand, fairway and shore contours", () => {
+  const range = contours("Range", 200, 360, 2);
+  // Ball centres from the seven close-ups, in range yards. Sample the half-yard
+  // cell containing each ball, allowing for the offset to the cell centre.
+  function lie(x, z) {
+    const at = channel => range(100 + x, 340 - z, channel);
+    assert.ok(at(1) > 0 && at(3) > 0, `sand or water at (${x}, ${z})`);
+    return { green: at(0), fairway: at(2) };
+  }
+  const putting = lie(-18, 48), surround = lie(-10.8, 48);
+  assert.ok(putting.green < 0);
+  assert.ok(surround.green > 0 && surround.green < 1.3);
+  const fairway = lie(20, 265), secondary = lie(39.95, 265), rough = lie(42.6, 265);
+  assert.ok([fairway, secondary, rough].every(p => p.green > 1.3));
+  assert.ok(fairway.fairway < 0);
+  assert.ok(secondary.fairway > 0 && secondary.fairway < 1.65);
+  assert.ok(rough.fairway > 1.65 && rough.fairway < 127 / 32);
+  // The original signed channels saturate before these two lies diverge.
+  for (const x of [48.4, 58.5])
+    assert.deepEqual(lie(x, 265), { green: 127 / 32, fairway: 127 / 32 });
+});
+
+test("the range mesh has room for deep rough and fescue beyond the signed field", () => {
+  const range = contours("Range", 200, 360, 2);
+  // Independent reference for the outer lies. Search all maintained cells,
+  // including those on other rows where the fairway bends toward the ball.
+  let deep = Infinity, fescue = Infinity;
+  for (let y = .25; y < 360; y += .5) {
+    for (let x = .25; x < 200; x += .5) {
+      if (Math.min(range(x, y, 0), range(x, y, 2)) > 0) continue;
+      const dz = 340 - y - 265;
+      deep = Math.min(deep, Math.hypot(x - 100 - 48.4, dz));
+      fescue = Math.min(fescue, Math.hypot(x - 100 - 58.5, dz));
+    }
+  }
+  assert.ok(Math.abs(deep - 9.5) < .5);
+  assert.ok(Math.abs(fescue - 17.5) < .5);
+  const terrain = read("../Unity/Assets/Tour/LinksTerrain.cs").toString();
+  const [, limit] = terrain.match(/\blimit\s*=\s*([\d.]+)f/);
+  assert.ok(Number(limit) > fescue);
+  assert.match(terrain, /ground\.SetUVs\(1, cover\);\s+ground\.SetUVs\(2, cuts\);/);
+});
+
 test("native overhead markers and tap coordinates match the Unity camera on all holes", () => {
   for (const {route} of player.holes) {
     const tee = pair(route[0]), pin = pair(route.at(-1));

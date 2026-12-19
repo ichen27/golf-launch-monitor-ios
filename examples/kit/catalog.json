@@ -134,15 +134,17 @@
       "name": "Turf and sand shading",
       "category": "Rendering",
       "source": "Tour/Links.shader",
-      "description": "Two scales of ryegrass keep texture around the ball. Flight softens the practice mowing bands. Sky light opens shadows on putting surfaces.",
-      "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 and set _GolfBall to the ball center and radius in scene units. The second texture layer skips the overhead view. The extra green fill excludes bunker edges and cup contact.",
+      "description": "A fine double cut on the green, a darker surround and distinct bands from fairway through deep rough into fescue. Distant turf uses filtered grain.",
+      "use": "Use LinksStyle.Land with a LinksTerrain mesh. UV2.z extends the distance to maintained ground and UV3 supplies the original signed cuts. Set _GolfBall in scene units for contact shading and the second ryegrass layer.",
       "views": [
-        "range/refinements/after/flight.png",
-        "range/refinements/after/green.png"
+        "range/cuts/after/approach.jpg",
+        "range/cuts/after/edge.jpg"
       ],
       "related": [
         "Tour/LinksStyle.cs",
         "CoastalKit/Generated/Textures/Ryegrass.png",
+        "CoastalKit/Generated/Textures/Bentgrass.png",
+        "CoastalKit/Generated/Textures/Tall fescue.png",
         "Tour/Grass.png",
         "Tour/Fescue.jpg",
         "Tour/FescueNormal.jpg",
@@ -151,10 +153,26 @@
       ]
     },
     {
+      "name": "Grass around the ball",
+      "category": "Landscapes",
+      "source": "CloseGrass.cs",
+      "description": "Tapered blades follow the native practice range mesh from the putting collar to tall meadow grass. Selected stems bend so the ball stays visible.",
+      "use": "Use CoveRange with the half-yard LinksTerrain range grid. The close mesh rebuilds when the ball crosses a third of a yard. The putting green uses filtered grain and needs no individual blades.",
+      "views": [
+        "range/cuts/after/rough.jpg",
+        "range/cuts/after/fescue.jpg"
+      ],
+      "related": [
+        "GolfTurf.cs",
+        "Tour/LinksTerrain.cs",
+        "CoastalKit/Grove.shader"
+      ]
+    },
+    {
       "name": "Terrain contours",
       "category": "Landscapes",
       "source": "Tour/LinksTerrain.cs",
-      "description": "Distance fields shape practice terrain and preserve the Pebble elevation grid.",
+      "description": "The original cut channels define greens, bunkers and fairways. A separate distance field extends the rough across coarse and fine terrain.",
       "use": "Run npm run unity from course to bake the outlines. Use the corresponding layout and terrain data when building the mesh.",
       "views": [
         "range/unity/flight.png",
@@ -206,7 +224,7 @@
       "name": "Tee grass and scrub",
       "category": "Landscapes",
       "source": "GolfTurf.cs",
-      "description": "Short blades around the markers, with uneven groups of taller fescue beyond the practice tee.",
+      "description": "Short blades at the practice markers and sparse clumps that grow taller and drier toward the outer grass. Woody scrub stays clear of the secondary cut.",
       "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. On the native driving range the local tee and apron determine where rough can grow. Preserve the planting sequence when hiding blades.",
       "views": [
         "range/refinements/after/tee.png",

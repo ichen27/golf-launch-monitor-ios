@@ -315,6 +315,10 @@ namespace SwingScope
         void OnDestroy()
         {
             yardage.Release();
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (closeGrass != null)
+                Destroy(closeGrass.material);
+#endif
             DisposeCoast();
             if (flagMesh)
                 Destroy(flagMesh);

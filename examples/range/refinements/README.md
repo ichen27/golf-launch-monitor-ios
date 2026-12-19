@@ -37,7 +37,7 @@ mkdir -p "$SCRATCH/track" "$SCRATCH/Unity"
 cp examples/range/turf/capture/frames.json "$SCRATCH/track/"
 for side in before after
 do
-  ref=HEAD
+  ref=cbcea09
   verify=1
   if [ "$side" = before ]; then
     ref=e158c28

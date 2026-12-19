@@ -15,6 +15,7 @@ Shader "SwingScope/TourGrove"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         TEXTURE2D(_RockNormal);
         float _Kind, _LinksWarmth;
+        float4 _GolfBall, _GrassFade;
         struct Varyings {
             float4 pos:SV_POSITION;
             float3 world:TEXCOORD0;
@@ -22,12 +23,45 @@ Shader "SwingScope/TourGrove"
             float2 uv:TEXCOORD2;
             half3 color:COLOR;
         };
-        Varyings Vert(float4 p:POSITION,float2 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
+        Varyings Vert(float4 p:POSITION,float4 uv:TEXCOORD0,float3 normal:NORMAL,float4 color:COLOR)
         {
             Varyings o;
             float wind=sin(p.z*1.4+_Time.y*1.5)+.46*sin(p.x*2.47-_Time.y*2.65);
             if (_Kind==1 || _Kind==3) p.x+=wind*uv.y*(_Kind==1?.052:.013);
             o.world=TransformObjectToWorld(p.xyz);
+            if(_Kind==7)
+            {
+                normal=float3(0,1,0);
+                if(uv.y>0)
+                {
+                    // Keep the roots fixed on the course. Only the tips bend. A
+                    // short press near contact keeps the regulation ball readable.
+                    float3 root=o.world-uv.xyz;
+                    float2 base=root.xz-_GolfBall.xz;
+                    float d=length(base);
+                    float3 camera=_WorldSpaceCameraPos-_GolfBall.xyz;
+                    float fade=1-smoothstep(.23+.38*color.a,.99+.33*color.a,d);
+                    if(uv.w>0)
+                        fade=smoothstep(.50,.98,d)*(1-smoothstep(1.10+.65*color.a,3.65+.45*color.a,d));
+                    fade*=1-smoothstep(.58*_GrassFade.x,_GrassFade.x,length(camera));
+                    float press=lerp(.10,1,smoothstep(.033,.132,d));
+                    o.world=root+uv.xyz*press*fade*_GrassFade.y;
+                    o.world.xz+=wind*float2(.048,.018)*uv.y*fade;
+                    // Bend the few tips crossing the sightline to the upper ball.
+                    // Leave the lower edge visibly nested among the stems.
+                    float2 offset=o.world.xz-_GolfBall.xz;
+                    float planar=max(.01,length(camera.xz));
+                    float2 along=camera.xz/planar;
+                    float2 lateral=float2(-along.y,along.x);
+                    float start=dot(base,lateral), end=dot(offset,lateral);
+                    float across=start*end<0 ? 0 : min(abs(start),abs(end));
+                    float front=max(dot(base,along),dot(offset,along));
+                    float ceiling=_GolfBall.y+min(dot(base,along),dot(offset,along))*camera.y/planar-.007;
+                    float guard=(1-smoothstep(.022,.04,across))*smoothstep(0,.035,front);
+                    o.world.y-=guard*clamp(o.world.y-ceiling,0,o.world.y-root.y);
+                }
+                if(unity_OrthoParams.w>.5) o.world.y-=1;
+            }
             if(_Kind==5)
             {
                 float phase=dot(o.world.xz,float2(.68,.35))+_Time.y*1.36;
@@ -36,7 +70,9 @@ Shader "SwingScope/TourGrove"
             }
             o.pos=TransformWorldToHClip(o.world);
             o.normal=TransformObjectToWorldNormal(normal);
-            o.uv=uv;
+            o.uv=uv.xy;
+            if(_Kind==7)
+                o.uv=uv.w>0 ? float2(uv.w-1,uv.y>0 ? 1 : 0) : float2(-1,-1);
             o.color=color.rgb;
             return o;
         }
@@ -82,6 +118,23 @@ Shader "SwingScope/TourGrove"
                     mist=unity_OrthoParams.w>.5 ? 0 :
                         1-exp(-d*.00070/(1+.003*_ArcHeight));
                     shade=lerp(.16,1,shade);
+                }
+                if(_Kind==7)
+                {
+                    if(i.uv.y>=0)
+                    {
+                        // Stagger the tips and alternate light and shade within
+                        // a tapered spray. Solid bases keep the roots continuous.
+                        float stem=29*i.uv.x+1.06*i.uv.y;
+                        float tone=frac(floor(stem)*.61803+.36);
+                        float edge=abs(frac(stem)-.5);
+                        clip(.38-(.31+.24*tone)*i.uv.y-edge);
+                        c*=.66+.71*tone;
+                    }
+                    half contact=smoothstep(.018,.049,distance(p.xz,_GolfBall.xz));
+                    c*=half3(.46,.52,.60)+half3(.76,.69,.53)*.78*shade;
+                    c*=lerp(.51,1,contact);
+                    return half4(c,1);
                 }
                 if(_Kind==0)
                     c*=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*1.42;

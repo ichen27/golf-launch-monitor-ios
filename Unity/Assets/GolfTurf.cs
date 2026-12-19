@@ -47,6 +47,7 @@ namespace SwingScope
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
                 FitView();
+                UpdateCloseGrass();
                 if (mode == Mode.Pebble)
                     yardage.Update(world, 2 * round.number + (daylight ? 0 : 1),
                                    Horizontal((Hole.Tee + Hole.Pin) * .5f), Horizontal(Hole.Direction),
@@ -133,6 +134,8 @@ namespace SwingScope
             var olive = Tint("#657626");
             var oat = Tint("#EAC177");
             var shortGrass = Tint("#629338");
+            var roughGrass = Tint("#557D38");
+            var deepGrass = Tint("#405E2E");
             var right = Vector3.Cross(Vector3.up, forward);
             void Plant(Vector3 p, int i, float size)
             {
@@ -256,6 +259,8 @@ namespace SwingScope
             var normals = terrainMesh.normals;
             var cuts = new System.Collections.Generic.List<Vector4>();
             terrainMesh.GetUVs(2, cuts);
+            var cover = new System.Collections.Generic.List<Vector3>(vertices.Length);
+            terrainMesh.GetUVs(1, cover);
             int shelves = 0, clumps = 0, bushes = 0, heath = 0;
             var green = map.Course ? map.At(Hole.Pin) : Vector3.zero;
             for (int j = 0; j < vertices.Length; j++)
@@ -298,11 +303,15 @@ namespace SwingScope
                 bool wild = cut.z > .75f && (!map.Course || cut.w > 1);
                 if (!wild && !collar)
                     continue;
+                // Reserve woody plants for the outer cuts. Keep all placement
+                // trials so suppressing a shrub never moves the next outcrop.
+                float outside = cover[j].z;
+                bool scrub = outside > 5.5f;
                 float noise = Mathf.PerlinNoise(.17f * p.x + 61, .17f * p.z + 17);
                 if (wild && !collar && noise > .61f && heath < 620 && cut.x > 2.4f &&
                     (map.Course || Mathf.Abs(p.x) > 24) && R(0, 1) < .18f)
                 {
-                    planting.Heath(brush, p, yard * R(.48f, 1.17f));
+                    planting.Heath(brush, p, yard * R(.48f, 1.17f), scrub);
                     heath++;
                 }
                 if (noise < .33f || R(0, 1) > (collar ? .68f : .095f))
@@ -317,11 +326,33 @@ namespace SwingScope
                 }
                 if (clumps < 6400)
                 {
+                    // The signed cuts saturate near four units. The extended
+                    // distance lets deep grass and dry fescue form separate belts.
+                    float deep = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(5.25f, 6.75f, outside));
+                    float meadow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(11, 15, outside + (noise - .5f) * 6));
+                    float dry = meadow * Mathf.Lerp(.52f, 1, Mathf.InverseLerp(.31f, .74f, noise));
                     for (int k = 0; k < 4; k++)
                     {
-                        var root = map.At(p.x + R(-.28f, .28f), p.z + R(-.28f, .28f));
-                        planting.Tuft(root, yard * R(.08f, collar ? .22f : .53f) * noise,
-                                      Color.Lerp(olive, oat, R(.13f, .93f)));
+                        float x = p.x + R(-.28f, .28f), z = p.z + R(-.28f, .28f);
+                        var surface = map.Cuts(x, z);
+                        var root = new Vector3(x, map.Height(x, z, surface), z);
+                        if (collar)
+                        {
+                            planting.Tuft(root, yard * R(.08f, .22f) * noise, Color.Lerp(olive, oat, R(.13f, .93f)));
+                            continue;
+                        }
+                        // Check each scattered root so a clump cannot straddle
+                        // the putting surround or grow back onto the fairway.
+                        bool open = surface.x > 1.40f && surface.z > .10f && surface.y > .10f;
+                        bool secondary = surface.x < 2.8f || surface.z < 1.65f;
+                        int count = secondary ? 1 : outside < 6 ? 2 : noise < .47f ? 3 : 4;
+                        float length = secondary ? .044f : Mathf.Lerp(.088f, .19f, deep) + .28f * dry;
+                        float width = secondary ? .003f : Mathf.Lerp(.0035f, .0055f, deep);
+                        float height = yard * length * R(.78f, 1.21f);
+                        float variation = R(0, 1);
+                        var tint = secondary ? shortGrass : Color.Lerp(roughGrass, deepGrass, deep);
+                        tint = Color.Lerp(tint, Color.Lerp(olive, oat, variation), dry);
+                        planting.Tuft(root, height, tint, open && k < count, yard * width);
                     }
                     clumps++;
                 }
@@ -330,12 +361,14 @@ namespace SwingScope
                 if (!map.Course && Mathf.Abs(p.x) < 16)
                     continue;
                 if (bushes % 3 == 0)
-                    Plant(p, bushes, R(.63f, 1.25f));
+                    Plant(p, bushes, R(.63f, 1.25f) * (scrub ? 1 : 0));
                 for (int k = 0; k < 14; k++)
                 {
                     var start = map.At(p.x + R(-.88f, .88f), p.z + R(-.95f, .95f));
                     var end = start + new Vector3(R(-.48f, .48f), R(.29f, 1.04f), R(-.48f, .48f));
-                    brush.Bough(start - Vector3.up * .11f, end, .48f, Color.Lerp(olive, oat, R(0, .39f)));
+                    var tint = Color.Lerp(olive, oat, R(0, .39f));
+                    if (scrub)
+                        brush.Bough(start - Vector3.up * .11f, end, .48f, tint);
                 }
                 bushes++;
             }

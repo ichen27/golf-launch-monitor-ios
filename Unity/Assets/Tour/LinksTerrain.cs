@@ -19,6 +19,11 @@ namespace SwingScope
         public readonly float water;
         public readonly LinksStyle.Layout layout;
         public bool Course => course != null;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // Native range only. Each entry matches one terrain vertex in row order
+        // and stores (surface elevation, distance from maintained grass).
+        internal Vector2[] BladeGrid { get; private set; }
+#endif
         public LinksTerrain(LinksStyle.Layout layout, PebbleCourse course = null, CoveModel range = null)
         {
             this.layout = layout;
@@ -139,7 +144,49 @@ namespace SwingScope
             return y;
         }
 
-        // Both layouts use the same indexed ground, shadow and surf channels.
+        // Signed contour bytes saturate just below four scene units. Seed from
+        // the reliable part of that band and extend only the visual distance
+        // outside greens and fairways. Leave the original signed cuts intact.
+        static void ExtendRoughDistance(Vector3[] grid, Vector4[] cuts, Vector3[] cover, int width)
+        {
+            const float seedBand = 3.5f, limit = 24f;
+            for (int i = 0; i < grid.Length; i++)
+            {
+                float edge = Mathf.Min(cuts[i].x, cuts[i].z);
+                cover[i].z = edge <= seedBand ? Mathf.Max(0, edge) : limit;
+            }
+
+            // A forward and reverse chamfer sweep in the horizontal plane.
+            // The course grid coarsens from 1 to 20 m, and the replay has
+            // large horizon cells. A fixed pixel cost would compress the cuts.
+            void Visit(int to, int from)
+            {
+                float d = cover[from].z;
+                if (d >= cover[to].z) return;
+                float dx = grid[to].x - grid[from].x, dz = grid[to].z - grid[from].z;
+                cover[to].z = Mathf.Min(cover[to].z, d + Mathf.Sqrt(dx * dx + dz * dz));
+            }
+
+            void Sweep(int step)
+            {
+                for (int k = 0; k < grid.Length; k++)
+                {
+                    int i = step > 0 ? k : grid.Length - 1 - k;
+                    if (cover[i].z <= seedBand) continue;
+                    int col = k % width;
+                    if (col > 0) Visit(i, i - step);
+                    if (k < width) continue;
+                    int prev = i - step * width;
+                    Visit(i, prev);
+                    if (col > 0) Visit(i, prev - step);
+                    if (col + 1 < width) Visit(i, prev + step);
+                }
+            }
+            Sweep(1);
+            Sweep(-1);
+        }
+
+        // All mapped layouts use the same indexed ground, shadow and surf channels.
         // The axis spacing is denser at the active hole and around the tee.
         public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees,
                           Vector3 daylightRay)
@@ -153,7 +200,7 @@ namespace SwingScope
             var cuts = new Vector4[grid.Length];
             var waves = new Vector3[grid.Length];
             var depths = new Vector2[grid.Length];
-            var cover = new Vector2[grid.Length];
+            var cover = new Vector3[grid.Length];
             var indices = new int[(w - 1) * (h - 1) * 6];
             int t = 0;
             for (int row = 0; row < h; row++)
@@ -198,6 +245,25 @@ namespace SwingScope
                     indices[t++] = i;
                 }
 
+            ExtendRoughDistance(grid, cuts, cover, w);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            static bool HalfYardAxis(List<float> axis, float start)
+            {
+                for (int i = 0; i < axis.Count; i++)
+                    if (axis[i] != start + i * .5f) return false;
+                return true;
+            }
+            if (layout == LinksStyle.Layout.Range && w == 401 && h == 721 &&
+                HalfYardAxis(xs, -100) && HalfYardAxis(ys, -340))
+            {
+                BladeGrid ??= new Vector2[grid.Length];
+                for (int i = 0; i < grid.Length; i++)
+                    BladeGrid[i] = new Vector2(grid[i].y, cover[i].z);
+            }
+            else
+                BladeGrid = null;
+#endif
+
             void Shade(float x, float z, float radius, bool cast)
             {
                 int first = xs.BinarySearch(x - radius), top = ys.BinarySearch(-z - radius);
@@ -223,7 +289,7 @@ namespace SwingScope
             ground.Clear();
             ground.indexFormat = IndexFormat.UInt32;
             ground.vertices = grid;
-            ground.uv2 = cover;
+            ground.SetUVs(1, cover);
             ground.SetUVs(2, cuts);
             ground.triangles = indices;
             ground.RecalculateNormals();

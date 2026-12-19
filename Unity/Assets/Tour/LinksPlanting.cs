@@ -58,7 +58,7 @@ namespace SwingScope
                 }
         }
         // Clumps of tapered blades. Short collars leave a clean edge around the tee.
-        internal void Tuft(Vector3 p, float h, Color tint, bool emit = true)
+        internal void Tuft(Vector3 p, float h, Color tint, bool emit = true, float width = .013f)
         {
             for (int j = 0; j < 6; j++)
             {
@@ -71,15 +71,15 @@ namespace SwingScope
                 var a = p + side * spread - up * .017f;
                 var b = a + (up * reach + Radial(bend) * .44f) * h;
                 int k = herbs.Count;
-                herbs.Add(a - side * .013f, tint * .39f, 0, 0);
-                herbs.Add(a + side * .013f, tint * .49f, 1, 0);
+                herbs.Add(a - side * width, tint * .39f, 0, 0);
+                herbs.Add(a + side * width, tint * .49f, 1, 0);
                 herbs.Add(b, tint * brightness, .5f, 1);
                 herbs.Tri(k, k + 1, k + 2);
             }
         }
 
         // Layer broad shadowed sprays below staggered sunlit tips in each coastal shrub.
-        internal void Heath(Batch leaves, Vector3 root, float scale)
+        internal void Heath(Batch leaves, Vector3 root, float scale, bool emit = true)
         {
             float rust = Mathf.PerlinNoise(root.x * .26f + 123, root.z * .26f + 31);
             Color baseTint = Color.Lerp(Hex("294725"), Hex("778238"), R(.13f, .83f));
@@ -87,9 +87,12 @@ namespace SwingScope
             for (int i = 0; i < 12; i++)
             {
                 var side = Radial(i * 2.4f) * R(.22f, 1.05f);
+                float light = R(.62f, 1.09f);
+                if (!emit)
+                    continue;
                 var centre = root + side * (.31f * scale);
                 var top = centre + (side * .54f + up * (1.04f - .48f * side.magnitude)) * scale;
-                leaves.Bough(centre - up * .09f, top, scale * .36f, baseTint * R(.62f, 1.09f));
+                leaves.Bough(centre - up * .09f, top, scale * .36f, baseTint * light);
                 if (i % 3 == 0)
                     leaves.Bough(Vector3.Lerp(centre, top, .65f), top + up * (.155f * scale), .22f * scale,
                                  tip);
