@@ -446,8 +446,9 @@ enum PortraitMode: String, CaseIterable {
       }
       reads += 1
       if last == clip.id {
-        reading = Reading(id: clip.id, speed: flight.launch.mph, carry: flight.carryYards,
-          side: flight.sideYards)
+        let displayed = session.saved.first { $0.id == clip.id }?.rangeFlight ?? flight
+        reading = Reading(id: clip.id, speed: displayed.launch.mph, carry: displayed.carryYards,
+          side: displayed.sideYards)
         feedback = mode != .practice && !eligible ? "Video only" : ""
       }
       guard let payload, let callback = reply else { return }
@@ -521,7 +522,7 @@ enum PortraitMode: String, CaseIterable {
     else {
       throw Issue("Incomplete portrait reading.")
     }
-    shot.sharedImpact = SharedImpactCapture.behind(result, club: clip.club)
+    shot.freezePortraitImpact(result, clip: clip)
     try session.link(&shot)
     do {
       try shot.save()
@@ -529,7 +530,7 @@ enum PortraitMode: String, CaseIterable {
       throw ShotSaveFailure(reason: error.localizedDescription)
     }
     session.replace(shot)
-    return (shot, launch)
+    return (shot, shot.launchForPlay ?? launch)
   }
 
   func pause(_ recorder: FullSwingRecorder, finish: Bool = false) {

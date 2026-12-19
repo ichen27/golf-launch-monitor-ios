@@ -46,3 +46,20 @@ export function project(launch, aero) {
     stepSeconds,
   });
 }
+
+// Use the same finite-contact law as the replay. Return a change in signed
+// spin components, never a replacement for the observed ball launch.
+import { strike } from "../../vision/compliant_strike.mjs";
+
+export function ironSpinDelta(clubSpeed, path, attack, face, dynamicLoft, side, height) {
+  const profile = { friction: 0.32, shearRatio: 0.035, shearDamping: 0.65, lossScale: 0.75 };
+  const delivery = { club: "7 Iron", clubSpeed, path, attack, face, dynamicLoft };
+  function components(side, height) {
+    const { spin, axis } = strike({ ...delivery, side, height }, profile);
+    const angle = (axis * Math.PI) / 180;
+    return [spin * Math.cos(angle), spin * Math.sin(angle)];
+  }
+  const center = components(0, 0);
+  const offset = components(side, height);
+  return JSON.stringify(offset.map((spin, i) => spin - center[i]));
+}

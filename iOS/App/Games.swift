@@ -292,6 +292,31 @@ extension Shot {
   var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
+    if let impact = sharedImpact, let selected = impact.selected {
+      // The saved estimate is never recalculated using a different model or
+      // editable club. Reject a mismatched shot, stale spin or changed trace.
+      guard let flight = rangeFlight, !flight.usedOpticalSpin, flight.modelVersion == 0,
+        !capture.demo, calibration.foam == nil, calibration.opticalOnly != true,
+        impact.club == "7 iron", impact.spin?.source == .estimated,
+        flight.launch.rpm == selected.prediction.rpm, flight.launch.axis == selected.prediction.axis,
+        flight.launch.mph == impact.readings[.mph]?.value,
+        flight.launch.direction == impact.readings[.direction]?.value,
+        flight.launch.elevation == impact.readings[.elevation]?.value else { return nil }
+      if impact.view == .behind {
+        guard portraitClipID == id, impactCamera == nil else { return nil }
+      } else {
+        guard portraitClipID == nil, analysis?.spin == impact.spin, let measured = analysis?.launch,
+          measured.mph == flight.launch.mph, measured.elevation == flight.launch.elevation,
+          measured.direction == flight.launch.direction,
+          (impact.view == .trail && impactCamera == nil) ||
+            (impact.view == .lead && impactCamera == .lead && impactClub == impact.club)
+        else { return nil }
+      }
+      let l = flight.launch
+      let launch = GameLaunch(speed: l.mph, loft: l.elevation, direction: l.direction,
+        spin: l.rpm, axis: l.axis)
+      return launch.valid ? launch : nil
+    }
     if let impactCamera {
       guard impactCamera.usesBurst, portraitClipID == nil, calibration.foam == nil,
         let flight = rangeFlight, flight.modelVersion == 0,

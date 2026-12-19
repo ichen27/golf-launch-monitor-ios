@@ -484,7 +484,7 @@ struct ShotReplay: View {
                     VStack(spacing: 4) {
                       Label("Club", systemImage: "scope")
                       Text(
-                        club?.speed
+                        impactData?.speed.map { String(format: "%.1f mph", $0) } ?? club?.speed
                           ?? (club == nil
                             ? "Tracking…"
                             : (club?.samples.isEmpty == true ? "No track" : "View track"))
@@ -718,7 +718,7 @@ struct ShotReplay: View {
       motionClip = clip
       return
     }
-    portraitData = .portrait(saved, club: clip.club)
+    portraitData = shot.sharedImpact?.selected == nil ? .portrait(saved, club: clip.club) : ImpactReading.saved(shot)
     checking = true
     await transport.load(shot.movie, start: max(0, times[saved.frame] - 0.15), autoplay: false)
     guard !transport.failed, !Task.isCancelled else { return }
@@ -752,7 +752,7 @@ struct ShotReplay: View {
       let path = CameraTrace(portrait: result, setup: setup, times: times)
     {
       trace = path
-      portraitData = .portrait(result, club: clip.club)
+      portraitData = shot.sharedImpact?.selected == nil ? .portrait(result, club: clip.club) : ImpactReading.saved(shot)
       faceBearing = portraitData?.face.flatMap { path.faceBearing($0, setup: setup) }
       club = await ClubReplay.portrait(clip, result: result, geometry: setup)
     }

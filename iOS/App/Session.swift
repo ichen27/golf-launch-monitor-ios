@@ -811,13 +811,7 @@ final class Session: ObservableObject {
             reason: analysis.spin?.reason)
         }
         shot.analysis = analysis
-        if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
-          shot.rangeFlight = StudyPipeline.project(
-            .init(
-              mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
-            optical: analysis.spin?.source == .optical, study: study.flight)
-        }
-        shot.sharedImpact = SharedImpactCapture.horizontal(shot)
+        shot.freezeTrailImpact(study: study)
       } catch { shot.error = error.localizedDescription }
       do {
         try shot.save()

@@ -234,3 +234,77 @@ enum SharedImpactCapture {
       opticalOnly: view == .trail && shot.calibration.opticalOnly == true)
   }
 }
+
+extension Shot {
+  mutating func freezeTrailImpact(study: StudyOptions) {
+    guard sharedImpact == nil, calibration.foam == nil, impactCamera == nil,
+      portraitClipID == nil, game == nil, stagedGame == nil else { return }
+    if let l = launchForPlay, l.valid {
+      rangeFlight = StudyPipeline.project(
+        .init(mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
+        optical: analysis?.spin?.source == .optical, study: study.flight)
+    }
+    sharedImpact = SharedImpactCapture.horizontal(self)
+    if !study.enabled { applySharedFlight() }
+  }
+
+  mutating func freezePortraitImpact(_ result: PortraitAnalysis, clip: FullSwingClip) {
+    guard result.clipID == id, clip.id == id, portraitClipID == id, sharedImpact == nil,
+      !result.manual, !clip.mountChanged, !clip.interrupted, clip.automatic?.reviewOnly != true
+    else { return }
+    sharedImpact = SharedImpactCapture.behind(result, club: clip.club)
+    if clip.club == "7 iron", result.clubFromLaunch == true,
+      let trace = result.clubApproach, let geometry = try? PortraitGeometry(clip)
+    {
+      sharedImpact?.approachDelivery = SwingDelivery.predict(approach: trace, geometry: geometry)
+    }
+    if result.clubFromLaunch == true || (result.visibleClubFrames ?? 0) >= 2 {
+      applySharedFlight()
+    }
+  }
+
+  /// Run only at the original save boundary, after camera quality and game
+  /// checks. Commit the trace and selected metrics together or keep both raw.
+  mutating func applySharedFlight(
+    model: SharedImpact.Model? = .bundled, calibration profile: IronCalibration? = .bundled
+  ) {
+    guard let impact = sharedImpact, impact.selected == nil, impact.motionReview == nil, !capture.demo,
+      calibration.foam == nil, calibration.opticalOnly != true, error == nil,
+      !capture.slowShutter, game == nil, stagedGame == nil,
+      let raw = rangeFlight, raw.modelVersion == 0, !raw.usedOpticalSpin,
+      let original = launchForPlay, original.valid,
+      raw.launch == .init(mph: original.speed, elevation: original.loft,
+        direction: original.direction, rpm: original.spin, axis: original.axis)
+    else { return }
+    var cues = [SharedImpact.Field: Double]()
+    if impact.view == .trail {
+      cues[.speed] = analysis?.ironSpeedMPH
+      cues[.lateralMM] = analysis?.ironLateralMM
+      cues[.heightMM] = analysis?.ironHeightMM
+    }
+    guard let selected = impact.selectIron(original: raw.launch, cues: cues,
+      model: model, calibration: profile) else { return }
+    // A five-frame 2D trace can improve a comparison but cannot verify the
+    // camera's depth solution. Behind needs its own supported club track.
+    if impact.view == .behind && impact.readings[.speed]?.source == .inferred {
+      sharedImpact?.motionReview = selected
+      return
+    }
+    let coefficients: [Double]
+    if impact.view == .behind {
+      guard let portrait = try? PortraitAnalysis.flightCoefficients() else { return }
+      coefficients = portrait
+    } else {
+      coefficients = RegulationFlight.flightProfile
+    }
+    let launch = RegulationProjection.LaunchState(mph: raw.launch.mph,
+      elevation: raw.launch.elevation, direction: raw.launch.direction,
+      rpm: selected.prediction.rpm, axis: selected.prediction.axis)
+    guard let flight = RegulationFlight.flight(launch, optical: false, coefficients: coefficients)
+    else { return }
+    var updated = self
+    updated.rangeFlight = flight
+    updated.sharedImpact?.selected = selected
+    if updated.launchForPlay?.valid == true { self = updated }
+  }
+}

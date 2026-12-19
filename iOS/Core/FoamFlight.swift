@@ -168,6 +168,18 @@ enum ClubImpact {
 }
 
 enum RegulationFlight {
+  /// Back and right components, rpm relative to centered contact.
+  static func ironSpinDelta(
+    speed: Double, path: Double, attack: Double, face: Double, loft: Double,
+    lateralMM: Double, heightMM: Double
+  ) -> SIMD2<Double>? {
+    guard let v: [Double] = NativePhysics.call("ironSpinDelta",
+      [speed, path, attack, face, loft, lateralMM, heightMM]),
+      v.count == 2, v.allSatisfy(\.isFinite)
+    else { return nil }
+    return SIMD2(v[0], v[1])
+  }
+
   // Use one aerodynamic profile for all captured launches, independent of
   // the network that supplied launch conditions. Keep private fits on device.
   static let defaults = [0.21, 0.18, 0.1, 1.6, 3.0]

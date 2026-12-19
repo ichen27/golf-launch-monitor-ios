@@ -187,3 +187,25 @@ test(
     near(result.impact_result.ball_rotational_j, contact.diagnostics.ball_rotational_j, 1e-8)
   },
 )
+
+test('the phone bundle returns the same signed offset response as the finite contact solver', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { runInNewContext } = await import('node:vm')
+  const code = readFileSync(new URL('../iOS/Fixtures/NativePhysics.js', import.meta.url), 'utf8')
+  const { ironSpinDelta } = runInNewContext(code + '; NativePhysics')
+  const profile = { friction: 0.32, shearRatio: 0.035, shearDamping: 0.65, lossScale: 0.75 }
+  function xy(delivery) {
+    const { spin, axis } = strike(delivery, profile)
+    const angle = (axis * Math.PI) / 180
+    return [spin * Math.cos(angle), spin * Math.sin(angle)]
+  }
+  for (const [side, height] of [[0, 0], [-16, 9], [16, -7], [-14, -9], [7, 11]]) {
+    const input = { ...offCenter, side, height }
+    const { clubSpeed, path, attack, face, dynamicLoft } = input
+    const expected = xy(input)
+    const origin = xy({ ...input, side: 0, height: 0 })
+    const out = JSON.parse(ironSpinDelta(clubSpeed, path, attack, face, dynamicLoft, side, height))
+    for (let i = 0; i < 2; i++) near(out[i], expected[i] - origin[i], 1e-8)
+  }
+  assert.throws(() => ironSpinDelta(81, 0, -4, 0, 25, -35.5, 3.6), /in-bounds/)
+})
