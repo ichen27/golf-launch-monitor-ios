@@ -199,7 +199,7 @@ namespace SwingScope
                 if (k == 312)
                     Inspect(new Vector3(.58f, 1.88f, -4.2f), new Vector3(0, .1f, 5.1f), 47);
                 // Survey the same lie on the triangulated half-yard mesh in both versions.
-                if (k >= 400 && k < 430)
+                if ((k >= 400 && k < 430) || (k >= 500 && k < 692))
                 {
                     Vector3 At(float x, float z)
                     {
@@ -228,6 +228,16 @@ namespace SwingScope
                                 ? cover[Mathf.RoundToInt(2 * (x + 100)) + 401 * Mathf.RoundToInt(2 * (340 - z))].z
                                 : 0;
                         Debug.Log($"LIE key={k} at={here} cut={cut} wide={wide:F2}");
+                    }
+                    // Two four-second inspection moves. Keep the ball at a fixed
+                    // world coordinate while the camera rises and turns.
+                    if (k >= 500)
+                    {
+                        float t = Mathf.SmoothStep(0, 1, (k - 500) % 96 / 95f);
+                        if (k < 596)
+                            Lie(-43, 94, 28 - 22 * t, 1.52f + .61f * t, .49f + .51f * t);
+                        else
+                            Lie(46.5f, 265, 13 - 24 * t, 2.16f - .56f * t, .97f - .55f * t);
                     }
                     switch (k)
                     {
@@ -300,6 +310,21 @@ namespace SwingScope
                     case 422:
                         Lie(42.5f, 264, -30, 1.12f, .54f);
                         break;
+                    case 423:
+                        Lie(-43, 94, 28, 1.52f, .49f);
+                        break;
+                    case 424:
+                        Lie(56.25f, 264, -31, 1.72f, .51f);
+                        break;
+                    case 425:
+                        Lie(46.5f, 265, -6, 1.6f, .42f);
+                        break;
+                    case 426:
+                        Lie(-42, 96, 36, 3.2f, 1.6f);
+                        break;
+                    case 427:
+                        Lie(50, 255, 8, 4.4f, 2.18f);
+                        break;
                     }
                 }
                 trace.positionCount = Math.Max(0, idx - 36 + 1);
@@ -315,13 +340,43 @@ namespace SwingScope
                     if (!batch)
                         batch = range.transform.Find("Grass around the ball")?.GetComponent<MeshRenderer>();
                     bool active = batch && batch.enabled;
-                    if ((k >= 401 && k <= 406 || k == 0 || k == 240) && !active)
+                    if ((k >= 401 && k <= 406 || k == 0 || k == 240 || k >= 500) && !active)
                         throw new Exception($"Missing near grass at {k}");
-                    if ((k == 400 || k == 94 || k == 180 || k == 311 || k == 407 || k == 408) && active)
+                    if ((k == 94 || k == 180 || k == 311 || k == 407 || k == 408) && active)
                         throw new Exception($"Unexpected grass at {k}");
                     if (active)
                     {
-                        int count = batch.GetComponent<MeshFilter>().sharedMesh.vertexCount / 3;
+                        var grassMesh = batch.GetComponent<MeshFilter>().sharedMesh;
+                        int count = grassMesh.vertexCount / 3;
+                        if (k == 400)
+                        {
+                            // Outer clumps can be visible across the putting green.
+                            foreach (var v in grassMesh.vertices)
+                                if (new Vector2(v.x - b.x, v.z - b.z).sqrMagnitude < 1)
+                                    throw new Exception("Grass in the putting sample");
+                        }
+                        if (k == 414 && Environment.GetEnvironmentVariable("COVE_VERIFY_DISTANCE") == "1")
+                        {
+                            var tips = new System.Collections.Generic.List<Vector4>();
+                            grassMesh.GetUVs(0, tips);
+                            int[] layers = new int[3];
+                            var roots = grassMesh.vertices;
+                            for (int v = 2; v < roots.Length; v += 3)
+                            {
+                                if (tips[v].w == 0)
+                                    continue;
+                                int layer = Mathf.FloorToInt(tips[v].w / 4);
+                                if (layer < 0 || layer >= layers.Length)
+                                    throw new Exception("Invalid grass band");
+                                var root = roots[v] - (Vector3)tips[v];
+                                float d = new Vector2(root.x - b.x, root.z - b.z).magnitude;
+                                if (d >= (1 << layer) && d < (2 << layer))
+                                    ++layers[layer];
+                            }
+                            if (layers.Any(number => number == 0))
+                                throw new Exception("Missing grass band");
+                            Debug.Log("TURF grass bands " + string.Join(",", layers));
+                        }
                         if (count < 1 || count > 56064)
                             throw new Exception($"Invalid blade count at {k}");
                         maxBlades = Math.Max(maxBlades, count);

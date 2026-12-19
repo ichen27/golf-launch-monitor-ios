@@ -45,8 +45,8 @@ namespace SwingScope
         // crossing a 1/3 yard cell. The border fades inside the shared area.
         sealed class CloseGrass
         {
-            const int Width = 72, MaxBlades = 9, OuterWidth = 56, Sprays = 3;
-            const int Capacity = (Width * Width * MaxBlades + OuterWidth * OuterWidth * Sprays) * 3;
+            const int Width = 72, MaxBlades = 9, Rings = 3, Radius = 23, Sprays = 3;
+            const int Capacity = (Width * Width * MaxBlades + Rings * (2 * Radius) * (2 * Radius) * Sprays) * 3;
             const float Step = 1f / 24;
             readonly Vector3[] positions = new Vector3[Capacity];
             readonly Vector4[] bend = new Vector4[Capacity];
@@ -155,50 +155,69 @@ namespace SwingScope
                 }
             }
 
-            // Tapered sprays carry the texture beyond individually modeled stems.
-            // Each triangle uses the fourth coordinate to shade several thin blades.
-            int AddSprays(LinksTerrain map, int x, int z, int n)
+            // World-aligned clumps overlap at three scales. Their spacing
+            // doubles with distance so extending the view costs a fixed number
+            // of sites per band. The center can move 1/6 yard on either axis
+            // before a rebuild. Include the full jitter and motion margins.
+            int AddSprays(LinksTerrain map, int x, int z, int n, int ring)
             {
-                const float stride = 4 * Step;
-                for (int j = z / 4 - OuterWidth / 2; j < z / 4 + OuterWidth / 2; ++j)
-                    for (int i = x / 4 - OuterWidth / 2; i < x / 4 + OuterWidth / 2; ++i)
+                int scale = 1 << ring;
+                float stride = 4 * scale * Step;
+                float centerX = x * Step, centerZ = z * Step;
+                int originX = Mathf.FloorToInt(centerX / stride);
+                int originZ = Mathf.FloorToInt(centerZ / stride);
+                float margin = .24f + .71f * stride;
+                float outer = 3.3f * scale + margin;
+                float inner = Mathf.Max(0, (ring == 0 ? .36f : .77f * scale) - margin);
+                float tag = 4 * ring;
+                for (int j = originZ - Radius; j < originZ + Radius; ++j)
+                    for (int i = originX - Radius; i < originX + Radius; ++i)
                     {
-                        uint seed = unchecked((uint)(i * 71432803 ^ j * 25189117)) | 1u;
-                        float east = (i + .5f) * stride;
-                        float north = (j + .5f) * stride;
-                        if (Mathf.Abs(east) > 99.6f || north < -19.6f || north > 339.6f)
+                        uint seed = unchecked((uint)(i * 71432803 ^ j * 25189117 ^ ring * 73856093)) | 1u;
+                        float east = (i + .5f) * stride, north = (j + .5f) * stride;
+                        float dx = east - centerX, dz = north - centerZ;
+                        float distance2 = dx * dx + dz * dz;
+                        if (distance2 < inner * inner || distance2 > outer * outer)
                             continue;
-                        float dx = east - x * Step, dz = north - z * Step;
-                        if (dx * dx + dz * dz > 4.62f * 4.62f)
+                        float safe = 1.65f * stride;
+                        if (Mathf.Abs(east) > 100 - safe || north < -20 + safe || north > 340 - safe)
                             continue;
                         Vector4 cuts = map.Cuts(east, north);
-                        if (cuts.x < 1.52f || cuts.y < .26f || cuts.z < .24f || cuts.w < .62f)
+                        if (cuts.x < 1.3f + safe || cuts.y < safe || cuts.w < .3f + safe)
                             continue;
                         Cut(map, cuts, east, north, out float height, out _, out float patch, out Color tint);
-                        for (int k = 0; k < Sprays; ++k)
+                        // Keep the short turf continuous on the far side of a
+                        // cut. Shorten only clumps that straddle the mowing line.
+                        float kept = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-safe, safe, cuts.z));
+                        height = Mathf.Lerp(.015f, height, kept);
+                        int sprays = cuts.z <= 0 ? 1 : Sprays;
+                        for (int k = 0; k < sprays; ++k)
                         {
                             float px = east + (Next(ref seed) - .5f) * stride;
                             float pz = north + (Next(ref seed) - .5f) * stride;
-                            float angle = 3.14159f * (k + Next(ref seed)) / Sprays;
-                            float half = .104f + .054f * Next(ref seed);
-                            float sideX = half * Mathf.Cos(angle), sideZ = half * Mathf.Sin(angle);
+                            float angle = 3.14159f * (k + Next(ref seed)) / sprays;
+                            float span = stride * (.77f + .36f * Next(ref seed));
+                            float sideX = span * Mathf.Cos(angle), sideZ = span * Mathf.Sin(angle);
                             Vector3 Foot(float u, float v) =>
                                 new Vector3(u, Sample(map.BladeGrid, u, v).x - .008f, v);
                             positions[n] = Foot(px - sideX, pz - sideZ);
                             positions[n + 1] = Foot(px + sideX, pz + sideZ);
-                            float h = height * (.63f + .49f * Next(ref seed));
-                            var slope = new Vector3((patch - .87f + .82f * Next(ref seed)) * h,
+                            float h = height * (.84f + .69f * Next(ref seed));
+                            var slope = new Vector3((1.16f * patch - .85f + .82f * Next(ref seed)) * h,
                                                     h, (.82f * Next(ref seed) - .33f) * h);
                             positions[n + 2] = (positions[n] + positions[n + 1]) * .5f + slope;
-                            var c = tint * (.84f + .30f * Next(ref seed));
-                            colors[n] = c * .48f;
-                            colors[n + 1] = c * .62f;
-                            c *= 1.18f;
+                            var c = tint * (.90f + .22f * Next(ref seed));
+                            float contrast = height < .02f ? .42f : 1f - .16f * ring;
+                            colors[n] = c * (1 - .32f * contrast);
+                            colors[n + 1] = c * (1 - .20f * contrast);
+                            c *= 1 + .27f * contrast;
                             c.a = Next(ref seed);
                             colors[n + 2] = c;
-                            bend[n] = new Vector4(0, 0, 0, 1);
-                            bend[n + 1] = new Vector4(0, 0, 0, 2);
-                            bend[n + 2] = new Vector4(slope.x, slope.y, slope.z, 1.5f);
+                            // Offset each crown to vary the lay of its blades.
+                            float crown = 1.5f + .23f * (Next(ref seed) - .5f);
+                            bend[n] = new Vector4(0, 0, 0, tag + 1);
+                            bend[n + 1] = new Vector4(0, 0, 0, tag + 2);
+                            bend[n + 2] = new Vector4(slope.x, slope.y, slope.z, tag + crown);
                             n += 3;
                         }
                     }
@@ -266,7 +285,8 @@ namespace SwingScope
                             n += 3;
                         }
                     }
-                n = AddSprays(map, x, z, n);
+                for (int ring = 0; ring < Rings; ++ring)
+                    n = AddSprays(map, x, z, n, ring);
                 mesh.Clear(false);
                 if (n == 0)
                     return;

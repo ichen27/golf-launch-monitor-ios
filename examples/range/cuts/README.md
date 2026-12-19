@@ -21,6 +21,8 @@ The previous version is [the four-refinement study at cbcea09](https://github.co
 | Landing | 180 | [Image](before/landing.jpg) | [Image](after/landing.jpg) | First bounce at the end of the tracer |
 | Tee | 0 | [Image](before/tee.jpg) | [Image](after/tee.jpg) | Short grass between the markers |
 
+The comparison above preserves the first dense version at [245b74f](https://github.com/ichen27/golf-launch-monitor-ios/tree/245b74f/examples/range/cuts). The [background comparison](../distance/README.md) follows the grass farther away from the ball.
+
 ## How the grass works
 
 [Mapped terrain](../../../Unity/Assets/Tour/LinksTerrain.cs) keeps its green, bunker, fairway and water or tee channels. They saturate just short of four scene units. Two sweeps over the horizontal grid extend the distance from maintained turf to 24 units in UV2.z. This field drives appearance only. It leaves the original contours, lie rules, camera, ball scale and shot physics in place.
@@ -61,7 +63,7 @@ mkdir -p "$SCRATCH/track"
 cp examples/range/turf/capture/frames.json "$SCRATCH/track/"
 for side in before after
 do
-  ref=HEAD
+  ref=245b74f
   if [ "$side" = before ]; then ref=cbcea09; fi
   git archive "$ref" Unity/Assets Unity/Packages Unity/ProjectSettings | tar -x -C "$SCRATCH"
   cp examples/range/cuts/capture/CutProof.cs "$SCRATCH/Unity/Assets/"

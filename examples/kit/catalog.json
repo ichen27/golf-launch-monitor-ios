@@ -156,11 +156,11 @@
       "name": "Grass around the ball",
       "category": "Landscapes",
       "source": "CloseGrass.cs",
-      "description": "Tapered blades follow the native practice range mesh from the putting collar to tall meadow grass. Selected stems bend so the ball stays visible.",
-      "use": "Use CoveRange with the half-yard LinksTerrain range grid. The close mesh rebuilds when the ball crosses a third of a yard. The putting green uses filtered grain and needs no individual blades.",
+      "description": "Individual blades near the ball blend into three overlapping layers of clumps on the native range. The outer layer tapers off by 13.2 yards.",
+      "use": "Use CoveRange with the half-yard range grid. The fourth texture coordinate identifies each group of stems. Keep the shader fades within the grid margins. The putting green uses filtered grain.",
       "views": [
-        "range/cuts/after/rough.jpg",
-        "range/cuts/after/fescue.jpg"
+        "range/distance/after/rough.jpg",
+        "range/distance/after/fescue.jpg"
       ],
       "related": [
         "GolfTurf.cs",

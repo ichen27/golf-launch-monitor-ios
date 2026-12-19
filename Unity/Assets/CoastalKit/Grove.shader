@@ -42,7 +42,18 @@ Shader "SwingScope/TourGrove"
                     float3 camera=_WorldSpaceCameraPos-_GolfBall.xyz;
                     float fade=1-smoothstep(.23+.38*color.a,.99+.33*color.a,d);
                     if(uv.w>0)
-                        fade=smoothstep(.50,.98,d)*(1-smoothstep(1.10+.65*color.a,3.65+.45*color.a,d));
+                    {
+                        // Overlap the next band before shortening this one.
+                        // A different end per clump breaks up concentric edges.
+                        float band=floor(uv.w*.25);
+                        float r=d*exp2(-band);
+                        float entry=band<.5 ? .36 : .77;
+                        fade=smoothstep(entry,entry+.46,r);
+                        float variation=sin(root.x*1.8+root.z*.7)*cos(root.z*1.4);
+                        float finish=2.43+.67*color.a+.2*variation;
+                        float onset=band<1.5 ? 1.55 : 1.04;
+                        fade*=1-smoothstep(onset+.6*color.a,finish,r);
+                    }
                     fade*=1-smoothstep(.58*_GrassFade.x,_GrassFade.x,length(camera));
                     float press=lerp(.10,1,smoothstep(.033,.132,d));
                     o.world=root+uv.xyz*press*fade*_GrassFade.y;
@@ -72,7 +83,11 @@ Shader "SwingScope/TourGrove"
             o.normal=TransformObjectToWorldNormal(normal);
             o.uv=uv.xy;
             if(_Kind==7)
-                o.uv=uv.w>0 ? float2(uv.w-1,uv.y>0 ? 1 : 0) : float2(-1,-1);
+            {
+                float band=floor(uv.w*.25);
+                float across=uv.w-(4*band+1);
+                o.uv=uv.w>0 ? float2(across*(32+9*band),uv.y>0 ? 1 : 0) : float2(-1,-1);
+            }
             o.color=color.rgb;
             return o;
         }
@@ -125,11 +140,11 @@ Shader "SwingScope/TourGrove"
                     {
                         // Stagger the tips and alternate light and shade within
                         // a tapered spray. Solid bases keep the roots continuous.
-                        float stem=29*i.uv.x+1.06*i.uv.y;
+                        float stem=i.uv.x+1.18*i.uv.y;
                         float tone=frac(floor(stem)*.61803+.36);
                         float edge=abs(frac(stem)-.5);
-                        clip(.38-(.31+.24*tone)*i.uv.y-edge);
-                        c*=.66+.71*tone;
+                        clip(.37-(.29+.24*tone)*i.uv.y-edge);
+                        c*=.76+.52*tone;
                     }
                     half contact=smoothstep(.018,.049,distance(p.xz,_GolfBall.xz));
                     c*=half3(.46,.52,.60)+half3(.76,.69,.53)*.78*shade;

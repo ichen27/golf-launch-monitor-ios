@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "269a3df8684f",
+    "revision": "b816c906db7b",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "8c94adddd6c5",
+    "revision": "38f38d9faca1",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "35d1d1115111",
+    "revision": "cf497e17b21c",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "b695cb6668ff",
+    "revision": "f46835170b7c",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "c5f858ed393c",
+    "revision": "868a6ba59ea4",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "b79c2beaf9ee",
+    "revision": "8a310b9c7895",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -387,7 +387,7 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "183139c3eb72",
+    "revision": "b8dec2b94f9d",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
@@ -419,11 +419,11 @@ const pieces = [
     "name": "Grass around the ball",
     "category": "Landscapes",
     "source": "CloseGrass.cs",
-    "description": "Tapered blades follow the native practice range mesh from the putting collar to tall meadow grass. Selected stems bend so the ball stays visible.",
-    "use": "Use CoveRange with the half-yard LinksTerrain range grid. The close mesh rebuilds when the ball crosses a third of a yard. The putting green uses filtered grain and needs no individual blades.",
+    "description": "Individual blades near the ball blend into three overlapping layers of clumps on the native range. The outer layer tapers off by 13.2 yards.",
+    "use": "Use CoveRange with the half-yard range grid. The fourth texture coordinate identifies each group of stems. Keep the shader fades within the grid margins. The putting green uses filtered grain.",
     "views": [
-      "range/cuts/after/rough.jpg",
-      "range/cuts/after/fescue.jpg"
+      "range/distance/after/rough.jpg",
+      "range/distance/after/fescue.jpg"
     ],
     "related": [
       "GolfTurf.cs",
@@ -431,7 +431,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "3ab535e183bc",
+    "revision": "9a931ff61749",
     "guid": "b1323be79ac046b7add56b7807f9def4"
   },
   {
@@ -511,7 +511,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "bae3ade62dbe",
+    "revision": "b467ce74e342",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -530,7 +530,7 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "5d47bbcf1b5b",
+    "revision": "4125bcea4c9e",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
@@ -645,7 +645,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "53934bc3dfb7",
+    "revision": "1b78175ee2d9",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -720,7 +720,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "5fcae3cfdc88",
+    "revision": "0b4a60a81fb4",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -750,7 +750,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "3a9897622c43",
+    "revision": "feb5754137ed",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {
