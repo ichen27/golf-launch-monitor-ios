@@ -34,6 +34,8 @@ From the repository root with the [Python 3.13 environment](../README.md), run
 python iOS/Tools/validate_shared.py private/SwingScope private/attempts.csv > private/report.json
 ```
 
+Add `--flight` to compare the flight actually saved in `rangeFlight` with the original spin. In this mode the candidate column includes the camera fallback when the shared estimate was withheld. The status counts separate shared flights, camera flights, missing traces and unavailable evidence. Rows without a shared snapshot remain outside the comparison. Motion-only proposals never count as played. The scorer rejects inconsistent launch or spin values for a selected shot and mixed calibration IDs. Without this option, candidate still means the base network's independent proposal.
+
 Add `--details` for signed residuals by attempt ID. The scorer rejects demo shots, unresolved UUIDs, inconsistent views, duplicate pairings and mixed model IDs. A saved candidate requires a model ID. No-reads can lack one. The roster defines the denominator, so reconcile its counts against the original log.
 
 ## Read the report

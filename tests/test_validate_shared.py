@@ -32,6 +32,53 @@ class SharedValidationTests(unittest.TestCase):
         (directory / "shot.json").write_text(json.dumps(shot))
         return uid
 
+    def test_flight_counts_selections_fallbacks_and_absent_projections(self):
+        def case(rpm, selected):
+            uid = self.save(
+                "trail",
+                modelID="v2",
+                spin=dict(rpm=4600, axisDegrees=0, source="estimated"),
+                readings={
+                    k: dict(value=v)
+                    for k, v in zip(
+                        ("mph", "elevation", "direction"), (110, 20, 0), strict=True
+                    )
+                },
+                candidate=dict(rpm=9000, axis=0, delivery={}),
+            )
+            path = self.root / uid / "shot.json"
+            shot = json.loads(path.read_text())
+            if rpm:
+                shot["rangeFlight"] = dict(
+                    launch=dict(mph=110, elevation=20, direction=0, rpm=rpm, axis=0),
+                    usedOpticalSpin=False,
+                )
+            if selected:
+                shot["sharedImpact"]["selected"] = dict(
+                    calibrationID="one", prediction=dict(rpm=5000, axis=0, delivery={})
+                )
+            path.write_text(json.dumps(shot))
+            return uid
+
+        shots = [case(5000, True), case(4600, False), case(None, False)]
+        self.csv.write_text(
+            HEADER + "".join(f"{i},trail,{uid},5000,0\n" for i, uid in enumerate(shots))
+        )
+        report = evaluate(self.root, self.csv, flight=True)
+        self.assertEqual(report["calibration_id"], "one")
+        view = report["views"]["trail"]
+        self.assertEqual(
+            view["status"], dict(shared_flight=1, camera_flight=1, no_flight=1)
+        )
+        self.assertEqual(view["common"]["gained"], 1)
+        self.assertEqual(
+            evaluate(self.root, self.csv)["views"]["trail"]["common"]["gained"], 0
+        )
+        with self.assertRaisesRegex(ValueError, "does not match flight"):
+            read_impact(self.root, case(4500, True), "trail", flight=True)
+        with self.assertRaisesRegex(ValueError, "without a flight"):
+            read_impact(self.root, case(None, True), "trail", flight=True)
+
     def test_absent_camera_is_independent_of_requested_view(self):
         uid = self.save(None)
         self.assertEqual(read_impact(self.root, uid, "trail")[1], "no_shared_impact")

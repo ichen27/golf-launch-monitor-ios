@@ -40,7 +40,7 @@ def number(field, value):
     return x
 
 
-def read_impact(root, uid, view):
+def read_impact(root, uid, view, *, flight=False):
     if not uid:
         return {}, "no_shot"
     shot = json.loads((root / uid / "shot.json").read_text(encoding="utf-8"))
@@ -58,10 +58,48 @@ def read_impact(root, uid, view):
         return {}, "no_shared_impact"
     if impact["view"] != view:
         raise ValueError("camera does not match sharedImpact.view")
+    if flight:
+        # Score what actually went into the trajectory. A comparison or a
+        # five-frame motion proposal alone cannot turn a no-read into a hit.
+        selected = impact.get("selected")
+        projection = shot.get("rangeFlight") or {}
+        launch = projection.get("launch")
+        if not launch:
+            if selected:
+                raise ValueError("shared selection without a flight")
+            return {**impact, "candidate": None}, "no_flight"
+        if selected:
+            proposal = selected["prediction"]
+            if (
+                proposal["rpm"] != launch["rpm"]
+                or proposal["axis"] != launch["axis"]
+                or projection.get("usedOpticalSpin") is not False
+                or impact["spin"]["source"] != "estimated"
+                or any(
+                    launch[k] != impact["readings"][k]["value"]
+                    for k in ("mph", "elevation", "direction")
+                )
+            ):
+                raise ValueError("shared selection does not match flight")
+            return {**impact, "candidate": proposal}, "shared_flight"
+        original = impact["spin"]
+        if (
+            original["rpm"] != launch["rpm"]
+            or original["axisDegrees"] != launch["axis"]
+        ):
+            raise ValueError("original spin does not match flight")
+        # A projected edge does not establish a face-centered strike.
+        delivery = {
+            field: reading["value"]
+            for field, reading in impact.get("readings", {}).items()
+            if field in DELIVERY.values() and reading.get("source") != "projected"
+        }
+        camera = dict(rpm=launch["rpm"], axis=launch["axis"], delivery=delivery)
+        return {**impact, "candidate": camera}, "camera_flight"
     return impact, "saved"
 
 
-def predictions(impact):
+def predictions(impact, *, camera=False):
     candidate, recorded = {}, {}
     original = impact.get("spin") or {}
     source = original.get("source", "unavailable")
@@ -74,7 +112,9 @@ def predictions(impact):
         raise ValueError("unknown recorded spin source")
     saved = impact.get("candidate")
     if saved is not None:
-        if not isinstance(impact.get("modelID"), str) or not impact["modelID"].strip():
+        if not camera and (
+            not isinstance(impact.get("modelID"), str) or not impact["modelID"].strip()
+        ):
             raise ValueError("candidate missing modelID")
         candidate = {
             "spin_rpm": number("spin_rpm", saved["rpm"]),
@@ -221,7 +261,8 @@ def summarize(attempts, fields):
     )
 
 
-def evaluate(root, references, details=False):
+def evaluate(root, references, details=False, *, flight=False):
+    calibrations = set()
     by_view = defaultdict(list)
     seen, shots, models = set(), set(), set()
     with references.open(encoding="utf-8-sig", newline="") as stream:
@@ -251,8 +292,16 @@ def evaluate(root, references, details=False):
                 truth = {k: number(k, row[k]) for k in (*SPIN, *fields) if row[k]}
                 if outcome not in ("strike", "whiff") or (outcome == "whiff" and truth):
                     raise ValueError("expected strike or whiff with blank references")
-                impact, status = read_impact(root, uid, view)
-                candidate, recorded, source = predictions(impact)
+                impact, status = read_impact(root, uid, view, flight=flight)
+                if flight and (
+                    cfg := (impact.get("selected") or {}).get("calibrationID")
+                ):
+                    calibrations.add(cfg)
+                    if len(calibrations) > 1:
+                        raise ValueError("mixed flight calibrations")
+                candidate, recorded, source = predictions(
+                    impact, camera=status == "camera_flight"
+                )
                 if impact.get("modelID"):
                     models.add(impact["modelID"])
                 if len(models) > 1:
@@ -279,7 +328,12 @@ def evaluate(root, references, details=False):
     if details:
         for v, rows in by_view.items():
             views[v]["residuals"] = rows
-    return dict(model_id=next(iter(models), None), views=views)
+    result = dict(model_id=next(iter(models), None), views=views)
+    if flight:
+        result.update(
+            comparison="saved_flight", calibration_id=next(iter(calibrations), None)
+        )
+    return result
 
 
 def main():
@@ -291,9 +345,14 @@ def main():
     parser.add_argument(
         "--details", action="store_true", help="include attempt IDs and signed errors"
     )
+    parser.add_argument(
+        "--flight",
+        action="store_true",
+        help="score selected and camera fallback flights instead of review proposals",
+    )
     args = parser.parse_args()
     try:
-        result = evaluate(args.shots, args.references, args.details)
+        result = evaluate(args.shots, args.references, args.details, flight=args.flight)
         print(json.dumps(result, indent=2, allow_nan=False))
     except (OSError, ValueError, csv.Error) as exc:
         parser.error(str(exc))

@@ -1,6 +1,6 @@
 # Seven-iron camera reconstruction
 
-The [previous contact review](IRON-SPIN.md) suggested that measuring the strike location, club speed and loft more accurately might improve spin. This offline replay keeps the contact solver and its material parameters fixed. The app and production scoring are unchanged.
+The [previous contact review](IRON-SPIN.md) suggested that measuring the strike location, club speed and loft more accurately might improve spin. This offline replay keeps the contact solver and its material parameters fixed. This experiment left scoring unchanged. See [seven-iron flight](IRON-FLIGHT.md) for the later device integration and its separate replay.
 
 ## Results on recorded swings
 
