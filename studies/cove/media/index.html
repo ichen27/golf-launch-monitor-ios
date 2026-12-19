@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dimple · Cypress Cove driving range</title>
+<title>Dimple · Cypress Cove · Unity 6 and Unreal Engine 5.9</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;background:#0a1617;color:#f4f4eb;font:16px/1.5 system-ui,sans-serif}
@@ -18,7 +18,10 @@ h1,h2,p,figure{margin:0}
 h1{font-size:clamp(31px,4vw,55px);font-weight:550;line-height:1.14;letter-spacing:-.048em;margin:24px 0 10px}
 h2{font-size:26px;font-weight:530;letter-spacing:-.035em}
 p{color:#b4c9c7;max-width:86ch;text-wrap:pretty}
-.note{color:#f2c28b}
+.unity{color:#9cdeb3}.unreal{color:#ffbf83}
+.unity,.unreal{font-weight:560}
+a:focus-visible,button:focus-visible{outline:2px solid #ffbf83;outline-offset:4px}
+.line small{max-width:100%}
 video,img{width:100%;display:block;border-radius:5px}
 video{background:#112324;aspect-ratio:2560/852;margin:22px 0 14px}
 button{font:inherit;color:inherit;background:#152828;cursor:pointer;border:1px solid #334844;border-radius:5px;padding:7px 14px}
@@ -39,26 +42,28 @@ footer{border-top:1px solid #2b4140;padding-top:20px;font-size:14px}
 <nav><a href="Drive.mp4" download>Download video</a><a href="#stills">Stills</a><a href="#pieces">Course pieces</a><a href="Cove.zip" download>UE5 project</a></nav></header>
 <main>
 <h1>Cypress Cove driving range</h1>
-<p>One simulated drive on the same range, with matching camera paths. Unity WebGL is on the left. The right shows the new assets in OpenGL. <span class="note">Unreal Engine footage is still pending.</span></p>
-<video muted loop playsinline autoplay controls preload="auto" poster="address.jpg" aria-label="Unity and OpenGL course study, side by side"></video>
-<div class="line"><div id="moments"></div><small>158 mph ball speed &nbsp; / &nbsp; 235.5 yd carry &nbsp; / &nbsp; 247.4 yd total</small></div>
+<p><span class="unity">Unity 6 WebGL</span> on the left and <span class="unreal">Unreal Engine 5.9 on Mac with Metal</span> on the right. Both cameras follow the same simulated drive for 264 frames at 24 fps.</p>
+<video muted loop playsinline autoplay controls preload="auto" poster="address.jpg" aria-label="11-second simulated drive. Unity 6 WebGL on the left and Unreal Engine 5.9 on the right."></video>
+<div class="line"><div id="moments" role="group" aria-label="Pause at a shot phase"></div><small>158 mph ball speed &nbsp; / &nbsp; 235.5 yd carry &nbsp; / &nbsp; 247.4 yd total</small></div>
 <section id="stills">
 <div class="line"><h2>Matched views</h2><a id="save" download href="address.jpg">Save this pair</a></div>
-<div id="views"></div>
-<figure><a id="full" href="address.jpg"><img id="pair" src="address.jpg" alt="Address, Unity and course study"></a><figcaption id="caption"></figcaption></figure>
+<div id="views" role="group" aria-label="Select a matched camera view"></div>
+<figure><a id="full" href="address.jpg"><img id="pair" src="address.jpg" alt="Address in Unity 6 WebGL and Unreal Engine 5.9"></a><figcaption id="caption" aria-live="polite"></figcaption></figure>
 </section>
 <section id="pieces">
-<h2>Course pieces</h2>
-<p>35 reviews, two views each. Select a sheet to inspect it at full size.</p>
+<div class="line"><h2>Course pieces</h2><a href="Components.zip" download>Download all 70 views</a></div>
+<p>These three OpenGL sheets show the two views used to review each of the 35 pieces before assembly. Select a sheet to inspect it at full size.</p>
 <div class="cards">
 <a href="specimens.jpg"><img loading="lazy" alt="Plant, equipment and stone studies" src="specimens.jpg">Vegetation and equipment</a>
 <a href="surfaces.jpg"><img loading="lazy" alt="Paired studies of the five targets and landscape" src="surfaces.jpg">Terrain, water and five greens</a>
 <a href="bunkers.jpg"><img loading="lazy" alt="Paired studies of eleven bunkers" src="bunkers.jpg">Eleven bunker profiles</a></div>
-<h2>What the comparison shows</h2>
-<p>These are two art treatments. The Unity explorer supplies the existing scenery. Both views use the same 3D ball and orange tracer added for this replay. The flight plays over six seconds, followed by an illustrative bounce and roll. Water, haze, mowing patterns and vegetation differ. The new scene is packaged for Unreal’s USD Stage Editor. Its materials and performance on iPhone remain untested.</p>
+<h2>How to read the comparison</h2>
+<p>Five pairs follow the drive and four show course details. Both views use the same camera positions and range layout. The Unreal scene has new artwork, materials and lighting, so the engine alone cannot explain the visual differences.</p>
+<p style="margin-top:12px">Each side displays at 1280 × 720. Unity rendered at that size. Unreal rendered at 1920 × 1080 before downsampling, which can smooth fine edges in the grass and trees.</p>
+<p style="margin-top:12px">Both views use the same projected 42.67 mm ball and orange tracer, added after capture. The flight plays over six seconds, followed by an illustrative bounce and roll. Playback speed is fixed. This study does not measure iPhone performance.</p>
 </section>
 </main>
-<footer><a href="Cove.zip" download>Editable UE5 project and USD scene</a><a href="frames.json" download>Camera and ball samples</a><a href="review.json" download>Review record</a></footer>
+<footer><a href="Cove.zip" download>Editable UE5 project and OpenUSD scene</a><a href="frames.json" download>Camera and ball samples</a><a href="review.json" download>OpenGL review record</a></footer>
 <script>
 const video=document.querySelector('video');
 // A static server may reply 200 to range requests. Buffer the short clip
@@ -86,7 +91,7 @@ for(const [name,caption] of views){
    for(const node of box.children)node.setAttribute('aria-pressed',String(node===b));
    const file=name.toLowerCase()+'.jpg';
    document.querySelector('#full').href=document.querySelector('#save').href=file;
-   const im=document.querySelector('#pair');im.src=file;im.alt=name+' in Unity WebGL and OpenGL';
+   const im=document.querySelector('#pair');im.src=file;im.alt=name+' in Unity 6 WebGL on the left and Unreal Engine 5.9 on the right';
    document.querySelector('#caption').textContent=caption;
  };box.append(b);
 }
