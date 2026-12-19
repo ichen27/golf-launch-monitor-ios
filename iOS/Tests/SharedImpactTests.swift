@@ -12,7 +12,7 @@ final class SharedImpactTests: XCTestCase {
 
   // Zero residuals exercise the exact mechanics fixture. The optional probes
   // carry a nonzero signal through all three layers without private assets.
-  private func fixture(
+  static func fixture(
     version: Int = 1, inputs: Int? = nil, correctionInputs: Int? = nil, probes: Bool = false
   ) throws -> Data {
     let width = version == 2 ? 67 : 57
@@ -53,8 +53,8 @@ final class SharedImpactTests: XCTestCase {
   }
 
   func testConfidenceEncodingAndResidualGains() throws {
-    let legacy = try XCTUnwrap(SharedImpact.Model.load(fixture(probes: true)))
-    let current = try XCTUnwrap(SharedImpact.Model.load(fixture(version: 2, probes: true)))
+    let legacy = try XCTUnwrap(SharedImpact.Model.load(Self.fixture(probes: true)))
+    let current = try XCTUnwrap(SharedImpact.Model.load(Self.fixture(version: 2, probes: true)))
     func predict(
       _ model: SharedImpact.Model, _ path: SharedImpact.Reading?,
       ball: Double? = nil, height: Double? = nil
@@ -138,7 +138,7 @@ final class SharedImpactTests: XCTestCase {
   }
 
   func testNoFeedbackFromRecordedSpinOrDerivedClubFields() throws {
-    let model = try XCTUnwrap(SharedImpact.Model.load(fixture()))
+    let model = try XCTUnwrap(SharedImpact.Model.load(Self.fixture()))
     let spin = SpinReading(source: .optical, rpm: 6600, axisDegrees: 31, reason: "Optical")
     for view in SharedImpact.View.allCases {
       let saved = try XCTUnwrap(
@@ -166,13 +166,13 @@ final class SharedImpactTests: XCTestCase {
   }
 
   func testSafetyGatesAndMissingModel() throws {
-    let model = try XCTUnwrap(SharedImpact.Model.load(fixture()))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(version: 3)))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(version: 2, inputs: 57)))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(version: 2, correctionInputs: 69)))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(version: 1, inputs: 67)))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(version: 1, correctionInputs: 79)))
-    XCTAssertNil(try SharedImpact.Model.load(fixture(inputs: 56)))
+    let model = try XCTUnwrap(SharedImpact.Model.load(Self.fixture()))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(version: 3)))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(version: 2, inputs: 57)))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(version: 2, correctionInputs: 69)))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(version: 1, inputs: 67)))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(version: 1, correctionInputs: 79)))
+    XCTAssertNil(try SharedImpact.Model.load(Self.fixture(inputs: 56)))
     XCTAssertNil(SharedImpact.Model.load(Data("{}".utf8)))
     let noModel = SharedImpact.analyze(
       view: .trail, club: "Driver", readings: readings, spin: nil, model: nil)
@@ -198,5 +198,77 @@ final class SharedImpactTests: XCTestCase {
     XCTAssertNil(
       SharedImpact.analyze(
         view: .trail, club: "Driver", readings: inconsistent, spin: nil, model: model)?.candidate)
+  }
+
+  func testIronOffsetReplacesOnlyTheDryResponse() throws {
+    let head: [SharedImpact.Field: Double] = [.speed: 80, .path: 0, .attack: -4, .face: 0,
+      .loft: 24, .lateralMM: 0, .heightMM: 0]
+    let center = try XCTUnwrap(SharedImpact.correctContact(.init(delivery: head, rpm: 5300, axis: 4)))
+    XCTAssertEqual(center.rpm, 5300, accuracy: 1e-8)
+    XCTAssertEqual(center.axis, 4, accuracy: 1e-8)
+    var moved = head
+    moved[.lateralMM] = -12
+    moved[.heightMM] = 6
+    let off = try XCTUnwrap(SharedImpact.correctContact(.init(delivery: moved, rpm: 5300, axis: 4)))
+    XCTAssertNotEqual(off.rpm, center.rpm, accuracy: 1)
+    XCTAssertNotEqual(off.axis, center.axis, accuracy: 0.001)
+    moved[.heightMM] = nil
+    XCTAssertNil(SharedImpact.correctContact(.init(delivery: moved, rpm: 5300, axis: 4)))
+  }
+
+  func testIronSelectionPreservesInputsAndRejectsUnsupportedEvidence() throws {
+    let source = try JSONSerialization.data(withJSONObject: [
+      "version": 1, "modelID": String(repeating: "b", count: 64),
+      "samples": Array(repeating: [0, 2, -4, 0, 18, 0.75, 6], count: 12),
+    ])
+    let calibration = try XCTUnwrap(IronCalibration.load(source))
+    let model = try XCTUnwrap(SharedImpact.Model.load(Self.fixture(version: 2)))
+    let launch = RegulationProjection.LaunchState(mph: 108, elevation: 18, direction: 0, rpm: 4900, axis: -2)
+    let fields: [SharedImpact.Field: SharedImpact.Reading] = [
+      .mph: .init(108, .tracked), .elevation: .init(18, .tracked), .direction: .init(0, .tracked),
+      .speed: .init(80, .estimated), .path: .init(0, .estimated), .attack: .init(-4, .estimated),
+      .face: .init(0, .estimated), .loft: .init(24, .estimated), .heightMM: .init(0, .tracked),
+      .lateralMM: .init(0, .tracked),
+    ]
+    func attempt(_ view: SharedImpact.View, _ source: SpinReading.Source = .estimated,
+      inputs: [SharedImpact.Field: SharedImpact.Reading]? = nil, club: String = "7 iron"
+    ) throws -> SharedImpact {
+      try XCTUnwrap(SharedImpact.analyze(view: view, club: club, readings: inputs ?? fields,
+        spin: .init(source: source, rpm: 4900, axisDegrees: -2, reason: "Test"), model: model))
+    }
+    func select(_ impact: SharedImpact, _ cues: [SharedImpact.Field: Double] = [:]) -> SharedImpact.Selection? {
+      impact.selectIron(original: launch, cues: cues, model: model, calibration: calibration)
+    }
+    let raw = try attempt(.trail)
+    let selected = try XCTUnwrap(select(raw, [.speed: 79, .lateralMM: 6, .heightMM: -3]))
+    XCTAssertEqual(selected.calibrationID, calibration.modelID)
+    XCTAssertEqual(selected.prediction.delivery[.lateralMM], 6)
+    XCTAssertNotEqual(selected.prediction.rpm, raw.candidate?.rpm)
+    XCTAssertEqual(raw.readings[.speed]?.value, 80)
+    XCTAssertNil(raw.selected)
+    XCTAssertNil(raw.selectIron(original: launch, model: model, calibration: nil))
+    XCTAssertNil(raw.selectIron(original: launch, model: nil, calibration: calibration))
+    XCTAssertNil(select(raw, [.lateralMM: 32, .heightMM: 10]))
+    XCTAssertNil(select(raw, [.attack: 2]))
+    XCTAssertNil(select(try attempt(.trail, .optical)))
+    XCTAssertNil(select(try attempt(.trail, .unavailable)))
+    XCTAssertNil(select(try attempt(.trail, club: "6 iron")))
+    XCTAssertNil(select(try attempt(.close)))
+    let lead = try attempt(.lead)
+    XCTAssertEqual(try XCTUnwrap(select(lead)).prediction, lead.candidate)
+    XCTAssertNil(select(lead, [.speed: 80]))
+    XCTAssertNotNil(select(try attempt(.behind)))
+    var inferred = fields
+    inferred[.speed] = .init(80, .inferred)
+    var zone = try attempt(.behind, inputs: inferred)
+    XCTAssertNil(select(zone))
+    zone.approachDelivery = [78, 25, -1, 0, -3, -5, 4]
+    XCTAssertNotNil(select(zone))
+    zone.approachDelivery = [78, 25, -1, 0, -3, -36, 4]
+    XCTAssertNil(select(zone))
+    var replay = raw
+    replay.selected = selected
+    XCTAssertNil(select(replay))
+    XCTAssertEqual(try JSONDecoder().decode(SharedImpact.self, from: JSONEncoder().encode(replay)), replay)
   }
 }

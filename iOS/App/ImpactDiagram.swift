@@ -141,6 +141,16 @@ struct ImpactReading {
   }
 
   static func saved(_ shot: Shot, reading: ClubLab.Reading? = nil) -> Self? {
+    if let impact = shot.sharedImpact, let applied = impact.selected,
+      let launch = shot.launchForPlay {
+      let head = applied.prediction.delivery
+      return Self(ball: launch.speed, launch: launch.loft, direction: launch.direction,
+        spin: launch.spin, axis: launch.axis, speed: head[.speed], loft: head[.loft],
+        attack: head[.attack], face: head[.face], path: head[.path], club: impact.club,
+        strikeAcross: head[.lateralMM], strikeHeight: head[.heightMM], inferred: true,
+        spinSource: "Shared spin estimate",
+        note: "Flight uses the camera launch and shared spin estimate. Club delivery and contact are inferred.")
+    }
     if let launch = shot.analysis?.launch {
       if shot.impactCamera != nil || shot.analysis?.horizontalDelivery != nil {
         return horizontal(launch, club: shot.impactClub ?? shot.reference.club,

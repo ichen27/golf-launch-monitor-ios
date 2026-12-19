@@ -281,4 +281,62 @@ final class SharedImpactCaptureTests: XCTestCase {
     XCTAssertEqual(before[.heightMM], after[.heightMM])
     XCTAssertEqual(before[.speed], after[.speed])
   }
+
+  func testCaptureUsesFrozenSharedSpinAndKeepsCameraReadings() throws {
+    let model = try XCTUnwrap(SharedImpact.Model.load(SharedImpactTests.fixture(version: 2)))
+    let data = try JSONSerialization.data(withJSONObject: [
+      "version": 1, "modelID": String(repeating: "b", count: 64),
+      "samples": Array(repeating: [0, 2, -4, 0, 18, 0.75, 6], count: 12),
+    ])
+    let profile = try XCTUnwrap(IronCalibration.load(data))
+    let measured = Launch(mph: 108, elevation: 18, direction: 0, impactSeconds: 1, medianPixelError: 0.5)
+    let spin = SpinReading(source: .estimated, rpm: 4900, axisDegrees: -2, reason: "Camera")
+    let raw = RegulationProjection.LaunchState(mph: 108, elevation: 18, direction: 0, rpm: 4900, axis: -2)
+    for view in [SharedImpact.View.trail, .lead, .behind] {
+      if view == .behind && (try? PortraitAnalysis.flightCoefficients()) == nil { continue }
+      var item = shot()
+      item.reference.club = "7 iron"
+      item.analysis = Analysis(times: [1], track: [], launch: measured, status: "Test", spin: spin)
+      item.rangeFlight = try XCTUnwrap(RegulationFlight.flight(raw, optical: false))
+      if view == .lead {
+        item.impactClub = "7 iron"
+        item.impactCamera = .lead
+      }
+      if view == .behind {
+        item.portraitClipID = item.id
+        item.analysis = nil
+      }
+      item.sharedImpact = SharedImpact.analyze(view: view, club: "7 iron", readings: [
+        .mph: .init(108, .tracked), .elevation: .init(18, .tracked), .direction: .init(0, .tracked),
+        .speed: .init(80, .estimated), .path: .init(0, .estimated), .attack: .init(-4, .estimated),
+        .face: .init(0, .estimated), .loft: .init(24, .estimated), .heightMM: .init(0, .tracked),
+        .lateralMM: .init(0, .tracked),
+      ], spin: spin, model: model)
+      let before = try XCTUnwrap(item.launchForPlay)
+      item.applySharedFlight(model: model, calibration: nil)
+      XCTAssertEqual(item.launchForPlay, before)
+      XCTAssertNil(item.sharedImpact?.selected)
+      var unscored = item
+      unscored.rangeFlight = nil
+      unscored.applySharedFlight(model: model, calibration: profile)
+      XCTAssertNil(unscored.sharedImpact?.selected)
+      item.applySharedFlight(model: model, calibration: profile)
+      let selected = try XCTUnwrap(item.sharedImpact?.selected?.prediction)
+      item.reference.club = "PW"
+      item.applySharedFlight(model: nil, calibration: nil)
+      let saved = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(item))
+      let play = try XCTUnwrap(saved.launchForPlay)
+      XCTAssertEqual(saved.sharedImpact?.spin, spin)
+      if view != .behind { XCTAssertEqual(saved.analysis?.spin, spin) }
+      XCTAssertEqual([play.speed, play.loft, play.direction], [before.speed, before.loft, before.direction])
+      XCTAssertNotEqual(play.spin, before.spin)
+      XCTAssertEqual(play.spin, selected.rpm)
+      XCTAssertEqual(saved.rangeFlight?.launch.axis, play.axis)
+      XCTAssertEqual(ImpactReading.review(saved)?.spin, play.spin)
+      XCTAssertEqual(ImpactReading.review(saved)?.club, "7 iron")
+      XCTAssertEqual(ImpactReading.review(saved)?.strikeHeight, selected.delivery[.heightMM])
+      item.rangeFlight = RegulationFlight.flight(raw, optical: false)
+      XCTAssertNil(item.launchForPlay)
+    }
+  }
 }

@@ -125,6 +125,7 @@ extension GameStroke {
 
 extension ImpactReading {
   static func review(_ shot: Shot) -> Self? {
+    if shot.sharedImpact?.selected != nil { return saved(shot) }
     if let clip = shot.loadPortraitClip(), let analysis = PortraitAnalysis.saved(clip),
       let reading = portrait(analysis, club: clip.club)
     {
@@ -300,6 +301,9 @@ struct InspectionData: View {
 /// Compare values saved together at capture, even when replay has newer readings.
 struct ImpactComparison: View {
   let impact: SharedImpact
+  private var compared: SharedImpact.Prediction? {
+    impact.selected?.prediction ?? impact.motionReview?.prediction ?? impact.candidate
+  }
 
   private var position: String {
     switch impact.view {
@@ -322,12 +326,12 @@ struct ImpactComparison: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
-    .accessibilityValue(candidate.map { "Recorded \(value), candidate \($0)" } ?? value)
+    .accessibilityValue(candidate.map { "Recorded \(value), \(impact.selected == nil ? "candidate" : "used for flight") \($0)" } ?? value)
   }
 
   @ViewBuilder private var spin: some View {
     let original = impact.spin
-    let prediction = impact.candidate
+    let prediction = compared
     if prediction != nil || original?.rpm != nil || original?.axisDegrees != nil {
       let source = original?.source.rawValue.capitalized
       row("Spin rate", source: source, saved: ImpactReading.number(original?.rpm, "rpm", places: 0),
@@ -345,7 +349,7 @@ struct ImpactComparison: View {
 
   @ViewBuilder private func field(_ key: SharedImpact.Field) -> some View {
     let reading = impact.readings[key]
-    let estimate = impact.candidate?.delivery[key].map { key.comparisonValue($0) }
+    let estimate = compared?.delivery[key].map { key.comparisonValue($0) }
     let source = reading?.comparisonSource
     // The visible edge and striking surface have different origins.
     if reading?.source == .projected && (key == .lateralMM || key == .face) {
@@ -383,11 +387,22 @@ struct ImpactComparison: View {
       VStack(alignment: .leading, spacing: 10) {
         Text([position, impact.club].filter { !$0.isEmpty }.joined(separator: " · "))
           .font(.subheadline.bold())
-        if impact.candidate != nil {
+        if let selection = impact.selected {
+          Text("Camera → Used for flight").font(.subheadline.bold()).foregroundStyle(accent)
+          Text("The shared model estimates delivery, strike and spin. The original ball speed and launch angles stay fixed.")
+          if let calibration = selection.calibrationID {
+            Text("Seven-iron calibration · \(String(calibration.prefix(12)))").font(.caption.monospaced())
+          }
+        } else if impact.motionReview != nil {
+          Text("Camera → Motion estimate").font(.subheadline.bold()).foregroundStyle(accent)
+          Text("The short club trace has limited depth information. The camera estimate controls flight.")
+        } else if impact.candidate != nil {
           Text("Recorded → Candidate").font(.subheadline.bold()).foregroundStyle(accent)
           Text("This estimate uses simulated training data. It skips recorded spin and inferred readings. Your flight and score stay unchanged.")
         }
-        if !impact.reason.isEmpty { Text(impact.reason) }
+        if impact.selected == nil && impact.motionReview == nil && !impact.reason.isEmpty {
+          Text(impact.reason)
+        }
         Divider()
         spin
         evidenceGuide
@@ -395,7 +410,7 @@ struct ImpactComparison: View {
         if impact.readings.values.contains(where: { ($0.errorScale ?? 0) > 0 }) {
           Text("The error estimates come from a synthetic model and may differ on a phone.")
         }
-        if impact.candidate != nil {
+        if compared != nil {
           Text("Source labels describe the recorded values. A dash means no comparable reading was recorded.")
         }
         if let model = impact.modelID, !model.isEmpty {
@@ -405,9 +420,10 @@ struct ImpactComparison: View {
         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
     } label: {
       VStack(alignment: .leading, spacing: 3) {
-        Text(impact.candidate == nil ? "Impact evidence" : "Compare impact estimates")
+        Text(compared == nil ? "Impact evidence" : "Compare impact estimates")
           .font(.headline).foregroundStyle(linen)
-        Text(impact.candidate == nil ? "Recorded measurements" : "Synthetic model · Review only")
+        Text(impact.selected != nil ? "Shared model · Used for flight" :
+          (compared == nil ? "Recorded measurements" : "Model comparison · Review only"))
           .font(.caption).foregroundStyle(quiet)
       }.frame(minHeight: 44)
     }.tint(accent).accessibilityIdentifier("impactComparison")

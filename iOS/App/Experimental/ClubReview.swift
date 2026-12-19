@@ -84,7 +84,7 @@ struct ClubReview: View {
       if shot.analysis?.horizontalDelivery != nil, let data = ImpactReading.saved(shot) {
         ImpactDiagram(data: data).listRowInsets(EdgeInsets())
         if let measured = shot.analysis?.clubDelivery {
-          Text(String(format: "%d pre-impact frames · Estimated speed error %.1f mph",
+          Text(String(format: "%d pre-impact frames · Original camera speed error estimate %.1f mph",
             measured.count, measured.speedError)).font(.footnote)
         }
         Text("Club estimates use simulated training data. Open Replay swing and tap Club for a close-up.")
@@ -269,10 +269,12 @@ struct ClubZoom: View {
               if sample.interpolated {
                 Text("Interpolated position · edge unavailable").foregroundStyle(clubColor)
               }
-              if let speed = club.speed, let path = club.savedDelivery?.path ?? club.reading?.path {
+              let selected = shot.sharedImpact?.selected?.prediction.delivery
+              if let speed = selected?[.speed].map({ String(format: "%.1f mph", $0) }) ?? club.speed,
+                let path = selected?[.path] ?? club.savedDelivery?.path ?? club.reading?.path {
                 LabeledContent("Club speed", value: speed)
                 LabeledContent("Club path", value: String(format: "%+.1f°", path))
-                if let attack = club.savedDelivery?.attack ?? club.reading?.attack {
+                if let attack = selected?[.attack] ?? club.savedDelivery?.attack ?? club.reading?.attack {
                   LabeledContent("Attack angle", value: String(format: "%+.1f°", attack))
                 }
                 Text("Estimates for the strike, shared across frames.").font(.caption)

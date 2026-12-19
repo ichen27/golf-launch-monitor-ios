@@ -428,6 +428,8 @@ struct Analysis: Codable {
   // The corresponding speed error in mph lives on clubDelivery.
   var clubPathError, clubAttackError: Double?
   var contactDisagreementMM: SIMD2<Double>?
+  // Supplementary image estimates before any historical correction.
+  var ironSpeedMPH, ironLateralMM, ironHeightMM: Double?
   var horizontalDelivery: HorizontalDelivery?
   var projectionClub: String?
 }

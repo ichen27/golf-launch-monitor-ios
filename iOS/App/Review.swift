@@ -178,7 +178,8 @@ struct ShotEditor: View {
   @State var shot: Shot
   private func refreshImpact() {
     guard let portrait, let result = PortraitAnalysis.saved(portrait) else { return }
-    portraitImpact = .portrait(result, club: portrait.club)
+    portraitImpact = shot.sharedImpact?.selected == nil
+      ? .portrait(result, club: portrait.club) : ImpactReading.saved(shot)
   }
 
   private func frameSummary(_ analysis: Analysis) -> String {
@@ -322,7 +323,10 @@ struct ShotEditor: View {
                   label: "Direction", value: String(format: "%+.1f", result.direction), unit: "°")
               }
             }
-            if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
+            if let selected = shot.sharedImpact?.selected, shot.analysis?.launch != nil {
+              SpinSummary(reading: SpinReading(source: .estimated, rpm: selected.prediction.rpm,
+                axisDegrees: selected.prediction.axis, reason: "Shared impact estimate used for flight."))
+            } else if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
               SpinSummary(reading: spin)
             }
             if let a = shot.analysis {

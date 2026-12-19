@@ -202,6 +202,12 @@ def validate(source, name):
             "expected the exported Core ML input and output signature",
         )
         return
+    if name == "IronCalibration.json":
+        from shared_schema import validate_iron
+
+        require(source.stat().st_size <= 512_000, "oversized seven-iron calibration")
+        validate_iron(json.loads(source.read_bytes()))
+        return
     if name == "SharedImpact.json":
         from shared_schema import validate as validate_shared
 
@@ -239,7 +245,11 @@ def stage(root, resources, env):
     )
     ball_dir = Path(pack) if pack else fixtures
     shared = env.get("DIMPLE_SHARED_IMPACT")
-    exports = {target / "SharedImpact.json": Path(shared) if shared else None}
+    iron = env.get("DIMPLE_IRON_CALIBRATION")
+    exports = {
+        target / "SharedImpact.json": Path(shared) if shared else None,
+        target / "IronCalibration.json": Path(iron) if iron else None,
+    }
 
     # Analysis only runs the trajectory pair with the BallNet fallback available.
     detectors = ("BallNet.bin", "DenseBall.bin", "PrecisionNet.bin")

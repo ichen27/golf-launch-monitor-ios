@@ -1,12 +1,12 @@
 # Dimple shared impact model
 
-**Review only. Keep the camera estimates for scoring.** This version learns from numerical simulations. It reproduces nine predictions in Swift, but it has yet to demonstrate reliable spin across the cameras. In the simulated Close Trail replay, the camera calibration met both spin tolerances on 164 of 288 strikes. The confidence-aware model passed 116 and the previous model passed 52.
+**A shared network by itself enables comparisons.** The [seven-iron build](IRON-FLIGHT.md) also uses a private calibration profile to enable guarded flight selection. This section describes the base network. This version learns from numerical simulations. It reproduces nine predictions in Swift, but it has yet to demonstrate reliable spin across the cameras. In the simulated Close Trail replay, the camera calibration met both spin tolerances on 164 of 288 strikes. The confidence-aware model passed 116 and the previous model passed 52.
 
 ## Try it on a new shot
 
 Use the regular [Dimple build](../iOS/README.md#unity-graphics-in-swingscope) with the appropriate camera models. Set the user-defined Xcode build setting `DIMPLE_SHARED_IMPACT` to the absolute path of the trained `SharedImpact.json`. Use a private export folder outside Fixtures. The build checks the shapes, weights and network fingerprint, stages that one file, and removes it on the next build without the setting.
 
-Capture a regulation shot with a supported club. Open the saved shot's **Impact** or **Data** tab and expand **Compare impact estimates**. The first value is the saved camera reading. The second is the synthetic model's estimate. Inferred club fields and the optical check remain available for review but cannot influence the independent estimate. An unscored launch can have an estimate for comparison. It stays unscored.
+Capture a regulation shot with a supported club. Open the saved shot's **Impact** or **Data** tab and expand **Compare impact estimates**. The first value is the saved camera reading. The second is the model's estimate. The seven-iron build labels selected results **Used for flight**. Inferred club fields and the optical check remain available for review but cannot influence the independent estimate. An unscored launch can have an estimate for comparison. It stays unscored.
 
 The app saves this snapshot once in `shot.json`. A missing model or unsupported shot can still show **Impact evidence** with a reason. Foam, demo, incomplete launches and manual Behind analyses do not receive a comparison. The analysis is attached to session shots, not standalone clip archives. Existing shots decode without it. No training, data upload or model download runs on the phone.
 

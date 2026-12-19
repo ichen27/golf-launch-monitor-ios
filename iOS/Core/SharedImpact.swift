@@ -1,6 +1,7 @@
 import Foundation
 
-/// A regulation shot's immutable comparison. No route from this type to launchForPlay.
+/// Original evidence and model comparison. A flight selection is frozen separately
+/// only after the replacement projection succeeds during capture.
 /// Degrees are signed target-right/up, speeds mph and offsets mm toward toe/high.
 struct SharedImpact: Codable, Equatable {
   enum View: String, Codable, CaseIterable { case behind, trail, lead, close }
@@ -49,6 +50,18 @@ struct SharedImpact: Codable, Equatable {
   let modelID: String?
   let candidate: Prediction?
   let reason: String
+
+  struct Selection: Codable, Equatable {
+    let method: String
+    let calibrationID: String?
+    let prediction: Prediction
+  }
+  // Older comparison-only shots never acquire a selection on replay.
+  var selected: Selection?
+  // Optional five-frame, pre-impact estimate in SwingDelivery output order.
+  // Keep it separate from the portrait launch-only network and its masks.
+  var approachDelivery: [Double]?
+  var motionReview: Selection?
 
   static func analyze(
     view: View, club: String, readings: [Field: Reading], spin: SpinReading?,
@@ -154,8 +167,9 @@ struct SharedImpact: Codable, Equatable {
       return x
     }
 
-    fileprivate func predict(
-      view: View, club: String, readings: [Field: Reading]
+    func predict(
+      view: View, club: String, readings: [Field: Reading],
+      refine: (([Double]) -> [Double]?)? = nil
     ) -> Prediction? {
       let center: [Double] = [110, 20, 0, 82, 0, 0, 0, 25, 0, 0]
       let scale: [Double] = [40, 12, 8, 25, 6, 5, 8, 12, 14, 8]
@@ -190,8 +204,14 @@ struct SharedImpact: Codable, Equatable {
         // and v1 retain the full residual, even when a prior exists.
         let gain = 1 - max(0, confidence[i + 3])
         head[i] = (observed[i + 3] ?? head[i]) + adjustment[i] * delta[i] * gain
-        x.append((head[i] - center[i + 3]) / scale[i + 3])
       }
+      // The spin correction and the collision must see the very same delivery.
+      if let refine {
+        guard let result = refine(head), result.count == 7, result.allSatisfy(\.isFinite)
+        else { return nil }
+        head = result
+      }
+      for i in head.indices { x.append((head[i] - center[i + 3]) / scale[i + 3]) }
       guard
         let hit = HorizontalDelivery.forward(
           club: club, speed: head[0], path: head[1], attack: head[2], face: head[3],
