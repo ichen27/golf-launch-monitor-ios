@@ -236,6 +236,9 @@ struct FullSwingClip: Codable, Identifiable {
     // Manual keeps belong to this recording session but have no detected impact.
     let detectedAt: Date?
     var offsetSeconds: Double?
+    // For a sustained cover, the reveal is a search hint. Retain the
+    // interval back to the last visible ball, relative to the same clock.
+    var coverSeconds: Double?
     var failure: String?
     var reviewOnly: Bool?
     var ballRaw: Pixel?

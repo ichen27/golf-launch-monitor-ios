@@ -109,6 +109,16 @@ struct PortraitAnalysis: Codable {
     return coefficients
   }
 
+  static func searchFrames(times: [Double], at hint: Double, coverSeconds: Double?) -> Set<Int> {
+    // Discard malformed or stale metadata. No current trigger can retain
+    // a local cover beyond 350 ms. A nil value is an ordinary point hint.
+    let cover = coverSeconds.flatMap { (0...0.35).contains($0) ? $0 : nil } ?? 0
+    return Set(times.indices.filter { i in
+      let dt = times[i] - hint
+      return dt > -cover - 0.05 && dt < 0.05
+    })
+  }
+
   static func confirmedAddress(_ rows: [[[Double]]], near origin: SIMD2<Double>) -> [Double]? {
     let rest = PortraitSolver.restingBall(rows, near: origin)
     return rest.stable ? [rest.center.x, rest.center.y] : nil
@@ -129,15 +139,13 @@ struct PortraitAnalysis: Codable {
       let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
       let patches = try await PortraitMovie.readFrames(
         clip: clip, origin: start, color: clip.foam != nil)
-      let nearby = locked ? clip.automatic?.offsetSeconds.map { time in
-        times.indices.filter { abs(times[$0] - time) < 0.05 }
-      } : nil
-      centers = PortraitMovie.departures(
-        patches.luma, cb: patches.cb, cr: patches.cr, near: nearby.map(Set.init))
-      if let t = clip.automatic?.offsetSeconds {
-        // An unrelated waggle or the previous swing must not score for this trigger.
-        centers = centers.filter { abs(times[$0] - t) < 0.05 }
+      let nearby = clip.automatic?.offsetSeconds.map { hint in
+        searchFrames(times: times, at: hint, coverSeconds: locked ? clip.automatic?.coverSeconds : nil)
       }
+      centers = PortraitMovie.departures(
+        patches.luma, cb: patches.cb, cr: patches.cr, near: locked ? nearby : nil)
+      // Keep the original post-ranking filter on foam and older unlocked clips.
+      if !locked, let nearby { centers = centers.filter(nearby.contains) }
     }
     var gap = false
     for center in centers {

@@ -12,11 +12,11 @@ It is possible to save a clip without a flight. A ball hidden throughout setup h
 
 | Camera | During a cover | When the spot becomes visible again |
 | --- | --- | --- |
-| Behind | Keep the verified center and a delayed reference for the local surface. Check both the center colors and the perimeter. | A returning ball cancels the candidate. Sustained empty ground can request video. A prolonged cover shifts the search hint toward the reveal. |
+| Behind | Keep the verified center and a delayed reference for the local surface. Check both the center colors and the perimeter. | A returning ball cancels the candidate. Sustained empty ground can request video. On a long cover, save the interval back to the last sighting. |
 | Trail | Preserve placement while monitoring ball-colored motion around it. A local obstruction can last up to 350 ms. A broad obstruction has a shorter timeout. | Outgoing motion can retime the clip. A return suppresses a queued or late backup motion peak, including an audio-assisted peak. |
 | Lead | Check two rings around the last stationary ball against the placement image. Allow a bounded second search for a delayed flight during a local cover. | Require the spot to clear and at least two outbound samples after a recognized cover. Discard stale pixels on rejection. The independent launch fit can still decline the flight. |
 
-Behind uses a stable lock in automatic regulation captures. The first image in the 16-frame burst can show the clubhead. Four consistent high-confidence pre-impact detections are required to refine the lock. Candidate transitions are ranked inside the existing 50 ms window around the trigger. The burst still needs a coherent outward track. Manual analysis and foam keep their own reference paths.
+Behind uses a stable lock in automatic regulation captures. The first image in the 16-frame burst can show the clubhead. Four consistent high-confidence pre-impact detections are required to refine the lock. For covers over 40 ms, search from the last confirmed sighting through the reveal, with 50 ms of margin on either side. The reveal is a timing hint only. A short cover or older clip keeps the original ±50 ms search. Rank eligible transitions before choosing the strongest three. The burst still needs a coherent outward track. Manual analysis and foam keep their own reference paths.
 
 This work changes camera and tracking logic. It does not train or ship new weights. The separate [all-club burst experiment](ALL-CLUB-REGISTRATION.md) has a known impact window and cannot measure continuous event detection.
 

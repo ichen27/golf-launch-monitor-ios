@@ -6,6 +6,25 @@ import XCTest
 @testable import SwingScope
 
 final class PortraitAnalysisTests: XCTestCase {
+  func testLongCoverIncludesEarlyAndLateImpactButExcludesUnrelatedMotion() throws {
+    var capture = FullSwingClip.Automatic(
+      session: UUID(), sequence: 1, detectedAt: Date(), offsetSeconds: 1)
+    let times = [0.68, 0.78, 0.81, 0.89, 0.99, 1.03, 1.06]
+    func window(_ record: FullSwingClip.Automatic) throws -> Set<Int> {
+      let saved = try JSONEncoder().encode(record)
+      let loaded = try JSONDecoder().decode(FullSwingClip.Automatic.self, from: saved)
+      return PortraitAnalysis.searchFrames(
+        times: times, at: try XCTUnwrap(loaded.offsetSeconds), coverSeconds: loaded.coverSeconds)
+    }
+    XCTAssertEqual(try window(capture), [4, 5])
+    capture.coverSeconds = 0.20
+    XCTAssertEqual(try window(capture), [1, 2, 3, 4, 5])
+    for invalid in [-0.1, 0.6] {
+      capture.coverSeconds = invalid
+      XCTAssertEqual(try window(capture), [4, 5])
+    }
+  }
+
   func testImpactUsesThreeDimensionalSpinLoftAndSignedPath() throws {
     let data = ImpactReading(ball: 104.1, speed: 78.3, loft: 26, attack: -3.4, face: 2.4, path: -5.4)
     XCTAssertEqual(try XCTUnwrap(data.spinLoft), 30.4, accuracy: 0.05)

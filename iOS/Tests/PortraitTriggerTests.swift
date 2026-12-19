@@ -348,9 +348,11 @@ final class PortraitTriggerTests: XCTestCase {
     for n in 120..<185 {
       if trigger.observe(mat, at: Double(n) / 240) == .departed {
         hits.append(try XCTUnwrap(trigger.impactTime))
+        XCTAssertEqual(trigger.coverDuration, 40.0 / 240, accuracy: 1e-6)
         XCTAssertEqual(trigger.center, mark)
       }
     }
+    XCTAssertEqual(trigger.coverDuration, 0)
     XCTAssertEqual(hits.count, 1)
     XCTAssertEqual(try XCTUnwrap(hits.first), 119.0 / 240, accuracy: 1e-6)
   }

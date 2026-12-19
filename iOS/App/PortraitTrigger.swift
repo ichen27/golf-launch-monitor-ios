@@ -32,6 +32,9 @@ final class PortraitTrigger {
   }
 
   private(set) var impactTime: Double?
+  // On a long obstruction impactTime is the end of a search interval.
+  // Capture the uncertainty before the next sensor frame resets the lock.
+  private(set) var coverDuration = 0.0
   private(set) var center: Pixel?
 
   private static let side = 41
@@ -172,6 +175,7 @@ final class PortraitTrigger {
   func reset() {
     foam?.reset()
     impactTime = nil
+    coverDuration = 0
     center = nil
     anchor = nil
     last = nil
@@ -287,7 +291,8 @@ final class PortraitTrigger {
         // Keep the previous timing for short passes. For a sustained
         // obstruction, use the transition back to exposed ground as a
         // search hint. Only video analysis can validate an outgoing ball.
-        impactTime = firstClear - start > 0.040 ? firstClear : start
+        coverDuration = firstClear - start > 0.040 ? firstClear - start : 0
+        impactTime = coverDuration > 0 ? firstClear : start
         return .departed
       }
       if elapsed > (surroundClear ? 0.35 : 0.25) {

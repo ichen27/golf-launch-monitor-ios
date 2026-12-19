@@ -186,7 +186,9 @@ final class PortraitMonitor {
       let impact = trigger.impactTime ?? time
       let origin = pending?.time ?? time
       let date = (pending?.date ?? Date()).addingTimeInterval(impact - origin)
-      save(Pending(time: impact, ball: ball, up: pending?.up ?? up, info: now, date: date))
+      save(
+        Pending(time: impact, ball: ball, up: pending?.up ?? up, info: now, date: date),
+        cover: trigger.coverDuration)
     }
     if state != .checking { pending = nil }
     let warming = time - (firstTime ?? time) < 2
@@ -206,12 +208,13 @@ final class PortraitMonitor {
     }
   }
 
-  private func save(_ candidate: Pending, reviewOnly: Bool = false) {
+  private func save(_ candidate: Pending, reviewOnly: Bool = false, cover: Double = 0) {
     let impact = candidate.time
     guard impact - lastImpact > 0.6, zone?.contains(candidate.ball) != false else { return }
     lastImpact = impact
     let date = candidate.date
     var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
+    if cover > 0 { take.automatic?.coverSeconds = cover }
     if reviewOnly { take.automatic?.reviewOnly = true }
     emit(reviewOnly ? .review(take.id) : .departure(take.id))
     store(take, impact: impact)
