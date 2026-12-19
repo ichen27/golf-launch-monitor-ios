@@ -1,98 +1,67 @@
-# SwingScope
+# Dimple
 
-SwingScope is an experiment in estimating golf launch conditions from one iPhone behind the ball. Indoor nets and outdoor ranges are equally important. This repository contains a flight simulator, a 3D club and ball renderer, and a ball detector trained on rendered images. The iPhone prototype records swings and pairs them with launch monitor readings. Real-world validation is pending.
+Dimple is an experimental iPhone launch monitor and golf simulator. A single fixed camera watches the ball leave the mat. Dimple estimates launch speed and direction from those first frames, then simulates the flight, bounce and roll. You can play a round into a net, review the video alongside each shot, or build a shot without swinging a club.
 
-The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors and type](iOS/README.md#brand) are separate from this research project, which keeps the SwingScope name. So do the Xcode project, scheme and bundle identifier, which lets saved sessions carry over.
+**[See the iPhone app](examples/ios/README.md)** · [Build with Xcode and Unity](iOS/README.md#unity-graphics-in-swingscope) · [Try Physics Lab](iOS/Fixtures/PhysicsLab.html) · [Recent development](docs/DEVELOPMENT.md) · [Research and downloads](docs/RESULTS.md)
 
-[Compare portrait and landscape recordings](docs/WHOLE-SWING.md) with independent calibration, per-view models and held-out shot scoring. Choose **Full swing** in Dimple to record either view. With the optional [trail-arm models](docs/PORTRAIT-TRAINING.md), choose **Side · Portrait → Frame swing**, tap the mat or draw a hitting zone, then choose **Start Auto** for [hands-free capture and experimental gameplay](docs/WHOLE-SWING-IOS.md#automatic-portrait-sessions). Review saved video and launch, club, spin and flight estimates in **Clips**. Comparative evaluation runs offline.
+![Simulated shot in flight over the course in the iPhone simulator](examples/ios/unity/course-flight.jpg)
 
-[Export Dimple flights to Arc Lab](docs/ARC-LAB.md) to replay saved range traces or isolate the effect of replacing estimated spin with reference spin. The optional [Unity replay](docs/ARC-LAB.md#unity-replay) draws both paths on a level version of the Dimple range. The same Web player lets you [visit Range and Closest to the Pin](docs/ARC-LAB.md#explore-range-and-closest-to-the-pin) or [explore all 18 holes at Pebble Beach](docs/ARC-LAB.md#explore-pebble-beach). The [v6 flag marker](docs/ARC-LAB.md#read-the-selected-flag) reports the distance and elevation change from the tee or practice mat as you move around.
+The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project. The Xcode project, scheme and bundle identifier still use SwingScope for compatibility. Gameplay requires a matching Unity export. Camera analysis needs [local model files](vision/models/README.md). An unconfigured checkout supports collection and replay. Live capture reliability and accuracy across phones, golfers and locations remain open questions.
 
-[Check automatic screen alignment and sensor timing](docs/SCREEN-CHECK.md), [test spin rate and axis separately](docs/DELIVERY-CALIBRATION.md) and [compare flight calibrations](docs/FLIGHT-CALIBRATION.md) on matched replays. These studies run offline.
+## Play and review a shot
 
-[Test spin from club delivery and strike location](docs/SPIN-EVIDENCE.md) on a [balanced physics pilot](docs/SPIN-PILOT.md) and paired phone replays.
+- **Set up the camera.** In [Full swing](docs/WHOLE-SWING-IOS.md), choose Side for portrait or Angled for landscape. With the optional [portrait models](docs/PORTRAIT-TRAINING.md), choose **Frame swing**, draw a hitting zone on the empty mat, mark aim, choose a mode and select **Start Auto**. Put a white regulation ball anywhere inside the zone and wait for **Ready to swing**. [Compare both views](docs/WHOLE-SWING.md).
+- **Watch the flight.** Practice on the five greens at Cypress Cove, aim for first landing in **Closest to the Pin**, or play all 18 holes at Pebble Beach with automatic putting. In the landscape game, set a [shot delay](examples/ios/unity/shot-delay.jpg) to give yourself time to watch the flight. The tracer and overhead map show the same shot. [Range video](examples/ios/swing-range.mp4) · [Course video](examples/ios/swing-first.mp4). Both earlier demos use synthetic footage and shorten loading time.
+- **Review a session.** Open [Sessions](docs/GAME-SESSIONS.md) to resume a round or replay a shot. Inspect the [tracked ball](examples/ios/track.png), [launch estimate](examples/ios/estimate.png) and [dispersion by club](examples/range/club-dots.png). **Clips** keeps full-swing video for review even when a saved swing has no usable launch. Manual takes and Capture only stay unscored.
+- **Build a shot.** In [Shot Lab](docs/RANGE.md#shot-lab), move impact toward the heel or toe and change clubhead speed, path, face angle, dynamic loft or attack angle. Watch the result in 3D without adding a shot to your history.
 
-[Physics Lab](docs/ENGINE.md) · Test swing torque, shaft flex, club contact, air and ground in Dimple and Arc Lab. [Generate camera clips](docs/ENGINE-VIDEO.md) for blind replay.
+## Replay a Dimple shot in Arc Lab
 
-[Physics engine build plan](docs/PHYSICS-BUILD-PLAN.md) · Compare two collision models on 14 synthetic strikes, inspect energy and momentum, and replay both predictions in Arc Lab.
+[Arc Lab](https://github.com/ichen27/arc-lab) is the companion browser app. Try this example without a phone or a server.
 
-[Compare rigid and flexible shafts](docs/GRIP-STUDY.md) with the same prescribed grip motion in an offline experiment. Includes synthetic driver and seven-iron examples.
+1. Download the [standalone Arc Lab HTML](https://github.com/ichen27/arc-lab/blob/main/examples/arc-lab.html) and the [synthetic range replay](examples/arc-lab/range-replay.json) using **Download raw file** on GitHub.
+2. Open the HTML locally, choose **Tests → Import JSON** and select `range-replay.json`.
+3. Compare **Side** and **Top**. The ball carries **100.4 yd** and stops at **103.7 yd**. The difference is ground travel on this straight shot.
 
-[Training and evaluation coverage](docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
+[Reproduce the export](docs/ARC-LAB.md#try-a-synthetic-saved-shot) from the [original preset](examples/arc-lab/range-shot.json), or choose **Shot Lab → Physics Lab → Export test** to try your own. The optional [Unity web player](docs/ARC-LAB.md#unity-replay) replays shots on a level range. Explore the [practice maps](docs/ARC-LAB.md#explore-range-and-closest-to-the-pin) and [Pebble Beach](docs/ARC-LAB.md#explore-pebble-beach) separately, with [tee-to-flag distance and elevation](docs/ARC-LAB.md#read-the-selected-flag).
 
-[Active and experimental models](vision/models/README.md) · See which models ship, how to reproduce the club study and how to try experimental shot review.
+## What the camera can tell you
 
-[Research and third-party sources](#research-and-third-party-sources)
+Learned detectors locate the ball. A tracker connects observations across frames and a [geometric solver](iOS/Core/Launch.swift) estimates initial speed, elevation and heading. Dimple reports optical spin when it can track rotation. Otherwise it labels spin as estimated or unavailable. Carry and rollout come from the simulator. A plausible trajectory alone cannot verify any of the inputs.
 
-**[Build SwingScope with Unity on iPhone](iOS/README.md#unity-graphics-in-swingscope)** to use the Tour Range scenery in camera sessions, Shot Lab and saved course replays. The same app also includes a separate Tour Range practice screen.
+[Foam scoring](docs/FOAM-PHYSICS.md) is experimental. It requires a supported club, a reliable pre-impact club estimate and two launch angles. Uncertain shots stay unscored. The [earlier translation models](docs/FOAM.md) are retired. [Historical example](examples/ios/foam-flight.png).
 
-Choose **Range**, **Play a Course** or **Closest to the Pin** in the [SwingScope app](iOS/README.md). Align the rear camera and wait for **Ready**. A tracked swing plays automatically. The virtual camera follows the ball in flight and through bounce and roll. Watch the earlier fixed-camera [range](examples/ios/swing-range.mp4) and [course](examples/ios/swing-first.mp4) examples. Both use synthetic video in the iPhone simulator with loading time shortened. Open **Sessions** to resume a round or review each shot, its readings and its video. [Session storage and integration guide](docs/GAME-SESSIONS.md).
+The [synthetic launch benchmark](docs/LAUNCH-BENCHMARK.md) uses 400 development clips and 2,000 held-out clips. In the [standard detector comparison](docs/IOS-STUDY.md#synthetic-launch-check), a strike passed only if speed was within 3 mph and both angles within 1.5°. Missed readings count against the strike totals.
 
-Open **[Shot Lab](docs/RANGE.md#shot-lab)** on the home screen to explore a simulated swing without the camera. Drag the contact point toward the heel or toe and change clubhead speed, face angle, club path, dynamic loft or attack angle. Play the resulting shot in 3D. Test flights stay out of your sessions.
+| Held-out panel | Standard detector result |
+| --- | --- |
+| Regulation | 1,042 of 1,200 passed. Six clips returned no reading. |
+| Difficult regulation shots | 131 of 300 passed |
+| Foam | 288 of 300 passed for initial launch |
+| Club passed a stationary ball | 0 false launches in 200 clips |
 
-The orange tracer follows the simulated path in 3D and on the overhead map. The white ball moves in sync in both views. A ring marks first contact. Club colors show where each ball stopped on the range or current hole. Closest to the Pin uses first contact for its dots and scoring. The key below the map shows the clubs used, with counts for repeated shots. Swipe the key to see additional clubs. Arrows flag shots beyond the map. Choose **Course replay** in a saved session to watch the shot again. These browser previews show a [driver in flight](examples/range/live-tracer.png) and the [three-club dispersion map](examples/range/club-dots.png) using simulated shots.
+These clips start around impact and omit live triggering and driver recovery. [Field validation](docs/PHONE-ACCURACY.md) also needs a log of missed swings and independent references. [Paired TrackMan replays](docs/ARC-LAB.md#reproduce-a-paired-spin-comparison) isolate the effects of spin and flight calibration. Substituting reference inputs cannot establish phone-only accuracy.
 
-**[Download the trained BallNet detector and training data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0)** · [Asset index and training instructions](docs/BALLNET.md)
+## Recent development
 
-Explore the [shot library and tracking results](docs/SHOTS.md) for 33 clubs, partial swings, shaped shots and mishits. Try **50% 6 iron** or **PW chip** from the Range example menu.
+The [December development guide](docs/DEVELOPMENT.md) separates the features above from work under review. Follow the [three camera positions](docs/DEVELOPMENT.md#capture-and-play), [seven-iron impact and spin studies](docs/DEVELOPMENT.md#impact-and-camera-research) and [course rendering comparisons](docs/DEVELOPMENT.md#course-and-swing-rendering). The linked studies include replay results, failure cases and side-by-side video.
 
-The [color and lighting study](docs/COLOR.md) compares the original and retrained detectors. Try **Orange foam** or **Yellow foam** from the example menu on Mac.
+## Explore the project
 
-[Explore the iPhone interface and shot history](examples/ios/README.md)
+| Area | Examples and guides |
+| --- | --- |
+| Flight and impact | [Physics Lab](docs/ENGINE.md), [swing and contact mechanics](docs/MECHANICS.md), [collision models](docs/PHYSICS-BUILD-PLAN.md), [shaft flex](docs/GRIP-STUDY.md), [rendered camera clips](docs/ENGINE-VIDEO.md) |
+| Calibration | [Screen alignment and sensor timing](docs/SCREEN-CHECK.md), [delivery and spin](docs/DELIVERY-CALIBRATION.md), [flight profiles](docs/FLIGHT-CALIBRATION.md), [field study](docs/FIELD-STUDY.md) |
+| Spin and club motion | [Frame-by-frame impact report](examples/motion/index.html), [simulation and training](docs/MOTION.md), [strike location](docs/SPIN-EVIDENCE.md), [balanced pilot](docs/SPIN-PILOT.md), [unmarked balls](docs/IMPACT-VIEWS.md) |
+| Camera placement | [36 placements](docs/PLACEMENT.md), [interactive report](examples/placement.html), [four-view video](examples/placement.mp4), [tracking replay](examples/tracking.mp4), [alignment example](examples/ios/setup.png) |
+| Training | [BallNet weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0), [asset index](docs/BALLNET.md), [vision pipeline](docs/VISION.md), [coverage](docs/TRAINING-COVERAGE.md), [shot library](docs/SHOTS.md), [foam colors and lighting](docs/COLOR.md) |
+| Model comparisons | [Model design](docs/MODELS.md), [two-stage estimator](docs/TRAJECTORY.md), [scaling study](docs/SCALING.md), [22 temporal checkpoints](docs/TEMPORAL.md), [weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) |
+| Courses | [Unity project](Unity/README.md), [downloads](Unity/README.md#downloads), [inspect a green](Unity/README.md#inspect-a-green), [Tour Range for Mac](docs/TOUR-RANGE.md), [reusable golf assets](examples/kit/README.md) |
+| Browser demos | [Driving range](examples/range/range.html) and [controls](docs/RANGE.md), [tracer](examples/range/live-tracer.png), [Pebble Beach](examples/pebble/index.html) and [course data](docs/PEBBLE.md), [offline flight chart](examples/flight.html) |
 
-![Range, Play a Course and Closest to the Pin on iPhone](examples/ios/unity/unified-home.jpg)
+Download HTML examples and open them locally. The standalone Pebble Beach demo opens on the seventh hole and accepts presets, manual inputs or a local CSV. The iPhone round begins on the first tee.
 
-**[Browse the golf asset library](examples/kit/README.md)** · Search reusable scenery, materials and camera systems. Download the offline gallery, Unity package or editable project.
-
-**[Try Tour Range for Mac](docs/TOUR-RANGE.md)** · Five coastal targets, simulated shots and a continuous 3D follow camera. Press Tab to scout the range.
-
-**[Camera calibration, flight experiments and field validation](docs/FIELD-STUDY.md)**
-
-**[Launch benchmark v1](docs/LAUNCH-BENCHMARK.md)** · Compare models on the same 400 development and 2,000 held-out synthetic clips. Score regulation launches, difficult shots, foam and false launches separately.
-
-**[Temporal launch models](docs/TEMPORAL.md)** · Compare 22 trained checkpoints across six architectures, two seeds and up to 96,000 synthetic training clips. [Download weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1)
-
-**[Try the two-stage launch estimator](docs/TRAJECTORY.md)** on a calibrated burst. Download the two models and replay the synthetic evaluation, including missed shots and calibration sensitivity. Real phone accuracy remains unverified.
-
-[Compare eight trained models and an ensemble](docs/SCALING.md) on synthetic shots. Download the checkpoints and replay the same comparisons, including no-reads and large speed errors.
-
-**[Play SwingScope Golf in Unity](Unity/README.md)** · [Mac, editable project and iOS downloads](Unity/README.md#downloads)
-
-Play all 18 Pebble Beach holes, Range and Closest to Pin with Tour Range terrain, lighting and water. Press **G** between shots to [inspect a green](Unity/README.md#inspect-a-green). Open **Tour Range** between shots and choose **Back to Golf** to resume your round.
-
-![Four playable modes in SwingScope Golf](examples/range/unity/modes.jpg)
-
-**[Open the driving range](examples/range/range.html)** · [Practice controls](docs/RANGE.md)
-
-![Driving range with transverse yardage lines and a yellow centerline](examples/range/driving-range.png)
-
-**[Play Pebble Beach](examples/pebble/index.html)** · [Controls, course data and validation](docs/PEBBLE.md)
-
-The app starts on hole 1 and accepts recorded shots with complete launch data. The standalone HTML opens on the seventh in Chrome and accepts presets, manual readings and local CSV files. Putting is automatic on both platforms.
-
-**[Browse all experiments, graphs, data and tests](docs/RESULTS.md)**
-
-![Camera heights and angles in matched simulated swings](examples/analytics/placement.svg)
-
-[Inspect clubhead speed and spin](examples/motion/index.html) · [Read the simulation results and reproduce training](docs/MOTION.md)
-
-Download the self-contained impact report and open it locally to step through actual rendered frames. The app checks for visible rotation and labels spin as optical, estimated or unavailable. Clubhead speed remains a Python experiment.
-
-[Foam physics](docs/FOAM-PHYSICS.md) covers matched impact scenarios, practice-ball trajectories and the experimental club-based simulation. With the club estimator installed, new foam shots can score using the selected club, pre-impact motion and two tracked launch angles. Shots without reliable inputs stay unscored. [Earlier translation models](docs/FOAM.md) are retired. Real carry error remains unknown.
-
-[Archived flight screenshot from the retired estimator](examples/ios/foam-flight.png)
-
-[Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
-
-![SwingScope alignment on a synthetic outdoor iron shot](examples/ios/setup.png)
-
-The source checkout runs in collection mode until you export a local detector. All illustrated readings come from synthetic footage.
-
-[Model design and benchmark](docs/MODELS.md) · [Compare unmarked-ball impact views](docs/IMPACT-VIEWS.md) · [Compare 36 placements](docs/PLACEMENT.md) · [Open the interactive report](examples/placement.html) · [Watch four views](examples/placement.mp4)
-
-[Watch the camera replay](examples/tracking.mp4) · [Train and evaluate the vision pipeline](docs/VISION.md)
-
-Open [the offline flight chart](examples/flight.html) locally in a browser. Its built-in coefficients are illustrative. The chart plots the side and top views of a shot through first landing. Use the steps below to calibrate it from your own authorized data.
+[All experiments and results](docs/RESULTS.md) · [Research and third-party sources](#research-and-third-party-sources) · [Rights and third-party materials](#rights-and-third-party-materials)
 
 ## Run a shot
 
@@ -161,7 +130,7 @@ The published BallNet detector was trained on project-rendered images. SwingScop
 - **Unity Tour Range visual references.** Trackman Virtual Golf 3 was reviewed for cast tree shadows and layered hills. Foresight FSX Play was reviewed for cliffs, bunker edges, mowing patterns and shoreline foam. Full Swing GOLF was reviewed for overlapping terrain, visible sand and a varied tree line. These references guided the visual review of the separate Unity player. [Trackman Virtual Golf 3](https://www.trackman.com/blog/virtual-golf-3-and-tps-10) · [Foresight FSX Play](https://www.foresightsports.com/pages/fsx-play) · [Full Swing GOLF](https://www.fullswinggolf.com/full-swing-golf-software/) · [Tour Range scene notes](docs/TOUR-RANGE.md)
 - **Poly Haven assets for Unity.** The Kloofendal panorama supplies the sky, Knotted Pine Bark supplies tree bark, Seaside Rock supplies cliff textures, Grass Ground supplies fescue textures and Sand 01 supplies sand textures. The asset inventory lists artists and bundled files under CC0. [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) · [Knotted Pine Bark](https://polyhaven.com/a/knotted_pine_bark) · [Seaside Rock](https://polyhaven.com/a/seaside_rock) · [Grass Ground](https://polyhaven.com/a/grass_ground) · [Sand 01](https://polyhaven.com/a/sand_01) · [Asset inventory and credits](docs/TOUR-RANGE.md#third-party-assets)
 - **Fraunces and Bricolage Grotesque.** The app and its bundled course pages set headlines and large numbers in Fraunces, © 2018 The Fraunces Project Authors, under the SIL Open Font License 1.1. The bundled files are a subset fixed at the soft, upright 400 weight under the name Fraunces Soft, with equal-width digits added. The Dimple wordmark is drawn from Bricolage Grotesque ExtraBold outlines, © 2022 The Bricolage Grotesque Project Authors, also under the Open Font License. [Fraunces](https://github.com/undercasetype/Fraunces) · [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) · [Bundled license](iOS/App/Fonts/OFL.txt) · [How the files are made](iOS/Tools/brand.py)
-- **Three.js r180.** The browser course and range use the Three.js renderer. The native iPhone game bundles these browser views for offline play. The MIT notice is included in the generated HTML. [Three.js r180 license](https://github.com/mrdoob/three.js/blob/r180/LICENSE) · [Course dependencies](course/package.json)
+- **Three.js r180.** The browser course and range use the Three.js renderer. The current iPhone game uses the embedded Unity player. The MIT notice is included in the generated HTML. [Three.js r180 license](https://github.com/mrdoob/three.js/blob/r180/LICENSE) · [Course dependencies](course/package.json)
 
 ## Rights and third-party materials
 
