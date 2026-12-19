@@ -383,7 +383,14 @@ final class PortraitAnalysisTests: XCTestCase {
     let fm = FileManager.default
     try fm.createDirectory(at: take.folder, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: take.folder) }
-    try JSONEncoder().encode(record).write(to: PortraitAnalysis.url(take))
+    let bytes = try JSONEncoder().encode(record)
+    let legacyURL = take.folder.appending(path: "trail-arm-ball-v1.json")
+    let old = String(decoding: bytes, as: UTF8.self).replacingOccurrences(
+      of: PortraitAnalysis.launchVersion, with: "trail-arm-ball-v1")
+    try Data(old.utf8).write(to: legacyURL)
+    XCTAssertTrue(try XCTUnwrap(PortraitAnalysis.saved(take)).launchOnly)
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), legacyURL)
+    try bytes.write(to: PortraitAnalysis.url(take))
     let loaded = try XCTUnwrap(PortraitAnalysis.saved(take))
     XCTAssertTrue(loaded.launchOnly)
     XCTAssertEqual(loaded.values, fit.values)
@@ -436,6 +443,32 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertThrowsError(try PortraitMovie.window(at: 50, times: times))
     XCTAssertThrowsError(try PortraitMovie.window(at: 3, times: times))
     XCTAssertThrowsError(try PortraitMovie.window(at: 98, times: times))
+  }
+
+  func testAutomaticDepartureSearchRanksWithinTheLockedInterval() throws {
+    var images = [PortraitMovie.Patch]()
+    // Several much stronger patch changes are unrelated to this trigger.
+    for level: UInt8 in [220, 15, 225, 30, 48] {
+      images += Array(repeating: [UInt8](repeating: level, count: 40), count: 44)
+    }
+    let eligible = Set(170...181)
+    XCTAssertFalse(PortraitMovie.departures(images).contains(where: eligible.contains))
+    let centers = PortraitMovie.departures(images, near: eligible)
+    XCTAssertEqual(centers.count, 1)
+    XCTAssertLessThanOrEqual(abs(try XCTUnwrap(centers.first) - 176), 1)
+    XCTAssertTrue(PortraitMovie.departures(images, near: Set(150...158)).isEmpty)
+    XCTAssertTrue(PortraitMovie.departures(images, near: []).isEmpty)
+  }
+
+  func testAutoBallReferenceIgnoresIsolatedClubheadDuringFirstFrame() throws {
+    let origin = SIMD2<Double>(195, 120)
+    var rows = Array(repeating: [[Double]](), count: 16)
+    rows[0] = [[199, 122, 11, 0.98]]
+    XCTAssertNil(PortraitAnalysis.confirmedAddress(rows, near: origin))
+    for n in 1...4 { rows[n] = [[195.5, 119.5, 10, 0.95]] }
+    XCTAssertEqual(PortraitAnalysis.confirmedAddress(rows, near: origin), [195.5, 119.5])
+    rows[1] = []
+    XCTAssertNil(PortraitAnalysis.confirmedAddress(rows, near: origin))
   }
 
   func testFoamWindowAllowsOneShortGapOnlyAfterDeparture() throws {
@@ -1139,7 +1172,13 @@ extension PortraitAnalysisTests {
     try Data([0]).write(to: PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, "trail-arm-v3")
     XCTAssertEqual(PortraitAnalysis.savedURL(take), previous)
+    let v5 = take.folder.appending(path: "trail-arm-v5.json")
+    let previousBytes = try data("trail-arm-v5")
+    try previousBytes.write(to: v5)
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), v5)
     try data(PortraitAnalysis.version).write(to: PortraitAnalysis.url(take))
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
+    XCTAssertEqual(try Data(contentsOf: v5), previousBytes)
     XCTAssertEqual(try Data(contentsOf: previous), v3)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, PortraitAnalysis.version)

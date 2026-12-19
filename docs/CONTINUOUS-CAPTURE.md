@@ -1,0 +1,32 @@
+# Continuous capture with a hidden ball
+
+A club can fill the camera's view of the ball before the strike. Dimple needs a stable sighting before the club arrives. The trigger chooses a recording window. An independent ball track and the existing gameplay checks determine whether to score it.
+
+## What to do on the phone
+
+Select the club and measure the gap under the ball. Keep the camera still. Place a ball in the selected zone and give the camera a clear view while it acquires the ball. Bring the club behind it after the camera is ready. After a practice swing the same ball should still be ready or become ready again. After moving a ball, changing the club or changing the tee height, check that the camera has acquired the new position.
+
+It is possible to save a clip without a flight. A ball hidden throughout setup has no reliable reference. A ball hidden throughout its visible flight may leave too little evidence to fit its path. An entirely hidden impact has no directly measured contact time. A physical camera, a synchronized reference and a complete attempt count are needed to establish field performance.
+
+## How it works
+
+| Camera | During a cover | When the spot becomes visible again |
+| --- | --- | --- |
+| Behind | Keep the verified center and a delayed reference for the local surface. Check both the center colors and the perimeter. | A returning ball cancels the candidate. Sustained empty ground can request video. A prolonged cover shifts the search hint toward the reveal. |
+| Trail | Preserve placement while monitoring ball-colored motion around it. A local obstruction can last up to 350 ms. A broad obstruction has a shorter timeout. | Outgoing motion can retime the clip. A return suppresses a queued or late backup motion peak, including an audio-assisted peak. |
+| Lead | Check two rings around the last stationary ball against the placement image. Allow a bounded second search for a delayed flight during a local cover. | Require the spot to clear and at least two outbound samples after a recognized cover. Discard stale pixels on rejection. The independent launch fit can still decline the flight. |
+
+Behind uses a stable lock in automatic regulation captures. The first image in the 16-frame burst can show the clubhead. Four consistent high-confidence pre-impact detections are required to refine the lock. Candidate transitions are ranked inside the existing 50 ms window around the trigger. The burst still needs a coherent outward track. Manual analysis and foam keep their own reference paths.
+
+This work changes camera and tracking logic. It does not train or ship new weights. The separate [all-club burst experiment](ALL-CLUB-REGISTRATION.md) has a known impact window and cannot measure continuous event detection.
+
+## Regression checks
+
+Follow the [iOS build guide](../iOS/README.md) with matching private player and model assets. Run the regular SwingScope scheme on one simulator. Include these XCTest suites.
+
+- `PortraitTriggerTests` exercises returns, localized dark and bright covers, glints, stale locks, camera gaps, club changes and consecutive shots.
+- `PortraitAnalysisTests` exercises the bounded departure search, agreement before moving the address and archive compatibility.
+- `FlightTests` exercises delayed departures, controls, ring-buffer timing and pending motion cancellation.
+- `StrikeTrackerTests` and `StrikeCaptureTests` exercise continuous Lead acquisition, delayed flight, practice passes and rejected covers.
+
+For a device comparison, record a separate attempt roster before starting the session. Include empty setup, practice passes, partial and full covers, foot traffic, successful strikes and misses. Record each position, club and height, including a driver off grass and a teed iron. Log idle time. Keep all variants of one swing together. Count captures, extra triggers, missed strikes, no-reads, onset error, actual decision latency and game launches separately. See the [measurement standard](MEASUREMENT-STANDARD.md).

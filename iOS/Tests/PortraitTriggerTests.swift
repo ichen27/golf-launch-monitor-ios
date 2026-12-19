@@ -310,6 +310,73 @@ final class PortraitTriggerTests: XCTestCase {
     XCTFail("No departure after ball returned and was subsequently struck.")
   }
 
+  func testClubCoversJustTheBallWithVisibleMatThenReturns() throws {
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    // Luma-only checks mistake this warm, dark clubhead for exposed turf.
+    let covers = try [UInt32(0x080808), 0x8c2800, 0xe8e8e8].map {
+      try frame(ball: mark, radius: 9, color: $0)
+    }
+    for trigger in [try PortraitTrigger(zone: zone), try PortraitTrigger(ballRaw: mark)] {
+      var n = 0
+      for cover in covers {
+        XCTAssertEqual(observe(trigger, ball, n..<n + 80).last, .armed)
+        let original = try XCTUnwrap(trigger.center)
+        // Longer than the old 120 ms disappearance test. No cooldown or
+        // new acquisition should follow this practice pass.
+        let hidden = observe(trigger, cover, n + 80..<n + 124)
+        XCTAssertTrue(hidden.allSatisfy { $0 == .armed })
+        XCTAssertNil(trigger.impactTime)
+        XCTAssertEqual(observe(trigger, ball, n + 124..<n + 130).last, .armed)
+        XCTAssertEqual(trigger.center, original)
+        let shot = observe(trigger, mat, n + 130..<n + 180)
+        XCTAssertEqual(shot.filter { $0 == .departed }.count, 1)
+        n += 180
+      }
+    }
+  }
+
+  func testHiddenStrikeTimesTheRevealInsteadOfTheBeginningOfLongCover() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let club = try frame(ball: mark, radius: 9, color: 0x080808)
+    let mat = try frame()
+    XCTAssertEqual(observe(trigger, ball, 0..<80).last, .armed)
+    XCTAssertFalse(observe(trigger, club, 80..<120).contains(.departed))
+    XCTAssertEqual(trigger.center, mark)
+    var hits = [Double]()
+    for n in 120..<185 {
+      if trigger.observe(mat, at: Double(n) / 240) == .departed {
+        hits.append(try XCTUnwrap(trigger.impactTime))
+        XCTAssertEqual(trigger.center, mark)
+      }
+    }
+    XCTAssertEqual(hits.count, 1)
+    XCTAssertEqual(try XCTUnwrap(hits.first), 119.0 / 240, accuracy: 1e-6)
+  }
+
+  func testGlintCannotRewriteTimingAndStaleLocalCoverExpires() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    let club = try frame(ball: mark, radius: 9, color: 0x080808)
+    XCTAssertEqual(observe(trigger, ball, 0..<80).last, .armed)
+    _ = observe(trigger, mat, 80..<96)
+    _ = observe(trigger, ball, 96..<97)
+    for n in 97..<145 {
+      if trigger.observe(mat, at: Double(n) / 240) == .departed {
+        XCTAssertEqual(try XCTUnwrap(trigger.impactTime), 79.0 / 240, accuracy: 1e-6)
+        break
+      }
+    }
+    XCTAssertNotNil(trigger.impactTime)
+    XCTAssertEqual(observe(trigger, ball, 145..<235).last, .armed)
+    let stale = observe(trigger, club, 235..<335)
+    XCTAssertFalse(stale.contains(.departed))
+    XCTAssertNil(trigger.center)
+    XCTAssertTrue(observe(trigger, mat, 335..<415).allSatisfy { $0 == .searching })
+  }
+
   func testBlankFrameLineAndCoveredViewDoNotTrigger() throws {
     let trigger = try PortraitTrigger(ballRaw: mark)
     XCTAssertTrue(observe(trigger, try frame(mat: 240), 0..<80).allSatisfy { $0 == .searching })

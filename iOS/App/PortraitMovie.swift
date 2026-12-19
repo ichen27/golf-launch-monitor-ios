@@ -79,7 +79,9 @@ enum PortraitMovie {
 
   // A motion peak alone can be a waggle. Require a changed patch well after
   // the club has passed and a relatively stable view before the transition.
-  static func departures(_ patches: [Patch], cb: [Patch] = [], cr: [Patch] = []) -> [Int] {
+  static func departures(
+    _ patches: [Patch], cb: [Patch] = [], cr: [Patch] = [], near: Set<Int>? = nil
+  ) -> [Int] {
     let planes = [patches, cb, cr].filter { !$0.isEmpty }
     guard patches.count > 35, let first = patches.first, !first.isEmpty,
       planes.allSatisfy({ plane in
@@ -99,6 +101,9 @@ enum PortraitMovie {
     }
     var peaks = [(Int, Double)]()
     for i in 10..<(patches.count - 24) {
+      // Score eligible transitions before ranking. Otherwise three stronger
+      // waggles in the rolling buffer can crowd out the actual departure.
+      if near?.contains(i) == false { continue }
       let change = diff(i - 1, i + 1)
       if change < 5 { continue }
       let before = diff(i - 10, i - 4)

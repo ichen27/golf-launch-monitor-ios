@@ -94,6 +94,8 @@ final class PortraitTrigger {
   private var stableSince: Double?
   private var anchor: Sample?
   private var background = [Int](repeating: 0, count: 8)
+  private var priorBackground = [Int](repeating: 0, count: 8)
+  private var footprint = SIMD3<Int>.zero
   // Peripheral color separates the exposed mat from a passing sleeve or leg
   // with similar luminance. Keep the reference from before the club crossed.
   private static let surround = [
@@ -106,6 +108,8 @@ final class PortraitTrigger {
   private var lastMatTime = -Double.infinity
   private var missingSince: Double?
   private var cleared = 0
+  private var firstClear: Double?
+  private var returns = 0
   private var replacement: (point: Pixel, time: Double)?
   private var candidate: Pixel?
 
@@ -174,10 +178,16 @@ final class PortraitTrigger {
     lastScan = -.infinity
     lastMatTime = -.infinity
     stableSince = nil
+    cancelDeparture()
+    candidate = nil
+  }
+
+  private func cancelDeparture() {
     missingSince = nil
     cleared = 0
+    returns = 0
+    firstClear = nil
     replacement = nil
-    candidate = nil
   }
 
   func observe(_ pixel: CVPixelBuffer, at seconds: Double) -> State {
@@ -227,26 +237,36 @@ final class PortraitTrigger {
 
     let current = measure(anchor.index)
     if current.edges >= 4 && current.brightness * 2 > anchor.brightness {
-      // A head crossing the ball for a few frames must not consume this take.
-      missingSince = nil
-      cleared = 0
-      replacement = nil
-      rememberBackground(anchor.index, at: seconds)
+      // A specular highlight can resemble a ball for a single frame. Do
+      // not let it move the lock or rewrite the last clean mat samples.
+      if missingSince != nil {
+        returns += 1
+        cleared = 0
+        replacement = nil
+        if returns < 3 { return .armed }
+        cancelDeparture()
+      }
+      if current.ball { rememberBackground(anchor.index, at: seconds) }
       return .armed
     }
 
+    returns = 0
     if missingSince == nil { missingSince = last ?? seconds }
-    let elapsed = seconds - (missingSince ?? seconds)
-    // Ignore a person covering the whole view, or a ball shifted a few cm.
-    // Require several clear frames, not just an empty or dark center.
+    let start = missingSince ?? seconds
+    let elapsed = seconds - start
+    // A club can cover only the central disk while every peripheral
+    // probe sees turf. Start the empty-spot clock only after it passes.
+    let surroundClear = backgroundVisible(anchor.index)
+    if current.brightness < anchor.brightness - 15 && surroundClear && surfaceAtRest() {
+      if firstClear == nil { firstClear = last ?? seconds }
+      if elapsed >= 0.12 { cleared += 1 }
+    } else {
+      cleared = 0
+      firstClear = nil
+      replacement = nil
+    }
     if elapsed >= 0.12 {
-      if current.brightness < anchor.brightness - 15 && backgroundVisible(anchor.index) {
-        cleared += 1
-      } else {
-        cleared = 0
-        replacement = nil
-      }
-      if cleared >= 4 {
+      if cleared >= 4, let firstClear, seconds - firstClear >= 0.030 {
         // A passing club or the departing ball can briefly look round
         // elsewhere in a large zone. Only veto a stable replacement.
         if let replacement, seconds - replacement.time < 0.035 { return .armed }
@@ -264,10 +284,13 @@ final class PortraitTrigger {
             return .searching
           }
         }
-        impactTime = missingSince
+        // Keep the previous timing for short passes. For a sustained
+        // obstruction, use the transition back to exposed ground as a
+        // search hint. Only video analysis can validate an outgoing ball.
+        impactTime = firstClear - start > 0.040 ? firstClear : start
         return .departed
       }
-      if elapsed > 0.25 {
+      if elapsed > (surroundClear ? 0.35 : 0.25) {
         reset()
         return .searching
       }
@@ -330,12 +353,28 @@ final class PortraitTrigger {
   }
 
   private func rememberBackground(_ index: Int, at time: Double) {
-    if zone != nil, time - lastMatTime >= 0.12 {
-      referenceMat = lastMatTime.isFinite ? priorMat : mat
-      priorMat = mat
-      lastMatTime = time
+    // Keep a lagged snapshot. The frames immediately before the ball
+    // disappears often already contain the approaching clubhead.
+    guard time - lastMatTime >= 0.12 else { return }
+    for (n, ray) in ring.spokes.enumerated() {
+      background[n] = lastMatTime.isFinite ? priorBackground[n] : Int(image[index + ray.far])
+      priorBackground[n] = Int(image[index + ray.far])
     }
-    for (n, ray) in ring.spokes.enumerated() { background[n] = Int(image[index + ray.far]) }
+    referenceMat = lastMatTime.isFinite ? priorMat : mat
+    priorMat = mat
+    lastMatTime = time
+  }
+
+  private func surfaceAtRest() -> Bool {
+    // Avoid assuming that turf is green, or that a bright tee is absent.
+    // Require two independently sampled peripheral colors to agree with
+    // the small area under the original ball. A narrow shaft may remain.
+    var similar = 0
+    for sample in referenceMat {
+      let d = sample &- footprint
+      if max(abs(d.x), abs(d.y), abs(d.z)) <= 32 { similar += 1 }
+    }
+    return similar >= 2
   }
 
   private func backgroundVisible(_ index: Int) -> Bool {
@@ -344,7 +383,6 @@ final class PortraitTrigger {
       if abs(Int(image[index + ray.far]) - background[n]) < 30 { matched += 1 }
     }
     guard matched >= 4 else { return false }
-    if zone == nil { return true }
     var clear = 0
     for i in mat.indices {
       let difference = mat[i] &- referenceMat[i]
@@ -487,11 +525,17 @@ final class PortraitTrigger {
       return false
     }
     let stride = CVPixelBufferGetBytesPerRow(pixel)
-    if zone != nil {
-      for (i, (dx, dy)) in Self.surround.enumerated() {
-        let p = (2 * (y + dy) + 1) * stride + (2 * (x + dx) + 1) * 4
-        mat[i] = SIMD3(Int(bytes[p]), Int(bytes[p + 1]), Int(bytes[p + 2]))
-      }
+    func color(_ u: Int, _ v: Int) -> SIMD3<Int> {
+      let p = (2 * v + 1) * stride + (2 * u + 1) * 4
+      return SIMD3(Int(bytes[p]), Int(bytes[p + 1]), Int(bytes[p + 2]))
+    }
+    for (i, (dx, dy)) in Self.surround.enumerated() {
+      mat[i] = color(x + dx, y + dy)
+    }
+    if let center {
+      let u = Int(center.x), v = Int(center.y)
+      footprint = (color(u - 2, v - 2) &+ color(u + 2, v - 2)
+        &+ color(u - 2, v + 2) &+ color(u + 2, v + 2)) / 4
     }
     func luma(_ i: Int) -> Int {
       29 * Int(bytes[i]) + 150 * Int(bytes[i + 1]) + 77 * Int(bytes[i + 2])

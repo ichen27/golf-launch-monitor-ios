@@ -36,7 +36,7 @@ enum PortraitSolver {
   static func solve(
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String,
-    teeMM: Int? = nil, launchOnly: Bool = false
+    teeMM: Int? = nil, launchOnly: Bool = false, locked: Bool = false
   ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double],
     pixelErrors: SIMD3<Double>?, visibleClubFrames: Int, centersOnly: Bool)? {
     guard eye.count == 3, eye.allSatisfy(\.isFinite),
@@ -48,7 +48,7 @@ enum PortraitSolver {
     else { return nil }
     let camera = XYZ(eye)
     let diameter = 2 * radius * focal / length(camera)
-    guard let path = trackedBall(frames, candidates, address: address, size: diameter)
+    guard let path = trackedBall(frames, candidates, address: address, size: diameter, locked: locked)
     else { return nil }
     let point = XY(address)
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
@@ -160,7 +160,7 @@ enum PortraitSolver {
 
   private static func trackedBall(
     _ frames: [[UInt8]], _ candidates: [[[Double]]], address: [Double], size: Double,
-    ticks: [Double]? = nil
+    ticks: [Double]? = nil, locked: Bool = false
   ) -> [Dot]? {
     guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
       candidates.count == 16,
@@ -176,7 +176,8 @@ enum PortraitSolver {
         zip(ticks, ticks.dropFirst()).allSatisfy({ (1...4).contains($1 - $0) })
       else { return nil }
     }
-    return candidatePath(candidates, frames: frames, address: XY(address), size: size, ticks: ticks)
+    return candidatePath(
+      candidates, frames: frames, address: XY(address), size: size, ticks: ticks, locked: locked)
   }
 
   private struct Dot {
@@ -246,11 +247,16 @@ enum PortraitSolver {
   }
 
   private static func candidatePath(
-    _ rows: [[[Double]]], frames: [[UInt8]], address: XY, size: Double, ticks: [Double]?
+    _ rows: [[[Double]]], frames: [[UInt8]], address: XY, size: Double, ticks: [Double]?,
+    locked: Bool
   ) -> [Dot]? {
     func point(_ p: [Double]) -> XY { XY(p[0], p[1]) }
-    let center = restingBall(rows, near: address).center
-    let reference = appearance(frames[0], at: center, diameter: size, reference: 0).brightness
+    // Automatic captures have already checked agreement against the lock.
+    // Never shift them again to a single glint in the first burst frames.
+    let center = locked ? address : restingBall(rows, near: address).center
+    let reference = frames.prefix(locked ? 5 : 1).map {
+      appearance($0, at: center, diameter: size, reference: 0).brightness
+    }.sorted()[locked ? 2 : 0]
     var paths: [([Dot], Double)] = []
     var still = 0
     for i in 5..<rows.count {

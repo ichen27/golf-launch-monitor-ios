@@ -17,7 +17,7 @@ struct PortraitAnalysis: Codable {
   // simulated regulation outputs stay separate from the recorded launch.
   var foam: Analysis?
   var refinedFoamBall: Pixel?
-  var launchOnly: Bool { model == Self.launchVersion }
+  var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v1" }
   var projection: RegulationProjection? {
     if launchOnly { return nil }
     if let foam { return foam.regulationProjection }
@@ -25,7 +25,7 @@ struct PortraitAnalysis: Codable {
   }
 
   static let foamVersion = "trail-arm-foam-v1"
-  static let launchVersion = "trail-arm-ball-v1"
+  static let launchVersion = "trail-arm-ball-v2"
   static func version(for clip: FullSwingClip) -> String {
     if clip.foam != nil { return foamVersion }
     return PortraitGeometry.clubKey(clip.club) == nil ? launchVersion : version
@@ -39,7 +39,7 @@ struct PortraitAnalysis: Codable {
   // Historical correction v1 is never consumed by projection or gameplay.
   var historyV1: [Double]?
 
-  static let version = "trail-arm-v5"
+  static let version = "trail-arm-v6"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -63,7 +63,9 @@ struct PortraitAnalysis: Codable {
   private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
     var files = [url(clip)]
     if version(for: clip) == version {
-      files += ["trail-arm-v4.json", "trail-arm-v3.json", "trail-arm-v2.json"].map { clip.folder.appending(path: $0) }
+      files += (2...5).reversed().map { clip.folder.appending(path: "trail-arm-v\($0).json") }
+    } else if version(for: clip) == launchVersion {
+      files.append(clip.folder.appending(path: "trail-arm-ball-v1.json"))
     }
     for source in files {
       guard let data = try? Data(contentsOf: source),
@@ -107,12 +109,19 @@ struct PortraitAnalysis: Codable {
     return coefficients
   }
 
+  static func confirmedAddress(_ rows: [[[Double]]], near origin: SIMD2<Double>) -> [Double]? {
+    let rest = PortraitSolver.restingBall(rows, near: origin)
+    return rest.stable ? [rest.center.x, rest.center.y] : nil
+  }
+
   static func analyze(_ clip: FullSwingClip, at manual: Int? = nil) async throws -> Self {
     let geometry = try PortraitGeometry(clip)
     guard available else { throw Issue("Portrait weights are absent from this build.") }
     guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
     let detector = try PortraitDetector()
     let launchOnly = version(for: clip) == launchVersion
+    let locked = clip.foam == nil && clip.automatic?.ballRaw != nil
+      && clip.automatic?.detectedAt != nil && manual == nil
     var centers: [Int]
     if let manual {
       centers = [manual]
@@ -120,7 +129,11 @@ struct PortraitAnalysis: Codable {
       let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
       let patches = try await PortraitMovie.readFrames(
         clip: clip, origin: start, color: clip.foam != nil)
-      centers = PortraitMovie.departures(patches.luma, cb: patches.cb, cr: patches.cr)
+      let nearby = locked ? clip.automatic?.offsetSeconds.map { time in
+        times.indices.filter { abs(times[$0] - time) < 0.05 }
+      } : nil
+      centers = PortraitMovie.departures(
+        patches.luma, cb: patches.cb, cr: patches.cr, near: nearby.map(Set.init))
       if let t = clip.automatic?.offsetSeconds {
         // An unrelated waggle or the previous swing must not score for this trigger.
         centers = centers.filter { abs(times[$0] - t) < 0.05 }
@@ -187,15 +200,22 @@ struct PortraitAnalysis: Codable {
         continue
       }
       let frames = burst.luma
-      let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
-      let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
       let rows = try detector.candidates(frames)
+      // The first burst image can already show the head instead of the
+      // ball. Preserve the live lock unless multiple sightings agree.
+      let mark: [Double]?
+      if locked {
+        mark = confirmedAddress(rows, near: SIMD2<Double>(geometry.address))
+      } else {
+        mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+      }
+      let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
       guard
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
           scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
-          teeMM: geometry.teeMM, launchOnly: launchOnly)
+          teeMM: geometry.teeMM, launchOnly: launchOnly, locked: locked)
       else { continue }
       if launchOnly {
         return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
