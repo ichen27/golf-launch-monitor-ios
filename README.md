@@ -2,11 +2,40 @@
 
 Dimple is an experimental iPhone launch monitor and golf simulator. A single fixed camera watches the ball leave the mat. Dimple estimates launch speed and direction from those first frames, then simulates the flight, bounce and roll. You can play a round into a net, review the video alongside each shot, or build a shot without swinging a club.
 
-**[See the iPhone app](examples/ios/README.md)** · [Build with Xcode and Unity](iOS/README.md#unity-graphics-in-swingscope) · [Try Physics Lab](iOS/Fixtures/PhysicsLab.html) · [Recent development](docs/DEVELOPMENT.md) · [Research and downloads](docs/RESULTS.md)
+**[See the iPhone app](examples/ios/README.md)** · [Build with Xcode and Unity](iOS/README.md#unity-graphics-in-swingscope) · [Omniverse training videos](#training-a-shot-detector-with-nvidia-omniverse) · [Try Physics Lab](iOS/Fixtures/PhysicsLab.html) · [Recent development](docs/DEVELOPMENT.md) · [Research and downloads](docs/RESULTS.md)
 
 ![Simulated shot in flight over the course in the iPhone simulator](examples/ios/unity/course-flight.jpg)
 
 The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project. The Xcode project, scheme and bundle identifier still use SwingScope for compatibility. Gameplay requires a matching Unity export. Camera analysis needs [local model files](vision/models/README.md). An unconfigured checkout supports collection and replay. Live capture reliability and accuracy across phones, golfers and locations remain open questions.
+
+## Training a shot detector with NVIDIA Omniverse
+
+**Did the golfer hit the ball, or did the club just hide it?** Watch the yellow ball in the middle panel. On the first pass it reappears on the tee. On the second it leaves the frame. The three synchronized views show the same two attempts from **Behind**, **Trail** and **Lead**, left to right.
+
+[![Two slow-motion pitching-wedge passes from three synchronized Omniverse training cameras](examples/omniverse/training/address.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4)
+
+[Watch both attempts · 14 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4) · [Watch with extra obstruction · 14 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/cover.mp4) · [Full gallery and results](examples/omniverse/README.md)
+
+For this offline experiment, Omniverse RTX rendered **126,360 views of the impact zone** in Isaac Sim. Each of 1,560 attempts has 27 poses across three cameras. The study covers 39 club labels, ground shots, teed shots, practice passes and misses. Keeping all views of a swing together prevented the model from seeing another angle of a test swing during training.
+
+A 48-tree classifier learned to recognize departure from changes in color, contrast and motion over 17 camera ticks. On the original held-out simulation, it detected **463 of 468 strike views** with no false alarms across 234 control views. Those are three views of 156 strikes and 78 controls. On previously recorded iPhone footage it detected only **4 of 62 strikes**. The [camera breakdown](examples/omniverse/README.md#what-transferred-to-phone-video) explains why this model remains offline. These numbers measure the experimental trigger, separate from the app’s launch estimates.
+
+### From a full swing to a camera frame
+
+[![A rendered seven-iron swing on the fairway with the impact interval slowed down](examples/omniverse/rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4)
+
+[Full swing in 1080p](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4) · [Four-part RTX review · 18 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/review.mp4)
+
+The full-body renders below test lighting, club geometry and contact. The detector above trained on much smaller **192 × 192** crops. The distinction matters when a distant golfer looks convincing but the ball occupies only a few pixels.
+
+![Four RTX scenes showing a driver on a dusk range and in a simulator, a sand wedge in a bunker and an iron on the fairway](examples/omniverse/rtx/gallery.jpg)
+
+| Did the ball move? | What did the shutter capture? |
+| --- | --- |
+| [![Seven-iron strike and practice swing on a recessed hitting strip](examples/omniverse/rtx/contact.jpg)](examples/omniverse/rtx/contact.jpg) | [![Sharp render and simulated phone exposure at the same point in the swing](examples/omniverse/rtx/exposure.jpg)](examples/omniverse/rtx/exposure.jpg) |
+| The club brushes the surface in both trials. Only the left ball leaves the tee. | Eight sharp samples make one exposure. The moving ball becomes a streak. |
+
+[See Dimple and RTX side by side with visibility masks](examples/omniverse/README.md#where-is-the-ball-during-impact) · [Download the 240 fps clips](examples/omniverse/README.md#how-the-shutter-changes-the-image) · [Study code and asset credits](examples/omniverse/README.md#sources-and-reproduction)
 
 ## Play and review a shot
 

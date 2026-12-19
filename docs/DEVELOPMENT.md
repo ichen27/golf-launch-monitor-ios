@@ -4,6 +4,8 @@
 
 The [main branch at this snapshot](https://github.com/ichen27/golf-launch-monitor-ios/tree/10fc881) supports automatic portrait sessions with optional models, angled recording, Unity gameplay, saved replays and Physics Lab exports. The changes below were open for review on 19 December. Many build on earlier branches. A working prototype or a replay result in one pull request does not imply that cloning main includes it.
 
+[Watch the Omniverse training sequences and full-swing studies](../examples/omniverse/README.md). The gallery includes the original three-camera sequence, an obstruction test and a breakdown of the gap between synthetic detection and recorded iPhone results.
+
 ## Capture and play
 
 | Question | Changes under review |
