@@ -66,3 +66,5 @@ The session-based rule was devised **after seeing the first replay**. On the sam
 In the four-venue example, contact lasted 0.500 ms and maximum ball compression was 3.85 mm. Predicted spin was 3,508 rpm against 4,666 rpm from the independent launch record. The original Arc result was 2,989 rpm. The example is conditional on the rig's simulated delivery. Neither material constants nor compression were measured.
 
 Keep both models available for research. Require new paired visits with calibrated camera geometry, independent strike coordinates and reliable spin before considering a change to scoring. Assess signed axis, missed reads and high-percentile errors separately. An aggregate gain can hide a worse camera or visit.
+
+The [camera delivery follow-up](IRON-REPLAY.md) holds these contact parameters fixed and replays the recorded seven irons with revised impact location, speed and loft estimates.
