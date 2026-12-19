@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "",
+  "Category": "Visualization",
+  "Description": "Dimple practice range • OpenUSD graphics study",
+  "Plugins": [
+    { "Name": "USDImporter", "Enabled": true },
+    { "Name": "MovieRenderPipeline", "Enabled": true }
+  ]
+}
