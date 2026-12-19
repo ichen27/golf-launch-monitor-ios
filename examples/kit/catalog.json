@@ -134,14 +134,15 @@
       "name": "Turf and sand shading",
       "category": "Rendering",
       "source": "Tour/Links.shader",
-      "description": "Mowing grain, green collars, raked sand, ground relief and cast shadows.",
-      "use": "Create a material through LinksStyle.Land. For a mapped layout, supply edge distances in UV channel 3.",
+      "description": "Mown turf, green collars, raked sand and shadows. A second scale of ryegrass keeps detail visible around the ball and near the camera.",
+      "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 on mapped layouts. Set _GolfBall to the ball center and radius in scene units. The extra texture layer fades with distance and skips the overhead view.",
       "views": [
-        "range/unity/range-green.png",
-        "pebble/unity/seventh-green.png"
+        "range/turf/after/landing.png",
+        "range/turf/after/tee.png"
       ],
       "related": [
         "Tour/LinksStyle.cs",
+        "CoastalKit/Generated/Textures/Ryegrass.png",
         "Tour/Grass.png",
         "Tour/Fescue.jpg",
         "Tour/FescueNormal.jpg",

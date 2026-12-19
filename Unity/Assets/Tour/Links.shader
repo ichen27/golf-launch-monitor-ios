@@ -29,7 +29,7 @@ Shader "SwingScope/TourLinks"
             TEXTURE2D(_Rough); SAMPLER(sampler_Rough);
             TEXTURE2D(_RoughNormal);
             TEXTURE2D(_GreenCut);
-            TEXTURE2D(_FairwayCut);
+            TEXTURE2D(_FairwayCut); SAMPLER(sampler_FairwayCut);
             TEXTURE2D(_RoughCut);
             TEXTURE2D(_SandCut);
             TEXTURE2D(_Cliff);
@@ -80,7 +80,8 @@ Shader "SwingScope/TourLinks"
                 float fine=explorer ? 1-smoothstep(.009,.034,footprint) : 1;
                 float medium=explorer ? 1-smoothstep(.27,.82,footprint) : 1;
                 float grain=(field(p*34)-.5)*fine;
-                float tufts=(field(p*1.3)-.5)*medium;
+                float rawTufts=field(p*1.3)-.5;
+                float tufts=rawTufts*medium;
                 float wash=field(p*.13)-.5;
                 float green=1e5, sand=1e5;
                 float2 local=0, delta=0;
@@ -190,8 +191,8 @@ Shader "SwingScope/TourLinks"
                 }
                 float3 base=lerp(fair,rough,fringe);
                 // Fine variations in moisture break up the broad stripes toward the landing area.
-                float mottling=field(p*float2(1.32,.85)+float2(.44,.36)*wash)-.5;
-                mottling*=medium;
+                float rawMottling=field(p*float2(1.32,.85)+float2(.44,.36)*wash)-.5;
+                float mottling=rawMottling*medium;
                 float dryEdge=fringe*smoothstep(.02,.39,mottling+.28*wash+.10*tufts);
                 base+=float3(.048,.021,-.014)*dryEdge;
                 base*=1+.117*mottling+.041*grain;
@@ -208,13 +209,41 @@ Shader "SwingScope/TourLinks"
                 base=lerp(base,float3(.48,.351,.167),smoothstep(.877,.978,wear)*tee*.84);
                 float contrast=1+(detail.g-.5)*.27+(textureGrass.g-.52)*.28*(1-smoothstep(3,13,dist))+.17*wash+.085*tufts+cut+.066*(field(.56*p)-.5);
                 float3 grassColor=base*contrast+.123*(dry.g-.32)+.065*grain*(1-smoothstep(4,15,dist));
-                // One-yard maps share the repeating anisotropic ground sampler.
+                // Use ryegrass's own 8x filtering at the shallow angle of the landing camera.
                 float2 cutUV=p+float2(field(.73*p),field(.67*p+23))*.32;
-                float3 shortCut=SAMPLE_TEXTURE2D(_FairwayCut,sampler_Rough,cutUV).rgb;
+                float3 shortCut=SAMPLE_TEXTURE2D(_FairwayCut,sampler_FairwayCut,cutUV).rgb;
                 float3 longCut=SAMPLE_TEXTURE2D(_RoughCut,sampler_Rough,cutUV).rgb;
                 float close=1-smoothstep(5,38,dist);
                 float3 bladeColor=lerp(shortCut-float3(.33,.45,.19),longCut-float3(.36,.40,.18),fringe);
                 grassColor+=bladeColor*(.20+.59*close);
+                // Keep the weave fixed in yards. The camera and ball affect only
+                // contrast, so the same clumps stay in place throughout the roll.
+                float yardsPerUnit=course?1.09361:1;
+                float focus=1-smoothstep(16,44,dist*yardsPerUnit);
+                if(mapped && !explorer && _GolfBall.w>0)
+                {
+                    float toBall=distance(i.world,_GolfBall.xyz)*yardsPerUnit;
+                    focus=lerp(focus,1,.45*(1-smoothstep(0,18,toBall)));
+                }
+                // A second, oblique scale carries small patches of grass past
+                // the distance at which individual blades disappear into a mip.
+                float visible=focus*(1-smoothstep(.075,.205,footprint));
+                // Take gradients before branching. Keep the fwidth-based fade out of the UVs.
+                float2 napUV=float2(.158*p.x+.074*p.y,.14*p.y-.065*p.x)+.045*float2(rawTufts,rawMottling);
+                float2 napX=ddx(napUV), napY=ddy(napUV);
+                UNITY_BRANCH if(!overhead && visible>0)
+                {
+                    float nap=SAMPLE_TEXTURE2D_GRAD(_FairwayCut,sampler_FairwayCut,napUV,napX,napY).g;
+                    // Mean green channel of the ryegrass tile in each color space.
+                    #if defined(UNITY_COLORSPACE_GAMMA)
+                        const float ryeMean=.482;
+                    #else
+                        const float ryeMean=.208;
+                    #endif
+                    float clump=field(p*float2(6.4,4.7)+float2(wash,tufts)*.74)-.5;
+                    float fibre=(shortCut.g-ryeMean)*(1-smoothstep(.018,.055,footprint));
+                    grassColor*=1+visible*(1.13*(nap-ryeMean)+.135*clump+.44*fibre);
+                }
                 // A narrow band of longer, lighter leaves around the tee.
                 float edgeCut=4*tee*(1-tee);
                 grassColor*=1+.09*edgeCut-.052*tee+.064*thatch*close;

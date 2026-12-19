@@ -465,6 +465,28 @@ test("explorer shading follows the camera and stops before the level replay", ()
   assert.match(shader("CoastalKit/Grove"), /if\(_ArcHeight>0\)[\s\S]*mist=unity_OrthoParams\.w>\.5 \? 0/);
 });
 
+test("near turf is world anchored, filtered and independent of the overhead map", () => {
+  const shader = read("../Unity/Assets/Tour/Links.shader").toString();
+  const ryegrass = read("../Unity/Assets/CoastalKit/Generated/Textures/Ryegrass.png.meta").toString();
+  assert.match(ryegrass, /enableMipMap: 1/);
+  assert.match(ryegrass, /aniso: 8/);
+  assert.match(shader, /SAMPLE_TEXTURE2D\(_FairwayCut,sampler_FairwayCut,cutUV\)/);
+  const uv = shader.match(/float2 napUV=([^;]+);/)[1];
+  assert.match(uv, /p\.x/);
+  assert.match(uv, /p\.y/);
+  assert.doesNotMatch(uv, /_GolfBall|_WorldSpaceCameraPos|_Time|toBall|focus|medium|footprint/);
+  assert.match(uv, /float2\(rawTufts,rawMottling\)/);
+  assert.match(shader, /if\(mapped && !explorer && _GolfBall\.w>0\)/);
+  assert.match(shader, /ddx\(napUV\)[^;]*ddy\(napUV\);\s*UNITY_BRANCH if\(!overhead && visible>0\)\s*\{\s*float nap=SAMPLE_TEXTURE2D_GRAD/);
+
+  // Read back the actual camera fade. It must cover both the embedded camera
+  // and the wider 235-yard replay, but stop before the distant horizon.
+  const [,near,far] = shader.match(/focus=1-smoothstep\(([0-9.]+),([0-9.]+),dist\*yardsPerUnit\)/).map(Number);
+  assert.ok(near >= 8.6 && far > near && far <= 50);
+  const t = Math.max(0, Math.min(1, (22.34 - near) / (far - near)));
+  assert.ok(1 - t * t * (3 - 2 * t) > 0.7);
+});
+
 test("practice exploration keeps physical relief separate from the flat replay", () => {
   const source = file => read("../Unity/Assets/" + file + ".cs").toString();
   const replay = source("ArcReplay");

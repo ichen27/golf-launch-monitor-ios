@@ -75,6 +75,8 @@ The [Coastal Kit library](../examples/kit/README.md) pairs two views of each pie
 
 Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes use the Tour ground shader for grass cuts, mowing grain, relief, bunker edges and near and distant shadows. They share the daylight sky, animated water, trees, rock and fescue geometry and ball. Each layout controls its own elevations, contours and planting. The sunset option uses a separate sky. Tree and rock positions are illustrative, with simpler crowns for distant trees.
 
+[Compare near turf at address and landing](../examples/range/turf/README.md). The ground shader samples the existing ryegrass at two scales. The finer detail stays fixed to the ground as the camera follows the ball. The second layer fades with distance and skips overhead views.
+
 [Headland](../docs/TOUR-RANGE.md) computes its contours directly. For the other layouts, [the generator](../course/links.js) measures distance to the original polygon and SVG edges. Each compressed grid stores green, sand, fairway and tee or shoreline distances. Negative values are inside a shape. Grid spacing is one metre on Pebble and half a yard in practice. These fields drive the terrain mesh, material transitions, grass and surf. The course mesh becomes coarser beyond the current hole.
 
 The mapped games preserve the original carry, lie, roll, penalties and score calculations. The drawn ball follows the visible contours near impact. New bunker lips, rough undulations and practice slopes are visual approximations. They do not add slope or collision effects to those calculations. Tour Range retains its own terrain contact model.

@@ -387,21 +387,22 @@ const pieces = [
       "CoastalKit/Finish.shader"
     ],
     "kind": "Component",
-    "revision": "c85567a5d403",
+    "revision": "cb1c4943fe9d",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
     "name": "Turf and sand shading",
     "category": "Rendering",
     "source": "Tour/Links.shader",
-    "description": "Mowing grain, green collars, raked sand, ground relief and cast shadows.",
-    "use": "Create a material through LinksStyle.Land. For a mapped layout, supply edge distances in UV channel 3.",
+    "description": "Mown turf, green collars, raked sand and shadows. A second scale of ryegrass keeps detail visible around the ball and near the camera.",
+    "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 on mapped layouts. Set _GolfBall to the ball center and radius in scene units. The extra texture layer fades with distance and skips the overhead view.",
     "views": [
-      "range/unity/range-green.png",
-      "pebble/unity/seventh-green.png"
+      "range/turf/after/landing.png",
+      "range/turf/after/tee.png"
     ],
     "related": [
       "Tour/LinksStyle.cs",
+      "CoastalKit/Generated/Textures/Ryegrass.png",
       "Tour/Grass.png",
       "Tour/Fescue.jpg",
       "Tour/FescueNormal.jpg",
@@ -409,7 +410,7 @@ const pieces = [
       "Tour/SandNormal.jpg"
     ],
     "kind": "Component",
-    "revision": "713882f32472",
+    "revision": "17a02f22ba97",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
   },
   {
@@ -450,7 +451,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "23bc97b3bee0",
+    "revision": "4a3c3b3fcb08",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -603,7 +604,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "fed7014dae88",
+    "revision": "879e117172f5",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -670,7 +671,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "01e821ba03a6",
+    "revision": "eb6df87b37c9",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -698,7 +699,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "8183f9642aa2",
+    "revision": "50b19b32a30d",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -728,7 +729,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "c6954852e918",
+    "revision": "bf5d3f673a16",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {

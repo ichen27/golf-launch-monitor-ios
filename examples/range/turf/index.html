@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cypress Cove · Turf detail · Dimple</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18362b;--leaf:#275e47;--paper:#f6f5ef;--faint:#d4dbd0;--dim:#53665b;--mint:#d6edb0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+main{margin:auto;width:min(1370px,92%)}
+a{color:var(--leaf);text-decoration:underline 1px #aac0af;text-underline-offset:4px}
+a:hover{color:#6d5624}
+button,input{font:inherit}
+button,.zoom,.frame-controls,.flex,nav,.brand,.instructions,.links{display:flex;align-items:center}
+.flex,nav,.instructions{justify-content:space-between;flex-wrap:wrap;gap:14px}
+nav{padding:17px 0;border-bottom:1px solid var(--faint);font-size:14px}
+.brand{font-size:21px;letter-spacing:-.8px;font-weight:710;gap:9px}
+.links{gap:22px;flex-wrap:wrap}
+header{padding:26px 0 19px}
+.kicker,.tag{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:1.65px}
+.kicker{color:var(--leaf);margin-bottom:7px}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.08;letter-spacing:-.044em}
+h1{font-size:clamp(38px,4.15vw,59px)}
+h2{font-size:clamp(29px,3vw,43px)}
+p{color:var(--dim)}
+.frame-controls,.zoom{gap:6px;flex-wrap:wrap}
+button{cursor:pointer;background:none;border:1px solid #b9c9bc;justify-content:center;padding:7px 16px;font-size:14px;border-radius:24px;color:var(--ink);min-height:36px}
+button:hover,button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+button:focus-visible,a:focus-visible{outline:3px solid #bd743a;outline-offset:3px}
+.toolbar{margin-bottom:15px}
+.zoom{font-size:13px;color:var(--dim)}
+.zoom button{padding:5px 12px;font-variant-numeric:tabular-nums}
+.zoom span{margin-right:5px}
+.main-grid{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1fr);gap:16px}
+.wipe,.crop{position:relative;overflow:hidden;isolation:isolate;border-radius:12px;background:#173b2c;user-select:none;-webkit-user-select:none;min-width:0}
+.wipe{--pos:41%;aspect-ratio:16/9}
+.wipe figure,.wipe img,.wipe input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.wipe img,.crop img{pointer-events:none;display:block}
+.wipe img{object-fit:contain}
+.wipe .original{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.wipe .revised{clip-path:inset(0 0 0 var(--pos))}
+.tag{display:inline-flex;line-height:1;padding:9px 12px;border-radius:6px;position:absolute;top:14px;left:14px;z-index:2;background:#10281ee8;color:#fff;letter-spacing:1.2px;font-size:10px}
+.revised .tag{background:var(--mint);color:#102c20}
+.wipe .revised .tag{left:auto;right:14px}
+.wipe input{appearance:none;-webkit-appearance:none;opacity:0;cursor:ew-resize;z-index:5;touch-action:pan-y}
+.wipe input::-webkit-slider-thumb{width:1px;height:100%;appearance:none;-webkit-appearance:none}
+.wipe input::-moz-range-thumb{width:1px;height:100%;border:0}
+.divider{position:absolute;background:#fff;left:var(--pos);width:2px;top:0;bottom:0;transform:translateX(-50%);box-shadow:0 0 2px #0004;pointer-events:none}
+.grip{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0003;display:grid;place-content:center}
+.wipe:focus-within{outline:3px solid var(--leaf);outline-offset:3px}
+.crops{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+.crop{cursor:zoom-in}
+.crop img{position:absolute;max-width:none;max-height:none}
+.crop .tag{top:11px;left:11px}
+.crop .zoom-label{position:absolute;top:11px;right:11px;background:#142e24d9;font-size:11px;line-height:1;color:white;padding:8px;border-radius:6px;pointer-events:none}
+.instructions{font-size:14px;color:var(--dim);margin-top:12px;gap:6px}
+.instructions strong{font-weight:620;color:var(--ink)}
+.instructions .links{font-size:13px}
+.note{margin-top:14px;color:var(--dim);font-size:13px}
+.missing{padding:8px 0;color:#773917}
+section{margin:36px 0 27px;padding-top:29px;border-top:1px solid var(--faint)}
+video{display:block;width:100%;margin-top:19px;background:var(--ink);border-radius:11px}
+section a{font-size:14px}
+footer{border-top:1px solid var(--faint);padding:20px 0 38px;color:var(--dim);font-size:13px}
+@media(max-width:970px){
+  .main-grid,.crops{gap:11px}
+  .main-grid{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}
+  .toolbar{gap:10px}
+  .frame-controls button{padding:7px 12px}
+  .tag,.crop .tag{font-size:9px;top:9px;left:9px;padding:7px 8px}
+  .wipe .revised .tag{right:9px}
+  .crop .zoom-label{padding:6px;top:9px;right:9px}
+}
+@media(max-width:820px){
+  .main-grid{grid-template-columns:1fr}
+  .crops{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
+  .crop{height:clamp(135px,31vw,210px)}
+  .instructions{display:block}
+  .instructions .links{margin-top:9px;gap:15px}
+  button{font-size:13px}
+  .toolbar{gap:10px;margin-bottom:12px}
+  .grip{width:34px;height:34px}
+  header{padding-top:22px}
+  .zoom button{min-height:31px}
+}
+@media(max-width:610px){
+  main{width:92%}
+  nav{padding:13px 0;font-size:13px}
+  .brand{font-size:19px}
+  nav .links{gap:14px}
+  header{padding:20px 0 15px}
+  h1{font-size:clamp(33px,8vw,42px)}
+  .kicker{font-size:10px;letter-spacing:1.2px}
+  .frame-controls{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .frame-controls button{padding:6px 3px;min-height:34px;font-size:13px}
+  .zoom{width:100%;font-size:12px}
+  .zoom span{margin-right:auto}
+  .instructions,.instructions .links,.note,footer{font-size:12px}
+  .main-grid,.crops{gap:8px}
+  .wipe,.crop{border-radius:8px}
+  .tag,.crop .tag{font-size:8px;letter-spacing:1px;top:7px;left:7px;padding:7px}
+  .wipe .revised .tag{right:7px}
+  .crop .zoom-label{font-size:10px;top:7px;right:7px}
+  section{margin:24px 0;padding-top:21px}
+  video{margin-top:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<nav>
+<div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#21523d" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M6 18Q13 31 25 13"/></svg>Dimple</div>
+<div class="links"><a href="#compare">Stills</a><a href="#drive">Watch the drive</a></div>
+</nav>
+<header>
+<div class="kicker">Cypress Cove &nbsp; / &nbsp; Unity &nbsp; / &nbsp; Turf study</div>
+<h1>Grass around the ball</h1>
+</header>
+<div id="compare" class="toolbar flex">
+<div class="frame-controls" role="group" aria-label="Choose a camera view">
+<button data-pose="landing" aria-pressed="true">Landing</button>
+<button data-pose="roll" aria-pressed="false">Roll</button>
+<button data-pose="finish" aria-pressed="false">At rest</button>
+<button data-pose="native" aria-pressed="false">Game camera</button>
+<button data-pose="tee" aria-pressed="false">Tee</button>
+<button data-pose="flight" aria-pressed="false">Flight</button>
+</div>
+<div class="zoom" role="group" aria-label="Detail magnification"><span>Detail around the ball</span><button data-scale="1" aria-pressed="true" title="One image pixel per CSS pixel">1:1</button><button data-scale="2" aria-pressed="false" title="Double the size of each image pixel">2×</button></div>
+</div>
+<div class="main-grid">
+<div class="wipe">
+<figure class="revised"><img class="right" alt=""><figcaption class="tag">Revised</figcaption></figure>
+<figure class="original"><img class="left" alt=""><figcaption class="tag">Original</figcaption></figure>
+<div class="divider" aria-hidden="true"><div class="grip"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="#17382d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L3 11L8 16 M18 6L23 11L18 16"/></svg></div></div>
+<input type="range" id="split" min="0" max="100" value="41" step="0.1" aria-label="Original image share" aria-describedby="hint">
+</div>
+<div class="crops" aria-label="Matching close-ups">
+<figure class="crop original"><img class="left" alt=""><figcaption class="tag">Original</figcaption><span class="zoom-label">1:1</span></figure>
+<figure class="crop revised"><img class="right" alt=""><figcaption class="tag">Revised</figcaption><span class="zoom-label">1:1</span></figure>
+</div>
+</div>
+<div class="instructions">
+<p><strong id="caption" aria-live="polite">Landing</strong> <span id="hint">Drag the divider to compare the same patch of turf.</span></p>
+<div class="links"><a id="left-file" href="before/landing.png" target="_blank" rel="noopener">Open original</a><a id="right-file" href="after/landing.png" target="_blank" rel="noopener">Open revised</a></div>
+</div>
+<p class="missing" role="alert" hidden></p>
+<p class="note">Unity 6.3 Editor on Metal · Same simulated drive · One sample per pixel · No iPhone measurements</p>
+<section id="drive">
+<div class="flex"><h2>The drive in motion</h2><div class="links"><button id="bounce" disabled>Replay landing · 2× zoom</button><a href="Drive.mp4" download>Download video</a></div></div>
+<video muted loop playsinline autoplay controls preload="metadata" aria-label="Original and revised turf during the same Unity drive"></video>
+</section>
+<footer class="flex"><span>Dimple &nbsp; / &nbsp; Cypress Cove</span><a href="#compare">Back to the stills</a></footer>
+</main>
+<script>
+(()=>{
+const focus = {
+  landing: [0.52173, 0.68506],
+  roll: [0.52763, 0.68079],
+  finish: [0.52878, 0.69363],
+  native: [0.5, 0.70854],
+  tee: [0.5, 0.75915],
+  flight: [0.53152, 0.59043]
+};
+const titles = {
+  landing: "First contact · Comparison camera",
+  roll: "Roll · Comparison camera",
+  finish: "At rest · Comparison camera",
+  native: "First contact · In-game camera position",
+  tee: "Address · Comparison camera",
+  flight: "Flight · Comparison camera"
+};
+const el=s=>document.querySelector(s);
+const all=s=>Array.from(document.querySelectorAll(s));
+let current='landing', zoom=1, request=0;
+function updateSplit(){
+  const pct=Number(el('#split').value);
+  el('.wipe').style.setProperty('--pos',pct+'%');
+  el('#split').setAttribute('aria-valuetext',Math.round(pct)+'% original and '+Math.round(100-pct)+'% revised');
+}
+function updateCrops(){
+  const [x,y]=focus[current];
+  all('.crop').forEach(crop=>{
+    const photo=crop.querySelector('img');
+    if (!photo.naturalWidth) return;
+    const w=photo.naturalWidth*zoom, h=photo.naturalHeight*zoom;
+    photo.style.width=w+'px';
+    photo.style.height=h+'px';
+    const offset=(display,source,t)=>Math.round(Math.min(0,Math.max(display-source,display/2-t*source)))+'px';
+    photo.style.left=offset(crop.clientWidth,w,x);
+    photo.style.top=offset(crop.clientHeight,h,y);
+    crop.style.cursor=zoom===1?'zoom-in':'zoom-out';
+    crop.querySelector('.zoom-label').textContent=zoom===1?'1:1':'2×';
+  });
+}
+function scale(value){
+  zoom=value;
+  all('[data-scale]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.scale)===zoom)));
+  updateCrops();
+}
+async function switchFrame(key){
+  const token=++request;
+  const alert=el('.missing');
+  alert.hidden=true;
+  const pictures=['before','after'].map(dir=>{
+    const img=new Image();
+    img.src=dir+'/'+key+'.png';
+    img.alt=(dir==='before'?'Original':'Revised')+' · '+titles[key];
+    return img;
+  });
+  el('.main-grid').setAttribute('aria-busy','true');
+  try{
+    await Promise.all(pictures.map(pic=>pic.decode()));
+    if(token!==request) return;
+    if(pictures[0].naturalWidth!==pictures[1].naturalWidth || pictures[0].naturalHeight!==pictures[1].naturalHeight) throw Error('size');
+    current=key;
+    ['left','right'].forEach((side,i)=>{
+      el('#'+side+'-file').href=pictures[i].src;
+      all('.'+side).forEach(item=>{
+        item.src=pictures[i].src;
+        item.alt=pictures[i].alt;
+      });
+    });
+    all('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pose===key)));
+    el('#caption').textContent=titles[key]+'.';
+    updateCrops();
+  }catch{
+    if(token!==request) return;
+    alert.textContent="Couldn’t open the matching views for "+titles[key]+". Check that both image folders are beside this page.";
+    alert.hidden=false;
+  }finally{
+    if(token===request) el('.main-grid').setAttribute('aria-busy','false');
+  }
+}
+all('[data-pose]').forEach(b=>b.onclick=()=>switchFrame(b.dataset.pose));
+all('[data-scale]').forEach(b=>b.onclick=()=>scale(Number(b.dataset.scale)));
+all('.crop').forEach(crop=>{crop.onclick=()=>scale(zoom===1?2:1);crop.querySelector('img').onload=updateCrops});
+new ResizeObserver(updateCrops).observe(el('.crops'));
+el('#split').addEventListener('input',updateSplit);
+updateSplit();
+switchFrame(current);
+const video=el('video');
+const bounce=el('#bounce');
+video.addEventListener('loadedmetadata',()=>{bounce.disabled=false});
+bounce.onclick=()=>{
+  video.currentTime=11;
+  video.play().catch(()=>{video.controls=true});
+};
+async function movie(){
+  if(location.protocol==='file:'){video.src='Drive.mp4';return}
+  try{
+    const res=await fetch('Drive.mp4');
+    if(!res.ok) throw Error('video');
+    video.src=URL.createObjectURL(await res.blob());
+  }catch{video.src='Drive.mp4'}
+}
+movie();
+})();
+</script>
+</body>
+</html>
