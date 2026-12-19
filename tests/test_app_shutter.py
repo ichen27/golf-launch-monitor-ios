@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 from vision.app_shutter import plan, projected, sensor_pose
-from vision.camera_movie import audit_movie, cameras
+from vision.camera_movie import audit_movie, cameras, validate_render
 from vision.matched_camera import camera, project
 
 
@@ -58,6 +58,29 @@ class SensorTests(unittest.TestCase):
         b = plan(p, 2, 2)
         self.assertGreater(np.ptp(b[0]["ticks"]), np.ptp(a[0]["ticks"]))
         self.assertAlmostEqual(np.mean(b[0]["ticks"]), a[0]["mid"])
+
+    def test_reject_retimed_or_mismatched_renders(self):
+        p = recording("trail")
+        ball = [0.01, -0.8, 0.021335]
+        rows = plan(p, 2, 2, scale=2)
+        for i, r in enumerate(rows):
+            pos = [ball[0] + max(0, i - 1) / 8, ball[1], ball[2]]
+            r.update(
+                index=i, ball_m=pos, uv={"trail": projected(p["camera"], pos, ball)}
+            )
+        result = dict(
+            sensor_wh=[1920, 1080], contact_tick=324, views=["trail"], records=rows
+        )
+        self.assertEqual(validate_render(result, p, "trail"), 2)
+        with self.assertRaises(ValueError):
+            validate_render(result, dict(p, exposure_s=0.0005), "trail")
+        rows[2]["uv"]["trail"][1] += 5
+        with self.assertRaises(ValueError):
+            validate_render(result, p, "trail")
+        rows[2]["uv"]["trail"][1] -= 5
+        rows[0]["ticks"][1] += 0.05
+        with self.assertRaises(ValueError):
+            validate_render(result, p, "trail")
 
     def test_invalid_inputs(self):
         for key, val in [

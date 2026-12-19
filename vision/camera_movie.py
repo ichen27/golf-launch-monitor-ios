@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .app_shutter import plan
+from .app_shutter import plan, projected
 from .phone_response import apply_response, fit_response
 from .temporal_real import crop_box, decode, digest
 
@@ -149,6 +149,40 @@ def video_frames(path, view, records, target, seed):
         )
 
 
+def validate_render(capture, p, view):
+    """Check the native clock, shutter samples and projection before encoding."""
+    rows = capture["records"]
+    if (
+        capture["sensor_wh"] != [1920, 1080]
+        or capture["contact_tick"] != 324
+        or view not in capture["views"]
+        or not rows
+    ):
+        raise ValueError("Wrong render configuration")
+    before = sum(r["mid"] < 324 for r in rows)
+    after = len(rows) - before
+    expected = plan(p, before, after)
+    scale, remainder = divmod(len(rows[0]["ticks"]), len(expected[0]["ticks"]))
+    if scale < 1 or remainder:
+        raise ValueError("Wrong temporal sampling density")
+    if scale > 1:
+        expected = plan(p, before, after, scale=scale)
+    anchor = rows[0]["ball_m"]
+    for i, (r, e) in enumerate(zip(rows, expected, strict=True)):
+        uv = projected(p["camera"], r["ball_m"], anchor)
+        if (
+            i != r["index"]
+            or r["pts"] != e["pts"]
+            or not np.isclose(r["mid"], e["mid"], rtol=0, atol=1e-8)
+            or np.shape(r["ticks"]) != np.shape(e["ticks"])
+            or not np.allclose(r["ticks"], e["ticks"], rtol=0, atol=1e-8)
+            or np.shape(r["uv"][view]) != (2,)
+            or not np.allclose(r["uv"][view], uv, rtol=0, atol=1e-5)
+        ):
+            raise ValueError(f"Wrong camera or shutter at frame {i}")
+    return before
+
+
 def movie(folder, profiles, view, target, writer, out, seed):
     import cv2
 
@@ -156,16 +190,7 @@ def movie(folder, profiles, view, target, writer, out, seed):
     capture = load(folder / "complete.json")
     rows = capture["records"]
     p = profiles[view]
-    before = sum(r["mid"] < 324 for r in rows)
-    expected = plan(p, before, len(rows) - before)
-    for i, (r, e) in enumerate(zip(rows, expected, strict=True)):
-        if (
-            i != r["index"]
-            or r["pts"] != e["pts"]
-            or abs(r["mid"] - e["mid"]) > 1e-8
-            or len(r["ticks"]) < len(e["ticks"])
-        ):
-            raise ValueError("Truncated or wrong camera sequence")
+    before = validate_render(capture, p, view)
     out.mkdir(parents=True, exist_ok=False)
     frames = video_frames(folder, view, rows, target, seed)
     rgb, response = next(frames)

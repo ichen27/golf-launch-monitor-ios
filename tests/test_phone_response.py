@@ -91,6 +91,23 @@ class ResponseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_response(image, profile, seed=12, frame=0.125)
 
+    def test_fit_bounded_detail_once_when_the_render_is_soft(self):
+        import cv2
+
+        image = disk()
+        target = measure([image] * 3, CENTER)
+        soft = cv2.GaussianBlur(image, (0, 0), 1.4)
+        profile = fit_response(soft, CENTER, target)
+        self.assertGreater(profile["detail_gain"], 0)
+        enhanced = apply_response(soft, profile, seed=3, frame=7)
+        self.assertLessEqual(np.abs(enhanced.astype(int) - soft).max(), 12)
+        self.assertLess(
+            measure([enhanced] * 3, CENTER)["edge_width_px"],
+            measure([soft] * 3, CENTER)["edge_width_px"],
+        )
+        with self.assertRaises(ValueError):
+            apply_response(soft, dict(profile, detail_gain=2), seed=3, frame=7)
+
     def test_no_fabricated_ball_and_no_deconvolution(self):
         import cv2
 

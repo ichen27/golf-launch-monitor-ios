@@ -162,6 +162,17 @@ def _lut(source, target):
     return np.rint(np.array(curves).T).astype(np.uint8).reshape(256, 1, 3)
 
 
+def _detail(rgb, gain):
+    """Bound edge enhancement to 12 display levels and leave quiet pixels alone."""
+    import cv2
+
+    y = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    residual = cv2.subtract(y, cv2.GaussianBlur(y, (0, 0), 1.4), dtype=cv2.CV_16S)
+    delta = np.rint(gain * np.clip(residual, -12, 12)).astype(np.int16)
+    delta[np.abs(residual) < 3] = 0
+    return cv2.add(rgb, cv2.merge([delta] * 3), dtype=cv2.CV_8U)
+
+
 def fit_response(sharp_rgb, center_xy, target):
     """Fit once using the original sharp, unoccluded render at address."""
     import cv2
@@ -182,9 +193,18 @@ def fit_response(sharp_rgb, center_xy, target):
     ):
         raise ValueError("Invalid measured response")
     # The 20–80 edge distance of a Gaussian step is 1.683 standard deviations.
-    # A source already softer than the target receives no extra blur.
+    # If the rendered edge is too soft, fit a single bounded detail gain.
     blur = min(3.0, np.sqrt(max(0, expected**2 - width**2)) / 1.683)
-    return dict(source=source, target=target, blur_sigma_px=float(blur))
+    gain = 0.0
+    if width > expected + 0.15:
+        best = abs(width - expected)
+        for amount in (0.25, 0.5, 0.75, 1.0):
+            estimate = _edge(_luma(_detail(mapped, amount)))[1]
+            if abs(estimate - expected) < best:
+                best, gain = abs(estimate - expected), amount
+    return dict(
+        source=source, target=target, blur_sigma_px=float(blur), detail_gain=gain
+    )
 
 
 def apply_response(rgb, profile, *, seed, frame):
@@ -206,11 +226,16 @@ def apply_response(rgb, profile, *, seed, frame):
     seed, frame = int(seed), int(frame)
     target = profile["target"]
     blur = float(profile["blur_sigma_px"])
+    gain = float(profile.get("detail_gain", 0))
     sigma = float(target["noise_sigma"])
     rho = float(target["noise_correlation"])
     flicker = float(target.get("alternating_luma", 0))
     if not (
-        0 <= blur <= 3 and 0 <= sigma <= 64 and 0 <= rho <= 1 and 0 <= flicker <= 32
+        0 <= blur <= 3
+        and 0 <= gain <= 1
+        and 0 <= sigma <= 64
+        and 0 <= rho <= 1
+        and 0 <= flicker <= 32
     ):
         raise ValueError("Invalid response profile")
     lut = _lut(profile["source"], target)
@@ -220,6 +245,8 @@ def apply_response(rgb, profile, *, seed, frame):
     out = cv2.LUT(_rgb(rgb), lut)
     if blur > 0.15:
         out = cv2.GaussianBlur(out, (0, 0), blur)
+    elif gain > 0:
+        out = _detail(out, gain)
     if sigma < 0.08:
         return out
     rng = np.random.default_rng([seed, frame] if frame >= 0 else [seed, -frame, 1])

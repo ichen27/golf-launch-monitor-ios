@@ -45,7 +45,7 @@ def bay_materials(stage):
 
     attr("/World/BallPaint/Surface", "diffuseColor").Set(Gf.Vec3f(0.96, 0.96, 0.96))
     for name, rgb in dict(
-        Trousers=(0.53, 0.405, 0.285),
+        Trousers=(0.29, 0.244, 0.185),
         Canvas=(0.82, 0.78, 0.69),
         Rubber=(0.37, 0.32, 0.27),
         Cord=(0.86, 0.84, 0.8),
@@ -55,16 +55,28 @@ def bay_materials(stage):
         attr("/World/PlayerIron/Golfer/Looks/" + name + "/Surface", "diffuseColor").Set(
             Gf.Vec3f(*rgb)
         )
-    # Reduce the lime cast of the artificial carpet at capture, leaving its texture.
-    for surface in ("Olive_hitting_carpet", "Run_out_turf"):
-        prim = stage.GetPrimAtPath("/World/Venue/Set/Looks/" + surface + "/Color")
-        if prim:
-            prim.CreateAttribute("inputs:scale", Sdf.ValueTypeNames.Float4).Set(
-                Gf.Vec4f(0.70, 0.79, 0.78, 1)
+    # Compress the contrast of the pile without blurring the passing club.
+    base = "/World/Venue/Set/Looks/"
+    for surface, bias in (
+        ("Olive_hitting_carpet", (0.108, 0.135, 0.055)),
+        ("Run_out_turf", (0.074, 0.094, 0.044)),
+    ):
+        prim = stage.GetPrimAtPath(base + surface + "/Color")
+        for key, rgba in (
+            ("scale", (0.12, 0.14, 0.13, 1)),
+            ("bias", (*bias, 0)),
+        ):
+            prim.CreateAttribute("inputs:" + key, Sdf.ValueTypeNames.Float4).Set(
+                Gf.Vec4f(*rgba)
             )
+        attr(base + surface + "/Surface", "normal").SetConnections([])
+    attr(base + "Woven_impact_screen/Color", "scale").Set(Gf.Vec4f(1.15, 1.52, 2.32, 1))
+    # A smaller source preserves the concentrated shadow on the simulator mat.
     base = "/World/Venue/Set/Lights/"
+    for key in ("width", "height"):
+        attr(base + "Hitting_spot", key).Set(0.21)
     for key, value in dict(
-        Camera_fill=2050.0, Rim_001=6300.0, Screen_bounce=1880.0
+        Hitting_spot=1360000.0, Camera_fill=640.0, Rim_001=1700.0, Screen_bounce=1100.0
     ).items():
         attr(base + key, "intensity").Set(value)
 
