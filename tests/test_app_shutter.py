@@ -82,6 +82,33 @@ class SensorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_render(result, p, "trail")
 
+    def test_hidden_ball_can_cross_behind_the_camera_after_the_screen(self):
+        p = recording("trail")
+        ball = [0.01, -0.8, 0.021335]
+        matrix, _ = sensor_pose(p["camera"], ball)
+        past_camera = matrix[3, :3] + matrix[2, :3]
+        rows = plan(p, 2, 2)
+        for i, r in enumerate(rows):
+            r.update(
+                index=i,
+                ball_m=ball,
+                ball_enabled=True,
+                uv={"trail": projected(p["camera"], ball, ball)},
+            )
+        rows[-1].update(
+            ball_m=past_camera.tolist(), ball_enabled=False, uv={"trail": None}
+        )
+        render = dict(
+            sensor_wh=[1920, 1080], contact_tick=324, views=["trail"], records=rows
+        )
+        self.assertEqual(validate_render(render, p, "trail"), 2)
+        rows[-1]["uv"]["trail"] = [0.0, 0.0]
+        with self.assertRaises(ValueError):
+            validate_render(render, p, "trail")
+        rows[-1]["ball_enabled"] = True
+        with self.assertRaisesRegex(ValueError, "behind camera"):
+            validate_render(render, p, "trail")
+
     def test_invalid_inputs(self):
         for key, val in [
             ("pts", [0, 250, 250, 501]),

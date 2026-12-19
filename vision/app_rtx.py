@@ -129,6 +129,7 @@ def run(app, args):
     profiles = json.loads(args.profiles.read_text())
     clock = None
     ball_pos = stage.GetPrimAtPath("/World/ShotBall").GetAttribute("xformOp:translate")
+    visibility = stage.GetPrimAtPath("/World/ShotBall").GetAttribute("visibility")
     ball = list(ball_pos.Get())
     for view in args.views:
         p = profiles[view]
@@ -182,8 +183,11 @@ def run(app, args):
                     samples[v].append(rgb)
             pose(row["mid"])
             xyz = list(ball_pos.Get())
+            enabled = visibility.Get() != "invisible"
             uv = {
                 v: projected(profiles[v]["camera"], xyz, ball).tolist()
+                if enabled
+                else None
                 for v in args.views
             }
             for v in args.views:
@@ -197,7 +201,7 @@ def run(app, args):
                 png(dest / f"{i:04d}.png", image)
                 if args.probe or abs(i - args.before) <= 6:
                     png(dest / f"instant-{i:04d}.png", frames[len(frames) // 2])
-            audit.append(dict(index=i, **row, ball_m=xyz, uv=uv))
+            audit.append(dict(index=i, **row, ball_m=xyz, ball_enabled=enabled, uv=uv))
             if args.probe or len(audit) % 10 == 1:
                 print(
                     "EXPOSED",

@@ -60,7 +60,7 @@ A bounded detail filter approximates the camera's edge enhancement when the stat
 
 For a direct inspection, run the commands above with `examples/dimple-camera/behind-varying.json` and `examples/dimple-camera/trail-varying.json` as the encode targets. Use the second for the nominal Lead preview. The two real source files stay private. To repeat with your own setup, generate your own profiles and choose a mode before examining detector results.
 
-The `uv` and `ball_m` fields in complete.json are geometric samples. The ball may be occluded, outside the frame or disabled by the scene. The Bay stage hides it at tick 337, about 54 ms after impact. It does not simulate a screen return. Never use a projected coordinate alone as a visible-ball label.
+The `uv` and `ball_m` fields in complete.json are geometric samples. When the stage hides the ball, `ball_enabled` is false and the view coordinates are null. An enabled ball can still be hidden by the club. Check the frame boundary separately. The Bay stage hides it at tick 337, about 54 ms after impact. It does not simulate a screen return. Never use a projected coordinate alone as a visible-ball label.
 
 ## Limits
 

@@ -169,15 +169,24 @@ def validate_render(capture, p, view):
         expected = plan(p, before, after, scale=scale)
     anchor = rows[0]["ball_m"]
     for i, (r, e) in enumerate(zip(rows, expected, strict=True)):
-        uv = projected(p["camera"], r["ball_m"], anchor)
+        enabled = r.get("ball_enabled", True)
+        if not isinstance(enabled, bool) or (i == 0 and not enabled):
+            raise ValueError("Missing ball at setup or invalid stage visibility")
+        pixel = r["uv"][view]
+        if enabled:
+            uv = projected(p["camera"], r["ball_m"], anchor)
+            valid = np.shape(pixel) == (2,) and np.allclose(
+                pixel, uv, rtol=0, atol=1e-5
+            )
+        else:
+            valid = pixel is None
         if (
             i != r["index"]
             or r["pts"] != e["pts"]
             or not np.isclose(r["mid"], e["mid"], rtol=0, atol=1e-8)
             or np.shape(r["ticks"]) != np.shape(e["ticks"])
             or not np.allclose(r["ticks"], e["ticks"], rtol=0, atol=1e-8)
-            or np.shape(r["uv"][view]) != (2,)
-            or not np.allclose(r["uv"][view], uv, rtol=0, atol=1e-5)
+            or not valid
         ):
             raise ValueError(f"Wrong camera or shutter at frame {i}")
     return before
