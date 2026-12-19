@@ -456,13 +456,60 @@ test("explorer shading follows the camera and stops before the level replay", ()
   const shader = file => read("../Unity/Assets/" + file + ".shader").toString();
   const replay = read("../Unity/Assets/ArcReplay.cs").toString();
   const land = shader("Tour/Links");
-  const water = shader("CoastalKit/Finish");
   assert.match(replay, /ReturnToRange\(\)\s*\{[^}]*SetGlobalFloat\("_ArcHeight", 0\);\s+Shader\.SetGlobalFloat\("_ArcPractice", 0\)/);
   assert.match(land, /bool explorer=_ArcHeight>0/);
   assert.match(land, /footprint=length\(fwidth\(p\)\)/);
   assert.match(land, /mowOrigin=explorer \? p : delta/);
-  assert.match(water, /if\(_ArcHeight>0\)[\s\S]*bool pond=_ArcPractice>0 && abs\(i\.world\.y\+9\)<\.01 && min\(margin\.x,margin\.y\)>0/);
   assert.match(shader("CoastalKit/Grove"), /if\(_ArcHeight>0\)[\s\S]*mist=unity_OrthoParams\.w>\.5 \? 0/);
+});
+
+test("the range pond carries a mesh tag through the bank and never selects the ocean horizon", () => {
+  const terrain = read("../Unity/Assets/Tour/LinksTerrain.cs").toString();
+  const water = read("../Unity/Assets/CoastalKit/Finish.shader").toString();
+  const range = contours("Range", 200, 360, 2);
+  const [, threshold] = terrain.match(/bool pond = layout == LinksStyle.Layout.Range && cut.w < ([.\d]+)f/);
+  assert.match(terrain, /depths\[i\] = new Vector2\(edge, pond \? 1 : 0\)/);
+  assert.match(water, /if\(_Coast>1\.5 && i.uv.y>\.5\)[\s\S]*?return float4\(lerp\(water,sky,reflection\),1\);[\s\S]*?float foam=/);
+  assert.doesNotMatch(water, /abs\(i.world.y\+9\)/);
+  const tagged = (x,y) => range(x,y,3) < Number(threshold);
+  assert.ok(tagged(139,280));
+  assert.ok(!tagged(100,340));
+  for (let x=.25; x<200; x+=.5) assert.ok(!tagged(x,.25) && !tagged(x,359.75));
+  for (let y=.25; y<360; y+=.5) assert.ok(!tagged(.25,y) && !tagged(199.75,y));
+});
+
+test("flight softens the fairway and the camera recovers the full cut at landing", () => {
+  const shader = read("../Unity/Assets/Tour/Links.shader").toString();
+  const frames = JSON.parse(read("../examples/range/turf/capture/frames.json"));
+  const [,low,high] = shader.match(/flight=practiceView \? smoothstep\(([\d.]+),([\d.]+),_WorldSpaceCameraPos.y-i.world.y\)/).map(Number);
+  const [,reduction] = shader.match(/1-([\d.]+)\*flight\)\*mowing/).map(Number);
+  assert.equal(reduction, .25);
+  assert.ok(low < high && low > 0);
+  // At rest and contact the ball is on the ground. At the apex, even the
+  // highest point on this downhill stretch is below the tee.
+  for (const f of [0,180,210,240]) assert.ok(frames[f].eye[1] - frames[f].ball[1] + .03 < low);
+  assert.ok(frames[94].eye[1] > high);
+  assert.match(shader, /practiceView=mapped && !course && !overhead && !explorer/);
+  assert.match(shader, /if\(dist<13 && !overhead\)\s*\{[^}]*SAMPLE_TEXTURE2D_GRAD\(_Grass,[^}]*smoothstep\(3,13,dist\)/);
+  assert.match(shader, /fill=putting\*contact\*\(1-bed\)\*\(1-lip\)/);
+});
+
+test("native range planting protects the tee and keeps the seeded draw order", () => {
+  const turf = read("../Unity/Assets/GolfTurf.cs").toString();
+  const planting = read("../Unity/Assets/Tour/LinksPlanting.cs").toString();
+  const [,radius] = turf.match(/\.magnitude - ([.\d]+)f;/).map(Number);
+  const [,margin] = turf.match(/InverseLerp\(([\d.]+)f, 1.5f, clearance\)/).map(Number);
+  const [,scaleX,scaleZ] = turf.match(/new Vector2\(([\d.]+)f \* x, ([\d.]+)f \* z\).magnitude/).map(Number);
+  // No tall roots may reach the marker line even with the full blade spread.
+  const minX = Math.sqrt((radius+margin)**2 - (.5*scaleZ)**2) / scaleX;
+  assert.ok(minX - .086 > 1.6 + scale.markerDiameter / (2*scale.yard));
+  assert.ok(minX < 5.9, "outer rough must remain reachable");
+  assert.match(turf, /edge && map.layout == LinksStyle.Layout.Range\)\s+growth = RangeRough/);
+  const tuft = planting.slice(planting.indexOf("internal void Tuft("));
+  const blade = tuft.slice(0,tuft.indexOf("herbs.Tri("));
+  assert.equal(blade.match(/\bR\(/g).length, 5);
+  assert.match(blade, /if \(!emit\)\s*continue;/);
+  assert.doesNotMatch(blade.slice(blade.indexOf("if (!emit)")), /\bR\(/);
 });
 
 test("near turf is world anchored, filtered and independent of the overhead map", () => {

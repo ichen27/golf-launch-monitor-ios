@@ -95,6 +95,22 @@ namespace SwingScope
             holeMeshes.Clear();
         }
 
+        // The range's fairway outline spans the whole tee. Use the local deck
+        // and widening apron from Links.shader before blending into that cut.
+        static float RangeRough(float x, float z, Vector4 cut, float patch)
+        {
+            if (cut.x < .6f || cut.y < .2f)
+                return 0;
+            float deck = new Vector2(.87f * x, .66f * z).magnitude - 2.64f;
+            float margin = Mathf.Abs(x) - (2.42f + .33f * Mathf.Max(0, z));
+            float approach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(11, 28, z));
+            float apron = Mathf.Lerp(margin, cut.z, approach);
+            float clearance = Mathf.Min(deck, apron);
+            float edge = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.25f, 1.5f, clearance));
+            float cluster = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.32f, .58f, patch));
+            return .7f * edge * cluster;
+        }
+
         // Place the same Tour clumps and shelves along each map's own contours.
         void DressMap(LinksTerrain map, Mesh terrainMesh, Transform parent, Vector3 tee, Vector3 forward)
         {
@@ -120,8 +136,11 @@ namespace SwingScope
             var right = Vector3.Cross(Vector3.up, forward);
             void Plant(Vector3 p, int i, float size)
             {
+                float yaw = R(0, 360);
+                if (size <= 0)
+                    return;
                 var prefab = i % 5 == 0 ? library.lupine : i % 4 == 0 ? library.broom : library.fescue;
-                var item = Instantiate(prefab, p, Quaternion.Euler(0, R(0, 360), 0), parent);
+                var item = Instantiate(prefab, p, Quaternion.Euler(0, yaw, 0), parent);
                 item.transform.localScale *= size * yard;
             }
             // Group trees off the shoulders of the tee. Preserve unwooded
@@ -203,28 +222,35 @@ namespace SwingScope
                 float x =
                     edge ? (i % 2 == 0 ? 1 : -1) * (R(1.97f, 5.9f) + .32f * Mathf.Max(0, z)) : R(-3.3f, 3.3f);
                 var pos = tee + right * x + forward * z;
-                var p = map.At(pos.x, pos.z);
+                var surface = map.Cuts(pos.x, pos.z);
+                var p = new Vector3(pos.x, map.Height(pos.x, pos.z, surface), pos.z);
                 if (p.y <= map.water + .15f || (p - tee).sqrMagnitude < .012f)
                     continue;
+                float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
+                float growth = 1;
 #if UNITY_WEBGL && !UNITY_EDITOR
                 // Keep tall tufts and wildflowers outside maintained tee decks,
                 // adjoining fairways and greens, including the other tee boxes.
                 if (edge && !map.ReplayPlane)
                 {
-                    var surface = map.Cuts(p.x, p.z);
                     if ((map.Course && surface.w < .35f) || surface.z < .25f ||
                         surface.x < .6f || surface.y < .2f)
                         continue;
                 }
+#else
+                if (edge && map.layout == LinksStyle.Layout.Range)
+                    growth = RangeRough(x, z, surface, patch);
 #endif
-                float patch = Mathf.PerlinNoise(x * .92f, z * .86f);
+                // Consume the same seeded draws even at excluded sites so the
+                // rest of the grove, rocks and bunkers stay in place.
                 if (edge && i % 239 == 0 && Mathf.Abs(x) > 3.75f)
-                    Plant(p, i, R(.55f, 1.07f));
+                    Plant(p, i, R(.55f, 1.07f) * (growth > .35f ? growth : 0));
                 float length = edge ? R(.13f, .82f) * patch * Mathf.InverseLerp(1.99f, 2.77f, Mathf.Abs(x))
                                     : R(.021f, .036f);
-                planting.Tuft(p, yard * length,
+                planting.Tuft(p, yard * length * growth,
                               edge ? Color.Lerp(olive, oat, patch * R(.48f, 1.5f))
-                                   : Color.Lerp(shortGrass, olive, R(0, .46f)));
+                                   : Color.Lerp(shortGrass, olive, R(0, .46f)),
+                              growth == 1 || length * growth > .017f);
             }
             var vertices = terrainMesh.vertices;
             var normals = terrainMesh.normals;

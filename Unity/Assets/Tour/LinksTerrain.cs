@@ -176,7 +176,11 @@ namespace SwingScope
                     }
                     else
                         edge = cut.w <= -3.9f ? 44 : Mathf.Max(0, -cut.w * 3);
-                    depths[i] = new Vector2(edge, 0);
+                    // The range contour is an enclosed pond. Carry its tag across
+                    // the sloping bank so the transition lies under dry ground.
+                    // The extended horizon vertices keep the ocean treatment.
+                    bool pond = layout == LinksStyle.Layout.Range && cut.w < 3.95f;
+                    depths[i] = new Vector2(edge, pond ? 1 : 0);
                     waves[i] = new Vector3(col == 0       ? -3700
                                            : col == w - 1 ? 6000
                                                           : x,

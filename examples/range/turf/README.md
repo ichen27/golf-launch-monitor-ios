@@ -27,7 +27,7 @@ The added sample, texture filtering and shading arithmetic need a device test. C
 
 ## Repeat the still capture
 
-Use a full checkout with the baseline commit, a licensed Unity 6000.3.12f1 Mac Editor with graphics available, and an empty scratch directory. From the repository root, set UNITY to the Editor executable and SCRATCH to the scratch directory. Work in a disposable copy so the tree budget and editor hook stay out of the player.
+For the exact turf-only frames, use a full checkout at [e158c28](https://github.com/ichen27/golf-launch-monitor-ios/tree/e158c28) with the baseline commit, a licensed Unity 6000.3.12f1 Mac Editor with graphics available, and an empty scratch directory. From the repository root, set UNITY to the Editor executable and SCRATCH to the scratch directory. Work in a disposable copy so the tree budget and editor hook stay out of the player.
 
 ```sh
 set -eu

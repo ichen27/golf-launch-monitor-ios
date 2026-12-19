@@ -76,6 +76,7 @@ Shader "SwingScope/TourLinks"
                 // The explorer can climb from the putting surface to the full
                 // survey. Fade detail as its wavelength falls below one pixel.
                 bool explorer=_ArcHeight>0;
+                bool practiceView=mapped && !course && !overhead && !explorer;
                 float footprint=length(fwidth(p));
                 float fine=explorer ? 1-smoothstep(.009,.034,footprint) : 1;
                 float medium=explorer ? 1-smoothstep(.27,.82,footprint) : 1;
@@ -121,7 +122,16 @@ Shader "SwingScope/TourLinks"
                 float2 patch=abs(frac(p*.037+wash*.15)*2-1);
                 float3 detail=SAMPLE_TEXTURE2D(_Grass,sampler_Grass,.29+patch*.42).rgb;
                 float dist=distance(i.world,_WorldSpaceCameraPos);
-                float3 textureGrass=SAMPLE_TEXTURE2D(_Grass,sampler_Grass,.31+.38*abs(frac(p*.116+tufts*.012+.24)*2-1)).rgb;
+                // The close grass pattern contributes nothing beyond 13 scene
+                // units. Gradients must be evaluated before the distance branch.
+                float2 grassUV=.31+.38*abs(frac(p*.116+rawTufts*.012+.24)*2-1);
+                float2 grassX=ddx(grassUV), grassY=ddy(grassUV);
+                float grassDetail=0;
+                UNITY_BRANCH if(dist<13 && !overhead)
+                {
+                    float blade=SAMPLE_TEXTURE2D_GRAD(_Grass,sampler_Grass,grassUV,grassX,grassY).g;
+                    grassDetail=(blade-.52)*.28*(1-smoothstep(3,13,dist));
+                }
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 float farShade=smoothstep(.12,.63,i.cover.x+.18*tufts)*.75;
                 float shadow=lerp(sun.shadowAttenuation,1-farShade,GetMainLightShadowFade(i.world));
@@ -195,20 +205,28 @@ Shader "SwingScope/TourLinks"
                 float mottling=rawMottling*medium;
                 float dryEdge=fringe*smoothstep(.02,.39,mottling+.28*wash+.10*tufts);
                 base+=float3(.048,.021,-.014)*dryEdge;
-                base*=1+.117*mottling+.041*grain;
+                float turfGrain=practiceView ? grain*(1-smoothstep(.012,.036,footprint)) : grain;
+                base*=1+.117*mottling+.041*turfGrain;
                 base=lerp(base,explorer ? float3(.305,.501,.296) : float3(.283,.476,.219),tee);
-                float cut=lerp(.084*mowing,.033*cos(p.x*4+p.y*1.7)*medium,tee)*(1-fringe);
+                // Rise above the practice fairway into quieter mowing bands.
+                // Leave the approach at its full contrast as the camera descends.
+                float flight=practiceView ? smoothstep(9,20,_WorldSpaceCameraPos.y-i.world.y) : 0;
+                float cut=lerp(.084*(1-.25*flight)*mowing,.033*cos(p.x*4+p.y*1.7)*medium,tee)*(1-fringe);
                 float thatch=field(p*float2(75,139)+tufts)-.5;
                 float wear=field(p*float2(10,5)+thatch*.27);
-                if(explorer)
+                // Filter the grass by its projected size. Keep the tee wear and
+                // the independent grain used for the bunker lip intact.
+                if(practiceView)
+                    thatch*=1-smoothstep(.006,.021,footprint);
+                if(explorer || practiceView)
                 {
                     thatch*=fine;
                     wear=lerp(wear,.5,smoothstep(.035,.13,footprint));
                 }
                 base+=(.065*thatch+.074*(wear-.5))*(1-smoothstep(4,14,dist));
                 base=lerp(base,float3(.48,.351,.167),smoothstep(.877,.978,wear)*tee*.84);
-                float contrast=1+(detail.g-.5)*.27+(textureGrass.g-.52)*.28*(1-smoothstep(3,13,dist))+.17*wash+.085*tufts+cut+.066*(field(.56*p)-.5);
-                float3 grassColor=base*contrast+.123*(dry.g-.32)+.065*grain*(1-smoothstep(4,15,dist));
+                float contrast=1+(detail.g-.5)*.27+grassDetail+.17*wash+.085*tufts+cut+.066*(field(.56*p)-.5);
+                float3 grassColor=base*contrast+.123*(dry.g-.32)+.065*turfGrain*(1-smoothstep(4,15,dist));
                 // Use ryegrass's own 8x filtering at the shallow angle of the landing camera.
                 float2 cutUV=p+float2(field(.73*p),field(.67*p+23))*.32;
                 float3 shortCut=SAMPLE_TEXTURE2D(_FairwayCut,sampler_FairwayCut,cutUV).rgb;
@@ -335,6 +353,16 @@ Shader "SwingScope/TourLinks"
                     float2 rakeNormal=SAMPLE_TEXTURE2D(_SandNormal,sampler_Rough,p*.35).xy*2-1;
                     relief=lerp(relief*lerp(.17,.78,fringe)*(1-.8*rim),rakeNormal*.69,bed);
                     normal=normalize(normal+float3(relief.x,0,relief.y));
+                    // Bounce a little sky light into broad practice-green shade.
+                    // Leave the flag, cup and sand contact marks dark.
+                    float fill=0;
+                    if(practiceView)
+                    {
+                        float putting=1-smoothstep(1,1.19,green);
+                        float contact=smoothstep(.07,.24,length(delta))*(1-saturate(shade*3));
+                        fill=putting*contact*(1-bed)*(1-lip);
+                        shadow=lerp(shadow,1,.16*fill);
+                    }
                     float light=saturate(dot(normal,sun.direction))*shadow;
                     float3 daylight=float3(.46,.54,.64)+light*float3(.98,.85,.60);
                     // A lower amber key and cool, deep fill keep the mown stripes legible.
@@ -363,7 +391,8 @@ Shader "SwingScope/TourLinks"
                         float stone=dot(col,float3(.29,.57,.14));
                         col=lerp(col,stone*float3(1.03,1.0,.97),rock*.46);
                     }
-                    col*=daylight*(1-(explorer?.32:.42)*i.cover.y);
+                    float canopy=explorer ? .32 : .42-.10*fill;
+                    col*=daylight*(1-canopy*i.cover.y);
                     // Roll the brightest sand grains into white.
                     float3 peak=max(col-.84,0);
                     col=min(col,.84)+peak/(1+peak*6.25);

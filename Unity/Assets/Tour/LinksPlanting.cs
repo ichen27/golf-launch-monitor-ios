@@ -58,17 +58,22 @@ namespace SwingScope
                 }
         }
         // Clumps of tapered blades. Short collars leave a clean edge around the tee.
-        internal void Tuft(Vector3 p, float h, Color tint)
+        internal void Tuft(Vector3 p, float h, Color tint, bool emit = true)
         {
             for (int j = 0; j < 6; j++)
             {
-                var side = Radial(R(0, 6.28f));
-                var a = p + side * R(.01f, .086f) - up * .017f;
-                var b = a + (up * R(.54f, 1.17f) + Radial(R(0, 6.28f)) * .44f) * h;
+                // Suppressed blades still advance the shared planting sequence.
+                float angle = R(0, 6.28f), spread = R(.01f, .086f), reach = R(.54f, 1.17f);
+                float bend = R(0, 6.28f), brightness = R(.72f, 1.23f);
+                if (!emit)
+                    continue;
+                var side = Radial(angle);
+                var a = p + side * spread - up * .017f;
+                var b = a + (up * reach + Radial(bend) * .44f) * h;
                 int k = herbs.Count;
                 herbs.Add(a - side * .013f, tint * .39f, 0, 0);
                 herbs.Add(a + side * .013f, tint * .49f, 1, 0);
-                herbs.Add(b, tint * R(.72f, 1.23f), .5f, 1);
+                herbs.Add(b, tint * brightness, .5f, 1);
                 herbs.Tri(k, k + 1, k + 2);
             }
         }

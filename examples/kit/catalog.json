@@ -134,11 +134,11 @@
       "name": "Turf and sand shading",
       "category": "Rendering",
       "source": "Tour/Links.shader",
-      "description": "Mown turf, green collars, raked sand and shadows. A second scale of ryegrass keeps detail visible around the ball and near the camera.",
-      "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 on mapped layouts. Set _GolfBall to the ball center and radius in scene units. The extra texture layer fades with distance and skips the overhead view.",
+      "description": "Two scales of ryegrass keep texture around the ball. Flight softens the practice mowing bands. Sky light opens shadows on putting surfaces.",
+      "use": "Create the material with LinksStyle.Land. Supply cut distances in UV channel 3 and set _GolfBall to the ball center and radius in scene units. The second texture layer skips the overhead view. The extra green fill excludes bunker edges and cup contact.",
       "views": [
-        "range/turf/after/landing.png",
-        "range/turf/after/tee.png"
+        "range/refinements/after/flight.png",
+        "range/refinements/after/green.png"
       ],
       "related": [
         "Tour/LinksStyle.cs",
@@ -206,11 +206,11 @@
       "name": "Tee grass and scrub",
       "category": "Landscapes",
       "source": "GolfTurf.cs",
-      "description": "Seeded fine blades, wild fescue, flowers and low brush around tees and bunker rims.",
-      "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. Leave a clear strip through the centre.",
+      "description": "Short blades around the markers, with uneven groups of taller fescue beyond the practice tee.",
+      "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. On the native driving range the local tee and apron determine where rough can grow. Preserve the planting sequence when hiding blades.",
       "views": [
-        "range/unity/tee.png",
-        "pebble/unity/eighth.png"
+        "range/refinements/after/tee.png",
+        "range/refinements/after/wedge.png"
       ],
       "related": [
         "Tour/LinksPlanting.cs",
@@ -238,10 +238,10 @@
       "name": "Shoreline surf",
       "category": "Rendering",
       "source": "CoastalKit/Finish.shader",
-      "description": "Wind ripples, glints and foam along irregular coasts.",
-      "use": "Use LinksStyle.Sea with the mapped water mesh. The first UV coordinate supplies distance to shore.",
+      "description": "Sheltered pond ripples with darker banks and reflected sky color. Coastal water retains surf and whitecaps.",
+      "use": "Use LinksStyle.Sea with the mapped water mesh. Supply shore distance in UV.x. Mark the range pond with 1 in UV.y and leave sea vertices at 0. The sky tint uses the viewing angle and does not reflect nearby objects.",
       "views": [
-        "pebble/unity/seventh-green.png",
+        "range/refinements/after/pond.png",
         "pebble/unity/sunset.png"
       ],
       "related": [
