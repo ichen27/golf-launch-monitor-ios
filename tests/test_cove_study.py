@@ -1,5 +1,6 @@
 """Check the published range study on ordinary CI runners without an editor."""
 
+import io
 import json
 import unittest
 from pathlib import Path
@@ -45,6 +46,15 @@ class CoveStudy(unittest.TestCase):
         report = json.loads((MEDIA / "review.json").read_text())
         self.assertEqual(len(set(report["pieces"])), 35)
         self.assertEqual(report["pieces"], report["accepted"])
+        with ZipFile(MEDIA / "Components.zip") as components:
+            self.assertIsNone(components.testzip())
+            self.assertEqual(
+                json.loads(components.read("Components/review.json")), report
+            )
+            for name in report["accepted"]:
+                for angle in range(2):
+                    path = f"Components/Views/{name}-{angle}.jpg"
+                    self.assertGreater(components.getinfo(path).file_size, 1000)
         with ZipFile(MEDIA / "Cove.zip") as z:
             self.assertIsNone(z.testzip())
             self.assertTrue(
@@ -57,10 +67,47 @@ class CoveStudy(unittest.TestCase):
                 "Cove.uproject",
                 "Cove.usda",
                 "Components.usdc",
+                "frames.json",
+                "Ryegrass.png",
+                "Capture/native_geometry.py",
+                "Capture/capture.py",
+                "Capture/finishes.py",
+                "Capture/render_cove.py",
                 "Ground.jpg",
                 "Sky.jpg",
             ]:
                 self.assertGreater(z.getinfo("Cove/" + entry).file_size, 100)
+            self.assertNotIn(b"SecurityToken", z.read("Cove/Config/DefaultEngine.ini"))
+            self.assertEqual(
+                json.loads(z.read("Cove/frames.json")),
+                json.loads((MEDIA / "frames.json").read_text()),
+            )
+            for file in (
+                "capture.py",
+                "finishes.py",
+                "render_cove.py",
+                "native_geometry.py",
+            ):
+                root = (
+                    MEDIA.parent
+                    if file == "native_geometry.py"
+                    else MEDIA.parent / "unreal"
+                )
+                self.assertEqual(
+                    z.read("Cove/Capture/" + file), (root / file).read_bytes()
+                )
+            with ZipFile(io.BytesIO(z.read("Cove/CoveMeshes.zip"))) as geometry:
+                manifest = json.loads(geometry.read("manifest.json"))
+                self.assertEqual(len({m["name"] for m in manifest}), 33)
+                self.assertEqual(sum(len(m["poses"]) for m in manifest), 1849)
+                self.assertEqual(sum(m["surface"] == "ground" for m in manifest), 19)
+                for m in manifest:
+                    self.assertGreater(
+                        geometry.getinfo(m["name"] + ".vertices").file_size, 0
+                    )
+                    self.assertGreater(
+                        geometry.getinfo(m["name"] + ".indices").file_size, 0
+                    )
             scene = z.read("Cove/Cove.usda").decode()
             self.assertIn("endTimeCode = 263", scene)
             self.assertIn("timeCodesPerSecond = 24", scene)

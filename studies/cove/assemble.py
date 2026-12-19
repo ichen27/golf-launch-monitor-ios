@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 from collections import Counter
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import numpy as np
 from PIL import Image
 from review import approved
 
-from course import components, placement, validate
+from course import ASSETS, components, placement, validate
 
 VIEWS = ["tee", "bunker", "green", "water"]
 
@@ -36,6 +37,11 @@ def run(out, tracks, action):
                 out / "finishes/Ground.jpg",
                 views=dict(zip(VIEWS, views)),
             )
+        )
+        shutil.copyfile(tracks / "frames.json", out / "Cove/frames.json")
+        shutil.copyfile(
+            ASSETS / "CoastalKit/Generated/Textures/Ryegrass.png",
+            out / "Cove/Ryegrass.png",
         )
         (out / "Cove/Details.json").write_text(
             json.dumps(dict(zip(VIEWS, views)), indent=2) + "\n"

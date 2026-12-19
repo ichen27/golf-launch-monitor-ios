@@ -1,34 +1,38 @@
-# Cove · Unreal Engine 5 capture study
+# Cypress Cove in Unreal Engine 5.9
 
-This folder supplies a content-only UE5 project and an animated OpenUSD driving range. **Unreal Editor playback and rendering are unverified.** Treat any preview produced in another renderer as an art study. Record the actual engine version, hardware, rendering path and quality settings when capturing a comparison.
+The range is a desktop graphics study. The saved map contains scenery, lighting and seven inspection cameras. The companion OpenUSD stage contains the animated camera and shot. The rendered comparison uses the native level and adds an identical ball and tracer to the two captured images afterward. There is no playable mode, collision setup, packaged game or device benchmark.
 
-## Open the course
+## Open the project
 
-1. Extract the entire folder onto writable storage. Keep `Cove.usda`, `Components.usdc`, `Ground.jpg` and `Sky.jpg` together. Open `Cove.uproject` from an installed UE5 editor with the USD Importer and Movie Render Queue plugins. The project leaves the engine association blank so the local editor can be selected.
-2. Create an **Empty Level** and save it in Content. Choose **Window → Virtual Production → USD Stage**, then **File → Open** inside the stage panel. Choose `Cove.usda`. The project has no prebuilt Unreal level. Opening `Components.usdc` alone stacks all source pieces at their design origins.
-3. Inspect the course and the animated **Drive → Follow** camera. Select the USD Stage Actor and open its generated **Level Sequence** in Details. Scrub forward from frame 0. The drive starts at frame 36 (1.5 s). Pilot the Follow camera to compare the tee, apex and landing against the matching Unity frames.
+Extract the entire Cove directory to writable storage. Use UE 5.9 with the project’s bundled-plugin selections. The project has no version association, so choose 5.9 when prompted.
 
-## Capture and verify
+* **Saved project** — When `Content/Cove/Range.umap` is present, open `Cove.uproject`. In the Outliner, right-click **View • Address** and select **Pilot**. **View • Flight**, **View • Landing**, **View • Tee**, **View • Green**, **View • Bunker** and **View • Water** offer the other perspectives. Use Game View to hide editor widgets.
+* **Portable source archive** — When the archive contains `CoveMeshes.zip` instead of the prebuilt level, leave that inner archive intact and run the proof command below. It creates the native map and assets from the supplied geometry. Open **Content → Cove → Range** afterward. Building locally keeps machine-specific texture import records out of the public archive.
+* **Animated stage** — To inspect the shot directly, choose an empty level. In **Window → Virtual Production → USD Stage**, open `Cove.usda`. Select the stage actor’s generated Level Sequence and pilot **Drive → Follow**. Scrub frames 0–263 at 24 fps. Launch is at 36 and first contact is at 180. Opening the component library alone places pieces at their design origins.
 
-* Use one Camera Cuts section covering the full drive, bound to Follow. If a persistent movie sequence is needed, save a master Level Sequence, include the stage's animated sequence as a subsequence and bind its camera. Confirm both the ball and camera advance when scrubbing the master.
-* Check the shot at 1280 × 720, 24 fps, starting at 0. The `endTimeCode` at the top of `Cove.usda` is inclusive. Use one frame beyond it for an exclusive Sequencer endpoint. Keep the camera's animated lens, 36 × 20.25 mm filmback and full frame. Set motion blur to zero, use one temporal sample and lock exposure after checking daylight. Save lossless PNGs via **Window → Cinematics → Movie Render Queue**.
-* Before exporting the entire movie, render a tee frame and one mid-flight frame. Inspect the flag placement, ball scale, orange tracer, water highlights and ground texture. Import behavior varies by editor version. If the sky is blank, check whether the sky light needs a cubemap and a separate visible sky material from `Sky.jpg`. If colors are missing, check the USD Preview Surface imports and vertex color settings. Check that each trace segment appears only as the ball reaches it. Record any material, lighting or animation fixes alongside the capture.
-* Compare corresponding frames before encoding. A desktop cinematic capture cannot establish Dimple's iPhone performance, visual quality or feasibility.
+## Render a proof
 
-## Source conventions
+Use an installed editor executable and a separate copy of the project. Close the editor for that copy first. The command below assumes a POSIX shell in the extracted Cove directory. Set `UE_EDITOR` to the full path of the UnrealEditor executable, including the executable inside the app bundle on macOS.
 
-The root stage references each component independently. Edit the placement transforms under `/Cove/Course`. To change shared geometry, edit its source in `Components.usdc` on a copy. Use a separate USD layer for shot-specific overrides. The stage is Z-up, in centimetres. East, north and height correspond to USD X, Y and Z. The physical ball mesh is animated at the supplied centre positions. Orange tube sections measure 0.038 yards across and are separate from the ball. Diffuse vertex colors are linearized from sRGB and the course texture uses UVs covering 200 × 360 yards. The directional light and environment are initial lighting choices. The stage does not supply Unreal-native gameplay, collision, mobile optimization or a packaged application.
+```sh
+COVE_PASS=proof "$UE_EDITOR" "$PWD/Cove.uproject" \
+  -NoSplash -NoSound -unattended -NoP4 -RenderOffscreen -NoLiveCoding \
+  -ExecutePythonScript="$PWD/Capture/render_cove.py" \
+  -ExecCmds="t.MaxFPS 30,r.ScreenPercentage 100,r.AntiAliasingMethod 1"
+```
 
-See Epic's [USD Stage guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/universal-scene-description-in-unreal-engine), [USD Stage quick start](https://dev.epicgames.com/documentation/en-us/unreal-engine/usd-stage-editor-quick-start-in-unreal-engine) and [Movie Render Queue guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/movie-render-pipeline-in-unreal-engine). The environment orientation follows the [OpenUSD DomeLight convention](https://openusd.org/release/api/class_usd_lux_dome_light.html).
+Wait for `Saved/CoveFrames/proof.complete`. Check frame 0, frame 94 and the four detail views at 1920 × 1080. If shaders are still compiling, allow the editor to finish compiling before repeating the proof. Move the entire output directory aside before each run. Set `COVE_PASS=drive` for all 264 clean frames and four details. Verify `drive.complete` and preview the result before compositing the shot. The script does not save its capture target or dynamic water materials into the level.
 
-## Inspect and adjust a single piece
+The study ran on a Mac mini with Apple M4, Metal SM6 and Unreal Editor 5.9.0. It used FXAA, manual exposure with physical camera exposure off, 0.62 EV bias, saturation 0.89, contrast 0.93, and no motion blur or bloom. The native **Links** material blends a course painting, ryegrass detail and sand combing. **Orchard** uses vertex colors and a fill term. **Pond** and **Atlantic** use shot-timed wave normals and sky reflections. The sky uses a panorama, the movable sun casts dynamic shadows and exponential height fog softens distant terrain.
 
-The full range exposes **Tee**, **Fairway**, **Rough**, **Green_01** through **Green_05** and **Sand_01** through **Sand_11** under `/Cove/Course/ground_0001`. Pick one group in the stage panel, then edit its **Geometry** or its own **Finish** in an override layer. For example, set a different texture file on `Sand_04/Finish/Turf` to adjust just that bunker. Each piece retains the full-course UV frame. Keep the shared edges fixed when sculpting, since moving one patch independently can open gaps. Classification uses triangle centres and the range's underlying cut fields. The painted lip and collar detail can extend across those editing boundaries. Every triangle is assigned once, and adjacent pieces retain matching surface normals.
+## Edit a piece
 
-The four still cameras live under `/Cove/Inspect`. Select **tee**, **green**, **bunker** or **water** and pilot it at frame 0 for a repeatable 16:9 detail shot. Adjusting these cameras leaves **Drive → Follow** unchanged.
+The 19 terrain actors correspond to the tee, fairway, rough, five greens and eleven sand traps. The shared boundary vertices must agree to prevent cracks. Classification uses triangle centers, so painted collars and lips can extend across a geometric editing boundary. A single mesh and an instanced component serve each repeated prop. There are 33 geometry groups plus the sky and the ball in the design review.
 
-The pond and ocean both use specular dielectric USD Preview Surfaces. Their highlights depend on the renderer's reflection and lighting setup. The OpenGL study's moving water normals, procedural reflections, fine turf grain, sand ridges and distance haze are shader effects outside this USD material set. Rebuild and verify those effects in the editor before drawing conclusions about their Unreal appearance.
+For source edits, work on a copy of the OpenUSD stage. Adjust placements under `/Cove/Course` or edit shared geometry in `Components.usdc`. Use an override layer to change one target under `/Cove/Course/ground_0001`. The stage is Z-up in centimeters. USD X, Y and Z correspond to east, north and height. Unreal swaps the two horizontal axes. The four detail cameras live under `/Cove/Inspect`. The stage's preview materials do not contain the native Unreal shaders. Changes to the stage are independent of a saved level.
+
+To rebuild from an edited stage, create a fresh copy without the generated Content directory. From its root, run `python Capture/native_geometry.py Cove.usda .` with Python 3.13, NumPy and usd-core installed. Then run the proof command. Keep an original copy of the saved map so a rebuild cannot replace local edits.
 
 ## Sources
 
-Dimple's [course source](https://github.com/ichen27/golf-launch-monitor-ios/tree/10fc881/Unity) supplies the contour fields, camera basis, stock driver trajectory and Coastal Kit assets. The sky is adapted from [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, [CC0 via Poly Haven](https://polyhaven.com/license). Other artwork follows the source repository terms.
+[Dimple’s course source](https://github.com/ichen27/golf-launch-monitor-ios/tree/10fc881/Unity) supplies the contour fields, camera basis, stock driver trajectory and Coastal Kit inputs. The sky is adapted from [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, [CC0 via Poly Haven](https://polyhaven.com/license). See the [asset notices](https://github.com/ichen27/golf-launch-monitor-ios/blob/10fc881/Unity/Assets/CoastalKit/SOURCES.txt) for other sources. Engine software is installed separately.
