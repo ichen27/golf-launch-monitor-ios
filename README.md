@@ -9,6 +9,7 @@ The iPhone app appears as **Dimple** on the home screen. Its [name, mark, colors
 **[Dimple measurement standard](docs/MEASUREMENT-STANDARD.md)** · Define ball, club and impact evidence, check training splits and [score model returns](docs/MEASUREMENT-SCORE.md) against every attempted shot.
 
 [Four Omniverse environments](docs/OMNIVERSE-VENUES.md) share one golfer, grip and seven-iron across the range, practice room, simulator and fairway.
+[Dimple phone capture](docs/DIMPLE-CAPTURE.md) renders the shared swing with recorded camera geometry, exposure timing and orientation, then writes native phone-style movies for replay.
 
 [Trail replay and three-camera rendering](docs/TRAIL-ROOM.md) compares ball selection on 216 recorded clips and separates the effect of room training from changes to tracking.
 

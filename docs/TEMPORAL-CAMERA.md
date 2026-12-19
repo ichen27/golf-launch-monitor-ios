@@ -2,6 +2,8 @@
 
 Two paths use the same principle. First observe a stationary ball, then look for evidence of departure. In [Behind on iPhone](CONTINUOUS-CAPTURE.md), the native analysis refines timing for the recorded movie. In this separate offline experiment, a learned classifier watches a chronological RGB stream and invokes an optical clock after a candidate strike. The experimental forest has no connection to game scoring. It operates on a selected zone. It does not find that zone in a full phone image.
 
+See [Dimple phone capture](DIMPLE-CAPTURE.md) for a separate native-resolution replay of the shared golfer on measured iPhone clocks. The original detector benchmark below is unchanged.
+
 ## What counts
 
 The unit for splitting is a pair of successive attempts with the same rig and light. Each pair, all three camera views and its additional stress tests stay together. Train on 15 pairs per club, choose a threshold on two, and open the final three once. Across the 39 regulation club labels this gives 585, 78 and 117 pairs, so the blind portion is 15%. Each test club has a strike at ground level and one in each of 1–34, 35–68 and 69–102 mm, one practice pass and one whiff. Each integer clearance is represented somewhere in both training and testing. The longest tees are deliberate stress conditions. Measure the gap between surface and ball bottom.
