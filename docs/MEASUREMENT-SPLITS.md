@@ -42,6 +42,23 @@ One row describes one variant of one input. Use stable pseudonyms across **all**
 
 Historical phone replay with unknown players or venues can be checked as development alone. If those data informed model selection, missing IDs prevent a claim that a new phone test is independent.
 
+## Reserve an unseen evaluation set
+
+For a new synthetic edition, assign independent delivery families before rendering or fitting. Keep all cameras, related shots, noise variants and crops together. Use training for fitting and development for choices such as thresholds. Keep the final evaluation inputs and answer keys separate from both. Move previously scored shots to development or retire them. Record every previously inspected edition in the exposure history, including any earlier test whose results informed a decision.
+
+Run this preflight on one complete edition at a time. Keep the combined lineage check across all sources as well.
+
+```sh
+python -m vision.measurement_splits private/train.jsonl private/dev.jsonl private/test.jsonl \
+  --check-holdout --three-views --require-hashes --exposed private/previous.jsonl
+```
+
+- `--check-holdout` requires training data and a test share of 10–20% inclusive. Its denominator is the number of unique families across train, dev and test for one dataset, version and modality. The report distinguishes `family_splits` from row counts in `splits`. For example, 60 training, 15 development and 15 test families give 15/90 or 16.7%. Three views per family still give 15 independent evaluation attempts.
+- `--three-views` requires Behind, Trail and Lead for every rendered event and variant. An additional Close view is allowed. Omit this option for numerical inputs.
+- Repeat `--exposed` for each previous JSONL inventory. Any historical match to a current test family, event, seed, supplied file digest or required recording group fails regardless of the old split. An old test can still appear in development, subject to reserved seed rules. `--require-hashes` also applies to the history. Its rows are excluded from the fraction. Archive both inventory digests and the flags used.
+
+Use stable identifiers, check exact deliveries and trajectories in the source data, and independently verify the bytes behind each digest. These checks depend on complete history. They cannot identify a rerender with changed identifiers and seeds or recover unlogged training data. Freeze the model, preprocessing and scoring rules before the first test. Record misses and retire the evaluation cohort from future blind claims after inspecting results. New simulated shots in a familiar environment test that simulator. Real phone accuracy needs an independent field set.
+
 ## Paired development example
 
 Use the full development roster produced by [paired_render](../vision/paired_render.py). The adapter projects only the attempt ID, family and render seed into the three planned camera views. Supply training inventories in the same invocation to catch overlap.

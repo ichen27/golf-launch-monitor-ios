@@ -252,3 +252,91 @@ class MonitorIsolation(unittest.TestCase):
                 check([dict(source, **changes)])
         with self.assertRaisesRegex(ValueError, "shared day"):
             check([source, dict(phone, event_id="b", family_id="b", split="dev")])
+
+
+class HoldoutTests(unittest.TestCase):
+    def test_boundaries_count_families_including_dev(self):
+        for size in (5, 10):
+            rows = [numeric(i) for i in range(1, size - 1)]
+            rows.extend([numeric(size - 1, "dev"), numeric(size, "test")])
+            rows += [
+                numeric(23, "test", family_id=f"f{size}"),
+                numeric(size, "test", variant="crop"),
+            ]
+            report = check(rows, check_holdout=True)
+            self.assertEqual(report["test_fraction"], 1 / size)
+            self.assertEqual(
+                report["family_splits"], dict(train=size - 2, dev=1, test=1)
+            )
+            self.assertEqual(report["splits"]["test"], 3)
+
+    def test_out_of_bounds_and_unrelated_cohorts(self):
+        for n in (4, 11):
+            with self.assertRaisesRegex(ValueError, "10–20%"):
+                check(
+                    [numeric(i) for i in range(1, n)] + [numeric(n, "test")],
+                    check_holdout=True,
+                )
+        rows = [numeric(i, "dev") for i in range(4)] + [numeric(4, "test")]
+        with self.assertRaisesRegex(ValueError, "training families"):
+            check(rows, check_holdout=True)
+        with self.assertRaisesRegex(ValueError, "10–20%"):
+            check([numeric(1)], check_holdout=True)
+        for change in (
+            dict(dataset="s"),
+            dict(version="v2"),
+            dict(modality="rendered", view="lead"),
+        ):
+            with self.assertRaisesRegex(ValueError, "one dataset"):
+                check(rows + [numeric(5, **change)], check_holdout=True)
+
+    def test_views_are_checked_per_event_and_variant(self):
+        rows = [
+            numeric(1, modality="rendered", view=v) for v in ("behind", "lead", "trail")
+        ]
+        self.assertEqual(check(rows, three_views=True)["three_view_groups"], 1)
+        for other in (dict(view="close"), dict(variant="crop"), dict(event_id="e2")):
+            with self.assertRaisesRegex(ValueError, "missing Behind"):
+                check(rows[:2] + [dict(rows[2], **other)], three_views=True)
+        with self.assertRaisesRegex(ValueError, "rendered rows"):
+            check([numeric(1)], three_views=True)
+
+    def test_retired_rows_cannot_be_reused_for_a_blind_test(self):
+        test = numeric(1, "test", asset_sha256="f" * 64)
+        dev = numeric(2, "dev", asset_sha256="e" * 64)
+        retired = dict(dev, split="test", version="v0")
+        result = check([test, dev], exposed=[retired], require_hashes=True)
+        self.assertEqual(result["exposed_rows"], 1)
+        self.assertNotIn("exposed_rows", check([test, dev]))
+        self.assertNotIn("test_fraction", check([test, dev]))
+        for field in ("seed", "family_id", "event_id", "asset_sha256"):
+            value = test[field] if field != "asset_sha256" else "F" * 64
+            for split in ("train", "dev", "test"):
+                with (
+                    self.subTest(field=field, split=split),
+                    self.assertRaisesRegex(ValueError, "shares test " + field),
+                ):
+                    check(
+                        [test, dev],
+                        exposed=[dict(retired, split=split, **{field: value})],
+                    )
+
+    def test_incomplete_exposure_inventory(self):
+        test = numeric(1, "test", asset_sha256="f" * 64)
+        for rows, error in [
+            ([], "empty exposure"),
+            ([{}], "exposed row 1"),
+            ([numeric(5)], "missing asset"),
+        ]:
+            with self.assertRaisesRegex(ValueError, error):
+                check([test], exposed=rows, require_hashes=True)
+        with self.assertRaisesRegex(ValueError, "requires a test"):
+            check([numeric(1)], exposed=[test])
+        historical = phone(2)
+        with self.assertRaisesRegex(ValueError, "test participant_id"):
+            check(
+                [phone(1, "test")], exposed=[dict(historical, participant_id="player1")]
+            )
+        del historical["venue_id"]
+        with self.assertRaisesRegex(ValueError, "missing required recording IDs"):
+            check([phone(1, "test")], exposed=[historical])

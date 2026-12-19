@@ -67,6 +67,31 @@ def _validate(row):
         raise ValueError("invalid asset_sha256")
 
 
+def _check_exposure(rows, groups, assets, require_hashes, required):
+    """Reject previously disclosed attempts, including previously scored tests."""
+    count = 0
+    fingerprint = hashlib.sha256()
+    for count, row in enumerate(rows, 1):
+        try:
+            _validate(row)
+        except ValueError as error:
+            raise ValueError(f"exposed row {count} {error}") from error
+        for field in ("family_id", "event_id", "seed", "day", *sorted(required)):
+            if field in row and groups.get((field, row[field])) == "test":
+                raise ValueError(f"exposed row {count} shares test {field}")
+        if row["modality"] in ("phone", "monitor") and required - row.keys():
+            raise ValueError(f"exposed row {count} missing required recording IDs")
+        digest = row.get("asset_sha256", "").lower()
+        if require_hashes and not digest:
+            raise ValueError(f"exposed row {count} missing asset_sha256")
+        if assets.get(digest) == "test":
+            raise ValueError(f"exposed row {count} shares test asset_sha256")
+        fingerprint.update((json.dumps(row, sort_keys=True) + "\n").encode())
+    if not count:
+        raise ValueError("empty exposure history")
+    return dict(exposed_rows=count, exposed_sha256=fingerprint.hexdigest())
+
+
 def check(
     rows,
     *,
@@ -75,10 +100,15 @@ def check(
     holdout_venue=False,
     require_hashes=False,
     detector_train=None,
+    check_holdout=False,
+    three_views=False,
+    exposed=None,
 ):
     """Validate all sources together. Never emit individual IDs or reference values."""
     groups, event_metadata = {}, {}
-    seen, assets = set(), set()
+    seen, assets = set(), {}
+    cohort = None
+    views = {}
     train_assets = set()
     counts, kinds = Counter(), Counter()
     fingerprint = hashlib.sha256()
@@ -98,6 +128,16 @@ def check(
             raise ValueError(f"row {index} {error}") from error
         split, modality = row["split"], row["modality"]
         event = row["event_id"]
+        if check_holdout:
+            identity = (row["dataset"], row["version"], modality)
+            if cohort is None:
+                cohort = identity
+            elif identity != cohort:
+                raise ValueError("check one dataset, version and modality per holdout")
+        if three_views:
+            if modality != "rendered":
+                raise ValueError("--three-views expects rendered rows")
+            views.setdefault((event, row.get("variant")), set()).add(row["view"])
         key = (event, modality, row.get("view"), row.get("variant"))
         if key in seen:
             raise ValueError(f"row {index} duplicate event, modality, view and variant")
@@ -106,7 +146,7 @@ def check(
             digest = row["asset_sha256"].lower()
             if digest in assets:
                 raise ValueError(f"row {index} duplicate asset_sha256")
-            assets.add(digest)
+            assets[digest] = split
             if split == "train" and detector_train is not None:
                 train_assets.add(digest)
         elif require_hashes or (split == "train" and detector_train is not None):
@@ -140,6 +180,31 @@ def check(
         raise ValueError(f"missing {field} on phone rows or monitor rows")
     for field in sorted(required & shared):
         raise ValueError(f"shared {field} across splits")
+    audit = {}
+    if check_holdout:
+        families = Counter(
+            split for (field, _), split in groups.items() if field == "family_id"
+        )
+        total = families.total()
+        test = families["test"]
+        if not families["train"]:
+            raise ValueError("holdout requires training families")
+        if not 5 * test <= total <= 10 * test:
+            raise ValueError("test must contain 10–20% of all families")
+        audit.update(
+            family_splits={s: families[s] for s in SPLITS},
+            test_fraction=test / total,
+        )
+    if three_views:
+        if any(set(PAIRED_VIEWS) - present for present in views.values()):
+            raise ValueError(
+                "missing Behind, Trail or Lead in a rendered event variant"
+            )
+        audit["three_view_groups"] = len(views)
+    if exposed is not None:
+        if not counts["test"]:
+            raise ValueError("exposure check requires a test split")
+        audit.update(_check_exposure(exposed, groups, assets, require_hashes, required))
     if detector_train is not None:
         # Match the actual inputs used by detect.prepare, including supplements.
         from vision.curriculum import with_panel
@@ -164,6 +229,7 @@ def check(
         ),
         hashed_assets=len(assets),
         manifest_sha256=fingerprint.hexdigest(),
+        **audit,
     )
 
 
@@ -257,6 +323,23 @@ def main():
         metavar=("TRAIN", "COVERAGE"),
         help="require an exact match to the BallNet detector's training files",
     )
+    parser.add_argument(
+        "--check-holdout",
+        action="store_true",
+        help="require 10–20%% test families in a single dataset, version and modality",
+    )
+    parser.add_argument(
+        "--three-views",
+        action="store_true",
+        help="require Behind, Trail and Lead for each rendered event and variant",
+    )
+    parser.add_argument(
+        "--exposed",
+        action="append",
+        type=Path,
+        metavar="JSONL",
+        help="reject test overlap with previously used data (repeat for each inventory)",
+    )
     for field in ("session", "participant", "venue"):
         parser.add_argument(
             f"--holdout-{field}",
@@ -264,6 +347,8 @@ def main():
             help=f"require disjoint phone {field} IDs",
         )
     args = vars(parser.parse_args())
+    if args["exposed"]:
+        args["exposed"] = read_rows(args["exposed"])
     rows = read_rows(
         args.pop("manifests"), args.pop("paired_roster"), args.pop("paired_assets")
     )
