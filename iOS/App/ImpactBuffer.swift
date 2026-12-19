@@ -12,6 +12,8 @@ struct SwingTrigger {
   private var motion = DepartureEvidence()
   private var absent = 0
   private var returned = 0
+  private var holdingRim = false
+  private var clearCenters = 0
   private(set) var armed = false
   private(set) var departure: Double?
 
@@ -21,12 +23,35 @@ struct SwingTrigger {
     _ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool, allowArm: Bool = true
   ) -> Event {
     guard let level = Self.teeColor(image, at: point) else { return .waiting }
-    let covered = armed && simd_abs(level - baseline).max() >= 35 && visibleRim(image, at: point)
+    // A moving white ball can still overlap the tee for the first few
+    // frames. Only a persistent cap can veto an already tentative pass.
+    let checkWhite = holdingRim || departure.map { time - $0 >= 0.040 } == true
+    let covered = armed && simd_abs(level - baseline).max() >= 35
+      && visibleRim(image, at: point, checkWhite: checkWhite)
     let event = observe(level, at: time, verified: verified, covered: covered, allowArm: allowArm)
+    holdingRim = covered && event == .armed
     guard armed else { return event }
-    if departure == nil && absent == 0 && !covered {
+    // The club's shadow can be present when the initial center is
+    // learned. Recover its brighter, unobscured color only after three
+    // consistent neutral centers inside the verified white rim.
+    if holdingRim && verified && baseline.min() >= 145 && level.min() >= max(180, baseline.min())
+      && level.max() - level.min() <= 40
+    {
+      clearCenters += 1
+      if clearCenters >= 3 {
+        baseline = level
+        holdingRim = false
+        clearCenters = 0
+      }
+    } else {
+      clearCenters = 0
+    }
+    if holdingRim {
+      // Do not learn the club as background or carry its motion forward.
+      motion.clearPass()
+    } else if departure == nil && absent == 0 {
       motion.rest(image, at: point, time: time)
-    } else if absent > 0 || covered {
+    } else {
       motion.check(image, at: point, color: baseline, time: time)
     }
     guard let departure else { return event }
@@ -51,9 +76,11 @@ struct SwingTrigger {
     return motion.obstructed ? .impact : event
   }
 
-  private func visibleRim(_ image: CVPixelBuffer, at point: Pixel) -> Bool {
+  private func visibleRim(_ image: CVPixelBuffer, at point: Pixel, checkWhite: Bool) -> Bool {
     let spread = baseline.max() - baseline.min()
-    guard spread >= 58, spread >= baseline.max() * 0.4,
+    let colored = spread >= max(58, baseline.max() * 0.4)
+    let white = checkWhite && spread <= 55 && baseline.min() >= 145
+    guard colored || white,
       CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess
     else { return false }
     defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
@@ -63,7 +90,7 @@ struct SwingTrigger {
     let w = CVPixelBufferGetWidth(image)
     let h = CVPixelBufferGetHeight(image)
     let stride = CVPixelBufferGetBytesPerRow(image)
-    let hue = (baseline - baseline.min()) / spread
+    let hue = (baseline - baseline.min()) / max(spread, 1)
     var matches = 0
     for dy in -4...4 {
       for dx in -4...4 {
@@ -73,7 +100,23 @@ struct SwingTrigger {
         let i = y * stride + x * 4
         let rgb = SIMD3(Double(p[i + 2]), Double(p[i + 1]), Double(p[i]))
         let chroma = rgb.max() - rgb.min()
-        if chroma >= max(55, spread * 0.45), simd_abs((rgb - rgb.min()) / chroma - hue).max() < 0.19
+        if white {
+          // Check the rim against its surroundings. A uniformly bright mat
+          // must not stand in for the original white ball.
+          guard (2...9).contains(dx * dx + dy * dy), chroma <= 48,
+            rgb.min() >= max(170, baseline.min() - 25), simd_abs(rgb - baseline).max() <= 45
+          else { continue }
+          let u = Int((point.x + 0.5 + Double(dx) * 6) * Double(w) / 960)
+          let v = Int((point.y + 0.5 + Double(dy) * 6) * Double(h) / 540)
+          guard u >= 0, u < w, v >= 0, v < h else { continue }
+          let k = v * stride + u * 4
+          let outside = min(p[k], p[k + 1], p[k + 2])
+          if rgb.min() - Double(outside) >= 24 {
+            matches += 1
+            if matches >= 4 { return true }
+          }
+        } else if chroma >= max(55, spread * 0.45),
+          simd_abs((rgb - rgb.min()) / chroma - hue).max() < 0.19
         {
           matches += 1
           if matches >= 8 { return true }
@@ -179,12 +222,17 @@ private struct DepartureEvidence {
   var wideObstruction: Bool { wideFrames >= 4 }
   var obstructed: Bool { checked >= 5 && (distinctive || blockedFrames >= 4) }
 
-  mutating func rest(_ image: CVPixelBuffer, at point: Pixel, time: Double) {
+  mutating func clearPass() {
     nearest = .max
+    nearestTime = -.infinity
     outgoingAt = nil
     blockedFrames = 0
     wideFrames = 0
     checked = 0
+  }
+
+  mutating func rest(_ image: CVPixelBuffer, at point: Pixel, time: Double) {
+    clearPass()
     guard time - sampled >= 0.08 else { return }
     sampled = time
     background = Self.grid(image, at: point)

@@ -966,6 +966,69 @@ extension FlightTests {
 }
 
 extension FlightTests {
+  func testTrailWhiteBallUnderClubStillNeedsMotionForContact() throws {
+    let p = Pixel(480, 400)
+    let white: [UInt8] = [248, 248, 248]
+    let ball = try floorFrame(center: p, rgb: white)
+    let covered = try floorFrame(center: p, rgb: white)
+    do {
+      XCTAssertEqual(CVPixelBufferLockBaseAddress(covered, []), kCVReturnSuccess)
+      defer { CVPixelBufferUnlockBaseAddress(covered, []) }
+      let pixels = try XCTUnwrap(CVPixelBufferGetBaseAddress(covered))
+        .assumingMemoryBound(to: UInt32.self)
+      for y in 398...414 {
+        (pixels + y * CVPixelBufferGetBytesPerRow(covered) / 4 + 468).update(
+          repeating: 0xff28_2828, count: 25)
+      }
+    }
+    // A white reflection on the approaching club can look like short
+    // outward motion. It cannot confirm a second, unrelated cover.
+    let glint1 = try floorFrame(center: Pixel(p.x, p.y - 22), rgb: white)
+    let glint2 = try floorFrame(center: Pixel(p.x, p.y - 45), rgb: white)
+    let head = try floorFrame(center: p, rgb: [38, 41, 42], radius: 16, square: true)
+    var gate = SwingTrigger()
+    for i in 0..<60 { _ = gate.observe(ball, at: p, time: Double(i) / 240, verified: true) }
+    for i in 60..<155 {
+      let image = i == 60 ? glint1 : i == 61 ? glint2 : covered
+      let event = gate.observe(image, at: p, time: Double(i) / 240, verified: true)
+      XCTAssertNotEqual(event, .complete)
+      if i >= 80 { XCTAssertEqual(event, .armed) }
+    }
+    XCTAssertNil(gate.departure)
+    for i in 155..<220 {
+      let event = gate.observe(head, at: p, time: Double(i) / 240, verified: false)
+      XCTAssertEqual(event, i < 157 ? .armed : .impact)
+    }
+    let empty = try floorFrame(center: nil)
+    var state = SwingTrigger.Event.armed
+    for i in 220..<290 {
+      let next = i == 220 ? glint1 : i == 221 ? glint2 : empty
+      state = gate.observe(next, at: p, time: Double(i) / 240, verified: false)
+    }
+    XCTAssertEqual(state, .complete)
+    XCTAssertEqual(try XCTUnwrap(gate.departure), 220.0 / 240, accuracy: 0.001)
+  }
+
+  func testTrailWhiteBallCanLeaveAfterInitialShadowClears() throws {
+    let p = Pixel(480, 400)
+    let shadow = try floorFrame(center: p, rgb: [210, 210, 210])
+    let white: [UInt8] = [248, 248, 248]
+    let ball = try floorFrame(center: p, rgb: white)
+    let moving = try floorFrame(center: Pixel(p.x, p.y - 11), rgb: white)
+    let empty = try floorFrame(center: nil)
+    var gate = SwingTrigger()
+    for i in 0..<155 {
+      let event = gate.observe(i < 60 ? shadow : ball, at: p, time: Double(i) / 240, verified: true)
+      if i > 90 { XCTAssertEqual(event, .armed) }
+    }
+    for i in 155..<160 {
+      let next = i == 155 ? moving : i == 156
+        ? try floorFrame(center: Pixel(p.x, p.y - 31), rgb: white) : empty
+      _ = gate.observe(next, at: p, time: Double(i) / 240, verified: false)
+    }
+    XCTAssertEqual(try XCTUnwrap(gate.departure), 157.0 / 240, accuracy: 0.001)
+  }
+
   func testTrailFullClubCoverReturnsOrRelaunchesFromFrozenPosition() throws {
     var setup = try Assets.replay("OrangeFoam/")
     setup.foam = nil
