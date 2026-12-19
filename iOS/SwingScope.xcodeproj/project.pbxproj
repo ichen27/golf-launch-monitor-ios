@@ -32,6 +32,7 @@
 		26C73044A194F1E8D40730A4 /* PortraitReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A186362D9B10B60EDAD4576C /* PortraitReview.swift */; };
 		26E6E56F54ADA48882B00675 /* StrikeLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFA0B800DBC286988220458 /* StrikeLaunch.swift */; };
 		276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */; };
+		3D254E9258814B4FA3478F13 /* PortraitContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24F23A03E3B04596BA883B8C /* PortraitContact.swift */; };
 		29A5A3CE10FF8F9947E50F54 /* SharedImpactCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5085DD4FD7AED93F2FBFA25 /* SharedImpactCapture.swift */; };
 		295956284308B75CD257CC03 /* ClubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439C9AA9EDF6889A961D4D72 /* ClubTests.swift */; };
 		2ADDAA6912697DE9DE9255B2 /* StudyFlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CCB3860C74B597222CF15C2 /* StudyFlightTests.swift */; };
@@ -231,6 +232,7 @@
 		45954574783DA0FD93D28744 /* PlacementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacementView.swift; sourceTree = "<group>"; };
 		46DAE0808F2303442DCD572A /* StrikeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeView.swift; sourceTree = "<group>"; };
 		46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitAnalysis.swift; sourceTree = "<group>"; };
+		24F23A03E3B04596BA883B8C /* PortraitContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitContact.swift; sourceTree = "<group>"; };
 		C5085DD4FD7AED93F2FBFA25 /* SharedImpactCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImpactCapture.swift; sourceTree = "<group>"; };
 		48084B9FD1E9FCF639D34A8D /* Launch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Launch.swift; sourceTree = "<group>"; };
 		48F7A39C5FD36F0D0DE3BBAF /* ClubScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubScannerTests.swift; sourceTree = "<group>"; };
@@ -426,6 +428,7 @@
 				45954574783DA0FD93D28744 /* PlacementView.swift */,
 				29B1014A5F19F6E023EEE543 /* PlayHome.swift */,
 				46DEA1260012DC065C1EA24D /* PortraitAnalysis.swift */,
+				24F23A03E3B04596BA883B8C /* PortraitContact.swift */,
 				C5085DD4FD7AED93F2FBFA25 /* SharedImpactCapture.swift */,
 				17D255C4D8A386508F10A6F4 /* PortraitBuffer.swift */,
 				4D65098DC79AE4A1903C4B34 /* PortraitClubHead.swift */,
@@ -841,6 +844,7 @@
 				F049A306AC4DD42CA793340E /* PlacementView.swift in Sources */,
 				8E454DEEA4A18EE7E08F589B /* PlayHome.swift in Sources */,
 				276CBDDE8B67E6FE4BBC8479 /* PortraitAnalysis.swift in Sources */,
+				3D254E9258814B4FA3478F13 /* PortraitContact.swift in Sources */,
 				29A5A3CE10FF8F9947E50F54 /* SharedImpactCapture.swift in Sources */,
 				97D6E164E837B5E0C0668DD1 /* PortraitBuffer.swift in Sources */,
 				252E0BA46769B30B800ADE69 /* PortraitClubHead.swift in Sources */,

@@ -17,7 +17,7 @@ struct PortraitAnalysis: Codable {
   // simulated regulation outputs stay separate from the recorded launch.
   var foam: Analysis?
   var refinedFoamBall: Pixel?
-  var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v1" }
+  var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v2" || model == "trail-arm-ball-v1" }
   var projection: RegulationProjection? {
     if launchOnly || timingUncertain == true { return nil }
     if let foam { return foam.regulationProjection }
@@ -25,7 +25,7 @@ struct PortraitAnalysis: Codable {
   }
 
   static let foamVersion = "trail-arm-foam-v1"
-  static let launchVersion = "trail-arm-ball-v2"
+  static let launchVersion = "trail-arm-ball-v3"
   static func version(for clip: FullSwingClip) -> String {
     if clip.foam != nil { return foamVersion }
     return PortraitGeometry.clubKey(clip.club) == nil ? launchVersion : version
@@ -41,6 +41,7 @@ struct PortraitAnalysis: Codable {
   // Keep the recovered track for visual review without feeding an uncertain
   // impact time to the game, the flight projection or shared delivery.
   var timingUncertain: Bool?
+  var contact: PortraitContact?
 
   static func requiresTimingReview(hint: Double?, frameTime: Double, prolonged: Bool) -> Bool {
     if prolonged { return true }
@@ -50,7 +51,7 @@ struct PortraitAnalysis: Codable {
     return abs(frameTime - hint) * 240 > 1.5
   }
 
-  static let version = "trail-arm-v6"
+  static let version = "trail-arm-v7"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -74,8 +75,9 @@ struct PortraitAnalysis: Codable {
   private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
     var files = [url(clip)]
     if version(for: clip) == version {
-      files += (2...5).reversed().map { clip.folder.appending(path: "trail-arm-v\($0).json") }
+      files += (2...6).reversed().map { clip.folder.appending(path: "trail-arm-v\($0).json") }
     } else if version(for: clip) == launchVersion {
+      files.append(clip.folder.appending(path: "trail-arm-ball-v2.json"))
       files.append(clip.folder.appending(path: "trail-arm-ball-v1.json"))
     }
     for source in files {
@@ -148,17 +150,32 @@ struct PortraitAnalysis: Codable {
     let images = try await PortraitMovie.readFrames(
       clip: clip, origin: geometry.offset, burst: span, color: false)
     let rows = try detector.searchCandidates(images.luma)
-    let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
+    let distance = lensDistance(geometry)
+    let diameter = 0.04267 * geometry.focal / distance
+    // The ball moves away from this camera. A much larger bright region
+    // crossing address is a poor candidate, even if it lasts many frames.
+    let outgoing = rows.map { $0.filter { $0.count >= 4 && $0[2] <= diameter * 1.3 } }
+    let seconds = Array(times[span])
     guard let reference = confirmedAddress(rows, near: SIMD2<Double>(geometry.address)),
-      let center = PortraitSolver.outwardCenter(
-        frames: images.luma, candidates: rows, address: SIMD2<Double>(reference),
+      let track = PortraitSolver.outwardTrack(
+        frames: images.luma, candidates: outgoing, address: SIMD2<Double>(reference),
         diameter: diameter),
-      nearby.contains(span.lowerBound + center), center >= 6, center + 9 < rows.count
+      let fit = PortraitContact.flight(
+        track: track, times: seconds, address: Pixel(reference[0], reference[1]),
+        diameter: diameter, offset: geometry.offset[0], scan: geometry.scan, range: distance),
+      let center = seconds.indices.min(by: {
+        abs(seconds[$0] - fit.seconds) < abs(seconds[$1] - fit.seconds)
+      }), nearby.contains(span.lowerBound + center), center >= 6, center + 9 < rows.count
     else { return nil }
     // Keep the observations measured against the unobscured reference.
     // The first image of a new 16-frame burst may already be a club.
     return Proposal(
-      frame: span.lowerBound + center, address: reference, rows: Array(rows[(center - 6)...(center + 9)]))
+      frame: span.lowerBound + center, address: reference, rows: Array(outgoing[(center - 6)...(center + 9)]))
+  }
+
+  private static func lensDistance(_ geometry: PortraitGeometry) -> Double {
+    let z = geometry.eye[2] - 0.021335 - Double(geometry.teeMM) / 1000
+    return hypot(hypot(geometry.eye[0], geometry.eye[1]), z)
   }
 
   static func confirmedAddress(_ rows: [[[Double]]], near origin: SIMD2<Double>) -> [Double]? {
@@ -281,39 +298,61 @@ struct PortraitAnalysis: Codable {
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
           scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
-          teeMM: geometry.teeMM, launchOnly: launchOnly, locked: locked)
+          teeMM: geometry.teeMM, launchOnly: launchOnly, locked: locked, recovered: recovered != nil)
       else { continue }
       if recovered != nil && !(result.values[1] > 0 && result.values[1] < 90) { continue }
-      if locked && requiresTimingReview(
-        hint: clip.automatic?.offsetSeconds, frameTime: times[center], prolonged: prolonged)
-      {
-        return Self(
-          clipID: clip.id, model: version(for: clip), frame: center, manual: false,
-          addressRefined: mark != nil, values: result.values, track: result.track,
-          optical: nil, flight: nil, centersOnly: result.centersOnly, timingUncertain: true)
-      }
-      if launchOnly {
-        return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
-          addressRefined: mark != nil, values: result.values, track: result.track,
-          optical: nil, flight: nil, centersOnly: result.centersOnly)
-      }
-      // Optical rotation is supplemental. A no-read never changes contact spin.
-      let optical = try? PortraitOptical.estimate(
-        frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
-        scan: geometry.scan)
-      let diameter = 0.04267 * geometry.focal / sqrt(geometry.eye.reduce(0) { $0 + $1 * $1 })
+      let distance = lensDistance(geometry)
+      let diameter = 0.04267 * geometry.focal / distance
       let markPixel = Pixel(geometry.address[0], geometry.address[1])
       let detected = try? PortraitClubHead.bundled?.approach(
         frames: burst.club, address: markPixel, diameter: diameter)
       let approach = detected ?? PortraitClubTrace.approach(
         frames: frames, address: markPixel, diameter: diameter)
+      var contact: PortraitContact?
+      let hint = clip.automatic?.offsetSeconds
+      if locked {
+        // Refit the actual winning burst, not the earlier search proposal.
+        let burstTimes = Array(times[range])
+        let rest = Pixel(address[0], address[1])
+        if let fit = PortraitContact.flight(
+          track: result.track, times: burstTimes, address: rest, diameter: diameter,
+          offset: geometry.offset[0], scan: geometry.scan, range: distance)
+        {
+          let club = approach.flatMap {
+            PortraitContact.approach(
+              $0, times: burstTimes, address: rest, diameter: diameter,
+              offset: geometry.offset[0], scan: geometry.scan)
+          }
+          contact = PortraitContact.combine(fit, club: club, hint: hint,
+            soundDelta: clip.automatic?.soundDeltaSeconds, range: distance)
+        }
+      }
+      if locked && (requiresTimingReview(hint: hint, frameTime: times[center], prolonged: prolonged)
+        || contact?.needsReview(at: times[center], hint: hint) != false)
+      {
+        return Self(
+          clipID: clip.id, model: version(for: clip), frame: center, manual: false,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, clubApproach: approach, centersOnly: result.centersOnly,
+          timingUncertain: true, contact: contact)
+      }
+      if launchOnly {
+        return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, centersOnly: result.centersOnly, contact: contact)
+      }
+      // Optical rotation is supplemental. A no-read never changes contact spin.
+      let optical = try? PortraitOptical.estimate(
+        frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
+        scan: geometry.scan)
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,
         optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch,
         clubApproach: approach, fitErrorPixels: result.station[16],
         ballPixelErrors: result.pixelErrors, visibleClubFrames: result.visibleClubFrames,
-        centersOnly: result.centersOnly, historyV1: PortraitSolver.comparison(result.station))
+        centersOnly: result.centersOnly, historyV1: PortraitSolver.comparison(result.station),
+        contact: contact)
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
     if clip.foam != nil {

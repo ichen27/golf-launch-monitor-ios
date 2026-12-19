@@ -44,6 +44,10 @@ The floor grid, raised box and walls use camera orientation, lens geometry and a
 
 After the ball settles, Behind and standard Trail can highlight a visible shaft near the ball. The impact cameras can mark a moving club edge. These cues depend on what the camera sees. They are separate from the ball lock.
 
+For Behind with a regulation ball, **Equipment and help → Impact sound timing** is off by default. Enable it to request microphone access. This option saves only the time of an isolated sound peak relative to the camera trigger. A missing microphone, unavailable camera clock or external microphone leaves video timing active. A nearby sharp sound can disagree with the video and hold a shot for review. Sound alone never triggers a capture.
+
+**Contact timing** in automatic clip review shows the estimated instant in the recording and the signals available for that estimate. The camera needs a clear view of the resting ball before the club passes. The fitted time can differ from the selected analysis frame. A long obstruction or uncertain timing can leave a track available for review without a projected flight or score. The uncertainty reflects fit sensitivity. Only a synchronized reference can establish actual contact accuracy.
+
 For iPhone testing, keep the project's Swift optimization setting at `-O`. With `-Onone`, live scans can exceed the 550 ms freshness limit. Trail displays **Slow scan** for delayed results and records scan times in the capture log.
 
 ## Voice and club detection

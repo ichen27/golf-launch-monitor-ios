@@ -65,6 +65,7 @@ struct PortraitReview: View {
             } else {
               readings(result)
             }
+            if let contact = result.contact { timing(contact) }
           }
           if !running {
             Button(result == nil ? "Analyze swing" : "Find impact again") {
@@ -93,6 +94,30 @@ struct PortraitReview: View {
     .onChange(of: result?.frame) { _, frame in
       if let frame { index = frame }
     }
+  }
+
+  private func timing(_ contact: PortraitContact) -> some View {
+    DisclosureGroup("Contact timing") {
+      VStack(alignment: .leading, spacing: 6) {
+        if let seconds = contact.seconds {
+          Text(String(format: "Estimated impact %.4f s into the clip", seconds))
+          Text(String(format: "Timing uncertainty about %.1f ms", 1000 * contact.uncertainty))
+            .foregroundStyle(quiet)
+        } else {
+          Text("Timing signals disagree. No combined estimate.").foregroundStyle(caution)
+        }
+        Text(String(format: "Ball motion %.4f s · %d observations",
+          contact.ball.seconds, contact.ball.observations))
+        if let club = contact.clubSeconds {
+          Text(String(format: "Projected club approach %.4f s", club))
+        }
+        if let sound = contact.soundSeconds {
+          Text(String(format: "Sound after travel correction %.4f s", sound))
+        }
+        Text("These times are inferred from the recording. Actual timing error can be larger.")
+          .foregroundStyle(quiet)
+      }.font(.footnote).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+    }.padding(14).surface()
   }
 
   @ViewBuilder private func readings(_ result: PortraitAnalysis) -> some View {
@@ -185,7 +210,7 @@ struct PortraitReview: View {
       }
       Text(
         String(
-          format: "Impact %.4f s · %@ · %d tracked frames",
+          format: "Selected frame %.4f s · %@ · %d tracked frames",
           times[result.frame], result.manual ? "Manual" : "Auto", result.track.count))
       Text(result.addressRefined ? "Ball center refined from video" : "Using tapped ball center")
       if let error = result.fitErrorPixels {
@@ -196,7 +221,7 @@ struct PortraitReview: View {
               format: "%@ · %d frames · %.2f px fit error",
               trace.detector == "PortraitClub-v1" ? "Clubhead model" : "Motion trace",
               trace.points.count, trace.rmsPixels))
-          Text("This 2D trace is for review only. It does not measure club speed or face angle.")
+          Text("This 2D trace can help check impact timing. It does not measure club speed or face angle.")
         } else {
           Text("No reliable pre-impact trace.").foregroundStyle(caution)
         }
@@ -204,7 +229,7 @@ struct PortraitReview: View {
       if let readout = clip.configuredReadoutSeconds {
         Text(String(format: "Sensor sweep %.2f ms", readout * 1000))
       } else {
-        Text("Timing unmeasured. Assumed 0 ms. Use Timing before your next take.").foregroundStyle(
+        Text("Sensor sweep unmeasured. Assumed 0 ms. Use Timing before your next take.").foregroundStyle(
           caution)
       }
       if let spin = result.optical {

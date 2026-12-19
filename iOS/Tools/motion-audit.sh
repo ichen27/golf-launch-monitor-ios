@@ -15,6 +15,6 @@ xcrun swiftc -whole-module-optimization \
   iOS/App/{Analysis,TrajectoryDetector,ContrastTrack,ContrastCandidates}.swift \
   iOS/App/Experimental/{ClubLab,ClubTrack}.swift \
   iOS/App/{FullSwingClip,PortraitDetector,PortraitSolver,PortraitMovie,PortraitGeometry}.swift \
-  iOS/App/{PortraitAnalysis,PortraitOptical,PortraitClubHead,PortraitClubTrace}.swift \
+  iOS/App/{PortraitAnalysis,PortraitContact,PortraitOptical,PortraitClubHead,PortraitClubTrace}.swift \
   iOS/App/{SwingBody,SwingShaft,SwingImpact,SwingMotion,SwingDelivery,SwingPrediction}.swift \
   "$scratch/CaptureInfo.swift" iOS/Tools/MotionAudit.swift -o "$output"

@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 /// Track head-sized patches in upright portrait crops for review and diagnostics.
-/// Neither path infers club delivery or changes a shot score.
+/// A pre-impact trace can corroborate ball timing. It does not measure 3D delivery.
 enum PortraitClubTrace {
   static let width = 464
   static let height = 192

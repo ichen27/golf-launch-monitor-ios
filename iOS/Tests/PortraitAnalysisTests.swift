@@ -112,6 +112,15 @@ final class PortraitAnalysisTests: XCTestCase {
       return CameraTrace(portrait: result, setup: setup, times: times)
     }
     let trace = try XCTUnwrap(replay([[7, 310, 114], [8, 305, 90]]))
+    XCTAssertEqual(trace.speed, 80)
+    let covered = PortraitAnalysis(
+      clipID: take.id, model: PortraitAnalysis.version, frame: 9, manual: false,
+      addressRefined: true, values: Array(repeating: 80, count: 12),
+      track: [[7, 310, 114], [8, 305, 90]], optical: nil, flight: nil, timingUncertain: true)
+    let hidden = try XCTUnwrap(CameraTrace(portrait: covered, setup: setup, times: times))
+    XCTAssertNil(hidden.speed)
+    XCTAssertEqual(hidden.samples.count, trace.samples.count)
+    XCTAssertNil(ImpactReading.portrait(covered, club: take.club))
     let p = Pixel(Double(setup.offset[0] + 310), Double(setup.offset[1] + 114))
     XCTAssertEqual(trace.imageSize, CGSize(width: 540, height: 960))
     XCTAssertEqual(trace.visible(at: times[10]).last?.point, p)
@@ -409,6 +418,11 @@ final class PortraitAnalysisTests: XCTestCase {
     try Data(old.utf8).write(to: legacyURL)
     XCTAssertTrue(try XCTUnwrap(PortraitAnalysis.saved(take)).launchOnly)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), legacyURL)
+    let v2 = take.folder.appending(path: "trail-arm-ball-v2.json")
+    try Data(old.replacingOccurrences(of: "trail-arm-ball-v1", with: "trail-arm-ball-v2").utf8)
+      .write(to: v2)
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), v2)
+    XCTAssertNotEqual(PortraitAnalysis.url(take), v2)
     try bytes.write(to: PortraitAnalysis.url(take))
     let loaded = try XCTUnwrap(PortraitAnalysis.saved(take))
     XCTAssertTrue(loaded.launchOnly)
@@ -493,8 +507,14 @@ final class PortraitAnalysisTests: XCTestCase {
     let images = Array(repeating: [UInt8](repeating: 70, count: 464 * 192), count: 44)
     var rows = Array(repeating: [[Double]](), count: images.count)
     func proposed() -> Int? {
-      PortraitSolver.outwardCenter(
-        frames: images, candidates: rows, address: SIMD2(200, 150), diameter: 10)
+      let times = images.indices.map { Double($0) / 240 }
+      guard let track = PortraitSolver.outwardTrack(
+        frames: images, candidates: rows, address: SIMD2(200, 150), diameter: 10),
+        let estimate = PortraitContact.flight(
+          track: track, times: times, address: Pixel(200, 150), diameter: 10,
+          offset: 0, scan: 0, range: 2.5)
+      else { return nil }
+      return Int((estimate.seconds * 240).rounded())
     }
     // No visible ball in the address patch for most of the interval.
     // A highlight and two outward samples cannot establish a trajectory.
@@ -504,6 +524,12 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(proposed())
     rows[30] = [[200, 110, 10, 0.90]]
     XCTAssertEqual(proposed(), 26)
+    // A near-stationary reflection scores on many more frames than the
+    // rapidly departing ball. Its total movement is under one diameter.
+    for i in 6...20 {
+      rows[i] = [[216 + 0.5 * Double(i - 6), 150, 10, 0.99]]
+    }
+    XCTAssertEqual(proposed(), 26)
     // Do not extrapolate an object that first appears far from the tee.
     for i in 28...30 { rows[i][0][1] -= 50 }
     XCTAssertNil(proposed())
@@ -511,6 +537,82 @@ final class PortraitAnalysisTests: XCTestCase {
     // A confirmed return makes the whole window ineligible.
     for i in 40...43 { rows[i] = [[200, 150, 10, 0.98]] }
     XCTAssertNil(proposed())
+  }
+
+  func testContactUsesFrameClockSensorRowAndPerspective() throws {
+    let address = Pixel(100, 160)
+    let scan = 0.004
+    let times = (0..<16).map { 0.1 + Double($0) / 240 }
+    let shift = scan * (0.5 - 100.5 / 540)
+    let expected = times[6] + shift - 0.5 / 240
+    // A trajectory moving away in depth. The first observation is
+    // 4.5 frames late and the projected speed is no longer constant.
+    var track = [[Double]]()
+    for i in 10...15 {
+      let dt = Double(i) - 5.5
+      let radius = 20 * dt / (1 + 0.03 * dt)
+      track.append([Double(i), 100, 160 - radius, 10 / (1 + 0.03 * dt), 0.9])
+    }
+    func estimate(_ t: [Double]) -> PortraitContact.Flight? {
+      PortraitContact.flight(track: track, times: t, address: address, diameter: 10,
+        offset: 0, scan: scan, range: 2.5)
+    }
+    let late = try XCTUnwrap(estimate(times))
+    XCTAssertEqual(late.seconds, expected, accuracy: 0.2 / 240)
+    XCTAssertEqual(late.observations, 6)
+    let clock = PortraitContact.combine(late, club: nil, hint: nil, soundDelta: nil, range: 2.5)
+    XCTAssertTrue(clock.needsReview(at: expected))
+    var corrupt = times
+    corrupt[13] = times[12]
+    XCTAssertNil(estimate(corrupt))
+    track.removeLast(3)
+    XCTAssertNil(estimate(times))
+    track[0][1] = .nan
+    XCTAssertNil(estimate(times))
+  }
+
+  func testPreImpactArcMustActuallyApproachTheRestingBall() throws {
+    let times = (0..<16).map { 1 + Double($0) / 240 }
+    func estimate(_ points: [Pixel]) -> Double? {
+      PortraitContact.approach(.init(points: points, rmsPixels: 0), times: times,
+        address: Pixel(200, 140), diameter: 10, offset: 0, scan: 0)
+    }
+    let approach = (0..<5).map { Pixel(200, 170 - 5 * Double($0)) }
+    XCTAssertEqual(try XCTUnwrap(estimate(approach)), times[6], accuracy: 0.05 / 240)
+    XCTAssertNil(estimate(approach.reversed()))
+    XCTAssertNil(estimate(approach.map { Pixel(220, $0.y) }))
+    XCTAssertNil(estimate(Array(repeating: approach[0], count: 5)))
+  }
+
+  func testOnlyAnIsolatedPeakInTheCoverWindowIsEligible() throws {
+    XCTAssertEqual(try XCTUnwrap(PortraitMonitor.soundDelta(
+      [0.2, 0.91], hint: 1, cover: 0.1)), -0.09, accuracy: 0.00001)
+    XCTAssertNil(PortraitMonitor.soundDelta([0.91], hint: 1, cover: 0))
+    XCTAssertNil(PortraitMonitor.soundDelta([0.8, 1.01], hint: 1, cover: 0.3))
+    XCTAssertNil(PortraitMonitor.soundDelta([.nan, 1.2], hint: 1, cover: 0.1))
+  }
+
+  func testAudioTravelDelayFusionAndTimingDisagreement() throws {
+    let ball = PortraitContact.Flight(seconds: 1, uncertainty: 0.5 / 240, observations: 5,
+      hiddenFrames: 1, medianErrorPixels: 0.3)
+    func combine(club: Double?, audio: Double?) -> PortraitContact {
+      PortraitContact.combine(ball, club: club, hint: 1.02, soundDelta: audio, range: 3.43)
+    }
+    let joined = combine(club: 1.002, audio: -0.01)
+    XCTAssertEqual(try XCTUnwrap(joined.soundSeconds), 1, accuracy: 0.00001)
+    XCTAssertGreaterThan(try XCTUnwrap(joined.seconds), 1)
+    XCTAssertLessThan(try XCTUnwrap(joined.seconds), 1.002)
+    XCTAssertFalse(joined.needsReview(at: 1))
+    XCTAssertTrue(joined.needsReview(at: 1 + 1.0 / 240, hint: 1 + 2.0 / 240))
+    XCTAssertTrue(combine(club: 1.006, audio: -0.016).conflict)
+    XCTAssertEqual(combine(club: nil, audio: nil).seconds, 1)
+    XCTAssertTrue(combine(club: 1.03, audio: -0.01).conflict)
+    let disputed = combine(club: 1, audio: 0.02)
+    XCTAssertTrue(disputed.conflict)
+    XCTAssertNil(disputed.seconds)
+    XCTAssertTrue(disputed.needsReview(at: 1))
+    let data = try JSONEncoder().encode(disputed)
+    XCTAssertTrue(try JSONDecoder().decode(PortraitContact.self, from: data).conflict)
   }
 
   func testAutoBallReferenceIgnoresIsolatedClubheadDuringFirstFrame() throws {
@@ -1229,9 +1331,15 @@ extension PortraitAnalysisTests {
     let previousBytes = try data("trail-arm-v5")
     try previousBytes.write(to: v5)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), v5)
+    let v6 = take.folder.appending(path: "trail-arm-v6.json")
+    let v6Bytes = try data("trail-arm-v6")
+    try v6Bytes.write(to: v6)
+    XCTAssertEqual(PortraitAnalysis.savedURL(take), v6)
+    XCTAssertNotEqual(PortraitAnalysis.url(take), v6)
     try data(PortraitAnalysis.version).write(to: PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
     XCTAssertEqual(try Data(contentsOf: v5), previousBytes)
+    XCTAssertEqual(try Data(contentsOf: v6), v6Bytes)
     XCTAssertEqual(try Data(contentsOf: previous), v3)
     XCTAssertEqual(PortraitAnalysis.savedURL(take), PortraitAnalysis.url(take))
     XCTAssertEqual(PortraitAnalysis.saved(take)?.model, PortraitAnalysis.version)

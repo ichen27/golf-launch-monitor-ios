@@ -36,7 +36,7 @@ enum PortraitSolver {
   static func solve(
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String,
-    teeMM: Int? = nil, launchOnly: Bool = false, locked: Bool = false
+    teeMM: Int? = nil, launchOnly: Bool = false, locked: Bool = false, recovered: Bool = false
   ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double],
     pixelErrors: SIMD3<Double>?, visibleClubFrames: Int, centersOnly: Bool)? {
     guard eye.count == 3, eye.allSatisfy(\.isFinite),
@@ -48,7 +48,9 @@ enum PortraitSolver {
     else { return nil }
     let camera = XYZ(eye)
     let diameter = 2 * radius * focal / length(camera)
-    guard let path = trackedBall(frames, candidates, address: address, size: diameter, locked: locked)
+    guard let path = trackedBall(
+      frames, candidates, address: address, size: diameter, locked: locked,
+      recovered: recovered && locked)
     else { return nil }
     let point = XY(address)
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
@@ -160,7 +162,7 @@ enum PortraitSolver {
 
   private static func trackedBall(
     _ frames: [[UInt8]], _ candidates: [[[Double]]], address: [Double], size: Double,
-    ticks: [Double]? = nil, locked: Bool = false
+    ticks: [Double]? = nil, locked: Bool = false, recovered: Bool = false
   ) -> [Dot]? {
     guard frames.count == 16, frames.allSatisfy({ $0.count == width * height }),
       candidates.count == 16,
@@ -177,7 +179,8 @@ enum PortraitSolver {
       else { return nil }
     }
     return candidatePath(
-      candidates, frames: frames, address: XY(address), size: size, ticks: ticks, locked: locked)
+      candidates, frames: frames, address: XY(address), size: size, ticks: ticks, locked: locked,
+      locating: recovered)
   }
 
   private struct Dot {
@@ -249,9 +252,9 @@ enum PortraitSolver {
   // Use a short outward track to locate a possible burst when the change
   // at address corresponds to the club arriving or leaving. This is only a
   // frame proposal. The regular solver must independently fit the burst.
-  static func outwardCenter(
+  static func outwardTrack(
     frames: [[UInt8]], candidates: [[[Double]]], address: SIMD2<Double>, diameter: Double
-  ) -> Int? {
+  ) -> [[Double]]? {
     guard (8...128).contains(frames.count), candidates.count == frames.count,
       frames.allSatisfy({ $0.count == width * height }), (2...60).contains(diameter),
       candidates.allSatisfy({ $0.allSatisfy { row in
@@ -261,14 +264,7 @@ enum PortraitSolver {
         candidates, frames: frames, address: address, size: diameter, ticks: nil,
         locked: true, locating: true)
     else { return nil }
-    // Extrapolate only the first short segment. A longer extrapolation
-    // would be too sensitive to perspective and a missed early sighting.
-    let p = path[0], q = path[2]
-    let travel = distance(q.xy, address) - distance(p.xy, address)
-    guard travel > 0.5 * diameter, q.tick - p.tick <= 4 else { return nil }
-    let back = distance(p.xy, address) * (q.tick - p.tick) / travel
-    guard back.isFinite, (0...4).contains(back) else { return nil }
-    return Int((p.tick - back).rounded())
+    return path.map(\.row)
   }
 
   private static func candidatePath(
@@ -331,7 +327,14 @@ enum PortraitSolver {
         paths.append((history, weight + (p[3] + 0.25) * (0.15 + 0.85 * quality)))
       }
     }
-    guard still < 3, let best = paths.max(by: { $0.1 < $1.1 })?.0,
+    guard still < 3 else { return nil }
+    // A bright stationary highlight can accrue the highest score by
+    // jittering over a long search. Rank eligible trajectories only.
+    // Keep the original fixed-burst selection for legacy and foam fits.
+    let eligible = paths.lazy.filter { path, _ in
+      !locating || (path.count >= 3 && distance(path[0].xy, path[path.count - 1].xy) >= size)
+    }
+    guard let best = eligible.max(by: { $0.1 < $1.1 })?.0,
       best.count >= 3, locating || best[0].tick <= 9,
       distance(best[0].xy, best[best.count - 1].xy) >= size
     else { return nil }

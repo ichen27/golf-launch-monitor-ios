@@ -53,10 +53,30 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
-  func setPortraitMonitor(_ monitor: PortraitMonitor?) {
+  func setPortraitMonitor(
+    _ monitor: PortraitMonitor?, sound: Bool = false, soundFailed: @escaping () -> Void = {}
+  ) {
     queue.async {
       self.portrait?.stop()
       self.portrait = monitor
+      guard let monitor, sound else { return }
+      do {
+        let mic = ImpactSound()
+        let cameraQueue = self.queue
+        try mic.start { [weak camera = self, weak monitor] stamp in
+          cameraQueue.async { [weak camera, weak monitor] in
+            // A remote microphone has unknown position and transport delay.
+            guard let camera, let monitor, camera.portrait === monitor,
+              AVAudioSession.sharedInstance().currentRoute.inputs.first?.portType == .builtInMic,
+              let clock = camera.session.synchronizationClock
+            else { return }
+            monitor.observeSound(CMClockGetHostTimeClock().convertTime(stamp, to: clock).seconds)
+          }
+        }
+        monitor.sound = mic
+      } catch {
+        DispatchQueue.main.async { soundFailed() }
+      }
     }
   }
 

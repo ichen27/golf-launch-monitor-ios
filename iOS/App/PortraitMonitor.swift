@@ -69,6 +69,22 @@ final class PortraitMonitor {
   private var pending: Pending?
   private var lastFrame: Double?
   private var lastImpact = -Double.infinity
+  var sound: ImpactSound?
+  private var peaks = [Double]()
+
+  // Only camera-clock peak times enter this bounded history. Sound alone
+  // can neither trigger a recording nor establish a ball departure.
+  func observeSound(_ seconds: Double) {
+    guard !stopped, seconds.isFinite else { return }
+    peaks.append(seconds)
+    if peaks.count > 4 { peaks.removeFirst() }
+  }
+
+  static func soundDelta(_ peaks: [Double], hint: Double, cover: Double) -> Double? {
+    guard hint.isFinite, (0...0.35).contains(cover) else { return nil }
+    let near = peaks.map { $0 - hint }.filter { (-cover - 0.025...0.040).contains($0) }
+    return near.count == 1 ? near.first : nil
+  }
 
   init(
     setup: FullSwingClip, session: UUID, sequence: Int, ballOnly: Pixel? = nil,
@@ -115,6 +131,7 @@ final class PortraitMonitor {
       return pendingClub
     }) {
       flushPending()
+      peaks.removeAll()
       selected = change
       trigger.reset()
     }
@@ -144,6 +161,8 @@ final class PortraitMonitor {
   func stop() {
     guard !stopped else { return }
     lock.withLock { stopped = true }
+    sound?.stop()
+    sound = nil
     copyIfRequested(up: V3(setup.upRaw), info: setup.capture)
     flushPending()
     buffer.stop()
@@ -173,7 +192,10 @@ final class PortraitMonitor {
     buffer.append(sample)
     copyIfRequested(up: up, info: info())
     if firstTime == nil { firstTime = time }
-    if let lastFrame, time - lastFrame > 0.10 { flushPending() }
+    if let lastFrame, time - lastFrame > 0.10 {
+      flushPending()
+      peaks.removeAll()
+    }
     lastFrame = time
     // Keep encoding every frame, but defer the next full-zone search until
     // the launch burst (nine post-impact frames at 240 fps) has cleared.
@@ -215,6 +237,10 @@ final class PortraitMonitor {
     let date = candidate.date
     var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
     if cover > 0 { take.automatic?.coverSeconds = cover }
+    if !reviewOnly && setup.foam == nil {
+      take.automatic?.soundDeltaSeconds = Self.soundDelta(peaks, hint: impact, cover: cover)
+    }
+    peaks.removeAll()
     if reviewOnly { take.automatic?.reviewOnly = true }
     emit(reviewOnly ? .review(take.id) : .departure(take.id))
     store(take, impact: impact)

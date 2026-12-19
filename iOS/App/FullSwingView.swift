@@ -145,6 +145,23 @@ struct PortraitSetup: Codable {
   @Published var useZone = true
   @Published var lowFraming = true
   @Published var useFoam = false
+  @Published private(set) var soundTiming = false
+
+  func setSoundTiming(_ enabled: Bool) {
+    soundTiming = enabled
+    guard enabled else { return }
+    AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+      DispatchQueue.main.async {
+        if !granted { self?.soundUnavailable() }
+      }
+    }
+  }
+
+  private func soundUnavailable() {
+    guard soundTiming else { return }
+    soundTiming = false
+    status = "Microphone unavailable · Camera timing only"
+  }
   @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
   private var teeByClub: [String: Int] = [:]
@@ -613,7 +630,9 @@ struct PortraitSetup: Codable {
 
   func monitor(_ source: PortraitMonitor?) {
     monitoring = source != nil
-    camera.setPortraitMonitor(source)
+    camera.setPortraitMonitor(source, sound: soundTiming && !useFoam) { [weak self] in
+      self?.soundUnavailable()
+    }
     status = ""
   }
 
@@ -1027,6 +1046,15 @@ struct FullSwingView: View {
           )
         }
         if PortraitAnalysis.available {
+          if !recorder.useFoam {
+            Section {
+              Toggle("Impact sound timing", isOn: Binding(
+                get: { recorder.soundTiming }, set: recorder.setSoundTiming))
+                .accessibilityIdentifier("portraitSoundTiming")
+            } footer: {
+              Text("Check camera timing with the built-in microphone. Saves peak timing only. No audio is saved.")
+            }
+          }
           Section("Alignment") {
             Picker("Ball setup", selection: $recorder.useZone) {
               Text("Hitting zone").tag(true)

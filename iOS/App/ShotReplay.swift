@@ -76,7 +76,7 @@ struct CameraTrace {
     samples = [Sample(point: ball, time: start)] + points
     imageSize = CGSize(width: 540, height: 960)
     frame = 1 / 240.0
-    speed = speedEstimate > 0 ? speedEstimate : nil
+    speed = result.timingUncertain != true && speedEstimate > 0 ? speedEstimate : nil
   }
 
   func screen(_ p: Pixel, in size: CGSize) -> CGPoint {
