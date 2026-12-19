@@ -256,13 +256,33 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         throw Issue("Phone moved. Realign the ball and target.")
       }
       let time = pts.seconds
+      if let last = watch.lastFrame, time <= last || time - last > 0.10 {
+        // No evidence spans a camera stall. Keep the encoded history, but
+        // reacquire at this placement before accepting a new motion pulse.
+        watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.pulse = ImpactPulse()
+        watch.recovery = ImpactRecovery()
+        watch.impactInfo = nil
+        watch.lastReset = time
+      }
       watch.recordTiming(time, rate: rate)
       watch.evidence.observe(pixel, at: time)
       try watch.buffer.append(pixel, time: pts)
       let event = watch.tracker.observe(pixel, at: time)
       watch.evidence.transition(from: watch.event, to: event, at: time)
       if event == .armed, let placement = watch.tracker.placement {
+        // Three returning frames cancel a cover immediately. Even if a
+        // practice pass never hid the center, a later positive scan vetoes
+        // earlier peaks. Leave 50 ms for motion leading into a real strike.
+        let through = watch.event == .impact ? time : watch.tracker.verifiedAt - 0.05
+        watch.recovery.dismissMotion(through: through)
         watch.recovery.confirm(placement, at: time)
+      } else if event == .waiting && watch.event == .impact {
+        watch.recovery.dismissMotion(through: time, forgetAnchor: true)
+      } else if event == .impact, let departure = watch.tracker.departure {
+        // An early club-cover peak must not occupy the backup slot after
+        // the moving ball has shifted the estimated contact time.
+        watch.recovery.dismissMotion(through: departure - 0.09)
       }
       if let anchor = watch.recovery.position(at: time),
         let (peak, source) = watch.pulse.observe(

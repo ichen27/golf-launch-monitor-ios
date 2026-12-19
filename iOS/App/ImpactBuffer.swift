@@ -27,14 +27,28 @@ struct SwingTrigger {
     if departure == nil && absent == 0 && !covered {
       motion.rest(image, at: point, time: time)
     } else if absent > 0 || covered {
-      motion.check(image, at: point, color: baseline)
+      motion.check(image, at: point, color: baseline, time: time)
     }
-    if let departure, time - departure >= 0.10, motion.obstructed {
-      // Keep the encoder rolling. Demand fresh placement scans before rearming.
+    guard let departure else { return event }
+    if let first = motion.outgoingAt {
+      // A slow club can hide the ball well before impact. Keep the video
+      // tail relative to the first outward motion, not the first dark frame.
+      if first - departure > 0.020 {
+        self.departure = first
+        return .impact
+      }
+      return event
+    }
+    let elapsed = time - departure
+    if (elapsed >= 0.10 && motion.wideObstruction) || (elapsed >= 0.35 && motion.obstructed) {
+      // A walk-through must earn a fresh lock. Give a localized cover
+      // more time to clear, even when a colored ball is completely hidden.
       self = Self()
       return .waiting
     }
-    return event
+    // Wait for a return only when a cover is plausible. Preserve the
+    // usual 220 ms window on a clear, low-contrast departure.
+    return motion.obstructed ? .impact : event
   }
 
   private func visibleRim(_ image: CVPixelBuffer, at point: Pixel) -> Bool {
@@ -155,19 +169,21 @@ private struct DepartureEvidence {
   private var background = [SIMD3<UInt8>]()
   private var sampled = -Double.infinity
   private var nearest = Int.max
-  private var outgoing = false
+  private var nearestTime = -Double.infinity
+  private(set) var outgoingAt: Double?
   private var blockedFrames = 0
+  private var wideFrames = 0
   private var checked = 0
   private var distinctive = false
 
-  var obstructed: Bool {
-    checked >= 5 && !outgoing && (distinctive || blockedFrames >= 4)
-  }
+  var wideObstruction: Bool { wideFrames >= 4 }
+  var obstructed: Bool { checked >= 5 && (distinctive || blockedFrames >= 4) }
 
   mutating func rest(_ image: CVPixelBuffer, at point: Pixel, time: Double) {
     nearest = .max
-    outgoing = false
+    outgoingAt = nil
     blockedFrames = 0
+    wideFrames = 0
     checked = 0
     guard time - sampled >= 0.08 else { return }
     sampled = time
@@ -201,8 +217,8 @@ private struct DepartureEvidence {
     return grid
   }
 
-  mutating func check(_ image: CVPixelBuffer, at point: Pixel, color: V3) {
-    guard !outgoing, !background.isEmpty, checked < 30 else { return }
+  mutating func check(_ image: CVPixelBuffer, at point: Pixel, color: V3, time: Double) {
+    guard outgoingAt == nil, !background.isEmpty else { return }
     let grid = Self.grid(image, at: point)
     guard grid.count == background.count else { return }
     checked += 1
@@ -233,13 +249,22 @@ private struct DepartureEvidence {
       ySum += y
     }
     if changed >= 65 { blockedFrames += 1 }
-    guard ((distinctive ? 2 : 3)...85).contains(hits) else { return }
+    // More than half the surrounding patch changed, well beyond the
+    // ball itself. A persistent foreground object is not outward motion.
+    if changed >= 190 { wideFrames += 1 }
+    guard !wideObstruction, ((distinctive ? 2 : 3)...85).contains(hits) else { return }
     let distance = Int(hypot(Double(xSum), Double(ySum)) / Double(hits))
-    // A fast drive can clear the patch before a second sample.
-    if nearest < distance - 3 || (distinctive && checked <= 3 && distance > 70 && hits >= 4) {
-      outgoing = true
+    // Never link an old glint on the incoming club to a later departure.
+    if time - nearestTime > 0.025 { nearest = .max }
+    if nearest < distance - 3 {
+      outgoingAt = nearestTime
+    } else if distinctive && checked <= 3 && distance > 70 && hits >= 4 {
+      // A fast drive can clear the patch before a second sample.
+      outgoingAt = time
+    } else if distance < nearest {
+      nearest = distance
+      nearestTime = time
     }
-    nearest = min(nearest, distance)
   }
 }
 
@@ -402,7 +427,7 @@ struct PlacementTracker {
   let zone: PlacementZone
   let setup: Calibration
   private var alignment = BallAlignment()
-  private var verifiedAt = -Double.infinity
+  private(set) var verifiedAt = -Double.infinity
   private(set) var placement: Calibration?
   private var gate = SwingTrigger()
   private enum Warmup { case tentative, confirmed, missedScan }

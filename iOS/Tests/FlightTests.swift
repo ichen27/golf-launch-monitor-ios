@@ -966,6 +966,93 @@ extension FlightTests {
 }
 
 extension FlightTests {
+  func testTrailFullClubCoverReturnsOrRelaunchesFromFrozenPosition() throws {
+    var setup = try Assets.replay("OrangeFoam/")
+    setup.foam = nil
+    let p = setup.ball
+    let head = try floorFrame(center: p, rgb: [38, 41, 42], radius: 16, square: true)
+    let empty = try floorFrame(center: nil)
+    for fps in [120, 240] {
+      for rgb: [UInt8] in [[249, 249, 249], [237, 95, 11]] {
+        let ball = try floorFrame(center: p, rgb: rgb)
+        var tracker = PlacementTracker(zone: PlacementZone(p), setup: setup)
+        tracker.scan([p], at: -0.10)
+        tracker.scan([p], at: 0)
+        let start = fps / 4
+        let end = start + fps * 28 / 100
+        for i in 0..<start {
+          _ = tracker.observe(ball, at: Double(i) / Double(fps))
+        }
+        tracker.scan([p], at: Double(start - 1) / Double(fps))
+        for i in start..<end {
+          let time = Double(i) / Double(fps)
+          if i.isMultiple(of: fps / 10) { tracker.scan([Pixel(p.x + 24, p.y)], at: time) }
+          let event = tracker.observe(head, at: time)
+          XCTAssertEqual(event, i < start + 2 ? .armed : .impact)
+          XCTAssertEqual(tracker.placement?.ball, p)
+        }
+
+        // Identical until this point. A practice pass reveals the same
+        // stationary ball and needs neither a new placement nor a saved hit.
+        var practice = tracker
+        for i in end...end + 4 {
+          let event = practice.observe(ball, at: Double(i) / Double(fps))
+          XCTAssertEqual(event, i < end + 2 ? .impact : .armed)
+        }
+        XCTAssertNil(practice.departure)
+        XCTAssertEqual(practice.placement?.ball, p)
+
+        // Actual contact happens after the club has already been hiding
+        // the entire ball for 280 ms. Start the tail at the outgoing track.
+        let first = Double(end) / Double(fps)
+        for i in end...end + fps / 4 {
+          let frame = i < end + 3
+            ? try floorFrame(center: Pixel(p.x, p.y - Double(i - end + 1) * 22), rgb: rgb) : empty
+          let time = Double(i) / Double(fps)
+          let event = tracker.observe(frame, at: time)
+          XCTAssertEqual(event, time - first >= 0.22 ? .complete : .impact)
+        }
+        XCTAssertEqual(try XCTUnwrap(tracker.departure), first, accuracy: 0.001)
+        XCTAssertEqual(tracker.placement?.ball, p)
+      }
+    }
+  }
+
+  func testTrailRejectsProlongedCoverWithoutOutgoingMotion() throws {
+    let p = Pixel(480, 360)
+    let ball = try floorFrame(center: p, rgb: [248, 248, 248])
+    let head = try floorFrame(center: p, rgb: [33, 33, 35], radius: 16, square: true)
+    var gate = SwingTrigger()
+    for i in 0..<60 { _ = gate.observe(ball, at: p, time: Double(i) / 240, verified: true) }
+    XCTAssertTrue(gate.armed)
+    for i in 60..<168 {
+      let event = gate.observe(head, at: p, time: Double(i) / 240, verified: false)
+      XCTAssertNotEqual(event, .complete)
+    }
+    XCTAssertFalse(gate.armed)
+    XCTAssertNil(gate.departure)
+  }
+
+  func testTrailReturningBallCancelsMotionIncludingDelayedPeaks() {
+    let setup = Calibration.initial
+    var recovery = ImpactRecovery()
+    recovery.confirm(setup, at: 1)
+    recovery.propose(.init(time: 1, placement: setup, source: .motion))
+    XCTAssertNil(recovery.take(at: 1.36, primary: nil, checking: true))
+    recovery.dismissMotion(through: 1.37)
+    recovery.propose(.init(time: 1.34, placement: setup, source: .assisted))
+    XCTAssertNil(recovery.take(at: 1.60, primary: nil, checking: false))
+    XCTAssertFalse(recovery.allowsDeparture(1.37, club: "Driver", foam: false, fps: 240))
+    XCTAssertEqual(recovery.position(at: 1.61)?.ball, setup.ball)
+    recovery.propose(.init(time: 1.66, placement: setup, source: .motion))
+    XCTAssertTrue(recovery.allowsDeparture(1.67, club: "Driver", foam: false, fps: 240))
+    XCTAssertEqual(recovery.take(at: 1.90, primary: nil, checking: false)?.time, 1.66)
+    recovery.propose(.init(time: 2.0, placement: setup, source: .motion))
+    recovery.dismissMotion(through: 2.1, forgetAnchor: true)
+    XCTAssertNil(recovery.position(at: 2.2))
+    XCTAssertNil(recovery.take(at: 2.3, primary: nil, checking: false))
+  }
+
   func testClubCrossesBallBeforeSwing() throws {
     let c = try Assets.replay("OrangeFoam/")
     var tracker = PlacementTracker(zone: PlacementZone(), setup: c)
