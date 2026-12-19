@@ -72,3 +72,11 @@ python -m vision.measurement_splits private/ballnet.jsonl private/dev.jsonl priv
 ```
 
 For a broader lineage check include pretraining, upstream models and other sources in a second combined inventory without `--detector-train`. Verify the supplied identities against the source logs. Byte hashes cannot detect re-encoded copies.
+
+### Recorded monitor observations
+
+Use `modality=monitor` for a recorded launch monitor event. Supply a recording
+day and the same known session, participant and venue identifiers as the paired
+phone observation. Use the same event and family IDs for both. A monitor row
+has neither a camera view nor a simulation seed. Recording-day and holdout
+checks apply across modalities. Unknown players or venues preclude test claims.

@@ -226,3 +226,29 @@ class SplitTests(unittest.TestCase):
                 b.write_text(text)
                 with self.assertRaisesRegex(ValueError, error):
                     check(read_rows([a, b]))
+
+
+class MonitorIsolation(unittest.TestCase):
+    def test_recorded_without_camera(self):
+        source = dict(
+            dataset="range",
+            version="v1",
+            event_id="a",
+            family_id="a",
+            modality="monitor",
+            day="2025-06-24",
+            split="train",
+            session_id="1",
+        )
+        phone = dict(source, modality="phone", view="behind")
+        self.assertEqual(check([source, phone], holdout_session=True)["events"], 1)
+        for changes in (
+            dict(day=""),
+            dict(seed=4),
+            dict(view="lead"),
+            dict(split="test"),
+        ):
+            with self.assertRaises(ValueError):
+                check([dict(source, **changes)])
+        with self.assertRaisesRegex(ValueError, "shared day"):
+            check([source, dict(phone, event_id="b", family_id="b", split="dev")])

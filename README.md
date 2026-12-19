@@ -135,6 +135,8 @@ python camera.py private/shots.csv private/base
 python camera.py private/shots.csv private/wide --broaden
 ```
 
+The [seven-iron contact study](docs/IRON-SPIN.md) compares launch spin from club delivery and phone replay, checks whole-body loads, and evaluates bounce and rollout in the Omniverse scenes. The experimental models remain offline.
+
 The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits, methods and evaluation. Keep exports, reports and trained weights under the ignored private directory. No personal records or fitted parameters are bundled here. The [planning document](docs/PLAN.md) covers longer-term aims.
 
 ## Validation and changes

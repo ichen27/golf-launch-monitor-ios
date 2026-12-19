@@ -28,14 +28,19 @@ def _validate(row):
     for key in sorted(BASE):
         _string(row, key)
     split, modality = row["split"], row["modality"]
-    if split not in SPLITS or modality not in ("numeric", "rendered", "phone"):
+    if split not in SPLITS or modality not in (
+        "numeric",
+        "rendered",
+        "phone",
+        "monitor",
+    ):
         raise ValueError("unknown split or modality")
     allowed = BASE | OPTIONAL
-    if modality != "numeric":
+    if modality in ("phone", "rendered"):
         allowed.add("view")
         if _string(row, "view") not in (*PAIRED_VIEWS, "close"):
             raise ValueError("unknown view")
-    if modality == "phone":
+    if modality in ("phone", "monitor"):
         allowed.update(("day", *PHONE_IDS))
         day = _string(row, "day")
         try:
@@ -111,7 +116,7 @@ def check(
         for field in ("family_id", "day", *PHONE_IDS):
             if field in row and metadata.setdefault(field, row[field]) != row[field]:
                 raise ValueError(f"row {index} inconsistent {field} within event")
-        if modality == "phone":
+        if modality in ("phone", "monitor"):
             missing.update(set(PHONE_IDS) - row.keys())
             if split == "test":
                 required.update(("participant_id", "venue_id"))
@@ -132,7 +137,7 @@ def check(
     if not counts:
         raise ValueError("empty manifest")
     for field in sorted(required & missing):
-        raise ValueError(f"missing {field} on phone rows")
+        raise ValueError(f"missing {field} on phone rows or monitor rows")
     for field in sorted(required & shared):
         raise ValueError(f"shared {field} across splits")
     if detector_train is not None:
@@ -154,6 +159,9 @@ def check(
         splits={s: counts[s] for s in SPLITS},
         modalities=dict(kinds),
         phone_holdouts=sorted(required | {"day"}) if kinds["phone"] else [],
+        **(
+            {"monitor_holdouts": sorted(required | {"day"})} if kinds["monitor"] else {}
+        ),
         hashed_assets=len(assets),
         manifest_sha256=fingerprint.hexdigest(),
     )

@@ -5,6 +5,9 @@ import os
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -14,6 +17,57 @@ from vision.omni_swing_capture import load_scene
 
 @unittest.skipUnless(find_spec("pxr"), "Requires OpenUSD")
 class ClockTests(unittest.TestCase):
+    def test_mass_reaches_mat_and_fairway_and_soil_cannot_overlap_compression(self):
+        from pxr import Usd, UsdGeom
+
+        from vision import shot_physics
+
+        with TemporaryDirectory() as directory:
+            src = Path(directory) / "Fairway"
+            src.mkdir()
+            stage = Usd.Stage.CreateNew(str(src / "Views.usda"))
+            for name in ("Golfer", "Equipment"):
+                stage.DefinePrim("/World/Actor/PlayerIron/" + name)
+            ball = UsdGeom.Sphere.Define(stage, "/World/ShotBall")
+            ball.AddTranslateOp().Set((1, 2, 0.021335), 0)
+            stage.GetRootLayer().Save()
+            arc = dict(
+                position_axes=["forward", "right", "up"],
+                impact=324,
+                positions_m=[[0, 0, 0]] * 325 + [[4, 1, 2]] * 300,
+                impact_result=dict(diagnostics=dict(contact_ms=0.50)),
+            )
+
+            def write(_original, path, _arc, *, kg, **_options):
+                swing = Usd.Stage.CreateNew(str(path))
+                for name in ("Golfer", "Equipment"):
+                    swing.DefinePrim("/" + name)
+                swing.GetRootLayer().Save()
+                return dict(body_mass_kg=kg)
+
+            with (
+                patch.object(
+                    divot_stage.swing_response, "write_swing", side_effect=write
+                ) as writer,
+                patch.object(divot_stage.turf_cut, "sample_sole"),
+                patch.object(
+                    divot_stage.turf_cut,
+                    "cut",
+                    side_effect=[
+                        SimpleNamespace(soil_entry=None),
+                        SimpleNamespace(soil_entry=0.00035),
+                    ],
+                ),
+            ):
+                model = shot_physics._mat(
+                    src.parent, src.parent / "out", src.name, arc, body_kg=64
+                )
+                self.assertEqual(model["body_mass_kg"], 64)
+                with self.assertRaisesRegex(ValueError, "Overlapping turf"):
+                    divot_stage._reaction(src, {}, arc, 0.01, body_kg=64)
+                self.assertEqual(writer.call_count, 2)
+                self.assertEqual(writer.call_args.kwargs["kg"], 64)
+
     def test_launch_basis_and_no_prelaunch_drift(self):
         from pxr import Usd, UsdGeom
 

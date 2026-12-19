@@ -29,13 +29,13 @@ def _solve(checkout, scenes, *args):
         return json.loads(out.read_text())
 
 
-def _mat(scenes, out, name, arc):
+def _mat(scenes, out, name, arc, *, body_kg=78.0):
     from pxr import Sdf, Usd
 
     site = out / name
     shutil.copytree(scenes / name, site)
     model = swing_response.write_swing(
-        out / "Rig/animated/Iron.usdc", site / "Swing.usdc", arc
+        out / "Rig/animated/Iron.usdc", site / "Swing.usdc", arc, kg=body_kg
     )
     # Keep the existing indoor free-flight window. Do not show a ball through
     # a wall or present the outdoor rollout as a net collision.
@@ -49,7 +49,9 @@ def _mat(scenes, out, name, arc):
     return model
 
 
-def run(scenes, checkout, out, rise=0.010, reference=None):
+def run(
+    scenes, checkout, out, rise=0.010, reference=None, *, contact=None, body_kg=78.0
+):
     if out.exists():
         raise FileExistsError("Choose a new export directory")
     rig = shared_rig.verify(scenes / "Rig")
@@ -57,16 +59,17 @@ def run(scenes, checkout, out, rise=0.010, reference=None):
     with tempfile.TemporaryDirectory() as tmp:
         shot = Path(tmp) / "delivery.json"
         shot.write_text(json.dumps(delivery, allow_nan=False))
-        plane = _solve(checkout, scenes, "--delivery", shot)
+        options = ("--contact", contact) if contact is not None else ()
+        plane = _solve(checkout, scenes, "--delivery", shot, *options)
     arc = course_contact.on_course(plane, checkout)
-    report = divot_stage.build(scenes, arc, out, rise)
+    report = divot_stage.build(scenes, arc, out, rise, body_kg=body_kg)
     manifest = json.loads((out / "venues.json").read_text())
     if rig["id"] != manifest["rig_id"]:
         raise ValueError("Source venues do not match the rig")
     mat = {}
     for name in ("Range", "Bay", "Home"):
         if (scenes / name / "Views.usda").is_file():
-            mat[name] = _mat(scenes, out, name, plane)
+            mat[name] = _mat(scenes, out, name, plane, body_kg=body_kg)
             manifest["venues"].append(name)
     manifest["course_only_cameras"] = ["detail", "follow"]
     manifest["level_reference"] = "level.json"
@@ -95,6 +98,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--reference-spin", nargs=2, metavar=("BACK_RPM", "SIDE_RPM"), type=float
     )
+    parser.add_argument(
+        "--contact",
+        type=Path,
+        help="Finite-contact 7-iron solver options in JSON. Omit for Arc Lab impact.",
+    )
+    parser.add_argument("--body-kg", type=float, default=78.0)
     args = parser.parse_args()
     print(
         json.dumps(
@@ -104,6 +113,8 @@ if __name__ == "__main__":
                 args.out.resolve(),
                 args.rise_mm / 1000,
                 args.reference_spin,
+                contact=args.contact,
+                body_kg=args.body_kg,
             ),
             indent=2,
         )

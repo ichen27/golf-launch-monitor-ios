@@ -88,19 +88,20 @@ def trajectory(s, arc):
     return origin
 
 
-def _reaction(folder, shot, arc, rise):
+def _reaction(folder, shot, arc, rise, *, body_kg=78.0):
     """Solve scalar soil work and its impulse time against the deflected sole."""
     from pxr import Sdf, Usd
 
     swing = folder / "Swing.usdc"
     original = folder.parent / "Rig/animated/Iron.usdc"
     stage = Usd.Stage.Open(str(folder / "Views.usda"))
+    release = arc["impact_result"].get("diagnostics", {}).get("contact_ms", 0) / 1000
     work, when = 0.0, 0.004
     for step in range(8):
         # The level control includes club recoil but no soil impulse.
         candidate = folder / f"Pass{step}.usdc"
         model = swing_response.write_swing(
-            original, candidate, arc, work=work, soil_at=when
+            original, candidate, arc, kg=body_kg, work=work, soil_at=when
         )
         for name in ["Golfer", "Equipment"]:
             prim = stage.GetPrimAtPath("/World/Actor/PlayerIron/" + name)
@@ -114,6 +115,13 @@ def _reaction(folder, shot, arc, rise):
         field = turf_cut.cut(turf_cut.sample_sole(stage, shot), rise=rise)
         if field.soil_entry is not None and field.soil_entry < 0:
             raise ValueError("Soil contact precedes the supported ball-first strike")
+        if any(
+            cut.soil_entry is not None and cut.soil_entry < release
+            for cut in (control, field)
+        ):
+            raise ValueError(
+                "Overlapping turf and ball contact needs a simultaneous solve"
+            )
         c = turf_cut.fragments(field)
         if c is None:
             break
@@ -144,7 +152,7 @@ def _reaction(folder, shot, arc, rise):
     )
 
 
-def build(scenes, arc, out, rise):
+def build(scenes, arc, out, rise, *, body_kg=78.0):
     from pxr import Usd
 
     shot = json.loads((scenes / "Rig/shot.json").read_text())
@@ -155,6 +163,8 @@ def build(scenes, arc, out, rise):
         raise ValueError("Expected the matching 240 Hz shared iron")
     if arc["impact_result"]["prior_work_j"] or not arc["impact_result"]["non_creation"]:
         raise ValueError("Expected a ball-first, dissipative strike")
+    if not np.isfinite(body_kg) or body_kg <= 0:
+        raise ValueError("Expected positive body mass in kg")
     out.mkdir(parents=True)
     for folder in ["Rig", "Fairway"]:
         shutil.copytree(scenes / folder, out / folder)
@@ -166,7 +176,7 @@ def build(scenes, arc, out, rise):
     manifest["cameras"]["follow"] = _follow(view, origin, arc)
     view.GetRootLayer().Save()
     del view
-    report = _reaction(out / "Fairway", shot, arc, rise)
+    report = _reaction(out / "Fairway", shot, arc, rise, body_kg=body_kg)
     manifest = {k: manifest[k] for k in ["cameras", "rig_id"]}
     manifest.update(venues=["Fairway"], physics="physics.json")
     (out / "venues.json").write_text(json.dumps(manifest, indent=2))
@@ -180,6 +190,7 @@ if __name__ == "__main__":
     parser.add_argument("arc", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--rise-mm", type=float, default=10)
+    parser.add_argument("--body-kg", type=float, default=78.0)
     args = parser.parse_args()
     print(
         json.dumps(
@@ -188,6 +199,7 @@ if __name__ == "__main__":
                 json.loads(args.arc.read_text()),
                 args.out.resolve(),
                 args.rise_mm / 1000,
+                body_kg=args.body_kg,
             ),
             indent=2,
         )
