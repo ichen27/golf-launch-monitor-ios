@@ -13,6 +13,26 @@ final class ImpactSessionTests: XCTestCase {
       close: close, club: "7 iron", sessionID: session.id)
   }
 
+  func testLeadRegistrationAcrossBagAndTeeRangeNeverInventsFlight() throws {
+    let room = RoundRecord(.shotLab, camera: .lead)
+    let sample = fixture(room)
+    for club in ClubBag.groups.flatMap(\.clubs) {
+      for gap in [0, 1, 35, 60, 70, 102] {
+        var burst = sample
+        burst.club = club
+        burst.placement = .init(lensCM: 160, teeMM: gap, first: nil, second: nil)
+        let shot = try StrikeAttempt(burst).sessionShot(in: room)
+        let saved = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(shot))
+        XCTAssertEqual(saved.impactClub, club)
+        XCTAssertEqual(saved.calibration.tee, Double(gap) / 1000, accuracy: 1e-9)
+        XCTAssertNil(saved.launchForPlay)
+      }
+    }
+    var invalid = sample
+    invalid.placement = .init(lensCM: 160, teeMM: 103, first: nil, second: nil)
+    XCTAssertThrowsError(try StrikeAttempt(invalid).sessionShot(in: room))
+  }
+
   func testMountAndLabResumeAcrossRoundTrip() throws {
     for map in [GameMap.range, .shotLab, .closest] + GameMap.courses {
       for mount in [GameCamera.lead, .closeTrail] {

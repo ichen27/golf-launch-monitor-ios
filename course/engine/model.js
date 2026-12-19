@@ -1,6 +1,7 @@
 import { mechanics, controls } from "./mechanics.js";
 import { flight, weatherControls, normalize, surfaces } from "./flight.js";
 import { profiles } from "../range/impact.js";
+import { trainingBag, trainingVersion } from "./trainingBag.js";
 
 const alias = {
   PW: "Pitching wedge",
@@ -73,9 +74,28 @@ export function preset(club = "7 Iron", shape = "Stock") {
     },
   };
 }
-export function solve({ delivery, settings = {} }) {
-  const impact = mechanics(delivery, normalize(controls, settings));
-  const result = flight(impact.launch, settings);
+export function solve({ delivery, settings = {}, trainingProfile, teeMM }) {
+  const training = trainingProfile !== undefined;
+  if (training && trainingProfile !== trainingVersion)
+    throw Error("Unknown scene training profile");
+  if (training && (!Number.isInteger(teeMM) || teeMM < 0 || teeMM > 102 ||
+      (settings.grade ?? 0) !== 0 || (settings.crossGrade ?? 0) !== 0))
+    throw RangeError("Training requires level ground and 0–102 mm clearance");
+  const impact = mechanics(
+    delivery, normalize(controls, settings), training ? trainingBag : undefined,
+  );
+  // The terrain API measures elevation from launch. EngineSwing adds the
+  // tee-aware origin once, so export displacement, including a negative
+  // landing ordinate. Never shift the whole flight upward after integration.
+  const gap = training ? teeMM / 1000 : 0;
+  const terrain = gap ? {
+    height: () => -gap, surface: () => settings.surface ?? "Fairway",
+  } : undefined;
+  const result = flight(impact.launch, settings, terrain);
+  if (gap) {
+    for (const row of result.path) row[3] -= gap;
+    result.peak -= gap;
+  }
   return { ...impact, ...result };
 }
 export function packFlight(

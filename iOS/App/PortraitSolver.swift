@@ -29,10 +29,14 @@ enum PortraitSolver {
     return comparison
   }
 
+  // This source also builds as a standalone macOS solver. Keep its limit
+  // aligned with Calibration.teeRangeMM in the iOS parity tests.
+  static let teeRangeMM = 0...102
+
   static func solve(
     frames: [[UInt8]], candidates: [[[Double]]], address: [Double], eye: [Double],
     matrix: [[Double]], focal: Double, offset: [Int], scan: Double, exposure: Double, club: String,
-    teeMM: Int? = nil
+    teeMM: Int? = nil, launchOnly: Bool = false
   ) throws -> (values: [Double], track: [[Double]], clubFromLaunch: Bool, station: [Double],
     pixelErrors: SIMD3<Double>?, visibleClubFrames: Int, centersOnly: Bool)? {
     guard eye.count == 3, eye.allSatisfy(\.isFinite),
@@ -49,7 +53,7 @@ enum PortraitSolver {
     let point = XY(address)
     let rotation = simd_double3x3(rows: matrix.map { XYZ($0) })
     let tee = teeMM ?? (club == "Driver" ? 35 : 0)
-    guard (0...60).contains(tee) else { return nil }
+    guard teeRangeMM.contains(tee) else { return nil }
     let ball = XYZ(0, 0, radius + Double(tee) / 1000)
     let start = rotation * (ball - camera)
     guard start.z > 0.25 else { return nil }
@@ -65,6 +69,13 @@ enum PortraitSolver {
     // Reject incoherent projections (mean absolute fit residual in pixels)
     // and tracks crossing the image sideways, before any learned correction.
     guard features[4] < 3, abs(features[2]) < 45 else { return nil }
+    if launchOnly {
+      // Keep only the velocity fitted to this ball track. No substitute club,
+      // silhouettes, residual model, impact network or flight projection.
+      guard features.allSatisfy(\.isFinite), (1...230).contains(features[0]),
+        features[1] > 0, features[1] < 90 else { return nil }
+      return (Array(features.prefix(3)), path.map(\.row), false, [], nil, 0, offStation)
+    }
     var motion = silhouette(frames, address: point, diameter: diameter)
     let clubFromLaunch = offStation && !alignClub(&motion, across: across, height: camera.z)
     let forest = try (clubFromLaunch ? zoneModel : model).get()

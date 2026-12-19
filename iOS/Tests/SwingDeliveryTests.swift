@@ -68,7 +68,8 @@ final class SwingDeliveryTests: XCTestCase {
     XCTAssertNil(features(offset: [0, 850]))
     XCTAssertNil(features(offset: []))
     XCTAssertNil(features(scan: .nan))
-    XCTAssertNil(features(teeMM: 61))
+    XCTAssertNotNil(features(teeMM: 102))
+    XCTAssertNil(features(teeMM: 103))
     XCTAssertNil(features([Pixel(1, 146), Pixel(455, 146)] + points.dropFirst(2), scan: 0.01))
   }
 

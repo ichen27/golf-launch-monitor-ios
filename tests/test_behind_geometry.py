@@ -41,7 +41,7 @@ def example(tee=0.035, scan=0.003):
 
 class BehindGeometryTests(unittest.TestCase):
     def test_signed_launch_and_timing(self):
-        for tee, scan in ((0.035, 0.003), (0, 0)):
+        for tee, scan in ((0.035, 0.003), (0, 0), (0.102, 0.003)):
             raw, meta = example(tee, scan)
             initial = deepcopy(raw)
             candidate = apply(raw, meta)

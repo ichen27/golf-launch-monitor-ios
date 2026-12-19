@@ -126,7 +126,7 @@ export function localFromCenter(delivery) {
     dynamicLoft: delivery.dynamicLoft + roll(delivery.height),
   };
 }
-function check(d, club) {
+function check(d, club, catalog) {
   const raw = {
     club,
     speed: d.clubSpeed,
@@ -137,7 +137,7 @@ function check(d, club) {
     side: d.side,
     height: d.height,
   };
-  validateDelivery(raw);
+  validateDelivery(raw, catalog);
   return raw;
 }
 
@@ -215,10 +215,21 @@ function compression(d, head, o, omega) {
   };
 }
 
-function prepare(input, options) {
+function prepare(input, options, catalog) {
   const o = settings(options);
-  const head = profile(input.club, o);
-  check(input, head.club);
+  // The camera study prescribes delivery directly. Its head priors do not
+  // support the torque model, turf cutting or user-adjustable masses.
+  let head;
+  if (catalog) {
+    if (typeof input.club !== "string" || !Object.hasOwn(catalog, input.club))
+      throw Error("Unknown training club");
+    if (o.body || o.depth || o.headMassScale !== 100 || o.moiScale !== 100)
+      throw Error("Use a prescribed training delivery and unmodified head");
+    head = catalog[input.club].head;
+  } else {
+    head = profile(input.club, o);
+  }
+  check(input, head.club, catalog);
   if (
     input.chip !== undefined &&
     (typeof input.chip !== "boolean" || (input.chip && head.club !== "SW"))
@@ -269,8 +280,8 @@ function contactRates(input, d, swing) {
   );
 }
 
-export function mechanics(input, options = {}) {
-  const { o, head } = prepare(input, options);
+export function mechanics(input, options = {}, catalog) {
+  const { o, head } = prepare(input, options, catalog);
   const swing = o.body ? downswing(o, head, input.chip) : null;
   const pre = swing
     ? {
@@ -288,7 +299,7 @@ export function mechanics(input, options = {}) {
   const { delivery, turfLossJ } = turf(pre, o, head);
   // A convex wood changes its local normal across the face. Keep that
   // correction separate from the delivered face and loft in the record.
-  const d = check(delivery, head.club);
+  const d = check(delivery, head.club, catalog);
   if (head.wood) {
     d.face += bulge(d.side);
     d.loft += roll(d.height);
@@ -309,7 +320,7 @@ export function mechanics(input, options = {}) {
     restitution: compressionState.restitution,
     grip,
     friction,
-  });
+  }, catalog);
   const { speed, loft, direction, spin, axis } = result.launch;
   const { balance } = result;
   const diagnostics = {

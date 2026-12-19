@@ -41,41 +41,39 @@ final class Session: ObservableObject {
   }
 
   func selectClub(_ club: String, defaults: UserDefaults = .standard) {
-    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      ClubBag.valid(club), canSwitchClub(club)
-    else { return }
-    reference.club = club
-    defaults.set(club, forKey: ClubBag.key)
-    if automatic { camera.setClub(club, tee: calibration.tee) }
+    let restore = ClubBag.TeeSetup.trail.height(club, defaults: defaults)
+    let height = club == reference.club && (0...Calibration.maximumTee).contains(calibration.tee)
+      ? Int((calibration.tee * 1000).rounded()) : restore
+    setEquipment(height, club: club, remember: false, defaults: defaults)
   }
 
-  /// Use the last measured driver tee, or the same starting suggestion as Behind.
-  /// Preserve a measured mat/tee position across other club changes.
+  /// A spoken selection and a tap restore exactly the same measured clearance.
   func selectDetectedClub(_ name: String, defaults: UserDefaults = .standard) -> Bool {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
       !name.isEmpty, ClubBag.valid(name), canSwitchClub(name) else { return false }
-    if name == "Driver" && reference.club != "Driver" {
-      let height = defaults.object(forKey: "Dimple.trailDriverTeeMM") as? Int ?? 35
-      applyTee(height, club: name, defaults: defaults)
-    } else if name != "Driver" && reference.club == "Driver" {
-      applyTee(0, club: name, defaults: defaults)
-    } else {
-      selectClub(name, defaults: defaults)
-    }
+    selectClub(name, defaults: defaults)
     return reference.club == name
   }
 
   func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
+    setEquipment(millimeters, club: club, remember: true, defaults: defaults)
+  }
+
+  private func setEquipment(
+    _ millimeters: Int, club: String, remember: Bool, defaults: UserDefaults
+  ) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      (0...70).contains(millimeters), ClubBag.valid(club), canSwitchClub(club)
+      Calibration.teeRangeMM.contains(millimeters), ClubBag.valid(club), canSwitchClub(club)
     else { return }
-    if club == "Driver" { defaults.set(millimeters, forKey: "Dimple.trailDriverTeeMM") }
+    if remember { ClubBag.TeeSetup.trail.remember(millimeters, for: club, defaults: defaults) }
     let height = Double(millimeters) / 1000
     if height != calibration.tee {
       calibration.tee = height
       if phase == .ready { updateTrigger(.waiting) }
     }
-    selectClub(club, defaults: defaults)
+    reference.club = club
+    defaults.set(club, forKey: ClubBag.key)
+    if automatic { camera.setClub(club, tee: height) }
   }
   @Published var rounds = RoundRecord.list()
   @Published var round: RoundRecord?
@@ -588,6 +586,7 @@ final class Session: ObservableObject {
         self.demo = false
         self.phase = .setup
         self.calibration = Self.liveSetup()
+        self.calibration.tee = Double(ClubBag.TeeSetup.trail.height(self.reference.club)) / 1000
         self.preview = nil
         self.findBall()
         self.format = nil

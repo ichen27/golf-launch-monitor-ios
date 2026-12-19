@@ -100,7 +100,8 @@ struct PortraitPlayView: View {
     if ready { return "Ready to swing" }
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
-    if play.missedID != nil {
+    if let id = play.missedID {
+      if PortraitLibrary.shared.results[id]?.launchOnly == true { return "Ball tracked · No score" }
       return lab || play.feedback.isEmpty ? "Video saved · Try again" : play.feedback
     }
     if resultID != nil { return "Shot complete" }
@@ -175,7 +176,12 @@ struct PortraitPlayView: View {
       if failure != nil { assist.error() }
     }
     .onChange(of: play.missedID) { _, id in
-      if let id, !play.paused && !inFlight { assist.noRead(id) }
+      guard let id, !play.paused, !inFlight else { return }
+      if PortraitLibrary.shared.results[id]?.launchOnly == true {
+        assist.launchOnly(id, nil)
+      } else {
+        assist.noRead(id)
+      }
     }
     .onChange(of: play.reading?.id) { _, _ in
       if practice, let reading = play.reading {
@@ -547,13 +553,16 @@ struct PortraitPlayView: View {
         .accessibilityIdentifier("portraitLiveTee")
       }
       ForEach(ClubBag.groups.reversed(), id: \.title) { group in
-        let clubs = group.clubs.filter { practice || PortraitGeometry.clubKey($0) != nil }
+        let clubs = group.clubs.filter {
+          practice || !recorder.useFoam || PortraitGeometry.clubKey($0) != nil
+        }
         if !clubs.isEmpty {
           Section(group.title) {
             ForEach(clubs, id: \.self) { club in
               let next = recorder.selection(for: club)
               let reMark = play.zone == nil && recorder.teeMM != next.teeMM
-              let title = club + (reMark ? " · Mark again" : "")
+              let title = club + (next.launchOnly && !recorder.useFoam ? " · Ball only" : "")
+                + (reMark ? " · Mark again" : "")
               Button {
                 guard !finishing && !play.paused && !awaitingChoice else { return }
                 play.changeClub(club, recorder: recorder)

@@ -39,7 +39,11 @@ final class FullSwingTests: XCTestCase {
     let up = V3(-1, 0, 0)
     let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
     let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
-    for (club, tee) in [("Driver", 0), ("7 iron", 13), ("Driver", 35), ("3 wood", 60)] {
+    let clubs = ClubBag.groups.flatMap(\.clubs)
+    XCTAssertEqual(Set(clubs).count, 39)
+    XCTAssertEqual(Calibration.teeRangeMM, PortraitSolver.teeRangeMM)
+    let gaps = [0, 1, 13, 35, 60, 70, 102]
+    for (club, tee) in clubs.flatMap({ name in gaps.map { (name, $0) } }) {
       // Project a ball 2.5 m ahead of a 90 cm lens. Changing the elevation
       // should not move the recovered camera or the floor aim.
       let drop = 0.9 - radius - Double(tee) / 1000
@@ -60,7 +64,7 @@ final class FullSwingTests: XCTestCase {
       XCTAssertEqual(geometry.matrix[0][0], 0, accuracy: 1e-7)
       XCTAssertNil(PortraitClubSelection(club, teeMM: tee).problem)
     }
-    for invalid in [-1, 61] {
+    for invalid in [-1, 103] {
       XCTAssertNotNil(PortraitClubSelection("Driver", teeMM: invalid).problem)
       XCTAssertThrowsError(
         try PortraitGeometry.zoneAlignment(
@@ -142,6 +146,13 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(next.club, "Driver")
     XCTAssertTrue(next.useFoam)
     XCTAssertEqual(next.profile.grams, 7)
+    // A capture-only foam selection must not replace the approved preset.
+    next.selectClub("4 hybrid")
+    next.setTeeHeight(102)
+    next.rememberSetup()
+    XCTAssertEqual(camera().club, "Driver")
+    XCTAssertEqual(camera().teeMM, 33)
+    XCTAssertNil(PortraitSetup.equipment(in: defaults)?.heights["4 hybrid"])
     XCTAssertEqual(ClubBag.current(defaults: defaults), "7 iron")
     XCTAssertNil(next.zone)
     XCTAssertTrue(next.marks.isEmpty)
@@ -222,7 +233,7 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(recorder.teeMM, 12)
     recorder.selectClub("Driver")
     XCTAssertEqual(recorder.teeMM, 41)
-    recorder.setTeeHeight(61)
+    recorder.setTeeHeight(103)
     XCTAssertEqual(recorder.teeMM, 41)
     XCTAssertEqual(recorder.zone, box)
     recorder.marks = [Pixel(0.5, 0.5), Pixel(0.6, 0.6)]

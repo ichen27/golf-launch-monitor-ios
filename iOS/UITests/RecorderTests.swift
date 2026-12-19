@@ -994,7 +994,11 @@ final class RecorderTests: XCTestCase {
 
     func testPortraitClubSelection() {
       let app = XCUIApplication()
-      app.launchArguments += ["-testClubSelection", "-SwingScope.liveClub", "7 iron"]
+      // Exercise the first-use suggestion even if a prior run saved a different tee.
+      app.launchArguments += [
+        "-testClubSelection", "-SwingScope.liveClub", "7 iron",
+        "-Dimple.trail.teeMM.Driver", "unset", "-Dimple.trailDriverTeeMM", "unset",
+      ]
       app.launch()
       let picker = app.buttons["liveClub"]
       XCTAssertTrue(picker.waitForExistence(timeout: 8))
@@ -1022,7 +1026,7 @@ final class RecorderTests: XCTestCase {
       tee.buttons["teeStepper-Increment"].tap()
       app.buttons["Apply"].tap()
       XCTAssertTrue(tee.waitForNonExistence(timeout: 3))
-      XCTAssertEqual(picker.value as? String, "Driver, tee 1 mm")
+      XCTAssertEqual(picker.value as? String, "Driver, tee 36 mm")
       picker.tap()
       XCTAssertTrue(app.buttons["Driver"].waitForExistence(timeout: 3))
       app.buttons["Clear club"].tap()

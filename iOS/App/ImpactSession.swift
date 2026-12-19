@@ -21,6 +21,7 @@ extension StrikeAttempt {
     guard round.camera == camera, round.ended == nil, burst.sessionID == round.id,
       burst.foam == nil, ClubBag.valid(clubName),
       !burst.close || burst.club == nil || burst.club == clubName,
+      Calibration.teeRangeMM.contains(burst.placement?.teeMM ?? 0),
       burst.width == 960, burst.height == 540, !burst.frames.isEmpty,
       (30...110).contains(burst.fov), burst.roll.isFinite, burst.tilt.isFinite
     else { throw Issue("Impact capture does not match this session.") }

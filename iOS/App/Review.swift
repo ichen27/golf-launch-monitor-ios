@@ -48,7 +48,9 @@ struct Heights: View {
           Slider(value: $state.calibration.height, in: 0.1...1.6, step: 0.01)
           Stepper(
             String(format: "Under the ball   %.0f mm", state.calibration.tee * 1000),
-            value: $state.calibration.tee, in: 0...0.07, step: 0.001)
+            value: Binding(get: { Int((state.calibration.tee * 1000).rounded()) },
+              set: { state.applyTee($0, club: state.reference.club) }),
+            in: Calibration.teeRangeMM)
           Text(
             "Use zero on the mat. Measure to the bottom of a teed ball. Height errors change the speed estimate."
           ).font(.footnote)
@@ -88,7 +90,7 @@ struct Heights: View {
                 Text("Tee up the same ball directly above the mark. Keep the phone fixed. Moving the ball toward or away from the camera changes the estimate.")
                 if let lift = suggested {
                   Button(String(format: "Use estimate · %.0f mm", lift * 1000)) {
-                    state.calibration.tee = lift
+                    state.applyTee(Int((lift * 1000).rounded()), club: state.reference.club)
                     mat = nil
                   }
                 } else {
@@ -97,7 +99,7 @@ struct Heights: View {
                 Button("Clear mat mark") { mat = nil }
               }
               Button("Reset to ground") {
-                state.calibration.tee = 0
+                state.applyTee(0, club: state.reference.club)
                 mat = nil
               }
             }.listRowBackground(panel)

@@ -390,9 +390,12 @@ struct StrikeView: View {
           Stepper("Lens \(monitor.lensCM) cm", value: $monitor.lensCM, in: 50...250)
             .accessibilityIdentifier("impactLensHeight")
         }
-        Stepper("Tee \(monitor.teeMM) mm", value: $monitor.teeMM, in: 0...60)
+        Stepper("Tee \(monitor.teeMM) mm",
+          value: Binding(get: { monitor.teeMM }, set: { _ = monitor.setTeeHeight($0) }),
+          in: Calibration.teeRangeMM)
+          .disabled(!monitor.canSelectClub)
           .accessibilityIdentifier("impactTeeHeight")
-        Text("Measure the lens above the mat. Enter 0 mm when the ball rests on the mat.")
+        Text("Measure the lens above the mat. Enter the gap under the ball, or 0 mm on the mat.")
       }
       cameraReadout
       Toggle("Save every burst", isOn: monitor.useFoam ? $monitor.autoSave : .constant(true))
@@ -613,7 +616,12 @@ struct StrikeView: View {
 
 struct StrikeClubPicker: View {
   @ObservedObject var monitor: StrikeMonitor
-  private var clubLabel: String { monitor.club.isEmpty ? "Choose club" : monitor.club }
+  @State private var editingTee = false
+  @State private var pendingHeight = 0
+  private var clubLabel: String {
+    let name = monitor.club.isEmpty ? "Choose club" : monitor.club
+    return monitor.teeMM == 0 ? name : "\(name) · \(monitor.teeMM) mm"
+  }
 
   var body: some View {
     if monitor.close {
@@ -630,6 +638,10 @@ struct StrikeClubPicker: View {
       }
     } else {
       Menu {
+        Button("Tee height · \(monitor.teeMM) mm") {
+          pendingHeight = monitor.teeMM
+          editingTee = true
+        }.accessibilityIdentifier("leadLiveTee")
         ForEach(ClubBag.groups.reversed(), id: \.title) { group in
           Menu(group.title) {
             ForEach(group.clubs, id: \.self) { name in
@@ -642,6 +654,20 @@ struct StrikeClubPicker: View {
         Label(clubLabel, systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.7)
       }.accessibilityIdentifier("impactClub")
         .disabled(!monitor.canSelectClub)
+        .popover(isPresented: $editingTee) {
+          VStack(spacing: 12) {
+            Text("Measure the gap under the ball. Use 0 mm on the mat.").font(.subheadline)
+            PortraitTeeControl(height: $pendingHeight)
+            HStack {
+              Button("Cancel") { editingTee = false }
+              Spacer()
+              Button("Apply height") {
+                if monitor.setTeeHeight(pendingHeight) { editingTee = false }
+              }.disabled(!monitor.canSelectClub).accessibilityIdentifier("leadApplyTee")
+            }
+          }.padding(20).frame(maxWidth: 420).presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: monitor.club) { _, _ in editingTee = false }
     }
   }
 }

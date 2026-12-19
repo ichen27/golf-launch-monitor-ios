@@ -10,6 +10,28 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)
   }
 
+  @MainActor func testLeadTeeRestoresPerClubAndRejectsInvalidHeights() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let monitor = StrikeMonitor(leadClub: "Driver", defaults: defaults)
+    XCTAssertEqual(monitor.teeMM, 35)
+    XCTAssertTrue(monitor.setTeeHeight(0))
+    XCTAssertTrue(monitor.selectClub("2 hybrid"))
+    XCTAssertTrue(monitor.setTeeHeight(102))
+    for invalid in [-1, 103] { XCTAssertFalse(monitor.setTeeHeight(invalid)) }
+    XCTAssertEqual(monitor.teeMM, 102)
+    XCTAssertTrue(monitor.selectClub("Driver"))
+    XCTAssertEqual(monitor.teeMM, 0)
+    let reopened = StrikeMonitor(leadClub: "2 hybrid", defaults: defaults)
+    XCTAssertEqual(reopened.teeMM, 102)
+    XCTAssertTrue(reopened.selectClub("7 wood"))
+    XCTAssertEqual(reopened.teeMM, 0)
+    XCTAssertTrue(reopened.setTeeHeight(1))
+    XCTAssertEqual(reopened.teeMM, 1)
+    XCTAssertNil(ClubBag.TeeSetup.trail.saved("7 wood", defaults: defaults))
+  }
+
   @MainActor func testCloseClubSelectionStaysWithinCalibratedModels() {
     let monitor = StrikeMonitor(close: true, closeDriver: true)
     XCTAssertEqual(monitor.club, "Driver")
@@ -20,7 +42,7 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(monitor.teeMM, 35)
     XCTAssertTrue(monitor.selectClub("7 iron"))
     XCTAssertEqual(monitor.teeMM, 0)
-    monitor.teeMM = 4
+    XCTAssertTrue(monitor.setTeeHeight(4))
     XCTAssertTrue(monitor.selectClub("7 iron"))
     XCTAssertEqual(monitor.teeMM, 4)
     monitor.toggleAim()

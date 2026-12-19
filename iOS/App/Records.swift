@@ -219,6 +219,34 @@ enum ClubBag {
     return ["Driver", "3 wood", "5 wood", "4 iron", "5 iron", "6 iron", "7 iron",
       "8 iron", "9 iron", "PW", "GW", "SW", "LW"].contains(key)
   }
+  /// Remember a measured setup per view and club. Never infer the height of
+  /// an iron from the last driver, even when both use the same hitting zone.
+  enum TeeSetup: String {
+    case trail, lead
+
+    private func key(_ club: String) -> String { "Dimple.\(rawValue).teeMM.\(club)" }
+
+    func saved(_ club: String, defaults: UserDefaults = .standard) -> Int? {
+      guard !club.isEmpty, ClubBag.valid(club) else { return nil }
+      let legacy = self == .trail && club == "Driver"
+        ? defaults.object(forKey: "Dimple.trailDriverTeeMM") as? Int : nil
+      guard let value = defaults.object(forKey: key(club)) as? Int ?? legacy,
+        Calibration.teeRangeMM.contains(value) else { return nil }
+      return value
+    }
+
+    func height(_ club: String, defaults: UserDefaults = .standard) -> Int {
+      saved(club, defaults: defaults) ?? (club == "Driver" ? 35 : 0)
+    }
+
+    func remember(_ height: Int, for club: String, defaults: UserDefaults = .standard) {
+      guard !club.isEmpty, ClubBag.valid(club), Calibration.teeRangeMM.contains(height) else {
+        return
+      }
+      defaults.set(height, forKey: key(club))
+    }
+  }
+
   static let key = "SwingScope.liveClub"
   static func valid(_ name: String) -> Bool {
     name.isEmpty || groups.contains { $0.clubs.contains(name) }

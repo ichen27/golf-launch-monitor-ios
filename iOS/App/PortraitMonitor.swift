@@ -15,12 +15,17 @@ struct PortraitClubSelection: Equatable {
 
   var position: String { teeMM == 0 ? "No tee" : "\(teeMM) mm tee" }
 
+  var launchOnly: Bool { PortraitGeometry.clubKey(name) == nil }
+
+  func problem(foam: Bool) -> String? {
+    if foam && launchOnly { return "Choose a supported foam club or use Capture only." }
+    return problem
+  }
+
   var problem: String? {
-    guard PortraitGeometry.clubKey(name) != nil else {
-      return "Choose a supported club for estimates or use Capture only."
-    }
+    guard !name.isEmpty, ClubBag.valid(name) else { return "Choose a club from the bag." }
     guard PortraitGeometry.teeRange.contains(teeMM) else {
-      return "Enter a tee height of 0–60 mm. Use 0 for a ball on the mat."
+      return "Enter a tee height of 0–\(PortraitGeometry.teeRange.upperBound) mm. Use 0 for a ball on the mat."
     }
     return nil
   }

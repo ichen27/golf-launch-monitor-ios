@@ -8,12 +8,19 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.engine_video import club_name, digest, read_events, scan_projection
+from vision.engine_video import (
+    club_name,
+    digest,
+    event_tee,
+    read_events,
+    scan_projection,
+)
 from vision.measurement_splits import check
+from vision.omni_equipment import tee_height
 from vision.omni_exposure import schedule
 from vision.omni_pilot import FPS, OFFSETS, export_usd, pose_at
 from vision.scene import Camera
-from vision.shot_matrix import CLUBS
+from vision.shot_matrix import ENGINE_CLUBS
 from vision.whole_motion import WholeSwing, ease
 
 ENVIRONMENTS = ("course", "range", "simulator")
@@ -38,7 +45,8 @@ PANTS = ((0.04, 0.04, 0.055), (0.36, 0.27, 0.16), (0.105, 0.13, 0.15))
 def design(event, environment, seed):
     """Assumptions for appearance. A spray effect cannot supply impact labels."""
     rng = random.Random(seed)
-    family = CLUBS[club_name(event["club"])].family
+    club = club_name(event["club"])
+    family = ENGINE_CLUBS[club].family
     descending = event["delivery"]["attack"] < -1.5
     ground = "mat"
     debris = "none"
@@ -67,8 +75,10 @@ def design(event, environment, seed):
     indoor = environment == "simulator"
     # Exploratory 7-iron variation only. Keep the environment RNG independent.
     motion = random.Random(seed + 713856)
-    seven = club_name(event["club"]) == "7i"
+    seven = club == "7i"
+    lie = {"tee_mm": event["teeMM"]} if event_tee(event) is not None else {}
     return dict(
+        **lie,
         seed=seed,
         environment=environment,
         ground=ground,
@@ -168,6 +178,10 @@ class SceneSwing(WholeSwing):
             lift = ease(m[2] - self.address_z, 0.05, 0.83)
             m[2:9:3] -= self.drop * lift * ease(-u, 0.045, 0.19)
         if hasattr(self, "specification"):
+            # The narrower hybrid crown places its socket closer to the face
+            # center. Keep the head motion and the entire hand pair together.
+            if self.equipment_club.endswith("H"):
+                m[6:9] += np.cross(m[15:18], m[12:15]) * 0.011
             m[:3] = m[6:9] + (self.grip_length - 0.1) * m[9:12]
         if self.miss:
             m[:9].reshape(3, 3)[:, 1] -= 0.16
@@ -189,6 +203,17 @@ def setup(event, row, arc):
         event.get("family", event["id"]),
     ):
         raise ValueError("Scene and engine event mismatch")
+    declared = event_tee(event)
+    if declared is not None:
+        if "tee_mm" not in spec or tee_height(row["club"], spec) != declared:
+            raise ValueError("Scene and engine tee height mismatch")
+    elif "tee_mm" in spec:
+        event = dict(event, teeMM=spec["tee_mm"])
+    if (
+        "club" in event["delivery"]
+        and club_name(event["delivery"]["club"]) != row["club"]
+    ):
+        raise ValueError("Scene and delivery club mismatch")
     style = spec["golfer"]
     swing = SceneSwing(
         event, arc, seed=spec["seed"], stature=style["stature"], tempo=style["tempo"]
@@ -271,7 +296,7 @@ def prepare_scene(
         scene=spec,
         club=row["club"],
         length=swing.grip_length,
-        tee=0.035 if row["club"] == "Driver" else 0.0,
+        tee=swing.tee,
         camera=dict(
             eye=cam.eye.tolist(),
             matrix=cam.matrix.tolist(),

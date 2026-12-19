@@ -61,6 +61,16 @@ def build_stage(stage, plan):
     stage.SetDefaultPrim(world.GetPrim())
 
     scene = plan.get("scene")
+    if scene and "tee_mm" in scene:
+        if __package__:
+            from .omni_equipment import tee_height
+        else:
+            from omni_equipment import tee_height
+        height = tee_height(plan["club"], scene)
+        if plan["tee"] != height or (
+            plan.get("lie") and plan["lie"]["support_m"] != height
+        ):
+            raise ValueError("Inconsistent tee geometry")
     camera = plan["camera"]
     eye = UsdGeom.Camera.Define(stage, "/World/Camera")
     # USD aperture and focal length use tenths of a scene unit. Their ratio
@@ -240,18 +250,18 @@ def build_stage(stage, plan):
             (x, 0.062 * np.sin(t) * np.cos(phi), 0.030 * np.sin(t) * np.sin(phi)),
             axis=2,
         )
+        if plan.get("lie") and (club != "Driver" or "tee_mm" in scene):
+            if __package__:
+                from .omni_equipment import fairway_shell
+            else:
+                from omni_equipment import fairway_shell
+            points = fairway_shell(points, club)
         if plan.get("equipment", {}).get("volume_cc"):
             if __package__:
                 from .omni_equipment import resize_crown
             else:
                 from omni_equipment import resize_crown
             points = resize_crown(points, plan["equipment"]["volume_cc"])
-        if plan.get("lie") and club in ("3W", "5W"):
-            if __package__:
-                from .omni_equipment import fairway_shell
-            else:
-                from omni_equipment import fairway_shell
-            points = fairway_shell(points, club)
         faces = []
         for r in range(rings - 1):
             for i in range(sides):
@@ -336,7 +346,9 @@ def _forged_head(club, mesh, finish, trim, carbon, sole_profile=False):
     """Rounded heel, cambered sole and cavity. These profiles are illustrative."""
     wedge = not club.endswith("i")
     progression = (
-        {"PW": 0.0, "GW": 0.35, "SW": 0.7, "LW": 1.0}.get(club, 0.5)
+        (int(club[2:-1]) - 44) / 20
+        if wedge and club.endswith("°") and club[:2] in ("PW", "GW", "SW", "LW")
+        else {"PW": 0.0, "GW": 0.35, "SW": 0.7, "LW": 1.0}.get(club, 0.5)
         if wedge
         else (int(club[:-1]) - 4) / 5
     )

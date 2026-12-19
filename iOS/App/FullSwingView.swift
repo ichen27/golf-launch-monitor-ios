@@ -153,7 +153,7 @@ struct PortraitSetup: Codable {
   // Remember approved equipment only. A previous square or floor line must
   // never be treated as a measured reference after the device has moved.
   func rememberSetup() {
-    guard viewpoint == .trailArm, !resumingPortrait, selection.problem == nil,
+    guard viewpoint == .trailArm, !resumingPortrait, selection.problem(foam: useFoam) == nil,
       profile.isValid else { return }
     SetupBallPreference.save(useFoam ? profile : nil, remembering: profile, defaults: defaults)
     PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
@@ -253,7 +253,7 @@ struct PortraitSetup: Codable {
   }
 
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard ready, supportsAuto, mode == .practice || selection.problem == nil else { return false }
+    guard ready, supportsAuto, mode == .practice || selection.problem(foam: useFoam) == nil else { return false }
     if zoneMode {
       return !markingLine && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
         && projectedZone?.valid == true
@@ -565,7 +565,7 @@ struct PortraitSetup: Codable {
       return "Auto needs 1080p at 240 fps. Use Record 10 s for video."
     }
     if club.isEmpty { return "Choose the club you’re using." }
-    if viewpoint == .trailArm, PortraitAnalysis.available, let issue = selection.problem {
+    if viewpoint == .trailArm, PortraitAnalysis.available, let issue = selection.problem(foam: useFoam) {
       return mode == .practice ? "Video only · No estimates for this club and tee." : issue
     }
     if zoneMode {
@@ -773,7 +773,7 @@ struct FullSwingView: View {
       canSelect: !recorder.busy && !recorder.markingLine, club: recorder.club
     ) { name in
       guard !recorder.busy, !recorder.markingLine,
-        play.mode == .practice || recorder.selection(for: name).problem == nil
+        play.mode == .practice || recorder.selection(for: name).problem(foam: recorder.useFoam) == nil
       else { return false }
       recorder.selectClub(name)
       return recorder.club == name
@@ -996,6 +996,10 @@ struct FullSwingView: View {
               }
             }
           }.accessibilityIdentifier("portraitSetupClub")
+          if !recorder.club.isEmpty, !recorder.useFoam, recorder.selection.launchOnly {
+            Text("Ball tracking only · Spin, carry and scoring unavailable for this club.")
+              .font(.footnote).foregroundStyle(caution)
+          }
           if PortraitAnalysis.available {
             SetupBallPicker(useFoam: ballChoice)
               .disabled(play.session.round?.camera == .swing)
