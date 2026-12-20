@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>From tee to landing · Dimple</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18362b;--leaf:#275e47;--paper:#f6f5ef;--rule:#d4dbd0;--dim:#53665b}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+main{width:min(94%,1710px);margin:auto;padding-bottom:15px}
+nav,header,.toolbar,.maps,.pick,.zoom,.tools,footer,.brand,.summary{display:flex;align-items:center;gap:8px}
+nav,header,.toolbar,footer{justify-content:space-between}
+nav{padding:14px 0;border-bottom:1px solid var(--rule);color:var(--dim);font-size:13px}
+.brand{color:var(--ink);font-size:21px;font-weight:710;letter-spacing:-.8px}
+.summary{gap:13px;font-variant-numeric:tabular-nums}
+.summary span+span{padding-left:13px;border-left:1px solid #bbc7b9}
+header{padding:19px 0}
+.kicker{font-size:11px;letter-spacing:1.55px;font-weight:700;color:var(--leaf);text-transform:uppercase}
+h1{margin:5px 0 0;font:400 clamp(34px,3.5vw,58px)/1.08 Georgia,serif;letter-spacing:-.045em}
+button,select,.tools a{cursor:pointer;border:1px solid #b9c9bc;border-radius:24px;padding:9px 16px;min-height:42px;font:inherit;font-size:14px;color:inherit;background:none;touch-action:manipulation}
+button:hover,select:hover,.tools a:hover{background:#e6eee2}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+:focus-visible{outline:3px solid #bd743a;outline-offset:3px}
+.toolbar{border-top:1px solid var(--rule);padding:13px 0;gap:10px}
+.pick{gap:6px}
+.pick button{width:42px;padding:0;font-size:22px;line-height:1}
+.pick button:disabled{cursor:default;opacity:.4}
+select{font-weight:580;border-radius:10px;padding:8px 12px;min-width:202px;max-width:100%}
+.tools a{display:inline-flex;align-items:center;text-decoration:none;gap:6px;font-size:13px}
+.tools a svg{width:15px;height:15px}
+.zoom{gap:2px;background:#e7ebdf;border-radius:24px;padding:3px}
+.zoom button{border:0;min-width:44px;padding:5px 12px;min-height:36px;font-size:13px}
+.zoom button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #18362b20}
+.gallery{display:grid;grid-template-columns:minmax(0,1fr) clamp(184px,14vw,256px);gap:16px;align-items:start}
+#frame{overflow:hidden;position:relative;isolation:isolate;background:#dfe4d7;aspect-ratio:437/201;border-radius:14px;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+#frame img{display:block;width:100%;height:100%;object-fit:contain;transform:translate(var(--x,0%),var(--y,0%)) scale(var(--scale,1));pointer-events:none}
+#frame.close{cursor:grab;touch-action:none}
+#frame.close:active{cursor:grabbing}
+#frame[aria-busy=true] img{visibility:hidden}
+#notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:10px;color:var(--dim);font-size:14px}
+#rail{display:grid;grid-template-columns:1fr;gap:12px}
+#rail button{position:relative;border:none;border-radius:9px;background:#dfe4d7;overflow:hidden;padding:0;display:block;width:100%;aspect-ratio:437/201;text-align:left;color:white}
+#rail button[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--leaf)}
+#rail img{display:block;object-fit:cover;width:100%;height:100%}
+#rail button:hover img{filter:brightness(1.12)}
+#rail span{position:absolute;inset:auto 0 0;padding:22px 10px 8px;font-weight:610;line-height:1.25;background:linear-gradient(transparent,rgba(5,24,15,.85));text-shadow:0 1px 4px #0019}
+#phase{font-size:17px;font-weight:610;letter-spacing:-.22px}
+#detail{color:var(--dim);font-size:14px;margin-left:9px}
+footer{color:var(--dim);font-size:13px;padding:13px 0;align-items:baseline;flex-wrap:wrap}
+#hint{text-align:right}
+.mobile{display:none}
+@media(max-width:1090px){
+  .maps{gap:5px}
+  .maps button{font-size:13px;padding:8px 12px}
+  #rail{gap:9px}
+  .gallery{gap:12px;grid-template-columns:minmax(0,1fr) 156px}
+  #rail span{font-size:13px}
+  header{padding:15px 0}
+}
+@media(max-width:930px){
+  header{display:block;padding:13px 0}
+  h1{margin-bottom:14px}
+  .maps{display:grid;grid-template-columns:repeat(4,1fr)}
+  .maps button{min-height:44px;padding:7px}
+  .gallery{display:block}
+  #rail{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin:13px 1px 0}
+  #rail button{aspect-ratio:2.45}
+  .zoom button{min-height:38px}
+  .tools a,.pick button,select{min-height:44px}
+  .pick button{width:44px}
+  .tools{gap:6px}
+  .toolbar{padding:10px 0}
+  #frame{border-radius:10px}
+}
+@media(max-width:790px){
+  nav{padding:9px 0;font-size:12px}
+  .brand{font-size:18px;gap:6px}
+  .brand svg{width:24px}
+  .summary{gap:8px}
+  .summary span+span{padding-left:8px}
+  h1{font-size:32px;margin:4px 0 10px}
+  .kicker{font-size:10px;letter-spacing:1.1px}
+  .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+  .pick{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  select{width:100%;min-width:0}
+  .tools{display:contents}
+  .tools a{justify-content:center;padding:6px 11px;white-space:nowrap}
+  .zoom{justify-self:start}
+  .zoom button{padding-inline:10px}
+  #rail button{aspect-ratio:auto;background:transparent;color:var(--ink);border-radius:6px;text-align:center}
+  #rail button[aria-pressed=true]{color:white;background:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+  #rail span{display:block;background:none;position:static;padding:6px 0;font-size:12px;font-weight:580;text-shadow:none}
+  #rail img{aspect-ratio:1.52;height:auto;border-radius:5px}
+  #rail{gap:7px}
+  .desktop{display:none}
+  .mobile{display:inline}
+  footer{font-size:12px}
+  #hint{text-align:left}
+  #phase{font-size:15px}
+  #detail{font-size:13px;margin-left:6px}
+}
+@media(max-width:550px){
+  .maps{grid-template-columns:1fr 1fr}
+  #rail span{font-size:clamp(11px,3vw,13px)}
+  .summary span:first-child{display:none}
+  .summary span:nth-child(2){border:0;padding:0}
+  .tools a{min-width:44px;gap:0;padding:0}
+  .tools a span{display:none}
+  .tools a svg{height:19px;width:19px}
+  #detail{display:block;margin:0}
+  .toolbar{gap:7px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  nav,header>div:first-child,#hint{display:none}
+  header,.toolbar{padding:6px 0}
+  .gallery{display:grid;grid-template-columns:minmax(0,1fr) 120px;max-width:calc(217vh - 130px);margin:auto}
+  #rail{display:grid;grid-template-columns:1fr;gap:7px;margin:0}
+  #rail button{aspect-ratio:2.3}
+  #rail span{font-size:12px;padding:15px 7px 5px}
+}
+</style>
+</head>
+<body>
+<main>
+  <nav>
+    <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#21523d" stroke-width="2.2" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="M6 18Q13 31 25 13"/></svg>Dimple</div>
+    <div class="summary"><span>Unity Editor</span><span id="shots"></span><span id="frames"></span></div>
+  </nav>
+  <header>
+    <div><div class="kicker">Dimple Golf &nbsp; / &nbsp; Course review</div><h1>From tee to landing</h1></div>
+    <div class="maps" role="group" aria-label="Choose a map">
+      <button data-map="pebble">Pebble Beach</button>
+      <button data-map="pin">Closest to the Pin</button>
+      <button data-map="tour">Tour Range</button>
+      <button data-map="range">Driving Range</button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="pick">
+      <button id="prev" aria-label="Previous shot">‹</button>
+      <select id="scene" aria-label="Hole or target"></select>
+      <button id="next" aria-label="Next shot">›</button>
+    </div>
+    <div aria-live="polite"><span id="phase"></span><span id="detail"></span></div>
+    <div class="tools">
+      <div class="zoom" role="group" aria-label="Image magnification">
+        <button data-scale="1" aria-pressed="true">Fit</button>
+        <button data-scale="2" aria-pressed="false">2×</button>
+        <button data-scale="4" aria-pressed="false">4×</button>
+      </div>
+      <a id="full" target="_blank" rel="noopener" title="Open full image"><span>Full image</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 16L16 4M5 4H16V15"/></svg></a>
+    </div>
+  </div>
+  <div class="gallery">
+    <div id="frame" tabindex="0" role="group" aria-label="Shot view. Press Enter to zoom, then use the arrow keys to pan.">
+      <img id="photo" alt="" draggable="false">
+      <div id="notice" role="status"></div>
+    </div>
+    <div id="rail" role="group" aria-label="Moment in the shot"></div>
+  </div>
+  <footer>
+    <span>Unity Editor · Simulated shots with in-game cameras · iPhone aspect ratio · No controls overlaid</span>
+    <span id="hint"><span class="desktop">← → Change shot &nbsp; ↑ ↓ Change view &nbsp; · &nbsp; </span>Tap to zoom. Drag to pan.</span>
+  </footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const maps=Array.from(document.querySelectorAll('[data-map]'));
+const scales=Array.from(document.querySelectorAll('[data-scale]'));
+const stages={address:'Tee',impact:'Landing',rest:'At rest',next:'Next shot'};
+const shots=[];
+const lies={F:'Fairway',B:'Bunker',R:'Rough',G:'Green',S:'Surround'};
+function add(map,id,label,cuts=''){
+  const steps=id.startsWith('tour-')&&id.endsWith('-bunker')?['impact','rest']:['address','impact','rest'];
+  if(map==='pebble' && id!=='pebble-07') steps.push('next');
+  shots.push({map,id,label,steps,impact:lies[cuts[0]],rest:lies[cuts[1]]});
+}
+// The two letters describe terrain at first contact and the end of rollout.
+['FB','FF','FF','FF','RB','FF','GG','FB','FF','FF','FF','RB','FF','FF','FF','FF','BB','FF']
+.forEach((cuts,i)=>{
+  const id='pebble-'+String(i+1).padStart(2,'0');
+  add('pebble',id,'Hole '+(i+1),cuts);
+  if(i===3){
+    add('pebble',id+'-rough','Hole 4 · Rough finish','FR');
+    add('pebble',id+'-bunker','Hole 4 · Bunker finish','BB');
+  }
+});
+[50,75,100,125,150,175,200,225,250,300].forEach((yards,i)=>
+  add('pin','pin-'+String(yards).padStart(3,'0'),yards+' yd target',['FF','GF','GG','GF','GG','GF','GF','GF','GF','FF'][i]));
+[75,110,160,215,275].forEach((yards,i)=>{
+  const id='tour-'+String(yards).padStart(3,'0');
+  add('tour',id,yards+' yd target',['GS','GG','GF','GR','GF'][i]);
+  if(yards===160||yards===275) add('tour',id+'-bunker',yards+' yd · Bunker','FB');
+});
+add('range','range','Driving Range · 7 iron','FF');
+const views=new Map(shots.flatMap(shot=>shot.steps.map(step=>[shot.id+'-'+step,{shot,step}])));
+$('shots').textContent=shots.length+' shots';
+$('frames').textContent=views.size+' views';
+const frame=$('frame'), rail=$('rail'), scene=$('scene');
+let current,scale=1,x=.5,y=.5,drag;
+function pan(cx,cy){
+  const margin=.5/scale;
+  const limit=n=>Math.max(margin,Math.min(1-margin,n));
+  x=limit(cx);
+  y=limit(cy);
+  frame.style.setProperty('--x',(50-100*x)*scale+'%');
+  frame.style.setProperty('--y',(50-100*y)*scale+'%');
+}
+// The in-game camera uses a different projected ball position for each view.
+// Keep the target visible when switching shots with 2× or 4× enabled.
+function focusPoint(){
+  const {shot,step}=current;
+  const address=step==='address'||step==='next';
+  if(shot.map==='pebble') return address?[.5,.67025]:[.54224,.55494];
+  if(shot.map==='tour'){
+    if(address) return [.5,.80475];
+    return step==='impact'?[.5,.58065]:[.554,.471];
+  }
+  return address?[.5,.75915]:[.5,.70854];
+}
+function zoom(s,cx,cy){
+  if(cx==null||cy==null) [cx,cy]=focusPoint();
+  scale=s;
+  frame.classList.toggle('close',scale>1);
+  frame.style.setProperty('--scale',scale);
+  pan(cx,cy);
+  scales.forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scale)===scale));
+}
+function go(shot,step=current.step){
+  const key=shot.id+'-'+(shot.steps.includes(step)?step:step==='address'?'impact':'rest');
+  if(location.hash==='#'+key) display();
+  else location.hash=key;
+}
+function move(by){
+  go(shots[(shots.indexOf(current.shot)+by+shots.length)%shots.length]);
+}
+function change(by){
+  const {shot,step}=current;
+  const i=shot.steps.indexOf(step);
+  go(shot,shot.steps[(i+by+shot.steps.length)%shot.steps.length]);
+}
+function display(){
+  const key=location.hash.slice(1);
+  const selected=views.get(key)||views.get('pebble-04-rough-next');
+  const {shot,step}=selected;
+  const map=maps.find(m=>m.dataset.map===shot.map);
+  maps.forEach(m=>m.setAttribute('aria-pressed',m===map));
+  if(shot.map!==current?.shot.map){
+    const group=shots.filter(s=>s.map===shot.map);
+    scene.replaceChildren(...group.map(s=>new Option(s.label,s.id)));
+  }
+  scene.value=shot.id;
+  if(shot!==current?.shot){
+    rail.style.setProperty('--n',shot.steps.length);
+    rail.replaceChildren(...shot.steps.map(s=>{
+      const b=document.createElement('button');
+      b.dataset.step=s;
+      const thumb=new Image();
+      thumb.alt='';
+      thumb.src=shot.id+'-'+s+'.jpg';
+      const title=document.createElement('span');
+      title.textContent=stages[s];
+      b.append(thumb,title);
+      b.onclick=()=>go(shot,s);
+      return b;
+    }));
+  }
+  rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.step===step));
+  current=selected;
+  const title=map.textContent+(shot.map==='range'?'':' · '+shot.label)+' · '+stages[step];
+  document.title=title+' · Dimple';
+  $('phase').textContent=stages[step];
+  $('detail').textContent=shot[step==='next'?'rest':step]||'';
+  const src=shot.id+'-'+step+'.jpg';
+  $('full').href=src;
+  $('full').setAttribute('aria-label','Open full image of '+title);
+  frame.setAttribute('aria-busy','true');
+  $('notice').textContent='Loading…';
+  const img=new Image();
+  img.id='photo';
+  img.alt=title;
+  img.draggable=false;
+  img.onload=()=>{
+    if(img!==$('photo')) return;
+    frame.style.aspectRatio=img.naturalWidth+'/'+img.naturalHeight;
+    frame.setAttribute('aria-busy','false');
+    $('notice').textContent='';
+  };
+  img.onerror=()=>{
+    if(img!==$('photo')) return;
+    frame.setAttribute('aria-busy','false');
+    img.style.display='none';
+    $('notice').textContent='Image unavailable. Select the view to try again.';
+  };
+  $('photo').replaceWith(img);
+  img.src=src;
+  zoom(scale);
+}
+maps.forEach(m=>m.onclick=()=>{
+  if(m.dataset.map!==current.shot.map) go(shots.find(s=>s.map===m.dataset.map));
+});
+$('prev').onclick=()=>move(-1);
+$('next').onclick=()=>move(1);
+scene.onchange=()=>go(shots.find(s=>s.id===scene.value));
+scales.forEach(b=>b.onclick=()=>zoom(Number(b.dataset.scale)));
+frame.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0) return;
+  frame.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,left:e.clientX,top:e.clientY,x,y,moved:false};
+};
+frame.onpointermove=e=>{
+  if(drag?.id!==e.pointerId) return;
+  const dx=e.clientX-drag.left,dy=e.clientY-drag.top;
+  if(Math.hypot(dx,dy)>5) drag.moved=true;
+  if(drag.moved&&scale>1) pan(drag.x-dx/(frame.clientWidth*scale),drag.y-dy/(frame.clientHeight*scale));
+};
+frame.onpointerup=e=>{
+  if(drag?.id===e.pointerId&&!drag.moved){
+    const box=frame.getBoundingClientRect();
+    if(scale===1) zoom(2,(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height);
+    else zoom(1);
+  }
+};
+frame.onlostpointercapture=()=>{drag=null};
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target===scene) return;
+  if(e.key==='Escape'){zoom(1);return}
+  if(e.target===frame&&(e.key==='Enter'||e.key===' ')){
+    e.preventDefault();
+    zoom(scale===1?2:1);
+    return;
+  }
+  const pair={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!pair) return;
+  e.preventDefault();
+  if(e.target===frame&&scale>1) pan(x+pair[0]*.12/scale,y+pair[1]*.12/scale);
+  else if(pair[0]) move(pair[0]);
+  else change(pair[1]);
+});
+window.addEventListener('hashchange',display);
+display();
+</script>
+</body>
+</html>

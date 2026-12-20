@@ -19,6 +19,38 @@ namespace SwingScope
         public readonly float water;
         public readonly LinksStyle.Layout layout;
         public bool Course => course != null;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        public TurfSurface Surface { get; private set; }
+        Vector3 tee, forward;
+
+        // The fourth contour is water on the ranges but a tee box on
+        // Pebble. Normalize the meaning at the visual boundary, never in
+        // Cuts(), which also determines physical surface elevation.
+        Vector4 BladeCuts(float x, float z)
+        {
+            Vector4 cut = Cuts(x, z);
+            if (Course)
+            {
+                cut /= PebbleCourse.Yard;
+                cut.z = Mathf.Min(cut.z, cut.w);
+                cut.w = (Surface.Sample(x, z).x - water) / PebbleCourse.Yard;
+            }
+            float yard = Surface.yard;
+            float dx = (x - tee.x) / yard, dz = (z - tee.z) / yard;
+            float along = dx * forward.x + dz * forward.z;
+            float across = dx * forward.z - dz * forward.x;
+            float deck = new Vector2(.87f * across, .66f * along).magnitude - 2.64f;
+            // Only the practice fields have a manufactured apron. On a
+            // measured hole use every surveyed tee and the actual fairway.
+            if (!Course && along >= -4 && along < 28)
+            {
+                float margin = Mathf.Abs(across) - (2.42f + .33f * Mathf.Max(0, along));
+                cut.z = Mathf.Lerp(margin, cut.z, Blend(11, 28, along));
+            }
+            cut.z = Mathf.Min(deck, cut.z);
+            return cut;
+        }
+#endif
         public LinksTerrain(LinksStyle.Layout layout, PebbleCourse course = null, CoveModel range = null)
         {
             this.layout = layout;
@@ -108,6 +140,18 @@ namespace SwingScope
 
         public Vector3 At(float x, float z) => new Vector3(x, Height(x, z, Cuts(x, z)), z);
         public Vector3 At(Vector2 point) => At(point.x, -point.y);
+        // Place visible objects on the triangles actually drawn. Between grid
+        // vertices the smooth height field can miss a sloping lie by a ball or more.
+        // Keep At/Height for generating the grid and for the flight reference.
+        public Vector3 RenderedPoint(float x, float z)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (Surface != null && Surface.Contains(x, z, 0))
+                return new Vector3(x, Surface.Sample(x, z).x, z);
+#endif
+            return At(x, z);
+        }
+
         public float Height(float x, float z, Vector4 cut)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -139,10 +183,55 @@ namespace SwingScope
             return y;
         }
 
-        // Both layouts use the same indexed ground, shadow and surf channels.
+        // Signed contour bytes saturate just below four scene units. Seed from
+        // the reliable part of that band and extend only the visual distance
+        // outside greens and fairways. Leave the original signed cuts intact.
+        void ExtendRoughDistance(Vector3[] grid, Vector4[] cuts, Vector3[] cover, int width)
+        {
+            const float seedBand = 3.5f, limit = 24f;
+            for (int i = 0; i < grid.Length; i++)
+            {
+                float edge = Mathf.Min(cuts[i].x, cuts[i].z);
+                // Only the coastal course stores maintained tee contours in W.
+                if (Course)
+                    edge = Mathf.Min(edge, cuts[i].w);
+                cover[i].z = edge <= seedBand ? Mathf.Max(0, edge) : limit;
+            }
+
+            // A forward and reverse chamfer sweep in the horizontal plane.
+            // The course grid coarsens from 1 to 20 m, and the replay has
+            // large horizon cells. A fixed pixel cost would compress the cuts.
+            void Visit(int to, int from)
+            {
+                float d = cover[from].z;
+                if (d >= cover[to].z) return;
+                float dx = grid[to].x - grid[from].x, dz = grid[to].z - grid[from].z;
+                cover[to].z = Mathf.Min(cover[to].z, d + Mathf.Sqrt(dx * dx + dz * dz));
+            }
+
+            void Sweep(int step)
+            {
+                for (int k = 0; k < grid.Length; k++)
+                {
+                    int i = step > 0 ? k : grid.Length - 1 - k;
+                    if (cover[i].z <= seedBand) continue;
+                    int col = k % width;
+                    if (col > 0) Visit(i, i - step);
+                    if (k < width) continue;
+                    int prev = i - step * width;
+                    Visit(i, prev);
+                    if (col > 0) Visit(i, prev - step);
+                    if (col + 1 < width) Visit(i, prev + step);
+                }
+            }
+            Sweep(1);
+            Sweep(-1);
+        }
+
+        // All mapped layouts use the same indexed ground, shadow and surf channels.
         // The axis spacing is denser at the active hole and around the tee.
         public void Build(Mesh ground, Mesh sea, List<float> xs, List<float> ys, CoveModel.Tree[] trees,
-                          Vector3 daylightRay)
+                          Vector3 daylightRay, Vector3? teePosition = null, Vector3? direction = null)
         {
 #if UNITY_WEBGL
             eastAxis = xs;
@@ -153,7 +242,7 @@ namespace SwingScope
             var cuts = new Vector4[grid.Length];
             var waves = new Vector3[grid.Length];
             var depths = new Vector2[grid.Length];
-            var cover = new Vector2[grid.Length];
+            var cover = new Vector3[grid.Length];
             var indices = new int[(w - 1) * (h - 1) * 6];
             int t = 0;
             for (int row = 0; row < h; row++)
@@ -176,7 +265,11 @@ namespace SwingScope
                     }
                     else
                         edge = cut.w <= -3.9f ? 44 : Mathf.Max(0, -cut.w * 3);
-                    depths[i] = new Vector2(edge, 0);
+                    // The range contour is an enclosed pond. Carry its tag across
+                    // the sloping bank so the transition lies under dry ground.
+                    // The extended horizon vertices keep the ocean treatment.
+                    bool pond = layout == LinksStyle.Layout.Range && cut.w < 3.95f;
+                    depths[i] = new Vector2(edge, pond ? 1 : 0);
                     waves[i] = new Vector3(col == 0       ? -3700
                                            : col == w - 1 ? 6000
                                                           : x,
@@ -193,6 +286,13 @@ namespace SwingScope
                     indices[t++] = i - w;
                     indices[t++] = i;
                 }
+
+            ExtendRoughDistance(grid, cuts, cover, w);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            tee = teePosition ?? Vector3.zero;
+            forward = direction ?? Vector3.forward;
+            Surface = new TurfSurface(xs, ys, grid, cover, BladeCuts, water, Course ? PebbleCourse.Yard : 1);
+#endif
 
             void Shade(float x, float z, float radius, bool cast)
             {
@@ -219,7 +319,7 @@ namespace SwingScope
             ground.Clear();
             ground.indexFormat = IndexFormat.UInt32;
             ground.vertices = grid;
-            ground.uv2 = cover;
+            ground.SetUVs(1, cover);
             ground.SetUVs(2, cuts);
             ground.triangles = indices;
             ground.RecalculateNormals();

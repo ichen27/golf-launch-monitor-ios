@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Coastal Kit · SwingScope asset library</title>
+  <title>Coastal Kit · Dimple asset library</title>
   <link rel="icon" href="data:," />
   <style>
     * {
@@ -355,7 +355,7 @@
           stroke="#123c32"
           stroke-width="2"
         /></svg
-      >SwingScope</strong
+      >Dimple</strong
     >
     <div class="actions">
       <button id="export">Export notes ↓</button
@@ -365,13 +365,13 @@
   <main>
     <section>
       <div>
-        <div class="label">SwingScope Golf &nbsp; / &nbsp; Asset library</div>
+        <div class="label">Dimple Golf &nbsp; / &nbsp; Asset library</div>
         <h1>Coastal Kit</h1>
         <p id="inventory"></p>
       </div>
       <div class="actions">
-        <a class="link solid" id="package">Unity package ↗</a
-        ><a class="link" id="project">Full project ↗</a>
+        <a class="link solid" id="project">Editable project ↓</a
+        ><a class="link" id="package">0.6.0 prefabs ↓</a>
       </div>
     </section>
     <div class="tools">
@@ -408,10 +408,7 @@
         >Unity 6 · URP 17.3 · Prefabs use yards · Scale by 0.9144 for
         metres</span
       >
-      <a
-        href="https://github.com/ichen27/golf-launch-monitor-ios/blob/main/docs/TOUR-RANGE.md#third-party-assets"
-        >Sources and usage terms ↗</a
-      >
+      <a id="terms">Sources and usage terms ↗</a>
     </footer>
   </main>
   <dialog aria-labelledby="title">
@@ -466,10 +463,17 @@
     const version = "unity-golf-v0.6.0";
     const download = repo + "/releases/download/" + version + "/";
     $("package").href = download + "CoastalKit.unitypackage";
-    $("project").href = repo + "/archive/refs/heads/main.zip";
-    const pathURL = (path) =>
+    const sourceRef = "main";
+    const sourceRoot = repo + "/blob/" + sourceRef + "/";
+    $("terms").href = sourceRoot + "docs/TOUR-RANGE.md#third-party-assets";
+    $("project").href =
       repo +
-      "/blob/main/Unity/Assets/" +
+      "/archive/" +
+      (sourceRef === "main" ? "refs/heads/main" : sourceRef) +
+      ".zip";
+    const pathURL = (path) =>
+      sourceRoot +
+      "Unity/Assets/" +
       path.split("/").map(encodeURIComponent).join("/");
     const key = "swingscope-coastal-kit-05";
     let reviews = {},
@@ -527,7 +531,11 @@
         !$("kind").value &&
         !$("review").value
       ) {
-        const featured = ["Wind Cypress", "Sculpted bunkers", "Open Water"];
+        const featured = [
+          "Grass around the ball",
+          "Turf and sand shading",
+          "Flight and landing detail",
+        ];
         const rank = (p) =>
           featured.includes(p.name)
             ? featured.indexOf(p.name)
@@ -599,7 +607,8 @@
       $("use").textContent = p.use;
       $("path").textContent = "Assets/" + p.source;
       $("source").href = pathURL(p.source);
-      $("revision").textContent = "Revision " + p.revision;
+      $("revision").textContent =
+        "Asset " + p.revision + " · Project " + sourceRef.slice(0, 8);
       $("copy").textContent = "Copy path";
       $("details").open = false;
       const files = [...p.related, ...(p.dependencies || [])];

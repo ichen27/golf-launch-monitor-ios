@@ -27,9 +27,10 @@ namespace SwingScope
                 CheckMap(root.transform, 408, 700, embeddedCourse: true);
                 CheckMap(root.transform, 500, 900, practice: true);
                 CheckMap(root.transform, 450, 900);
-#if UNITY_WEBGL
-                CheckCourseCamera(style);
-#endif
+                CheckTurfSurface(new[] { -1f, -.5f, 0f }, new[] { -2f, -1.5f, -1f }, 1);
+                CheckTurfSurface(new[] { 985.5f, 1005.5f, 1006.5f }, new[] { 1368.5f, 1372.5f, 1392.5f },
+                                 PebbleCourse.Yard);
+                CheckRenderedCourse(style);
                 Debug.Log("Golf scale verified for both ball units and all three map formats.");
             }
             finally
@@ -38,11 +39,40 @@ namespace SwingScope
             }
         }
 
-#if UNITY_WEBGL
+        // Independent centroids catch wrong row orientation, using a flat
+        // step on the coastal grid, and switching to bilinear interpolation.
+        static void CheckTurfSurface(float[] east, float[] south, float yard)
+        {
+            int width = east.Length;
+            var grid = new Vector3[width * south.Length];
+            var cover = new Vector3[grid.Length];
+            for (int i = 0; i < grid.Length; ++i)
+            {
+                grid[i] = new Vector3(east[i % width], i * i * .13f, -south[i / width]);
+                cover[i].z = (i + 1) * yard;
+            }
+            var surface = new TurfSurface(new(east), new(south), grid, cover, (x, z) => Vector4.zero, -9, yard);
+            void Check(int a, int b, int c)
+            {
+                var center = (grid[a] + grid[b] + grid[c]) / 3;
+                var grass = surface.Sample(center.x, center.z);
+                float distance = 1 + (a + b + c) / 3f;
+                if (!(Mathf.Abs(grass.x - center.y) < .002f && Mathf.Abs(grass.y - distance) < .002f))
+                    throw new BuildFailedException($"Grass missed triangle at {center}.");
+            }
+            for (int row = 1; row < south.Length; ++row)
+                for (int col = 1; col < width; ++col)
+                {
+                    int i = row * width + col;
+                    Check(i - width - 1, i - width, i - 1);
+                    Check(i - 1, i - width, i);
+                }
+        }
+
         // Exercise both triangular halves, changing grid spacing and the
         // water floor at the seventh. Follow the mesh indices independently
         // so even a change to the diagonal will break the check.
-        static void CheckCourseCamera(LinksStyle style)
+        static void CheckRenderedCourse(LinksStyle style)
         {
             var course = new LinksTerrain(LinksStyle.Layout.Course, PebbleCourse.Load());
             var land = new Mesh();
@@ -57,12 +87,17 @@ namespace SwingScope
                 for (int i = 0; i < indices.Length; i += 3)
                 {
                     var p = (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3;
+                    var contact = course.RenderedPoint(p.x, p.z);
+                    if (!(Vector3.Distance(p, contact) < .002f))
+                        throw new BuildFailedException($"Turf contact missed the rendered triangle at {p}.");
+#if UNITY_WEBGL
                     p.y = Mathf.Max(p.y, course.water);
                     var floor = course.CameraGround(p.x, -p.z);
                     if (!(Vector3.Distance(p, floor) < .002f))
                         throw new BuildFailedException($"Course camera lost the rendered surface at {p}.");
+#endif
                 }
-                Debug.Log($"Course camera verified on {indices.Length / 3} shoreline triangles.");
+                Debug.Log($"Turf contact verified on {indices.Length / 3} shoreline triangles.");
             }
             finally
             {
@@ -70,7 +105,6 @@ namespace SwingScope
                 Object.DestroyImmediate(water);
             }
         }
-#endif
 
         static void CheckBall(Transform ball, float metresPerUnit)
         {

@@ -40,6 +40,13 @@ namespace SwingScope
             return land;
         }
 
+        internal Material CloseGrassMaterial()
+        {
+            var material = new Material(grove);
+            material.SetFloat("_Kind", 7);
+            return material;
+        }
+
         public Material Sea(bool headland)
         {
             var ocean = new Material(library.ocean.GetComponent<MeshRenderer>().sharedMaterial);

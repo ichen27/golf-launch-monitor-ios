@@ -299,6 +299,49 @@ test("Tour practice cuts keep every target, pond and ocean on the correct side",
   for (const field of [range, drill]) assert.ok(field(100, 340, 3) > 3);
 });
 
+test("the seven range lies retain their green, sand, fairway and shore contours", () => {
+  const range = contours("Range", 200, 360, 2);
+  // Ball centres from the seven close-ups, in range yards. Sample the half-yard
+  // cell containing each ball, allowing for the offset to the cell centre.
+  function lie(x, z) {
+    const at = channel => range(100 + x, 340 - z, channel);
+    assert.ok(at(1) > 0 && at(3) > 0, `sand or water at (${x}, ${z})`);
+    return { green: at(0), fairway: at(2) };
+  }
+  const putting = lie(-18, 48), surround = lie(-10.8, 48);
+  assert.ok(putting.green < 0);
+  assert.ok(surround.green > 0 && surround.green < 1.3);
+  const fairway = lie(20, 265), secondary = lie(39.95, 265), rough = lie(42.6, 265);
+  assert.ok([fairway, secondary, rough].every(p => p.green > 1.3));
+  assert.ok(fairway.fairway < 0);
+  assert.ok(secondary.fairway > 0 && secondary.fairway < 1.65);
+  assert.ok(rough.fairway > 1.65 && rough.fairway < 127 / 32);
+  // The original signed channels saturate before these two lies diverge.
+  for (const x of [48.4, 58.5])
+    assert.deepEqual(lie(x, 265), { green: 127 / 32, fairway: 127 / 32 });
+});
+
+test("the range mesh has room for deep rough and fescue beyond the signed field", () => {
+  const range = contours("Range", 200, 360, 2);
+  // Independent reference for the outer lies. Search all maintained cells,
+  // including those on other rows where the fairway bends toward the ball.
+  let deep = Infinity, fescue = Infinity;
+  for (let y = .25; y < 360; y += .5) {
+    for (let x = .25; x < 200; x += .5) {
+      if (Math.min(range(x, y, 0), range(x, y, 2)) > 0) continue;
+      const dz = 340 - y - 265;
+      deep = Math.min(deep, Math.hypot(x - 100 - 48.4, dz));
+      fescue = Math.min(fescue, Math.hypot(x - 100 - 58.5, dz));
+    }
+  }
+  assert.ok(Math.abs(deep - 9.5) < .5);
+  assert.ok(Math.abs(fescue - 17.5) < .5);
+  const terrain = read("../Unity/Assets/Tour/LinksTerrain.cs").toString();
+  const [, limit] = terrain.match(/\blimit\s*=\s*([\d.]+)f/);
+  assert.ok(Number(limit) > fescue);
+  assert.match(terrain, /ground\.SetUVs\(1, cover\);\s+ground\.SetUVs\(2, cuts\);/);
+});
+
 test("native overhead markers and tap coordinates match the Unity camera on all holes", () => {
   for (const {route} of player.holes) {
     const tee = pair(route[0]), pin = pair(route.at(-1));
@@ -456,13 +499,82 @@ test("explorer shading follows the camera and stops before the level replay", ()
   const shader = file => read("../Unity/Assets/" + file + ".shader").toString();
   const replay = read("../Unity/Assets/ArcReplay.cs").toString();
   const land = shader("Tour/Links");
-  const water = shader("CoastalKit/Finish");
   assert.match(replay, /ReturnToRange\(\)\s*\{[^}]*SetGlobalFloat\("_ArcHeight", 0\);\s+Shader\.SetGlobalFloat\("_ArcPractice", 0\)/);
   assert.match(land, /bool explorer=_ArcHeight>0/);
   assert.match(land, /footprint=length\(fwidth\(p\)\)/);
   assert.match(land, /mowOrigin=explorer \? p : delta/);
-  assert.match(water, /if\(_ArcHeight>0\)[\s\S]*bool pond=_ArcPractice>0 && abs\(i\.world\.y\+9\)<\.01 && min\(margin\.x,margin\.y\)>0/);
   assert.match(shader("CoastalKit/Grove"), /if\(_ArcHeight>0\)[\s\S]*mist=unity_OrthoParams\.w>\.5 \? 0/);
+});
+
+test("the range pond carries a mesh tag through the bank and never selects the ocean horizon", () => {
+  const terrain = read("../Unity/Assets/Tour/LinksTerrain.cs").toString();
+  const water = read("../Unity/Assets/CoastalKit/Finish.shader").toString();
+  const range = contours("Range", 200, 360, 2);
+  const [, threshold] = terrain.match(/bool pond = layout == LinksStyle.Layout.Range && cut.w < ([.\d]+)f/);
+  assert.match(terrain, /depths\[i\] = new Vector2\(edge, pond \? 1 : 0\)/);
+  assert.match(water, /if\(_Coast>1\.5 && i.uv.y>\.5\)[\s\S]*?return float4\(lerp\(water,sky,reflection\),1\);[\s\S]*?float foam=/);
+  assert.doesNotMatch(water, /abs\(i.world.y\+9\)/);
+  const tagged = (x,y) => range(x,y,3) < Number(threshold);
+  assert.ok(tagged(139,280));
+  assert.ok(!tagged(100,340));
+  for (let x=.25; x<200; x+=.5) assert.ok(!tagged(x,.25) && !tagged(x,359.75));
+  for (let y=.25; y<360; y+=.5) assert.ok(!tagged(.25,y) && !tagged(199.75,y));
+});
+
+test("flight softens the fairway and the camera recovers the full cut at landing", () => {
+  const shader = read("../Unity/Assets/Tour/Links.shader").toString();
+  const frames = JSON.parse(read("../examples/range/turf/capture/frames.json"));
+  const [,low,high] = shader.match(/flight=shotView \? smoothstep\(([\d.]+),([\d.]+),_WorldSpaceCameraPos.y-i.world.y\)/).map(Number);
+  const [,reduction] = shader.match(/1-([\d.]+)\*flight\)\*mowing/).map(Number);
+  assert.equal(reduction, .25);
+  assert.ok(low < high && low > 0);
+  // At rest and contact the ball is on the ground. At the apex, even the
+  // highest point on this downhill stretch is below the tee.
+  for (const f of [0,180,210,240]) assert.ok(frames[f].eye[1] - frames[f].ball[1] + .03 < low);
+  assert.ok(frames[94].eye[1] > high);
+  assert.match(shader, /shotView=!overhead && !explorer/);
+  assert.match(shader, /if\(dist<13 && !overhead\)\s*\{[^}]*SAMPLE_TEXTURE2D_GRAD\(_Grass,[^}]*smoothstep\(3,13,dist\)/);
+  assert.match(shader, /fill=putting\*contact\*\(1-bed\)\*\(1-lip\)/);
+});
+
+test("native planting protects tees on both practice fields and all mapped holes and keeps the seeded draw order", () => {
+  const turf = read("../Unity/Assets/GolfTurf.cs").toString();
+  const planting = read("../Unity/Assets/Tour/LinksPlanting.cs").toString();
+  const [,radius] = turf.match(/\.magnitude - ([.\d]+)f;/).map(Number);
+  const [,margin] = turf.match(/InverseLerp\(([\d.]+)f, 1.5f, clearance\)/).map(Number);
+  const [,scaleX,scaleZ] = turf.match(/new Vector2\(([\d.]+)f \* x, ([\d.]+)f \* z\).magnitude/).map(Number);
+  // No tall roots may reach the marker line even with the full blade spread.
+  const minX = Math.sqrt((radius+margin)**2 - (.5*scaleZ)**2) / scaleX;
+  assert.ok(minX - .086 > 1.6 + scale.markerDiameter / (2*scale.yard));
+  assert.ok(minX < 5.9, "outer rough must remain reachable");
+  assert.match(turf, /if \(edge\)\s+growth = TeeRough\(x \/ yard, z \/ yard, surface \/ yard, patch, map.Course\)/);
+  const tuft = planting.slice(planting.indexOf("internal void Tuft("));
+  const blade = tuft.slice(0,tuft.indexOf("herbs.Tri("));
+  assert.equal(blade.match(/\bR\(/g).length, 5);
+  assert.match(blade, /if \(!emit\)\s*continue;/);
+  assert.doesNotMatch(blade.slice(blade.indexOf("if (!emit)")), /\bR\(/);
+});
+
+test("near turf is world anchored, filtered and independent of the overhead map", () => {
+  const shader = read("../Unity/Assets/Tour/Links.shader").toString();
+  const ryegrass = read("../Unity/Assets/CoastalKit/Generated/Textures/Ryegrass.png.meta").toString();
+  assert.match(ryegrass, /enableMipMap: 1/);
+  assert.match(ryegrass, /aniso: 8/);
+  assert.match(shader, /SAMPLE_TEXTURE2D\(_FairwayCut,sampler_FairwayCut,cutUV\)/);
+  const uv = shader.match(/float2 napUV=([^;]+);/)[1];
+  assert.match(uv, /p\.x/);
+  assert.match(uv, /p\.y/);
+  assert.doesNotMatch(uv, /_GolfBall|_WorldSpaceCameraPos|_Time|toBall|focus|medium|footprint/);
+  assert.match(uv, /float2\(rawTufts,rawMottling\)/);
+  assert.match(shader, /if\(shotView && _GolfBall\.w>0\)/);
+  assert.match(shader, /ddx\(napUV\)[^;]*ddy\(napUV\);\s*UNITY_BRANCH if\(!overhead && visible>0\)\s*\{\s*float nap=SAMPLE_TEXTURE2D_GRAD/);
+
+  // Read back the actual camera fade. It must cover both the embedded camera
+  // and the wider 235-yard replay, but stop before the distant horizon.
+  const [,near,far] = shader.match(/focus=1-smoothstep\(([0-9.]+),([0-9.]+),dist\*yardsPerUnit\)/).map(Number);
+  assert.ok(near >= 8.6 && far > near && far <= 50);
+  const t = Math.max(0, Math.min(1, (22.34 - near) / (far - near)));
+  assert.ok(1 - t * t * (3 - 2 * t) > 0.7);
 });
 
 test("practice exploration keeps physical relief separate from the flat replay", () => {

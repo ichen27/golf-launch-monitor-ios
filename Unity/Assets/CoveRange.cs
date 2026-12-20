@@ -198,11 +198,11 @@ namespace SwingScope
             range = Ground("Lanes", practiceGround, model.woods);
             lanes.SetVector("_Pin", new Vector4(model.spots[0].x, model.spots[0].z, 0, 0));
             foreach (var spot in model.spots)
-                Flag(practiceGround.At(spot.x, spot.z), PebbleCourse.Yard, "#ed4226");
+                Flag(practiceGround.RenderedPoint(spot.x, spot.z), PebbleCourse.Yard, "#ed4226");
 #if !UNITY_WEBGL || UNITY_EDITOR
             challenge = Ground("Field", pinGround, model.trees);
             foreach (var p in model.pins)
-                Flag(pinGround.At(p.x, p.z), PebbleCourse.Yard, p.color);
+                Flag(pinGround.RenderedPoint(p.x, p.z), PebbleCourse.Yard, p.color);
 #endif
             mat = new GameObject("Hitting mat");
             mat.transform.SetParent(world, false);
@@ -272,13 +272,13 @@ namespace SwingScope
             else
             {
                 var startView = eye.transform.position;
-                float finishHeight = Mathf.Max(practiceGround.water, practiceGround.At(end.x, end.z).y);
+                float finishHeight = Mathf.Max(practiceGround.water, practiceGround.RenderedPoint(end.x, end.z).y);
                 float start = Time.time;
                 while (true)
                 {
                     float f = Mathf.Clamp01((Time.time - start) / 2.8f);
                     var sample = Shot.Position(dir, f);
-                    float floor = Mathf.Max(practiceGround.water, practiceGround.At(sample.x, sample.z).y);
+                    float floor = Mathf.Max(practiceGround.water, practiceGround.RenderedPoint(sample.x, sample.z).y);
                     sample.y = Mathf.Max(floor + GolfScale.BallRadius / PebbleCourse.Yard,
                                          sample.y + f * finishHeight);
                     ball.position = sample;
@@ -315,6 +315,10 @@ namespace SwingScope
         void OnDestroy()
         {
             yardage.Release();
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (closeGrass != null)
+                Destroy(closeGrass.material);
+#endif
             DisposeCoast();
             if (flagMesh)
                 Destroy(flagMesh);

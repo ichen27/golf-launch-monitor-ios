@@ -104,12 +104,12 @@ namespace SwingScope
             var current = Vector3.zero;
             var landing = new Vector2(f.lateral, f.downrange) / PebbleCourse.Yard;
             float carry = Mathf.Max(.01f, landing.magnitude);
-            float lift = course ? 0 : ground.At(landing.x, landing.y).y;
+            float lift = course ? 0 : ground.RenderedPoint(landing.x, landing.y).y;
             for (int i = 0; i < count; i++)
             {
                 float a = f.path[i * 3], b = f.path[i * 3 + 1], h = f.path[i * 3 + 2];
                 current = course ? new Vector3(a, h, -b) : new Vector3(b, h, a) / PebbleCourse.Yard;
-                float floor = Mathf.Max(ground.water, ground.At(current.x, current.z).y);
+                float floor = Mathf.Max(ground.water, ground.RenderedPoint(current.x, current.z).y);
                 if (course)
                 {
                     current.y = GolfScale.CourseHeight(h, coast.Elevation(new Vector2(a, b)), floor);

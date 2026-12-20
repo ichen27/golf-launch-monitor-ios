@@ -237,15 +237,15 @@ namespace SwingScope
                 if (pin)
                 {
                     var touch = path[shot.impact] * scale;
-                    float ground = pinGround.At(p.x, p.z).y;
-                    float lift = pinGround.At(touch.x, touch.z).y;
+                    float ground = pinGround.RenderedPoint(p.x, p.z).y;
+                    float lift = pinGround.RenderedPoint(touch.x, touch.z).y;
                     p.y += i >= shot.impact ? ground : lift * i / shot.impact;
                     p.y = Mathf.Max(p.y, Mathf.Max(ground, pinGround.water) + GolfScale.BallRadius * scale);
                 }
                 else
                 {
                     float elevation = coast.Elevation(new Vector2(p.x, -p.z));
-                    float surface = Mathf.Max(fairways.water, fairways.At(p.x, p.z).y);
+                    float surface = Mathf.Max(fairways.water, fairways.RenderedPoint(p.x, p.z).y);
                     p.y = GolfScale.CourseHeight(p.y, elevation, surface);
                 }
                 return p;
