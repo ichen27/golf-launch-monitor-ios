@@ -1,7 +1,16 @@
 import SwiftUI
 
 struct GameHost: View {
-  @StateObject private var state = Session()
+  @StateObject private var accounts = GolferAccounts()
+  var body: some View {
+    GolfSessionHost(state: accounts.session)
+      .environmentObject(accounts)
+      .environment(\.golfBag, accounts.active?.clubs ?? [])
+  }
+}
+
+private struct GolfSessionHost: View {
+  @ObservedObject var state: Session
   var body: some View {
     Group {
       // Impact views own capture and presentation through setup, play and review.
@@ -120,10 +129,9 @@ struct PlayHome: View {
       } done: { impact = nil }
     }
     .fullScreenCover(item: $camera, onDismiss: {
-      state.saved = Store.list()
-      state.rounds = RoundRecord.list()
+      state.reloadLibrary()
     }) { entry in
-      FullSwingView(map: entry.map, resume: entry.resume, options: entry.options, showClips: entry.clips)
+      FullSwingView(map: entry.map, resume: entry.resume, options: entry.options, showClips: entry.clips, golferID: state.golferID)
     }
     .alert("Could not open session", isPresented: Binding(
       get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }

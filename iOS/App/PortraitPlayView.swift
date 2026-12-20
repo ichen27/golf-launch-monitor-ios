@@ -18,6 +18,7 @@ struct PortraitTeeControl: View {
 }
 
 struct PortraitPlayView: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var play: PortraitPlay
   @ObservedObject var recorder: FullSwingRecorder
   @ObservedObject var countdown: FlightCountdown
@@ -555,7 +556,7 @@ struct PortraitPlayView: View {
         }
         .accessibilityIdentifier("portraitLiveTee")
       }
-      ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+      ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
         let clubs = group.clubs.filter {
           practice || !recorder.useFoam || PortraitGeometry.clubKey($0) != nil
         }

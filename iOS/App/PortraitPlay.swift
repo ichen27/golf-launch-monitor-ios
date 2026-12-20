@@ -33,7 +33,7 @@ enum PortraitMode: String, CaseIterable {
 /// One game watch requests exactly one stroke. Capturing can continue during
 /// playback, but a swing taken before the next watch cannot score on a new lie.
 @MainActor final class PortraitPlay: ObservableObject {
-  let session = Session()
+  let session: Session
   let countdown = FlightCountdown()
   @Published var mode = PortraitMode.range
   @Published private(set) var zone: PortraitZone?
@@ -99,7 +99,8 @@ enum PortraitMode: String, CaseIterable {
     return mode.map
   }
 
-  init(map: GameMap? = .range, resume: RoundRecord? = nil, options: GameOptions? = nil) {
+  init(map: GameMap? = .range, resume: RoundRecord? = nil, options: GameOptions? = nil, golferID: UUID? = nil) {
+    session = Session(golferID: golferID)
     self.options = options
     session.demo = false
     selectedMap = resume?.map ?? map
@@ -184,7 +185,7 @@ enum PortraitMode: String, CaseIterable {
       } else {
         let choices = options ?? GameOptions()
         try choices.validate(for: map)
-        var new = RoundRecord(map, options: choices, camera: .swing)
+        var new = RoundRecord(map, options: choices, camera: .swing, golferID: session.golferID)
         new.portraitFoam = setup.foam
         round = new
       }
@@ -192,7 +193,7 @@ enum PortraitMode: String, CaseIterable {
       round = nil
     }
     let id = round?.id ?? UUID()
-    let recordings = FullSwingClip.recent().filter { $0.automatic?.session == id }
+    let recordings = FullSwingClip.recent(for: session.golferID).filter { $0.automatic?.session == id }
     let prior = recordings.max { ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0) }
     let key = UUID()
     let practice = mode == .practice
@@ -514,7 +515,7 @@ enum PortraitMode: String, CaseIterable {
     throws -> (shot: Shot, launch: GameLaunch)
   {
     guard let round = session.round, round.camera == .swing, round.ended == nil,
-      clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
+      clip.golferID == session.golferID, clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
       clip.id == result.clipID, !result.manual, !result.launchOnly,
       PortraitGeometry.clubKey(clip.club) != nil,
       result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
@@ -543,7 +544,7 @@ enum PortraitMode: String, CaseIterable {
     var shot = Shot(
       id: clip.id, date: clip.automatic?.detectedAt ?? clip.requestedAt,
       calibration: calibration, capture: clip.capture, reference: Reference(club: clip.club),
-      analysis: result.foam, rangeFlight: result.flight, portraitClipID: clip.id)
+      analysis: result.foam, rangeFlight: result.flight, portraitClipID: clip.id, golferID: clip.golferID)
     guard let saved = shot.loadPortraitClip(), saved.automatic?.session == round.id,
       saved.foam == clip.foam, saved.club == clip.club, let launch = shot.launchForPlay,
       launch.valid

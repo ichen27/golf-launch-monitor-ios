@@ -305,7 +305,7 @@ final class PortraitMonitor {
       automatic: .init(
         session: session, sequence: sequence, detectedAt: ball == nil ? nil : date,
         reviewOnly: ball == nil ? true : nil, ballRaw: ball, zone: zone),
-      foam: setup.foam)
+      foam: setup.foam, golferID: setup.golferID)
   }
 }
 

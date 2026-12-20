@@ -132,7 +132,7 @@ struct PortraitSetup: Codable {
   @Published private(set) var savedPortrait: FullSwingClip?
   @Published private(set) var saving = false
   @Published private(set) var status = "Starting camera…"
-  @Published var club = ClubBag.current()
+  @Published var club: String
 
   let viewpoint: FullSwingViewpoint
   @Published var lensCM: Int
@@ -207,6 +207,7 @@ struct PortraitSetup: Codable {
       teeMM = next.teeMM
     }
     club = next.name
+    if let golferID { UserDefaults.standard.set(club, forKey: ClubBag.key(for: golferID)) }
     if info != nil { status = "" }
   }
   var zoneMode: Bool { viewpoint == .trailArm && useZone && PortraitAnalysis.available }
@@ -322,10 +323,13 @@ struct PortraitSetup: Codable {
     }
   #endif
 
+  let golferID: UUID?
+
   init(
-    viewpoint: FullSwingViewpoint, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
+    viewpoint: FullSwingViewpoint, golferID: UUID? = nil, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
     preset: URL = PortraitSetup.preset
   ) {
+    self.golferID = golferID
     self.viewpoint = viewpoint
     self.defaults = defaults
     resumingPortrait = resume?.portrait == true
@@ -352,6 +356,7 @@ struct PortraitSetup: Codable {
       }
       lowFraming = equipment.low
     }
+    if let golferID { club = ClubBag.current(for: golferID, defaults: defaults) }
     if viewpoint == .trailArm, !resumingPortrait, let shared = SetupBallPreference.current(defaults) {
       useFoam = shared.useFoam
       profile = shared.profile
@@ -534,7 +539,7 @@ struct PortraitSetup: Codable {
       id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
       focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout,
-      foam: viewpoint == .trailArm && useFoam ? profile : nil)
+      foam: viewpoint == .trailArm && useFoam ? profile : nil, golferID: golferID)
   }
 
   var gameProblem: String? {
@@ -723,6 +728,7 @@ struct PortraitSetup: Codable {
 }
 
 struct FullSwingView: View {
+  @Environment(\.golfBag) private var bag
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
@@ -740,13 +746,14 @@ struct FullSwingView: View {
   @State private var review: FullSwingClip?
   @ObservedObject private var analysis = PortraitLibrary.shared
   init(
-    map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false
+    map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false,
+    golferID: UUID? = nil
   ) {
-    _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options))
+    _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options, golferID: golferID))
     _recorder = StateObject(
-      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, resume: resume))
+      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, golferID: golferID, resume: resume))
     _library = State(initialValue: showClips)
-    if showClips { _clips = State(initialValue: FullSwingClip.recent()) }
+    if showClips { _clips = State(initialValue: FullSwingClip.recent(for: golferID)) }
   }
 
   var body: some View {
@@ -820,7 +827,7 @@ struct FullSwingView: View {
         guard !ranFixture, !library else { return }
         ranFixture = true
         if CommandLine.arguments.contains("-portraitZoneFixture"),
-          let take = FullSwingClip.recent().first(where: {
+          let take = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -829,7 +836,7 @@ struct FullSwingView: View {
             guide = false
           } catch { recorder.markFailure(error.localizedDescription) }
         } else if let mode = UserDefaults.standard.string(forKey: "portraitAutoReplay"),
-          let fixture = FullSwingClip.recent().first(where: {
+          let fixture = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -848,7 +855,7 @@ struct FullSwingView: View {
           }
         } else if CommandLine.arguments.contains("-reviewPortraitFixture") {
           try? await Task.sleep(for: .milliseconds(650))
-          clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+          clips = FullSwingClip.recent(for: recorder.golferID).filter { $0.capture.camera == "Synthetic preview" }
           guide = false
           library = true
           for clip in clips { analysis.run(clip) }
@@ -883,7 +890,7 @@ struct FullSwingView: View {
           Button {
             library = true
             recorder.stop()
-            clips = FullSwingClip.recent()
+            clips = FullSwingClip.recent(for: recorder.golferID)
           } label: {
             Label("Clips", systemImage: "play.rectangle")
           }
@@ -1007,7 +1014,7 @@ struct FullSwingView: View {
         Section {
           Picker("Club", selection: Binding(get: { recorder.club }, set: recorder.selectClub)) {
             if recorder.club.isEmpty { Text("Choose club").tag("") }
-            ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+            ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
               Section(group.title) {
                 ForEach(group.clubs, id: \.self) { club in
                   Text(club).tag(club)

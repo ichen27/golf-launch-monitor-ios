@@ -149,6 +149,7 @@ struct RoundRecord: Codable, Identifiable {
   var portraitFoam: PracticeBall?
   // Retain the chosen equipment even before the first successful capture.
   var impactClub: String?
+  var golferID: UUID?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
     if mode == .shotLab { return "Shot analysis" }
@@ -157,7 +158,8 @@ struct RoundRecord: Codable, Identifiable {
     return
       "Hole \(currentHole) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
   }
-  init(_ map: GameMap, options: GameOptions? = nil, camera: GameCamera? = nil) {
+  init(_ map: GameMap, options: GameOptions? = nil, camera: GameCamera? = nil, golferID: UUID? = nil) {
+    self.golferID = golferID
     cameraModel = camera
     portrait = camera.map { $0 == .swing }
     self.options = options
@@ -165,15 +167,20 @@ struct RoundRecord: Codable, Identifiable {
     title = map.name
     mode = map.mode
   }
-  static var directory: URL { Store.root.appendingPathComponent("Sessions", isDirectory: true) }
-  func save(in directory: URL = Self.directory) throws {
+  static var directory: URL { directory(for: nil) }
+  static func directory(for golferID: UUID?) -> URL {
+    Store.root(for: golferID).appendingPathComponent("Sessions", isDirectory: true)
+  }
+  func save(in directory: URL? = nil) throws {
+    let directory = directory ?? Self.directory(for: golferID)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     try encoder.encode(self).write(
       to: directory.appendingPathComponent(id.uuidString + ".json"), options: .atomic)
   }
-  static func list(in directory: URL = Self.directory) -> [Self] {
+  static func list(in directory: URL? = nil, for golferID: UUID? = nil) -> [Self] {
+    let directory = directory ?? Self.directory(for: golferID)
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     let files =
@@ -182,7 +189,7 @@ struct RoundRecord: Codable, Identifiable {
     return files.compactMap { file -> Self? in
       guard file.pathExtension == "json", let data = try? Data(contentsOf: file),
         let round = try? decoder.decode(Self.self, from: data),
-        round.id.uuidString == file.deletingPathExtension().lastPathComponent
+        round.golferID == golferID, round.id.uuidString == file.deletingPathExtension().lastPathComponent
       else { return nil }
       return round
     }.sorted { $0.started > $1.started }
@@ -385,14 +392,14 @@ extension Session {
   }
   func begin(_ map: GameMap) {
     // The standalone recorder has no separate camera preflight.
-    open(RoundRecord(map, camera: .horizontal))
+    open(RoundRecord(map, camera: .horizontal, golferID: golferID))
     if !startHorizontal() { round = nil }
   }
 
   func prepareHorizontal(_ map: GameMap, options: GameOptions) {
     do {
       try options.validate(for: map)
-      open(RoundRecord(map, options: options, camera: .horizontal))
+      open(RoundRecord(map, options: options, camera: .horizontal, golferID: golferID))
     } catch { notice = error.localizedDescription }
   }
 
@@ -404,7 +411,7 @@ extension Session {
     if let preview, let map = item.map {
       // A resumed legacy game is treated as live. Preserve its original history.
       if persisted && (item.previewSession ?? false) != preview {
-        item = RoundRecord(map, options: item.options, camera: .horizontal)
+        item = RoundRecord(map, options: item.options, camera: .horizontal, golferID: golferID)
       }
       item.previewSession = preview
     }
@@ -420,11 +427,12 @@ extension Session {
     }
   }
   func open(_ item: RoundRecord) {
-    guard item.ended == nil, item.map != nil, !busy else { return }
-    reference = Reference(club: ClubBag.current())
+    guard item.golferID == golferID, item.ended == nil, item.map != nil, !busy else { return }
+    reference = Reference(club: ClubBag.current(for: golferID))
     round = item
   }
   func persist(_ item: RoundRecord) throws {
+    guard item.golferID == golferID else { throw Issue("This session belongs to another golfer.") }
     try item.save()
     if let i = rounds.firstIndex(where: { $0.id == item.id }) { rounds[i] = item }
     if round?.id == item.id { round = item }
@@ -451,6 +459,10 @@ extension Session {
     guard let round, round.ended == nil else {
       throw Issue("Start a session before taking a shot.")
     }
+    guard round.golferID == golferID, shot.golferID == nil || shot.golferID == golferID else {
+      throw Issue("This shot belongs to another golfer.")
+    }
+    shot.golferID = golferID
     shot.roundID = round.id
     shot.mapID = round.mapID
     shot.sequence = nextSequence(in: round.id)

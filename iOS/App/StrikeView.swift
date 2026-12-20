@@ -39,7 +39,7 @@ struct StrikeView: View {
     self.done = done
     _monitor = StateObject(wrappedValue: StrikeMonitor(
       close: pilot != .strike, closeDriver: pilot == .closeDriver, regulation: resume != nil,
-      leadClub: Self.restoredLeadClub(resume, in: state)))
+      leadClub: Self.restoredLeadClub(resume, in: state), golferID: state.golferID))
   }
 
   private static func restoredLeadClub(_ round: RoundRecord?, in state: Session) -> String? {
