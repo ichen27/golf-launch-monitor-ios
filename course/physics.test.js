@@ -1,11 +1,14 @@
 import "./obstacles.test.js";
+import { flight } from "./engine/flight.js";
+import { preset, solve } from "./engine/model.js";
+import { ballRadius } from "./scale.js";
 import { readShots } from "./records.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
-  simulate, firstBounce,
+  simulate,
   angle,
   makeCourse,
   autoPutts,
@@ -45,12 +48,12 @@ test("18 routes align to playable tee and green polygons and blue scorecard", ()
     );
   }
 });
-test("flight.py reference on level ground, tilted spin, still air", () => {
+test("shared engine reference on level ground, tilted spin, still air", () => {
   const shot = simulate(flat, [0, 0], 0, launch);
-  check(shot.carry / yard, 183.54550301);
-  check(shot.first[1] / yard, 7.1563208);
-  check(shot.peak / foot, 60.20723021);
-  check(shot.hang, 4.96531985);
+  check(shot.carry / yard, 183.04558746);
+  check(shot.first[1] / yard, 7.22635820);
+  check(shot.peak / foot, 60.51695292);
+  check(shot.hang, 4.98245943);
   assert.ok(shot.total > shot.carry);
 });
 test("same air shot checks up sooner in sand, and headwind shortens carry", () => {
@@ -73,7 +76,7 @@ test("same air shot checks up sooner in sand, and headwind shortens carry", () =
 test("downhill 7th, normal approach reaches green, overshoot enters ocean", () => {
   const p = course.paths[6],
     h = angle(p[0], p.at(-1));
-  const wedge = { speed: 78, loft: 31, direction: 0, spin: 9100, axis: 0 };
+  const wedge = { speed: 74, loft: 31, direction: 0, spin: 9100, axis: 0 };
   const good = simulate(course, p[0], h, wedge);
   assert.ok(good.carry > simulate(flat, p[0], h, wedge).carry);
   assert.equal(good.lie, "green");
@@ -124,21 +127,57 @@ test("local launch import distinguishes normalized inputs and rejects missing, f
 test("captured launch accepts the same bounded flight profile as the native solver", () => {
   const aero = [0.2, 0.25, 0.05, 2, 4];
   const shot = simulate(flat, [0, 0], 0, { ...launch, aero });
-  check(shot.carry / yard, 192.8615);
-  check(shot.first[1] / yard, 9.01611);
+  check(shot.carry / yard, 192.309219);
+  check(shot.first[1] / yard, 9.101862);
   for (const invalid of [[], null, [0.2, 0.25, 0.05, 2, NaN], [1, 0, 0, 1, 1]]) {
     assert.throws(() => simulate(flat, [0, 0], 0, { ...launch, aero: invalid }), /profile/);
   }
 });
 
-test("first contact responds to descent and surviving backspin", () => {
-  const speed = (down, backspin) => firstBounce("fairway", 22, down, backspin)[1];
-  assert.ok(speed(18, 6) < speed(6, 6));
-  assert.ok(speed(12, 14) < speed(12, 3));
-  assert.equal(firstBounce("bunker", 22, 12, 6)[0], 0);
+test("the shared stock 7 iron keeps its entire flight, bounce and roll in the game", () => {
+  const lab = solve(preset("7 Iron"));
+  const result = simulate(flat, [0, 0], 0, lab.launch);
+  assert.equal(result.engine, "Dimple engine v1");
+  check(result.total / yard, 190.07241445);
+  assert.deepEqual(result.trace, lab.path.map(([t, x, y, z]) => [t, x, y, z + ballRadius]));
+  assert.equal(result.hang, lab.hang);
+  assert.equal(result.time, lab.rest);
+  assert.equal(result.carry / yard, lab.carry);
+  assert.equal(result.total / yard, lab.total);
 });
 
-test("equal flat landings roll farthest on green, then fairway, rough and sand", () => {
+test("aim rotates the ball and wind together. Air profiles and spin are applied once", () => {
+  const start = [9, 50], aim = Math.PI / 2;
+  const aero = [0.2, 0.25, 0.05, 2, 4];
+  const shot = { ...launch, direction: -6, wind: 11, bearing: 2 * Math.PI, aero };
+  const lab = flight(shot, { wind: 11, bearing: -90, aero });
+  const game = simulate(flat, start, aim, shot);
+  check(game.first[0], start[0] - lab.path[lab.first][2], 1e-8);
+  check(game.first[1], start[1] + lab.path[lab.first][1], 1e-8);
+  check(game.total, lab.total * yard, 1e-8);
+  assert.ok(!JSON.stringify(game).includes('"aero"'));
+});
+
+test("ground contact uses mapped grade, changes material, and stops in hazards", () => {
+  const slope = { ...flat, height: ([x, y]) => 8 + 0.04 * x - 0.01 * y };
+  const lab = flight(launch, { grade: 4, crossGrade: -1 });
+  const game = simulate(slope, [0, 0], 0, launch);
+  check(game.carry, lab.carry * yard, 1e-6);
+  check(game.total, lab.total * yard, 0.02);
+  for (const [, x, y, z] of game.trace)
+    assert.ok(z >= slope.height([x, y]) + ballRadius - 1e-9);
+  const edge = game.first[0] + 10;
+  for (const hazard of ["water", "out"]) {
+    const shot = simulate({ ...slope, surface: ([x]) => x > edge ? hazard : "fairway" },
+      [0, 0], 0, launch);
+    assert.equal(shot.land, "fairway");
+    assert.equal(shot.lie, hazard);
+    assert.equal(shot.penalty, true);
+    assert.ok(shot.total < game.total);
+  }
+});
+
+test("mapped turf matches each lab material and deep cover stops at first contact", () => {
   for (const [, speed, loft, spin] of bag) {
     const run = (type) => simulate({ ...flat, surface: () => type }, [0, 0], 0,
       { ...launch, speed, loft, spin });
@@ -147,7 +186,12 @@ test("equal flat landings roll farthest on green, then fairway, rough and sand",
       assert.deepEqual(flight.first, green.first);
       assert.equal(flight.hang, green.hang);
     }
-    assert.ok(green.total > fairway.total && fairway.total > rough.total && rough.total > sand.total);
+    // A green has less rolling resistance but can absorb more energy on first contact.
+    for (const [surface, game] of [["Green", green], ["Fairway", fairway], ["Rough", rough], ["Bunker", sand]]) {
+      const lab = flight({ ...launch, speed, loft, spin }, { surface });
+      check(game.total / yard, lab.total, 1e-8);
+    }
+    assert.ok(Math.min(green.total, fairway.total) > rough.total && rough.total > sand.total);
     assert.equal(run("bunker").total, sand.total);
     for (const type of ["deepRough", "vegetation", "tree", "bush"]) {
       const stopped = run(type);

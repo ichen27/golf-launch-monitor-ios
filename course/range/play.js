@@ -6,16 +6,18 @@ import { legend, plotFlight, plotMarks, practicePoint } from "../shotMap.js";
 import { height } from "./terrain.js";
 import { mountReplay } from "../replay.js";
 import { sessionBridge } from "../session.js";
-import { pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
+import { carrySideYards, pinScore, rangeCheckpoint, rangeStroke } from "../rangeSession.js";
 import { yard } from "../physics.js";
 import { rangeTreeStops } from "../obstacles.js";
 const bridge = sessionBridge(window.webkit?.messageHandlers?.swingScope);
 import * as T from "three";
 import { teeCamera } from "./terrain.js";
 import { sky, treeImage } from "../scene.js";
-import { frameBall, playback, rangeCamera, swingInput } from "../playback.js";
+import { frameBall, playback, rangeCamera, swingInput, gameNotice } from "../playback.js";
 const archived = window.swingScopeReplay;
 const automatic = bridge.active && window.swingScopeAuto;
+const portrait = automatic && window.swingScopePortrait;
+if (portrait) document.body.classList.add("portrait");
 
 const $ = (id) => document.getElementById(id);
 const { pins, trees, shots, heights, spots, woods } = JSON.parse(
@@ -264,6 +266,7 @@ function chart(current) {
   if (closest) {
     const { count, best } = pinScore(history, pin.yd);
     $("count").textContent = count;
+    $("stats").classList.toggle("empty", count === 0);
     $("score").textContent = best ? (best.miss * 3).toFixed(1) + " ft" : "—";
   }
   $("reset").disabled = !history.length || flying;
@@ -282,7 +285,48 @@ function update() {
   tee();
   chart();
 }
+// The native map is drawn in the chart's actual bounds. Keep the same
+// projection and hit testing when opening the larger target picker.
+function showMap(open) {
+  document.body.classList.toggle("mapOpen", open);
+  $("chart").inert = !open;
+  $("choosePin").setAttribute("aria-expanded", String(open));
+  $("expandMap").setAttribute("aria-expanded", String(open));
+  resize();
+}
+window.dimpleOpenMap = $("expandMap").onclick = $("choosePin").onclick = async () => {
+  if (flying || archived || bridge.saving || !await gameNotice("inspect")) return;
+  if (flying || bridge.saving) {
+    await gameNotice("return");
+    return;
+  }
+  showMap(true);
+};
+$("closeMap").onclick = async () => {
+  if (bridge.saving) return;
+  showMap(false);
+  await gameNotice("return");
+  arm();
+};
+
+async function saveSelection() {
+  if (!bridge.active) return;
+  try {
+    await bridge.send("checkpoint", rangeCheckpoint(range ? null : pin, aim, stored.length));
+    if (document.body.classList.contains("mapOpen")) {
+      showMap(false);
+      await gameNotice("return");
+    }
+    arm();
+  } catch (error) {
+    $("result").textContent = "Unable to save target. " + error.message;
+    $("result").hidden = false;
+  }
+}
+
 function select(p) {
+  $("targetYards").textContent = p.yd + " yd";
+  $("choosePin").setAttribute("aria-label", "Choose target, " + p.yd + " yards");
   pin = p;
   clearMap(route);
   aim = 0;
@@ -315,15 +359,7 @@ for (const p of pins) {
   b.onclick = async () => {
     if (flying || bridge.saving) return;
     select(p);
-    if (!closest) return;
-    const state = rangeCheckpoint(pin, aim, stored.length);
-    try {
-      await bridge.send("checkpoint", state);
-      arm();
-    } catch (error) {
-      $("result").textContent = "Unable to save target. " + error.message;
-      $("result").hidden = false;
-    }
+    if (closest) await saveSelection();
   };
   $("chart").append(b);
 }
@@ -346,6 +382,7 @@ $("reset").onclick = () => {
 function lock(state) {
   document.body.classList.toggle("flying", state);
   flying = state;
+  if (state && document.body.classList.contains("mapOpen")) showMap(false);
   for (const control of document.querySelectorAll("button,input,select"))
     control.disabled = state;
   $("hit").textContent = state ? "In flight…" : "Hit shot";
@@ -370,6 +407,8 @@ async function swing(record, sensed = null) {
     } catch (error) {
       lock(false);
       update();
+      // An automatic watch has already returned. Retry only on explicit
+      // recovery so a rejected measurement cannot score on a different turn.
       $("result").textContent = "Unable to save shot. " + error.message;
       $("result").hidden = false;
       return;
@@ -440,6 +479,7 @@ function finishSwing(event) {
   const flight = event.shot;
   const carry = flight.carry / yard;
   const mark = event.mark;
+  const side = carrySideYards(flight);
   const previous = closest ? pinScore(history, pin.yd).best : null;
   if (closest) mark.target = pin.yd;
   history.push(mark);
@@ -450,12 +490,15 @@ function finishSwing(event) {
   setTimeout(() => {
     lock(false);
     update();
+    // Hide the moving yardage and unlock the map before the native result
+    // strip changes the viewport and makes shot inspection available.
+    gameNotice("landed");
     const rows = range
       ? [
           carry.toFixed(1) + " yd carry",
           (flight.total / yard).toFixed(1) + " yd total",
-          Math.abs(mark.x) < 0.05 ? "Center" :
-            Math.abs(mark.x).toFixed(1) + (mark.x < 0 ? " yd left" : " yd right"),
+          Math.abs(side) < 0.05 ? "Center" :
+            Math.abs(side).toFixed(1) + (side < 0 ? " yd left" : " yd right"),
           Math.round(flight.launch.speed) + " mph ball speed",
         ]
       : [
@@ -465,7 +508,11 @@ function finishSwing(event) {
           carry.toFixed(1) + " yd carry",
           (flight.total / yard).toFixed(1) + " yd total",
         ];
-    $("result").replaceChildren(...rows.map((text, index) => {
+    // Swift already shows speed and carry below the scene during auto play.
+    const summary = document.body.classList.contains("upright")
+      ? (range ? [rows[1], rows[2]] : [rows[0], rows[1], rows[3]])
+      : rows;
+    $("result").replaceChildren(...summary.map((text, index) => {
       const row = document.createElement(index === 0 ? "b" : "span");
       // The leading number is set large, with its unit as a caption beside it.
       const [, value, unit] = (index === 0 && text.match(/^([\d.]+) (.+)$/)) || [];
@@ -513,7 +560,7 @@ function switchMode() {
   $("legend").innerHTML = range
     ? "25 yd lines <i></i> Center"
     : "Tap a target <i></i> Yards";
-  if (player && range) $("legend").textContent = "Tap to aim · Yards";
+  if (player && range) $("legend").textContent = "Tap to aim · ±8°";
   select(pins[4]);
   if (range) {
     $("club").value = "7 iron";
@@ -528,6 +575,7 @@ if (player) $("chart").addEventListener("click", event => {
   if (forward > 1) {
     aim = Math.max(-8, Math.min(8, Math.round(Math.atan2(right, forward) * 180 / Math.PI)));
     update();
+    saveSelection();
   }
 });
 $("hit").onclick = () => swing(false);
@@ -545,13 +593,17 @@ const closest = archived ? archived.target > 0 : bridge.active && window.swingSc
 if (archived) $("mode").value = closest ? "pins" : "range";
 if (bridge.active) {
   document.body.classList.add("embedded");
+  if (automatic && player) {
+    document.body.classList.add("upright");
+    showMap(false);
+  }
   $("mode").value = closest ? "pins" : "range";
   $("mode").hidden = true;
   const title = document.createElement("strong");
   title.textContent = closest ? "Closest to the Pin" : "Driving range";
   $("mode").after(title);
   if (closest) {
-    $("count").previousElementSibling.textContent = "At pin";
+    $("count").previousElementSibling.textContent = "Attempts";
     const rule = document.createElement("small");
     rule.textContent = "First landing on green counts";
     $("capture").after(rule);
@@ -560,9 +612,10 @@ if (bridge.active) {
 }
 $("mode").onchange = switchMode;
 switchMode();
-if (session) {
-  if (!range) select(pins.find(p => p.yd === session.state.target) ?? pins[4]);
-  aim = range && session.state.target ? 0 : session.state.offset ?? 0;
+if (session || closest && window.swingScopeOptions) {
+  const selectedTarget = session?.state.target ?? window.swingScopeOptions?.targetYards;
+  if (!range) select(pins.find(p => p.yd === selectedTarget) ?? pins[4]);
+  aim = range && selectedTarget ? 0 : session?.state.offset ?? 0;
   update();
 }
 resize();
@@ -594,7 +647,7 @@ if (archived) {
 }
 
 const arm = swingInput(automatic, window.webkit?.messageHandlers?.swingWatch,
-  () => !flying && !bridge.saving, capture => swing(false, capture),
+  () => !flying && !bridge.saving && !document.body.classList.contains("mapOpen"), capture => swing(false, capture),
   error => { $("result").textContent = error.message; $("result").hidden = false; });
 if (automatic) {
   document.body.classList.add("automatic");

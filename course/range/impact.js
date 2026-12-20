@@ -62,9 +62,9 @@ const direction = (yaw, pitch) => [
   Math.sin(pitch*rad),
 ];
 
-export function validateDelivery(input) {
+export function validateDelivery(input, catalog = profiles) {
   const { club, side, height } = input;
-  if (!Object.hasOwn(profiles, club) ||
+  if (!Object.hasOwn(catalog, club) ||
       ![side, height].every(Number.isFinite) || Math.hypot(side/32, height/17) > 1.04 ||
       Object.entries(controls).some(([key, [, min, max]]) =>
         !Number.isFinite(input[key]) || input[key] < min || input[key] > max))

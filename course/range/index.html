@@ -12,6 +12,11 @@
 <div id="mark"><svg width="32" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ff8a1f"/><g fill="#0f0c0a" fill-opacity=".82"><circle cx="32" cy="32" r="4.6"/><circle cx="45" cy="32" r="4.6"/><circle cx="38.5" cy="43.3" r="4.6"/><circle cx="25.5" cy="43.3" r="4.6"/><circle cx="19" cy="32" r="4.6"/><circle cx="25.5" cy="20.7" r="4.6"/><circle cx="38.5" cy="20.7" r="4.6"/></g></svg></div>
 <div><small>Dimple &nbsp;/&nbsp; Practice</small><select id="mode" aria-label="Practice mode"><option value="range">Driving range</option><option value="pins">Closest to pin</option></select></div>
 </header>
+<button id="choosePin" aria-label="Choose target" aria-controls="chart">
+<svg viewBox="0 0 24 24" width="21" aria-hidden="true"><path fill="currentColor" d="M5 2v20H3V2zm2 1 14 5-14 5z"/></svg>
+<span id="targetYards"></span>
+<svg viewBox="0 0 16 16" width="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="m2 5 6 6 6-6"/></svg>
+</button>
 <div id="stats"><span><small>Shots</small><b id="count">0</b></span><span><small id="metric">Avg carry</small><b id="score">—</b></span><button id="reset" aria-label="Clear shots" disabled>↺</button></div>
 <div id="pin"><b id="yd"></b> yd</div>
 <div id="result" role="status" hidden></div>
@@ -22,8 +27,10 @@
 <button id="hit">Hit shot</button>
 </div>
 </section>
+<button id="closeMap" aria-label="Close map">Done</button>
 <aside>
 <div id="chart"><img id="chartImage" alt="Overhead map of practice area" src="data:image/png;base64,__CHART__"><svg id="overlay" viewBox="0 0 200 360"></svg><canvas id="marks" width="600" height="1080"></canvas><canvas id="route" width="600" height="1080"></canvas></div>
+<button id="expandMap" aria-label="Expand map" aria-controls="chart"></button>
 <div id="clubKey" hidden></div>
 <footer id="legend">25 yd lines <i></i> Center</footer>
 </aside>

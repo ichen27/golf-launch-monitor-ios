@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionBridge, strokeRecord } from "./session.js";
-import { pinScore, rangeStroke } from "./rangeSession.js";
-import { bag } from "./physics.js";
+import { carrySideYards, pinScore, rangeStroke } from "./rangeSession.js";
+import { bag, simulate } from "./physics.js";
 const pin={ yd:150, x:0, z:150, radius:13 };
 const preset={ club: bag[0][0],speed:bag[0][1],power:100 };
 
@@ -51,6 +51,48 @@ test("bridge locks in-flight requests, returns camera response and releases on e
   assert.equal(bridge.saving,false);
   assert.equal(sessionBridge(null).active,false);
 });
+test("only the saved stroke is sampled to fit the native trace limit", async () => {
+  const state = {number: 1, strokes: 0, pos: [0, 0], aim: 0, wind: 50, bearing: Math.PI};
+  const launch = {
+    speed: 230, loft: 11.5, direction: 0, spin: 16000, axis: 0, wind: state.wind,
+    bearing: state.bearing, aero: [0.12, 0, 0, 3, 0.25],
+  };
+  const flat = {height: () => 0, surface: () => "fairway"};
+  const flight = simulate(flat, state.pos, state.aim, launch);
+  const shot = strokeRecord("long", "capture", "Driver", state, launch, flight,
+    {putts: null, picked: false, remaining: 10});
+  assert.ok(shot.trace.length > 3000);
+  const landing = shot.trace.find(([t]) => t === shot.hang);
+  const before = JSON.stringify(shot);
+  const bridge = sessionBridge({postMessage: body => JSON.parse(body)});
+  const saved = (await bridge.send("shot", state, shot)).shot;
+  // This landing falls between the regular sample indices.
+  assert.equal(saved.trace.length, 3000);
+  assert.deepEqual(saved.trace[0], shot.trace[0]);
+  assert.deepEqual(saved.trace.at(-1), shot.trace.at(-1));
+  assert.deepEqual(saved.trace.find(([t]) => t === shot.hang), landing);
+  assert.deepEqual(playback(saved, saved.hang).frame, landing);
+  assert.ok(saved.trace.every(([t], i) => !i || saved.trace[i - 1][0] < t));
+  assert.deepEqual({...saved, trace: shot.trace}, shot);
+  assert.equal(JSON.stringify(shot), before);
+  assert.equal(shot.trace, flight.trace);
+
+  // A shot at the exact limit keeps every sample.
+  const exact = {...shot, trace: [...shot.trace.slice(0, 2998), landing, shot.trace.at(-1)]};
+  assert.equal(exact.trace.length, 3000);
+  assert.deepEqual((await bridge.send("shot", state, exact)).shot, exact);
+});
+
+test("range HUD and speech use the same aim at first landing", () => {
+  const capture = {id:"swing",club:"7 iron",speed:110,loft:18,direction:0,spin:3800,axis:0};
+  for (const aim of [-8, 8]) {
+    const {shot,mark} = rangeStroke("ignored",null,aim,preset,capture,0);
+    assert.ok(Math.abs(mark.x)>1);
+    assert.ok(Math.abs(carrySideYards(shot)) < 0.05);
+    assert.ok(carrySideYards({...shot, first:[shot.first[0],shot.first[1]+2]}) > 2);
+  }
+});
+
 test("striped range measures side relative to center and keeps carry",()=>{
   const {shot,mark}=rangeStroke("one",null,-2,preset,null,0);
   assert.equal(shot.target,0);
@@ -74,8 +116,8 @@ test("pin best uses only hits on the selected green and keeps the first tie", ()
 test("pin scoring uses first contact even if roll crosses the green edge", () => {
   const iron = {club: "6 iron", speed: 115, power: 100};
   const play = z => rangeStroke("pin", {yd: z, x: 0, z, radius: 13}, 0, iron, null, 0).shot;
-  // This preset carries 174.5 yards and rolls several yards farther.
-  const hold = play(175);
+  // The shared flight carries 173.7 yd. Select circles that separate first contact from rest.
+  const hold = play(185);
   assert.equal(hold.onGreen, true);
   assert.equal(hold.land, "green");
   assert.equal(hold.lie, "green");
@@ -93,7 +135,27 @@ test("pin scoring uses first contact even if roll crosses the green edge", () =>
   assert.equal(hold.carry, practice.carry);
 });
 
-import { courseCamera, playback, rangeCamera, swingInput } from "./playback.js";
+import { courseCamera, gameNotice, playback, rangeCamera, swingInput } from "./playback.js";
+
+test("every live camera pauses scoring during aim edits", async (t) => {
+  const calls = [];
+  globalThis.window = {
+    webkit: {messageHandlers: {swingWatch: {postMessage: (command) => calls.push(command)}}}
+  };
+  t.after(() => { delete globalThis.window; });
+  await gameNotice("landed"); // preview
+  assert.deepEqual(calls, []);
+  window.swingScopeAuto = true;
+  await gameNotice("inspect");
+  await gameNotice("return");
+  await gameNotice("landed");
+  assert.deepEqual(calls, ["inspect", "return", "landed"]);
+  window.swingScopePortrait = true;
+  await gameNotice("inspect");
+  await gameNotice("return");
+  await gameNotice("landed");
+  assert.deepEqual(calls, ["inspect", "return", "landed", "inspect", "return", "landed"]);
+});
 
 test("the ball and tracer use first contact and actual trajectory times", () => {
   const capture = {id:"real",club:"Iron",speed:102,loft:22,direction:6,spin:5800,axis:8};
@@ -268,7 +330,88 @@ test("range applies the capture profile without exporting private coefficients",
   const captured = { id:"swing", speed:125, loft:15, direction:0, spin:3200, axis:8,
     aero:[0.2, 0.25, 0.05, 2, 4] };
   const {shot} = rangeStroke("ignored",null,0,preset,captured,0);
-  assert.ok(Math.abs(shot.carry / 0.9144 - 192.8615) < 0.002);
+  assert.ok(Math.abs(shot.carry / 0.9144 - 192.309219) < 0.002);
   assert.equal(shot.launch.aero,undefined);
   assert.equal(shot.aero,undefined);
+});
+
+import { itinerary, lookTarget, mapTarget } from "./round.js";
+import { courseProjection } from "./display.js";
+import { readFileSync } from "node:fs";
+
+test("round subsets retain full-course score slots and finish at the selected boundary", () => {
+  assert.deepEqual(itinerary(null).holes, Array.from({length: 18}, (_, i) => i + 1));
+  assert.equal(itinerary(null).mulligans, true);
+  assert.equal(itinerary().par, 72);
+  for (const first of [1, 10]) {
+    const holes = Array.from({length: 9}, (_, i) => first + i);
+    const round = itinerary({holes, mulligans: false});
+    assert.equal(round.mulligans, false);
+    assert.equal(round.holes[0], first);
+    assert.equal(round.par, 36);
+    const scores = Array(18).fill(null);
+    for (const n of holes) {
+      scores[n - 1] = 4;
+      assert.equal(round.next(n, scores), n < first + 8 ? n + 1 : null);
+    }
+    assert.equal(scores.filter(x => x == null).length, 9);
+    scores[first - 1] = null;
+    assert.equal(round.next(first + 8, scores), first);
+  }
+  for (const holes of [[], [1, 1], [0], [19], [1.5]]) {
+    assert.throws(() => itinerary({holes}), /itinerary/);
+  }
+});
+
+test("the first dogleg uses real distances, independent of display scale or look direction", () => {
+  const [tee, bend, flag] = JSON.parse(readFileSync(new URL("layout.json", import.meta.url))).paths[0];
+  const accepted = mapTarget(tee, bend, flag);
+  const direct = mapTarget(tee, flag, flag);
+  const yd = d => Math.round(d / .9144);
+  assert.deepEqual([yd(accepted.distance), yd(accepted.left), yd(direct.distance)], [221, 157, 359]);
+  const scout = lookTarget(tee, accepted.heading + .4, accepted.distance, flag);
+  assert.notEqual(scout.heading, accepted.heading);
+  assert.deepEqual(accepted, mapTarget(tee, bend, flag));
+  const projection = courseProjection(tee, flag);
+  for (const [left, top, width] of [[60, 80, 70], [5, 12, 250], [-85, -10, 500]]) {
+    const k = width / 408;
+    const [x, y] = projection.point(bend);
+    const dragged = projection.back(((left + x * k) - left) / k, ((top + y * k) - top) / k);
+    const target = mapTarget(tee, dragged, flag);
+    assert.ok(Math.abs(target.distance - accepted.distance) < 1e-7);
+    assert.ok(Math.abs(target.left - accepted.left) < 1e-7);
+  }
+});
+
+test("atmospheric altitude changes new shots while stored traces and headings stay fixed", () => {
+  const launch = {speed:125, loft:15, direction:0, spin:3200, axis:0};
+  const flat = { height: () => 0, surface: () => "fairway" };
+  const state = {number:10, strokes:0, pos:[12, 13], aim:1, aimDistance:174,
+    altitude:0, wind:8, bearing:1};
+  const play = altitude => simulate(flat, state.pos, state.aim, {...launch, ...state, altitude});
+  const sea = play(0);
+  const shot = strokeRecord("recorded", "capture", "Driver", state, launch, sea, {remaining:108});
+  const saved = JSON.stringify(shot);
+  const mountain = play(2200);
+  assert.ok(mountain.carry > sea.carry);
+  assert.throws(() => play(4501), /Elevation/);
+  assert.equal(shot.altitude, 0);
+  assert.equal(shot.aimDistance, 174);
+  assert.equal(shot.wind, 8);
+  assert.equal(JSON.stringify(shot), saved);
+});
+
+test("a shot survives an extended open map and is delivered exactly once", async () => {
+  let polls = 0;
+  const played = [];
+  const original = globalThis.setTimeout;
+  globalThis.setTimeout = callback => queueMicrotask(callback);
+  try {
+    const arm = swingInput(true, {postMessage: async () => ({id:"waiting"})},
+      () => ++polls === 1 || polls > 250, shot => played.push(shot.id), assert.fail);
+    await Promise.all([arm(), arm()]);
+    assert.deepEqual(played, ["waiting"]);
+  } finally {
+    globalThis.setTimeout = original;
+  }
 });

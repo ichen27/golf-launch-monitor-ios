@@ -63,8 +63,8 @@ export function faceBasis(face, loft) {
 
 // Single instantaneous impact against a stationary, uniform sphere.
 // omega is pre-impact head angular velocity in the local basis, rad/s.
-export function freeHead(input, options = {}) {
-  validateDelivery(input);
+export function freeHead(input, options = {}, catalog) {
+  validateDelivery(input, catalog);
   // Additional clubs require an explicit mass, depth and three moments.
   if (!Object.hasOwn(heads, input.club) && options.mass === undefined)
     throw Error("Unsupported club");

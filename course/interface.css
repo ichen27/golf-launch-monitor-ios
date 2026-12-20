@@ -38,3 +38,15 @@ button, select { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-transparency: reduce) {
   :root { --surface: #1c1611; }
 }
+
+/* The mounted phone owns navigation and shot review. Leave the play area clear. */
+body.portrait {
+  --night: #111214;
+  --raised: #1d1e21;
+  --surface: #111214eb;
+  --linen: #fafafa;
+  --secondary: #c5c6c9;
+  --orange: #ff9048;
+  --serif: -apple-system, BlinkMacSystemFont, sans-serif;
+  color-scheme: dark;
+}

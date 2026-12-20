@@ -175,8 +175,16 @@ class CalibrationTests(unittest.TestCase):
         self.assertTrue(np.isnan(p[2:]).all())
         params = [0.22, 0.14, 0.08, 1.9, 3.6]
         game = engine(x, np.tile(params, (len(x), 1)))
-        python = legacy(x, params)
-        np.testing.assert_allclose(game, python, equal_nan=True, atol=0.01)
+        np.testing.assert_allclose(game[0], game[1] * [1, 1, -1])
+        self.assertGreater(abs(game[0, 0] - p[0, 0]), 0.1)
+        # A five-coefficient game profile can also encode the lab's two scales.
+        scaled = INITIAL * [1.08, 1.08, 1.08, 1.17, 1]
+        np.testing.assert_allclose(
+            engine(x, np.tile(scaled, (len(x), 1))),
+            engine(x, np.tile([108, 117], (len(x), 1))),
+            equal_nan=True,
+            atol=1e-8,
+        )
         self.assertTrue(np.isnan(game[2:]).all())
 
     def test_extreme_heading_keeps_signed_forward_landing(self):
@@ -187,7 +195,8 @@ class CalibrationTests(unittest.TestCase):
         np.testing.assert_equal(p[:, :5], simulate(x))
         self.assertTrue(np.all(p[:, 5] < 0))
         game = engine(x, np.tile(INITIAL, (2, 1)))
-        np.testing.assert_allclose(legacy(x, INITIAL), game, atol=0.01)
+        self.assertTrue(np.all(game[:, 1] < 0))
+        np.testing.assert_allclose(game, engine(x, np.full((2, 2), 100)), atol=1e-8)
         np.testing.assert_allclose(legacy(x, INITIAL)[:, 1], p[:, 5])
 
     def test_landing_only_profile_needs_no_other_training_targets(self):

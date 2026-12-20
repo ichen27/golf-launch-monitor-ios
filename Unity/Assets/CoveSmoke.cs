@@ -44,7 +44,7 @@ namespace SwingScope
                         heading == originalHeading && world.gameObject.activeSelf && !tour &&
                         RenderSettings.sun == sun && HasDaylight(style);
             Debug.Log("Tour round trip " + courseOK);
-            var wedge = Preset(10, 100);
+            var wedge = Preset(10, 95);
             Debug.Log($"Seventh: {wedge.carry/PebbleCourse.Yard:F2} yd, {wedge.lie}");
             courseOK &= wedge.lie == "green" && (wedge.end - Hole.Pin).magnitude < 3;
             StartCoroutine(WatchShot(wedge));
@@ -106,7 +106,7 @@ namespace SwingScope
                 yield return null;
             yield return Capture(folder, "landing");
             bool passed =
-                attempts == 1 && Mathf.Abs(totalCarry - 159.9f) < .1f && Mathf.Abs(marks[0].x + 2.8f) < .1f;
+                attempts == 1 && Mathf.Abs(totalCarry - 159.06f) < .05f && Mathf.Abs(marks[0].x + 2.8f) < .1f;
             Debug.Log($"Range check: {result}");
             Switch(Mode.Pins);
             Select(model.pins.First(p => p.yd == 175));
@@ -116,7 +116,7 @@ namespace SwingScope
             passed &= hits == 1 && attempts == 1 && marks.Count == 1;
             Debug.Log($"Pin check: {result}");
             yield return Capture(folder, "pin-result");
-            passed &= courseOK && Best(175) > 1 && Best(175) < 1.6f && !ScorePin(target.radius + 1);
+            passed &= courseOK && Mathf.Abs(Best(175) - 3.865f) < .05f && !ScorePin(target.radius + 1);
             float before = Best(175);
             passed &= !ScorePin(before / 3 + .25f) && Best(175) == before;
             // Scoring probes above are not additional swings.
@@ -185,6 +185,14 @@ namespace SwingScope
             ok &= samples.Count == 1 && samples[0][0] == "78";
             ok &= GolfFlight.Putts(.02f) == 0 && GolfFlight.Putts(1) == 1 && GolfFlight.Putts(10) == 2 &&
                   GolfFlight.Putts(22) == 3;
+            // Physics Lab stock 7-iron launch on a level fairway. Test carry and
+            // rest independently to catch a stale player or a different turf solver.
+            var iron = GolfFlight.Launch(null, Vector2.zero, Vector2.down, 110.0514745f,
+                                         20.6921565f, 4135.12866f, Vector2.zero);
+            ok &= Mathf.Abs(iron.carry / PebbleCourse.Yard - 164.7631f) < .001f &&
+                  Mathf.Abs(iron.total / PebbleCourse.Yard - 190.0724f) < .001f &&
+                  Mathf.Abs(iron.path[iron.impact].z - iron.carry) < .001f &&
+                  Mathf.Abs(iron.path[iron.path.Count - 1].z - iron.total) < .001f;
             foreach (var hole in coast.holes)
             {
                 ok &= coast.Surface(hole.Tee) == "tee" && coast.Surface(hole.Pin) == "green";
