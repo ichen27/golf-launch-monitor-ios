@@ -478,7 +478,7 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(resume.waitForExistence(timeout: 5))
       if finish {
         app.buttons["End session"].tap()
-        let confirm = app.buttons["End session"]
+        let confirm = app.sheets["End this session?"].buttons["End session"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 4))
         confirm.tap()
       } else {
