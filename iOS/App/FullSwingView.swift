@@ -262,6 +262,11 @@ struct PortraitSetup: Codable {
     clearLine()
     markingLine = begin
   }
+  func undoNearPoint() {
+    guard markingLine else { return }
+    firstFloorMark = nil
+    lineUp = nil
+  }
   private func clearLine() {
     markingLine = false
     firstFloorMark = nil
@@ -774,6 +779,7 @@ struct FullSwingView: View {
   #endif
   @State private var guide = false
   @State private var heightText = ""
+  @State private var foamDetails = true
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
@@ -944,7 +950,7 @@ struct FullSwingView: View {
       }
     }
     .overlay {
-      Button(library ? "Clips" : "Camera setup") { guide = true }
+      Button(library ? "Clips" : (recorder.markingLine ? "Align target" : "Camera setup")) { guide = true }
         .font(.headline).disabled(recorder.busy || library)
         .accessibilityLabel(library ? "Clips" : play.mode.rawValue + " setup")
         .accessibilityIdentifier("cameraGuide")
@@ -968,9 +974,38 @@ struct FullSwingView: View {
       if recorder.remaining > 0 {
         Button("Stop") { recorder.end() }.buttonStyle(GoButton(fill: live))
       } else if recorder.markingLine {
-        Button("Cancel alignment") { recorder.toggleLine() }
-          .frame(minHeight: 44).accessibilityIdentifier("markPortraitAim")
+        VStack(alignment: .leading, spacing: 5) {
+          Text(recorder.firstFloorMark == nil ? "Tap the near point" : "Tap the far point")
+            .font(.title2.bold())
+          Text(recorder.firstFloorMark == nil
+            ? "Choose a mat edge parallel to your target."
+            : "Follow the same edge 1–2 m toward your target.")
+            .font(.subheadline).foregroundStyle(quiet)
+          Divider()
+        }
+        HStack {
+          if recorder.firstFloorMark != nil {
+            Label("Near point", systemImage: "checkmark.circle.fill").font(.subheadline.bold())
+            Spacer()
+            Button("Undo") { recorder.undoNearPoint() }.frame(minHeight: 44)
+          }
+          Button("Cancel alignment") { recorder.toggleLine() }
+            .frame(minHeight: 44).accessibilityIdentifier("markPortraitAim")
+        }
+        Button(startLabel) {}.buttonStyle(GoButton()).disabled(true)
       } else {
+        if recorder.zoneMode && recorder.lensHeight != nil {
+          VStack(alignment: .leading, spacing: 5) {
+            if recorder.zone?.targetLine == nil {
+              Text("Hitting zone").font(.title2.bold())
+              Text("Tap the mat to move the box. Drag a corner to resize it.")
+                .font(.subheadline).foregroundStyle(quiet)
+            } else {
+              Label("Target aligned", systemImage: "checkmark.circle.fill").font(.headline)
+            }
+            Divider()
+          }
+        }
         HStack(spacing: 12) {
           Button { guide = true } label: {
             HStack(spacing: 10) {
@@ -1017,22 +1052,22 @@ struct FullSwingView: View {
   private var cameraHeight: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 12) {
-        Text("Camera height").font(.serif(24))
+        Text("Camera height").font(.title3.bold())
         Spacer(minLength: 0)
         HStack(spacing: 6) {
           TextField("3.5", text: $heightText)
             .multilineTextAlignment(.trailing).keyboardType(.decimalPad)
-            .font(.headline.monospacedDigit()).frame(width: 68)
+            .font(.title2.bold().monospacedDigit()).frame(width: 88)
             .accessibilityLabel("Camera height in feet")
             .accessibilityIdentifier("portraitLensFeet")
           Text("ft").foregroundStyle(quiet)
-        }.padding(.horizontal, 12).frame(minHeight: 46).surface(radius: 12)
+        }.frame(minHeight: 46).overlay(alignment: .bottom) { Divider() }
       }
       if !heightText.isEmpty && PortraitLensHeight(heightText) == nil {
         Text("Enter 0.98 to 5.25 ft, with up to three decimal places.")
           .font(.footnote).foregroundStyle(caution)
       } else {
-        Text("Measure from the mat to the center of the rear lens. For 3 ft 6 in, enter 3.5.")
+        Text("Measure from the mat to the center of the rear lens.\n3 ft 6 in = 3.5 ft. Update if you move the phone.")
           .font(.footnote).foregroundStyle(quiet)
       }
     }
@@ -1053,14 +1088,12 @@ struct FullSwingView: View {
       recorder.rememberSetup()
     } label: {
       HStack(spacing: 8) {
-        ballIcon(foam: foam, size: 24)
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+          .font(.title3).foregroundStyle(selected ? accent : quiet)
+        ballIcon(foam: foam, size: 30)
         Text(name).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.85)
         Spacer(minLength: 0)
-        if selected { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(accent) }
-      }.padding(.horizontal, 12).frame(minHeight: 58)
-        .background(selected ? accent.opacity(0.09) : panel, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(
-          selected ? accent : linen.opacity(0.13), lineWidth: selected ? 1.5 : 0.8))
+      }.frame(minHeight: 50).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
       .disabled(play.session.round?.camera == .swing)
       .accessibilityIdentifier(foam ? "portraitFoam" : "portraitRegulation")
@@ -1070,6 +1103,12 @@ struct FullSwingView: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
+          HStack(alignment: .firstTextBaseline) {
+            Text("Camera setup").font(.largeTitle.bold()).tracking(-1).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Text("Behind").font(.subheadline).foregroundStyle(quiet)
+          }
+          Divider()
           if PortraitAnalysis.available {
             cameraHeight
             Divider()
@@ -1080,7 +1119,7 @@ struct FullSwingView: View {
                 ballOption("Foam", foam: true)
               }
               if recorder.useFoam {
-                DisclosureGroup(recorder.profile.summary) {
+                DisclosureGroup("Foam details", isExpanded: $foamDetails) {
                   PracticeBallControls(profile: $recorder.profile).padding(.top, 12)
                 }.disabled(play.session.round?.camera == .swing)
                 Text("Use a contrasting mat and keep the club in view. Unclear swings stay unscored.")
@@ -1092,22 +1131,20 @@ struct FullSwingView: View {
             }
             Divider()
           }
-          VStack(alignment: .leading, spacing: 14) {
-            Text("Behind the ball").font(.title.bold())
-            setupTip("iphone", "Stand the phone upright", "About 2.5 m back and 48 cm toward your feet. Keep both shoes and the raised club in view.")
-            if recorder.zoneMode {
-              setupTip("viewfinder", "Frame the hitting zone", "Tap the mat to move the box. Drag a corner to resize it.")
-              setupTip("arrow.up", "Align the target", "Use a mat edge parallel to your target. Tap the near end, then 1–2 m farther along.")
-              Button("Reset zone and aim") {
-                recorder.resetZone()
-                guide = false
-              }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-                .accessibilityIdentifier("clearPortraitZone")
-            }
+          if !recorder.useFoam {
+            MountDiagram(height: PortraitLensHeight(heightText)?.display)
           }
+          Text("Set the phone upright, 2.5 m back and 48 cm toward your feet from the target line. Keep your shoes and raised club in view.")
+            .font(.subheadline).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
           Divider()
           DisclosureGroup("Camera details") {
             VStack(alignment: .leading, spacing: 14) {
+              if recorder.zoneMode {
+                Button("Reset zone and aim") {
+                  recorder.resetZone()
+                  guide = false
+                }.frame(minHeight: 44).accessibilityIdentifier("clearPortraitZone")
+              }
               if let aim = recorder.floorAimSummary { Text(aim) }
               if !recorder.useFoam && PortraitAnalysis.available {
                 Toggle("Impact sound timing", isOn: Binding(
@@ -1129,13 +1166,21 @@ struct FullSwingView: View {
           }
         }.padding(.horizontal, 22).padding(.vertical, 14).frame(maxWidth: 580)
       }.background(backdrop).foregroundStyle(linen)
-        .navigationTitle("Camera setup").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { guide = false }
-              .disabled(recorder.zoneMode && PortraitLensHeight(heightText) == nil)
-              .accessibilityIdentifier("frameFullSwing")
-          }
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.immediately)
+        .safeAreaInset(edge: .bottom) {
+          Button {
+            guide = false
+          } label: {
+            HStack {
+              Text(recorder.zoneMode ? "Frame hitting zone" : "Done")
+              Spacer()
+              Image(systemName: "arrow.right")
+            }
+          }.buttonStyle(GoButton())
+            .disabled(recorder.zoneMode && PortraitLensHeight(heightText) == nil)
+            .accessibilityIdentifier("frameFullSwing")
+            .padding(.horizontal, 22).padding(.vertical, 10).background(ink)
         }
     }.tint(accent).preferredColorScheme(.dark)
       .onAppear { heightText = recorder.lensHeight?.display ?? "" }
@@ -1145,16 +1190,6 @@ struct FullSwingView: View {
         }
         recorder.rememberSetup()
       }
-  }
-
-  private func setupTip(_ symbol: String, _ title: String, _ detail: String) -> some View {
-    HStack(alignment: .top, spacing: 14) {
-      Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(accent).frame(width: 24)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title).font(.subheadline.weight(.semibold))
-        Text(detail).font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
-      }
-    }.accessibilityElement(children: .combine)
   }
 
   private var preview: some View {
@@ -1410,7 +1445,9 @@ struct PortraitZoneGuide: View {
 
   var body: some View {
     GeometryReader { geo in
-      if let zone, !recorder.markingLine {
+      if let zone, recorder.markingLine {
+        PortraitZoneBox(zone: zone)
+      } else if let zone {
         let raw = editing && zone == recorder.zone ? recorder.detection.center : liveBall
         if let guide = recorder.ground(zone, ball: raw) {
           GroundOverlay(guide: guide, portrait: true, locked: locked || guide.ball != nil,
@@ -1452,15 +1489,16 @@ private struct PortraitZonePicker: View {
         Color.clear
         if let first = recorder.firstFloorMark ?? recorder.zone?.targetLine?.nearRaw {
           let start = display(first, size: geo.size)
-          Circle().strokeBorder(accent, lineWidth: 2).frame(width: 14, height: 14).position(start)
+
           if let line = recorder.zone?.targetLine {
             let end = display(line.farRaw, size: geo.size)
             Path { path in
               path.move(to: start)
               path.addLine(to: end)
-            }.stroke(accent, lineWidth: 2)
-            Circle().fill(accent).frame(width: 9, height: 9).position(end)
+            }.stroke(accent, style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
+            alignmentPoint(2).position(end)
           }
+          alignmentPoint(1).position(start)
         }
       }
       .contentShape(Rectangle())
@@ -1488,7 +1526,54 @@ private struct PortraitZonePicker: View {
     }
   }
 
+  private func alignmentPoint(_ number: Int) -> some View {
+    Text(String(number)).font(.caption.bold()).foregroundStyle(ink)
+      .frame(width: 23, height: 23).background(accent, in: Circle())
+      .overlay(Circle().strokeBorder(.white, lineWidth: 1)).allowsHitTesting(false)
+  }
+
   private func display(_ p: Pixel, size: CGSize) -> CGPoint {
     CGPoint(x: (539.5 - p.y) / 540 * size.width, y: (p.x + 0.5) / 960 * size.height)
+  }
+}
+
+/// Side elevation, separate from the live camera's calibrated projection.
+private struct MountDiagram: View {
+  let height: String?
+
+  var body: some View {
+    Canvas { context, size in
+      let x = size.width * 0.32, end = size.width * 0.86
+      let base = size.height - 30
+      let lens: CGFloat = 22
+      func line(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ width: CGFloat = 1.5) {
+        var p = Path()
+        p.move(to: a)
+        p.addLine(to: b)
+        context.stroke(p, with: .color(color), lineWidth: width)
+      }
+      let rail = x - 22
+      line(CGPoint(x: rail, y: lens), CGPoint(x: rail, y: base), accent)
+      for y in [lens, base] {
+        line(CGPoint(x: rail - 5, y: y), CGPoint(x: x, y: y), accent)
+      }
+      context.draw(Text(height.map { "\($0) ft" } ?? "Height").font(.caption.bold()).foregroundColor(linen),
+        at: CGPoint(x: rail - 6, y: (lens + base) / 2), anchor: .trailing)
+      context.fill(Path(roundedRect: CGRect(x: x - 4, y: lens - 8, width: 8, height: 43), cornerRadius: 3),
+        with: .color(linen))
+      context.fill(Path(ellipseIn: CGRect(x: x, y: lens - 3, width: 6, height: 6)), with: .color(accent))
+      line(CGPoint(x: x, y: lens + 35), CGPoint(x: x, y: base), quiet, 3)
+      for offset: CGFloat in [-24, 24] {
+        line(CGPoint(x: x, y: base - 44), CGPoint(x: x + offset, y: base), quiet, 2)
+      }
+      line(CGPoint(x: x - 50, y: base), CGPoint(x: end + 28, y: base), quiet)
+      context.fill(Path(ellipseIn: CGRect(x: end - 6, y: base - 12, width: 12, height: 12)), with: .color(linen))
+      for point in [x, end] {
+        line(CGPoint(x: point, y: base + 7), CGPoint(x: point, y: base + 21), quiet)
+        line(CGPoint(x: point, y: base + 14), CGPoint(x: (x + end)/2 + (point == x ? -26 : 26), y: base + 14), quiet)
+      }
+      context.draw(Text("2.5 m").font(.caption.bold()).foregroundColor(linen),
+        at: CGPoint(x: (x + end) / 2, y: base + 14))
+    }.frame(height: 152).background(InstrumentGrid()).accessibilityHidden(true)
   }
 }

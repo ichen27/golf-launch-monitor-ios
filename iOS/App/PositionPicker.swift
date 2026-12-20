@@ -56,14 +56,14 @@ struct PositionPicker: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Text("Position").font(.headline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        Text("Position").font(.title3.bold()).accessibilityAddTraits(.isHeader)
         Spacer()
         Text("Right-handed view").font(.caption).foregroundStyle(quiet)
       }
       diagram
       VStack(alignment: .leading, spacing: 6) {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
-          .font(.subheadline.bold()).accessibilityIdentifier("positionTitle")
+          .font(.title3.bold()).accessibilityIdentifier("positionTitle")
         if selection == .lead {
           Text("Regulation for play · Foam for replay only")
             .font(.footnote.weight(.semibold)).foregroundStyle(caution)
@@ -92,10 +92,10 @@ struct PositionPicker: View {
   private var diagram: some View {
     GeometryReader { geo in
       let width = geo.size.width
-      let ball = CGPoint(x: width * 0.44, y: 87)
-      let behind = CGPoint(x: max(88, width * 0.34), y: 176)
-      let trail = CGPoint(x: min(width - 100, width * 0.59), y: 144)
-      let lead = CGPoint(x: min(width - 100, width * 0.67), y: 55)
+      let ball = CGPoint(x: width * 0.44, y: 119)
+      let behind = CGPoint(x: max(88, width * 0.34), y: 228)
+      let trail = CGPoint(x: min(width - 100, width * 0.59), y: 180)
+      let lead = CGPoint(x: min(width - 100, width * 0.67), y: 66)
 
       ZStack(alignment: .topLeading) {
         AddressDiagram(ball: ball, selection: selection, behind: behind, trail: trail, lead: lead)
@@ -105,10 +105,8 @@ struct PositionPicker: View {
         marker(.lead, point: lead)
       }
     }
-    .frame(height: 210)
-    .background(Color(white: 0.045))
-    .clipShape(RoundedRectangle(cornerRadius: 12))
-    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(linen.opacity(0.1)).allowsHitTesting(false))
+    .frame(height: 258)
+    .background(InstrumentGrid())
     .environment(\.layoutDirection, .leftToRight)
   }
 
@@ -160,14 +158,6 @@ private struct AddressDiagram: View {
 
   var body: some View {
     Canvas { context, size in
-      var grid = Path()
-      for x in stride(from: 9.0, to: size.width, by: 12) {
-        for y in stride(from: 9.0, to: size.height, by: 12) {
-          grid.addEllipse(in: CGRect(x: x, y: y, width: 1.2, height: 1.2))
-        }
-      }
-      context.fill(grid, with: .color(.white.opacity(0.2)))
-
       let origin: CGPoint
       let edgeA, edgeB: CGPoint
       switch selection {
@@ -194,7 +184,7 @@ private struct AddressDiagram: View {
 
       var line = Path()
       line.move(to: CGPoint(x: ball.x, y: 22))
-      line.addLine(to: CGPoint(x: ball.x, y: size.height))
+      line.addLine(to: ball)
       context.stroke(line, with: .color(linen.opacity(0.42)), style: StrokeStyle(lineWidth: 1, dash: [4, 5]))
       var arrow = Path()
       arrow.addLines([CGPoint(x: ball.x - 5, y: 21), CGPoint(x: ball.x, y: 15), CGPoint(x: ball.x + 5, y: 21)])

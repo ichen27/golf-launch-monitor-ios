@@ -138,3 +138,74 @@ struct Reading: View {
       .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
   }
 }
+
+struct InstrumentGrid: View {
+  var body: some View {
+    Canvas { context, size in
+      var grid = Path()
+      for x in stride(from: 6.0, to: size.width, by: 12) {
+        for y in stride(from: 6.0, to: size.height, by: 12) {
+          grid.addEllipse(in: CGRect(x: x, y: y, width: 1.25, height: 1.25))
+        }
+      }
+      context.fill(grid, with: .color(.white.opacity(0.22)))
+    }.allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+struct PlayTab: View {
+  let title: String
+  let selected: Bool
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(title).font(.subheadline.weight(selected ? .bold : .regular))
+        .foregroundStyle(selected ? linen : quiet)
+      if selected { Circle().fill(accent).frame(width: 7, height: 7) }
+    }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+  }
+}
+
+/// Landscape games keep their renderer mounted behind a modal control panel.
+struct LandscapePause<Actions: View>: View {
+  let title: String
+  @Binding var presented: Bool
+  @ViewBuilder let actions: () -> Actions
+
+  var body: some View {
+    ZStack(alignment: .trailing) {
+      Color.black.opacity(0.54).ignoresSafeArea().onTapGesture { presented = false }
+      VStack(spacing: 8) {
+        HStack {
+          Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+          Spacer()
+          Circle().fill(accent).frame(width: 8, height: 8)
+          Text("Paused").font(.subheadline)
+        }
+        Divider()
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) { actions() }
+            .buttonStyle(PauseActionStyle())
+        }.scrollBounceBehavior(.basedOnSize)
+        Button("Resume") { presented = false }.buttonStyle(GoButton())
+      }.padding(.horizontal, 22).padding(.vertical, 12)
+        .frame(maxWidth: 410).background(ink.ignoresSafeArea())
+    }.foregroundStyle(linen).accessibilityAddTraits(.isModal)
+      .accessibilityAction(.escape) { presented = false }
+  }
+}
+
+private struct PauseActionStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    VStack(spacing: 0) {
+      HStack {
+        configuration.label.font(.headline)
+        Spacer()
+        Image(systemName: "chevron.right").foregroundStyle(quiet).font(.footnote)
+      }.frame(minHeight: 46).contentShape(Rectangle())
+      Divider()
+    }.opacity(enabled ? (configuration.isPressed ? 0.55 : 1) : 0.4)
+  }
+}

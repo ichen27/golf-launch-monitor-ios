@@ -63,10 +63,10 @@ private struct ImpactEntry: Identifiable {
 }
 
 private enum HomeSheet: Identifiable {
-  case game(GameMap, GameCamera), catalog, more, lab, settings
+  case game(GameMap, GameCamera, returning: Bool = false), catalog, more, lab, settings
   var id: String {
     switch self {
-    case .game(let map, _): return map.id
+    case .game(let map, _, _): return map.id
     case .catalog: return "catalog"
     case .more: return "more"
     case .lab: return "lab"
@@ -128,7 +128,7 @@ struct PlayHome: View {
       StrikeView(pilot: entry.pilot, state: state, map: entry.map,
         options: entry.options, resume: entry.resume) {
         if entry.resume == nil {
-          returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .lead : .horizontal)
+          returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .lead : .horizontal, returning: true)
         }
         impact = nil
       } done: { impact = nil }
@@ -202,8 +202,8 @@ struct PlayHome: View {
 
   @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
     switch item {
-    case .game(let map, let initialCamera):
-      GameSetup(map: map, initialCamera: initialCamera, backToCourses: {
+    case .game(let map, let initialCamera, let returning):
+      GameSetup(map: map, returningToPosition: returning, initialCamera: initialCamera, backToCourses: {
         advance { sheet = .catalog }
       }, openPilot: { pilot, options in
         advance { impact = ImpactEntry(map: map, pilot: pilot, options: options) }

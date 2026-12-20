@@ -128,14 +128,16 @@ struct GameSetup: View {
   let proceed: (GameOptions, GameCamera) -> Void
   @State private var options: GameOptions
   @State private var conditions = false
+  @State private var choosingPosition: Bool
   @State private var preview = false
   @State private var placement = false
   @State private var closeSetup = false
 
-  init(map: GameMap, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
+  init(map: GameMap, returningToPosition: Bool = false, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
        openPilot: @escaping (ImpactPilot, GameOptions) -> Void,
        proceed: @escaping (GameOptions, GameCamera) -> Void) {
     self.map = map
+    _choosingPosition = State(initialValue: returningToPosition)
     self.backToCourses = backToCourses
     _position = State(initialValue: PhonePosition(initialCamera))
     self.openPilot = openPilot
@@ -150,6 +152,8 @@ struct GameSetup: View {
           options.remember(for: map)
           openPilot(pilot, options)
         }
+      } else if map.mode == .course && !choosingPosition {
+        roundSettings
       } else {
         gameSettings
       }
@@ -162,21 +166,48 @@ struct GameSetup: View {
     }
   }
 
+  private func courseTitle(_ title: String, back: @escaping () -> Void) -> some View {
+    HStack {
+      Button(action: back) {
+        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+      }.buttonStyle(.plain).accessibilityLabel("Back").accessibilityIdentifier("closeSetup")
+      Text(title).font(.title.bold()).tracking(-0.7).accessibilityAddTraits(.isHeader)
+      Spacer()
+    }.padding(.horizontal, 8).padding(.vertical, 12)
+  }
+
+  private var roundSettings: some View {
+    VStack(spacing: 0) {
+      courseTitle("Play a Course", back: backToCourses)
+      ScrollView {
+        CoursePhoto(height: 212)
+        VStack(spacing: 0) {
+          courseHeading.padding(.vertical, 12)
+          courseSettings
+          DelayPicker()
+          Divider()
+          conditionsPanel
+        }.padding(.horizontal, 22)
+      }
+      Button {
+        choosingPosition = true
+      } label: {
+        HStack {
+          Text("Choose position")
+          Spacer()
+          Image(systemName: "arrow.right")
+        }
+      }.buttonStyle(GoButton()).accessibilityIdentifier("choosePosition")
+        .padding(.horizontal, 22).padding(.vertical, 16)
+    }
+  }
+
   private var gameSettings: some View {
     VStack(spacing: 0) {
-      if map.mode == .course {
-        Text("Set up round").font(.headline).frame(maxWidth: .infinity, minHeight: 56)
-          .overlay(alignment: .leading) {
-            Button(action: backToCourses) {
-              Image(systemName: "chevron.left").frame(width: 44, height: 44)
-            }.buttonStyle(.plain).accessibilityLabel("Back").accessibilityIdentifier("closeSetup")
-              .padding(.leading, 8)
-          }
-      }
       ScrollView {
         VStack(spacing: 0) {
           if map.mode == .course {
-            courseHeading.padding(.horizontal, 23)
+            courseTitle(map.name) { choosingPosition = false }
           } else {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
@@ -198,9 +229,7 @@ struct GameSetup: View {
               }.buttonStyle(.plain).accessibilityIdentifier("horizontalClose")
               Divider()
             }
-            if map.mode == .course {
-              courseSettings
-            } else if map.mode == .closest {
+            if map.mode == .closest {
               SettingPicker(title: "Flag", selection: $options.targetYards, choices: GameOptions.targets) {
                 "\($0) yd"
               }.accessibilityIdentifier("targetYards")
@@ -211,15 +240,9 @@ struct GameSetup: View {
                 ? "Check launch, club delivery and contact. Review saved frames in Sessions → Saved impacts."
                 : "See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
                 .font(.subheadline).foregroundStyle(quiet).padding(.top, 14)
-            } else {
+            } else if map.mode != .course {
               DelayPicker()
               Divider()
-              if map.mode == .course {
-                conditionsPanel
-              } else {
-                Text("Choose when the flight plays after your swing.")
-                  .font(.footnote).foregroundStyle(quiet).padding(.top, 12)
-              }
             }
           }.padding(.horizontal, 23)
         }
@@ -239,15 +262,14 @@ struct GameSetup: View {
     VStack(spacing: 15) {
       HStack {
         VStack(alignment: .leading, spacing: 5) {
-          Text(map.summary.uppercased())
-            .font(.caption2.bold()).tracking(1.5).foregroundStyle(quiet)
           Text(map.name).font(.title.bold()).tracking(-0.6)
+          Text(map.summary).font(.subheadline).foregroundStyle(quiet)
         }
         Spacer()
         if map.id == "pebble", HoleLayout.pebble != nil {
           Button { preview = true } label: {
-            Label("Preview holes", systemImage: "map").labelStyle(.iconOnly).font(.title3)
-              .frame(width: 46, height: 46).foregroundStyle(linen).background(panel, in: Circle())
+            Label("Preview", systemImage: "map").font(.subheadline)
+              .frame(minHeight: 46).foregroundStyle(linen)
           }.buttonStyle(.plain).accessibilityIdentifier("previewHoles")
         }
       }.padding(.top, 3)
