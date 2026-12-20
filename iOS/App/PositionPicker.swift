@@ -36,6 +36,13 @@ enum PhonePosition: String {
     }
   }
 
+  func instructions(recordOnly: Bool) -> String {
+    if recordOnly && self == .lead {
+      return "Mount the phone high across from you, clear of the shot. Turn the top edge left and leave room for early flight."
+    }
+    return instructions
+  }
+
   var instructions: String {
     switch self {
     case .behind:
@@ -43,7 +50,7 @@ enum PhonePosition: String {
     case .trail:
       return "Facing the target, place the phone behind the ball and to the right. Turn the top edge left to frame the clubhead and early flight."
     case .lead:
-      return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Choose your ball and check for a lock in the square."
+      return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Tilt down 45°–75° and keep the long edge level."
     }
   }
 }
@@ -51,6 +58,7 @@ enum PhonePosition: String {
 struct PositionPicker: View {
   @Binding var selection: PhonePosition
   @AppStorage("DimpleRTXDisabled") private var rtxDisabled = false
+  var recordOnly = false
   let showGuide: () -> Void
 
   var body: some View {
@@ -64,12 +72,12 @@ struct PositionPicker: View {
       VStack(alignment: .leading, spacing: 6) {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
           .font(.title3.bold()).accessibilityIdentifier("positionTitle")
-        if selection == .lead {
+        if selection == .lead && !recordOnly {
           Text("Regulation for play · Foam for replay only")
             .font(.footnote.weight(.semibold)).foregroundStyle(caution)
             .accessibilityIdentifier("leadNotice")
         }
-        Text(selection.instructions).font(.footnote).foregroundStyle(quiet)
+        Text(selection.instructions(recordOnly: recordOnly)).font(.footnote).foregroundStyle(quiet)
           .fixedSize(horizontal: false, vertical: true)
         if selection == .trail {
           Button(action: showGuide) {
@@ -78,7 +86,7 @@ struct PositionPicker: View {
           }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("horizontalGuide")
         }
       }.padding(.top, 4)
-      if RTXPack.installed != nil {
+      if !recordOnly && RTXPack.installed != nil {
         Divider()
         Toggle("Omniverse camera · Experimental", isOn: Binding(
           get: { !rtxDisabled }, set: { rtxDisabled = !$0 }))
@@ -143,7 +151,7 @@ struct PositionPicker: View {
     .buttonStyle(.plain)
     .accessibilityIdentifier("position." + position.rawValue)
     .accessibilityLabel(position.title)
-    .accessibilityHint(position.instructions)
+    .accessibilityHint(position.instructions(recordOnly: recordOnly))
     .accessibilityAddTraits(selected ? .isSelected : [])
     .position(x: point.x + (left ? -offset : offset), y: point.y)
   }

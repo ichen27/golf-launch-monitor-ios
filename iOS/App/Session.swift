@@ -139,6 +139,10 @@ final class Session: ObservableObject {
 
   static func liveSetup(defaults: UserDefaults = .standard) -> Calibration {
     var setup = Calibration.initial
+    // Camera startup also runs after foregrounding without a demo-to-live transition.
+    if let height = SideLensHeight.load(.trail, defaults: defaults) {
+      setup.height = Double(height.centimeters) / 100
+    }
     setup.foam = liveProfile(defaults: defaults)
     setup.opticalOnly = setup.foam == nil && defaults.bool(forKey: opticalKey)
     if setup.foam == nil, let data = defaults.data(forKey: studyKey), StudyPipeline.available {

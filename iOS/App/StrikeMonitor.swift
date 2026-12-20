@@ -167,17 +167,22 @@ final class StrikeConfig {
   @Published private(set) var update: StrikeProcessor.Update?
   private(set) var ground: StrikeGround?
   private(set) var surface = SurfaceMap()
-  private static let lensKey = "Dimple.impact.leadLensCM"
-  @Published var lensCM: Int {
-    didSet {
-      if !close { UserDefaults.standard.set(lensCM, forKey: Self.lensKey) }
-      refresh()
-    }
+  @Published private(set) var lensCM: Int
+  @Published private(set) var lensHeight: SideLensHeight?
+
+  func setLensHeight(_ value: SideLensHeight) {
+    guard !close, !watching, !captureLocked, !reviewing else { return }
+    lensHeight = value
+    lensCM = value.centimeters
+    value.save(.lead, defaults: defaults)
+    refresh()
   }
+
   @Published private(set) var teeMM: Int
   private let defaults: UserDefaults
   static let zoneRadius = 84
   @Published private(set) var zoneCenter: CGPoint
+  private var placedZone = false
   @Published private(set) var marking = false
   @Published private(set) var firstMark: CGPoint?
   @Published private(set) var target: CGPoint?
@@ -216,8 +221,9 @@ final class StrikeConfig {
     let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(for: golferID, defaults: defaults))
     club = initialClub
     self.close = close
-    let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
-    lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
+    let measured = close ? nil : SideLensHeight.load(.lead, defaults: defaults)
+    lensHeight = measured
+    lensCM = close ? 120 : (measured?.centimeters ?? 160)
     teeMM = close ? (initialClub == "Driver" ? 35 : 0)
       : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
@@ -277,6 +283,9 @@ final class StrikeConfig {
     status = nil
     camera.setFoamExposure(useFoam)
     refresh()
+    #if targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-testImpactSetup") { return }
+    #endif
     camera.start()
     camera.setHistoryEnabled(watching)
   }
@@ -292,11 +301,24 @@ final class StrikeConfig {
     update = nil
   }
 
-  var canStart: Bool {
-    guard !marking, !processing, !saveFailed, status == nil, ground != nil, let update else { return false }
-    return StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) == nil
-      && update.placementError == nil
+  var setupIssue: String? {
+    if let status { return status }
+    if processing || saveFailed { return "Finish saving the previous impact." }
+    if !close && lensHeight == nil { return "Enter the rear lens height above the mat in feet." }
+    if marking { return markError ?? (firstMark == nil
+      ? "Tap the near end of a mat edge parallel to play."
+      : "Tap farther along the same edge toward the target.") }
+    if !close && target == nil { return "Move the box onto the mat, then tap Align target." }
+    guard let update else { return "Waiting for camera and motion data…" }
+    if let adjustment = StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) {
+      let current = String(format: " · %.1f° down · %+.1f° roll", update.tilt, update.roll)
+      return adjustment + (abs(update.roll) > 1.5 && abs(update.roll) <= 90 ? " (within ±1.5° roll)" : "") + current
+    }
+    guard ground != nil else { return "Move the box onto the mat and realign the target." }
+    return update.placementError
   }
+
+  var canStart: Bool { setupIssue == nil }
 
   func setWatching(_ value: Bool) {
     guard !value || canStart else { return }
@@ -412,6 +434,24 @@ final class StrikeConfig {
       placement: .init(lensCM: lensCM, teeMM: teeMM,
         first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }))
     config.set(aim, marked: !close && !useFoam && opticalEnabled)
+    #if targetEnvironment(simulator)
+      // Exercise the standard geometry and readiness gates without injecting a ball or a shot.
+      if active, CommandLine.arguments.contains("-testImpactSetup") {
+        let tilt = close ? StrikeCapture.closeTilt : 58
+        preview = UIImage(contentsOfFile: Assets.file("Preview.jpg").path)?.cgImage
+        ground = StrikeGround(aim: aim, fov: 62, tilt: tilt, roll: 0, close: close)
+        rate = 240
+        update = .init(tilt: tilt, roll: 0, ball: nil, detected: nil, clubEdge: nil,
+          placementError: nil, burst: nil, exposure: 1 / 6000)
+      }
+    #endif
+  }
+
+  func undoAim() {
+    guard marking, !watching else { return }
+    firstMark = nil
+    markError = nil
+    refresh()
   }
 
   func toggleAim() {
@@ -441,26 +481,19 @@ final class StrikeConfig {
         markError = "This mount needs the target to the right."
         return
       }
-      direction = dx > 0 ? 1 : -1
+      let newDirection = dx > 0 ? 1.0 : -1.0
+      // Leave room for early flight unless the player has placed the box.
+      if newDirection != direction && !placedZone { zoneCenter.x = 959 - zoneCenter.x }
+      direction = newDirection
       target = point
       marking = false
       markError = nil
     } else {
+      placedZone = true
       let r = CGFloat(Self.zoneRadius)
       zoneCenter = CGPoint(x: min(959 - r, max(r, point.x.rounded())),
                            y: min(539 - r, max(r, point.y.rounded())))
     }
-    refresh()
-  }
-
-  func turn() {
-    guard !close, !watching else { return }
-    direction *= -1
-    zoneCenter.x = 959 - zoneCenter.x
-    firstMark = nil
-    target = nil
-    marking = false
-    markError = nil
     refresh()
   }
 
@@ -534,22 +567,11 @@ final class StrikeConfig {
     if let status { return status }
     if processing { return "Saving and analyzing · Wait for Ready" }
     if saveFailed { return "Save failed · Retry before the next swing" }
-    if marking {
-      return markError ?? (firstMark == nil
-        ? "Tap a point on the mat near the ball."
-        : "Tap a second point toward the target.")
-    }
+    if let setupIssue { return setupIssue }
     guard let update else { return "Starting camera…" }
     let found = update.detected == nil ? "" : "Ball found · "
-    if let adjustment = StrikeProcessor.alignment(
-      tilt: update.tilt, roll: update.roll, close: close)
-    {
-      return found + adjustment
-    }
-    guard ground != nil else { return "Point the camera down so the mat is in view." }
-    if let error = update.placementError { return found + error }
     if !watching {
-      return update.detected == nil ? "Move the box over the hitting area."
+      return update.detected == nil ? "Target aligned. You can start with an empty box."
         : "Ball found · Start to arm the camera"
     }
     if let ball = update.ball {

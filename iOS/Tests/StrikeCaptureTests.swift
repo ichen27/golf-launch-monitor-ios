@@ -195,6 +195,7 @@ final class StrikeCaptureTests: XCTestCase {
     monitor.mark(CGPoint(x: 250, y: 305))
     XCTAssertFalse(monitor.marking)
     XCTAssertEqual(monitor.direction, -1)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 639, y: 270))
     monitor.mark(CGPoint(x: 0, y: 540))
     XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 84, y: 455))
     XCTAssertEqual(monitor.firstMark, CGPoint(x: 600, y: 320))
@@ -202,6 +203,11 @@ final class StrikeCaptureTests: XCTestCase {
     monitor.toggleAim()
     XCTAssertNil(monitor.target)
     XCTAssertFalse(monitor.marking)
+    monitor.toggleAim()
+    monitor.mark(CGPoint(x: 250, y: 305))
+    monitor.mark(CGPoint(x: 600, y: 320))
+    XCTAssertEqual(monitor.direction, 1)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 84, y: 455))
     let close = StrikeMonitor(close: true)
     close.toggleAim()
     close.mark(CGPoint(x: 500, y: 320))
@@ -269,5 +275,59 @@ final class StrikeCaptureTests: XCTestCase {
     let ball = Launch(
       mph: 125, elevation: 16, direction: 3, impactSeconds: 1, medianPixelError: 0.2)
     XCTAssertNil(fit.predict(ball, nil))
+  }
+}
+
+extension StrikeCaptureTests {
+  @MainActor func testSeparateMeasuredHeightsForSideMounts() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set(3.5, forKey: PortraitLensHeight.key)
+    defaults.set(160, forKey: "Dimple.impact.leadLensCM")
+    let monitor = StrikeMonitor(defaults: defaults)
+    XCTAssertNil(monitor.lensHeight)
+    XCTAssertNil(SideLensHeight.load(.trail, defaults: defaults))
+    let trail = try XCTUnwrap(SideLensHeight(" 2,125 ", position: .trail))
+    trail.save(.trail, defaults: defaults)
+    XCTAssertEqual(trail.centimeters, 65)
+    XCTAssertEqual(Session.liveSetup(defaults: defaults).height, 0.65, accuracy: 0.0001)
+    XCTAssertNil(SideLensHeight.load(.lead, defaults: defaults))
+    let lead = try XCTUnwrap(SideLensHeight("6.5", position: .lead))
+    monitor.setLensHeight(lead)
+    XCTAssertEqual(monitor.lensCM, 198)
+    XCTAssertEqual(StrikeMonitor(defaults: defaults).lensHeight, lead)
+    XCTAssertEqual(StrikeMonitor(close: true, defaults: defaults).lensCM, 120)
+    XCTAssertEqual(SideLensHeight.load(.trail, defaults: defaults), trail)
+    XCTAssertEqual(defaults.double(forKey: PortraitLensHeight.key), 3.5)
+    for bad in ["", "12", "-3", "3.1234", "3ft", "NaN", "infinity", "1.2.3"] {
+      XCTAssertNil(SideLensHeight(bad, position: .trail))
+      XCTAssertNil(SideLensHeight(bad, position: .lead))
+    }
+    XCTAssertNil(SideLensHeight("1.5", position: .lead))
+    XCTAssertNil(SideLensHeight("6", position: .trail))
+    XCTAssertNil(SideLensHeight("3.5", position: .behind))
+    XCTAssertEqual(SideLensHeight("5.25", position: .trail)?.centimeters, 160)
+    XCTAssertEqual(SideLensHeight("8.2", position: .lead)?.centimeters, 250)
+  }
+
+  @MainActor func testLeadUndoClearsInvalidLineAndRequiresLiveGeometry() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let monitor = StrikeMonitor(defaults: defaults)
+    XCTAssertFalse(monitor.canStart)
+    monitor.setLensHeight(try XCTUnwrap(SideLensHeight("5", position: .lead)))
+    monitor.toggleAim()
+    monitor.mark(CGPoint(x: 250, y: 320))
+    monitor.mark(CGPoint(x: 253, y: 321))
+    XCTAssertNotNil(monitor.markError)
+    monitor.undoAim()
+    XCTAssertNil(monitor.firstMark)
+    XCTAssertNil(monitor.markError)
+    monitor.mark(CGPoint(x: 300, y: 270))
+    monitor.mark(CGPoint(x: 620, y: 270))
+    XCTAssertNotNil(monitor.target)
+    XCTAssertFalse(monitor.canStart, "A marked line alone cannot stand in for camera data")
   }
 }

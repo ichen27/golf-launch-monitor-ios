@@ -143,12 +143,12 @@ struct Help: View {
       Form {
         Section("1   Position") {
           Text(
-            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer position is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then tap Lens height and enter the distance from the mat to the rear lens."
+            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer position is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then enter the distance from the mat to the rear lens in decimal feet. Check the saved height whenever the stand moves."
           )
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "Tap the hitting spot or drag the box over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Mark aim. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
+            "Tap the hitting spot or drag the box over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Align target. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."

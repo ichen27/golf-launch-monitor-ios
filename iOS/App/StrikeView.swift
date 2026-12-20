@@ -19,6 +19,8 @@ struct StrikeView: View {
   @StateObject private var assist = HandsFree()
   @Environment(\.scenePhase) private var scene
   @State private var equipment = false
+  @State private var enteringHeight = false
+  @State private var lensFeet = ""
   @State private var leaving = false
   @State private var exiting = false
   @State private var returningToSetup = false
@@ -143,6 +145,9 @@ struct StrikeView: View {
       .rotationEffect(.degrees(90))
       .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
     }
+    .sideHeightEntry(.lead, presented: $enteringHeight, input: $lensFeet) {
+      monitor.setLensHeight($0)
+    }
     .alert("Session unavailable", isPresented: Binding(
       get: { failure != nil }, set: { if !$0 { failure = nil } })
     ) {
@@ -231,12 +236,31 @@ struct StrikeView: View {
             Button("Camera setup") { _ = monitor.pauseForInspection() }
               .frame(minHeight: 44).disabled(busy || monitor.unsaved)
           } else {
-            Button(startTitle, action: start).buttonStyle(GoButton())
-              .disabled(!canBegin)
-              .accessibilityIdentifier("startImpact")
+            setupAction
           }
         }
       }.padding(14).frame(width: min(278, width * 0.37)).surface()
+    }
+  }
+
+  private func editHeight() {
+    lensFeet = monitor.lensHeight?.display ?? ""
+    enteringHeight = true
+  }
+
+  @ViewBuilder private var setupAction: some View {
+    if !monitor.close && monitor.lensHeight == nil {
+      Button("Enter camera height", action: editHeight)
+        .buttonStyle(GoButton()).accessibilityIdentifier("impactLensHeight")
+    } else if monitor.marking || (!monitor.close && monitor.target == nil) {
+      Button(monitor.marking ? "Cancel alignment" : "Align target") { monitor.toggleAim() }
+        .buttonStyle(GoButton()).accessibilityIdentifier("strikeAim")
+    } else if canBegin {
+      Button(startTitle, action: start).buttonStyle(GoButton()).accessibilityIdentifier("startImpact")
+    } else {
+      Button("Check setup") {
+        failure = monitor.setupIssue ?? "Check the spin model or use Shot Lab for launch and replay."
+      }.buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
     }
   }
 
@@ -372,39 +396,43 @@ struct StrikeView: View {
     VStack(alignment: .leading, spacing: 6) {
       SetupBallPicker(useFoam: $monitor.useFoam)
         .disabled(linked).accessibilityIdentifier("strikeBall")
-      HStack {
-        if monitor.close {
-          StrikeClubPicker(monitor: monitor)
-        } else {
-          Button { monitor.turn() } label: {
-            Label("Target", systemImage: monitor.direction > 0 ? "arrow.right" : "arrow.left")
-          }.accessibilityIdentifier("strikeDirection")
+      if monitor.marking {
+        if monitor.firstMark != nil {
+          Button("Undo") { monitor.undoAim() }.frame(minHeight: 44)
         }
-        Spacer()
-        Button(monitor.marking ? "Cancel" : monitor.target == nil ? "Mark aim" : "Clear aim") {
-          monitor.toggleAim()
-        }.frame(minHeight: 42).accessibilityIdentifier("strikeAim")
-      }.font(.subheadline.bold()).foregroundStyle(accent)
-      HStack {
-        if !monitor.close { StrikeClubPicker(monitor: monitor) }
-        Spacer()
-        Button { equipment.toggle() } label: {
-          Label("Setup", systemImage: "slider.horizontal.3")
-        }.accessibilityLabel("Equipment and help").accessibilityIdentifier("impactEquipment")
-      }.font(.subheadline.bold()).frame(minHeight: 36)
-      if equipment {
-        if monitor.close {
-          Text("Lens 120 cm · Fixed mount").foregroundStyle(linen)
-        } else {
-          Stepper("Lens \(monitor.lensCM) cm", value: $monitor.lensCM, in: 50...250)
-            .accessibilityIdentifier("impactLensHeight")
-        }
+      } else {
+        HStack {
+          if monitor.close {
+            StrikeClubPicker(monitor: monitor)
+          } else if let height = monitor.lensHeight {
+            Button(action: editHeight) {
+              Label(height.display + " ft", systemImage: "ruler")
+            }.frame(minHeight: 44).accessibilityIdentifier("impactLensHeight")
+          }
+          Spacer()
+          if monitor.target != nil || monitor.close {
+            Button(monitor.target == nil ? "Align target" : "Realign") {
+              if monitor.target != nil { monitor.toggleAim() }
+              monitor.toggleAim()
+            }.frame(minHeight: 44).accessibilityIdentifier("strikeAim")
+          }
+        }.font(.subheadline.bold()).foregroundStyle(accent)
+        HStack {
+          if !monitor.close { StrikeClubPicker(monitor: monitor) }
+          Spacer()
+          Button { equipment.toggle() } label: {
+            Label("Setup", systemImage: "slider.horizontal.3")
+          }.accessibilityLabel("Equipment and help").accessibilityIdentifier("impactEquipment")
+        }.font(.subheadline.bold()).frame(minHeight: 36)
+      }
+      if equipment && !monitor.marking {
+        if monitor.close { Text("Fixed mount · Lens 3.94 ft").foregroundStyle(linen) }
         Stepper("Tee \(monitor.teeMM) mm",
           value: Binding(get: { monitor.teeMM }, set: { _ = monitor.setTeeHeight($0) }),
           in: Calibration.teeRangeMM)
           .disabled(!monitor.canSelectClub)
           .accessibilityIdentifier("impactTeeHeight")
-        Text("Measure the lens above the mat. Enter the gap under the ball, or 0 mm on the mat.")
+        Text("Enter the gap under the ball, or 0 mm on the mat.")
       }
       cameraReadout
       Toggle("Save every burst", isOn: monitor.useFoam ? $monitor.autoSave : .constant(true))
@@ -440,9 +468,11 @@ struct StrikeView: View {
   @ViewBuilder private var cameraReadout: some View {
     if let state = monitor.update {
       if !equipment || monitor.watching {
-        Text("Lens \(monitor.lensCM) cm · Tee \(monitor.teeMM) mm").font(.caption)
+        if monitor.close || monitor.lensHeight != nil {
+          Text("Lens \(monitor.lensHeight?.display ?? "3.94") ft · Tee \(monitor.teeMM) mm").font(.caption)
+        }
       }
-      if let ball = state.detected, let estimate = monitor.ground?.lensEstimateCM(ball),
+      if monitor.close || monitor.lensHeight != nil, let ball = state.detected, let estimate = monitor.ground?.lensEstimateCM(ball),
         abs(estimate - Double(monitor.lensCM)) > Double(monitor.lensCM) * 0.18 {
         Text("Ball size suggests a different height. Check the lens and tee.")
           .foregroundStyle(caution).font(.caption)
@@ -709,7 +739,7 @@ struct StrikePreview: View {
                 x: min(959, max(0, drag.location.x * 960 / w - 0.5)),
                 y: min(539, max(0, drag.location.y * 540 / h - 0.5))))
             }
-          ).accessibilityIdentifier("strikeZone")
+          ).accessibilityElement().accessibilityLabel("Hitting zone").accessibilityIdentifier("strikeZone")
         }
       }
     }.clipShape(RoundedRectangle(cornerRadius: 12))
