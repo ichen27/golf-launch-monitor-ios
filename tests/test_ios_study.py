@@ -29,8 +29,9 @@ class StudyKitTests(unittest.TestCase):
                 "HorizontalDenseBall.bin",
                 "HorizontalPrecisionNet.bin",
             }
-            for name in files | {"Delivery.bin", "dense.pt", "private.csv"}:
+            for name in files | {"dense.pt", "private.csv"}:
                 (models / name).write_text(name)
+            (models / "Delivery.bin").write_bytes(b"\x08\x04track\x01\x0c\x09delivery")
 
             def build(study, experiments="YES"):
                 return subprocess.run(

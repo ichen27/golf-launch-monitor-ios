@@ -1,4 +1,27 @@
+import AVFoundation
 import Foundation
+
+enum CaptureReadiness {
+  // Match the burst writer's existing minimum. The final write can still fail.
+  static let minimumBytes: Int64 = 256 * 1024 * 1024
+
+  static func check(cameraAllowed: Bool, free: Int64?) throws {
+    guard cameraAllowed else { throw Issue("Allow camera access in Settings to record.") }
+    if let free, free < minimumBytes {
+      throw Issue("Low storage. Free at least 256 MB before starting a recording.")
+    }
+  }
+
+  static func live() throws {
+    #if targetEnvironment(simulator)
+      let allowed = true  // Fixture playback has no camera.
+    #else
+      let allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    #endif
+    let space = try URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+    try check(cameraAllowed: allowed, free: space.volumeAvailableCapacity.map(Int64.init))
+  }
+}
 
 struct Reference: Codable {
   var player = ""
@@ -77,15 +100,39 @@ struct Shot: Identifiable, Codable {
   var sequence: Int?
   var hole: Int?
   var game: GameStroke?
+  struct StagedGame: Codable {
+    let receipt: UUID
+    let stroke: GameStroke
+  }
+  var stagedGame: StagedGame?
+
+  // A crash can leave either side of the atomic round write on disk.
+  // Until the receipt exists, the previous game remains authoritative.
+  mutating func resolveGame(in round: RoundRecord?) {
+    guard let staged = stagedGame else { return }
+    if let round, round.id == roundID, staged.stroke.id == id,
+      round.gameReceipts?[id.uuidString] == staged.receipt {
+      game = staged.stroke
+    }
+    stagedGame = nil
+  }
   var rangeFlight: RegulationProjection?
   // Portrait captures own their original movie in FullSwings. Keep the immutable
   // launch used by the game in rangeFlight, even if the clip is reanalyzed.
   var portraitClipID: UUID?
+  // Burst archives share the shot UUID. A retained analysis need not have raw frames.
+  var impactCamera: GameCamera?
+  // Equipment used by inference stays independent of editable session notes.
+  var impactClub: String?
+  // Frozen comparison and optional flight selection. Editing notes or reopening a shot
+  // must not rerun a model or change the launch used by the game.
+  var sharedImpact: SharedImpact?
+  var rtx: RTXReading?
   var status: String {
     if let error { return error }
     if portraitClipID != nil {
       if sourceSignal?.reviewOnly == true { return "Portrait · Review only" }
-      return launchForPlay == nil ? "Portrait · No read" : "Portrait · Experimental"
+      return game == nil && launchForPlay == nil ? "Portrait · No read" : "Behind · Estimated"
     }
     return analysis?.status
       ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed")
@@ -133,10 +180,15 @@ enum Store {
       ?? []
     return folders.compactMap { folder -> Shot? in
       guard
-        let s = try? decoder.decode(
+        var s = try? decoder.decode(
           Shot.self, from: Data(contentsOf: folder.appendingPathComponent("shot.json"))),
         s.id.uuidString == folder.lastPathComponent
       else { return nil }
+      if s.stagedGame != nil, let id = s.roundID {
+        let file = RoundRecord.directory.appendingPathComponent(id.uuidString + ".json")
+        let room = (try? Data(contentsOf: file)).flatMap { try? decoder.decode(RoundRecord.self, from: $0) }
+        s.resolveGame(in: room)
+      }
       return s
     }.sorted { $0.date > $1.date }
   }
@@ -160,6 +212,42 @@ enum ClubBag {
     Group(title: "Hybrids", clubs: (2...9).map { "\($0) hybrid" }),
     Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "6 wood", "7 wood", "8 wood", "9 wood"]),
   ]
+  // Only labels with an actual regulation impact profile can score foam.
+  // A head mass by itself cannot supply a contact model.
+  static func foamPlayable(_ name: String) -> Bool {
+    guard !name.isEmpty, valid(name) else { return false }
+    let key = name.hasSuffix("°") ? String(name.prefix(2)) : name
+    return ["Driver", "3 wood", "5 wood", "4 iron", "5 iron", "6 iron", "7 iron",
+      "8 iron", "9 iron", "PW", "GW", "SW", "LW"].contains(key)
+  }
+  /// Remember a measured setup per view and club. Never infer the height of
+  /// an iron from the last driver, even when both use the same hitting zone.
+  enum TeeSetup: String {
+    case trail, lead
+
+    private func key(_ club: String) -> String { "Dimple.\(rawValue).teeMM.\(club)" }
+
+    func saved(_ club: String, defaults: UserDefaults = .standard) -> Int? {
+      guard !club.isEmpty, ClubBag.valid(club) else { return nil }
+      let legacy = self == .trail && club == "Driver"
+        ? defaults.object(forKey: "Dimple.trailDriverTeeMM") as? Int : nil
+      guard let value = defaults.object(forKey: key(club)) as? Int ?? legacy,
+        Calibration.teeRangeMM.contains(value) else { return nil }
+      return value
+    }
+
+    func height(_ club: String, defaults: UserDefaults = .standard) -> Int {
+      saved(club, defaults: defaults) ?? (club == "Driver" ? 35 : 0)
+    }
+
+    func remember(_ height: Int, for club: String, defaults: UserDefaults = .standard) {
+      guard !club.isEmpty, ClubBag.valid(club), Calibration.teeRangeMM.contains(height) else {
+        return
+      }
+      defaults.set(height, forKey: key(club))
+    }
+  }
+
   static let key = "SwingScope.liveClub"
   static func valid(_ name: String) -> Bool {
     name.isEmpty || groups.contains { $0.clubs.contains(name) }

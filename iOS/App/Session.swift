@@ -16,30 +16,70 @@ final class Session: ObservableObject {
     }
   }
   @Published var reference = Reference(club: ClubBag.current())
+  var trailScoringIssue: String? {
+    guard !demo, let round, round.mode != .shotLab, round.camera == .horizontal else { return nil }
+    if calibration.foam != nil {
+      guard ClubBag.foamPlayable(reference.club) else {
+        return "For foam scoring choose Driver, 3 or 5 wood, 4–9 iron or a wedge. Other clubs are review-only in Shot Lab."
+      }
+      if format?.fps != 240 || !ClubLab.available {
+        return "Foam scoring requires 240 fps and the club model. Use Shot Lab for review."
+      }
+    } else if SpinModels.current == nil {
+      return "Spin model missing. Use Shot Lab to review launch without scoring."
+    }
+    return nil
+  }
+
+  private func canSwitchClub(_ name: String) -> Bool {
+    if phase != .setup, let round, round.camera == .horizontal, round.mode != .shotLab,
+      calibration.foam != nil, !ClubBag.foamPlayable(name) {
+      notice = "This club is review-only for foam. Club selection unchanged."
+      return false
+    }
+    return true
+  }
+
   func selectClub(_ club: String, defaults: UserDefaults = .standard) {
+    let restore = ClubBag.TeeSetup.trail.height(club, defaults: defaults)
+    let height = club == reference.club && (0...Calibration.maximumTee).contains(calibration.tee)
+      ? Int((calibration.tee * 1000).rounded()) : restore
+    setEquipment(height, club: club, remember: false, defaults: defaults)
+  }
+
+  /// A spoken selection and a tap restore exactly the same measured clearance.
+  func selectDetectedClub(_ name: String, defaults: UserDefaults = .standard) -> Bool {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      ClubBag.valid(club)
-    else { return }
-    reference.club = club
-    defaults.set(club, forKey: ClubBag.key)
-    if automatic { camera.setClub(club, tee: calibration.tee) }
+      !name.isEmpty, ClubBag.valid(name), canSwitchClub(name) else { return false }
+    selectClub(name, defaults: defaults)
+    return reference.club == name
   }
 
   func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
+    setEquipment(millimeters, club: club, remember: true, defaults: defaults)
+  }
+
+  private func setEquipment(
+    _ millimeters: Int, club: String, remember: Bool, defaults: UserDefaults
+  ) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      (0...70).contains(millimeters), ClubBag.valid(club)
+      Calibration.teeRangeMM.contains(millimeters), ClubBag.valid(club), canSwitchClub(club)
     else { return }
+    if remember { ClubBag.TeeSetup.trail.remember(millimeters, for: club, defaults: defaults) }
     let height = Double(millimeters) / 1000
     if height != calibration.tee {
       calibration.tee = height
       if phase == .ready { updateTrigger(.waiting) }
     }
-    selectClub(club, defaults: defaults)
+    reference.club = club
+    defaults.set(club, forKey: ClubBag.key)
+    if automatic { camera.setClub(club, tee: height) }
   }
   @Published var rounds = RoundRecord.list()
   @Published var round: RoundRecord?
   @Published var saved = Store.list()
   @Published var selected: Shot?
+  @Published private(set) var newRecordingID: UUID?
   @Published var notice: String?
   @Published var seconds = 0
   @Published var example = Example.iron
@@ -105,6 +145,14 @@ final class Session: ObservableObject {
     defaults: UserDefaults = .standard,
     preset: URL = URL.applicationSupportDirectory.appendingPathComponent("DefaultPracticeBall.json")
   ) -> PracticeBall? {
+    if let shared = SetupBallPreference.current(defaults) {
+      return shared.useFoam ? shared.profile : nil
+    }
+    // Older builds had separate choices. Carry over a confirmed Behind
+    // foam setup when the horizontal camera was still set to Regulation.
+    if defaults.data(forKey: profileKey) == nil, let ball = PortraitSetup.confirmedFoam(in: defaults) {
+      return ball
+    }
     if defaults.string(forKey: profileKey) == "Regulation" { return nil }
     guard let data = defaults.data(forKey: profileKey) ?? (try? Data(contentsOf: preset)),
       let profile = try? JSONDecoder().decode(PracticeBall.self, from: data), profile.isValid
@@ -112,7 +160,7 @@ final class Session: ObservableObject {
     return profile
   }
 
-  func selectBall(_ foam: PracticeBall?) {
+  func selectBall(_ foam: PracticeBall?, defaults: UserDefaults = .standard) {
     guard phase == .setup, foam?.isValid != false else { return }
     if demo {
       if example.isFoam != (foam != nil) {
@@ -121,12 +169,11 @@ final class Session: ObservableObject {
       }
       return
     }
-    if let foam {
-      UserDefaults.standard.set(try? JSONEncoder().encode(foam), forKey: Self.profileKey)
-    } else {
-      UserDefaults.standard.set("Regulation", forKey: Self.profileKey)
-    }
+    SetupBallPreference.save(foam, defaults: defaults)
     if calibration.foam != foam {
+      let saved = Self.liveSetup(defaults: defaults)
+      calibration.opticalOnly = saved.opticalOnly
+      calibration.study = saved.study
       calibration.foam = foam
       clearDetection()
       reference.ballType = ""
@@ -134,6 +181,7 @@ final class Session: ObservableObject {
   }
   @Published var hasBall = false
   @Published private(set) var ballConfirmed = false
+  @Published private(set) var slowScan = false
   @Published private(set) var zone = PlacementZone()
   @Published private(set) var candidate: Pixel?
   @Published private(set) var surface = SurfaceMap()
@@ -157,6 +205,7 @@ final class Session: ObservableObject {
     outsideBall = nil
     hasBall = false
     ballConfirmed = false
+    slowScan = false
     confirmedAt = -Double.infinity
   }
 
@@ -168,6 +217,7 @@ final class Session: ObservableObject {
 
   func setZone(_ p: Pixel) {
     zone = PlacementZone(p)
+    surface = SurfaceMap()
     clearDetection()
   }
 
@@ -178,8 +228,10 @@ final class Session: ObservableObject {
     hasBall = true
   }
 
-  func updateBall(_ candidates: [Pixel]) {
-    let match = alignment.update(candidates, in: zone)
+  func updateBall(_ points: [Pixel], age: TimeInterval = 0) {
+    slowScan = age >= BallAlignment.freshness
+    let candidates = slowScan ? [] : points
+    let match = alignment.update(candidates, in: zone.projected(in: calibration))
     candidate = alignment.candidate
     outsideBall =
       candidate == nil
@@ -190,24 +242,36 @@ final class Session: ObservableObject {
     if let match, ballConfirmed {
       if phase == .setup { calibration.ball = match }
       hasBall = true
-      confirmedAt = ProcessInfo.processInfo.systemUptime
+      confirmedAt = ProcessInfo.processInfo.systemUptime - age
     }
   }
 
   var showDetection: Bool {
-    !demo && phase == .ready && (locatingBall || (inspectCamera && readyToSwing))
+    !demo && phase == .ready
+      && (locatingBall || (readyToSwing && (inspectCamera || round?.mode == .shotLab)))
   }
   var candidateUsable: Bool {
     guard let candidate else { return false }
+    guard zone.ground(calibration)?.contains(candidate) == true else { return false }
     if phase == .setup { return calibration.inRange(candidate) }
     return calibration.placed(at: candidate) != nil
   }
+  // A preview is only a placement check. SwingTrigger independently verifies
+  // the actual resting footprint at sensor cadence before inviting a swing.
+  var zoneStatus: String {
+    if slowScan { return "Slow scan" }
+    guard candidate != nil else { return outsideBall == nil ? "No ball yet" : "Outside box" }
+    guard candidateUsable else { return "Out of range" }
+    return canStartTracking ? "Ball found" : "Hold still"
+  }
+
   var placementHint: String {
+    if slowScan { return "Detection delayed · wait for a fresh scan" }
     guard candidate != nil else {
-      return outsideBall == nil ? swingStatus : "Move the ball inside the square"
+      return outsideBall == nil ? swingStatus : "Move the ball inside the box"
     }
     if !candidateUsable { return "Move ball off stripes or adjust setup" }
-    return "Hold the ball still"
+    return canStartTracking ? "Ball found · checking stability" : "Hold the ball still"
   }
   func updateTrigger(_ event: SwingTrigger.Event) {
     readyToSwing = event == .armed
@@ -215,7 +279,7 @@ final class Session: ObservableObject {
     switch event {
     case .waiting:
       inspectCamera = false
-      swingStatus = "Place the ball inside the square"
+      swingStatus = "Place the ball inside the box"
     case .armed: swingStatus = "Ready · swing now"
     case .impact:
       swingStatus = "Checking ball"
@@ -229,14 +293,14 @@ final class Session: ObservableObject {
   // while marking the mat. PlacementTracker supplies the origin for each shot.
   var gameSetup: Calibration? {
     if demo { return calibration }
-    guard let point = zone.previewPoint(in: calibration) else { return nil }
+    guard let point = zone.projected(in: calibration).previewPoint(in: calibration) else { return nil }
     var setup = calibration
     setup.ball = point
     return setup
   }
 
   var canStartTracking: Bool {
-    demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < 0.85)
+    demo || (ballConfirmed && ProcessInfo.processInfo.systemUptime - confirmedAt < BallAlignment.freshness)
   }
   @Published var movement = false
   private var timer: Timer?
@@ -392,7 +456,7 @@ final class Session: ObservableObject {
   }
 
   private var reservations = [UUID: (round: UUID?, sequence: Int)]()
-  private var pendingImpacts: Int { reservations.count - reviewWrites }
+  var pendingImpacts: Int { reservations.count - reviewWrites }
 
   func nextSequence(in id: UUID) -> Int {
     let pending = reservations.values.filter { $0.round == id }.map { $0.sequence }.max() ?? 0
@@ -522,6 +586,7 @@ final class Session: ObservableObject {
         self.demo = false
         self.phase = .setup
         self.calibration = Self.liveSetup()
+        self.calibration.tee = Double(ClubBag.TeeSetup.trail.height(self.reference.club)) / 1000
         self.preview = nil
         self.findBall()
         self.format = nil
@@ -534,7 +599,8 @@ final class Session: ObservableObject {
               self.calibration.readout = info.savedReadout()
             }
             let show = self.phase == .setup || self.showDetection
-            if show || self.automaticResult == nil {
+            // Shot Lab keeps the viewfinder live while the ball is locked and during analysis.
+            if show || self.automaticResult == nil || self.round?.mode == .shotLab {
               self.preview = frame
               self.format = info
             }
@@ -554,7 +620,7 @@ final class Session: ObservableObject {
               }
             }
             if show, let marks {
-              self.updateBall(marks)
+              self.updateBall(marks.points, age: ProcessInfo.processInfo.systemUptime - marks.began)
               if self.phase == .setup, info.width == 1920, info.height == 1080,
                 self.ballConfirmed, self.calibration.foam == nil
               {
@@ -580,6 +646,13 @@ final class Session: ObservableObject {
   }
   func lockForPlay() {
     do {
+      if !demo {
+        try CaptureReadiness.live()
+        if let issue = trailScoringIssue { throw Issue(issue) }
+      }
+      guard demo || zone.ground(calibration) != nil else {
+        throw Issue("Move the center of the box onto the mat and check lens height.")
+      }
       guard let setup = gameSetup, format != nil, demo || setup.matStart != nil else {
         throw Issue("Check the ball zone and mark both aim points.")
       }
@@ -602,7 +675,7 @@ final class Session: ObservableObject {
   func lock() {
     do {
       guard hasBall, format != nil else {
-        throw Issue("Place the square over the resting ball.")
+        throw Issue("Place the box over the resting ball.")
       }
       _ = try calibration.solve()
       lockCamera()
@@ -613,6 +686,7 @@ final class Session: ObservableObject {
     guard phase == .ready, let info = format else { return }
     var shot = Shot(calibration: calibration, capture: info, reference: reference)
     do {
+      if !demo { try CaptureReadiness.live() }
       try link(&shot)
       if demo {
         shot.reference = Reference()
@@ -682,9 +756,12 @@ final class Session: ObservableObject {
         let impactWindow = writer != nil
         let study = StudyPipeline.options(
           item.calibration, fps: item.capture.fps, automatic: impactWindow)
+        let useRTX = !item.capture.demo && item.capture.width == 1920
+          && item.capture.height == 1080 && !study.enabled && RTXPack.directory != nil
+          && StudyPipeline.supportsRTX(item.calibration, fps: item.capture.fps)
         var analysis = try await StudyPipeline.detect(
           item.movie, setup: item.calibration, fps: item.capture.fps, automatic: impactWindow,
-          driver: item.reference.club == "Driver")
+          driver: item.reference.club == "Driver", rtx: useRTX)
         // Backup windows can include another motion. Only play a fit at the
         // proposed event, never a stray trajectory from the surrounding history.
         if item.sourceSignal == .motion || item.sourceSignal == .assisted,
@@ -706,11 +783,22 @@ final class Session: ObservableObject {
           analysis = await ClubLab.projectFoam(
             analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
             fps: item.capture.fps)
-        } else if (study.spin || item.reference.club == "Driver"), analysis.launch != nil {
+        } else if analysis.launch != nil {
+          // Use the selection frozen with this recording, even if the player
+          // has changed clubs while a previous shot is in the analysis queue.
+          if !item.capture.demo && !study.enabled {
+            if analysis.spin?.source != .unavailable {
+              analysis.status = "Launch from video"
+            } else if item.calibration.opticalOnly != true {
+              analysis.status = "Launch saved without spin · unscored"
+            }
+          }
           do {
             analysis = try await StudyPipeline.refine(
               analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
-              fps: item.capture.fps, automatic: impactWindow)
+              fps: item.capture.fps, automatic: impactWindow, demo: item.capture.demo,
+              slowShutter: item.capture.slowShutter,
+              includeDelivery: item.mapID == GameMap.shotLab.id)
             if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
               log?.record("driver club speed", value: delivery.speed, shot: item.id)
             }
@@ -725,11 +813,12 @@ final class Session: ObservableObject {
             reason: analysis.spin?.reason)
         }
         shot.analysis = analysis
-        if shot.calibration.foam == nil, let l = shot.launchForPlay, l.valid {
-          shot.rangeFlight = StudyPipeline.project(
-            .init(
-              mph: l.speed, elevation: l.loft, direction: l.direction, rpm: l.spin, axis: l.axis),
-            optical: analysis.spin?.source == .optical, study: study.flight)
+        shot.freezeTrailImpact(study: study)
+        if useRTX, !moved, let launch = analysis.launch, shot.launchForPlay?.valid == true {
+          let evidence = await RTXInference.shared.movie(item.movie, view: "trail",
+            anchor: item.calibration.ball, impact: launch.impactSeconds,
+            club: item.reference.club, teeMM: item.calibration.tee * 1000)
+          shot.applyRTX(evidence)
         }
       } catch { shot.error = error.localizedDescription }
       do {
@@ -745,7 +834,9 @@ final class Session: ObservableObject {
           // A late clip stays in history but cannot advance a second lie or a new round.
           guard token == watchID, item.roundID == round?.id else { return }
           let reply = automaticResult
-          if writer == nil || shot.launchForPlay?.valid == true {
+          // Lab shots have no turn or flight to wait for. Keep the same tracker
+          // and rolling video buffer running. Examples still advance one at a time.
+          if writer == nil || (round?.mode != .shotLab && shot.launchForPlay?.valid == true) {
             disarm("turn completed")
             phase = .ready
           } else if pendingImpacts == 1 {
@@ -755,6 +846,7 @@ final class Session: ObservableObject {
           return
         }
         selected = shot
+        newRecordingID = shot.id
       } catch {
         log?.record("metadata write failed", shot: item.id)
         notice = error.localizedDescription

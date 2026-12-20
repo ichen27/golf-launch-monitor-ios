@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import CoreML
+import SwiftUI
 import UIKit
 import XCTest
 import simd
@@ -142,6 +143,141 @@ final class FlightTests: XCTestCase {
     XCTAssertFalse(different.contains { $0.probability == 0.6 })
   }
 
+  func testProjectedMatMatchesTheDetectionFootprintInBothOrientations() throws {
+    for portrait in [true, false] {
+      var c = Calibration.initial
+      c.focal = 680
+      c.up = portrait ? V3(-1, 0, 0) : V3(0, 1, 0)
+      c.height = 0.9
+      c.tee = 0.03
+      let center = portrait ? Pixel(695, 240) : Pixel(440, 410)
+      func guide(at p: Pixel?) throws -> GroundGuide {
+        try XCTUnwrap(GroundGuide(calibration: c, center: center, half: 92,
+          forward: V3(0, 0, 1), ball: p, length: 3, wallHeight: 0.35))
+      }
+      let empty = try guide(at: nil)
+      let placed = try guide(at: center)
+      XCTAssertEqual(empty.footprint, placed.footprint)
+      XCTAssertTrue(placed.contains(center))
+      XCTAssertTrue(placed.corners.allSatisfy(placed.contains))
+      XCTAssertLessThan(placed.corners[2].distance(placed.corners[3]),
+                        placed.corners[0].distance(placed.corners[1]))
+      XCTAssertGreaterThan(placed.floor[0].distance(placed.roof[0]), 4)
+      XCTAssertGreaterThan(placed.left[0].distance(placed.left[3]), 8)
+      XCTAssertGreaterThan(placed.left[0].distance(placed.right[0]),
+                           placed.left[1].distance(placed.right[1]))
+      XCTAssertNotEqual(placed.axis[0], center, "Floor lies under the tee")
+      XCTAssertEqual(placed.grid.count, 6)
+      XCTAssertTrue(placed.chevrons.allSatisfy { $0.count == 3 })
+      let outside = portrait ? Pixel(609, 326) : Pixel(526, 324)
+      XCTAssertFalse(placed.contains(outside))
+      XCTAssertNil(try guide(at: outside).ball)
+      if portrait {
+        let zone = PortraitZone(minX: 603, maxX: 787, minY: 148, maxY: 332,
+                                footprint: placed.footprint)
+        let saved = try JSONDecoder().decode(PortraitZone.self, from: JSONEncoder().encode(zone))
+        XCTAssertTrue(saved.contains(center))
+        XCTAssertFalse(saved.contains(outside))
+      } else {
+        let tracker = PlacementTracker(zone: PlacementZone(center), setup: c)
+        XCTAssertTrue(tracker.zone.contains(center))
+        XCTAssertFalse(tracker.zone.contains(Pixel(536, 320)))
+        XCTAssertEqual(tracker.zone.candidate([Pixel(536, 320), center]), center)
+      }
+      c.up = .zero
+      XCTAssertNil(GroundGuide(calibration: c, center: center, half: 92,
+        forward: V3(0, 0, 1), ball: nil, length: 3, wallHeight: 0.35))
+    }
+  }
+
+  func testProjectedMatRetainsOffCenterPlacementsBeforeAndAfterAim() throws {
+    var c = Calibration.initial
+    c.up = simd_normalize(V3(-0.035, 0.943, -0.331))
+    c.focal = 677
+    let mark = Pixel(560, 345)
+    for x in [-70.0, 70] {
+      for y in [-70.0, 70] {
+        let area = PlacementZone(Pixel(mark.x + x, mark.y + y))
+        let preview = try XCTUnwrap(area.ground(c))
+        XCTAssertTrue(preview.contains(mark))
+        c.matStart = Pixel(370, 480)
+        c.target = Pixel(610, 360)
+        let aimed = try XCTUnwrap(area.ground(c, ball: mark))
+        XCTAssertEqual(aimed.corners, preview.corners)
+        XCTAssertEqual(aimed.ball, mark)
+        c.matStart = nil
+      }
+    }
+    c.up = simd_normalize(V3(-0.9965, 0.0115, -0.083))
+    let small = try XCTUnwrap(GroundGuide(calibration: c, center: Pixel(656.5, 237.5), half: 39.5,
+      forward: V3(0, 0, 1), ball: nil, length: 6, wallHeight: 0.48))
+    XCTAssertTrue(small.contains(Pixel(656, 202)))
+  }
+
+  @MainActor
+  func testRenderGroundAtLeadAndCloseTrailMounts() throws {
+    for close in [false, true] {
+      let aim = StrikeProcessor.Aim(x: close ? 400 : 320, y: close ? 335 : 270,
+        direction: 1, zoneRadius: 84,
+        placement: .init(lensCM: close ? 120 : 160, teeMM: 0, first: nil, second: nil))
+      let ground = try XCTUnwrap(StrikeGround(aim: aim, fov: 65,
+        tilt: close ? 52.38 : 58, roll: 2, close: close))
+      let overlay = GroundOverlay(guide: ground.guide, portrait: false, locked: false)
+        .frame(width: 640, height: 360)
+        .background(Color(red: 0.13, green: 0.27, blue: 0.19))
+      let image = try XCTUnwrap(ImageRenderer(content: overlay).uiImage)
+      let attachment = XCTAttachment(image: image)
+      attachment.name = close ? "Close Trail floor" : "Lead floor"
+      attachment.lifetime = .keepAlways
+      add(attachment)
+      XCTAssertFalse(ground.guide.sections.isEmpty)
+      for panel in ground.guide.sections {
+        XCTAssertEqual(panel.count, 4)
+        XCTAssertTrue(panel.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+      }
+      // Both walls must fit the camera near the launch position.
+      for wall in [ground.guide.left, ground.guide.right] {
+        for p in [wall[0], wall[3]] {
+          XCTAssertTrue((0..<960).contains(p.x) && (0..<540).contains(p.y))
+        }
+      }
+    }
+  }
+
+  func testGroundRejectsSkyAndDegenerateHeading() {
+    var c = Calibration.initial
+    c.up = V3(-1, 0, 0)
+    c.focal = 677
+    for (center, vector) in [(Pixel(300, 200), V3(0, 0, 1)), (Pixel(740, 220), c.up),
+                              (Pixel(740, 220), V3(.nan, 0, 1))] {
+      XCTAssertNil(GroundGuide(calibration: c, center: center, half: 120, forward: vector,
+        ball: nil, length: 6, wallHeight: 0.48))
+    }
+  }
+
+  func testLiveShaftRequiresRepeatImageEvidenceInCorrectOrientation() throws {
+    for upright in [true, false] {
+      var data = [UInt8](repeating: 127, count: 960 * 540)
+      let seed = upright ? Pixel(260, 670) : Pixel(660, 410)
+      for v in 0...200 {
+        for u in -1...1 {
+          let x = Int(seed.x) + u, y = Int(seed.y) - v
+          data[upright ? (539 - x) * 960 + y : y * 960 + x] = 35
+        }
+      }
+      let provider = try XCTUnwrap(CGDataProvider(data: Data(data) as CFData))
+      let frame = try XCTUnwrap(CGImage(width: 960, height: 540, bitsPerComponent: 8,
+        bitsPerPixel: 8, bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+      let shaft = try XCTUnwrap(AddressShaft.measure(frame, seed: seed, diameter: 10, portrait: upright))
+      XCTAssertEqual(shaft.tilt, 0, accuracy: 2)
+      XCTAssertFalse(AddressShaft.agrees(nil, shaft, diameter: 10))
+      XCTAssertTrue(AddressShaft.agrees(shaft, shaft, diameter: 10))
+      let wrong = SwingShaft(top: Pixel(250, 300), bottom: Pixel(100, 360))
+      XCTAssertFalse(AddressShaft.agrees(shaft, wrong, diameter: 10))
+    }
+  }
+
   func testSquareIncludesCornersAndKeepsAim() throws {
     let shallow = try Assets.replay()
     let far = Pixel(shallow.ball.x - 99, shallow.ball.y - 99)
@@ -226,6 +362,9 @@ final class FlightTests: XCTestCase {
     XCTAssertTrue(state.calibration.inRange(anchor))
     state.setZone(Pixel(480, 130))
     XCTAssertNil(state.gameSetup)
+    state.calibration.up = V3(0, 1, 0)
+    state.lockForPlay()
+    XCTAssertEqual(state.notice, "Move the center of the box onto the mat and check lens height.")
   }
 
   func testZoneReacquiresAndFreezesPlacementThroughImpact() throws {
@@ -255,6 +394,104 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(tracker.observe(empty, at: 0.92), .impact)
     XCTAssertEqual(tracker.observe(empty, at: 1.16), .complete)
     XCTAssertEqual(tracker.placement?.ball, moved)
+  }
+
+  func testTrailNeedsARepeatSightingAfterOneMissDuringWarmup() throws {
+    let c = try Assets.replay()
+    let ball = try floorFrame(center: c.ball)
+    let zone = PlacementZone(c.ball)
+    var tracker = PlacementTracker(zone: zone, setup: c)
+    // The first eligible preview after 78 ms is frame 19 at 240 fps. A
+    // missed scan can land 158 ms into a 160 ms rest check.
+    for i in 0..<76 {
+      let t = Double(i) / 240
+      if i % 19 == 0 { tracker.scan(i == 57 ? [] : [c.ball], at: t) }
+      XCTAssertEqual(tracker.observe(ball, at: t), .waiting)
+    }
+    let time = 76.0 / 240
+    var repeatedMiss = tracker
+    repeatedMiss.scan([], at: time)
+    XCTAssertNil(repeatedMiss.placement)
+    repeatedMiss.scan([c.ball], at: time + 0.08)
+    XCTAssertNil(repeatedMiss.placement)
+
+    var moved = tracker
+    moved.scan([Pixel(c.ball.x + 12, c.ball.y)], at: time)
+    XCTAssertNil(moved.placement)
+
+    var expired = tracker
+    XCTAssertEqual(expired.observe(ball, at: 1), .waiting)
+    XCTAssertNil(expired.placement)
+
+    tracker.scan([c.ball], at: time)
+    XCTAssertEqual(tracker.observe(ball, at: time), .armed)
+  }
+
+  func testTrailDoesNotBridgeAMissOnTentativePlacement() throws {
+    let c = try Assets.replay()
+    var tracker = PlacementTracker(zone: PlacementZone(c.ball), setup: c)
+    tracker.scan([c.ball], at: 0)
+    tracker.scan([c.ball], at: 0.08)
+    XCTAssertNotNil(tracker.placement)
+    tracker.scan([], at: 0.16)
+    XCTAssertNil(tracker.placement)
+    tracker.scan([c.ball], at: 0.24)
+    XCTAssertNil(tracker.placement)
+  }
+
+  func testTrailPreflightDetectsFoamAndRejectsStaleScans() throws {
+    let state = Session()
+    state.demo = false
+    state.calibration.focal = 680
+    state.calibration.height = 0.6
+    state.calibration.up = V3(0, sqrt(1 - 0.35 * 0.35), -0.35)
+    state.calibration.foam = PracticeBall(grams: 7)
+    let ball = Pixel(565, 265)
+    let zone = Pixel(570, 280)
+    state.setZone(zone)
+    XCTAssertFalse(state.hasBall, "Marking an empty box cannot mark a ball")
+    XCTAssertEqual(state.zoneStatus, "No ball yet")
+    state.updateBall([Pixel(690, 280)])
+    XCTAssertEqual(state.zoneStatus, "Outside box")
+    let frame = try floorFrame(center: ball)
+    let points = try Detector().teeCandidates(frame)
+    state.updateBall(points)
+    XCTAssertEqual(state.zoneStatus, "Hold still")
+    state.updateBall(points)
+    XCTAssertEqual(state.zoneStatus, "Ball found")
+    XCTAssertFalse(state.readyToSwing, "A preview match is not an armed trigger")
+    XCTAssertEqual(state.gameSetup?.ball, zone)
+
+    state.updateBall(points, age: BallAlignment.freshness)
+    XCTAssertEqual(state.zoneStatus, "Slow scan")
+    XCTAssertFalse(state.canStartTracking)
+    state.updateBall(points)
+    XCTAssertFalse(state.canStartTracking, "Both scans must be fresh")
+    state.updateBall(points)
+    XCTAssertTrue(state.canStartTracking)
+    state.updateBall([])
+    XCTAssertEqual(state.zoneStatus, "No ball yet")
+    XCTAssertFalse(state.canStartTracking)
+
+    state.setZone(Pixel(565, 150))
+    // The far edge of the former square lies beyond the projected mat.
+    let excluded = Pixel(565, 65)
+    XCTAssertTrue(state.zone.contains(excluded))
+    XCTAssertFalse(try XCTUnwrap(state.zone.ground(state.calibration)).contains(excluded))
+    state.updateBall([excluded])
+    state.updateBall([excluded])
+    XCTAssertEqual(state.zoneStatus, "Outside box")
+    XCTAssertFalse(state.canStartTracking)
+
+    // A point can also be inside the box but beyond the 5 m working range.
+    state.calibration.height = 1.4
+    let distant = state.zone.center
+    XCTAssertTrue(try XCTUnwrap(state.zone.ground(state.calibration)).contains(distant))
+    XCTAssertFalse(state.calibration.inRange(distant))
+    state.updateBall([distant])
+    state.updateBall([distant])
+    XCTAssertEqual(state.zoneStatus, "Out of range")
+    XCTAssertFalse(state.canStartTracking)
   }
 
   func testLiveDetectionVisibilityAndFixedZone() throws {
@@ -729,6 +966,156 @@ extension FlightTests {
 }
 
 extension FlightTests {
+  func testTrailWhiteBallUnderClubStillNeedsMotionForContact() throws {
+    let p = Pixel(480, 400)
+    let white: [UInt8] = [248, 248, 248]
+    let ball = try floorFrame(center: p, rgb: white)
+    let covered = try floorFrame(center: p, rgb: white)
+    do {
+      XCTAssertEqual(CVPixelBufferLockBaseAddress(covered, []), kCVReturnSuccess)
+      defer { CVPixelBufferUnlockBaseAddress(covered, []) }
+      let pixels = try XCTUnwrap(CVPixelBufferGetBaseAddress(covered))
+        .assumingMemoryBound(to: UInt32.self)
+      for y in 398...414 {
+        (pixels + y * CVPixelBufferGetBytesPerRow(covered) / 4 + 468).update(
+          repeating: 0xff28_2828, count: 25)
+      }
+    }
+    // A white reflection on the approaching club can look like short
+    // outward motion. It cannot confirm a second, unrelated cover.
+    let glint1 = try floorFrame(center: Pixel(p.x, p.y - 22), rgb: white)
+    let glint2 = try floorFrame(center: Pixel(p.x, p.y - 45), rgb: white)
+    let head = try floorFrame(center: p, rgb: [38, 41, 42], radius: 16, square: true)
+    var gate = SwingTrigger()
+    for i in 0..<60 { _ = gate.observe(ball, at: p, time: Double(i) / 240, verified: true) }
+    for i in 60..<155 {
+      let image = i == 60 ? glint1 : i == 61 ? glint2 : covered
+      let event = gate.observe(image, at: p, time: Double(i) / 240, verified: true)
+      XCTAssertNotEqual(event, .complete)
+      if i >= 80 { XCTAssertEqual(event, .armed) }
+    }
+    XCTAssertNil(gate.departure)
+    for i in 155..<220 {
+      let event = gate.observe(head, at: p, time: Double(i) / 240, verified: false)
+      XCTAssertEqual(event, i < 157 ? .armed : .impact)
+    }
+    let empty = try floorFrame(center: nil)
+    var state = SwingTrigger.Event.armed
+    for i in 220..<290 {
+      let next = i == 220 ? glint1 : i == 221 ? glint2 : empty
+      state = gate.observe(next, at: p, time: Double(i) / 240, verified: false)
+    }
+    XCTAssertEqual(state, .complete)
+    XCTAssertEqual(try XCTUnwrap(gate.departure), 220.0 / 240, accuracy: 0.001)
+  }
+
+  func testTrailWhiteBallCanLeaveAfterInitialShadowClears() throws {
+    let p = Pixel(480, 400)
+    let shadow = try floorFrame(center: p, rgb: [210, 210, 210])
+    let white: [UInt8] = [248, 248, 248]
+    let ball = try floorFrame(center: p, rgb: white)
+    let moving = try floorFrame(center: Pixel(p.x, p.y - 11), rgb: white)
+    let empty = try floorFrame(center: nil)
+    var gate = SwingTrigger()
+    for i in 0..<155 {
+      let event = gate.observe(i < 60 ? shadow : ball, at: p, time: Double(i) / 240, verified: true)
+      if i > 90 { XCTAssertEqual(event, .armed) }
+    }
+    for i in 155..<160 {
+      let next = i == 155 ? moving : i == 156
+        ? try floorFrame(center: Pixel(p.x, p.y - 31), rgb: white) : empty
+      _ = gate.observe(next, at: p, time: Double(i) / 240, verified: false)
+    }
+    XCTAssertEqual(try XCTUnwrap(gate.departure), 157.0 / 240, accuracy: 0.001)
+  }
+
+  func testTrailFullClubCoverReturnsOrRelaunchesFromFrozenPosition() throws {
+    var setup = try Assets.replay("OrangeFoam/")
+    setup.foam = nil
+    let p = setup.ball
+    let head = try floorFrame(center: p, rgb: [38, 41, 42], radius: 16, square: true)
+    let empty = try floorFrame(center: nil)
+    for fps in [120, 240] {
+      for rgb: [UInt8] in [[249, 249, 249], [237, 95, 11]] {
+        let ball = try floorFrame(center: p, rgb: rgb)
+        var tracker = PlacementTracker(zone: PlacementZone(p), setup: setup)
+        tracker.scan([p], at: -0.10)
+        tracker.scan([p], at: 0)
+        let start = fps / 4
+        let end = start + fps * 28 / 100
+        for i in 0..<start {
+          _ = tracker.observe(ball, at: Double(i) / Double(fps))
+        }
+        tracker.scan([p], at: Double(start - 1) / Double(fps))
+        for i in start..<end {
+          let time = Double(i) / Double(fps)
+          if i.isMultiple(of: fps / 10) { tracker.scan([Pixel(p.x + 24, p.y)], at: time) }
+          let event = tracker.observe(head, at: time)
+          XCTAssertEqual(event, i < start + 2 ? .armed : .impact)
+          XCTAssertEqual(tracker.placement?.ball, p)
+        }
+
+        // Identical until this point. A practice pass reveals the same
+        // stationary ball and needs neither a new placement nor a saved hit.
+        var practice = tracker
+        for i in end...end + 4 {
+          let event = practice.observe(ball, at: Double(i) / Double(fps))
+          XCTAssertEqual(event, i < end + 2 ? .impact : .armed)
+        }
+        XCTAssertNil(practice.departure)
+        XCTAssertEqual(practice.placement?.ball, p)
+
+        // Actual contact happens after the club has already been hiding
+        // the entire ball for 280 ms. Start the tail at the outgoing track.
+        let first = Double(end) / Double(fps)
+        for i in end...end + fps / 4 {
+          let frame = i < end + 3
+            ? try floorFrame(center: Pixel(p.x, p.y - Double(i - end + 1) * 22), rgb: rgb) : empty
+          let time = Double(i) / Double(fps)
+          let event = tracker.observe(frame, at: time)
+          XCTAssertEqual(event, time - first >= 0.22 ? .complete : .impact)
+        }
+        XCTAssertEqual(try XCTUnwrap(tracker.departure), first, accuracy: 0.001)
+        XCTAssertEqual(tracker.placement?.ball, p)
+      }
+    }
+  }
+
+  func testTrailRejectsProlongedCoverWithoutOutgoingMotion() throws {
+    let p = Pixel(480, 360)
+    let ball = try floorFrame(center: p, rgb: [248, 248, 248])
+    let head = try floorFrame(center: p, rgb: [33, 33, 35], radius: 16, square: true)
+    var gate = SwingTrigger()
+    for i in 0..<60 { _ = gate.observe(ball, at: p, time: Double(i) / 240, verified: true) }
+    XCTAssertTrue(gate.armed)
+    for i in 60..<168 {
+      let event = gate.observe(head, at: p, time: Double(i) / 240, verified: false)
+      XCTAssertNotEqual(event, .complete)
+    }
+    XCTAssertFalse(gate.armed)
+    XCTAssertNil(gate.departure)
+  }
+
+  func testTrailReturningBallCancelsMotionIncludingDelayedPeaks() {
+    let setup = Calibration.initial
+    var recovery = ImpactRecovery()
+    recovery.confirm(setup, at: 1)
+    recovery.propose(.init(time: 1, placement: setup, source: .motion))
+    XCTAssertNil(recovery.take(at: 1.36, primary: nil, checking: true))
+    recovery.dismissMotion(through: 1.37)
+    recovery.propose(.init(time: 1.34, placement: setup, source: .assisted))
+    XCTAssertNil(recovery.take(at: 1.60, primary: nil, checking: false))
+    XCTAssertFalse(recovery.allowsDeparture(1.37, club: "Driver", foam: false, fps: 240))
+    XCTAssertEqual(recovery.position(at: 1.61)?.ball, setup.ball)
+    recovery.propose(.init(time: 1.66, placement: setup, source: .motion))
+    XCTAssertTrue(recovery.allowsDeparture(1.67, club: "Driver", foam: false, fps: 240))
+    XCTAssertEqual(recovery.take(at: 1.90, primary: nil, checking: false)?.time, 1.66)
+    recovery.propose(.init(time: 2.0, placement: setup, source: .motion))
+    recovery.dismissMotion(through: 2.1, forgetAnchor: true)
+    XCTAssertNil(recovery.position(at: 2.2))
+    XCTAssertNil(recovery.take(at: 2.3, primary: nil, checking: false))
+  }
+
   func testClubCrossesBallBeforeSwing() throws {
     let c = try Assets.replay("OrangeFoam/")
     var tracker = PlacementTracker(zone: PlacementZone(), setup: c)
@@ -913,8 +1300,10 @@ extension FlightTests {
     let shot = try XCTUnwrap(RegulationFlight.flight(
       launch, optical: true, coefficients: [0.2, 0.25, 0.05, 2, 4]))
     XCTAssertFalse(shot.usesLegacyTranslation)
-    XCTAssertEqual(shot.carryYards, 192.8615, accuracy: 0.002)
-    XCTAssertEqual(shot.sideYards, 9.01611, accuracy: 0.002)
+    XCTAssertEqual(shot.carryYards, 192.30922, accuracy: 0.002)
+    XCTAssertEqual(shot.sideYards, 9.10186, accuracy: 0.002)
+    XCTAssertEqual(shot.engine, "Dimple engine v1")
+    XCTAssertEqual(shot.launch, launch)
     XCTAssertNil(RegulationFlight.flight(launch, optical: true, coefficients: []))
     XCTAssertFalse(RegulationFlight.validProfile([0.2, 0.25, 0.05, 2, .nan]))
 
@@ -1107,7 +1496,7 @@ extension FlightTests {
     var mat = try Assets.replay("Drive/")
     mat.tee = 0
     let pose = try mat.solve()
-    for mm in [10.0, 35, 70] {
+    for mm in [10.0, 35, 70, 102] {
       var raised = mat
       raised.ball = mat.project(pose.center + pose.up * (mm / 1000))
       XCTAssertEqual(try XCTUnwrap(raised.clearance(above: mat)), mm / 1000, accuracy: 0.001)
@@ -1118,6 +1507,11 @@ extension FlightTests {
       XCTAssertNil(raised.clearance(above: mat))
     }
     XCTAssertNil(mat.clearance(above: mat))
+    var high = mat
+    high.tee = 0.103
+    high.ball = mat.project(pose.center + pose.up * high.tee)
+    XCTAssertNil(high.clearance(above: mat))
+    XCTAssertThrowsError(try high.solve())
   }
 
   func testSlowChipRequiresSustainedMotion() throws {

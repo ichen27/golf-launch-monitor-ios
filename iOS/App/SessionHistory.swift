@@ -1,66 +1,148 @@
 import Charts
 import SwiftUI
 
+struct SessionSummary {
+  let session: RoundRecord
+  let cameraLabel: String
+  let accepted: [Shot]
+  let recordings: Set<UUID>
+  let unlinked: [FullSwingClip]
+
+  init(_ round: RoundRecord, shots: [Shot], clips: [FullSwingClip]) {
+    session = round
+    let items = shots.filter { $0.roundID == round.id }
+    // Older versions let players continue a horizontal round in Swing.
+    let hasEarlierAngle = round.cameraModel == nil && round.camera == .swing
+      && items.contains { !$0.virtual && $0.portraitClipID == nil }
+    cameraLabel = hasEarlierAngle ? "Trail side + Behind" : round.camera.label
+    let linked = Set(items.map { $0.portraitClipID ?? $0.id })
+    let videos = clips.filter { $0.automatic?.session == round.id }
+    unlinked = videos.filter { !linked.contains($0.id) }
+    let captured = items.filter { $0.hasMovie || SavedImpact.hasFrames(for: $0) }
+    recordings = Set(videos.map(\.id)).union(captured.map { $0.portraitClipID ?? $0.id })
+    accepted = items.filter { shot in
+      if round.mode == .shotLab { return Self.standalone(shot, in: round) }
+      guard let stroke = shot.game else { return Self.standalone(shot, in: round) }
+      return stroke.id == shot.id && stroke.mulligan != true && shot.id != round.checkpoint?.pending
+    }
+  }
+
+  // Catalyst and early standalone recorders have no game settings or checkpoint.
+  // A late automatic capture can have carry even if the game rejected the shot.
+  static func standalone(_ shot: Shot, in round: RoundRecord) -> Bool {
+    if round.mode == .shotLab {
+      return shot.roundID == round.id && shot.mapID == round.mapID && shot.game == nil
+        && shot.error == nil && shot.launchForPlay?.valid == true && shot.carry?.isFinite == true
+    }
+    return round.camera == .horizontal && round.mode == .range && round.options == nil
+      && round.checkpoint == nil && shot.sourceSignal == nil && shot.carry != nil
+  }
+
+  var unlinkedAttempts: Int { unlinked.filter { !$0.manuallyKept }.count }
+
+  var detail: String {
+    var info = [cameraLabel, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
+    if session.mode == .course {
+      info.append((session.options?.holes ?? .all).rawValue)
+      let scores = session.checkpoint?.scores.compactMap { $0 } ?? []
+      if session.ended == nil {
+        info.append("Hole \(session.currentHole)")
+      } else if !scores.isEmpty {
+        info.append("\(scores.reduce(0,+)) strokes")
+      }
+    } else {
+      info.append(accepted.shotCount)
+      let clubs = Set(accepted.map { $0.game?.club ?? $0.reference.club }.filter { !$0.isEmpty })
+      if clubs.count > 0 { info.append(clubs.count == 1 ? "1 club" : "\(clubs.count) clubs") }
+    }
+    if recordings.count != accepted.count && !recordings.isEmpty {
+      info.append(recordings.count == 1 ? "1 clip" : "\(recordings.count) clips")
+    }
+    if session.ended == nil && session.map == nil { info.append("Map unavailable") }
+    return info.joined(separator: " · ")
+  }
+}
+
 struct SessionHistory: View {
   @ObservedObject var state: Session
-  @Binding var resume: RoundRecord?
-  @Environment(\.dismiss) var dismiss
+  let resume: (RoundRecord) -> Void
+  let clips: () -> Void
+  @State private var recordings = [UUID: [FullSwingClip]]()
+
   var body: some View {
-    NavigationStack {
-      List {
-        ForEach(state.rounds) { round in
+    let grouped = Dictionary(grouping: state.saved, by: \.roundID)
+    let known = Set(state.rounds.map(\.id))
+    List {
+      NavigationLink {
+        ImpactHistory()
+      } label: {
+        Label {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Saved impacts").font(.headline)
+            Text("Lead and Trail side · Frame review").font(.subheadline).foregroundStyle(quiet)
+          }.padding(.vertical, 6)
+        } icon: {
+          Image(systemName: "film.stack").foregroundStyle(accent)
+        }
+      }.listRowBackground(panel).accessibilityIdentifier("impactHistory")
+      section("In progress", rounds: state.rounds.filter { $0.ended == nil }, groups: grouped)
+      section("Finished", rounds: state.rounds.filter { $0.ended != nil }, groups: grouped)
+      if grouped.keys.contains(where: { $0.map { !known.contains($0) } ?? true }) {
+        NavigationLink("Earlier shots") { SessionDetail(state: state, round: nil) }
+          .listRowBackground(ink)
+      }
+      if state.saved.isEmpty && state.rounds.isEmpty {
+        ContentUnavailableView("No sessions yet", systemImage: "clock.arrow.circlepath",
+          description: Text("Play a game to see your results here. Recordings are in Clips."))
+          .listRowBackground(ink).listRowSeparator(.hidden)
+      }
+    }.listStyle(.plain).reviewSurface()
+      .navigationTitle("Sessions")
+      .toolbar {
+        #if !targetEnvironment(macCatalyst)
+          Button("Clips", action: clips).foregroundStyle(linen).accessibilityIdentifier("clips")
+        #endif
+      }
+      .task(id: state.saved.count) {
+        let all = await Task.detached(priority: .userInitiated) { FullSwingClip.recent() }.value
+        guard !Task.isCancelled else { return }
+        recordings = Dictionary(grouping: all.filter { $0.automatic != nil }, by: { $0.automatic!.session })
+      }
+  }
+
+  @ViewBuilder private func section(_ title: String, rounds: [RoundRecord], groups: [UUID?: [Shot]]) -> some View {
+    if !rounds.isEmpty {
+      Section {
+        ForEach(rounds) { round in
+          let linked = recordings[round.id] ?? []
+          let summary = SessionSummary(round, shots: groups[round.id] ?? [], clips: linked)
           NavigationLink {
-            SessionDetail(
-              state: state, round: round,
-              open: {
-                resume = round
-                dismiss()
-              })
+            SessionDetail(state: state, round: round, open: { resume(round) }, recordings: linked)
           } label: {
-            HStack(spacing: 14) {
-              ModeIcon(mode: round.mode)
-              VStack(alignment: .leading, spacing: 4) {
-                Text(round.title + (round.portrait == true ? " · Portrait" : "")).bold()
-                Text(round.started.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(
-                  quiet
-                ).font(.caption)
-              }
-              Spacer()
-              let shots = state.shots(in: round.id)
-              VStack(alignment: .trailing, spacing: 4) {
-                Text("\(shots.shotCount) · \(shots.videoCount)").font(
-                  .subheadline)
-                Text(round.ended == nil ? "In progress" : "Finished").foregroundStyle(
-                  round.ended == nil ? accent : quiet
-                ).font(.caption)
-              }
-            }
+            VStack(alignment: .leading, spacing: 6) {
+              Text(round.title).font(.headline)
+              Text(summary.detail).foregroundStyle(quiet).font(.subheadline.monospacedDigit())
+            }.padding(.vertical, 7)
           }.accessibilityIdentifier("sessionRow")
-        }
-        .listRowBackground(panel)
-        if state.saved.contains(where: {
-          $0.roundID == nil || !state.rounds.map(\.id).contains($0.roundID!)
-        }) {
-          NavigationLink("Earlier shots") { SessionDetail(state: state, round: nil) }
-            .listRowBackground(panel)
-        }
-      }.reviewSurface().overlay {
-        if state.saved.isEmpty && state.rounds.isEmpty {
-          ContentUnavailableView(
-            "No sessions yet", systemImage: "clock.arrow.circlepath",
-            description: Text("Start a round or a practice session to see your shots here."))
-        }
-      }.navigationTitle("Sessions").navigationBarTitleDisplayMode(.inline).toolbar {
-        Button("Done") { dismiss() }
+        }.listRowBackground(ink)
+      } header: {
+        Text(title.uppercased()).tracking(1.6).font(.caption2.bold()).foregroundStyle(quiet)
       }
     }
   }
 }
 
+
 struct SessionDetail: View {
   @ObservedObject var state: Session
   let round: RoundRecord?
   var open: (() -> Void)? = nil
+  var recordings = [FullSwingClip]()
+  @State private var inspection: Shot?
+  @State private var clipReplay: FullSwingClip?
+  @State private var frames: Shot?
+  @State private var club: String?
+  @State private var preview = false
   @Environment(\.dismiss) var dismiss
   @State var edit: Shot?
   @State private var replay: Shot?
@@ -72,15 +154,24 @@ struct SessionDetail: View {
   }
   var body: some View {
     let items = shots
+    let accepted = round.map { SessionSummary($0, shots: items, clips: recordings) }
+    let results = accepted?.accepted ?? items
+    let filtered = items.filter { club == nil || RangeMark.clubName(for: $0) == club }
+    let plotted = results.filter { club == nil || RangeMark.clubName(for: $0) == club }
     List {
       if let round {
         Section {
           HStack(spacing: 12) {
             ModeIcon(mode: round.mode)
             VStack(alignment: .leading, spacing: 5) {
-              Text(round.title).font(.serif(24))
-              if round.portrait == true {
-                Text("Portrait · Experimental estimates").font(.caption).foregroundStyle(quiet)
+              Text(round.title).font(.headline)
+              Text(accepted?.cameraLabel ?? round.camera.label).font(.subheadline).foregroundStyle(quiet)
+                .accessibilityIdentifier("sessionCamera")
+              if round.camera == .swing {
+                Text(
+                  round.portraitFoam == nil
+                    ? "Regulation · Camera estimates" : "Foam · Simulated regulation flight"
+                ).font(.caption).foregroundStyle(quiet)
               }
               Text(round.started.formatted(date: .abbreviated, time: .standard)).font(.caption)
                 .foregroundStyle(quiet)
@@ -95,12 +186,20 @@ struct SessionDetail: View {
               Text("Finished").foregroundStyle(quiet)
             }
           }
+        }.listRowBackground(panel)
+        if round.mode == .range && results.contains(where: { $0.game != nil }) {
+          Section {
+            RangeDispersion(shots: results, club: $club) { inspection = $0 }
+              .listRowInsets(EdgeInsets())
+          }.listRowBackground(panel)
+        }
+        Section {
           if round.mode == .closest {
-            let strokes = items.reversed().compactMap(\.game)
+            let strokes = results.reversed().compactMap(\.game)
             let winners = GameStroke.closestByTarget(strokes)
             HStack {
-              Reading(label: "Shots", value: "\(items.count)")
-              Reading(label: "Videos", value: "\(items.filter(\.hasMovie).count)")
+              Reading(label: "Shots", value: "\(results.count)")
+              Reading(label: "Clips", value: "\(accepted?.recordings.count ?? 0)")
               Reading(
                 label: "On green",
                 value: "\(strokes.filter { $0.onGreen == true }.count) / \(strokes.count)")
@@ -112,7 +211,7 @@ struct SessionDetail: View {
               if let best = winners[yardage], let winner = items.first(where: { $0.id == best.id })
               {
                 Button {
-                  edit = winner
+                  inspection = winner
                 } label: {
                   HStack {
                     Image(systemName: "trophy.fill").foregroundStyle(accent)
@@ -127,11 +226,13 @@ struct SessionDetail: View {
               }
             }
           }
-          if round.mode == .range {
-            let distances = items.compactMap(\.carry)
+          if round.mode == .range || round.mode == .shotLab {
+            let distances = plotted.compactMap(\.carry)
             HStack {
-              Reading(label: "Shots", value: "\(items.count)")
-              Reading(label: "Videos", value: "\(items.filter(\.hasMovie).count)")
+              Reading(label: "Shots", value: "\(plotted.count)")
+              if club == nil {
+                Reading(label: "Clips", value: "\(accepted?.recordings.count ?? 0)")
+              }
               Reading(
                 label: "Avg. carry",
                 value: distances.isEmpty
@@ -141,21 +242,30 @@ struct SessionDetail: View {
                 label: "Longest", value: distances.max().map { String(format: "%.0f", $0) } ?? "—",
                 unit: "yd")
             }
-            if distances.count > 1 { CarryHistory(shots: items) }
-            if !distances.isEmpty {
+            if distances.count > 1 { CarryHistory(shots: filtered, counted: Set(plotted.map(\.id))).id(club) }
+            if round.mode == .shotLab {
+              let total = filtered.filter { $0.sourceSignal != .manual }.count + (accepted?.unlinkedAttempts ?? 0)
+              Text("Simulated carry · \(distances.count) of \(total) saved attempts counted")
+                .font(.footnote).foregroundStyle(quiet)
+            } else if !distances.isEmpty {
               let coverage =
-                "Simulated carry · \(distances.count) of \(items.count) shots with a flight estimate"
+                "Simulated carry · \(distances.count) of \(filtered.count) records counted"
               Text(
                 coverage
-                  + (distances.count < items.count && distances.count > 1 ? " · × No estimate" : "")
+                  + (distances.count < filtered.count && distances.count > 1 ? " · × Unscored" : "")
               )
               .font(.footnote).foregroundStyle(quiet)
             }
           }
           if let scores = round.checkpoint?.scores, !scores.isEmpty {
-            DisclosureGroup("Scorecard") {
+            if round.mapID == "pebble", HoleLayout.pebble != nil {
+              Button("View hole map", systemImage: "map") { preview = true }
+                .accessibilityIdentifier("savedHoleMap")
+            }
+            VStack(alignment: .leading) {
+              Text("Scorecard").font(.headline)
               LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 8) {
-                ForEach(scores.indices, id: \.self) { i in
+                ForEach(scores.indices.filter { round.holeNumbers.contains($0 + 1) }, id: \.self) { i in
                   VStack {
                     Text("\(i+1)").font(.caption2).foregroundStyle(quiet)
                     Text(scores[i].map(String.init) ?? "–").bold().foregroundStyle(
@@ -167,11 +277,26 @@ struct SessionDetail: View {
           }
         }.listRowBackground(panel)
       }
-      Section("Shots · newest first") {
+      if let unlinked = accepted?.unlinked, !unlinked.isEmpty {
+        Section("Recordings without a shot") {
+          ForEach(unlinked) { clip in
+            Button { clipReplay = clip } label: {
+              let title = clip.manuallyKept ? "Kept video" : "Clip #\(clip.automatic?.sequence ?? 0)"
+              Label(title + " · " + clip.club, systemImage: "play.circle")
+            }
+          }
+        }.listRowBackground(panel)
+      }
+      Section(club.map { $0 + " · newest first" } ?? "Shots · newest first") {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
-        ForEach(items) { s in
+        ForEach(filtered) { s in
           HStack {
-            if s.hasMovie {
+            if SavedImpact.hasFrames(for: s) {
+              Button { frames = s } label: {
+                Image(systemName: "film.stack").font(.title2).foregroundStyle(accent)
+                  .frame(width: 44, height: 44).contentShape(Rectangle())
+              }.accessibilityLabel("Impact frames").accessibilityIdentifier("sessionFrames")
+            } else if s.hasMovie {
               Button {
                 replay = s
               } label: {
@@ -183,17 +308,21 @@ struct SessionDetail: View {
               Image(systemName: "video.slash").foregroundStyle(quiet).frame(width: 44, height: 44)
             }
             Button {
-              edit = s
+              inspection = s
             } label: {
               HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                  Text(s.summaryName).bold()
+                  Text(s.reference.club.isEmpty ? (s.game?.club ?? s.summaryName) : s.reference.club)
+                    .font(.subheadline.bold())
                   Text(
                     [
                       s.sequence.map { "#\($0)" }, s.hole.map { "Hole \($0)" }, s.game?.pinName,
                       s.date.formatted(date: .omitted, time: .standard),
                       s.game?.mulligan == true ? "Mulligan" : nil,
-                      s.hasMovie ? nil : "Video unavailable",
+                      round?.checkpoint?.pending == s.id ? "Pending" : nil,
+                      s.game == nil && round.map({ !SessionSummary.standalone(s, in: $0) }) == true ? "Unscored" : nil,
+                      s.impactCamera != nil ? (SavedImpact.hasFrames(for: s) ? "Impact" : "Frames unavailable")
+                        : (s.hasMovie ? nil : "Video unavailable"),
                     ].compactMap { $0 }.joined(separator: " · ")
                   ).font(.caption).foregroundStyle(quiet)
                 }
@@ -209,12 +338,16 @@ struct SessionDetail: View {
                 Image(systemName: "chevron.right").foregroundStyle(quiet)
               }.contentShape(Rectangle())
             }.foregroundStyle(.primary).accessibilityIdentifier(
-              "sessionShot")
+              "inspectShot")
+            Button { edit = s } label: {
+              Image(systemName: "square.and.pencil").foregroundStyle(quiet)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel("Edit and export " + s.summaryName).accessibilityIdentifier("sessionShot")
             if s.game != nil && GolfRuntime.available() {
               Button {
                 courseReplay = s
               } label: {
-                Label("Course replay", systemImage: "flag.checkered")
+                Label("Course replay", systemImage: "flag.checkered").labelStyle(.iconOnly)
                   .font(.subheadline.bold()).foregroundStyle(accent).padding(.horizontal, 12)
                   .frame(minHeight: 44).background(ink, in: Capsule()).contentShape(Rectangle())
               }.accessibilityIdentifier("savedCourseReplay")
@@ -223,8 +356,16 @@ struct SessionDetail: View {
         }
       }.listRowBackground(panel)
     }.reviewSurface()
-      .navigationTitle("Saved shots").navigationBarTitleDisplayMode(.inline)
-      .toolbar { if open == nil { Button("Done") { dismiss() } } }
+      .navigationTitle(round?.title ?? "Earlier shots").navigationBarTitleDisplayMode(.inline)
+      .toolbar { if open == nil && round != nil { Button("Done") { dismiss() } } }
+      .sheet(item: $frames) { ImpactFrames(shot: $0) }
+      .fullScreenCover(item: $inspection) { ShotInspection(shot: $0) }
+      .fullScreenCover(item: $clipReplay) { ShotReplay(clip: $0) }
+      .sheet(isPresented: $preview) {
+        if let round {
+          HolePreview(numbers: round.holeNumbers, strokes: results.compactMap(\.game), initial: round.currentHole)
+        }
+      }
       .fullScreenCover(item: $courseReplay) { CourseReplay(shot: $0) }
       .fullScreenCover(item: $replay) { ShotReplay(shot: $0) }
       .sheet(item: $edit) { s in ShotEditor(state: state, shot: s) }
@@ -243,6 +384,8 @@ private struct ModeIcon: View {
 /// Keep missing attempts on the time axis. A no-read is not a zero-yard carry.
 private struct CarryHistory: View {
   let shots: [Shot]
+  let counted: Set<UUID>
+  private func carry(_ shot: Shot) -> Double? { counted.contains(shot.id) ? shot.carry : nil }
   @State private var selection: String?
   @State private var expanded = true
 
@@ -258,7 +401,7 @@ private struct CarryHistory: View {
           if expanded {
             if let selection, let number = Int(selection), (1...shots.count).contains(number) {
               let shot = shots[shots.count - number]
-              let value = shot.carry.map { String(format: "%.1f yd", $0) } ?? "No estimate"
+              let value = carry(shot).map { String(format: "%.1f yd", $0) } ?? "Unscored"
               Text("Shot #\(shot.sequence ?? number)  ·  \(value)").font(.subheadline.bold())
                 .foregroundStyle(accent)
             } else {
@@ -275,7 +418,7 @@ private struct CarryHistory: View {
           ForEach(shots.indices, id: \.self) { index in
             let shot = shots[shots.count - 1 - index]
             let attempt = String(index + 1)
-            if let yards = shot.carry {
+            if let yards = carry(shot) {
               BarMark(
                 x: .value("Attempt", attempt), y: .value("Carry", yards),
                 width: shots.count < 12 ? .fixed(26) : .ratio(0.68)
@@ -289,7 +432,7 @@ private struct CarryHistory: View {
               .opacity(selection == nil || selection == attempt ? 1 : 0.36)
             } else {
               PointMark(x: .value("Attempt", attempt), y: .value("Baseline", 0))
-                .symbol(.cross).foregroundStyle(quiet).accessibilityValue("No estimate")
+                .symbol(.cross).foregroundStyle(quiet).accessibilityValue("Unscored")
             }
           }
         }.chartOverlay { proxy in
@@ -353,7 +496,7 @@ struct GameMetrics: View {
         cell("Wind", stroke.wind, "mph")
         cell("Aim", stroke.aim * 180 / Double.pi, "°")
         if stroke.target == 0, stroke.first.count == 2 {
-          cell("Side", stroke.first[1] / 0.9144, "yd")
+          cell("Carry offline", stroke.signedOffline(at: stroke.first) / 0.9144, "yd")
         } else {
           if stroke.pinName != nil {
             cell("To pin", stroke.remaining / 0.3048, "ft")

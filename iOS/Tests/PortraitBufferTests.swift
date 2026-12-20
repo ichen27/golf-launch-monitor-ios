@@ -7,11 +7,13 @@ final class PortraitBufferTests: XCTestCase {
   private let format = CaptureInfo(
     fps: 120, width: 320, height: 180, exposure: 0.001, iso: 200, camera: "test", demo: true)
 
-  private func frameMaker() throws -> (Int) throws -> CMSampleBuffer {
+  private func frameMaker(_ pixelFormat: OSType = kCVPixelFormatType_32BGRA) throws
+    -> (Int) throws -> CMSampleBuffer
+  {
     var pixel: CVPixelBuffer?
     XCTAssertEqual(
       CVPixelBufferCreate(
-        nil, format.width, format.height, kCVPixelFormatType_32BGRA,
+        nil, format.width, format.height, pixelFormat,
         [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &pixel),
       kCVReturnSuccess)
     let image = try XCTUnwrap(pixel)
@@ -93,6 +95,145 @@ final class PortraitBufferTests: XCTestCase {
     }
   }
 
+  func testKeepRecentDoesNotDrainOrShortenAnAutomaticTake() async throws {
+    let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sample = try frameMaker()
+    let ring = try PortraitBuffer(fps: format.fps) { XCTFail($0) }
+    let recent = dir.appendingPathComponent("recent.mov")
+    let swing = dir.appendingPathComponent("swing.mov")
+    let copied = expectation(description: "Rolling history and independent follow-through")
+    copied.expectedFulfillmentCount = 2
+    copied.assertForOverFulfill = true
+    // The missing frame precedes the automatic preroll. Only a full history
+    // copy can contain that gap. The last part of the swing arrives after Keep.
+    for i in 0...930 where i != 240 {
+      ring.append(try sample(i))
+      if i == 730 {
+        ring.save(to: swing, impact: 106) { result in
+          defer { copied.fulfill() }
+          do {
+            let offset = try result.get()
+            XCTAssertGreaterThanOrEqual(offset, 2 - 0.0001)
+            XCTAssertLessThan(offset, 2.26)
+          } catch { XCTFail(error.localizedDescription) }
+        }
+      }
+      if i == 750 {
+        ring.save(to: recent, impact: nil) { result in
+          defer { copied.fulfill() }
+          do {
+            let span = try result.get()
+            XCTAssertGreaterThan(span, 5.65)
+            XCTAssertLessThanOrEqual(span, 6.001)
+          } catch { XCTFail(error.localizedDescription) }
+        }
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    await fulfillment(of: [copied], timeout: 10)
+    ring.stop()
+    let kept = try await FullSwingClock.read(recent, mount: .portrait, capture: format)
+    XCTAssertEqual(kept.gapCount, 1)
+    XCTAssertGreaterThan(try XCTUnwrap(kept.seconds.last), 5.65)
+    let auto = try await FullSwingClock.read(swing, mount: .portrait, capture: format)
+    XCTAssertEqual(auto.gapCount, 0)
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(auto.seconds.last), 3.299)
+    XCTAssertLessThan(try XCTUnwrap(auto.seconds.last), 3.56)
+  }
+
+  func testEarlyStopExportsOffTheSampleQueueAndReportsPreparationErrors() async throws {
+    let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let movie = dir.appendingPathComponent("swing.mov")
+    let rejected = dir.appendingPathComponent("rejected.mov")
+    let sample = try frameMaker()
+    let ring = try PortraitBuffer(fps: format.fps) { XCTFail($0) }
+    let release = DispatchSemaphore(value: 0)
+    let written = expectation(description: "Early stop saves the prepared movie")
+    let failed = expectation(description: "Preparation failure reaches the caller once")
+    failed.assertForOverFulfill = true
+    for i in 0..<24 {
+      ring.append(try sample(i))
+      if i == 12 {
+        ring.save(to: movie, impact: 100.05, prepare: {
+          // A slow directory or sidecar write cannot block save, append or stop.
+          guard release.wait(timeout: .now() + 3) == .success else {
+            throw Issue("Storage blocked the camera queue.")
+          }
+          try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        }) { result in
+          if case .failure(let error) = result { XCTFail(error.localizedDescription) }
+          written.fulfill()
+        }
+        ring.save(to: rejected, impact: 100.05, prepare: {
+          throw Issue("Sidecar unavailable.")
+        }) { result in
+          switch result {
+          case .failure(let error): XCTAssertEqual(error.localizedDescription, "Sidecar unavailable.")
+          case .success: XCTFail("Movie published despite preparation failure.")
+          }
+          failed.fulfill()
+        }
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    ring.stop()
+    release.signal()
+    await fulfillment(of: [written, failed], timeout: 10)
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["swing.mov"])
+    let clock = try await FullSwingClock.read(movie, mount: .portrait, capture: format)
+    XCTAssertGreaterThan(try XCTUnwrap(clock.seconds.last), 0.1)
+  }
+
+  func testImpactHistoryKeepsNativeLandscapeFramesWithoutCalibrationOrAnImpact() async throws {
+    let make = try frameMaker(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
+    for position in [FullSwingClip.ImpactPosition.lead, .trail] {
+      let clip = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: "PW", mount: .landscape, capture: format,
+        viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil, focalPixels: 240,
+        upRaw: [0, 1, 0], configuredReadoutSeconds: nil, foam: PracticeBall(grams: 7),
+        impactPosition: position)
+      defer { try? FileManager.default.removeItem(at: clip.folder) }
+      let ring = try PortraitBuffer(fps: format.fps, mount: .landscape) { XCTFail($0) }
+      for i in 0...44 {
+        ring.append(try make(i))
+        try await Task.sleep(for: .milliseconds(2))
+      }
+      let saved = expectation(description: "Short history during warmup")
+      ring.store(clip, impact: nil) { result in
+        if case .failure(let error) = result { XCTFail(error.localizedDescription) }
+        saved.fulfill()
+      }
+      ring.stop()
+      await fulfillment(of: [saved], timeout: 10)
+      let decoder = JSONDecoder()
+      decoder.dateDecodingStrategy = .millisecondsSince1970
+      let copy = try decoder.decode(FullSwingClip.self, from: Data(contentsOf: clip.sidecar))
+      XCTAssertEqual(copy.impactPosition, position)
+      XCTAssertEqual(copy.foam, clip.foam)
+      XCTAssertEqual(copy.club, clip.club)
+      XCTAssertNil(copy.automatic)
+      XCTAssertNil(copy.alignment)
+      XCTAssertTrue(copy.manuallyKept)
+      let clock = try await FullSwingClock.read(clip.movie, mount: .landscape, capture: format)
+      XCTAssertEqual(clock.seconds, copy.clock?.seconds)
+      XCTAssertGreaterThan(try XCTUnwrap(clock.seconds.last), 0.3)
+    }
+  }
+
+  func testInactiveImpactCameraRejectsHistoryOnMainQueue() async {
+    let camera = StrikeCamera()
+    let failed = expectation(description: "No camera history before Start")
+    camera.keepHistory(club: "PW", foam: nil) { result in
+      XCTAssertTrue(Thread.isMainThread)
+      if case .success = result { XCTFail("Unexpected history") }
+      failed.fulfill()
+    }
+    await fulfillment(of: [failed], timeout: 3)
+  }
+
   func testBadClockDisarmsAndRejectsLateSaves() throws {
     let sample = try frameMaker()
     XCTAssertThrowsError(try PortraitBuffer(fps: 0) { _ in })
@@ -103,6 +244,7 @@ final class PortraitBufferTests: XCTestCase {
       if case .success = result { XCTFail("Unexpected movie") }
     }
     ring.save(to: url, impact: 100, done: reject)
+    ring.save(to: url, impact: nil, done: reject)
     ring.append(try sample(0))
     ring.save(to: url, impact: .nan, done: reject)
     ring.append(try sample(0))

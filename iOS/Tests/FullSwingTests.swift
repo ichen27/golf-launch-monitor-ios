@@ -4,27 +4,373 @@ import XCTest
 @testable import SwingScope
 
 final class FullSwingTests: XCTestCase {
+  private var portraitCapture: CaptureInfo {
+    CaptureInfo(
+      fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+      camera: "Test camera", demo: false)
+  }
+
+  func testPracticeMatOnWiderLensKeepsVideoWithoutScoring() throws {
+    let up = V3(-1, 0, 0)
+    let line = PortraitTargetLine(nearRaw: Pixel(750, 270), farRaw: Pixel(615, 270))
+    for marks in [nil, line] {
+      let heading = try PortraitGeometry.zoneForward(marks, up: up, focal: 600, lensCM: 90)
+      XCTAssertEqual(heading.z, 1, accuracy: 0.001)
+      XCTAssertThrowsError(try PortraitGeometry.zoneAlignment(
+        ballRaw: Pixel(700, 270), up: up, focal: 600, lensCM: 90, teeMM: 0, targetLine: marks))
+    }
+  }
+
+  func testMeasuredAimShowsSignedAngleInUprightPreview() throws {
+    // A horizontal camera facing a line 2–4 m ahead. On the upright
+    // display, increasing lateral position decreases the sensor row.
+    for degrees in [-8.0, 0.0, 12.0] {
+      let side = 2 * tan(degrees * .pi / 180)
+      let line = PortraitTargetLine(
+        nearRaw: Pixel(479.5 + 680 * 0.9 / 2, 269.5),
+        farRaw: Pixel(479.5 + 680 * 0.9 / 4, 269.5 - 680 * side / 4))
+      XCTAssertEqual(
+        try PortraitGeometry.floorAimDegrees(line, up: V3(-1, 0, 0), focal: 680, lensCM: 90),
+        degrees, accuracy: 1e-7)
+    }
+  }
+
+  func testPortraitProjectsActualHeightForEveryClubAndKeepsFloorAim() throws {
+    let up = V3(-1, 0, 0)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    let clubs = ClubBag.groups.flatMap(\.clubs)
+    XCTAssertEqual(Set(clubs).count, 39)
+    XCTAssertEqual(Calibration.teeRangeMM, PortraitSolver.teeRangeMM)
+    let gaps = [0, 1, 13, 35, 60, 70, 102]
+    for (club, tee) in clubs.flatMap({ name in gaps.map { (name, $0) } }) {
+      // Project a ball 2.5 m ahead of a 90 cm lens. Changing the elevation
+      // should not move the recovered camera or the floor aim.
+      let drop = 0.9 - radius - Double(tee) / 1000
+      let ball = Pixel(479.5 + 680 * drop / 2.5, 269.5 - 680 * 0.2 / 2.5)
+      let fix = try PortraitGeometry.zoneAlignment(
+        ballRaw: ball, up: up, focal: 680, lensCM: 90, teeMM: tee, targetLine: line)
+      let clip = FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: club, mount: .portrait, capture: portraitCapture,
+        viewpoint: .trailArm, lensCM: 90, teeMM: tee, alignment: fix, focalPixels: 1360,
+        upRaw: [-1, 0, 0], configuredReadoutSeconds: nil,
+        automatic: .init(
+          session: UUID(), sequence: 1, detectedAt: Date(), ballRaw: ball, zone: zone))
+      let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+      let geometry = try PortraitGeometry(saved)
+      XCTAssertEqual(geometry.teeMM, tee)
+      XCTAssertEqual(geometry.eye[0], -2.5, accuracy: 1e-7)
+      XCTAssertEqual(geometry.eye[1], -0.2, accuracy: 1e-7)
+      XCTAssertEqual(geometry.matrix[0][0], 0, accuracy: 1e-7)
+      XCTAssertNil(PortraitClubSelection(club, teeMM: tee).problem)
+    }
+    for invalid in [-1, 103] {
+      XCTAssertNotNil(PortraitClubSelection("Driver", teeMM: invalid).problem)
+      XCTAssertThrowsError(
+        try PortraitGeometry.zoneAlignment(
+          ballRaw: Pixel(710, 215), up: up, focal: 680, lensCM: 90, teeMM: invalid))
+    }
+  }
+
+  @MainActor func testPortraitSetupSurvivesNewSessionAndHonorsRoundBall() throws {
+    let suite = "portrait-setup-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("3 wood", forKey: ClubBag.key)
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defer { try? FileManager.default.removeItem(at: preset) }
+    func camera(_ round: RoundRecord? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, resume: round, defaults: defaults, preset: preset)
+    }
+    XCTAssertFalse(camera().useFoam)
+    XCTAssertEqual(camera().club, "3 wood")
+    let foam = PracticeBall(grams: 7)
+    try JSONEncoder().encode(PortraitSetup(club: "PW", useFoam: true, profile: foam))
+      .write(to: preset)
+    let first = camera()
+    XCTAssertTrue(first.useFoam)
+    XCTAssertEqual(first.profile, foam)
+    XCTAssertEqual(first.club, "PW")
+    first.selectClub("7 iron")
+    first.rememberSetup()
+    let next = camera()
+    XCTAssertTrue(next.useFoam)
+    XCTAssertEqual(next.profile, foam)
+    XCTAssertEqual(next.club, "7 iron")
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "3 wood")
+
+    var round = RoundRecord(.range)
+    round.portrait = true
+    let regulation = camera(round)
+    XCTAssertFalse(regulation.useFoam)
+    regulation.rememberSetup()
+    XCTAssertTrue(camera().useFoam)
+    round.portraitFoam = PracticeBall(grams: 5)
+    XCTAssertEqual(camera(round).profile.grams, 5)
+    next.useFoam = false
+    next.selectClub("Driver")
+    next.rememberSetup()
+    XCTAssertFalse(camera().useFoam)
+    XCTAssertEqual(camera().profile, foam)
+    XCTAssertEqual(camera().club, "Driver")
+    XCTAssertEqual(camera().teeMM, 35)
+    XCTAssertTrue(camera(round).useFoam)
+    XCTAssertEqual(camera(round).profile.grams, 5)
+  }
+
+  @MainActor func testUpgradeKeepsEquipmentAndDistinguishesRegulationFromMissingSettings() throws {
+    let suite = "equipment-upgrade-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defaults.set("7 iron", forKey: ClubBag.key)
+    // The earlier Strike build omitted the foam key for regulation.
+    let old = #"{"lens":112,"heights":{"7 iron":4,"Driver":33},"low":false}"#
+    defaults.set(Data(old.utf8), forKey: "Dimple.portraitEquipment.v1")
+    PortraitSetup(club: "PW", useFoam: true, profile: PracticeBall(grams: 7)).save(to: defaults)
+    func camera() -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, preset: preset)
+    }
+    let first = camera()
+    XCTAssertEqual(first.club, "7 iron")
+    XCTAssertFalse(first.useFoam)
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
+    XCTAssertEqual(first.lensCM, 112)
+    XCTAssertFalse(first.lowFraming)
+    XCTAssertEqual(first.teeMM, 4)
+    first.useFoam = true
+    first.selectClub("Driver")
+    first.rememberSetup()
+    let next = camera()
+    XCTAssertEqual(next.teeMM, 33)
+    XCTAssertEqual(next.club, "Driver")
+    XCTAssertTrue(next.useFoam)
+    XCTAssertEqual(next.profile.grams, 7)
+    // A capture-only foam selection must not replace the approved preset.
+    next.selectClub("4 hybrid")
+    next.setTeeHeight(102)
+    next.rememberSetup()
+    XCTAssertEqual(camera().club, "Driver")
+    XCTAssertEqual(camera().teeMM, 33)
+    XCTAssertNil(PortraitSetup.equipment(in: defaults)?.heights["4 hybrid"])
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "7 iron")
+    XCTAssertNil(next.zone)
+    XCTAssertTrue(next.marks.isEmpty)
+  }
+
+  @MainActor func testSharedBallMigratesFoamAndKeepsRegulationAndSavedRoundsDistinct() throws {
+    let suite = "camera-ball-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let foam = PracticeBall(grams: 7)
+    let next = PracticeBall(material: .sponge, grams: 5, diameterMM: 42)
+    defaults.set("Regulation", forKey: "SwingScope.practiceBall")
+    defaults.set(true, forKey: "SwingScope.opticalOnly")
+    PortraitSetup(club: "PW", useFoam: true, profile: foam).save(to: defaults)
+    XCTAssertEqual(Session.liveProfile(defaults: defaults), foam)
+
+    func behind(_ round: RoundRecord? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, resume: round, defaults: defaults)
+    }
+    behind().rememberSetup()
+    let trail = Session()
+    trail.demo = false
+    trail.calibration = Session.liveSetup(defaults: defaults)
+    XCTAssertEqual(trail.calibration.foam, foam)
+    XCTAssertEqual(trail.calibration.opticalOnly, false)
+    trail.selectBall(nil, defaults: defaults)
+    XCTAssertEqual(trail.calibration.opticalOnly, true)
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
+    XCTAssertFalse(behind().useFoam)
+    XCTAssertEqual(SetupBallPreference.foamProfile(defaults), foam)
+    trail.selectBall(next, defaults: defaults)
+    XCTAssertEqual(trail.calibration.opticalOnly, false)
+    XCTAssertTrue(behind().useFoam)
+    XCTAssertEqual(behind().profile, next)
+    var round = RoundRecord(.range)
+    round.portrait = true
+    XCTAssertFalse(behind(round).useFoam)
+    round.portraitFoam = foam
+    XCTAssertEqual(behind(round).profile, foam)
+    behind(round).rememberSetup()
+    XCTAssertEqual(Session.liveProfile(defaults: defaults), next)
+    let camera = behind()
+    camera.useFoam = false
+    camera.rememberSetup()
+    XCTAssertNil(Session.liveProfile(defaults: defaults))
+    XCTAssertEqual(SetupBallPreference.foamProfile(defaults), next)
+  }
+
+  @MainActor func testInvalidPortraitPresetCannotEnableFoam() throws {
+    let suite = "portrait-setup-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("7 iron", forKey: ClubBag.key)
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    defer { try? FileManager.default.removeItem(at: preset) }
+    for invalid in [
+      PortraitSetup(club: "PW", useFoam: true, profile: PracticeBall(grams: 0)),
+      PortraitSetup(club: "unknown", useFoam: true, profile: PracticeBall()),
+    ] {
+      try JSONEncoder().encode(invalid).write(to: preset)
+      let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, preset: preset)
+      XCTAssertFalse(recorder.useFoam)
+      XCTAssertEqual(recorder.club, "7 iron")
+    }
+  }
+
+  @MainActor func testTeeAdjustmentKeepsZoneAimAndRemembersEachClub() {
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let box = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    recorder.setZone(box)
+    recorder.selectClub("7 iron")
+    recorder.setTeeHeight(12)
+    recorder.selectClub("Driver")
+    XCTAssertEqual(recorder.teeMM, 35)
+    recorder.setTeeHeight(41)
+    recorder.selectClub("7 iron")
+    XCTAssertEqual(recorder.teeMM, 12)
+    recorder.selectClub("Driver")
+    XCTAssertEqual(recorder.teeMM, 41)
+    recorder.setTeeHeight(103)
+    XCTAssertEqual(recorder.teeMM, 41)
+    XCTAssertEqual(recorder.zone, box)
+    recorder.marks = [Pixel(0.5, 0.5), Pixel(0.6, 0.6)]
+    recorder.setTeeHeight(0)
+    XCTAssertTrue(recorder.marks.isEmpty)
+  }
+
+  @MainActor func testLiveTeeChangeRearmsWithoutDiscardingFloorAim() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let play = PortraitPlay()
+    play.mode = .practice
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0,
+      alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    try play.start(setup, recorder: recorder, zone: zone)
+    defer { play.pause(recorder) }
+    play.receive(.armed)
+    play.changeTee(12, recorder: recorder)
+    XCTAssertFalse(play.armed)
+    XCTAssertTrue(play.active)
+    XCTAssertEqual(play.zone, zone)
+    XCTAssertEqual(recorder.selection, PortraitClubSelection("7 iron", teeMM: 12))
+    play.receive(.departure(UUID()))
+    play.changeTee(8, recorder: recorder)
+    XCTAssertEqual(recorder.teeMM, 12)
+  }
+
+  @MainActor func testKeptVideoHasNoImpactAndCannotConsumeAWatch() throws {
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
+      focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    let zone = PortraitZone.suggested(low: false)
+    let session = UUID()
+    let monitor = try PortraitMonitor(setup: setup, session: session, sequence: 3, zone: zone) { _ in }
+    defer { monitor.stop() }
+    let manual = monitor.makeClip(ball: nil, up: V3(setup.upRaw), info: setup.capture, date: Date())
+    let clip = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(manual))
+    XCTAssertTrue(clip.manuallyKept)
+    XCTAssertEqual(clip.automatic?.session, session)
+    XCTAssertEqual(clip.automatic?.sequence, 4)
+    XCTAssertEqual(clip.automatic?.zone, zone)
+    XCTAssertNil(clip.automatic?.detectedAt)
+    XCTAssertNil(clip.automatic?.ballRaw)
+    XCTAssertNil(clip.automatic?.offsetSeconds)
+    XCTAssertNil(clip.alignment)
+    let play = PortraitPlay()
+    play.receive(.armed)
+    play.receive(.kept(.success(clip)))
+    XCTAssertTrue(play.armed)
+    XCTAssertNil(play.missedID)
+    XCTAssertNil(play.reservation)
+    XCTAssertNil(play.latest)
+    XCTAssertEqual(play.lastKept?.id, clip.id)
+    XCTAssertEqual(play.count, 1)
+    XCTAssertEqual(play.reads, 0)
+    let live = monitor.makeClip(
+      ball: zone.center, up: V3(setup.upRaw), info: setup.capture, date: Date())
+    XCTAssertFalse(live.manuallyKept)
+    XCTAssertEqual(live.automatic?.sequence, 5)
+    XCTAssertNotNil(live.automatic?.detectedAt)
+    play.receive(.departure(live.id))
+    play.receive(.kept(.failure(Issue("No space"))))
+    XCTAssertNil(play.captureFailure)
+    XCTAssertTrue(play.keepStatus?.contains("No space") == true)
+    XCTAssertEqual(play.saving, 1)
+    XCTAssertEqual(play.count, 1)
+  }
+
+  @MainActor func testUprightTimingIsDistinctAndRejectsUnsupportedReadout() {
+    let vertical = FullSwingRecorder(viewpoint: .trailArm)
+    let horizontal = FullSwingRecorder(viewpoint: .rear)
+    let info = portraitCapture
+    XCTAssertNotEqual(vertical.timingKey(for: info), horizontal.timingKey(for: info))
+    XCTAssertEqual(horizontal.timingKey(for: info), "fullSwing." + info.timingKey)
+    XCTAssertTrue(horizontal.acceptsTiming(-0.002, for: info))
+    XCTAssertTrue(vertical.acceptsTiming(0.002, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(-0.002, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(.nan, for: info))
+    XCTAssertFalse(vertical.acceptsTiming(0.005, for: info))
+  }
+
   func testPortraitZoneDrawingAndRotation() throws {
-    let point = Pixel(0.735, 0.705)
+    let point = Pixel(0.70, 0.705)
     let tapped = PortraitZone.drawing(from: point, to: point)
     XCTAssertTrue(tapped.contains(FullSwingViewpoint.trailArm.rawPoint(point)))
-    XCTAssertEqual(tapped.maxX - tapped.minX + 1, 130)
-    XCTAssertEqual(tapped.maxY - tapped.minY + 1, 130)
+    XCTAssertEqual(tapped.maxX - tapped.minX + 1, 250)
+    XCTAssertEqual(tapped.maxY - tapped.minY + 1, 250)
     XCTAssertEqual(tapped.displayed.midX, point.x, accuracy: 1.0 / 540)
     XCTAssertEqual(tapped.displayed.midY, point.y, accuracy: 1.0 / 960)
     let a = Pixel(0.55, 0.60)
     let b = Pixel(0.85, 0.77)
     let box = PortraitZone.drawing(from: b, to: a)
     XCTAssertEqual(box, PortraitZone.drawing(from: a, to: b))
-    XCTAssertEqual(box.displayed.minX, a.x, accuracy: 1.0 / 540)
-    XCTAssertEqual(box.displayed.maxY, b.y, accuracy: 1.0 / 960)
+    XCTAssertEqual(box.displayed.midX, (a.x + b.x) / 2, accuracy: 1.0 / 540)
+    XCTAssertEqual(box.displayed.midY, (a.y + b.y) / 2, accuracy: 1.0 / 960)
+    XCTAssertEqual(box.displayed.width * 540, 163, accuracy: 1e-6)
+    XCTAssertEqual(box.displayed.height * 960, 163, accuracy: 1e-6)
     XCTAssertFalse(box.contains(FullSwingViewpoint.trailArm.rawPoint(Pixel(0.30, 0.65))))
     XCTAssertEqual(
       try JSONDecoder().decode(PortraitZone.self, from: JSONEncoder().encode(box)), box)
-    for edge in [Pixel(0, 0), Pixel(1, 1), Pixel(-1, 2)] {
-      XCTAssertTrue(PortraitZone.drawing(from: edge, to: edge).valid)
+  }
+
+  func testPortraitZoneUsesImagePixelsAndKeepsFullSizeAtEdges() {
+    for (start, end, side) in [
+      (Pixel(0, 0), Pixel(0, 0), 250),
+      (Pixel(1, 1), Pixel(1, 1), 250),
+      (Pixel(-1, 2), Pixel(-1, 2), 250),
+      (Pixel(0.50, 0.50), Pixel(0.55, 0.50), 80),
+      (Pixel(0.10, 0.70), Pixel(0.60, 0.70), 270),
+      (Pixel(0.95, 0.50), Pixel(0.95, 0.80), 288),
+      (Pixel(0, 0), Pixel(1, 1), 320),
+    ] {
+      let zone = PortraitZone.drawing(from: start, to: end)
+      XCTAssertTrue(zone.valid)
+      XCTAssertEqual(zone, PortraitZone.drawing(from: end, to: start))
+      XCTAssertEqual(zone.maxX - zone.minX + 1, side)
+      XCTAssertEqual(zone.maxY - zone.minY + 1, side)
+      XCTAssertGreaterThanOrEqual(zone.minX, 20)
+      XCTAssertGreaterThanOrEqual(zone.minY, 20)
+      XCTAssertLessThan(zone.maxX, 940)
+      XCTAssertLessThan(zone.maxY, 520)
     }
-    XCTAssertTrue(PortraitZone.drawing(from: Pixel(0, 0), to: Pixel(1, 1)).valid)
+  }
+
+  func testPortraitZoneKeepsLegacyRectanglesAndRejectsOversizeInput() throws {
+    let old = Data(#"{"minX":580,"maxX":829,"minY":55,"maxY":130}"#.utf8)
+    let zone = try JSONDecoder().decode(PortraitZone.self, from: old)
+    XCTAssertTrue(zone.valid)
+    XCTAssertEqual(zone.displayed.width * 540, 76, accuracy: 1e-6)
+    XCTAssertEqual(zone.displayed.height * 960, 250, accuracy: 1e-6)
+    XCTAssertFalse(PortraitZone(minX: 580, maxX: 830, minY: 55, maxY: 130).valid)
+    XCTAssertFalse(PortraitZone(minX: 580, maxX: 900, minY: 55, maxY: 375).valid)
     XCTAssertFalse(PortraitZone(minX: 0, maxX: 90, minY: 10, maxY: 220).valid)
   }
 

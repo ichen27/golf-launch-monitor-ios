@@ -21,12 +21,20 @@ final class PortraitDetector {
     let root = Bundle.main.resourceURL ?? Bundle.main.bundleURL
     return try Models(directory: root.appendingPathComponent("Portrait"))
   }
+  private static let replacement = Result {
+    guard let directory = Assets.rtxNativeDirectory else {
+      throw Issue("No native Behind detector installed.")
+    }
+    return try Models(directory: directory)
+  }
   private static let lock = NSLock()
   private let models: Models
+  let usesRTX: Bool
   private static let area = 464 * 192
 
-  init() throws {
-    models = try Self.bundled.get()
+  init(rtx: Bool = false) throws {
+    models = try (rtx ? Self.replacement : Self.bundled).get()
+    usesRTX = rtx
   }
 
   private static func predict(_ model: MLModel, _ input: MLMultiArray) throws -> MLMultiArray {
@@ -131,6 +139,15 @@ final class PortraitDetector {
   func candidates(_ frames: [[UInt8]]) throws -> [[[Double]]] {
     guard frames.count == 16, frames.allSatisfy({ $0.count == Self.area }) else {
       throw Issue("Expected 16 grayscale portrait frames at 464 × 192.")
+    }
+    return try searchCandidates(frames)
+  }
+
+  // A delayed reveal can put the first outbound sample outside a 16-frame
+  // burst. Reuse the same image models to propose a burst, bounded in time.
+  func searchCandidates(_ frames: [[UInt8]]) throws -> [[[Double]]] {
+    guard (8...128).contains(frames.count), frames.allSatisfy({ $0.count == Self.area }) else {
+      throw Issue("Invalid portrait search interval.")
     }
     let pair = try MLMultiArray(shape: [1, 2, 96, 232], dataType: .float32)
     let patch = try MLMultiArray(shape: [1, 2, 32, 32], dataType: .float32)

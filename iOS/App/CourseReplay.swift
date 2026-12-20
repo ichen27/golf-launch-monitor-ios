@@ -29,6 +29,7 @@ struct SavedPlay {
     case .course: return "\(map.name) · Hole \(stroke.hole)"
     case .closest: return "Closest to the Pin · \(stroke.pinName ?? "")"
     case .range: return "Driving range"
+    case .shotLab: return map.name
     }
   }
 }
@@ -49,15 +50,19 @@ struct CourseReplay: View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
         if let play {
-          Label(play.title, systemImage: play.map.mode.icon).font(.headline)
-          if let number = sequence { Text("Shot #\(number)").foregroundStyle(quiet) }
+          VStack(alignment: .leading, spacing: 3) {
+            HStack {
+              Label(play.title, systemImage: play.map.mode.icon).font(.subheadline)
+              if let number = sequence { Text("Shot #\(number)").foregroundStyle(quiet) }
+            }
+            Text(
+              String(
+                format: "%.1f yd carry  ·  %.1f yd total", play.stroke.carry / 0.9144,
+                play.stroke.total / 0.9144)
+            )
+            .font(.caption.monospacedDigit()).foregroundStyle(accent)
+          }.padding(.vertical, 6)
           Spacer()
-          Text(
-            String(
-              format: "%.1f yd carry  ·  %.1f yd total", play.stroke.carry / 0.9144,
-              play.stroke.total / 0.9144)
-          )
-          .monospacedDigit().foregroundStyle(accent)
         } else {
           Spacer()
         }
@@ -155,7 +160,7 @@ private struct IsolatedPage: UIViewRepresentable {
   }
 }
 
-struct ShotLab: View {
+struct ShotBuilder: View {
   @Environment(\.dismiss) private var dismiss
   @State private var engine = CommandLine.arguments.contains("-openEngine")
   @State private var ready = false
@@ -165,11 +170,11 @@ struct ShotLab: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
-        Label(engine ? "Physics Lab" : "Shot Lab", systemImage: "slider.horizontal.3")
+        Label(engine ? "Physics Lab" : "Shot Builder", systemImage: "slider.horizontal.3")
           .bold().foregroundStyle(accent)
-        Text("Simulated · Right-handed · + points right").foregroundStyle(quiet)
+
         Spacer()
-        Button(engine ? "Shot Lab" : "Physics Lab") {
+        Button(engine ? "Shot Builder" : "Physics Lab") {
           ready = false
           failed = false
           playerFailed = false
@@ -179,6 +184,8 @@ struct ShotLab: View {
           .accessibilityIdentifier("closeLab")
       }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
         .padding(.horizontal, 14).background(ink)
+      Text("Simulated · Right-handed · + points right").font(.caption).foregroundStyle(quiet)
+        .padding(.bottom, 5)
       if engine {
         PhysicsLab()
       } else if playerFailed {
@@ -190,7 +197,7 @@ struct ShotLab: View {
         )
         .overlay {
           if !ready {
-            ProgressView("Loading Shot Lab").frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView("Loading Shot Builder").frame(maxWidth: .infinity, maxHeight: .infinity)
               .background(ink)
           }
         }
@@ -200,7 +207,7 @@ struct ShotLab: View {
         }
       } else {
         ContentUnavailableView {
-          Label("Shot Lab unavailable", systemImage: "flag.slash")
+          Label("Shot Builder unavailable", systemImage: "flag.slash")
         } description: {
           Text("The practice range could not load.")
         } actions: {
@@ -236,7 +243,9 @@ private struct PhysicsLab: View {
     {
       EnginePage(file: file, export: $export, shareFailed: $shareFailed, loadFailed: $loadFailed)
         .sheet(item: $export) { item in
-          Share(urls: [item.file]).onDisappear { try? FileManager.default.removeItem(at: item.file) }
+          Share(urls: [item.file]).onDisappear {
+            try? FileManager.default.removeItem(at: item.file)
+          }
         }
         .alert("Could not share test", isPresented: $shareFailed) {
           Button("OK", role: .cancel) {}

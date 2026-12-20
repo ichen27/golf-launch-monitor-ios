@@ -175,6 +175,28 @@ final class GameTests: XCTestCase {
     XCTAssertEqual(s.movie.deletingLastPathComponent(), s.metadata.deletingLastPathComponent())
   }
 
+  @MainActor func testPreviewCannotResumeOrReplaceLiveRound() throws {
+    let session = Session()
+    session.prepareHorizontal(.range, options: GameOptions())
+    XCTAssertTrue(session.startHorizontal(preview: false))
+    let original = try XCTUnwrap(session.round)
+    XCTAssertTrue(session.startHorizontal(preview: true))
+    let preview = try XCTUnwrap(session.round)
+    defer {
+      for id in [original.id, preview.id] {
+        try? FileManager.default.removeItem(
+          at: RoundRecord.directory.appendingPathComponent(id.uuidString + ".json"))
+      }
+    }
+    XCTAssertNotEqual(preview.id, original.id)
+    XCTAssertEqual(preview.previewSession, true)
+    XCTAssertEqual([preview, original].firstResumable?.id, original.id)
+    session.open(original)
+    XCTAssertTrue(session.startHorizontal(preview: false))
+    XCTAssertEqual(session.round?.id, original.id)
+    XCTAssertEqual(session.round?.previewSession, false)
+  }
+
   @MainActor func testOriginalVideoSurvivesRoundAndMulligan() async throws {
     let state = Session()
     state.begin(GameMap.courses[0])
@@ -207,6 +229,15 @@ final class GameTests: XCTestCase {
         number: 1, strokes: 0, scores: Array(repeating: nil, count: 18), pos: [0, 0], aim: 0,
         wind: 0, bearing: 0, pending: pending)
     }
+    var proposed = room
+    proposed.checkpoint = checkpoint(shot.id)
+    XCTAssertThrowsError(try state.commitGame(stroke, for: shot, in: proposed) { _ in
+      throw CocoaError(.fileWriteOutOfSpace)
+    })
+    XCTAssertNil(state.currentShots.first?.game)
+    XCTAssertNil(Store.list().first { $0.id == shot.id }?.game)
+    XCTAssertNil(RoundRecord.list().first { $0.id == room.id }?.checkpoint)
+    XCTAssertEqual(try Data(contentsOf: shot.movie), movie)
     try await state.accept(
       GameEvent(action: .shot, state: checkpoint(shot.id), shot: stroke), in: room.id)
     XCTAssertTrue(try state.initialGameData(XCTUnwrap(state.round)).contains(shot.id.uuidString))
@@ -271,7 +302,7 @@ extension GameTests {
     session.demo = false
     session.phase = .ready
     session.updateTrigger(.armed)
-    session.applyTee(71, club: "Driver", defaults: defaults)
+    session.applyTee(103, club: "Driver", defaults: defaults)
     XCTAssertTrue(session.readyToSwing)
     XCTAssertEqual(session.calibration.tee, 0)
     session.applyTee(35, club: "Driver", defaults: defaults)
@@ -321,16 +352,58 @@ extension GameTests {
 }
 
 extension GameTests {
+  func testCameraAndStorageBeforeRecording() throws {
+    let floor = CaptureReadiness.minimumBytes
+    XCTAssertThrowsError(try CaptureReadiness.check(cameraAllowed: false, free: floor * 3))
+    XCTAssertThrowsError(try CaptureReadiness.check(cameraAllowed: true, free: floor - 1))
+    XCTAssertNoThrow(try CaptureReadiness.check(cameraAllowed: true, free: floor))
+  }
+
+  @MainActor func testFoamClubEligibilityMatchesThePackagedAdapter() {
+    let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)
+    let clubs = ClubBag.groups.flatMap(\.clubs)
+    XCTAssertEqual(clubs.count, 39)
+    XCTAssertEqual(clubs.filter(ClubBag.foamPlayable).count, 24)
+    for club in clubs {
+      let launch = ClubImpact.launch(club: club, delivery: delivery, elevation: 22.654, direction: 0.410)
+      XCTAssertEqual(ClubBag.foamPlayable(club), launch != nil, club)
+    }
+    let session = Session()
+    session.demo = false
+    session.prepareHorizontal(.range, options: GameOptions())
+    session.calibration.foam = PracticeBall()
+    session.reference.club = "3 hybrid"
+    XCTAssertTrue(session.trailScoringIssue?.contains("review-only") == true)
+    session.round = RoundRecord(.shotLab, camera: .horizontal)
+    XCTAssertNil(session.trailScoringIssue)
+    session.round = RoundRecord(.range, camera: .horizontal)
+    session.reference.club = "Driver"
+    session.phase = .ready
+    session.updateTrigger(.waiting)
+    XCTAssertFalse(session.selectDetectedClub("3 hybrid"))
+    XCTAssertEqual(session.reference.club, "Driver")
+  }
+
   func testFoamImpactUsesAnglesAndDeliveryOnly() throws {
     // Paired simulator fixture, 84 mph 6i, path +2, attack -4, 28.5° loft, square face.
     let delivery = ClubImpact.Delivery(speed: 84, path: 2, attack: -4, speedError: 4, count: 10)
     let shot = try XCTUnwrap(ClubImpact.launch(
       club: "6 iron", delivery: delivery, elevation: 22.654, direction: 0.410))
-    XCTAssertEqual(shot.mph, 106.252, accuracy: 0.02)
-    XCTAssertEqual(shot.rpm, 6149, accuracy: 2)
-    XCTAssertEqual(shot.axis, -3.512, accuracy: 0.02)
-    XCTAssertEqual(shot.elevation, 22.654)
-    XCTAssertEqual(shot.direction, 0.410)
+    // The shared solver predicts a new regulation launch, including its angles.
+    XCTAssertEqual(shot.mph, 109.6520, accuracy: 0.001)
+    XCTAssertEqual(shot.rpm, 4752.84, accuracy: 0.1)
+    XCTAssertEqual(shot.axis, -3.5758, accuracy: 0.001)
+    XCTAssertEqual(shot.elevation, 23.5381, accuracy: 0.001)
+    XCTAssertEqual(shot.direction, 0.3526, accuracy: 0.001)
+    XCTAssertNil(ClubImpact.launch(
+      club: "3 hybrid", delivery: delivery, elevation: 22.654, direction: 0.410))
+    // A JS exception on an unsupported delivery must not poison subsequent shots.
+    XCTAssertEqual(ClubImpact.launch(
+      club: "6 iron", delivery: delivery, elevation: 22.654, direction: 0.410), shot)
+    let wedge = try XCTUnwrap(ClubImpact.launch(
+      club: "SW", delivery: delivery, elevation: 30, direction: 0))
+    XCTAssertEqual(ClubImpact.launch(
+      club: "SW 56°", delivery: delivery, elevation: 30, direction: 0), wedge)
     for club in ClubBag.groups.flatMap(\.clubs) {
       XCTAssertNotNil(ClubImpact.headMass(club), club)
     }
@@ -389,6 +462,82 @@ extension GameTests {
     XCTAssertEqual(saved.game?.launch, launch)
     XCTAssertEqual(saved.analysis?.projectionClub, "6 iron")
     XCTAssertEqual(saved.analysis?.clubDelivery?.speed, 84)
-    XCTAssertEqual(saved.analysis?.regulationProjection?.modelVersion, 3)
+    XCTAssertEqual(saved.analysis?.regulationProjection?.modelVersion, ClubImpact.version)
+    XCTAssertEqual(saved.analysis?.regulationProjection?.engine, "Dimple engine v1")
+    XCTAssertEqual(saved.analysis?.launch?.elevation, 22.654)
+    XCTAssertEqual(saved.analysis?.launch?.direction, 0.410)
+    XCTAssertNotEqual(saved.game?.launch.loft, saved.analysis?.launch?.elevation)
+  }
+}
+
+extension GameTests {
+  func testRoundOptionsAndLegacyDefaults() throws {
+    let map = GameMap.courses[0]
+    let legacy = try JSONDecoder().decode(
+      RoundRecord.self, from: JSONEncoder().encode(RoundRecord(map)))
+    XCTAssertNil(legacy.options)
+    XCTAssertEqual(legacy.holeNumbers, Array(1...18))
+    XCTAssertEqual(GameOptions.Holes.front.numbers, Array(1...9))
+    XCTAssertThrowsError(try GameOptions(windMPH: 36).validate(for: map))
+    XCTAssertThrowsError(try GameOptions(altitudeMeters: 4600).validate(for: map))
+    XCTAssertThrowsError(try GameOptions(targetYards: 130).validate(for: .closest))
+    XCTAssertNoThrow(try GameOptions(targetYards: 125).validate(for: .closest))
+  }
+
+  @MainActor func testBackNineCompletesOnlyAfterAcceptingFinalStroke() async throws {
+    let state = Session()
+    let options = GameOptions(
+      holes: .back, mulligans: false, windMPH: 8, windDegrees: 90, altitudeMeters: 1200)
+    var room = RoundRecord(GameMap.courses[0], options: options)
+    defer {
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(room.id.uuidString + ".json"))
+    }
+    XCTAssertEqual(room.currentHole, 10)
+    let data = Data(try state.initialGameOptions(room).utf8)
+    let settings = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    XCTAssertEqual(settings?["holes"] as? [Int], Array(10...18))
+    XCTAssertEqual(settings?["mulligans"] as? Bool, false)
+    XCTAssertEqual(settings?["altitudeMeters"] as? Int, 1200)
+    var shot = Shot(calibration: .initial, capture: FlightMovie.format, reference: Reference())
+    shot.roundID = room.id
+    shot.hole = 18
+    let stroke = GameStroke(
+      id: shot.id, source: .capture, hole: 18, stroke: 3, club: "Wedge",
+      launch: GameLaunch(speed: 50, loft: 32, direction: 0, spin: 5700, axis: 0),
+      aim: .pi / 2, wind: 8, bearing: 1, start: [3, 2], first: [3, 52], end: [3, 55],
+      lie: "green", land: "green", penalty: false, putts: 2, picked: false, remaining: 7,
+      carry: 50, total: 53, peak: 12, hang: 3, time: 4,
+      trace: [[0, 3, 2, 0], [4, 3, 55, 0]], aimDistance: 90, altitude: 1200)
+    XCTAssertEqual(stroke.signedOffline(at: [1, 50]), 2, accuracy: 0.0001)
+    XCTAssertEqual(stroke.signedOffline(at: [8, 50]), -5, accuracy: 0.0001)
+    shot.game = stroke
+    var scores = Array<Int?>(repeating: nil, count: 18)
+    for i in 9..<17 { scores[i] = 4 }
+    var pending = GameCheckpoint(
+      number: 18, strokes: 2, scores: scores, pos: [3, 2], aim: .pi / 2, wind: 8,
+      bearing: 1, pending: shot.id, aimDistance: 90, altitude: 1200)
+    room.checkpoint = pending
+    state.saved = [shot]
+    state.open(room)
+    pending.pending = nil
+    do {
+      try await state.accept(GameEvent(action: .mulligan, state: pending, shot: nil), in: room.id)
+      XCTFail("The round disabled mulligans")
+    } catch {}
+    XCTAssertEqual(state.round?.checkpoint?.pending, shot.id)
+    do {
+      try await state.accept(GameEvent(action: .complete, state: pending, shot: nil), in: room.id)
+      XCTFail("The score did not include the final putts")
+    } catch {}
+    XCTAssertNil(state.round?.ended)
+    pending.scores[17] = 5
+    try await state.accept(GameEvent(action: .complete, state: pending, shot: nil), in: room.id)
+    let saved = try XCTUnwrap(RoundRecord.list().first { $0.id == room.id })
+    XCTAssertEqual(saved.options, options)
+    XCTAssertNotNil(saved.ended)
+    XCTAssertNil(saved.checkpoint?.pending)
+    XCTAssertEqual(saved.checkpoint?.scores, pending.scores)
+    XCTAssertEqual(saved.checkpoint?.aimDistance, 90)
   }
 }

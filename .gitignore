@@ -45,3 +45,6 @@ iOS/Fixtures/DenseBall.bin
 iOS/Fixtures/PrecisionNet.bin
 !examples/coverage/*.csv
 !examples/coverage/bag-v3/*.csv
+
+# Local simulator test input with private movie paths and raw pixels
+/iOS/Tests/.rtx-replay

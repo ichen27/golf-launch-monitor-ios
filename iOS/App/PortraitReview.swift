@@ -7,6 +7,7 @@ struct PortraitReview: View {
   @Environment(\.dismiss) private var dismiss
   @State private var index: Int = 0
   @State private var choosing = false
+  @State private var replay = false
   @State private var preview: CGImage?
 
   private var result: PortraitAnalysis? { library.results[clip.id] }
@@ -17,7 +18,7 @@ struct PortraitReview: View {
     VStack(spacing: 14) {
       HStack {
         VStack(alignment: .leading, spacing: 3) {
-          Text("Side profile · \(clip.club)").font(.serif(26))
+          Text("Behind · \(clip.club)").font(.serif(26))
           Text(
             clip.capture.camera == "Synthetic preview"
               ? "Simulated video" : clip.requestedAt.formatted(date: .abbreviated, time: .shortened)
@@ -48,7 +49,24 @@ struct PortraitReview: View {
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
           }
-          if let result { readings(result) }
+          if result != nil || (!running && !times.isEmpty) {
+            Button {
+              replay = true
+            } label: {
+              Label("Replay swing", systemImage: "play.fill")
+            }.buttonStyle(ToolButton()).accessibilityIdentifier("portraitReplay")
+            Text("Tracer shows the ball, clubhead, shaft and body points where visible. Tap Motion to inspect a frame.")
+              .font(.footnote).foregroundStyle(quiet)
+          }
+          if let result {
+            if result.timingUncertain == true {
+              Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
+                .font(.footnote).foregroundStyle(quiet)
+            } else {
+              readings(result)
+            }
+            if let contact = result.contact { timing(contact) }
+          }
           if !running {
             Button(result == nil ? "Analyze swing" : "Find impact again") {
               choosing = false
@@ -61,13 +79,14 @@ struct PortraitReview: View {
             }
           }
           Text(
-            "Experimental estimates for a regulation ball. The original video stays on this phone. Reanalysis does not change a saved game score."
+            "The original video stays on this phone. Reanalysis does not change a saved game score."
           )
           .font(.footnote).foregroundStyle(quiet)
         }.frame(maxWidth: 540, alignment: .leading)
       }
     }
     .foregroundStyle(linen).tint(accent).padding(18).background(backdrop)
+    .fullScreenCover(isPresented: $replay) { ShotReplay(clip: clip) }
     .onAppear {
       library.load(clip)
       index = result?.frame ?? times.count / 2
@@ -77,9 +96,39 @@ struct PortraitReview: View {
     }
   }
 
+  private func timing(_ contact: PortraitContact) -> some View {
+    DisclosureGroup("Contact timing") {
+      VStack(alignment: .leading, spacing: 6) {
+        if let seconds = contact.seconds {
+          Text(String(format: "Estimated impact %.4f s into the clip", seconds))
+          Text(String(format: "Timing uncertainty about %.1f ms", 1000 * contact.uncertainty))
+            .foregroundStyle(quiet)
+        } else {
+          Text("Timing signals disagree. No combined estimate.").foregroundStyle(caution)
+        }
+        Text(String(format: "Ball motion %.4f s · %d observations",
+          contact.ball.seconds, contact.ball.observations))
+        if let club = contact.clubSeconds {
+          Text(String(format: "Projected club approach %.4f s", club))
+        }
+        if let sound = contact.soundSeconds {
+          Text(String(format: "Sound after travel correction %.4f s", sound))
+        }
+        Text("These times are inferred from the recording. Actual timing error can be larger.")
+          .foregroundStyle(quiet)
+      }.font(.footnote).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+    }.padding(14).surface()
+  }
+
   @ViewBuilder private func readings(_ result: PortraitAnalysis) -> some View {
     let v = result.values
-    if let flight = result.flight {
+    if let profile = clip.foam {
+      Text("Foam · " + profile.summary).font(.subheadline.bold())
+      if result.projection != nil {
+        Text("Simulated regulation flight · Assumes centered contact").foregroundStyle(quiet)
+      }
+    }
+    if let flight = result.rtxPracticeFlight ?? result.projection {
       HStack(alignment: .firstTextBaseline) {
         Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
         Text("yd carry")
@@ -94,25 +143,78 @@ struct PortraitReview: View {
       )
       .font(.caption).foregroundStyle(quiet)
     }
-    group(
-      "Ball launch",
-      [
+    if let practice = result.rtxPracticeFlight {
+      Text(String(format: "Omniverse practice · Estimated spin %.0f rpm", practice.launch.rpm))
+        .font(.subheadline.bold())
+      Text("Original camera estimate").font(.headline)
+    }
+    if let data = ImpactReading.portrait(result, club: clip.club) {
+      ImpactDiagram(data: data)
+    }
+    if result.launchOnly && v.count == 3 {
+      group("Ball launch", [
         ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
-        ("Estimated spin", String(format: "%.0f rpm", v[10])), ("Spin axis", direction(v[11])),
       ])
-    group(
-      "Estimated club delivery",
-      [
-        ("Speed", mph(v[3])), ("Dynamic loft", degrees(v[4])), ("Path", direction(v[5])),
-        ("Face", direction(v[6])), ("Attack", degrees(v[7])),
-        ("Strike across face", String(format: "%+.1f mm", v[8])),
-        ("Strike height", String(format: "%+.1f mm", v[9])),
-      ])
+      if let rpm = result.reviewSpin(clip) {
+        group("Omniverse · Review only", [("Estimated spin", String(format: "%.0f rpm", rpm))])
+      }
+    } else if let foam = result.foam {
+      if let launch = foam.regulationProjection?.launch {
+        group(
+          "Simulated regulation launch",
+          [
+            ("Speed", mph(launch.mph)), ("Elevation", degrees(launch.elevation)),
+            ("Direction", direction(launch.direction)),
+            ("Estimated spin", String(format: "%.0f rpm", launch.rpm)),
+            ("Spin axis", direction(launch.axis)),
+          ])
+      } else {
+        Text(foam.status).foregroundStyle(caution)
+      }
+      if let club = foam.clubDelivery {
+        Text("Tracked club positions · \(club.count)").font(.caption).foregroundStyle(quiet)
+      }
+    } else if v.count == 12 {
+      group(
+        "Estimated strike location",
+        [
+          ("Strike across face", String(format: "%+.1f mm", v[8])),
+          ("Strike height", String(format: "%+.1f mm", v[9])),
+        ])
+      if let alt = result.historyV1, alt.count == 12 {
+        DisclosureGroup("Compare experimental estimates") {
+          Text(
+            "These use earlier range data and this ball launch. They do not affect the shot or score."
+          )
+          .font(.footnote).foregroundStyle(quiet)
+          group(
+            "Inferred from launch",
+            [
+              ("Club speed", mph(alt[3])), ("Dynamic loft", degrees(alt[4])),
+              ("Path", direction(alt[5])), ("Face", direction(alt[6])),
+              ("Attack", degrees(alt[7])),
+              ("Strike across face", String(format: "%+.1f mm", alt[8])),
+              ("Strike height", String(format: "%+.1f mm", alt[9])),
+              ("Spin", String(format: "%.0f rpm", alt[10])), ("Spin axis", direction(alt[11])),
+            ])
+        }.tint(accent)
+      }
+    }
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
-      if result.clubFromLaunch == true {
+      if result.launchOnly {
+        if result.reviewSpin(clip) != nil {
+          Text("Spin is estimated from video. Carry and scoring are unavailable for this club.")
+        } else {
+          Text("Estimated from the camera and ball path. Club delivery, spin, carry and scoring are unavailable for this club.")
+        }
+      } else if result.foam != nil {
         Text(
-          "Club motion was unclear. Delivery and strike are inferred from ball launch and the selected club."
+          "The simulation uses club motion and both launch angles. Foam speed and spin are excluded from the impact calculation."
+        )
+      } else if result.clubFromLaunch == true {
+        Text(
+          "Delivery and strike are inferred from ball launch and the selected club."
         )
         .foregroundStyle(caution)
       } else {
@@ -120,13 +222,26 @@ struct PortraitReview: View {
       }
       Text(
         String(
-          format: "Impact %.4f s · %@ · %d tracked frames",
+          format: "Selected frame %.4f s · %@ · %d tracked frames",
           times[result.frame], result.manual ? "Manual" : "Auto", result.track.count))
       Text(result.addressRefined ? "Ball center refined from video" : "Using tapped ball center")
+      if let error = result.fitErrorPixels {
+        Text(String(format: "Ball projection error · %.2f px", error))
+        if let trace = result.clubApproach {
+          Text(
+            String(
+              format: "%@ · %d frames · %.2f px fit error",
+              trace.detector == "PortraitClub-v1" ? "Clubhead model" : "Motion trace",
+              trace.points.count, trace.rmsPixels))
+          Text("This 2D trace can help check impact timing. It does not measure club speed or face angle.")
+        } else {
+          Text("No reliable pre-impact trace.").foregroundStyle(caution)
+        }
+      }
       if let readout = clip.configuredReadoutSeconds {
         Text(String(format: "Sensor sweep %.2f ms", readout * 1000))
       } else {
-        Text("Timing unmeasured. Assumed 0 ms. Use Timing before your next take.").foregroundStyle(
+        Text("Sensor sweep unmeasured. Assumed 0 ms. Use Timing before your next take.").foregroundStyle(
           caution)
       }
       if let spin = result.optical {
@@ -135,7 +250,7 @@ struct PortraitReview: View {
             format:
               "Optical check · %.0f rpm · %@. Shown separately from the spin used for flight.",
             spin[0], direction(spin[1])))
-      } else {
+      } else if result.foam == nil && !result.launchOnly {
         Text("Optical spin unavailable. Spin is estimated from launch and impact.")
       }
       ShareLink(item: PortraitAnalysis.savedURL(clip)) {

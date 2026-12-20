@@ -105,6 +105,7 @@ struct ImpactRecovery {
   private var lastSaved = -Double.infinity
   private var pending: ImpactCandidate?
   private var lastPulse = -Double.infinity
+  private var dismissedThrough = -Double.infinity
   private var anchorLifetime = 1.5
 
   // A slow club passing over a teed ball can hide it long enough to look like a
@@ -129,7 +130,17 @@ struct ImpactRecovery {
     return anchor
   }
 
+  // Reject both queued peaks and late peaks still inside the sliding
+  // window. An obstruction also invalidates the old backup position.
+  mutating func dismissMotion(through time: Double, forgetAnchor: Bool = false) {
+    dismissedThrough = max(dismissedThrough, time)
+    if let pending, pending.time <= dismissedThrough { self.pending = nil }
+    if lastPulse <= dismissedThrough { lastPulse = -.infinity }
+    if forgetAnchor { anchor = nil }
+  }
+
   mutating func propose(_ event: ImpactCandidate) {
+    guard event.time > dismissedThrough else { return }
     lastPulse = event.time
     guard event.time - lastSaved > 0.30, pending == nil else { return }
     pending = event
@@ -148,9 +159,9 @@ struct ImpactRecovery {
         return primary
       }
     }
-    guard let candidate = pending, time - candidate.time >= 0.23,
-      !checking || time - candidate.time >= 0.35
-    else { return nil }
+    // Never save an old pulse while the primary is still checking for a
+    // return. A delayed departure can need its own full analysis tail.
+    guard let candidate = pending, time - candidate.time >= 0.23, !checking else { return nil }
     pending = nil
     guard candidate.time - lastSaved > 0.30 else { return nil }
     lastSaved = candidate.time

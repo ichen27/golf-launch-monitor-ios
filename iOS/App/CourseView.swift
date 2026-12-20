@@ -86,9 +86,19 @@ struct CoursePage: UIViewRepresentable {
   @Binding var failed: Bool
   @Binding var playerFailed: Bool
   @Binding var saving: Bool
+  @Binding var inspecting: Bool
+  var swingBusy: Bool
+  var mapRequest = 0
+  var onLanding: () -> Void = {}
+  var onAccepted: (GameStroke) -> Void = { _ in }
+  private var demo: Bool { state.demo && !room.camera.usesBurst }
+  // A native results strip also owns map inspection while a swing is pending.
+  var nativeResults = false
+  var beginInspection: () -> Bool = { true }
 
   final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
-    let parent: CoursePage
+    var parent: CoursePage
+    private var watching = false
     var active = true
     init(_ parent: CoursePage) { self.parent = parent }
 
@@ -112,19 +122,48 @@ struct CoursePage: UIViewRepresentable {
       replyHandler: @escaping (Any?, String?) -> Void
     ) {
       if message.name == "swingWatch" {
-        guard parent.automatic, message.frameInfo.isMainFrame, message.webView?.url == parent.file,
-          message.body as? String == "watch"
+        guard active, parent.automatic, message.frameInfo.isMainFrame,
+          message.webView?.url == parent.file, let command = message.body as? String
         else {
           replyHandler(nil, "Invalid swing request.")
           return
         }
-        parent.watch(replyHandler)
+        switch command {
+        case "watch":
+          watching = true
+          parent.watch { [weak self] value, error in
+            self?.watching = false
+            replyHandler(value, error)
+          }
+        case "inspect":
+          // Keep the pending watch intact, but prohibit scoring while editing.
+          // A swing already departing or being committed wins the race.
+          let allowed = watching && !parent.swingBusy && !parent.saving
+            && parent.state.pendingImpacts == 0 && parent.beginInspection()
+          if allowed { parent.inspecting = true }
+          replyHandler(allowed, nil)
+        case "return":
+          parent.inspecting = false
+          replyHandler(true, nil)
+        case "landed":
+          parent.onLanding()
+          replyHandler(true, nil)
+        default: replyHandler(nil, "Invalid swing request.")
+        }
         return
       }
-      guard message.frameInfo.isMainFrame, message.webView?.url == parent.file,
-        let json = message.body as? String, json.utf8.count <= 512000,
-        let event = try? JSONDecoder().decode(GameEvent.self, from: Data(json.utf8)), !parent.saving
+      guard active, message.frameInfo.isMainFrame, message.webView?.url == parent.file, !parent.saving
       else {
+        replyHandler(nil, "Invalid session event.")
+        return
+      }
+      guard let json = message.body as? String, json.utf8.count <= 512000,
+        let event = try? JSONDecoder().decode(GameEvent.self, from: Data(json.utf8))
+      else {
+        if parent.nativeResults {
+          parent.state.notice = "The game could not read this event. Return to camera setup."
+          parent.failed = true
+        }
         replyHandler(nil, "Invalid session event.")
         return
       }
@@ -138,7 +177,15 @@ struct CoursePage: UIViewRepresentable {
       Task { @MainActor in
         defer { parent.saving = false }
         do {
+          // A reopened round can send the same capture again to restore the lie.
+          let fresh = event.shot.map { stroke in
+            stroke.source == .capture && parent.state.saved.first { $0.id == stroke.id }?.game == nil
+          } ?? false
           try await parent.state.accept(event, in: parent.room.id)
+          if active, parent.automatic, event.action == .shot, fresh, let stroke = event.shot,
+            !parent.demo, parent.state.round?.id == parent.room.id {
+            parent.onAccepted(stroke)
+          }
           if event.action == .record {
             parent.record(replyHandler)
           } else if parent.automatic && event.action == .shot && active {
@@ -153,7 +200,13 @@ struct CoursePage: UIViewRepresentable {
           } else {
             replyHandler(true, nil)
           }
-        } catch { replyHandler(nil, error.localizedDescription) }
+        } catch {
+          if active && (parent.automatic || parent.room.camera == .swing || parent.nativeResults) {
+            parent.state.notice = error.localizedDescription
+            parent.failed = true
+          }
+          replyHandler(nil, error.localizedDescription)
+        }
       }
     }
   }
@@ -170,8 +223,10 @@ struct CoursePage: UIViewRepresentable {
     }
     do {
       let data = try state.initialGameData(room)
+      let options = try state.initialGameOptions(room)
       let script =
-        "window.swingScopeDemo = \(state.demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
+        "window.swingScopeOptions = \(options); window.swingScopePortrait = \(room.camera == .swing || nativeResults); "
+        + "window.swingScopeDemo = \(demo); window.swingScopeAuto = \(automatic); window.swingScopeMode = '\(room.mode.rawValue)'; window.swingScopeSession = "
         + data + ";"
       controller.addUserScript(
         WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -199,13 +254,21 @@ struct CoursePage: UIViewRepresentable {
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "swingScope", contentWorld: .page)
   }
-  func updateUIView(_ view: GolfSurface, context: Context) {}
+  func updateUIView(_ view: GolfSurface, context: Context) {
+    let openMap = mapRequest != context.coordinator.parent.mapRequest
+    context.coordinator.parent = self
+    if openMap && !loading && !failed && !playerFailed && !swingBusy {
+      view.page?.evaluateJavaScript("window.dimpleOpenMap?.()", completionHandler: nil)
+    }
+  }
 }
 
 struct CourseView: View {
   @ObservedObject var state: Session
   let resource: String
   @StateObject private var countdown = FlightCountdown()
+  @StateObject private var assist = HandsFree()
+  @State private var awaitingLanding: GameStroke?
   @AppStorage(ShotDelay.key) private var delay = 0
   @State private var editingDelay = false
   @State private var loading = true
@@ -223,7 +286,17 @@ struct CourseView: View {
   @State private var automatic = false
   @State private var pendingWatch: GameReply?
   @State private var samplePlayed = false
+  @State private var inspectingMap = false
   @State private var hint = ""
+  private var live: Bool {
+    started && automatic && !state.demo && scene == .active && state.round != nil
+      && state.round?.ended == nil && !state.alignmentLost && !loading && !failed && !playerFailed
+      && !menu && !editingDelay && !library && !inspectingMap && !recording && replay == nil && state.notice == nil
+  }
+  private var canSelect: Bool {
+    pendingWatch != nil && state.automatic && !state.busy && !saving && !state.savingHistory
+      && (state.locatingBall || state.readyToSwing)
+  }
   var body: some View {
     Group {
       if started {
@@ -232,6 +305,10 @@ struct CourseView: View {
         RecorderView(
           state: state,
           startGame: { enabled in
+            guard state.startHorizontal(preview: state.demo) else {
+              state.phase = .setup
+              return
+            }
             loading = true
             automatic = enabled
             samplePlayed = false
@@ -276,10 +353,13 @@ struct CourseView: View {
               callback(nil, "Already watching.")
               return
             }
+            announceLanding() // A skipped flight may advance directly to the next ball.
             pendingWatch = callback
             if !state.demo || !samplePlayed { listen() }
-          }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving
-        ).ignoresSafeArea()
+          }, loading: $loading, failed: $failed, playerFailed: $playerFailed, saving: $saving,
+          inspecting: $inspectingMap, swingBusy: state.busy || state.savingHistory || state.pendingImpacts > 0, onLanding: announceLanding,
+          onAccepted: { if live { awaitingLanding = $0 } }
+        ).id(room.id).ignoresSafeArea()
           .allowsHitTesting(!state.showDetection && countdown.remaining == 0)
           .accessibilityHidden(state.showDetection || countdown.remaining > 0)
       } else {
@@ -287,6 +367,11 @@ struct CourseView: View {
           Text("The map could not load.")
           if failed { Button("Try again") { failed = false } }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      if state.round?.previewSession == true {
+        Text("Preview · separate session").font(.caption.bold()).padding(6)
+          .background(.black.opacity(0.75), in: Capsule()).foregroundStyle(.white)
+          .frame(maxWidth: .infinity, alignment: .center).allowsHitTesting(false)
       }
       if loading && !failed && !playerFailed {
         ProgressView("Preparing \(state.round?.title ?? "game")")
@@ -299,9 +384,21 @@ struct CourseView: View {
           LivePlacementView(state: state).ignoresSafeArea().transition(.opacity)
         }
         if !state.busy, state.locatingBall || state.readyToSwing {
-          ClubMenu(state: state)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 66)
+          HStack(spacing: 8) {
+            ClubMenu(state: state)
+            if state.readyToSwing {
+              Button {
+                state.inspectCamera.toggle()
+              } label: {
+                Image(systemName: state.inspectCamera ? "eye.slash" : "camera.viewfinder")
+                  .font(.headline).frame(width: 44, height: 44).frost()
+              }.foregroundStyle(linen).accessibilityLabel(
+                state.inspectCamera ? "Show game" : "Show live detection"
+              )
+            }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+          .padding(.leading, 12).padding(.bottom, state.showDetection ? 12 : 66)
         }
         if state.automatic {
           Button { state.saveLastSwing() } label: {
@@ -312,17 +409,10 @@ struct CourseView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.leading, 12).padding(.top, 65)
         }
-        if !state.busy, state.readyToSwing {
-          Button {
-            state.inspectCamera.toggle()
-          } label: {
-            Image(systemName: state.inspectCamera ? "eye.slash" : "camera.viewfinder")
-              .font(.headline).frame(width: 44, height: 44).frost()
-          }.foregroundStyle(linen).accessibilityLabel(
-            state.inspectCamera ? "Show game" : "Show live detection"
-          )
+      }
+      if automatic && !state.demo && !loading && !failed && !playerFailed && state.round?.ended == nil {
+        HandsFreeButton(assist: assist).frost()
           .padding(.top, 8).padding(.trailing, 60)
-        }
       }
       if automatic && pendingWatch != nil {
         HStack(spacing: 8) {
@@ -402,7 +492,12 @@ struct CourseView: View {
     }
     .animation(.easeInOut(duration: 0.28), value: state.showDetection)
     .statusBarHidden().persistentSystemOverlays(.hidden)
-    .onChange(of: menu || editingDelay || library || replay != nil) { _, paused in
+    .handsFree(assist, active: live, canSelect: canSelect, club: state.reference.club,
+      ready: canSelect && state.readyToSwing) { state.selectDetectedClub($0) }
+    .onChange(of: live) { _, active in
+      if !active { awaitingLanding = nil }
+    }
+    .onChange(of: menu || editingDelay || library || replay != nil || inspectingMap) { _, paused in
       guard automatic, pendingWatch != nil, !state.busy else { return }
       if paused { state.disarm("play paused") } else if !state.demo { listen() }
     }
@@ -491,7 +586,13 @@ struct CourseView: View {
       Text(state.notice ?? "")
     }
   }
+  private func announceLanding() {
+    guard let stroke = awaitingLanding else { return }
+    awaitingLanding = nil
+    if live { assist.game(stroke) }
+  }
   private func cancelWatch() {
+    awaitingLanding = nil
     countdown.finish(play: false)
     state.disarm("watch cancelled")
     pendingWatch?(NSNull(), nil)
@@ -501,25 +602,30 @@ struct CourseView: View {
     cancelWatch()
     state.leave()
     state.phase = .setup
+    inspectingMap = false
     failed = false
     playerFailed = false
     started = false
     hint = ""
   }
   private func listen(previous: String = "") {
-    guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, replay == nil,
+    guard started, automatic, pendingWatch != nil, !menu, !editingDelay, !library, !inspectingMap, replay == nil,
       !state.busy
     else { return }
     hint = previous
     state.watchSwing { shot in
       if state.demo { samplePlayed = true }
       guard let launch = shot.launchForPlay, launch.valid else {
-        let unscored = shot.analysis?.launch != nil
-          && (shot.calibration.foam != nil || shot.calibration.opticalOnly == true
-            || (shot.reference.club == "Driver" && shot.analysis?.spin?.source == .unavailable))
-        let message = shot.error != nil ? "Check recording" : (unscored ? shot.status : "No read · shot saved")
-        // The live watch remains armed across no-reads.
-        hint = message
+        let report = live && shot.error == nil && shot.sourceSignal?.reviewOnly != true
+        if shot.error != nil {
+          hint = "Check recording"
+        } else if let ball = shot.analysis?.launch {
+          hint = ball.partialSummary
+          if report { assist.launchOnly(shot.id, ball) }
+        } else {
+          hint = "No read · shot saved"
+          if report { assist.noRead(shot.id) }
+        }
         return
       }
       let callback = pendingWatch

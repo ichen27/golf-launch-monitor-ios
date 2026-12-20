@@ -29,8 +29,9 @@ class ModelBoundary(unittest.TestCase):
             root = Path(tmp)
             fixtures = root / "Fixtures"
             fixtures.mkdir()
-            for name in ("Delivery.bin", "Fusion.json", "tcn.pt"):
+            for name in ("Fusion.json", "tcn.pt"):
                 (root / name).write_text(name)
+            (root / "Delivery.bin").write_bytes(b"\x08\x04track\x01\x0c\x09delivery")
 
             def run(value):
                 return subprocess.run(

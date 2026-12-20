@@ -10,20 +10,28 @@ struct PortraitTargetLine: Codable, Equatable {
 }
 
 /// Inclusive limits on the ball center in the unrotated 960 x 540 working image.
-/// A tap creates a default box. A drag can start from any corner of the preview.
+/// The crop bounds the search. New recordings retain its mat-plane polygon,
+/// while old recordings use the original image rectangle.
 struct PortraitZone: Codable, Equatable {
+  private static let maximumSide = 320
   let minX, maxX, minY, maxY: Int
   var targetLine: PortraitTargetLine?
+  var footprint: GroundFootprint?
   var center: Pixel {
     Pixel((Double(minX) + Double(maxX)) / 2, (Double(minY) + Double(maxY)) / 2)
   }
   var valid: Bool {
-    minX >= 20 && maxX < 940 && minY >= 20 && maxY < 520
-      && minX <= maxX && minY <= maxY && maxX - minX < 250 && maxY - minY < 250
+    guard minX >= 20, maxX < 940, minY >= 20, maxY < 520, minX <= maxX, minY <= maxY else {
+      return false
+    }
+    let width = maxX - minX + 1
+    let height = maxY - minY + 1
+    return width == height ? width <= Self.maximumSide : max(width, height) <= 250
   }
   func contains(_ p: Pixel) -> Bool {
     valid && p.x >= Double(minX) && p.x <= Double(maxX)
       && p.y >= Double(minY) && p.y <= Double(maxY)
+      && (footprint?.contains(p) ?? true)
   }
   static func drawing(from: Pixel, to: Pixel) -> Self {
     let view = FullSwingViewpoint.trailArm
@@ -32,9 +40,11 @@ struct PortraitZone: Codable, Equatable {
     }
     let a = clamped(from)
     let b = clamped(to)
-    let tapped = a.distance(b) < 14
+    // Fit the longer drag axis and keep the square centered on the gesture.
+    // Shift the whole square at the edge to leave room for the trigger patch.
+    let span = max(abs(b.x - a.x), abs(b.y - a.y))
+    let size = a.distance(b) < 14 ? 250 : min(maximumSide, max(80, Int(span.rounded())))
     func bounds(_ start: Double, _ finish: Double, limit: Int) -> (Int, Int) {
-      let size = tapped ? 130 : min(250, max(50, Int(abs(finish - start).rounded())))
       let lower = min(
         limit - 20 - size, max(20, Int(((start + finish + 1 - Double(size)) / 2).rounded())))
       return (lower, lower + size - 1)
@@ -80,7 +90,7 @@ enum FullSwingViewpoint: String, Codable {
   var lensCM: Int { self == .trailArm ? 90 : 89 }
   var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : 18 }
   var pitch: Double {
-    if self == .trailArm { return 3 }
+    if self == .trailArm { return 0 }
     let aim = 0.35
     let distance = self == .trailArm ? 2.5 : 1.86
     return atan2(Double(lensCM) / 100 - aim, distance) * 180 / .pi
@@ -120,7 +130,7 @@ struct FullSwingAlignment: Codable {
     ball center: Pixel, projectedTarget: Pixel, up: V3, focal: Double, lensCM: Int, teeMM: Int
   ) throws {
     guard abs(simd_length(up) - 1) < 0.02, focal > 100, focal < 4000,
-      (30...160).contains(lensCM), (0...80).contains(teeMM),
+      (30...160).contains(lensCM), Calibration.teeRangeMM.contains(teeMM),
       (-0.5...959.5).contains(center.x), (-0.5...539.5).contains(center.y),
       projectedTarget.x.isFinite, projectedTarget.y.isFinite
     else { throw Issue("Check the mount and tap two points.") }
@@ -223,13 +233,27 @@ struct FullSwingClip: Codable, Identifiable {
   struct Automatic: Codable {
     let session: UUID
     let sequence: Int
-    let detectedAt: Date
+    // Manual keeps belong to this recording session but have no detected impact.
+    let detectedAt: Date?
     var offsetSeconds: Double?
+    // For a sustained cover, the reveal is a search hint. Retain the
+    // interval back to the last visible ball, relative to the same clock.
+    var coverSeconds: Double?
+    // Microphone peak minus the trigger hint on the capture session clock.
+    // The clip stores no waveform, host timestamp or inferred contact label.
+    var soundDeltaSeconds: Double?
     var failure: String?
+    var reviewOnly: Bool?
     var ballRaw: Pixel?
     var zone: PortraitZone?
   }
   var automatic: Automatic?
+  var foam: PracticeBall?
+  enum ImpactPosition: String, Codable {
+    case lead = "Lead side"
+    case trail = "Trail-side impact"
+  }
+  var impactPosition: ImpactPosition?
 
   static let root = URL.documentsDirectory.appending(
     path: "FullSwings", directoryHint: .isDirectory)
@@ -237,11 +261,20 @@ struct FullSwingClip: Codable, Identifiable {
   var movie: URL { folder.appending(path: "swing.mov") }
   var sidecar: URL { folder.appending(path: "capture.json") }
 
+  var manuallyKept: Bool {
+    impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
+  }
+
   var summary: String {
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
-    let timing = String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    let timing =
+      (foam == nil ? "" : "Foam · ")
+      + String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
+    if manuallyKept { return "Kept video · " + timing }
     if let automatic {
-      let state = interrupted || mountChanged || clock.gapCount > 0 ? " · Check clip" : ""
+      let state =
+        interrupted || mountChanged || automatic.reviewOnly == true || clock.gapCount > 0
+        ? " · Check clip" : ""
       return "Auto #\(automatic.sequence) · " + timing + state
     }
     if interrupted || mountChanged || duration < 4 { return timing + " · Check clip" }

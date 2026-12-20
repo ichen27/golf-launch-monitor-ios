@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import simd
 
-/// Club and physical ball height must change together. The portrait models
-/// support just one tee height per club. Capture only can use other heights.
+/// Snapshot both settings at the same frame boundary. The default is a
+/// suggestion only. Projection uses the height saved with the recording.
 struct PortraitClubSelection: Equatable {
   let name: String
   let teeMM: Int
@@ -15,26 +15,32 @@ struct PortraitClubSelection: Equatable {
 
   var position: String { teeMM == 0 ? "No tee" : "\(teeMM) mm tee" }
 
+  var launchOnly: Bool { PortraitGeometry.clubKey(name) == nil }
+
+  func problem(foam: Bool) -> String? {
+    if foam && launchOnly { return "Choose a supported foam club or use Capture only." }
+    return problem
+  }
+
   var problem: String? {
-    guard PortraitGeometry.clubKey(name) != nil else {
-      return "Choose a supported club for estimates or use Capture only."
-    }
-    let expected = Self(name)
-    guard teeMM == expected.teeMM else {
-      return
-        "Estimates for \(name) assume \(expected.position.lowercased()). Select the club again to reset the height."
+    guard !name.isEmpty, ClubBag.valid(name) else { return "Choose a club from the bag." }
+    guard PortraitGeometry.teeRange.contains(teeMM) else {
+      return "Enter a tee height of 0–\(PortraitGeometry.teeRange.upperBound) mm. Use 0 for a ball on the mat."
     }
     return nil
   }
 }
 
-/// Called exclusively on the camera's sample queue, except for setClub.
+/// Called exclusively on the camera's sample queue, except for setClub and keepRecent.
 /// The camera rolls continuously while any earlier movie is being analyzed.
 final class PortraitMonitor {
   enum Event {
-    case searching, armed
+    case searching, armed, lowContrast, checking
+    case located(Pixel)
     case departure(UUID)
+    case review(UUID)
     case saved(FullSwingClip)
+    case kept(Result<FullSwingClip, Error>)
     case failed(UUID, String)
     case stopped(String)
   }
@@ -44,22 +50,51 @@ final class PortraitMonitor {
   private let zone: PortraitZone?
   private let emit: (Event) -> Void
   private let trigger: PortraitTrigger
+  #if os(iOS)
+    private let temporal: RTXLiveCue?
+  #endif
   private let buffer: PortraitBuffer
   private let lock = NSLock()
   private var pendingClub: PortraitClubSelection?
+  private var keepRequested = false
   private var selected: PortraitClubSelection
   private var stopped = false
   private var sequence: Int
   private var firstTime: Double?
-  private var armed = false
+  private var displayed = PortraitTrigger.State.searching
+  private struct Pending {
+    let time: Double
+    let ball: Pixel
+    let up: V3
+    let info: CaptureInfo
+    let date: Date
+  }
+  private var pending: Pending?
+  private var lastFrame: Double?
   private var lastImpact = -Double.infinity
+  var sound: ImpactSound?
+  private var peaks = [Double]()
+
+  // Only camera-clock peak times enter this bounded history. Sound alone
+  // can neither trigger a recording nor establish a ball departure.
+  func observeSound(_ seconds: Double) {
+    guard !stopped, seconds.isFinite else { return }
+    peaks.append(seconds)
+    if peaks.count > 4 { peaks.removeFirst() }
+  }
+
+  static func soundDelta(_ peaks: [Double], hint: Double, cover: Double) -> Double? {
+    guard hint.isFinite, (0...0.35).contains(cover) else { return nil }
+    let near = peaks.map { $0 - hint }.filter { (-cover - 0.025...0.040).contains($0) }
+    return near.count == 1 ? near.first : nil
+  }
 
   init(
     setup: FullSwingClip, session: UUID, sequence: Int, ballOnly: Pixel? = nil,
     zone: PortraitZone? = nil,
     emit: @escaping (Event) -> Void
   ) throws {
-    guard setup.viewpoint == .trailArm,
+    guard setup.viewpoint == .trailArm, setup.upRaw.count == 3,
       setup.mount == .portrait,
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
     else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
@@ -69,6 +104,11 @@ final class PortraitMonitor {
     self.selected = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
     self.emit = emit
     self.zone = zone
+    #if os(iOS)
+      self.temporal = setup.foam == nil ? RTXPack.directory.flatMap { directory in
+        try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "behind"))
+      } : nil
+    #endif
     if let zone {
       guard zone.valid else { throw Issue("Redraw the hitting zone.") }
       if let line = zone.targetLine {
@@ -78,9 +118,9 @@ final class PortraitMonitor {
         _ = try PortraitGeometry.zoneForward(
           line, up: V3(setup.upRaw), focal: setup.focalPixels / 2, lensCM: height)
       }
-      trigger = try PortraitTrigger(zone: zone)
+      trigger = try PortraitTrigger(zone: zone, foam: setup.foam != nil)
     } else if let mark = setup.alignment?.ballRaw ?? ballOnly {
-      trigger = try PortraitTrigger(ballRaw: mark)
+      trigger = try PortraitTrigger(ballRaw: mark, foam: setup.foam != nil)
     } else {
       throw Issue("Select the hitting zone.")
     }
@@ -98,16 +138,60 @@ final class PortraitMonitor {
       defer { pendingClub = nil }
       return pendingClub
     }) {
+      flushPending()
+      peaks.removeAll()
       selected = change
       trigger.reset()
     }
-    return trigger.observe(pixel, at: time)
+    let state = trigger.observe(pixel, at: time)
+    #if os(iOS)
+      if let temporal, let ball = trigger.center {
+        temporal.observe(at: time, x: ball.x, y: ball.y) {
+          RTXCrop.rgb(pixel, anchor: ball, view: "behind")
+        }
+      } else {
+        temporal?.reset()
+      }
+    #endif
+    return state
+  }
+
+  // The UI requests a copy. Only the camera queue touches the ring or
+  // allocates a sequence number. Neither the lock nor the trigger is reset.
+  func keepRecent() {
+    let accepted = lock.withLock {
+      guard !stopped else { return false }
+      keepRequested = true
+      return true
+    }
+    if !accepted { emit(.kept(.failure(Issue("Recording has stopped.")))) }
+  }
+
+  private func copyIfRequested(up: V3, info: @autoclosure () -> CaptureInfo?) {
+    guard lock.withLock({
+      defer { keepRequested = false }
+      return keepRequested
+    }) else { return }
+    let clip = makeClip(ball: nil, up: up, info: info() ?? setup.capture, date: Date())
+    store(clip, impact: nil)
   }
 
   func stop() {
     guard !stopped else { return }
-    stopped = true
+    lock.withLock { stopped = true }
+    sound?.stop()
+    sound = nil
+    copyIfRequested(up: V3(setup.upRaw), info: setup.capture)
+    flushPending()
     buffer.stop()
+  }
+
+  // A pause or a clock gap can interrupt a long occlusion. Keep the video
+  // for review without making a claim about the missing frames.
+  private func flushPending() {
+    guard let candidate = pending else { return }
+    pending = nil
+    save(candidate, reviewOnly: true)
   }
 
   func observe(
@@ -115,7 +199,8 @@ final class PortraitMonitor {
   ) {
     guard !stopped else { return }
     guard FullSwingMount(up: up) == .portrait, setup.upRaw.count == 3,
-      (zone != nil && zone?.targetLine == nil) || simd_distance(up, V3(setup.upRaw)) < 0.035
+      (zone != nil && zone?.targetLine == nil && zone?.footprint == nil)
+        || simd_distance(up, V3(setup.upRaw)) < 0.035
     else {
       stop()
       emit(.stopped("Phone moved. Stand it upright and check the hitting area."))
@@ -123,63 +208,94 @@ final class PortraitMonitor {
     }
     let time = sample.presentationTimeStamp.seconds
     buffer.append(sample)
+    copyIfRequested(up: up, info: info())
     if firstTime == nil { firstTime = time }
+    if let lastFrame, time - lastFrame > 0.10 {
+      flushPending()
+      peaks.removeAll()
+    }
+    lastFrame = time
+    // Keep encoding every frame, but defer the next full-zone search until
+    // the launch burst (nine post-impact frames at 240 fps) has cleared.
+    guard time - lastImpact >= 0.060 else { return }
     let state = observeBall(pixel, at: time)
-    let ready = state == .armed && time - (firstTime ?? time) >= 2
-    if ready != armed {
-      armed = ready
-      emit(ready ? .armed : .searching)
+    if state == .checking, pending == nil, let ball = trigger.center, let now = info() {
+      pending = Pending(time: time, ball: ball, up: up, info: now, date: Date())
     }
-    guard state == .departed, time - lastImpact > 0.6,
-      let now = info()
-    else { return }
-    let impact = trigger.impactTime ?? time
-    lastImpact = time
-    let date = Date().addingTimeInterval(impact - time)
-    guard let ball = trigger.center, zone?.contains(ball) != false else { return }
-    let clip = makeClip(ball: ball, up: up, info: now, date: date)
-    let id = clip.id
-    emit(.departure(id))
-    do {
-      try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
-      try clip.write()
-    } catch {
-      emit(.failed(id, error.localizedDescription))
-      return
+    if state == .departed, let ball = trigger.center, let now = pending?.info ?? info() {
+      // The physical trigger must independently see the ball leave without
+      // returning. Only the hint used to search the saved movie can move.
+      let optical = trigger.impactTime ?? time
+      #if os(iOS)
+        let impact = temporal?.confirmedHint(departure: optical, cover: trigger.coverDuration)
+          ?? optical
+      #else
+        let impact = optical
+      #endif
+      let origin = pending?.time ?? time
+      let date = (pending?.date ?? Date()).addingTimeInterval(impact - origin)
+      save(
+        Pending(time: impact, ball: ball, up: pending?.up ?? up, info: now, date: date),
+        cover: trigger.coverDuration)
     }
-    buffer.save(to: clip.movie, impact: impact) { [emit] result in
-      Task.detached(priority: .userInitiated) {
-        var saved = clip
-        do {
-          let offset = try result.get()
-          saved.automatic?.offsetSeconds = offset
-          saved.requestedAt = date.addingTimeInterval(-offset)
-          saved.clock = try await FullSwingClock.read(
-            saved.movie, mount: saved.mount, capture: saved.capture)
-          try saved.write()
-          emit(.saved(saved))
-        } catch {
-          saved.interrupted = true
-          saved.automatic?.failure = error.localizedDescription
-          try? saved.write()
-          emit(.failed(id, error.localizedDescription))
-        }
+    if state != .checking { pending = nil }
+    let warming = time - (firstTime ?? time) < 2
+    let next: PortraitTrigger.State =
+      state == .departed || (state == .armed && warming)
+      ? .searching : state
+    if next != displayed {
+      displayed = next
+      switch next {
+      case .armed:
+        if let point = trigger.center { emit(.located(point)) }
+        emit(.armed)
+      case .checking: emit(.checking)
+      case .lowContrast: emit(.lowContrast)
+      case .searching, .departed: emit(.searching)
       }
     }
   }
 
-  func makeClip(ball: Pixel, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
+  private func save(_ candidate: Pending, reviewOnly: Bool = false, cover: Double = 0) {
+    let impact = candidate.time
+    guard impact - lastImpact > 0.6, zone?.contains(candidate.ball) != false else { return }
+    lastImpact = impact
+    let date = candidate.date
+    var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
+    if cover > 0 { take.automatic?.coverSeconds = cover }
+    if !reviewOnly && setup.foam == nil {
+      take.automatic?.soundDeltaSeconds = Self.soundDelta(peaks, hint: impact, cover: cover)
+    }
+    peaks.removeAll()
+    if reviewOnly { take.automatic?.reviewOnly = true }
+    emit(reviewOnly ? .review(take.id) : .departure(take.id))
+    store(take, impact: impact)
+  }
+
+  private func store(_ clip: FullSwingClip, impact: Double?) {
+    buffer.store(clip, impact: impact) { [emit] result in
+      if impact == nil { emit(.kept(result)); return }
+      switch result {
+      case .success(let saved): emit(.saved(saved))
+      case .failure(let error): emit(.failed(clip.id, error.localizedDescription))
+      }
+    }
+  }
+
+  func makeClip(ball: Pixel?, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
     sequence += 1
     // Never use a preview anchor or a floor-line endpoint as the ball.
     let aligned: FullSwingAlignment?
-    if zone != nil {
+    if let ball, zone != nil {
       aligned = try? PortraitGeometry.zoneAlignment(
         ballRaw: ball, up: up, focal: setup.focalPixels / 2,
         lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM, targetLine: zone?.targetLine)
-    } else {
+    } else if let ball {
       aligned = try? setup.alignment?.translatedBall(
         to: ball, up: up, focal: setup.focalPixels / 2,
         lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM)
+    } else {
+      aligned = nil
     }
     return FullSwingClip(
       id: UUID(), requestedAt: date, club: selected.name, mount: .portrait,
@@ -187,7 +303,9 @@ final class PortraitMonitor {
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
       automatic: .init(
-        session: session, sequence: sequence, detectedAt: date, ballRaw: ball, zone: zone))
+        session: session, sequence: sequence, detectedAt: ball == nil ? nil : date,
+        reviewOnly: ball == nil ? true : nil, ballRaw: ball, zone: zone),
+      foam: setup.foam)
   }
 }
 

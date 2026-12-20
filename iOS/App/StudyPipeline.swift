@@ -2,6 +2,14 @@ import AVFoundation
 
 extension StudyDetector: BurstDetector {}
 
+extension Analysis {
+  mutating func recordClub(_ reading: ClubLab.Reading) {
+    clubDelivery = reading.delivery
+    clubPathError = reading.hasSupportedAngles ? reading.pathError : nil
+    clubAttackError = reading.hasSupportedAngles ? reading.attackError : nil
+  }
+}
+
 /// Both the recorder and the offline comparison call these same stages. A
 /// rejected network pair is discarded as a unit, including its spin patches.
 enum StudyPipeline {
@@ -39,8 +47,13 @@ enum StudyPipeline {
     return result
   }
 
+  static func supportsRTX(_ setup: Calibration, fps: Int) -> Bool {
+    fps == 240 && setup.foam == nil && setup.study?.enabled != true
+      && setup.up.y > 0.7 && abs(setup.up.x) < 0.35
+  }
+
   static func detect(
-    _ url: URL, setup: Calibration, fps: Int, automatic: Bool, driver: Bool
+    _ url: URL, setup: Calibration, fps: Int, automatic: Bool, driver: Bool, rtx: Bool = false
   ) async throws -> Analysis {
     let choice = options(setup, fps: fps, automatic: automatic)
     if choice.detector,
@@ -48,7 +61,8 @@ enum StudyPipeline {
     { return reading }
     try Task.checkCancellation()
     var baseline = try await Analyzer.analyze(
-      url, calibration: setup, impactWindow: automatic, driver: driver)
+      url, calibration: setup, impactWindow: automatic, driver: driver,
+      rtx: rtx && supportsRTX(setup, fps: fps))
     if choice.detector { baseline.specializedTrack = false }
     return baseline
   }
@@ -56,16 +70,31 @@ enum StudyPipeline {
   /// Called only after the recorder has rejected moved cameras and wrong-time impacts.
   static func refine(
     _ input: Analysis, url: URL, setup: Calibration, club: String, fps: Int,
-    automatic: Bool
+    automatic: Bool, demo: Bool = false, slowShutter: Bool = false,
+    includeDelivery: Bool = false
   ) async throws -> Analysis {
     let study = options(setup, fps: fps, automatic: automatic)
+    // Study options retain their frozen control path. Normal regulation shots
+    // use the same pre-impact model in manual, Auto, Shot Lab and game capture.
+    let standard = !demo && !study.enabled
     guard setup.foam == nil, fps == 240, let launch = input.launch, ClubLab.available,
-      study.spin || club == "Driver" else { return input }
-    var result = input
+      standard || includeDelivery || study.spin || club == "Driver" else { return input }
     let (_, reading) = try await ClubLab.measure(
       url, setup: setup, launch: launch, club: club)
     let delivery = reading.delivery
-    result.clubDelivery = delivery
+    if standard {
+      guard StudySpin.reliable(delivery), reading.hasSupportedAngles else {
+        return trail(input, setup: setup, club: club, reading: reading, contact: nil)
+      }
+      // Motion around contact is independent of both the optical spin ranker
+      // and the optional study forest. Losing the silhouette leaves the
+      // pre-impact track available, with the missing offsets left unknown.
+      let contact = slowShutter ? nil : await TrailContact.estimate(
+        url: url, setup: setup, launch: launch, club: club, delivery: delivery)
+      return trail(input, setup: setup, club: club, reading: reading, contact: contact)
+    }
+    var result = input
+    result.recordClub(reading)
     guard study.spin, setup.opticalOnly != true, input.spin?.source == .estimated,
       StudySpin.available, StudySpin.reliable(delivery) else { return result }
     let toe = await StudySpin.toeMM(
@@ -77,6 +106,42 @@ enum StudyPipeline {
       result.spin = spin
       result.toeEstimateMM = toe
     }
+    return result
+  }
+
+  /// Apply one frozen club reading without changing the original ball fit.
+  /// Save the proposed correction for review only. Flight uses the original spin.
+  static func trail(
+    _ input: Analysis, setup: Calibration, club: String, reading: ClubLab.Reading,
+    contact: TrailContact?
+  ) -> Analysis {
+    guard setup.foam == nil, let launch = input.launch, StudySpin.reliable(reading.delivery)
+    else { return input }
+    var result = input
+    guard reading.hasSupportedAngles else {
+      result.partialClubMPH = reading.speed
+      result.partialClubErrorMPH = reading.speedError
+      return result
+    }
+    result.recordClub(reading)
+    if club == "7 iron", let cue = contact?.ironEvidence {
+      result.ironSpeedMPH = cue.speed
+      result.ironLateralMM = cue.lateralMM
+      result.ironHeightMM = cue.heightMM
+    }
+    guard let fit = HorizontalDelivery.fit(
+      launch: launch, club: club, speed: reading.speed, path: reading.path,
+      attack: reading.attack, face: nil, loft: nil, lateralMM: contact?.lateralMM,
+      heightMM: contact?.heightMM, source: contact?.source ?? "Trail · pre-impact club track.",
+      opticalSpin: input.spin?.source == .optical ? input.spin : nil)
+    else { return result }
+    result.horizontalDelivery = fit
+    result.contactDisagreementMM = contact?.disagreementMM
+    // Keep optical results, abstentions and any previous correction intact.
+    guard setup.opticalOnly != true, input.priorSpin == nil, input.spin?.source == .estimated,
+      let spin = fit.adjustedSpin(launch: launch, club: club, baseline: input.spin)
+    else { return result }
+    result.diagnosticSpin = spin
     return result
   }
 
