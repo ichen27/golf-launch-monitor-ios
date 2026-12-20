@@ -103,18 +103,21 @@ struct GolferView: View {
         Label(golfer.course, systemImage: "flag.fill").font(.subheadline).foregroundStyle(glow)
       }
     }
+    Divider()
     HStack(spacing: 12) {
       Button {
         showHistory()
       } label: {
         tile("Activities", "clock.arrow.circlepath", "\(session.rounds.count) sessions")
       }.accessibilityIdentifier("myActivities")
+      Divider()
       Button {
         bag = golfer
       } label: {
         tile("Golf bag", "figure.golf", "\(golfer.clubs.count)/14 clubs")
       }.accessibilityIdentifier("myBag")
     }.buttonStyle(.plain)
+    Divider()
     VStack(alignment: .leading, spacing: 14) {
       Text("Performance").font(.system(size: 24, weight: .semibold))
       HStack(alignment: .top) {
@@ -124,7 +127,8 @@ struct GolferView: View {
       }
       Text("Handicap is self-reported. Saved shots include examples and no-reads.")
         .font(.caption).foregroundStyle(quiet)
-    }.padding(18).surface()
+    }
+    Divider()
     if let last = session.rounds.first {
       Button {
         showHistory()
@@ -157,11 +161,11 @@ struct GolferView: View {
       HStack {
         Image(systemName: icon).font(.title2).foregroundStyle(accent)
         Spacer()
-        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(quiet)
+        Image(systemName: "arrow.up.right").font(.subheadline).foregroundStyle(quiet)
       }.padding(.bottom, 8)
       Text(title).font(.headline)
       Text(value).font(.subheadline).foregroundStyle(quiet)
-    }.padding(16).surface()
+    }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
   }
 }
 

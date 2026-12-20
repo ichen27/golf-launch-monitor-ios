@@ -78,7 +78,9 @@ private enum HomeSheet: Identifiable {
 struct PlayHome: View {
   @ObservedObject var state: Session
   @Environment(\.dynamicTypeSize) private var typeSize
-  @State private var history = false
+  @EnvironmentObject private var accounts: GolferAccounts
+  @State private var tab: HomeTab = .play
+  @State private var profile = false
   @State private var tour = false
   @State private var lab = CommandLine.arguments.contains("-openShotLab")
   @State private var camera: CameraEntry? =
@@ -91,11 +93,11 @@ struct PlayHome: View {
 
   var body: some View {
     Group {
-      if history {
+      if tab == .sessions {
         NavigationStack {
           SessionHistory(state: state, resume: { round in
             start(round.map, resume: round)
-            history = false
+            tab = .play
           }, clips: { camera = CameraEntry(clips: true) })
           .safeAreaInset(edge: .bottom, spacing: 0) { tabs }
         }
@@ -103,7 +105,10 @@ struct PlayHome: View {
         play.safeAreaInset(edge: .bottom, spacing: 0) { tabs }
       }
     }
-    .background(backdrop)
+    .background(Color.black.ignoresSafeArea())
+    .fullScreenCover(isPresented: $profile) {
+      GolferView { tab = .sessions; profile = false }
+    }
     .sheet(item: $sheet, onDismiss: {
       let launch = afterSheet
       afterSheet = nil
@@ -141,122 +146,21 @@ struct PlayHome: View {
   }
 
   private var play: some View {
-    GeometryReader { geo in
-      let top = geo.safeAreaInsets.top
-      let height = geo.size.height
-      let resume = state.rounds.firstResumable
-      let margin: CGFloat = geo.size.width < 375 ? 18 : 26
-      ScrollView {
-        VStack(spacing: 0) {
-          masthead(top: top, margin: margin)
-          VStack(spacing: 0) {
-            #if targetEnvironment(macCatalyst)
-              gameRow("Recorder", icon: "video", id: "range") { start(.range) }
-            #else
-              let rowHeight = min(86, max(66, height * (resume == nil ? 0.115 : 0.102)))
-              destination("Range", artwork: "PlayDrive", id: "range", height: rowHeight) {
-                start(.range)
-              }
-              Divider()
-              destination("Play a Course", artwork: "PlayCourse", id: "course", height: rowHeight) {
-                sheet = .catalog
-              }
-              Divider()
-              destination(GameMap.closest.name, artwork: "PlayPrecision", id: "closest", height: rowHeight) {
-                start(.closest)
-              }
-              Divider()
-              destination(GameMap.shotLab.name, artwork: "PlayLab", id: "shotLabMode", height: rowHeight) {
-                start(.shotLab)
-              }
-            #endif
-            if let resume {
-              continuation(resume).padding(.top, 18)
-            }
-          }
-          .font((geo.size.width < 375 ? Font.title2 : .title).weight(.medium))
-          .padding(.horizontal, margin).padding(.bottom, 22)
-        }
-        .frame(minHeight: height + top, alignment: .top)
+    var golfer = accounts.active
+    var shots = PracticeShot.collect(state.saved, rounds: state.rounds, owner: state.golferID)
+    var resume = state.rounds.firstResumable
+    #if targetEnvironment(simulator)
+      if PracticeFixture.enabled {
+        golfer = PracticeFixture.golfer
+        shots = PracticeFixture.shots
+        resume = PracticeFixture.round
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .ignoresSafeArea(.container, edges: .top)
-    }
-  }
-
-  // Only the photograph extends under the status bar. On a short display the
-  // photograph gives up space first, then the entire menu can scroll.
-  private func masthead(top: CGFloat, margin: CGFloat) -> some View {
-    HStack {
-      Lockup(height: 31)
-      Spacer()
-      #if !targetEnvironment(macCatalyst)
-        Button { sheet = .more } label: {
-          Image(systemName: "ellipsis").font(.title3.weight(.semibold))
-            .frame(width: 44, height: 44)
-            .background(.white.opacity(0.09), in: Circle())
-            .contentShape(Circle())
-        }.buttonStyle(.plain).accessibilityLabel("More").accessibilityIdentifier("morePlay")
-      #endif
-    }
-    .padding(.horizontal, margin).padding(.top, top + 12)
-    .frame(minHeight: top + 208, maxHeight: .infinity, alignment: .top)
-    .background {
-      GeometryReader { size in
-        Image("TeeBox").resizable().scaledToFill()
-          .frame(width: size.size.width, height: size.size.height + 38)
-          .clipped()
-          .overlay {
-            LinearGradient(stops: [
-              .init(color: .clear, location: 0.63),
-              .init(color: ink.opacity(0.26), location: 0.76),
-              .init(color: ink, location: 1)
-            ], startPoint: .top, endPoint: .bottom)
-          }
-      }.allowsHitTesting(false).accessibilityHidden(true)
-    }
-  }
-
-  private func destination(
-    _ title: String, artwork: String, id: String, height: CGFloat, action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      HStack(spacing: 16) {
-        Image(artwork).resizable().frame(width: 34, height: 34).accessibilityHidden(true)
-        Text(title).tracking(-0.65)
-          .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
-        Image(systemName: "arrow.right").font(.title3).foregroundStyle(quiet)
-          .accessibilityHidden(true)
-      }
-      .padding(.vertical, 14).frame(minHeight: height).contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityIdentifier(id)
-  }
-
-  private func continuation(_ round: RoundRecord) -> some View {
-    let detail = round.mode == .course
-      ? "Hole \(round.currentHole) · \((round.options?.holes ?? .all).rawValue)"
-      : round.started.formatted(date: .abbreviated, time: .shortened)
-    let layout = typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(spacing: 12))
-    return Button { start(round.map, resume: round) } label: {
-      layout {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(round.title).font(.headline)
-          Text(round.camera.label).font(.subheadline).foregroundStyle(quiet)
-          Text(detail).font(.subheadline).foregroundStyle(quiet)
-        }
-        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-        Label("Resume", systemImage: "play.fill")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
-      }
-      .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 18).padding(.vertical, 15)
-      .background(panel, in: RoundedRectangle(cornerRadius: 18))
-    }.buttonStyle(.plain).accessibilityIdentifier("resumeLast")
-      .accessibilityLabel("Resume \(round.title)").accessibilityValue("\(round.camera.label), \(detail)")
+    #endif
+    return PracticeDashboard(tab: $tab, golfer: golfer, shots: shots,
+      resume: resume, profile: { profile = true }, more: { sheet = .more },
+      open: { start($0) }, courses: { sheet = .catalog },
+      continueGame: { start($0.map, resume: $0) })
+      .id(state.golferID)
   }
 
   private func gameRow(_ title: String, icon: String, id: String, action: @escaping () -> Void)
@@ -277,23 +181,18 @@ struct PlayHome: View {
     VStack(spacing: 0) {
       Divider()
       HStack(spacing: 0) {
-        tab("Play", icon: "figure.golf", selected: !history) { history = false }
-        tab("Sessions", icon: "clock.arrow.circlepath", selected: history) { history = true }
-      }.padding(.vertical, 6)
-    }.background(ink)
-  }
-
-  private func tab(_ name: String, icon: String, selected: Bool, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      VStack(spacing: 5) {
-        Image(systemName: icon).font(.system(size: 21, weight: .medium))
-        Text(name).font(.caption.weight(.semibold))
-      }.foregroundStyle(selected ? accent : quiet).frame(maxWidth: .infinity, minHeight: 49)
-        .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityIdentifier(name.lowercased())
-      .accessibilityAddTraits(selected ? .isSelected : [])
+        ForEach(HomeTab.allCases, id: \.self) { item in
+          Button { tab = item } label: {
+            HStack(spacing: 5) {
+              Text(item.rawValue).font(.subheadline.weight(tab == item ? .bold : .medium))
+              if tab == item { Circle().fill(accent).frame(width: 6, height: 6) }
+            }.foregroundStyle(tab == item ? linen : quiet).frame(maxWidth: .infinity, minHeight: 54)
+              .contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityIdentifier(item.rawValue.lowercased())
+            .accessibilityAddTraits(tab == item ? .isSelected : [])
+        }
+      }
+    }.background(Color.black.ignoresSafeArea())
   }
 
   private func advance(_ action: @escaping () -> Void) {

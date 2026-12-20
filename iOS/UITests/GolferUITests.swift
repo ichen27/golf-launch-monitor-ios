@@ -1,6 +1,35 @@
 import XCTest
 
 final class GolferUITests: XCTestCase {
+  func testPlayAndProgress() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments.append("-practiceDashboardFixture")
+    app.launch()
+    XCTAssertTrue(app.staticTexts["Hello, Alex"].waitForExistence(timeout: 15))
+    for id in ["range", "course", "closest", "shotLabMode", "resumeLast", "progress", "me"] {
+      XCTAssertTrue(app.buttons[id].isHittable, id)
+    }
+    func snapshot(_ name: String) {
+      let item = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      item.name = name
+      item.lifetime = .keepAlways
+      add(item)
+    }
+    for mode in ["closest", "shotLabMode"] {
+      XCTAssertLessThanOrEqual(app.buttons[mode].frame.maxY, app.buttons["play"].frame.minY, mode)
+    }
+    snapshot("Play sample")
+    app.buttons["carryProgress"].tap()
+    XCTAssertTrue(app.buttons["startChallenge"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["7-iron challenge"].exists)
+    snapshot("Progress sample")
+    app.buttons["startChallenge"].tap()
+    app.alerts.buttons["Cancel"].tap()
+    app.buttons["play"].tap()
+    XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 5))
+  }
+
   func testCreateEditBagAndSignIn() {
     continueAfterFailure = false
     let app = XCUIApplication()
@@ -54,8 +83,11 @@ final class GolferUITests: XCTestCase {
     tap("myActivities")
     XCTAssertTrue(app.staticTexts["No sessions yet"].waitForExistence(timeout: 6))
     tap("play")
-    XCTAssertTrue(app.staticTexts["12.4 HCP"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["homeHandicap"].waitForExistence(timeout: 6))
+    XCTAssertEqual(app.staticTexts["homeHandicap"].label, "Self-reported handicap 12.4")
+    capture("Signed-in Play")
     tap("me")
+    XCTAssertTrue(app.buttons["signOut"].waitForExistence(timeout: 6))
     if !app.buttons["signOut"].isHittable { app.swipeUp() }
     tap("signOut")
     tap("Confirm sign out")
