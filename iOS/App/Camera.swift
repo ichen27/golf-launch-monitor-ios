@@ -22,6 +22,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let previewQueue = DispatchQueue(label: "swingscope.preview")
   private let context = CIContext()
   private var finder: Detector?
+  private var omniFinder: Detector?
   private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
@@ -31,11 +32,52 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
+  private var portraitPreview: ((CVPixelBuffer, Double) -> Void)?
 
-  func setPortraitMonitor(_ monitor: PortraitMonitor?) {
+  // The displayed preview runs too slowly for the capture trigger's stability
+  // checks. Scan the sensor stream and publish only changes in ball visibility.
+  func setPortraitPreview(
+    _ trigger: PortraitTrigger?, show: @escaping (PortraitTrigger.Preview) -> Void
+  ) {
+    queue.async {
+      guard let trigger else {
+        self.portraitPreview = nil
+        return
+      }
+      var last = PortraitTrigger.Preview.searching
+      self.portraitPreview = { pixel, time in
+        let next = trigger.preview(pixel, at: time)
+        guard next != last else { return }
+        last = next
+        DispatchQueue.main.async { show(next) }
+      }
+    }
+  }
+
+  func setPortraitMonitor(
+    _ monitor: PortraitMonitor?, sound: Bool = false, soundFailed: @escaping () -> Void = {}
+  ) {
     queue.async {
       self.portrait?.stop()
       self.portrait = monitor
+      guard let monitor, sound else { return }
+      do {
+        let mic = ImpactSound()
+        let cameraQueue = self.queue
+        try mic.start { [weak camera = self, weak monitor] stamp in
+          cameraQueue.async { [weak camera, weak monitor] in
+            // A remote microphone has unknown position and transport delay.
+            guard let camera, let monitor, camera.portrait === monitor,
+              AVAudioSession.sharedInstance().currentRoute.inputs.first?.portType == .builtInMic,
+              let clock = camera.session.synchronizationClock
+            else { return }
+            monitor.observeSound(CMClockGetHostTimeClock().convertTime(stamp, to: clock).seconds)
+          }
+        }
+        monitor.sound = mic
+      } catch {
+        DispatchQueue.main.async { soundFailed() }
+      }
     }
   }
 
@@ -57,6 +99,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
+    let temporal: RTXLiveCue?
     var sound: ImpactSound?
     var soundTime: Double?
     let log: CaptureLog
@@ -66,6 +109,27 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var late = 0
     var gaps = 0
     var maxGap = 0.0
+
+    private var lastScanReport = -Double.infinity
+
+    // Keep a small diagnostic trail for a watch that never arms. The age of
+    // the image at handoff matters because the gate rejects stale placements.
+    func scan(_ points: [Pixel], at time: Double) {
+      tracker.scan(points, at: time)
+      guard time - lastScanReport >= 2 else { return }
+      lastScanReport = time
+      let status: String
+      if let placed = tracker.placement {
+        status = "placed (\(Int(placed.ball.x)), \(Int(placed.ball.y)))"
+      } else if let point = tracker.zone.candidate(points) {
+        let reason = tracker.setup.placed(at: point) == nil ? "outside calibration" : "checking stability"
+        status = "\(reason) (\(Int(point.x)), \(Int(point.y)))"
+      } else {
+        status = points.isEmpty ? "no candidates" : "outside zone"
+      }
+      log.record("placement scan age ms", frame: time,
+        value: lastFrame.map { 1000 * max(0, $0 - time) }, reason: status)
+    }
 
     func recordTiming(_ time: Double, rate: Int) {
       if let last = lastFrame, time - last > 1.5 / Double(rate) {
@@ -103,6 +167,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       done: @escaping (Result<Swing, Error>) -> Void
     ) {
       self.club = club
+      self.temporal = setup.foam == nil && setup.study?.enabled != true ? RTXPack.directory.flatMap { directory in
+        try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "trail"))
+      } : nil
       self.tracker = PlacementTracker(zone: zone, setup: setup)
       self.up = setup.up
       self.buffer = buffer
@@ -120,7 +187,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   ) {
     queue.async {
       do {
-        guard self.session.isRunning, let format = self.config, self.recording == nil else {
+        guard self.scanPreview, self.session.isRunning, let format = self.config,
+          self.recording == nil
+        else {
           throw Issue("Camera interrupted. Check setup.")
         }
         let watch = Watch(
@@ -131,6 +200,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         log.record("club", value: setup.tee * 1000, reason: club)
         log.record("zone x", value: zone.center.x)
         log.record("zone y", value: zone.center.y)
+        log.record("lens height cm", value: setup.height * 100,
+          reason: setup.foam?.summary ?? setup.ballName)
+        log.record("focal px", value: setup.focal,
+          reason: "up \(setup.up.x), \(setup.up.y), \(setup.up.z)")
+        if let start = setup.matStart {
+          log.record(setup.screenEdge == true ? "screen edge" : "mat edge",
+            reason: "\(start.x), \(start.y) to \(setup.target.x), \(setup.target.y)")
+        }
         if sound {
           do {
             let mic = ImpactSound()
@@ -167,6 +244,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: setup)
       watch.pulse = ImpactPulse()
       watch.recovery = ImpactRecovery()
+      watch.temporal?.reset()
       watch.impactInfo = nil
       watch.event = .waiting
       watch.lastReset = watch.lastFrame ?? -.infinity
@@ -204,19 +282,58 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         throw Issue("Phone moved. Realign the ball and target.")
       }
       let time = pts.seconds
+      if let last = watch.lastFrame, time <= last || time - last > 0.10 {
+        // No evidence spans a camera stall. Keep the encoded history, but
+        // reacquire at this placement before accepting a new motion pulse.
+        watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.pulse = ImpactPulse()
+        watch.recovery = ImpactRecovery()
+        watch.temporal?.reset()
+        watch.impactInfo = nil
+        watch.lastReset = time
+      }
       watch.recordTiming(time, rate: rate)
       watch.evidence.observe(pixel, at: time)
       try watch.buffer.append(pixel, time: pts)
       let event = watch.tracker.observe(pixel, at: time)
       watch.evidence.transition(from: watch.event, to: event, at: time)
       if event == .armed, let placement = watch.tracker.placement {
+        // Three returning frames cancel a cover immediately. Even if a
+        // practice pass never hid the center, a later positive scan vetoes
+        // earlier peaks. Leave 50 ms for motion leading into a real strike.
+        let through = watch.event == .impact ? time : watch.tracker.verifiedAt - 0.05
+        watch.recovery.dismissMotion(through: through)
         watch.recovery.confirm(placement, at: time)
+      } else if event == .waiting && watch.event == .impact {
+        watch.recovery.dismissMotion(through: time, forgetAnchor: true)
+      } else if event == .impact, let departure = watch.tracker.departure {
+        // An early club-cover peak must not occupy the backup slot after
+        // the moving ball has shifted the estimated contact time.
+        watch.recovery.dismissMotion(through: departure - 0.09)
       }
       if let anchor = watch.recovery.position(at: time),
         let (peak, source) = watch.pulse.observe(
           pixel, at: anchor.ball, time: time, fps: rate, sound: watch.soundTime)
       {
         watch.recovery.propose(.init(time: peak, placement: anchor, source: source))
+      }
+      if let cue = watch.temporal, rate == 240, event != .waiting,
+        let placement = watch.tracker.placement
+      {
+        let ball = placement.ball
+        let alert = cue.observe(at: time, x: ball.x, y: ball.y) {
+          RTXCrop.rgb(pixel, anchor: ball, view: "trail")
+        }
+        if alert {
+          watch.log.record("Trail temporal cue", frame: time)
+          // Proposing a peak also arms the driver pulse gate. Keep the
+          // independent short pulse requirement on teed driver shots.
+          if watch.club != "Driver", let anchor = watch.recovery.position(at: time) {
+            watch.recovery.propose(.init(time: time, placement: anchor, source: .motion))
+          }
+        }
+      } else {
+        watch.temporal?.reset()
       }
       var primary: ImpactCandidate?
       if event == .complete, let placement = watch.tracker.placement,
@@ -229,7 +346,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           // a duplicate timeout. A downswing can still trigger at the old tee.
           watch.evidence.unconfirmedDriver(at: departure)
         } else {
-          primary = .init(time: departure, placement: placement, source: .departure)
+          let hint = watch.temporal?.confirmedHint(departure: departure) ?? departure
+          primary = .init(time: hint, placement: placement, source: .departure)
         }
       }
       let selected = watch.recovery.take(at: time, primary: primary, checking: event == .impact)
@@ -253,6 +371,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // Keep the encoder/GOP history alive while the preceding clip is analyzed.
         // A fresh tracker must verify a stationary ball before another departure.
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.temporal?.reset()
         watch.log.record("reacquiring placement", frame: time)
         watch.event = .waiting
         watch.impactInfo = nil
@@ -279,8 +398,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       DispatchQueue.main.async { watch.done(.failure(error)) }
     }
   }
+  // Use monotonic uptime on both ends of the UI handoff. The capture
+  // trigger uses sensor timestamps on its own queue.
+  typealias PreviewScan = (points: [Pixel], began: TimeInterval)
   private var previewCallback:
-    ((CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
+    ((CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
   private var failure: ((String) -> Void)?
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
@@ -344,7 +466,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   func start(
     exposureLimit: ExposureLimit, scanPreview: Bool = true,
-    preview: @escaping (CGImage, V3, Double, [Pixel]?, SurfaceMap.Samples?, CaptureInfo) -> Void,
+    preview: @escaping (CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
@@ -374,6 +496,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.watch = nil
       self.portrait?.stop()
       self.portrait = nil
+      self.portraitPreview = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -481,6 +604,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if !scanPreview, portrait == nil, sweep == nil, recording == nil {
+      portraitPreview?(pixel, pts.seconds)
+    }
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
@@ -488,15 +614,24 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let d = device, let info = config
     else { return }
     let activeWatch = watch
-    let driver = activeWatch?.club == "Driver" && activeWatch?.tracker.setup.foam == nil
+    let regulation = activeWatch.map { $0.tracker.setup.foam == nil }
+    let driver = activeWatch?.club == "Driver" && regulation == true
+    let compatible = !info.demo && info.fps == 240 && info.width == 1920 && info.height == 1080
+      && activeWatch?.tracker.setup.study?.enabled != true
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
     let interval = watch?.event == .waiting ? 0.078 : 0.15
     let scan = scanPreview && recording == nil && pts.seconds - lastScan >= interval
-    if scan { lastScan = pts.seconds }
+    // The portrait scanner runs separately at sensor cadence. Share the
+    // throttled preview pass for its mat samples, without a second ball scan.
+    let sampleMat = scan || (!scanPreview && recording == nil && sweep == nil
+      && pts.seconds - lastScan >= 0.15)
+    if sampleMat { lastScan = pts.seconds }
     previewing = true
     lastPreview = pts.seconds
+    let began = ProcessInfo.processInfo.systemUptime
+    let portraitFrame = !scanPreview
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
@@ -504,12 +639,22 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       var suggestions: [Pixel]?
       if scan {
         do {
-          if self.finder == nil { self.finder = try Detector() }
-          let candidates = try self.finder?.teeCandidates(pixel, driver: driver) ?? []
+          let rtx = compatible && RTXPack.directory != nil
+            && (regulation ?? (Session.liveProfile() == nil))
+          var candidates = [Pixel]()
+          if rtx {
+            if self.omniFinder == nil { self.omniFinder = try? Detector(rtx: true) }
+            candidates = (try? self.omniFinder?.teeCandidates(pixel, driver: driver)) ?? []
+          }
+          // A missed setup would prevent all later motion and trajectory checks.
+          if candidates.isEmpty {
+            if self.finder == nil { self.finder = try Detector() }
+            candidates = try self.finder?.teeCandidates(pixel, driver: driver) ?? []
+          }
           if let activeWatch {
             self.queue.async {
               if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {
-                activeWatch.tracker.scan(candidates, at: pts.seconds)
+                activeWatch.scan(candidates, at: pts.seconds)
               }
             }
           }
@@ -518,9 +663,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           DispatchQueue.main.async { self.failure?(error.localizedDescription) }
         }
       }
-      let marks = suggestions
-      let samples = scan ? SurfaceMap.Samples(pixel) : nil
-      DispatchQueue.main.async { self.previewCallback?(frame, up, f, marks, samples, info) }
+      let marks: PreviewScan? = suggestions.map { ($0, began) }
+      let samples = sampleMat ? SurfaceMap.Samples(pixel) : nil
+      DispatchQueue.main.async {
+        self.previewCallback?(frame, up, f, marks, samples, info)
+        ClubScanner.shared.offer(frame, orientation: portraitFrame ? .right : .up, capturedAt: began)
+      }
     }
   }
 }

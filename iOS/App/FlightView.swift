@@ -102,14 +102,14 @@ struct FlightView: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        HStack(alignment: .top, spacing: 18) {
+        VStack(alignment: .leading, spacing: 18) {
           VStack(spacing: 6) {
             Picker("View", selection: $overhead) {
               Text("Side").tag(false)
               Text("Top").tag(true)
             }.pickerStyle(.segmented)
             TraceView(projection: projection, progress: progress, overhead: overhead)
-              .frame(height: 148).surface()
+              .frame(height: 205).surface()
             HStack {
               Button {
                 if progress >= 1 { progress = 0 }
@@ -142,12 +142,13 @@ struct FlightView: View {
             row("Axis", "%+.1f°", projection.launch.axis)
             row("Peak", "%.0f ft", projection.peakFeet)
             row("Landing", "%.1f°", projection.landingAngle)
-          }.font(.subheadline.monospacedDigit()).frame(width: 180).padding(14).surface()
+          }.font(.subheadline.monospacedDigit()).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14).surface()
         }
-        if foam && projection.modelVersion == ClubImpact.version {
+        if foam && (projection.modelVersion == ClubImpact.version || projection.modelVersion == 3) {
           Text("Experimental club simulation · Tracked launch angles and estimated club motion")
             .font(.footnote).foregroundStyle(quiet)
-          Text("Assumes centered contact. Speed, spin and carry are simulated.")
+          Text("Assumes centered contact. The regulation flight is simulated.")
             .font(.footnote).foregroundStyle(caution)
         } else if foam {
           Text(

@@ -13,8 +13,94 @@ struct PortraitAnalysis: Codable {
   let optical: [Double]?
   let flight: RegulationProjection?
   var clubFromLaunch: Bool?
+  #if os(iOS)
+    var rtx: RTXReading?
+    var rtxDetector: Bool?
+    // Capture-only practice has no game Shot. Freeze its validated estimate
+    // with the clip, keeping the unmodified camera flight for comparison.
+    var rtxPracticeFlight: RegulationProjection?
 
-  static let version = "trail-arm-v3"
+    var hasLaunchFit: Bool {
+      launchOnly && !manual && timingUncertain != true && !track.isEmpty
+        && values.count == 3 && values.allSatisfy(\.isFinite)
+        && (1...230).contains(values[0]) && values[1] > 0 && values[1] < 90
+        && abs(values[2]) < 45
+    }
+
+    // A ball-only fit can support a separate spin estimate for review. It
+    // never supplies a flight, game launch, simulated carry or club fallback.
+    func reviewSpin(_ clip: FullSwingClip) -> Double? {
+      guard hasLaunchFit, rtxDetector == true, clip.id == clipID,
+        model == Self.version(for: clip), Self.supportsRTX(clip),
+        !clip.capture.slowShutter, !clip.capture.demo, !clip.interrupted, !clip.mountChanged,
+        clip.automatic?.detectedAt != nil, clip.automatic?.reviewOnly != true,
+        let rtx, rtx.club == clip.club, rtx.view == "behind", let tee = clip.teeMM,
+        rtx.teeMM == Double(tee), (0...1).contains(rtx.registration),
+        RTXReading.supported(balls: rtx.balls, heads: rtx.heads, view: rtx.view),
+        let rpm = rtx.estimates["spin_rpm"], (0...16000).contains(rpm),
+        let axis = rtx.estimates["axis_deg"], abs(axis) <= 90,
+        rtx.agrees(.init(mph: values[0], elevation: values[1], direction: values[2],
+          rpm: rpm, axis: axis))
+      else { return nil }
+      return rpm
+    }
+
+    mutating func freezePracticeFlight(_ clip: FullSwingClip) {
+      guard rtxDetector == true, let rtx, !launchOnly, !manual, !track.isEmpty,
+        clipID == clip.id, model == Self.version, clip.automatic?.detectedAt != nil,
+        let flight = projection, let tee = clip.teeMM, rtx.teeMM == Double(tee),
+        RTXReading.supported(balls: rtx.balls, heads: rtx.heads, view: rtx.view),
+        Self.supportsRTX(clip) else { return }
+      var setup = Calibration.initial
+      setup.tee = Double(tee) / 1000
+      var shot = Shot(id: clip.id, calibration: setup, capture: clip.capture,
+        reference: Reference(club: clip.club), rangeFlight: flight, portraitClipID: clip.id)
+      // Run the same selection and fallback checks as a scored Behind shot.
+      // No round, score or Shot record is created in capture-only mode.
+      shot.freezePortraitImpact(self, clip: clip)
+      shot.applyRTX(rtx)
+      if shot.rtx?.used == true { rtxPracticeFlight = shot.rangeFlight }
+    }
+  #endif
+  // Foam values contain just the three fitted ball quantities. Club and
+  // simulated regulation outputs stay separate from the recorded launch.
+  var foam: Analysis?
+  var refinedFoamBall: Pixel?
+  var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v2" || model == "trail-arm-ball-v1" }
+  var projection: RegulationProjection? {
+    if launchOnly || timingUncertain == true { return nil }
+    if let foam { return foam.regulationProjection }
+    return flight
+  }
+
+  static let foamVersion = "trail-arm-foam-v1"
+  static let launchVersion = "trail-arm-ball-v3"
+  static func version(for clip: FullSwingClip) -> String {
+    if clip.foam != nil { return foamVersion }
+    return PortraitGeometry.clubKey(clip.club) == nil ? launchVersion : version
+  }
+
+  var clubApproach: PortraitClubTrace.Approach?
+  var fitErrorPixels: Double?
+  var ballPixelErrors: SIMD3<Double>?
+  var visibleClubFrames: Int?
+  var centersOnly: Bool?
+  // Historical correction v1 is never consumed by projection or gameplay.
+  var historyV1: [Double]?
+  // Keep the recovered track for visual review without feeding an uncertain
+  // impact time to the game, the flight projection or shared delivery.
+  var timingUncertain: Bool?
+  var contact: PortraitContact?
+
+  static func requiresTimingReview(hint: Double?, frameTime: Double, prolonged: Bool) -> Bool {
+    if prolonged { return true }
+    guard let hint else { return false }
+    // Permit adjacent sensor frames of disagreement plus rounding to the
+    // nearest frame. The regulation model requires a 240 Hz burst.
+    return abs(frameTime - hint) * 240 > 1.5
+  }
+
+  static let version = "trail-arm-v7"
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
@@ -22,29 +108,45 @@ struct PortraitAnalysis: Codable {
     FileManager.default.fileExists(atPath: directory.appending(path: "PortraitSolver.bin").path)
   }
 
-  static func url(_ clip: FullSwingClip) -> URL { clip.folder.appending(path: version + ".json") }
+  static func url(_ clip: FullSwingClip) -> URL {
+    clip.folder.appending(path: version(for: clip) + ".json")
+  }
 
   static func savedURL(_ clip: FullSwingClip) -> URL {
     // Keep archived estimates readable. Never rewrite the old sidecar.
-    let current = url(clip)
-    let found = FileManager.default.fileExists(atPath: current.path)
-    return found ? current : clip.folder.appending(path: "trail-arm-v2.json")
+    archived(clip)?.0 ?? url(clip)
   }
 
   static func saved(_ clip: FullSwingClip) -> Self? {
-    let source = savedURL(clip)
-    guard let data = try? Data(contentsOf: source),
-      let r = try? JSONDecoder().decode(Self.self, from: data),
-      r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
-      r.values.count == 12,
-      clip.clock?.seconds.indices.contains(r.frame) == true,
-      r.optical.map({ $0.count == 3 }) ?? true
-    else { return nil }
-    return r
+    archived(clip)?.1
   }
 
-  // Preserve the phone's game integrator. Scale its aerodynamic coefficients
-  // only for this study with the frozen still-air drag and lift calibration.
+  private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
+    var files = [url(clip)]
+    if version(for: clip) == version {
+      files += (2...6).reversed().map { clip.folder.appending(path: "trail-arm-v\($0).json") }
+    } else if version(for: clip) == launchVersion {
+      files.append(clip.folder.appending(path: "trail-arm-ball-v2.json"))
+      files.append(clip.folder.appending(path: "trail-arm-ball-v1.json"))
+    }
+    for source in files {
+      guard let data = try? Data(contentsOf: source),
+        let r = try? JSONDecoder().decode(Self.self, from: data),
+        r.clipID == clip.id, r.model == source.deletingPathExtension().lastPathComponent,
+        (clip.foam != nil) == (r.foam != nil),
+        r.values.count == (r.foam == nil && !r.launchOnly ? 12 : 3),
+        !r.launchOnly || (r.flight == nil && r.optical == nil && r.historyV1 == nil
+          && r.values.allSatisfy(\.isFinite) && r.values[0] > 0 && !r.track.isEmpty),
+        clip.clock?.seconds.indices.contains(r.frame) == true,
+        r.optical.map({ $0.count == 3 }) ?? true
+      else { continue }
+      return (source, r)
+    }
+    return nil
+  }
+
+  // Supply the same still-air calibration to native review and gameplay.
+  // Keep the measured launch and estimated spin independent of flight settings.
   static func project(_ values: [Double]) throws -> RegulationProjection? {
     guard values.count == 12, values.allSatisfy(\.isFinite), values[1] > 0, values[1] < 90,
       abs(values[2]) < 90, values[0] > 0, values[0] <= 300, (0...30000).contains(values[10])
@@ -69,39 +171,264 @@ struct PortraitAnalysis: Codable {
     return coefficients
   }
 
-  static func analyze(_ clip: FullSwingClip, at manual: Int? = nil) async throws -> Self {
+  static func searchFrames(times: [Double], at hint: Double, coverSeconds: Double?) -> Set<Int> {
+    // Discard malformed or stale metadata. No current trigger can retain
+    // a local cover beyond 350 ms. A nil value is an ordinary point hint.
+    let cover = coverSeconds.flatMap { (0...0.35).contains($0) ? $0 : nil } ?? 0
+    return Set(times.indices.filter { i in
+      let dt = times[i] - hint
+      return dt > -cover - 0.05 && dt < 0.05
+    })
+  }
+
+  private struct Proposal {
+    let frame: Int
+    let address: [Double]
+    let rows: [[[Double]]]
+  }
+
+  private static func flightCenter(
+    clip: FullSwingClip, geometry: PortraitGeometry, detector: PortraitDetector,
+    times: [Double], nearby: Set<Int>
+  ) async throws -> Proposal? {
+    guard let first = nearby.min(), let last = nearby.max() else { return nil }
+    // Include the complete 6-before / 9-after burst even for an onset
+    // at the edge of the search. The extra frames cannot become centers.
+    let span = max(0, first - 6)..<min(last + 10, times.count)
+    guard (16...128).contains(span.count) else { return nil }
+    let images = try await PortraitMovie.readFrames(
+      clip: clip, origin: geometry.offset, burst: span, color: false)
+    let rows = try detector.searchCandidates(images.luma)
+    let distance = lensDistance(geometry)
+    let diameter = 0.04267 * geometry.focal / distance
+    // The ball moves away from this camera. A much larger bright region
+    // crossing address is a poor candidate, even if it lasts many frames.
+    let outgoing = rows.map { $0.filter { $0.count >= 4 && $0[2] <= diameter * 1.3 } }
+    let seconds = Array(times[span])
+    guard let reference = confirmedAddress(rows, near: SIMD2<Double>(geometry.address)),
+      let track = PortraitSolver.outwardTrack(
+        frames: images.luma, candidates: outgoing, address: SIMD2<Double>(reference),
+        diameter: diameter),
+      let fit = PortraitContact.flight(
+        track: track, times: seconds, address: Pixel(reference[0], reference[1]),
+        diameter: diameter, offset: geometry.offset[0], scan: geometry.scan, range: distance),
+      let center = seconds.indices.min(by: {
+        abs(seconds[$0] - fit.seconds) < abs(seconds[$1] - fit.seconds)
+      }), nearby.contains(span.lowerBound + center), center >= 6, center + 9 < rows.count
+    else { return nil }
+    // Keep the observations measured against the unobscured reference.
+    // The first image of a new 16-frame burst may already be a club.
+    return Proposal(
+      frame: span.lowerBound + center, address: reference, rows: Array(outgoing[(center - 6)...(center + 9)]))
+  }
+
+  private static func lensDistance(_ geometry: PortraitGeometry) -> Double {
+    let z = geometry.eye[2] - 0.021335 - Double(geometry.teeMM) / 1000
+    return hypot(hypot(geometry.eye[0], geometry.eye[1]), z)
+  }
+
+  static func confirmedAddress(_ rows: [[[Double]]], near origin: SIMD2<Double>) -> [Double]? {
+    let rest = PortraitSolver.restingBall(rows, near: origin)
+    return rest.stable ? [rest.center.x, rest.center.y] : nil
+  }
+
+  static func supportsRTX(_ clip: FullSwingClip) -> Bool {
+    clip.capture.fps == 240 && clip.foam == nil && clip.viewpoint == .trailArm
+      && clip.mount == .portrait && clip.impactPosition == nil
+  }
+
+  static func analyze(
+    _ clip: FullSwingClip, at manual: Int? = nil, rtx: Bool = false
+  ) async throws -> Self {
     let geometry = try PortraitGeometry(clip)
     guard available else { throw Issue("Portrait weights are absent from this build.") }
     guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
-    let detector = try PortraitDetector()
+    if rtx, supportsRTX(clip), Assets.rtxNativeDirectory != nil {
+      // A timing-review result is final. Only a failed detection or load may
+      // retry on the original models, with a fresh proposal and track.
+      if let reading = try? await attempt(
+        clip, at: manual, geometry: geometry, times: times, detector: PortraitDetector(rtx: true))
+      {
+        #if os(iOS)
+          var result = reading
+          result.rtxDetector = true
+          if manual == nil, reading.projection != nil || reading.hasLaunchFit,
+            let ball = clip.automatic?.ballRaw,
+            times.indices.contains(reading.frame), !clip.mountChanged, !clip.interrupted,
+            clip.automatic?.reviewOnly != true
+          {
+            result.rtx = await RTXInference.shared.movie(clip.movie, view: "behind",
+              anchor: ball, impact: reading.contact?.seconds ?? times[reading.frame], club: clip.club,
+              teeMM: Double(clip.teeMM ?? 0))
+          }
+          return result
+        #else
+          return reading
+        #endif
+      }
+      try Task.checkCancellation()
+    }
+    return try await attempt(
+      clip, at: manual, geometry: geometry, times: times, detector: PortraitDetector())
+  }
+
+  private static func attempt(
+    _ clip: FullSwingClip, at manual: Int?, geometry: PortraitGeometry, times: [Double],
+    detector: PortraitDetector
+  ) async throws -> Self {
+    let launchOnly = version(for: clip) == launchVersion
+    let locked = clip.foam == nil && clip.automatic?.ballRaw != nil
+      && clip.automatic?.detectedAt != nil && manual == nil
+    let prolonged = locked && (clip.automatic?.coverSeconds ?? 0) > 0.040
+    var proposal: Proposal?
     var centers: [Int]
     if let manual {
       centers = [manual]
     } else {
       let start = (0..<2).map { geometry.offset[$0] + Int(geometry.address[$0].rounded()) - 6 }
-      let patches = try await PortraitMovie.read(clip: clip, origin: start)
-      centers = PortraitMovie.departures(patches)
-      if let t = clip.automatic?.offsetSeconds {
-        // An unrelated waggle or the previous swing must not score for this trigger.
-        centers = centers.filter { abs(times[$0] - t) < 0.05 }
+      let patches = try await PortraitMovie.readFrames(
+        clip: clip, origin: start, color: clip.foam != nil)
+      let nearby = clip.automatic?.offsetSeconds.map { hint in
+        searchFrames(times: times, at: hint, coverSeconds: locked ? clip.automatic?.coverSeconds : nil)
       }
+      centers = PortraitMovie.departures(
+        patches.luma, cb: patches.cb, cr: patches.cr, near: locked ? nearby : nil)
+      // This extra pass can fail on a truncated movie. Keep the original
+      // patch candidates and validate the chosen burst against its own clock.
+      if locked, let nearby, let candidate = try? await flightCenter(
+        clip: clip, geometry: geometry, detector: detector, times: times, nearby: nearby),
+        prolonged || (centers.first.map({ abs($0 - candidate.frame) > 1 }) ?? true)
+      {
+        proposal = candidate
+        centers = [candidate.frame] + centers.filter { $0 != candidate.frame }.prefix(2)
+      }
+      // A change at address by itself could be either edge of a long cover.
+      // Keep the video for review if there is no supported outward path.
+      if prolonged { centers = proposal.map { [$0.frame] } ?? [] }
+      try Task.checkCancellation()
+      // Keep the original post-ranking filter on foam and older unlocked clips.
+      if !locked, let nearby { centers = centers.filter(nearby.contains) }
     }
     var gap = false
     for center in centers {
-      guard let range = try? PortraitMovie.window(at: center, times: times) else {
+      guard let range = try? PortraitMovie.window(at: center, times: times, foam: clip.foam != nil)
+      else {
         gap = true
         continue
       }
-      let frames = try await PortraitMovie.read(clip: clip, origin: geometry.offset, burst: range)
-      let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+      let burst = try await PortraitMovie.readFrames(
+        clip: clip, origin: geometry.offset, burst: range, color: clip.foam != nil,
+        club: clip.foam == nil && !launchOnly && PortraitClubHead.bundled != nil)
+      if clip.foam != nil {
+        let setup = try geometry.foamSetup(clip)
+        let pose = try setup.solve()
+        let diameter = 2 * setup.ballRadius * setup.focal / pose.center.z
+        // Use one consistent image representation for a whole path. Both
+        // passes must independently satisfy the same timing and fit checks.
+        let contrast = burst.foamContrast(address: geometry.address, diameter: diameter)
+        for frames in [contrast, burst.luma].compactMap({ $0 }) {
+          let mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+          let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
+          let rows = try detector.candidates(frames)
+          guard
+            let track = PortraitSolver.ballTrack(
+              frames: frames, candidates: rows, address: address, diameter: diameter,
+              times: times[range])
+          else { continue }
+          let detections = try geometry.foamDetections(track, times: times[range])
+          guard var launch = Estimator.stableFoamFit(detections, setup),
+            abs(launch.impactSeconds - times[center]) <= 2.0 / 240
+          else { continue }
+          // Match the club and launch origins to the resting ball used by
+          // the tracker. Keep the trigger calibration for subpixel jitter.
+          var calibration = setup
+          let rest = PortraitSolver.restingBall(rows, near: SIMD2<Double>(address))
+          let ball = Pixel(
+            Double(geometry.offset[1]) + rest.center.y,
+            539 - Double(geometry.offset[0]) - rest.center.x)
+          let shift = ball.distance(setup.ball)
+          if rest.stable, shift > 2, shift <= diameter / 2,
+            let corrected = try? geometry.foamSetup(clip, refinedBall: ball),
+            let fit = Estimator.stableFoamFit(detections, corrected),
+            abs(fit.impactSeconds - times[center]) <= 2.0 / 240,
+            fit.medianPixelError < launch.medianPixelError
+          {
+            calibration = corrected
+            launch = fit
+          }
+          let analysis = Analysis(
+            times: Array(times[range]), track: detections, launch: launch, status: "Foam launch")
+          let foam = await ClubLab.projectFoam(
+            analysis, url: clip.movie, setup: calibration, club: clip.club, fps: clip.capture.fps)
+          return Self(
+            clipID: clip.id, model: foamVersion, frame: center, manual: manual != nil,
+            addressRefined: calibration.ball != setup.ball,
+            values: [launch.mph, launch.elevation, launch.direction],
+            track: track, optical: nil, flight: nil, foam: foam,
+            refinedFoamBall: calibration.ball == setup.ball ? nil : calibration.ball)
+        }
+        continue
+      }
+      let frames = burst.luma
+      let recovered = proposal?.frame == center ? proposal : nil
+      let rows = try recovered?.rows ?? detector.candidates(frames)
+      // The first burst image can already show the head instead of the
+      // ball. Preserve the live lock unless multiple sightings agree.
+      let mark: [Double]?
+      if locked {
+        mark = recovered?.address ?? confirmedAddress(rows, near: SIMD2<Double>(geometry.address))
+      } else {
+        mark = try detector.setup(frames[0], x: geometry.address[0], y: geometry.address[1])
+      }
       let address = mark.map { Array($0.prefix(2)) } ?? geometry.address
-      let rows = try detector.candidates(frames)
       guard
         let result = try PortraitSolver.solve(
           frames: frames, candidates: rows, address: address, eye: geometry.eye,
           matrix: geometry.matrix, focal: geometry.focal, offset: geometry.offset,
-          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club)
+          scan: geometry.scan, exposure: clip.capture.exposure, club: geometry.club,
+          teeMM: geometry.teeMM, launchOnly: launchOnly, locked: locked, recovered: recovered != nil)
       else { continue }
+      if recovered != nil && !(result.values[1] > 0 && result.values[1] < 90) { continue }
+      let distance = lensDistance(geometry)
+      let diameter = 0.04267 * geometry.focal / distance
+      let markPixel = Pixel(geometry.address[0], geometry.address[1])
+      let detected = try? PortraitClubHead.bundled?.approach(
+        frames: burst.club, address: markPixel, diameter: diameter)
+      let approach = detected ?? PortraitClubTrace.approach(
+        frames: frames, address: markPixel, diameter: diameter)
+      var contact: PortraitContact?
+      let hint = clip.automatic?.offsetSeconds
+      if locked {
+        // Refit the actual winning burst, not the earlier search proposal.
+        let burstTimes = Array(times[range])
+        let rest = Pixel(address[0], address[1])
+        if let fit = PortraitContact.flight(
+          track: result.track, times: burstTimes, address: rest, diameter: diameter,
+          offset: geometry.offset[0], scan: geometry.scan, range: distance)
+        {
+          let club = approach.flatMap {
+            PortraitContact.approach(
+              $0, times: burstTimes, address: rest, diameter: diameter,
+              offset: geometry.offset[0], scan: geometry.scan)
+          }
+          contact = PortraitContact.combine(fit, club: club, hint: hint,
+            soundDelta: clip.automatic?.soundDeltaSeconds, range: distance)
+        }
+      }
+      if locked && (requiresTimingReview(hint: hint, frameTime: times[center], prolonged: prolonged)
+        || contact?.needsReview(at: times[center], hint: hint) != false)
+      {
+        return Self(
+          clipID: clip.id, model: version(for: clip), frame: center, manual: false,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, clubApproach: approach, centersOnly: result.centersOnly,
+          timingUncertain: true, contact: contact)
+      }
+      if launchOnly {
+        return Self(clipID: clip.id, model: launchVersion, frame: center, manual: manual != nil,
+          addressRefined: mark != nil, values: result.values, track: result.track,
+          optical: nil, flight: nil, centersOnly: result.centersOnly, contact: contact)
+      }
       // Optical rotation is supplemental. A no-read never changes contact spin.
       let optical = try? PortraitOptical.estimate(
         frames: frames, track: result.track, launch: Array(result.values.prefix(3)),
@@ -109,10 +436,17 @@ struct PortraitAnalysis: Codable {
       return Self(
         clipID: clip.id, model: version, frame: center, manual: manual != nil,
         addressRefined: mark != nil, values: result.values, track: result.track,
-        optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch)
+        optical: optical, flight: try project(result.values), clubFromLaunch: result.clubFromLaunch,
+        clubApproach: approach, fitErrorPixels: result.station[16],
+        ballPixelErrors: result.pixelErrors, visibleClubFrames: result.visibleClubFrames,
+        centersOnly: result.centersOnly, historyV1: PortraitSolver.comparison(result.station),
+        contact: contact)
     }
     if gap { throw Issue("Missing or irregular frames near impact. Check the selected frame.") }
-    throw Issue("No clear ball flight. Check the impact frame or try a better-lit take.")
+    if clip.foam != nil {
+      throw Issue("No stable foam flight. Check the profile, lighting and visible ball travel.")
+    }
+    throw Issue("No clear flight in Regulation. For a foam ball, start a new session in Foam.")
   }
 }
 
@@ -127,7 +461,7 @@ struct PortraitAnalysis: Codable {
   }
 
   func run(
-    _ clip: FullSwingClip, frame: Int? = nil,
+    _ clip: FullSwingClip, frame: Int? = nil, rtx: Bool = false, practice: Bool = false,
     completion: ((Result<PortraitAnalysis, Error>) -> Void)? = nil
   ) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
@@ -136,7 +470,10 @@ struct PortraitAnalysis: Codable {
       defer { running.remove(clip.id) }
       do {
         let result = try await Task.detached(priority: .utility) {
-          let result = try await PortraitAnalysis.analyze(clip, at: frame)
+          var result = try await PortraitAnalysis.analyze(clip, at: frame, rtx: rtx)
+          #if os(iOS)
+            if practice { result.freezePracticeFlight(clip) }
+          #endif
           try JSONEncoder().encode(result).write(to: PortraitAnalysis.url(clip), options: .atomic)
           return result
         }.value

@@ -39,7 +39,9 @@ struct StudyWindow {
     else { return nil }
     let point = raw(Pixel(row[0], row[1]))
     return Detection(pixel: point, diameter: row[2],
-      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: row[3])
+      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: row[3],
+      pixelErrors: row.count == 7 && row.suffix(3).allSatisfy({ $0.isFinite && $0 > 0 })
+        ? SIMD3(portrait ? row[5] : row[4], portrait ? row[4] : row[5], row[6]) : nil)
   }
 
   /// Match INTER_AREA before upright rotation and BGR-to-gray conversion.

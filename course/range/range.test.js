@@ -1,3 +1,4 @@
+import "../bag_events.test.mjs";
 import "../engine/spin-pilot.test.js";
 import "../engine/mechanics.test.js";
 import "../engine/engine.test.js";
@@ -128,56 +129,82 @@ test("the hollow ends before the shortest preset lands and no bank clips a shot"
   }
 });
 
-import { contact, controls, presets, profiles, stock, strike } from "./impact.js";
-import { simulate } from "../physics.js";
-const trial = input => simulate({ height: () => 0, surface: () => "fairway" },
-  [0, 0], 0, strike(input));
+import { contact, controls, profiles, stock } from "./impact.js";
+import { labLaunch, labShot, presets } from "./lab.js";
+import { preset, solve } from "../engine/model.js";
+import { ballRadius, yard } from "../scale.js";
+
+test("Shot Lab matches Physics Lab from impact to rest on a level fairway", () => {
+  const compare = (setup, config) => {
+    const shot = labShot(setup);
+    const reference = solve(config);
+    assert.deepEqual(shot.launch, reference.launch);
+    near(shot.carry / yard, reference.carry);
+    near(shot.first[1] / yard, reference.offline);
+    near(shot.hang, reference.hang);
+    near(shot.total / yard, reference.total);
+    near(shot.time, reference.rest);
+    near(shot.peak, reference.peak);
+    const points = reference.path.map(([t, x, y, z]) => [t, x, y, z + ballRadius]);
+    assert.deepEqual(shot.trace, points);
+  };
+  compare(stock("7 iron"), preset("7 Iron"));
+  for (const [shape, club] of [
+    ["Draw", "7 Iron"], ["Fade", "7 Iron"], ["Hook", "Driver"],
+    ["Slice", "Driver"], ["Chip", "Sand wedge"],
+  ]) compare(presets[shape], preset(club, shape));
+
+  const driver = preset("Driver");
+  const edits = { path: 4, face: -2, attack: 1, side: 15, height: -5 };
+  Object.assign(driver.delivery, edits, { clubSpeed: 99, dynamicLoft: 13 });
+  compare({ ...stock("Driver"), ...edits, speed: 99, loft: 13 }, driver);
+});
 
 test("Shot Lab presets and stock clubs produce repeatable finite tracks", () => {
   for (const setup of [...Object.values(presets), ...Object.keys(profiles).map(stock)]) {
-    const flight = trial(setup);
-    assert.deepEqual(flight, trial(setup));
+    const flight = labShot(setup);
+    assert.deepEqual(flight, labShot(setup));
     assert.ok(flight.trace.flat().every(Number.isFinite));
     assert.ok(flight.hang > 0 && flight.hang <= flight.time);
     for (const [key, [, min, max]] of Object.entries(controls))
       assert.ok(setup[key] >= min && setup[key] <= max);
   }
-  assert.ok(trial(presets.Stinger).peak < trial(presets["High ball"]).peak);
-  assert.ok(strike(presets.Flop).loft > 50);
-  assert.ok(trial(presets["Flighted wedge"]).peak < trial(stock("SW")).peak);
+  assert.ok(labShot(presets.Stinger).peak < labShot(presets["High ball"]).peak);
+  assert.ok(labLaunch(presets.Flop).loft > 50);
+  assert.ok(labShot(presets["Flighted wedge"]).peak < labShot(stock("SW")).peak);
 });
 
 test("face and path independently change the start line and spin", () => {
   const base = stock("Driver");
-  const open = strike({ ...base, face: 5 });
-  const outward = strike({ ...base, path: 5 });
+  const open = labLaunch({ ...base, face: 5 });
+  const outward = labLaunch({ ...base, path: 5 });
   assert.ok(open.direction > outward.direction && outward.direction > 0);
   assert.ok(open.axis > 0 && outward.axis < 0);
-  near(strike({ ...base, face: -5, path: -5 }).axis, 0);
-  near(trial(presets.Hook).first[1], -trial(presets.Slice).first[1]);
-  assert.ok(trial(presets.Hook).first[1] < -15);
-  assert.ok(trial(presets["Far right"]).first[1] > 70);
-  assert.ok(trial(presets["Far left"]).first[1] < -70);
+  near(labLaunch({ ...base, face: -5, path: -5 }).axis, 0);
+  near(labShot(presets.Hook).first[1], -labShot(presets.Slice).first[1]);
+  assert.ok(labShot(presets.Hook).first[1] < -15);
+  assert.ok(labShot(presets["Far right"]).first[1] > 70);
+  assert.ok(labShot(presets["Far left"]).first[1] < -70);
 });
 
 test("dragging across the face changes efficiency, curvature and spin", () => {
   const base = stock("Driver");
-  const toe = strike({ ...base, ...contact(1,0) });
-  const heel = strike({ ...base, ...contact(-1,0) });
-  assert.ok(toe.speed < strike(base).speed);
+  const toe = labLaunch({ ...base, ...contact(1,0) });
+  const heel = labLaunch({ ...base, ...contact(-1,0) });
+  assert.ok(toe.speed < labLaunch(base).speed);
   assert.ok(toe.axis < 0 && heel.axis > 0);
   near(toe.axis, -heel.axis);
-  assert.ok(strike({ ...base, height: 10 }).spin < strike({ ...base, height: -10 }).spin);
+  assert.ok(labLaunch({ ...base, height: 10 }).spin < labLaunch({ ...base, height: -10 }).spin);
   for (let x = -2; x <= 2; x += .1)
     for (let y = -2; y <= 2; y += .1)
-      assert.ok(Number.isFinite(strike({ ...base, ...contact(x,y) }).speed));
+      assert.ok(Number.isFinite(labLaunch({ ...base, ...contact(x,y) }).speed));
 });
 
 test("speed, attack and invalid deliveries are handled explicitly", () => {
   const base = stock("Driver");
-  assert.ok(trial({ ...base, speed: 80 }).carry < trial(base).carry);
-  assert.ok(strike({ ...base, attack: -5 }).spin > strike(base).spin);
-  assert.throws(() => strike({ ...base, speed: NaN }));
-  assert.throws(() => strike({ ...base, loft: 75, attack: -15, face: -30, path: 20 }));
-  assert.throws(() => strike({ ...base, side: 40 }));
+  assert.ok(labShot({ ...base, speed: 80 }).carry < labShot(base).carry);
+  assert.ok(labLaunch({ ...base, attack: -5 }).spin > labLaunch(base).spin);
+  assert.throws(() => labLaunch({ ...base, speed: NaN }));
+  assert.throws(() => labLaunch({ ...base, loft: 75, attack: -15, face: -30, path: 20 }));
+  assert.throws(() => labLaunch({ ...base, side: 40 }));
 });

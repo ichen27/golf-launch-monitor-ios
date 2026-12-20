@@ -1,0 +1,566 @@
+import SwiftUI
+import simd
+
+/// The impact camera uses the unrotated 960 × 540 sensor. Work in the same
+/// right, up, optical-forward basis as Calibration. A tapped aim is a line
+/// on the mat, not an image-space slope through the center of the box.
+struct StrikeGround {
+  let calibration: Calibration
+  let forward: V3
+  let guide: GroundGuide
+  private let half: Double
+  private let run: Double
+
+  init?(aim: StrikeProcessor.Aim, fov: Double, tilt: Double, roll: Double, close: Bool) {
+    guard let placement = aim.placement, (30...110).contains(fov), (10...85).contains(tilt),
+      roll.isFinite, (50...250).contains(placement.lensCM), Calibration.teeRangeMM.contains(placement.teeMM)
+    else { return nil }
+    let pitch = tilt * .pi / 180
+    let bank = roll * .pi / 180
+    var c = Calibration.initial
+    c.up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
+    c.focal = 480 / tan(fov * .pi / 360)
+    c.height = Double(placement.lensCM) / 100
+    c.tee = Double(placement.teeMM) / 1000
+    c.ball = Pixel(aim.x, aim.y)
+    c.foam = aim.foam
+    let right = V3(cos(bank), -sin(bank), 0)
+    let yaw = (close ? StrikeCapture.closeYaw : 0) * .pi / 180
+    let heading: V3
+    if let first = placement.first, let second = placement.second {
+      func onMat(_ pixel: Pixel) -> V3? {
+        let ray = c.ray(pixel)
+        let down = -simd_dot(ray, c.up)
+        guard down > 0.01 else { return nil }
+        return ray * (c.height / down)
+      }
+      guard let a = onMat(first), let b = onMat(second),
+        simd_distance(a, b) > 0.05 else { return nil }
+      heading = simd_normalize(b - a)
+    } else {
+      heading = aim.direction * (right * cos(yaw) + simd_cross(right, c.up) * sin(yaw))
+    }
+    let half = Double(aim.zoneRadius)
+    let run = close ? 1.4 : 1.9
+    guard let guide = GroundGuide(calibration: c, center: c.ball, half: half, forward: heading,
+      ball: nil, length: run, wallHeight: 0.18) else { return nil }
+    self.calibration = c
+    self.forward = heading
+    self.guide = guide
+    self.half = half
+    self.run = run
+  }
+
+  func contains(_ ball: StrikeSample) -> Bool { guide.contains(Pixel(ball.x, ball.y)) }
+
+  func following(_ ball: StrikeSample?) -> GroundGuide {
+    guard let ball else { return guide }
+    return GroundGuide(calibration: calibration, center: calibration.ball, half: half,
+      forward: forward, ball: Pixel(ball.x, ball.y), length: run, wallHeight: 0.18) ?? guide
+  }
+
+  /// Cross-check the entered height against the observed ball size, correcting
+  /// off-axis enlargement like StrikeClub.Plane. This is advisory only.
+  func lensEstimateCM(_ ball: StrikeSample) -> Double? {
+    guard contains(ball), (9...84).contains(ball.diameter) else { return nil }
+    let c = calibration
+    let ray = c.ray(Pixel(ball.x, ball.y))
+    let depth = 2 * c.ballRadius * c.focal * sqrt(simd_length(ray)) / ball.diameter
+    let estimate = c.tee + c.ballRadius - depth * simd_dot(ray, c.up)
+    return estimate.isFinite && estimate > 0 ? 100 * estimate : nil
+  }
+}
+
+extension StrikeAttempt {
+  func image(at index: Int) -> CGImage? {
+    guard burst.frames.indices.contains(index),
+      let provider = CGDataProvider(data: burst.frames[index].pixels as CFData)
+    else { return nil }
+    return CGImage(
+      width: burst.width, height: burst.height, bitsPerComponent: 8, bitsPerPixel: 8,
+      bytesPerRow: burst.width, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
+      decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+  }
+}
+
+final class StrikeConfig {
+  private let lock = NSLock()
+  private var aim: StrikeProcessor.Aim?
+  private var revision = 0
+  private var marked = false
+  private var collecting = false
+  private var committed = false
+
+  var clubLocked: Bool { lock.withLock { collecting || committed } }
+
+  // Recheck under the same lock that records departure. Revoke the previous
+  // aim before changing the UI and tee, even if preferences take time to save.
+  func beginEdit() -> Bool {
+    lock.withLock {
+      guard !collecting, !committed else { return false }
+      revision += 1
+      aim = nil
+      return true
+    }
+  }
+
+  func noteFrame(revision: Int, collecting: Bool, committed: Bool) -> Bool {
+    lock.withLock {
+      guard self.revision == revision, !self.committed else { return false }
+      self.collecting = collecting
+      self.committed = committed
+      return true
+    }
+  }
+
+  // stop() can invalidate the camera between enqueue and receive. Retain
+  // ownership of an already committed burst until processing takes over.
+  func received() {
+    lock.withLock { committed = false }
+  }
+
+  func snapshot() -> (StrikeProcessor.Aim?, Int, Bool) { lock.withLock { (aim, revision, marked) } }
+  func set(_ value: StrikeProcessor.Aim?, marked: Bool = false) {
+    lock.withLock {
+      revision += 1
+      collecting = false
+      aim = value
+      self.marked = marked
+    }
+  }
+}
+
+@MainActor final class StrikeMonitor: ObservableObject {
+  let close: Bool
+  static let closeClubs = ["Driver", "7 iron"]
+  private let camera: StrikeCamera
+  private let config = StrikeConfig()
+  private let standaloneID = UUID()
+  private var sessionID: UUID?
+  private var savedBurstID: UUID?
+  // A linked game must durably store the burst before it may consume its watch.
+  // If the second save fails, retry only that step with the same attempt ID.
+  var onSavedImpact: ((StrikeAttempt) throws -> Void)?
+
+  func setSessionID(_ id: UUID?) {
+    guard sessionID != id, !watching, !captureLocked else { return }
+    sessionID = id
+    onSavedImpact = nil
+    attempt = nil
+    count = 0
+    savedBurstID = nil
+    saveStatus = ""
+    saveFailed = false
+  }
+  private static let saveKey = "Dimple.impact.autoSave"
+  @Published private(set) var watching = false
+  @Published private(set) var keeping = false
+  @Published private(set) var historyStatus = ""
+  @Published private(set) var historyError: String?
+  @Published private(set) var club: String
+  @Published private(set) var processing = false
+  @Published private(set) var saveFailed = false
+  @Published private(set) var preview: CGImage?
+  @Published private(set) var status: String?
+  @Published private(set) var rate = 0
+  @Published private(set) var update: StrikeProcessor.Update?
+  private(set) var ground: StrikeGround?
+  private(set) var surface = SurfaceMap()
+  private static let lensKey = "Dimple.impact.leadLensCM"
+  @Published var lensCM: Int {
+    didSet {
+      if !close { UserDefaults.standard.set(lensCM, forKey: Self.lensKey) }
+      refresh()
+    }
+  }
+  @Published private(set) var teeMM: Int
+  private let defaults: UserDefaults
+  static let zoneRadius = 84
+  @Published private(set) var zoneCenter: CGPoint
+  @Published private(set) var marking = false
+  @Published private(set) var firstMark: CGPoint?
+  @Published private(set) var target: CGPoint?
+  @Published private(set) var markError: String?
+  @Published var useFoam: Bool {
+    didSet {
+      SetupBallPreference.save(useFoam ? SetupBallPreference.foamProfile() : nil)
+      camera.setFoamExposure(useFoam)
+      refresh()
+    }
+  }
+  @Published private(set) var attempt: StrikeAttempt?
+  @Published private(set) var reviewing = false
+  @Published private(set) var saveStatus = ""
+  @Published var autoSave = UserDefaults.standard.object(forKey: saveKey) as? Bool ?? true {
+    didSet { UserDefaults.standard.set(autoSave, forKey: Self.saveKey) }
+  }
+  @Published var opticalEnabled = false {
+    didSet { refresh() }
+  }
+  @Published private(set) var count = 0
+  @Published private(set) var direction = 1.0
+  @Published var index = 0
+  private var active = false
+
+  init(
+    close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil,
+    defaults: UserDefaults = .standard
+  ) {
+    self.defaults = defaults
+    // Restoring a regulation session must leave the user's next ball choice intact.
+    _useFoam = Published(initialValue: !regulation && Session.liveProfile() != nil)
+    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(defaults: defaults))
+    club = initialClub
+    self.close = close
+    let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
+    lensCM = close ? 120 : ((50...250).contains(stored) ? stored : 160)
+    teeMM = close ? (initialClub == "Driver" ? 35 : 0)
+      : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
+    zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
+    camera = StrikeCamera(close: close)
+    let trigger = close ? nil : RTXPack.directory.flatMap { try? RTXTrigger(directory: $0, view: "lead") }
+    let processor = StrikeProcessor(close: close, closeDriver: closeDriver,
+      leadTrigger: trigger.map { net in
+        StrikeProcessor.LeadTrigger(update: { net.update(rgb: $0) }, reset: { net.reset() })
+      })
+    camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
+      let (aim, revision, marked) = config.snapshot()
+      let ground = aim.flatMap {
+        StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close)
+      }
+      let update = processor.observe(
+        luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
+        tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
+        exposure: exposure, chroma: chroma, inZone: ground?.contains)
+      guard config.noteFrame(revision: revision, collecting: processor.collectingFlight,
+        committed: update?.burst != nil), let update else { return }
+      // Copy only sparse intensities before releasing the borrowed sensor plane.
+      let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
+      // As soon as the processor commits an attempt the frames are owned.
+      // Never run the launch and club networks on the 240 fps capture queue.
+      DispatchQueue.main.async {
+        guard let self else { return }
+        if self.active, config.snapshot().1 == revision, !self.reviewing {
+          self.ground = ground
+          if let c = ground?.calibration, let samples {
+            self.surface = SurfaceMap(samples, center: c.ball, calibration: c)
+          } else {
+            self.surface = SurfaceMap()
+          }
+          self.update = update
+        }
+        if let burst = update.burst {
+          self.receive(burst, marked: marked)
+          config.received()
+        }
+      }
+    }
+    camera.onHistoryError = { [weak self] message in
+      self?.historyError = message
+    }
+    camera.onPreview = { [weak self] in self?.preview = $0 }
+    camera.onRate = { [weak self] in self?.rate = $0 }
+    camera.onStatus = { [weak self] error in
+      self?.stop()
+      self?.status = error
+    }
+  }
+
+  func start() {
+    guard !active, !reviewing else { return }
+    active = true
+    historyError = nil
+    status = nil
+    camera.setFoamExposure(useFoam)
+    refresh()
+    camera.start()
+    camera.setHistoryEnabled(watching)
+  }
+
+  func stop() {
+    active = false
+    config.set(nil)
+    camera.setHistoryEnabled(false)
+    camera.stop()
+    preview = nil
+    rate = 0
+    ground = nil
+    update = nil
+  }
+
+  var canStart: Bool {
+    guard !marking, !processing, !saveFailed, status == nil, ground != nil, let update else { return false }
+    return StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) == nil
+      && update.placementError == nil
+  }
+
+  func setWatching(_ value: Bool) {
+    guard !value || canStart else { return }
+    watching = value
+    historyError = nil
+    historyStatus = ""
+    camera.setHistoryEnabled(value)
+    refresh()
+  }
+
+  var captureLocked: Bool { processing || config.clubLocked }
+
+  /// Map and review use the same lock as changing club. A swing with a
+  /// departure on the capture queue keeps priority over an incoming tap.
+  func pauseForInspection() -> Bool {
+    guard !processing, !keeping, config.beginEdit() else { return false }
+    setWatching(false)
+    return true
+  }
+
+  var canSelectClub: Bool {
+    !reviewing && !marking && !keeping && !processing && !saveFailed && !config.clubLocked
+  }
+
+  @discardableResult func selectClub(_ name: String) -> Bool {
+    guard canSelectClub, ClubBag.valid(name), !close || Self.closeClubs.contains(name)
+    else { return false }
+    guard name != club else { return true }
+    guard config.beginEdit() else { return false }
+    club = name
+    teeMM = close ? (name == "Driver" ? 35 : 0)
+      : ClubBag.TeeSetup.lead.height(name, defaults: defaults)
+    if !close { defaults.set(name, forKey: ClubBag.key) }
+    refresh()
+    return true
+  }
+
+  @discardableResult func setTeeHeight(_ height: Int) -> Bool {
+    guard canSelectClub, Calibration.teeRangeMM.contains(height), config.beginEdit() else { return false }
+    teeMM = height
+    if !close { ClubBag.TeeSetup.lead.remember(height, for: club, defaults: defaults) }
+    // A fresh lock must use the new ball plane. Keep the ground line unchanged.
+    refresh()
+    return true
+  }
+
+  var ready: Bool {
+    guard watching, canStart, !reviewing, !config.clubLocked,
+      let update, let ball = update.ball else { return false }
+    if useFoam { return true }
+    return close ? TrailImpact.usableExposure(update.exposure) : (13...26).contains(ball.diameter)
+  }
+
+  func keepHistory() {
+    guard active, watching, !keeping, historyError == nil else { return }
+    keeping = true
+    historyStatus = "Saving video…"
+    camera.keepHistory(club: club, foam: useFoam ? SetupBallPreference.foamProfile() : nil) {
+      [weak self] result in
+      guard let self else { return }
+      self.keeping = false
+      switch result {
+      case .success(let seconds): self.historyStatus = String(format: "Saved %.1f s in Clips", seconds)
+      case .failure(let error): self.historyStatus = error.localizedDescription
+      }
+    }
+  }
+
+  private func receive(_ burst: StrikeCapture, marked: Bool) {
+    let keep = autoSave || sessionID != nil
+    processing = true
+    attempt = nil
+    count += 1
+    saveStatus = ""
+    refresh()
+    Task {
+      let result = await Task.detached(priority: .userInitiated) {
+        // Share one detector pass between the Lead refit and the metrics.
+        // Marked shots retain their original optical measurement path.
+        var reading: RTXReading?
+        let raw = !marked && !burst.close && burst.foam == nil && RTXPack.directory != nil
+          ? burst.launch : nil
+        if let raw {
+          reading = await RTXInference.shared.lead(burst, impact: raw.impactSeconds)
+        }
+        var attempt = StrikeAttempt(burst, opticalEnabled: marked, leadEvidence: reading?.leadEvidence)
+        if let launch = attempt.launch, attempt.flight != nil, attempt.spin.source == .estimated {
+          if let raw, abs(raw.impactSeconds - launch.impactSeconds) < 0.25 / 240 {
+            attempt.rtx = reading
+          } else {
+            attempt.rtx = await RTXInference.shared.lead(burst, impact: launch.impactSeconds)
+          }
+        }
+        return attempt
+      }.value
+      attempt = result
+      processing = false
+      if keep { save() } else { refresh() }
+    }
+  }
+
+  private func refresh() {
+    ground = nil
+    update = nil
+    guard !processing, !saveFailed else {
+      config.set(nil)
+      return
+    }
+    let aim = StrikeProcessor.Aim(
+      x: zoneCenter.x, y: zoneCenter.y, direction: direction, zoneRadius: Self.zoneRadius,
+      foam: useFoam ? SetupBallPreference.foamProfile() : nil,
+      editing: !watching || marking, club: club, sessionID: sessionID ?? standaloneID,
+      placement: .init(lensCM: lensCM, teeMM: teeMM,
+        first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }))
+    config.set(aim, marked: !close && !useFoam && opticalEnabled)
+  }
+
+  func toggleAim() {
+    guard !watching else { return }
+    marking = !marking && target == nil
+    firstMark = nil
+    target = nil
+    markError = nil
+    refresh()
+  }
+
+  func mark(_ point: CGPoint) {
+    guard !watching else { return }
+    if marking {
+      guard let firstMark else {
+        self.firstMark = point
+        return
+      }
+      // Direction selects the tracking side. The launch model still assumes
+      // the prescribed mount, so a vertical line cannot calibrate a new yaw.
+      let dx = point.x - firstMark.x
+      guard abs(dx) >= 90, abs(point.y - firstMark.y) <= abs(dx) * 0.6 else {
+        markError = "Tap farther along the mat, across the screen."
+        return
+      }
+      guard !close || dx > 0 else {
+        markError = "This mount needs the target to the right."
+        return
+      }
+      direction = dx > 0 ? 1 : -1
+      target = point
+      marking = false
+      markError = nil
+    } else {
+      let r = CGFloat(Self.zoneRadius)
+      zoneCenter = CGPoint(x: min(959 - r, max(r, point.x.rounded())),
+                           y: min(539 - r, max(r, point.y.rounded())))
+    }
+    refresh()
+  }
+
+  func turn() {
+    guard !close, !watching else { return }
+    direction *= -1
+    zoneCenter.x = 959 - zoneCenter.x
+    firstMark = nil
+    target = nil
+    marking = false
+    markError = nil
+    refresh()
+  }
+
+  func suspendForConfirmation() -> Bool {
+    guard !processing, !keeping, config.beginEdit() else { return false }
+    stop()
+    return true
+  }
+
+  func review() {
+    guard let attempt, suspendForConfirmation() else { return }
+    reviewing = true
+    index = attempt.burst.departure
+  }
+
+  func resume() {
+    reviewing = false
+    start()
+  }
+
+  var unsaved: Bool {
+    attempt != nil && !processing && (saveStatus.isEmpty || saveFailed)
+  }
+
+  func save() {
+    guard let attempt, !processing, saveStatus.isEmpty || saveFailed, config.beginEdit() else { return }
+    processing = true
+    saveFailed = false
+    refresh()
+    let folder = close ? "Horizontal Close" : "Strike"
+    saveStatus = "Saving…"
+    let alreadySaved = savedBurstID == attempt.burst.id
+    Task {
+      let error = await Task.detached(priority: .utility) { () -> String? in
+        if alreadySaved { return nil }
+        do {
+          let directory = URL.documentsDirectory
+          if let free = try directory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+            .volumeAvailableCapacity,
+            Int64(free) < CaptureReadiness.minimumBytes
+          {
+            return "Low storage. Burst not saved."
+          }
+          try attempt.burst.save(
+            in: directory.appendingPathComponent(folder), readings: attempt.readings)
+          return nil as String?
+        } catch { return error.localizedDescription }
+      }.value
+      do {
+        if let error { throw Issue(error) }
+        savedBurstID = attempt.burst.id
+        if let id = sessionID {
+          guard attempt.burst.sessionID == id, let onSavedImpact else {
+            throw Issue("Check the current impact session.")
+          }
+          try onSavedImpact(attempt)
+        }
+        saveStatus = "Saved in Sessions → Saved impacts"
+      } catch {
+        saveFailed = true
+        let saved = savedBurstID == attempt.burst.id
+        saveStatus = (saved ? "Impact saved. Shot save failed. " : "") + error.localizedDescription
+      }
+      processing = false
+      refresh()
+    }
+  }
+
+  var guidance: String {
+    if let status { return status }
+    if processing { return "Saving and analyzing · Wait for Ready" }
+    if saveFailed { return "Save failed · Retry before the next swing" }
+    if marking {
+      return markError ?? (firstMark == nil
+        ? "Tap a point on the mat near the ball."
+        : "Tap a second point toward the target.")
+    }
+    guard let update else { return "Starting camera…" }
+    let found = update.detected == nil ? "" : "Ball found · "
+    if let adjustment = StrikeProcessor.alignment(
+      tilt: update.tilt, roll: update.roll, close: close)
+    {
+      return found + adjustment
+    }
+    guard ground != nil else { return "Point the camera down so the mat is in view." }
+    if let error = update.placementError { return found + error }
+    if !watching {
+      return update.detected == nil ? "Move the box over the hitting area."
+        : "Ball found · Start to arm the camera"
+    }
+    if let ball = update.ball {
+      if useFoam { return "Ball locked · Ready for foam review" }
+      if close {
+        guard TrailImpact.usableExposure(update.exposure) else {
+          return found + (update.exposure > 0 ? "Add light for impact detail" : "Waiting for shutter speed")
+        }
+        return "Ball locked · Ready"
+      }
+      if ball.diameter > 26 { return "Ball locked · Move back for more flight" }
+      if ball.diameter < 13 { return "Ball locked · Move closer for detail" }
+      return "Ball locked · Ready"
+    }
+    return useFoam ? "Place the foam ball in the box · Keep the club clear"
+      : "Place a white ball in the box · Keep the club clear"
+  }
+}

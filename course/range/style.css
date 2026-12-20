@@ -644,3 +644,138 @@ html.unity, .unity body, .unity aside { background: transparent; }
   pointer-events: none;
   background: linear-gradient(90deg, rgba(15, 12, 10, .5), rgba(15, 12, 10, 0) 46%);
 }
+
+#choosePin, #expandMap, #closeMap { display: none; }
+
+/* The Swift controls above and below the game can make the web view
+   wider than tall even on an upright phone. Keep one full-size camera. */
+.upright main { padding: 0; }
+.upright #view { position: absolute; inset: 0; }
+.upright #view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0915259c, transparent 31%, transparent 61%, #0f0c0ae8);
+}
+.upright header, .upright #rule, .upright aside footer, .upright aside #clubKey,
+.upright #controls label, .upright #controls #hit { display: none; }
+.unity body.upright:has(#result:not([hidden]))::before { display: none; }
+.upright:not(.range) #choosePin {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  left: 16px;
+  top: 8px;
+  min-height: 44px;
+  padding: 0;
+  font: 400 26px/1 var(--serif);
+  color: white;
+  text-shadow: var(--halo);
+}
+.upright #choosePin svg:first-child { color: var(--pin); filter: drop-shadow(0 1px 3px #0004); }
+.upright.flying #choosePin { opacity: 1; }
+.upright.flying #choosePin svg:last-child { visibility: hidden; }
+.upright #stats {
+  display: flex;
+  left: 18px;
+  right: auto;
+  top: 52px;
+  gap: 12px;
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  text-shadow: var(--halo);
+}
+.upright.range #stats { top: 18px; }
+.upright:not(.range) #stats.empty { display: none; }
+.upright:not(.range):not(.flying) #stats.empty ~ #rule {
+  display: block; top: 53px; left: 18px; right: auto; padding: 0;
+  color: #fff; font-size: 12px; background: none; text-shadow: var(--halo);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.upright #stats span { display: flex; flex-direction: column; gap: 3px; }
+.upright #stats span + span { border-color: #fff6; padding-left: 12px; }
+.upright #stats small { font-size: 12px; font-weight: 600; color: #fffe; }
+.upright #stats b { font-size: 17px; margin: 0; }
+.upright #stats, .upright #flightDistance, .upright #result {
+  border: 0; background: none; box-shadow: none;
+  color: white; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.unity .upright aside {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  width: min(22vw, 19dvh, 102px);
+  height: auto;
+  aspect-ratio: 5/9;
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px #151b16d9, 0 0 0 4px #ffffff4d, 0 5px 16px #0003;
+}
+.upright #chart { width: 100%; height: 100%; }
+.upright:not(.mapOpen) #expandMap {
+  display: block; position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%;
+}
+.upright:not(.mapOpen) #chart button {
+  width: 6px; height: 6px; min-width: 0; padding: 0;
+  border: 1px solid #181f15; background: #fff9; pointer-events: none;
+}
+.upright:not(.mapOpen) #chart button span { display: none; }
+.upright:not(.mapOpen) #chart button[aria-pressed="true"] {
+  background: var(--pin); width: 10px; height: 10px; outline-offset: 1px;
+}
+.upright.mapOpen #view { visibility: hidden; }
+
+.unity .upright.mapOpen aside {
+  top: 50%; right: 50%; transform: translate(50%, -50%);
+  width: min(78vw, (100dvh - 42px) * 5 / 9);
+  box-shadow: 0 0 0 4px #141812, 0 0 0 100vmax #0c100fc9;
+}
+.upright.mapOpen #closeMap {
+  position: absolute; display: block; top: 6px; right: 4px;
+  min-width: 56px; height: 44px; z-index: 5; color: white;
+  border-radius: 24px; background: var(--night);
+}
+.upright.mapOpen #chart button, .upright.mapOpen #chart.played button {
+  width: 17%; height: auto; font-size: clamp(11px, 3dvh, 16px); background: #17170eed;
+}
+.upright.mapOpen #chart.played button span {
+  position: static; transform: none; color: inherit; background: none; padding: 0;
+}
+.upright.mapOpen #chart button[aria-pressed="true"] { background: var(--pin); }
+.upright.mapOpen aside #clubKey:not([hidden]) { display: block; font-size: 11px; }
+.upright:not(.flying) #controls {
+  display: block; left: auto; right: 14px; bottom: 14px; width: 120px;
+  padding: 0; transform: none; border-radius: 18px; background: #121613bd;
+}
+.upright #aimBox small {
+  position: absolute; top: 6px; width: 100%; text-align: center;
+  font-size: 10px; color: var(--linen); pointer-events: none;
+}
+.upright #aimBox > div { height: 46px; }
+.upright #aimBox button { width: 42px; height: 46px; background: none; font-size: 26px; }
+.upright #aim { margin-top: 13px; font-size: 14px; }
+.upright #flightDistance {
+  left: 18px; bottom: 32px; padding: 0;
+  text-shadow: var(--halo); font-size: clamp(30px, 7.2dvh, 46px);
+}
+.upright #flightDistance::before {
+  content: "Distance"; display: block; font: 600 13px -apple-system, sans-serif;
+  letter-spacing: .02em;
+}
+.upright #result:not([hidden]) {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  top: auto; bottom: 32px; left: 16px; transform: none;
+  text-shadow: var(--halo); padding: 0; width: calc(100% - 158px);
+  max-width: none; font-weight: 600; font-size: 14px; white-space: normal;
+}
+.upright #result b { font-size: clamp(22px, 7vw, 32px); }
+.upright #result span { border: 0; padding: 0; font-size: 14px; }
+
+/* The native result strip owns the latest three values. Leave errors visible. */
+.portrait #result:has(b), .portrait #controls, .portrait #stats { display: none !important; }
+.portrait #choosePin { min-height: 44px; top: 14px; }
+.portrait #rule { display: none !important; }
+.portrait #result:not([hidden]) { width: calc(100% - 32px); }
+.portrait.range.mapOpen #legend { display: block; color: white; }

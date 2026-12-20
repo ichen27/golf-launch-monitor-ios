@@ -1,0 +1,515 @@
+import Foundation
+
+/// Coordinates are in luma pixels (integers denote pixel centers). Diameter is
+/// the diameter of a disk with the same projected area. Time is sensor PTS in s.
+struct StrikeSample {
+  let x, y, diameter, time: Double
+}
+
+/// One shot on the camera queue. The projected mat footprint constrains acquisition only.
+/// After lock, check the measured footprint, then track across the whole frame.
+/// The caller retains the luma plane only for the duration of process().
+final class StrikeTracker {
+  private let seedX, seedY, direction: Double
+  private let zoneRadius: Int
+  private var candidate: StrikeSample?
+  var detected: StrikeSample? { placementError == nil ? locked : candidate }
+  private let foam: Bool
+  private var stableSince = 0.0
+  private var lastTime: Double?
+  private var threshold: UInt8 = 0
+  private var background = [UInt8]()
+  var restingLuma: [UInt8] { background }
+  private var frameWidth = 0
+  private var partialFrames = 0
+  private var lastCover: Double?
+  private var leadCandidate: Double?
+  private var delayedByCue = false
+  private(set) var confirmedLeadCue: Double?
+  private var outgoing = [StrikeSample]()
+  private(set) var locked: StrikeSample?
+  private(set) var placementError: String?
+
+  init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false) {
+    self.foam = foam
+    self.zoneRadius = max(1, min(270, zoneRadius))
+    self.seedX = seedX
+    self.seedY = seedY
+    self.direction = direction < 0 ? -1 : 1
+  }
+
+  /// When the original ball stays absent, return its last stationary observation
+  /// followed by any airborne observations. An empty flight is still a result,
+  /// so the app can explain a no-read and rearm for the next shot.
+  func process(
+    luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
+    closeFOV: Double? = nil, inZone: ((StrikeSample) -> Bool)? = nil, leadCue: Bool = false
+  ) -> [StrikeSample]? {
+    confirmedLeadCue = nil
+    guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
+      (0..<Double(height)).contains(seedY),
+      stride >= width
+    else { return nil }
+    if let lastTime {
+      guard time > lastTime else { return nil }
+      if time - lastTime > 0.035 || width != frameWidth
+        || (!background.isEmpty && background.count != width * height)
+      {
+        reset()
+      }
+    }
+    frameWidth = width
+    lastTime = time
+    let frame = Frame(image: luma, width: width, height: height, pitch: stride, time: time)
+    // An updated camera pose must not manufacture a launch out of a stale lock.
+    if let locked, inZone?(locked) == false { reset() }
+    guard let rest = locked else {
+      acquire(frame, closeFOV: closeFOV, inZone: inZone)
+      return nil
+    }
+
+    // Test the stationary silhouette first, even after a possible departure.
+    // A passing club or shadow can temporarily obscure a ball that never moved.
+    let sameBall = frame.measure(x: rest.x, y: rest.y, radius: rest.diameter / 2).map {
+      hypot($0.x - rest.x, $0.y - rest.y) < 0.12 * rest.diameter
+        && abs($0.diameter - rest.diameter) < 0.12 * rest.diameter
+    } ?? false
+    // A single partial rim may be the first moving frame. Let the flight
+    // search use the last full silhouette unless the same rim persists.
+    let partial = !sameBall && frame.hasRestingRim(rest, threshold: threshold, reference: background)
+    partialFrames = partial ? partialFrames + 1 : 0
+    if sameBall || partialFrames >= 3 || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
+      lastCover = nil
+      leadCandidate = nil
+      delayedByCue = false
+      outgoing.removeAll(keepingCapacity: true)
+      locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
+      return nil
+    }
+    let absence = time - rest.time
+    if !foam && closeFOV == nil {
+      // A temporal vote starts an additional short optical search. The ball
+      // still has to disappear, clear the club and pass physical track checks.
+      if leadCue { leadCandidate = time }
+      // Lead only. A change beyond the ball silhouette means a foreground
+      // object can explain the missing ball. Keep the original address and
+      // its actual PTS. Never advance the clock with a fabricated sighting.
+      switch frame.cover(at: rest, reference: background) {
+      case .wide:
+        reset()
+        return nil
+      case .local:
+        lastCover = time
+      case .clear:
+        break
+      }
+    }
+    if absence >= 0.075 {
+      // A moving reflection on the head can resemble a flight. After cover
+      // require the spot to stay clear and at least two outgoing sightings.
+      // Otherwise hold the lock briefly for a resting ball to reappear.
+      let confirmed = lastCover.map {
+        time - $0 >= 0.008 && !partial && outgoing.count >= 2
+      } ?? true
+      if confirmed {
+        // A lone late reflection cannot turn an optical no-read into a trajectory.
+        let result = delayedByCue && outgoing.count < 2 ? [rest] : [rest] + outgoing
+        if result.count >= 3 { confirmedLeadCue = leadCandidate }
+        reset()
+        return result
+      }
+      if absence >= 0.120 {
+        reset()
+        return nil
+      }
+    }
+    // Coverage can delay the first sighting. Allow a local search shortly
+    // after a documented cover, never for unrelated motion long after it.
+    // Subsequent samples and the launch solver keep their 18 ms gap limits.
+    if lastCover != nil || delayedByCue, outgoing.count == 1, let first = outgoing.first,
+      time - first.time > 0.018
+    {
+      outgoing.removeAll(keepingCapacity: true)
+    }
+    let recentCover = lastCover.map { time - $0 <= 0.018 } == true
+    let recentCue = leadCandidate.map { time - $0 <= 0.018 } == true
+    let retry = outgoing.isEmpty && absence > 0.018 && absence <= 0.100
+      && (recentCover || recentCue)
+    if retry || time - (outgoing.last ?? rest).time <= 0.018,
+      let next = flight(frame, rest: rest, retry: retry)
+    {
+      if outgoing.isEmpty { delayedByCue = retry && !recentCover }
+      outgoing.append(next)
+    }
+    return nil
+  }
+
+  private func reset() {
+    partialFrames = 0
+    leadCandidate = nil
+    delayedByCue = false
+    lastCover = nil
+    candidate = nil
+    locked = nil
+    background.removeAll()
+    outgoing.removeAll(keepingCapacity: true)
+  }
+
+  // Close uses the same uncropped 960 × 540 frame as the preview. Check
+  // depth using the live focal length, so a different lens FOV doesn't
+  // silently turn a fixed pixel diameter into a different camera distance.
+  static func closePlacement(_ ball: StrikeSample, fov: Double) -> String? {
+    guard (340...460).contains(ball.x), (270...400).contains(ball.y) else {
+      return "Frame the ball just left of and below center"
+    }
+    guard (30...110).contains(fov), ball.diameter > 0 else { return "Check camera framing" }
+    let f = 480 / tan(fov * .pi / 360)
+    let radius = hypot(ball.x - 479.5, ball.y - 269.5) / f
+    let depth = 0.04267 * f * sqrt(sqrt(1 + radius * radius)) / ball.diameter
+    if depth < 1.2 { return "Move the camera farther from the ball" }
+    if depth > 1.6 { return "Move the camera closer to the ball" }
+    return nil
+  }
+
+  private func acquire(
+    _ frame: Frame, closeFOV: Double?, inZone: ((StrikeSample) -> Bool)?
+  ) {
+    placementError = nil
+    let x = Int(seedX)
+    let y = Int(seedY)
+    let levels = frame.localThresholds(x: x, y: y, radius: max(65, zoneRadius + 10))
+    func find(_ level: UInt8) -> StrikeSample? {
+      frame.find(
+        x: (x - zoneRadius)...(x + zoneRadius), y: (y - zoneRadius)...(y + zoneRadius),
+        sizes: 9...84, threshold: level
+      ) { ball in
+        // Reject each candidate before ranking. A bright ball in an excluded
+        // corner must never hide another ball inside the projected boundary.
+        guard inZone?(ball) != false else { return nil }
+        return hypot(ball.x - self.seedX, ball.y - self.seedY)
+      }
+    }
+    // A reflection or white shoe can be much brighter than a shaded ball.
+    // Retry only the proposal threshold. Rim, size and stability still have to pass.
+    threshold = levels.normal
+    var found = find(threshold)
+    if found == nil, levels.shade < threshold {
+      threshold = levels.shade
+      found = find(threshold)
+    }
+    guard let ball = found else {
+      candidate = nil
+      return
+    }
+    guard let previous = candidate,
+      hypot(previous.x - ball.x, previous.y - ball.y) < 0.12 * ball.diameter,
+      abs(previous.diameter - ball.diameter) < 0.12 * ball.diameter
+    else {
+      candidate = ball
+      stableSince = frame.time
+      return
+    }
+    let average = StrikeSample(
+      x: (previous.x * 3 + ball.x) / 4, y: (previous.y * 3 + ball.y) / 4,
+      diameter: (previous.diameter * 3 + ball.diameter) / 4, time: frame.time)
+    candidate = average
+    guard frame.time - stableSince >= 0.05 else { return }
+    if let closeFOV, let error = Self.closePlacement(average, fov: closeFOV) {
+      placementError = error
+      return
+    }
+    locked = average
+    // A single reference keeps bright paint, other balls, etc. out of flight.
+    // Never retain the camera's pixel buffer or assume its rows are packed.
+    background = [UInt8](unsafeUninitializedCapacity: frame.width * frame.height) { bytes, n in
+      for row in 0..<frame.height {
+        (bytes.baseAddress! + row * frame.width).initialize(
+          from: frame.image + row * frame.pitch, count: frame.width)
+      }
+      n = bytes.count
+    }
+  }
+
+  private func flight(_ frame: Frame, rest: StrikeSample, retry: Bool) -> StrikeSample? {
+    let prior = outgoing.last ?? rest
+    let d = rest.diameter
+    let elapsed = frame.time - prior.time
+    // Conservative projected search radius at 110 m/s, allowing for
+    // perspective. Impact can occur anywhere in the first frame interval.
+    let reach = retry ? min(18 * d, 360) : 110 * elapsed / 0.04267 * max(d, prior.diameter)
+    let end = prior.x + direction * reach
+    var cx = (prior.x + end) / 2
+    var cy = prior.y
+    var rx = reach / 2
+    var ry = reach
+    if outgoing.count >= 2 {
+      let earlier = outgoing[outgoing.count - 2]
+      let ratio = elapsed / (prior.time - earlier.time)
+      cx = prior.x + (prior.x - earlier.x) * ratio
+      cy = prior.y + (prior.y - earlier.y) * ratio
+      rx = 0.7 * d + 0.28 * hypot(cx - prior.x, cy - prior.y)
+      ry = rx
+    }
+    return frame.find(
+      x: Int(cx - rx)...Int(cx + rx), y: Int(cy - ry)...Int(cy + ry),
+      sizes: (0.79 * prior.diameter)...(1.28 * prior.diameter), threshold: threshold
+    ) { ball in
+      let dx = (ball.x - prior.x) * self.direction
+      let dy = ball.y - prior.y
+      guard dx > d * 0.42, hypot(dx, dy) <= reach, abs(dy) < 1.8 * dx + d * 0.5,
+        ball.diameter < d * 1.7, ball.diameter > d * 0.72
+      else { return nil }
+      let x = Int(ball.x.rounded())
+      let y = Int(ball.y.rounded())
+      // Sample around the center so a dark printed logo cannot hide motion.
+      let offset = Int(ball.diameter * 0.2)
+      var change = 0
+      for row in [y - offset, y + offset] {
+        for col in [x - offset, x + offset] {
+          change +=
+            Int(frame.image[row * frame.pitch + col])
+            - Int(self.background[row * frame.width + col])
+        }
+      }
+      guard change > 4 * 20 else { return nil }
+      return abs(ball.diameter - prior.diameter) / d + 0.1 * hypot(ball.x - cx, ball.y - cy) / rx
+    }
+  }
+}
+
+extension StrikeTracker {
+  private struct Frame {
+    let image: UnsafePointer<UInt8>
+    let width, height, pitch: Int
+    let time: Double
+
+    enum Cover { case clear, local, wide }
+
+    // Compare two sparse rings with the stationary camera image. A moving
+    // ball by itself covers only a small arc just outside its old position.
+    // A foot, trouser leg or displaced camera changes the wider surroundings.
+    func cover(at rest: StrikeSample, reference: [UInt8]) -> Cover {
+      guard reference.count == width * height else { return .wide }
+      func changed(_ scale: Double, minimum: Int) -> Bool {
+        var count = 0
+        var n = 0, oldSum = 0, sum = 0, oldSquares = 0, squares = 0
+        let r = rest.diameter * scale
+        for ray in Self.rays {
+          let x = Int((rest.x + r * ray.x).rounded())
+          let y = Int((rest.y + r * ray.y).rounded())
+          guard x >= 0, x < width, y >= 0, y < height else { continue }
+          let old = Int(reference[y * width + x])
+          let current = Int(image[y * pitch + x])
+          if abs(current - old) >= 16 { count += 1 }
+          n += 1
+          oldSum += old
+          oldSquares += old * old
+          sum += current
+          squares += current * current
+        }
+        if count >= minimum { return true }
+        // A smooth head can have the same mean luma as the turf yet hide
+        // its texture. Test for a halving of contrast only on textured rings.
+        let original = n * oldSquares - oldSum * oldSum
+        let observed = n * squares - sum * sum
+        return n >= 12 && original >= 9 * n * n && 4 * observed < original
+      }
+      guard changed(0.80, minimum: 7) else { return .clear }
+      return changed(3.5, minimum: 13) ? .wide : .local
+    }
+
+    // A club resting near the ball can obscure part of its edge. Require a
+    // compact patch of the reference color signal at the original address.
+    func hasRestingPatch(_ ball: StrikeSample, threshold: UInt8) -> Bool {
+      let r = ball.diameter / 2
+      let x = Int(ball.x)
+      let y = Int(ball.y)
+      let step = max(1, Int(r / 2))
+      let margin = 3 * step
+      guard x >= margin, y >= margin, x + margin < width, y + margin < height else {
+        return false
+      }
+      var inner = 0, outer = 0
+      for i in -1...1 {
+        for j in -1...1 {
+          if image[(y + step * i) * pitch + x + step * j] >= threshold { inner += 1 }
+          if image[(y + 3 * step * i) * pitch + x + 3 * step * j] >= threshold { outer += 1 }
+        }
+      }
+      return inner >= 4 && outer <= 4
+    }
+
+    // A club held at address can cover half the ball for longer than the
+    // departure window. Require actual edges at the original radius and
+    // brightness, so a plain bright club across the center is insufficient.
+    func hasRestingRim(_ ball: StrikeSample, threshold: UInt8, reference: [UInt8]) -> Bool {
+      let r = ball.diameter / 2
+      let margin = r * 1.4 + 1
+      guard ball.x >= margin, ball.y >= margin,
+        ball.x < Double(width) - margin, ball.y < Double(height) - margin,
+        reference.count == width * height
+      else { return false }
+      var matches = 0
+      for ray in Self.rays {
+        let x = Int((ball.x + 0.65 * r * ray.x).rounded())
+        let y = Int((ball.y + 0.65 * r * ray.y).rounded())
+        let inside = Int(image[y * pitch + x])
+        guard inside >= threshold, abs(inside - Int(reference[y * width + x])) <= 28 else { continue }
+        let u = Int((ball.x + 1.35 * r * ray.x).rounded())
+        let v = Int((ball.y + 1.35 * r * ray.y).rounded())
+        if inside - Int(image[v * pitch + u]) >= 28 { matches += 1 }
+      }
+      return matches >= 10
+    }
+
+    func localThresholds(x: Int, y: Int, radius: Int) -> (normal: UInt8, shade: UInt8) {
+      var sum = 0
+      var count = 0
+      var peak = 0
+      for v in stride(from: max(0, y - radius), through: min(height - 1, y + radius), by: 2) {
+        for u in stride(from: max(0, x - radius), through: min(width - 1, x + radius), by: 2) {
+          let value = Int(image[v * pitch + u])
+          peak = max(peak, value)
+          sum += value
+          count += 1
+        }
+      }
+      let mean = sum / count
+      return (UInt8(max(65, (3 * mean + 2 * peak) / 5)), UInt8(clamping: max(65, mean + 18)))
+    }
+
+    /// Bridge only narrow gaps in the threshold mask, e.g. printed alignment
+    /// lines. Measure the actual silhouette on the unfiltered image below.
+    private func extent(
+      bound: Int, origin: Int, step: Int,
+      threshold: UInt8
+    ) -> Int {
+      var n = 0
+      var end = 0
+      while n < bound && n - end <= 4 {
+        n += 1
+        if image[origin + n * step] >= threshold { end = n }
+      }
+      return end
+    }
+
+    /// Sparse horizontal runs and perpendicular chords propose centers.
+    /// Only pay for a subpixel silhouette fit at plausible scales.
+    func find(
+      x: ClosedRange<Int>, y: ClosedRange<Int>, sizes: ClosedRange<Double>, threshold: UInt8,
+      score: (StrikeSample) -> Double?
+    ) -> StrikeSample? {
+      let step = max(2, Int(sizes.lowerBound / 3))
+      let margin = Int(sizes.upperBound * 0.65) + 2
+      let left = max(0, x.lowerBound - margin)
+      let right = min(width - 1, x.upperBound + margin)
+      var best: StrikeSample?
+      var cost = Double.infinity
+      for row in stride(
+        from: max(0, y.lowerBound), through: min(height - 1, y.upperBound), by: step)
+      {
+        let pixels = image + row * pitch
+        var u = left
+        while u <= right {
+          guard pixels[u] >= threshold else {
+            u += 1
+            continue
+          }
+          let start = u
+          let origin = row * pitch + u
+          u += 1 + extent(bound: right - u, origin: origin, step: 1, threshold: threshold)
+          let dx = u - start
+          guard dx >= 2 * step, dx < 2 * margin, start > left, u <= right else { continue }
+          let cx = Double(start + u - 1) / 2
+          let col = Int(cx)
+          guard x.contains(col) else { continue }
+          let center = row * pitch + col + (pixels[col] < threshold ? dx / 6 : 0)
+          let top =
+            row
+            - extent(
+              bound: min(2 * margin, row), origin: center, step: -pitch, threshold: threshold)
+          let bottom =
+            row
+            + extent(
+              bound: min(2 * margin, height - 1 - row), origin: center, step: pitch,
+              threshold: threshold)
+          let cy = Double(top + bottom) / 2
+          let dy = bottom - top + 1
+          guard abs(cy - Double(row)) <= Double(step), y.contains(Int(cy)),
+            min(dx, dy) * 3 >= 2 * max(dx, dy),
+            let ball = measure(x: cx, y: cy, radius: Double(dx + dy) / 4),
+            sizes.contains(ball.diameter), let value = score(ball), value < cost
+          else { continue }
+          best = ball
+          cost = value
+        }
+      }
+      return best
+    }
+
+    private func value(_ x: Double, _ y: Double) -> Double {
+      let u = Int(x)
+      let v = Int(y)
+      let a = x - Double(u)
+      let b = y - Double(v)
+      let p = image + v * pitch + u
+      let top = Double(p[0]) * (1 - a) + Double(p[1]) * a
+      let bottom = Double(p[pitch]) * (1 - a) + Double(p[pitch + 1]) * a
+      return top * (1 - b) + bottom * b
+    }
+
+    private static let rays = (0..<24).map { i in
+      let angle = Double(i) * .pi / 12
+      return SIMD2(cos(angle), sin(angle))
+    }
+
+    /// Locate half-contrast edges along the radius. Integrate r² over angle
+    /// for area and use the first harmonic to refine the center. Reject
+    /// incomplete silhouettes, broad streaks and irregular club reflections.
+    func measure(x: Double, y: Double, radius: Double) -> StrikeSample? {
+      let margin = 1.5 * radius + 1
+      guard radius >= 3, x >= margin, x < Double(width) - margin, y >= margin,
+        y < Double(height) - margin
+      else { return nil }
+      var n = 0.0
+      var sum = 0.0
+      var square = 0.0
+      var shift = SIMD2<Double>.zero
+      for ray in Self.rays {
+        func along(_ r: Double) -> Double { value(x + ray.x * r, y + ray.y * r) }
+        let inside = max(along(0.53 * radius), along(0.69 * radius))
+        let outside = along(1.5 * radius)
+        guard inside >= 65, inside - outside > 28 else { continue }
+        let middle = (inside + outside) / 2
+        // Scan inward from the background. An ink dot on the near surface
+        // can produce multiple crossings on a single radius.
+        var r = 1.5 * radius
+        var previous = outside
+        while r > 0.52 * radius {
+          let next = max(0.52 * radius, r - 0.65)
+          let current = along(next)
+          if current >= middle {
+            let edge = r + (next - r) * (previous - middle) / (previous - current)
+            n += 1
+            shift += ray * (edge - radius)
+            sum += edge
+            square += edge * edge
+            break
+          }
+          r = next
+          previous = current
+        }
+      }
+      guard n >= 17 else { return nil }
+      shift *= 2 / n
+      let mean = sum / n
+      let variance = square / n - mean * mean
+      let offset = hypot(shift.x, shift.y)
+      guard offset < 0.25 * radius, abs(mean - radius) < 0.25 * radius,
+        variance - 0.5 * offset * offset < pow(0.090 * mean + 0.20, 2)
+      else { return nil }
+      return StrikeSample(
+        x: x + shift.x, y: y + shift.y, diameter: 2 * sqrt(square / n), time: time)
+    }
+  }
+}

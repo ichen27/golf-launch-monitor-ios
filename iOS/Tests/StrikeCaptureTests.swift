@@ -1,0 +1,273 @@
+import CoreMedia
+import Foundation
+import XCTest
+
+@testable import SwingScope
+
+final class StrikeCaptureTests: XCTestCase {
+  func testOnlyFoamAllowsLongerExposureForIndoorPractice() {
+    XCTAssertEqual(StrikeCamera.exposureLimit(foam: true).seconds, 1.0 / 1000, accuracy: 1e-9)
+    XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)
+  }
+
+  @MainActor func testLeadTeeRestoresPerClubAndRejectsInvalidHeights() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let monitor = StrikeMonitor(leadClub: "Driver", defaults: defaults)
+    XCTAssertEqual(monitor.teeMM, 35)
+    XCTAssertTrue(monitor.setTeeHeight(0))
+    XCTAssertTrue(monitor.selectClub("2 hybrid"))
+    XCTAssertTrue(monitor.setTeeHeight(102))
+    for invalid in [-1, 103] { XCTAssertFalse(monitor.setTeeHeight(invalid)) }
+    XCTAssertEqual(monitor.teeMM, 102)
+    XCTAssertTrue(monitor.selectClub("Driver"))
+    XCTAssertEqual(monitor.teeMM, 0)
+    let reopened = StrikeMonitor(leadClub: "2 hybrid", defaults: defaults)
+    XCTAssertEqual(reopened.teeMM, 102)
+    XCTAssertTrue(reopened.selectClub("7 wood"))
+    XCTAssertEqual(reopened.teeMM, 0)
+    XCTAssertTrue(reopened.setTeeHeight(1))
+    XCTAssertEqual(reopened.teeMM, 1)
+    XCTAssertNil(ClubBag.TeeSetup.trail.saved("7 wood", defaults: defaults))
+  }
+
+  @MainActor func testCloseClubSelectionStaysWithinCalibratedModels() {
+    let monitor = StrikeMonitor(close: true, closeDriver: true)
+    XCTAssertEqual(monitor.club, "Driver")
+    for unsupported in ["", "3 wood", "5 iron", "7 hybrid", "PW"] {
+      XCTAssertFalse(monitor.selectClub(unsupported))
+    }
+    XCTAssertEqual(monitor.club, "Driver")
+    XCTAssertEqual(monitor.teeMM, 35)
+    XCTAssertTrue(monitor.selectClub("7 iron"))
+    XCTAssertEqual(monitor.teeMM, 0)
+    XCTAssertTrue(monitor.setTeeHeight(4))
+    XCTAssertTrue(monitor.selectClub("7 iron"))
+    XCTAssertEqual(monitor.teeMM, 4)
+    monitor.toggleAim()
+    XCTAssertFalse(monitor.selectClub("Driver"))
+    monitor.toggleAim()
+    XCTAssertTrue(monitor.selectClub("Driver"))
+    XCTAssertEqual(monitor.teeMM, 35)
+  }
+
+  func testTrailBurstUsesSelectedClubAndDetectsDepartureBeforePreview() throws {
+    let mat = [UInt8](repeating: 55, count: 960 * 540)
+    var ball = mat
+    for y in 323...347 {
+      for x in 388...412 where hypot(Double(x - 400), Double(y - 335)) < 11.5 {
+        ball[960 * y + x] = 222
+      }
+    }
+    for driver in [true, false] {
+      let processor = StrikeProcessor(close: true, closeDriver: !driver)
+      let club = driver ? "Driver" : "7 iron"
+      let aim = StrikeProcessor.Aim(x: 400, y: 335, direction: 1, club: club)
+      var captured: StrikeCapture?
+      for frame in 0...45 {
+        let update = (frame <= 22 ? ball : mat).withUnsafeBufferPointer { pixels in
+          processor.observe(
+            luma: pixels.baseAddress!, width: 960, height: 540, stride: 960,
+            time: Double(frame) / 240, fov: 65, tilt: 52.38, roll: 0, aim: aim, revision: 1)
+        }
+        if frame == 22 { XCTAssertFalse(processor.collectingFlight) }
+        if frame == 23 {
+          XCTAssertNil(update)
+          XCTAssertTrue(processor.collectingFlight)
+        }
+        if let burst = update?.burst { captured = burst }
+      }
+      let burst = try XCTUnwrap(captured)
+      XCTAssertFalse(processor.collectingFlight)
+      XCTAssertEqual(burst.club, club)
+      XCTAssertEqual(burst.closeDriver, driver)
+    }
+  }
+
+  func testAlignmentAndDropRecovery() {
+    XCTAssertNil(StrikeProcessor.alignment(tilt: 58, roll: 1))
+    for (tilt, roll) in [(30.0, 0.0), (58, 4), (.nan, 0), (60, 180), (90, 0)] {
+      XCTAssertNotNil(StrikeProcessor.alignment(tilt: tilt, roll: roll))
+    }
+    let processor = StrikeProcessor()
+    let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1)
+    var mat = [UInt8](repeating: 55, count: 960 * 540)
+    for y in 260...280 {
+      for x in 310...330 where hypot(Double(x - 320), Double(y - 270)) < 9 {
+        mat[960 * y + x] = 222
+      }
+    }
+    var last: StrikeProcessor.Update?
+    func frame(_ i: Int, _ revision: Int, tilt: Double = 58) {
+      let change = mat.withUnsafeBufferPointer { image in
+        processor.observe(
+          luma: image.baseAddress!, width: 960, height: 540, stride: 960,
+          time: Double(i) / 240, fov: 65, tilt: tilt, roll: 0, aim: aim, revision: revision)
+      }
+      if let change { last = change }
+    }
+    for i in 0...25 { frame(i, 0) }
+    XCTAssertNotNil(last?.ball)
+    frame(26, 1)
+    XCTAssertNil(last?.ball)
+    for i in 27...50 { frame(i, 1) }
+    XCTAssertNotNil(last?.ball)
+    frame(59, 1)
+    XCTAssertNil(last?.ball)
+    for i in 60...90 { frame(i, 1, tilt: 25) }
+    XCTAssertNotNil(last?.detected)
+    XCTAssertNil(last?.ball)
+    XCTAssertNil(last?.burst)
+  }
+
+  func testFoamAcrossZoneUsesChromaAndPreservesLumaWithoutRegulationMetrics() throws {
+    let foam = PracticeBall(material: .eva, grams: 7, diameterMM: 42.6)
+    for width in [640, 960] {
+      let height = width * 9 / 16
+      let pitch = width * 2 + 16
+      let luma = [UInt8](repeating: 50, count: 960 * 540)
+      let neutral = [UInt8](repeating: 128, count: pitch * height)
+      // Orange disk and mat have equal luminance. Its center is 65 pixels
+      // off the zone center and should be invisible to white-ball tracking.
+      var orange = neutral
+      let scale = Double(width) / 960
+      for y in Int(255 * scale)...Int(285 * scale) {
+        for x in Int(370 * scale)...Int(400 * scale)
+          where hypot(Double(x) / scale - 385, Double(y) / scale - 270) <= 10 {
+          orange[y * pitch + x * 2 + 1] = 214
+        }
+      }
+      let processor = StrikeProcessor()
+      var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84)
+      var update: StrikeProcessor.Update?
+      var captured: StrikeCapture?
+      func feed(_ range: ClosedRange<Int>, _ color: [UInt8], revision: Int) {
+        luma.withUnsafeBufferPointer { surface in
+          color.withUnsafeBufferPointer { pixels in
+            for i in range {
+              let frame = processor.observe(
+                luma: surface.baseAddress!, width: 960, height: 540, stride: 960,
+                time: Double(i) / 240, fov: 65, tilt: 58, roll: 0, aim: aim, revision: revision,
+                chroma: .init(bytes: pixels.baseAddress!, width: width, height: height, pitch: pitch))
+              if let frame { update = frame }
+              if let burst = frame?.burst { captured = burst }
+            }
+          }
+        }
+      }
+      feed(0...21, orange, revision: 0)
+      XCTAssertNil(update?.detected)
+      aim.foam = foam
+      aim.zoneRadius = 32
+      feed(22...44, orange, revision: 1)
+      XCTAssertNil(update?.detected)
+      aim.zoneRadius = 84
+      aim.editing = true
+      feed(45...67, orange, revision: 2)
+      XCTAssertNotNil(update?.detected)
+      XCTAssertNil(update?.ball)
+      feed(68...90, neutral, revision: 2)
+      XCTAssertNil(captured)
+      aim.editing = false
+      feed(91...114, orange, revision: 3)
+      XCTAssertEqual(try XCTUnwrap(update?.ball).x, 385, accuracy: 1)
+      feed(115...136, neutral, revision: 3)
+      let burst = try XCTUnwrap(captured)
+      XCTAssertEqual(burst.foam, foam)
+      XCTAssertEqual(burst.frames.first?.pixels[270 * 960 + 385], 50)
+      let attempt = StrikeAttempt(burst, opticalEnabled: true)
+      XCTAssertNil(attempt.launch)
+      XCTAssertNil(attempt.club)
+      XCTAssertNil(attempt.spin.rpm)
+      XCTAssertNil(attempt.flight)
+      XCTAssertEqual(attempt.ballRefinements, 0)
+    }
+  }
+
+  @MainActor func testAimSetsTrackingDirectionAndMovingBoxPreservesTheLine() {
+    let monitor = StrikeMonitor()
+    monitor.toggleAim()
+    monitor.mark(CGPoint(x: 600, y: 320))
+    monitor.mark(CGPoint(x: 602, y: 420))
+    XCTAssertTrue(monitor.marking)
+    XCTAssertNotNil(monitor.markError)
+    monitor.mark(CGPoint(x: 250, y: 305))
+    XCTAssertFalse(monitor.marking)
+    XCTAssertEqual(monitor.direction, -1)
+    monitor.mark(CGPoint(x: 0, y: 540))
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 84, y: 455))
+    XCTAssertEqual(monitor.firstMark, CGPoint(x: 600, y: 320))
+    XCTAssertEqual(monitor.target, CGPoint(x: 250, y: 305))
+    monitor.toggleAim()
+    XCTAssertNil(monitor.target)
+    XCTAssertFalse(monitor.marking)
+    let close = StrikeMonitor(close: true)
+    close.toggleAim()
+    close.mark(CGPoint(x: 500, y: 320))
+    close.mark(CGPoint(x: 170, y: 305))
+    XCTAssertTrue(close.marking)
+    XCTAssertEqual(close.direction, 1)
+    XCTAssertNotNil(close.markError)
+  }
+
+  func testExportRetainsNoReadFramesAndSensorTime() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let frames = [
+      StrikeCapture.Frame(time: 5.0, pixels: Data([11, 12]), exposure: 0.00015),
+      StrikeCapture.Frame(time: 5.004, pixels: Data([13, 14]), exposure: 0.00016),
+    ]
+    let burst = StrikeCapture(
+      frames: frames, samples: [], width: 2, height: 1, fov: 66,
+      tilt: 58, roll: 0, direction: -1)
+    let attempt = StrikeAttempt(burst)
+    XCTAssertNil(attempt.launch)
+    XCTAssertNil(attempt.flight)
+    XCTAssertNil(attempt.spin.rpm)
+    try burst.save(in: folder, readings: attempt.readings)
+    let dir = folder.appendingPathComponent(burst.id.uuidString)
+    let data = try Data(contentsOf: dir.appendingPathComponent("capture.json"))
+    let metadata = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    XCTAssertEqual(metadata["timesSeconds"] as? [Double], [5, 5.004])
+    let exposures = try XCTUnwrap(metadata["deviceExposureSeconds"] as? [Double])
+    XCTAssertEqual(exposures.count, 2)
+    XCTAssertEqual(try XCTUnwrap(exposures.first), 0.00015, accuracy: 1e-12)
+    XCTAssertEqual(try XCTUnwrap(exposures.last), 0.00016, accuracy: 1e-12)
+    XCTAssertEqual(
+      try Data(contentsOf: dir.appendingPathComponent("frames.gray")), Data([11, 12, 13, 14]))
+    XCTAssertThrowsError(try burst.save(in: folder))
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1)
+  }
+
+  func testTrailSideExportRecordsCameraAndClubEvenOnMisses() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    for driver in [false, true] {
+      let burst = StrikeCapture(
+        frames: [], samples: [], width: 960, height: 540, fov: 67, tilt: 52.38, roll: 0,
+        direction: 1, close: true, closeDriver: driver)
+      let attempt = StrikeAttempt(burst)
+      XCTAssertNil(attempt.club)
+      XCTAssertNil(attempt.flight)
+      try burst.save(in: folder, readings: attempt.readings)
+      let url = folder.appendingPathComponent(burst.id.uuidString).appendingPathComponent("capture.json")
+      let file = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+      let metadata = try XCTUnwrap(file as? [String: Any])
+      XCTAssertEqual(metadata["cameraModel"] as? String, "horizontalClose")
+      XCTAssertEqual(metadata["club"] as? String, driver ? "Driver" : "7 iron")
+      XCTAssertEqual(metadata["assumedYawDegrees"] as? Double, 19.12)
+      XCTAssertNil(attempt.readings["spinRPM"])
+      XCTAssertNil(attempt.readings["estimatedLateralMM"])
+    }
+  }
+
+  func testMissingOrInvalidEstimateDoesNotInventSpin() {
+    let fit = StrikeFit(
+      version: 1, branches: [.init(count: 14, rpm: [], axis: [])], scaleWeights: [],
+      clubWeights: [:])
+    let ball = Launch(
+      mph: 125, elevation: 16, direction: 3, impactSeconds: 1, medianPixelError: 0.2)
+    XCTAssertNil(fit.predict(ball, nil))
+  }
+}

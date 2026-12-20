@@ -48,7 +48,9 @@ struct Heights: View {
           Slider(value: $state.calibration.height, in: 0.1...1.6, step: 0.01)
           Stepper(
             String(format: "Under the ball   %.0f mm", state.calibration.tee * 1000),
-            value: $state.calibration.tee, in: 0...0.07, step: 0.001)
+            value: Binding(get: { Int((state.calibration.tee * 1000).rounded()) },
+              set: { state.applyTee($0, club: state.reference.club) }),
+            in: Calibration.teeRangeMM)
           Text(
             "Use zero on the mat. Measure to the bottom of a teed ball. Height errors change the speed estimate."
           ).font(.footnote)
@@ -88,7 +90,7 @@ struct Heights: View {
                 Text("Tee up the same ball directly above the mark. Keep the phone fixed. Moving the ball toward or away from the camera changes the estimate.")
                 if let lift = suggested {
                   Button(String(format: "Use estimate · %.0f mm", lift * 1000)) {
-                    state.calibration.tee = lift
+                    state.applyTee(Int((lift * 1000).rounded()), club: state.reference.club)
                     mat = nil
                   }
                 } else {
@@ -97,7 +99,7 @@ struct Heights: View {
                 Button("Clear mat mark") { mat = nil }
               }
               Button("Reset to ground") {
-                state.calibration.tee = 0
+                state.applyTee(0, club: state.reference.club)
                 mat = nil
               }
             }.listRowBackground(panel)
@@ -141,12 +143,12 @@ struct Help: View {
       Form {
         Section("1   Position") {
           Text(
-            "Use a stable stand outside your swing. Try about 2.5 m from the hitting spot, 45° behind it on the side opposite you. Turn the top edge left and frame the mat and early flight. Enter the height from the mat to the center of the rear lens in centimeters."
+            "Looking downrange for right-handed play, start 1.77 m behind the ball and 57 cm right. The closer position is 1.65 m back and 60 cm right. Keep the stand inside your bay, clear of the swing and shot. Turn the top edge left, frame the mat and early flight, then tap Lens height and enter the distance from the mat to the rear lens."
           )
         }.listRowBackground(panel)
         Section("2   Calibrate") {
           Text(
-            "In Zone, tap the hitting spot or drag the square over it. You can leave it empty. For a tee, enter the gap under the ball in Lens / tee. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
+            "Tap the hitting spot or drag the box over it. You can leave it empty. For a tee, open the equipment row and enter the gap under the ball in Lens / tee. Tap Mark aim. For Mat edge, mark a line parallel to the target, near to far. For Screen edge, mark the level lower hem from left to right. The screen must face squarely down the target line. Drag either point to adjust."
           )
           Text(
             "For steadier aim, spread the points farther apart. The manual recorder can still save a clip. Check both markers after every move. Tilt sensing cannot detect every rotation or translation."
@@ -154,7 +156,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("3   Capture") {
           Text(
-            "Tap Start playing. Place one ball in the square, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in Aim or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the square. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
+            "Tap Start. Place one ball in the box, clear of yellow stripes. Wait for Ready, then swing. Keep the phone fixed. Use Shot delay in setup or the round menu to allow time to walk back. Play now skips the countdown once. When the camera reappears, place the next ball inside the box. Use the camera button to check placement while ready. In course play, accept the result or take a mulligan first."
           )
           Text(
             "On Mac or in replay mode, choose Play example swing. Preview controls opens the manual recorder for an eight-second clip. Videos stay on the device without audio. Dotted replays show optical spin. Try Outdoor iron for a spin estimate. Camera results need validation against a reference device."
@@ -162,7 +164,7 @@ struct Help: View {
         }.listRowBackground(panel)
         Section("4   Ball and spin") {
           Text(
-            "Choose Regulation or Foam under Ball type. In the manual recorder, tap the ball profile next to Align shot. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. Optical readings are experimental. Estimated spin comes from historical regulation launches."
+            "Choose Regulation or Foam on the camera setup screen. In the manual recorder, tap the ball profile next to Align shot. The replay menu includes a plain and a dotted foam iron shot. For live spin, use bright light, a white ball with bold dark dots and 1080p at 240 fps. For regulation balls, Dimple uses optical rotation when supported. Otherwise it can estimate spin from similar launches and adjust for strike location when both contact estimates are reliable."
           )
         }.listRowBackground(panel)
       }.reviewSurface().navigationTitle("Quick guide").navigationBarTitleDisplayMode(.inline)
@@ -176,7 +178,30 @@ struct Help: View {
 struct ShotEditor: View {
   @ObservedObject var state: Session
   @State var shot: Shot
+  private func refreshImpact() {
+    guard let portrait, let result = PortraitAnalysis.saved(portrait) else { return }
+    portraitImpact = shot.sharedImpact?.selected == nil
+      ? .portrait(result, club: portrait.club) : ImpactReading.saved(shot)
+  }
+
+  private func frameSummary(_ analysis: Analysis) -> String {
+    // Burst tracking lives in the frame archive. Its fps comes from the sample times.
+    let burst = shot.impactCamera != nil
+    var fields = ["\(analysis.times.count) frames"]
+    if !burst { fields.append("\(analysis.track.count) tracked") }
+    let fps = shot.capture.fps
+    if fps > 0 {
+      let gaps = zip(analysis.times, analysis.times.dropFirst()).filter {
+        $1 - $0 > 1.5 / Double(fps)
+      }.count
+      fields.append(gaps == 1 ? "1 timing gap" : "\(gaps) timing gaps")
+      fields.append(burst ? "\(fps) fps" : "\(fps) fps requested")
+    }
+    return fields.joined(separator: " · ")
+  }
+
   @State private var portrait: FullSwingClip?
+  @State private var portraitImpact: ImpactReading?
   @State private var showPortrait = false
   var onSave: ((Shot) -> Void)? = nil
   @State var error: String?
@@ -191,11 +216,21 @@ struct ShotEditor: View {
       Form {
         Section {
           HStack(spacing: 10) {
-            Button {
-              replay = true
-            } label: {
-              Label(shot.virtual ? "Watch flight" : "Replay swing", systemImage: "play.fill")
-            }.disabled(!shot.hasMovie).accessibilityIdentifier("watchVideo")
+            if let camera = shot.impactCamera {
+              if camera.usesBurst && shot.portraitClipID == nil {
+                NavigationLink {
+                  ImpactHistory()
+                } label: {
+                  Label("Saved impacts", systemImage: "photo.stack")
+                }
+              }
+            } else {
+              Button {
+                replay = true
+              } label: {
+                Label(shot.virtual ? "Watch flight" : "Replay swing", systemImage: "play.fill")
+              }.disabled(!shot.hasMovie).accessibilityIdentifier("watchVideo")
+            }
             if shot.game != nil && GolfRuntime.available() {
               Button {
                 courseReplay = true
@@ -203,7 +238,9 @@ struct ShotEditor: View {
                 Label("Course replay", systemImage: "flag.checkered")
               }.accessibilityIdentifier("detailCourseReplay")
             }
-            if shot.portraitClipID == nil, let a = shot.analysis, a.times.count > 1 {
+            if shot.impactCamera == nil, shot.portraitClipID == nil, shot.hasMovie,
+              let a = shot.analysis, a.times.count > 1
+            {
               Button {
                 inspect = true
               } label: {
@@ -223,10 +260,15 @@ struct ShotEditor: View {
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }
-          if !shot.hasMovie { Text("Video unavailable").foregroundStyle(caution) }
+          if shot.impactCamera == nil && !shot.hasMovie {
+            Text("Video unavailable").foregroundStyle(caution)
+          }
         }.listRowBackground(panel)
-        if shot.portraitClipID != nil {
-          Section("Portrait · Experimental") {
+        if shot.impactCamera == nil && shot.portraitClipID != nil {
+          if let data = portraitImpact ?? ImpactReading.saved(shot) {
+            ImpactDiagram(data: data).listRowInsets(EdgeInsets()).listRowBackground(panel)
+          }
+          Section("Behind · Swing estimates") {
             if let portrait {
               Button {
                 showPortrait = true
@@ -244,6 +286,11 @@ struct ShotEditor: View {
           }.listRowBackground(panel)
         } else if shot.supportsClubReplay, let launch = shot.analysis?.launch {
           ClubReview(shot: shot, launch: launch).id(shot.id)
+        } else if let data = ImpactReading.saved(shot) {
+          ImpactDiagram(data: data).listRowInsets(EdgeInsets()).listRowBackground(panel)
+        }
+        if let impact = shot.sharedImpact {
+          Section { ImpactComparison(impact: impact) }.listRowBackground(panel)
         }
         if let game = shot.game { GameMetrics(stroke: game) }
         if let projected = shot.rangeFlight, shot.game == nil {
@@ -278,7 +325,10 @@ struct ShotEditor: View {
                   label: "Direction", value: String(format: "%+.1f", result.direction), unit: "°")
               }
             }
-            if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
+            if let selected = shot.sharedImpact?.selected, shot.analysis?.launch != nil {
+              SpinSummary(reading: SpinReading(source: .estimated, rpm: selected.prediction.rpm,
+                axisDegrees: selected.prediction.axis, reason: "Shared impact estimate used for flight."))
+            } else if let spin = shot.analysis?.spin, shot.analysis?.launch != nil {
               SpinSummary(reading: spin)
             }
             if let a = shot.analysis {
@@ -288,7 +338,7 @@ struct ShotEditor: View {
               if a.specializedTrack == false {
                 Text("Angled network requested · standard tracking or driver recovery used.").font(.footnote)
               }
-              if a.priorSpin != nil {
+              if shot.impactCamera == nil && a.priorSpin != nil && a.horizontalDelivery == nil {
                 Text("Experimental club-based spin estimate").font(.footnote)
               }
               if shot.rangeFlight?.modelVersion == StudyFlight.version {
@@ -311,12 +361,7 @@ struct ShotEditor: View {
                   check.mph, check.elevation, check.direction)).font(.footnote)
                 Text(a.contrastAssessment).font(.footnote).foregroundStyle(.secondary)
               }
-              let gaps = zip(a.times, a.times.dropFirst()).filter {
-                $1 - $0 > 1.5 / Double(shot.capture.fps)
-              }.count
-              Text(
-                "\(a.times.count) frames · \(a.track.count) tracked · \(gaps) timing gaps · \(shot.capture.fps) fps requested"
-              ).font(.footnote)
+              Text(frameSummary(a)).font(.footnote)
             }
 
           }.listRowBackground(panel)
@@ -333,11 +378,19 @@ struct ShotEditor: View {
         if !shot.capture.demo {
           Section("Capture conditions") {
             if let source = shot.sourceSignal { Text(source.rawValue) }
-            Text(shot.capture.exposureSummary)
+            if shot.impactCamera != nil && shot.capture.iso <= 0 {
+              if shot.capture.exposure > 0 {
+                Text(String(format: "Exposure · %.3f ms", shot.capture.exposure * 1000))
+              }
+            } else {
+              Text(shot.capture.exposureSummary)
+            }
             if let limit = shot.capture.exposureLimit {
               Text("Exposure limit · \(limit.label)")
             }
-            if shot.portraitClipID == nil {
+            if let camera = shot.impactCamera {
+              Text(camera.label)
+            } else if shot.portraitClipID == nil {
               Text(String(format: "%+.2f ms row readout", shot.calibration.readout * 1000))
             } else if let seconds = portrait?.configuredReadoutSeconds {
               Text(String(format: "%+.2f ms portrait readout", seconds * 1000))
@@ -393,8 +446,10 @@ struct ShotEditor: View {
         Text(error ?? "")
       }
       .task {
+        guard shot.impactCamera == nil else { return }
         if shot.portraitClipID != nil {
           portrait = shot.loadPortraitClip()
+          refreshImpact()
           return
         }
         // An interrupted export can be reconstructed from the archived trace.
@@ -408,13 +463,14 @@ struct ShotEditor: View {
           try state.update(shot)
         } catch { self.error = error.localizedDescription }
       }
-      .sheet(isPresented: $showPortrait) {
+      .sheet(isPresented: $showPortrait, onDismiss: refreshImpact) {
         if let portrait { PortraitReview(clip: portrait) }
       }
       .sheet(isPresented: $share) {
         let extra = portrait.map { [$0.sidecar, PortraitAnalysis.savedURL($0)] } ?? []
+        let files = shot.impactCamera == nil ? [shot.metadata, shot.movie] + extra : [shot.metadata]
         Share(
-          urls: ([shot.metadata, shot.movie] + extra).filter {
+          urls: files.filter {
             FileManager.default.fileExists(atPath: $0.path)
           })
       }
@@ -486,7 +542,8 @@ struct Inspection: View {
         ZStack {
           if let frame {
             Image(decorative: frame, scale: 1).resizable()
-            if let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps) {
+            if let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps,
+                                       includeUnfitted: true) {
               TrackingOverlay(trace: trace, club: club, time: displayedTime ?? time)
             } else {
               Canvas { ctx, _ in
@@ -532,8 +589,10 @@ struct Inspection: View {
         }
       }
       .task {
-        guard shot.supportsClubReplay, let launch = analysis.launch else { return }
-        let result = await ClubReplay.load(shot, launch: launch)
+        guard shot.supportsClubReplay,
+          let trace = CameraTrace(analysis, setup: shot.calibration, fps: shot.capture.fps,
+                                  includeUnfitted: true) else { return }
+        let result = await ClubReplay.load(shot, launch: analysis.launch, firstDetection: trace.impact)
         if !Task.isCancelled { club = result }
       }
       .task(id: i) {
@@ -572,16 +631,13 @@ struct BallSettings: View {
     _useFoam = State(initialValue: state.calibration.foam != nil)
     _study = State(initialValue: state.calibration.study ?? StudyOptions())
     _opticalOnly = State(initialValue: state.calibration.opticalOnly == true)
-    _profile = State(initialValue: state.calibration.foam ?? PracticeBall())
+    _profile = State(initialValue: state.calibration.foam ?? (state.demo ? PracticeBall() : SetupBallPreference.foamProfile()))
   }
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          Picker("Ball", selection: $useFoam) {
-            Text("Regulation").tag(false)
-            Text("Foam").tag(true)
-          }.pickerStyle(.segmented)
+          SetupBallPicker(useFoam: $useFoam)
           if useFoam {
             if state.demo {
               Text("Foam at Home · 9 g EVA · 42.6 mm").font(.headline)
@@ -589,20 +645,7 @@ struct BallSettings: View {
                 "The replay matches this fixed ball. In camera mode, set the material, weight and diameter of your own ball."
               )
             } else {
-              Picker("Material", selection: $profile.material) {
-                ForEach(PracticeBall.Material.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
-              }.onChange(of: profile.material) { _, material in profile.grams = material.typicalMass
-              }
-              Stepper(
-                String(format: "Mass   %.1f g", profile.grams), value: $profile.grams, in: 3...14,
-                step: 0.5)
-              Slider(value: $profile.grams, in: 3...14, step: 0.5).accessibilityLabel("Ball mass")
-              Stepper(
-                String(format: "Diameter   %.1f mm", profile.diameterMM),
-                value: $profile.diameterMM, in: 40...45, step: 0.1)
-              Text(
-                "Use the listed weight or weigh one ball. Material selects a starting weight. Diameter sets the scale."
-              ).font(.footnote)
+              PracticeBallControls(profile: $profile)
             }
           } else {
             Text("Regulation · 45.93 g · 42.67 mm")
@@ -611,10 +654,14 @@ struct BallSettings: View {
         Section(useFoam ? "Foam at Home" : "Automatic spin") {
           Text(
             useFoam
-              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. Select your club and record at 240 fps for experimental game scoring."
-              : "The camera looks for surface rotation first. If rotation is unclear, the app can estimate spin from similar launches. Estimates may miss the shot shape."
+              ? "Select Foam for colored or white foam practice balls. Try dark dots for optical spin. Select your club and record at 240 fps for game scoring."
+              : "The camera looks for surface rotation first. If rotation is unclear, similar launches can provide an estimate. At 240 fps a good club track can also support a correction for strike location. Estimated spin may miss the shot shape."
           )
           if !state.demo && !useFoam {
+            if !ClubLab.available && state.format?.fps == 240 && !opticalOnly {
+              Text("The club model is unavailable. Spin can still come from rotation or similar launches.")
+                .font(.footnote).foregroundStyle(caution)
+            }
             Toggle("Marked ball · optical spin only", isOn: $opticalOnly)
             Text("Use bold, irregular dark dots on a white ball in bright light at 240 fps. When enabled, launches without a consistent rotation stay in history and leave your score unchanged.").font(.footnote)
           }
@@ -627,9 +674,9 @@ struct BallSettings: View {
         if !state.demo && !useFoam && StudyPipeline.available {
           Section("Experimental · Automatic capture") {
             Toggle("Angled camera networks", isOn: $study.detector)
-            Toggle("Club-based spin · right-handed", isOn: $study.spin).disabled(opticalOnly)
+            Toggle("Alternate spin model · right-handed", isOn: $study.spin).disabled(opticalOnly)
             Toggle("Virtual range flight profile", isOn: $study.flight)
-            Text("For regulation shots at 240 fps in landscape. These tests can change scores. A missed track or uncertain delivery falls back to standard analysis. Marked balls still require optical spin.").font(.footnote)
+            Text("For regulation shots at 240 fps in landscape. Any active study switch uses the study comparison pipeline and can change scores. Optical-only restrictions still apply.").font(.footnote)
           }.listRowBackground(panel)
         }
       }
@@ -675,5 +722,25 @@ struct SpinSummary: View {
       }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
       Text(reading.reason).font(.caption).foregroundStyle(.secondary)
     }
+  }
+}
+
+struct PracticeBallControls: View {
+  @Binding var profile: PracticeBall
+  var body: some View {
+    Picker("Material", selection: $profile.material) {
+      ForEach(PracticeBall.Material.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
+    }.onChange(of: profile.material) { _, material in profile.grams = material.typicalMass
+    }
+    Stepper(
+      String(format: "Mass   %.1f g", profile.grams), value: $profile.grams, in: 3...14,
+      step: 0.5)
+    Slider(value: $profile.grams, in: 3...14, step: 0.5).accessibilityLabel("Ball mass")
+    Stepper(
+      String(format: "Diameter   %.1f mm", profile.diameterMM),
+      value: $profile.diameterMM, in: 40...45, step: 0.1)
+    Text(
+      "Use the listed weight or weigh one ball. Material selects a starting weight. Diameter sets the scale."
+    ).font(.footnote)
   }
 }

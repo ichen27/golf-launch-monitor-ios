@@ -12,34 +12,75 @@ struct SwingTrigger {
   private var motion = DepartureEvidence()
   private var absent = 0
   private var returned = 0
+  private var holdingRim = false
+  private var clearCenters = 0
   private(set) var armed = false
   private(set) var departure: Double?
 
   // The club can cover the center for much longer than three frames at
   // address. Look for the resting ball's color around the covered patch.
-  mutating func observe(_ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool)
-    -> Event
-  {
+  mutating func observe(
+    _ image: CVPixelBuffer, at point: Pixel, time: Double, verified: Bool, allowArm: Bool = true
+  ) -> Event {
     guard let level = Self.teeColor(image, at: point) else { return .waiting }
-    let covered = armed && simd_abs(level - baseline).max() >= 35 && visibleRim(image, at: point)
-    let event = observe(level, at: time, verified: verified, covered: covered)
+    // A moving white ball can still overlap the tee for the first few
+    // frames. Only a persistent cap can veto an already tentative pass.
+    let checkWhite = holdingRim || departure.map { time - $0 >= 0.040 } == true
+    let covered = armed && simd_abs(level - baseline).max() >= 35
+      && visibleRim(image, at: point, checkWhite: checkWhite)
+    let event = observe(level, at: time, verified: verified, covered: covered, allowArm: allowArm)
+    holdingRim = covered && event == .armed
     guard armed else { return event }
-    if departure == nil && absent == 0 && !covered {
-      motion.rest(image, at: point, time: time)
-    } else if absent > 0 || covered {
-      motion.check(image, at: point, color: baseline)
+    // The club's shadow can be present when the initial center is
+    // learned. Recover its brighter, unobscured color only after three
+    // consistent neutral centers inside the verified white rim.
+    if holdingRim && verified && baseline.min() >= 145 && level.min() >= max(180, baseline.min())
+      && level.max() - level.min() <= 40
+    {
+      clearCenters += 1
+      if clearCenters >= 3 {
+        baseline = level
+        holdingRim = false
+        clearCenters = 0
+      }
+    } else {
+      clearCenters = 0
     }
-    if let departure, time - departure >= 0.10, motion.obstructed {
-      // Keep the encoder rolling. Demand fresh placement scans before rearming.
+    if holdingRim {
+      // Do not learn the club as background or carry its motion forward.
+      motion.clearPass()
+    } else if departure == nil && absent == 0 {
+      motion.rest(image, at: point, time: time)
+    } else {
+      motion.check(image, at: point, color: baseline, time: time)
+    }
+    guard let departure else { return event }
+    if let first = motion.outgoingAt {
+      // A slow club can hide the ball well before impact. Keep the video
+      // tail relative to the first outward motion, not the first dark frame.
+      if first - departure > 0.020 {
+        self.departure = first
+        return .impact
+      }
+      return event
+    }
+    let elapsed = time - departure
+    if (elapsed >= 0.10 && motion.wideObstruction) || (elapsed >= 0.35 && motion.obstructed) {
+      // A walk-through must earn a fresh lock. Give a localized cover
+      // more time to clear, even when a colored ball is completely hidden.
       self = Self()
       return .waiting
     }
-    return event
+    // Wait for a return only when a cover is plausible. Preserve the
+    // usual 220 ms window on a clear, low-contrast departure.
+    return motion.obstructed ? .impact : event
   }
 
-  private func visibleRim(_ image: CVPixelBuffer, at point: Pixel) -> Bool {
+  private func visibleRim(_ image: CVPixelBuffer, at point: Pixel, checkWhite: Bool) -> Bool {
     let spread = baseline.max() - baseline.min()
-    guard spread >= 58, spread >= baseline.max() * 0.4,
+    let colored = spread >= max(58, baseline.max() * 0.4)
+    let white = checkWhite && spread <= 55 && baseline.min() >= 145
+    guard colored || white,
       CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess
     else { return false }
     defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
@@ -49,7 +90,7 @@ struct SwingTrigger {
     let w = CVPixelBufferGetWidth(image)
     let h = CVPixelBufferGetHeight(image)
     let stride = CVPixelBufferGetBytesPerRow(image)
-    let hue = (baseline - baseline.min()) / spread
+    let hue = (baseline - baseline.min()) / max(spread, 1)
     var matches = 0
     for dy in -4...4 {
       for dx in -4...4 {
@@ -59,7 +100,23 @@ struct SwingTrigger {
         let i = y * stride + x * 4
         let rgb = SIMD3(Double(p[i + 2]), Double(p[i + 1]), Double(p[i]))
         let chroma = rgb.max() - rgb.min()
-        if chroma >= max(55, spread * 0.45), simd_abs((rgb - rgb.min()) / chroma - hue).max() < 0.19
+        if white {
+          // Check the rim against its surroundings. A uniformly bright mat
+          // must not stand in for the original white ball.
+          guard (2...9).contains(dx * dx + dy * dy), chroma <= 48,
+            rgb.min() >= max(170, baseline.min() - 25), simd_abs(rgb - baseline).max() <= 45
+          else { continue }
+          let u = Int((point.x + 0.5 + Double(dx) * 6) * Double(w) / 960)
+          let v = Int((point.y + 0.5 + Double(dy) * 6) * Double(h) / 540)
+          guard u >= 0, u < w, v >= 0, v < h else { continue }
+          let k = v * stride + u * 4
+          let outside = min(p[k], p[k + 1], p[k + 2])
+          if rgb.min() - Double(outside) >= 24 {
+            matches += 1
+            if matches >= 4 { return true }
+          }
+        } else if chroma >= max(55, spread * 0.45),
+          simd_abs((rgb - rgb.min()) / chroma - hue).max() < 0.19
         {
           matches += 1
           if matches >= 8 { return true }
@@ -70,7 +127,8 @@ struct SwingTrigger {
   }
 
   mutating func observe(
-    _ level: SIMD3<Double>, at time: Double, verified: Bool, covered: Bool = false
+    _ level: SIMD3<Double>, at time: Double, verified: Bool, covered: Bool = false,
+    allowArm: Bool = true
   ) -> Event {
     let changed = simd_abs(level - baseline).max() >= 35 && !covered
     if let departure {
@@ -99,7 +157,7 @@ struct SwingTrigger {
         restSince = time
         baseline = level
       }
-      armed = time - (restSince ?? time) >= 0.16
+      armed = allowArm && time - (restSince ?? time) >= 0.16
       return armed ? .armed : .waiting
     }
     // A colored ball can reveal a lighter mat, or one of equal brightness.
@@ -154,20 +212,27 @@ private struct DepartureEvidence {
   private var background = [SIMD3<UInt8>]()
   private var sampled = -Double.infinity
   private var nearest = Int.max
-  private var outgoing = false
+  private var nearestTime = -Double.infinity
+  private(set) var outgoingAt: Double?
   private var blockedFrames = 0
+  private var wideFrames = 0
   private var checked = 0
   private var distinctive = false
 
-  var obstructed: Bool {
-    checked >= 5 && !outgoing && (distinctive || blockedFrames >= 4)
+  var wideObstruction: Bool { wideFrames >= 4 }
+  var obstructed: Bool { checked >= 5 && (distinctive || blockedFrames >= 4) }
+
+  mutating func clearPass() {
+    nearest = .max
+    nearestTime = -.infinity
+    outgoingAt = nil
+    blockedFrames = 0
+    wideFrames = 0
+    checked = 0
   }
 
   mutating func rest(_ image: CVPixelBuffer, at point: Pixel, time: Double) {
-    nearest = .max
-    outgoing = false
-    blockedFrames = 0
-    checked = 0
+    clearPass()
     guard time - sampled >= 0.08 else { return }
     sampled = time
     background = Self.grid(image, at: point)
@@ -200,8 +265,8 @@ private struct DepartureEvidence {
     return grid
   }
 
-  mutating func check(_ image: CVPixelBuffer, at point: Pixel, color: V3) {
-    guard !outgoing, !background.isEmpty, checked < 30 else { return }
+  mutating func check(_ image: CVPixelBuffer, at point: Pixel, color: V3, time: Double) {
+    guard outgoingAt == nil, !background.isEmpty else { return }
     let grid = Self.grid(image, at: point)
     guard grid.count == background.count else { return }
     checked += 1
@@ -232,13 +297,22 @@ private struct DepartureEvidence {
       ySum += y
     }
     if changed >= 65 { blockedFrames += 1 }
-    guard ((distinctive ? 2 : 3)...85).contains(hits) else { return }
+    // More than half the surrounding patch changed, well beyond the
+    // ball itself. A persistent foreground object is not outward motion.
+    if changed >= 190 { wideFrames += 1 }
+    guard !wideObstruction, ((distinctive ? 2 : 3)...85).contains(hits) else { return }
     let distance = Int(hypot(Double(xSum), Double(ySum)) / Double(hits))
-    // A fast drive can clear the patch before a second sample.
-    if nearest < distance - 3 || (distinctive && checked <= 3 && distance > 70 && hits >= 4) {
-      outgoing = true
+    // Never link an old glint on the incoming club to a later departure.
+    if time - nearestTime > 0.025 { nearest = .max }
+    if nearest < distance - 3 {
+      outgoingAt = nearestTime
+    } else if distinctive && checked <= 3 && distance > 70 && hits >= 4 {
+      // A fast drive can clear the patch before a second sample.
+      outgoingAt = time
+    } else if distance < nearest {
+      nearest = distance
+      nearestTime = time
     }
-    nearest = min(nearest, distance)
   }
 }
 
@@ -401,12 +475,14 @@ struct PlacementTracker {
   let zone: PlacementZone
   let setup: Calibration
   private var alignment = BallAlignment()
-  private var verifiedAt = -Double.infinity
+  private(set) var verifiedAt = -Double.infinity
   private(set) var placement: Calibration?
   private var gate = SwingTrigger()
+  private enum Warmup { case tentative, confirmed, missedScan }
+  private var warmup = Warmup.tentative
   var departure: Double? { gate.departure }
   init(zone: PlacementZone, setup: Calibration) {
-    self.zone = zone
+    self.zone = zone.projected(in: setup)
     self.setup = setup
   }
 
@@ -417,6 +493,15 @@ struct PlacementTracker {
       }
       return
     }
+    // After three consistent sightings, one blank scan can land just short of
+    // 160 ms of rest. Keep sampling color but require a new match to arm.
+    if warmup == .confirmed, !points.contains(where: zone.contains),
+      time - verifiedAt < BallAlignment.freshness
+    {
+      warmup = .missedScan
+      return
+    }
+    warmup = .tentative
     guard let point = alignment.update(points, in: zone), let adjusted = setup.placed(at: point)
     else {
       gate = SwingTrigger()
@@ -426,6 +511,8 @@ struct PlacementTracker {
     if (placement?.ball.distance(point) ?? .infinity) > 3 {
       gate = SwingTrigger()
       placement = adjusted
+    } else {
+      warmup = .confirmed
     }
     verifiedAt = time
   }
@@ -436,9 +523,11 @@ struct PlacementTracker {
     }
     let wasArmed = gate.armed
     let event = gate.observe(
-      image, at: placement.ball, time: time, verified: time - verifiedAt < 0.55)
-    if event == .waiting && (time - verifiedAt >= 0.55 || wasArmed) {
+      image, at: placement.ball, time: time, verified: time - verifiedAt < BallAlignment.freshness,
+      allowArm: warmup != .missedScan)
+    if event == .waiting && (time - verifiedAt >= BallAlignment.freshness || wasArmed) {
       self.placement = nil
+      warmup = .tentative
       alignment = BallAlignment()
     }
     return event

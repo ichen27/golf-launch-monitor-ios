@@ -83,7 +83,7 @@ extension StudyPipelineTests {
       let carry: Double?
       let network, spin: Bool
     }
-    let dir = URL.cachesDirectory.appendingPathComponent("StudyReplay-v1")
+    let dir = URL.cachesDirectory.appendingPathComponent("StudyReplay-v2")
     let file = dir.appendingPathComponent("cases.json")
     guard FileManager.default.fileExists(atPath: file.path), StudyPipeline.available else {
       throw XCTSkip("Optional simulator replay fixtures absent.")
@@ -135,6 +135,7 @@ extension StudyPipelineTests {
           .init(mph: l.mph, elevation: l.elevation, direction: l.direction, rpm: rpm, axis: axis),
           optical: result.spin?.source == .optical, study: true))
         XCTAssertEqual(flight.modelVersion, StudyFlight.version)
+        XCTAssertEqual(flight.engine, "Dimple engine v1")
         XCTAssertEqual(flight.carryYards, carry, accuracy: 0.2)
       } else { XCTAssertNil(result.spin?.rpm) }
     }

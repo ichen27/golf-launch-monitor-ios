@@ -10,9 +10,10 @@ final class PortraitTriggerTests: XCTestCase {
 
   // Paint a uniform mat and a local feature in the half-scale sensor grid.
   // The camera delivers native pixels before portrait display rotation.
-  private func frame(ball: Pixel? = nil, mat: UInt8 = 65, line: Bool = false) throws
-    -> CVPixelBuffer
-  {
+  private func frame(
+    ball: Pixel? = nil, mat: UInt8 = 65, line: Bool = false, radius: Double = 5.5,
+    color: UInt32 = 0xd7d7d7
+  ) throws -> CVPixelBuffer {
     var raw: CVPixelBuffer?
     XCTAssertEqual(
       CVPixelBufferCreate(nil, 1920, 1080, kCVPixelFormatType_32BGRA, nil, &raw),
@@ -27,11 +28,11 @@ final class PortraitTriggerTests: XCTestCase {
     let x0 = Int((ball ?? mark).x) * 2
     let y0 = Int((ball ?? mark).y) * 2
     for y in (y0 - 40)..<(y0 + 40) {
-      for x in (x0 - 16)..<(x0 + 16) {
+      for x in (x0 - 20)..<(x0 + 20) {
         let p = Pixel((Double(x) - 0.5) / 2, (Double(y) - 0.5) / 2)
-        let white = (ball.map { p.distance($0) < 5.5 } ?? false) || (line && abs(p.x - mark.x) < 2)
-        let level: UInt32 = white ? 215 : UInt32(mat)
-        base[y * stride + x] = 0xff00_0000 + level * 0x010101
+        let feature =
+          (ball.map { p.distance($0) < radius } ?? false) || (line && abs(p.x - mark.x) < 2)
+        base[y * stride + x] = 0xff00_0000 | (feature ? color : UInt32(mat) * 0x010101)
       }
     }
     return image
@@ -70,6 +71,51 @@ final class PortraitTriggerTests: XCTestCase {
     range.map { trigger.observe(frame, at: Double($0) / 240) }
   }
 
+  func testPlacementCheckRequiresStableVisibleBallAndFreshLockAfterStart() throws {
+    let setup = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    for i in 0..<80 {
+      XCTAssertEqual(setup.preview(mat, at: Double(i) / 240), .searching)
+    }
+    XCTAssertEqual(setup.preview(ball, at: 80.0 / 240), .searching)
+    for i in 81..<160 { _ = setup.preview(ball, at: Double(i) / 240) }
+    XCTAssertEqual(setup.preview(ball, at: 160.0 / 240), .found(mark))
+    XCTAssertEqual(setup.preview(mat, at: 161.0 / 240), .searching)
+    XCTAssertNil(setup.impactTime)
+    let capture = try PortraitTrigger(zone: zone)
+    XCTAssertEqual(capture.observe(ball, at: 162.0 / 240), .searching)
+    XCTAssertNil(capture.center)
+  }
+
+  func testColoredPlacementChecksFoamContrastAndZoneBeforeStart() throws {
+    let mat = try frame(mat: 45)
+    let disk = try frame(ball: mark, mat: 45, color: 0xe64618)
+    let resting = try PortraitTrigger(zone: zone, foam: true)
+    let shifted = try PortraitTrigger(
+      zone: PortraitZone(minX: 700, maxX: 799, minY: 100, maxY: 199), foam: true)
+    for i in 0..<80 {
+      let time = Double(i) / 240
+      _ = resting.preview(disk, at: time)
+      XCTAssertEqual(shifted.preview(disk, at: time), .searching)
+    }
+    let center = try XCTUnwrap(resting.preview(disk, at: 80.0 / 240).center)
+    XCTAssertLessThanOrEqual(center.distance(mark), 2)
+    XCTAssertEqual(resting.preview(mat, at: 81.0 / 240), .searching)
+    XCTAssertNil(resting.center)
+    XCTAssertEqual(resting.preview(disk, at: 82.0 / 240), .searching)
+    let moved = Pixel(754, 179)
+    let next = try frame(ball: moved, mat: 45, color: 0xe64618)
+    for i in 83..<165 { _ = resting.preview(next, at: Double(i) / 240) }
+    let replaced = try XCTUnwrap(resting.preview(next, at: 165.0 / 240).center)
+    XCTAssertLessThanOrEqual(replaced.distance(moved), 2)
+
+    let faint = try frame(ball: mark, mat: 200)
+    let contrast = try PortraitTrigger(zone: zone, foam: true)
+    for i in 0..<80 { _ = contrast.preview(faint, at: Double(i) / 240) }
+    XCTAssertEqual(contrast.preview(faint, at: 80.0 / 240), .lowContrast)
+  }
+
   func testZoneRequiresBallCenterInsideAllFourEdges() throws {
     XCTAssertThrowsError(
       try PortraitTrigger(zone: PortraitZone(minX: 19, maxX: 70, minY: 25, maxY: 50)))
@@ -83,6 +129,59 @@ final class PortraitTriggerTests: XCTestCase {
       let trigger = try PortraitTrigger(zone: zone)
       XCTAssertEqual(observe(trigger, try frame(ball: point), 0..<90).last, .armed)
       XCTAssertEqual(trigger.center, point)
+    }
+  }
+
+  func testZoneReacquiresSmallAndLargeBallsAcrossDepth() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let empty = try frame()
+    var t = 0
+    for (spot, radius) in [
+      (Pixel(583, 58), 3.0), (Pixel(822, 298), 8.5),
+      (Pixel(821, 63), 7.5), (Pixel(591, 294), 3.5),
+    ] {
+      let ball = try frame(ball: spot, radius: radius)
+      let ready = observe(trigger, ball, t..<(t + 80))
+      XCTAssertFalse(ready.prefix(35).contains(.armed))
+      XCTAssertEqual(ready.last, .armed)
+      XCTAssertLessThanOrEqual(try XCTUnwrap(trigger.center).distance(spot), 1.5)
+      let cleared = observe(trigger, empty, (t + 80)..<(t + 145))
+      XCTAssertEqual(cleared.filter { $0 == .departed }.count, 1)
+      t += 145
+    }
+  }
+
+  func testZoneFindsLowContrastBallOnBrightMat() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark, mat: 190)
+    XCTAssertEqual(observe(trigger, ball, 0..<85).last, .armed)
+    XCTAssertLessThanOrEqual(try XCTUnwrap(trigger.center).distance(mark), 1.5)
+    XCTAssertEqual(
+      observe(trigger, try frame(mat: 190), 85..<155).filter { $0 == .departed }.count, 1)
+  }
+
+  func testZoneChecksMatColorBeforeAcceptingDeparture() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let empty = try frame()
+    let covered = try frame()
+    XCTAssertEqual(CVPixelBufferLockBaseAddress(covered, []), kCVReturnSuccess)
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(covered)).assumingMemoryBound(
+      to: UInt32.self)
+    // Luminance is still 65, but the surrounding mat has been covered.
+    base.initialize(repeating: 0xff8c_2800, count: CVPixelBufferGetBytesPerRow(covered) / 4 * 1080)
+    CVPixelBufferUnlockBaseAddress(covered, [])
+    XCTAssertEqual(observe(trigger, ball, 0..<90).last, .armed)
+    XCTAssertFalse(observe(trigger, covered, 90..<180).contains(.departed))
+    XCTAssertEqual(observe(trigger, ball, 180..<270).last, .armed)
+    XCTAssertEqual(observe(trigger, empty, 270..<330).filter { $0 == .departed }.count, 1)
+  }
+
+  func testZoneDoesNotLockPinpointsOrBrightPatches() throws {
+    for radius in [1.5, 13.0] {
+      let trigger = try PortraitTrigger(zone: zone)
+      let highlight = try frame(ball: mark, radius: radius)
+      XCTAssertTrue(observe(trigger, highlight, 0..<90).allSatisfy { $0 == .searching })
     }
   }
 
@@ -134,24 +233,26 @@ final class PortraitTriggerTests: XCTestCase {
     }
     for _ in 0..<80 { _ = observe(ball) }
     XCTAssertEqual(observe(ball), .armed)
-    for (index, name) in ["Driver", "3 wood", "SW 56°"].enumerated() {
-      monitor.setClub(PortraitClubSelection(name))
+    let tests = [("Driver", 0), ("3 wood", 8), ("SW 56°", 1), ("4 hybrid", 102), ("Driver", 43)]
+    for (index, selection) in tests.enumerated() {
+      let (name, height) = selection
+      monitor.setClub(PortraitClubSelection(name, teeMM: height))
       // Removing a previous ball after changing clubs must not fire a stroke.
       for _ in 0..<65 { XCTAssertEqual(observe(mat), .searching) }
       for _ in 0..<80 { _ = observe(ball) }
       XCTAssertEqual(observe(ball), .armed)
       let saved = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
       XCTAssertEqual(saved.club, name)
-      XCTAssertEqual(saved.teeMM, index == 0 ? 35 : 0)
+      XCTAssertEqual(saved.teeMM, height)
       XCTAssertEqual(saved.automatic?.zone?.targetLine, line)
       let expected = try PortraitGeometry.zoneAlignment(
-        ballRaw: mark, up: up, focal: setup.focalPixels / 2, lensCM: 90, teeMM: index == 0 ? 35 : 0,
+        ballRaw: mark, up: up, focal: setup.focalPixels / 2, lensCM: 90, teeMM: height,
         targetLine: line)
       let alignment = try XCTUnwrap(saved.alignment)
       XCTAssertEqual(alignment.targetRaw.distance(expected.targetRaw), 0, accuracy: 1e-7)
       XCTAssertEqual(saved.automatic?.session, session)
       XCTAssertEqual(saved.automatic?.sequence, 4 + index)
-      XCTAssertEqual(try PortraitGeometry(saved).club, PortraitGeometry.clubKey(name))
+      XCTAssertEqual(try PortraitGeometry(saved).club, PortraitGeometry.clubKey(name) ?? name)
     }
   }
 
@@ -207,6 +308,75 @@ final class PortraitTriggerTests: XCTestCase {
       }
     }
     XCTFail("No departure after ball returned and was subsequently struck.")
+  }
+
+  func testClubCoversJustTheBallWithVisibleMatThenReturns() throws {
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    // Luma-only checks mistake this warm, dark clubhead for exposed turf.
+    let covers = try [UInt32(0x080808), 0x8c2800, 0xe8e8e8].map {
+      try frame(ball: mark, radius: 9, color: $0)
+    }
+    for trigger in [try PortraitTrigger(zone: zone), try PortraitTrigger(ballRaw: mark)] {
+      var n = 0
+      for cover in covers {
+        XCTAssertEqual(observe(trigger, ball, n..<n + 80).last, .armed)
+        let original = try XCTUnwrap(trigger.center)
+        // Longer than the old 120 ms disappearance test. No cooldown or
+        // new acquisition should follow this practice pass.
+        let hidden = observe(trigger, cover, n + 80..<n + 124)
+        XCTAssertTrue(hidden.allSatisfy { $0 == .armed })
+        XCTAssertNil(trigger.impactTime)
+        XCTAssertEqual(observe(trigger, ball, n + 124..<n + 130).last, .armed)
+        XCTAssertEqual(trigger.center, original)
+        let shot = observe(trigger, mat, n + 130..<n + 180)
+        XCTAssertEqual(shot.filter { $0 == .departed }.count, 1)
+        n += 180
+      }
+    }
+  }
+
+  func testHiddenStrikeTimesTheRevealInsteadOfTheBeginningOfLongCover() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let club = try frame(ball: mark, radius: 9, color: 0x080808)
+    let mat = try frame()
+    XCTAssertEqual(observe(trigger, ball, 0..<80).last, .armed)
+    XCTAssertFalse(observe(trigger, club, 80..<120).contains(.departed))
+    XCTAssertEqual(trigger.center, mark)
+    var hits = [Double]()
+    for n in 120..<185 {
+      if trigger.observe(mat, at: Double(n) / 240) == .departed {
+        hits.append(try XCTUnwrap(trigger.impactTime))
+        XCTAssertEqual(trigger.coverDuration, 40.0 / 240, accuracy: 1e-6)
+        XCTAssertEqual(trigger.center, mark)
+      }
+    }
+    XCTAssertEqual(trigger.coverDuration, 0)
+    XCTAssertEqual(hits.count, 1)
+    XCTAssertEqual(try XCTUnwrap(hits.first), 119.0 / 240, accuracy: 1e-6)
+  }
+
+  func testGlintCannotRewriteTimingAndStaleLocalCoverExpires() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    let club = try frame(ball: mark, radius: 9, color: 0x080808)
+    XCTAssertEqual(observe(trigger, ball, 0..<80).last, .armed)
+    _ = observe(trigger, mat, 80..<96)
+    _ = observe(trigger, ball, 96..<97)
+    for n in 97..<145 {
+      if trigger.observe(mat, at: Double(n) / 240) == .departed {
+        XCTAssertEqual(try XCTUnwrap(trigger.impactTime), 79.0 / 240, accuracy: 1e-6)
+        break
+      }
+    }
+    XCTAssertNotNil(trigger.impactTime)
+    XCTAssertEqual(observe(trigger, ball, 145..<235).last, .armed)
+    let stale = observe(trigger, club, 235..<335)
+    XCTAssertFalse(stale.contains(.departed))
+    XCTAssertNil(trigger.center)
+    XCTAssertTrue(observe(trigger, mat, 335..<415).allSatisfy { $0 == .searching })
   }
 
   func testBlankFrameLineAndCoveredViewDoNotTrigger() throws {

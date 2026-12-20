@@ -4,12 +4,14 @@ import SwiftUI
 enum GameMode: String, Codable {
   case range, course
   case closest = "closest-to-pin"
+  case shotLab = "shot-lab"
 
   var icon: String {
     switch self {
     case .range: return "scope"
     case .course: return "flag.fill"
     case .closest: return "target"
+    case .shotLab: return "chart.xyaxis.line"
     }
   }
 
@@ -17,6 +19,7 @@ enum GameMode: String, Codable {
     switch self {
     case .range: return yards == nil || yards == 0
     case .course: return yards == nil
+    case .shotLab: return false  // No course strokes or game checkpoints.
     case .closest: return yards.map { $0.isFinite && $0 > 0 } ?? false
     }
   }
@@ -31,9 +34,11 @@ struct GameMap: Identifiable {
   let renderer: Renderer
 
   enum Renderer {
-    case practice
+    case practice, analytics
     case web(resource: String)
   }
+  static let shotLab = GameMap(
+    id: "shot-lab", name: "Shot Lab", mode: .shotLab, holes: 0, renderer: .analytics)
   static let range = GameMap(
     id: "range", name: "Range", mode: .range, holes: 0,
     renderer: Bundle.main.url(forResource: "range", withExtension: "html") != nil
@@ -53,7 +58,7 @@ struct GameMap: Identifiable {
       renderer: .web(resource: "index"))
   ]
   static func find(_ id: String) -> GameMap? {
-    ([range, cove, closest] + courses).first { $0.id == id }
+    ([range, cove, closest, shotLab] + courses).first { $0.id == id }
   }
 }
 
@@ -65,6 +70,62 @@ extension Array where Element == Shot {
   }
 }
 
+/// Chosen before a session. Angles are relative to the first tee direction
+/// until the course fixes the wind in its own coordinate system.
+struct GameOptions: Codable, Equatable {
+  enum Holes: String, CaseIterable, Codable {
+    case front = "Front 9"
+    case back = "Back 9"
+    case all = "All 18"
+
+    var numbers: [Int] {
+      switch self {
+      case .front: return Array(1...9)
+      case .back: return Array(10...18)
+      case .all: return Array(1...18)
+      }
+    }
+  }
+
+  static let targets = [50, 75, 100, 125, 150, 175, 200, 225, 250, 300]
+  var holes: Holes = .all
+  var mulligans = true
+  var windMPH = 0
+  var windDegrees = 0
+  var altitudeMeters = 0
+  var targetYards = 150
+
+  func validate(for map: GameMap) throws {
+    switch map.mode {
+    case .course:
+      guard holes.numbers.allSatisfy({ (1...map.holes).contains($0) }),
+        (0...35).contains(windMPH), (-180...180).contains(windDegrees),
+        (-400...4500).contains(altitudeMeters)
+      else { throw Issue("Check the holes, wind and altitude before starting.") }
+    case .closest:
+      guard Self.targets.contains(targetYards) else { throw Issue("Choose an available flag.") }
+    case .range, .shotLab: break
+    }
+  }
+}
+
+/// A game camera identifies the capture pipeline, independent of the selected game.
+enum GameCamera: String, Codable, CaseIterable {
+  case swing, horizontal, lead, closeTrail
+
+  var usesBurst: Bool { self == .lead || self == .closeTrail }
+  var label: String { self == .closeTrail ? "Trail side · Impact" : PhonePosition(self).title }
+
+  static let preferenceKey = "Dimple.gameCamera"
+  static func preferred(in defaults: UserDefaults = .standard) -> Self {
+    defaults.string(forKey: preferenceKey).flatMap(Self.init(rawValue:)) ?? .swing
+  }
+
+  func remember(in defaults: UserDefaults = .standard) {
+    defaults.set(rawValue, forKey: Self.preferenceKey)
+  }
+}
+
 struct RoundRecord: Codable, Identifiable {
   var id = UUID()
   let mapID: String
@@ -73,15 +134,33 @@ struct RoundRecord: Codable, Identifiable {
   var started = Date()
   var ended: Date?
   var checkpoint: GameCheckpoint?
+  // A checkpoint and its receipt are one atomic file replacement.
+  var gameReceipts: [String: UUID]?
+  var previewSession: Bool?
+  // Missing on legacy rounds. Preserve their original hole numbering and rules.
+  var options: GameOptions?
+  var holeNumbers: [Int] { (options?.holes ?? .all).numbers }
+  var currentHole: Int { checkpoint?.number ?? holeNumbers.first ?? 1 }
+  // Previously the angled recorder omitted portrait altogether. Keep writing the
+  // flag for earlier readers, but never infer a saved camera from today's settings.
+  let cameraModel: GameCamera?
+  var camera: GameCamera { cameraModel ?? (portrait == true ? .swing : .horizontal) }
   var portrait: Bool?
+  var portraitFoam: PracticeBall?
+  // Retain the chosen equipment even before the first successful capture.
+  var impactClub: String?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
+    if mode == .shotLab { return "Shot analysis" }
     guard mode == .course else { return "Range practice" }
     let scores = checkpoint?.scores.compactMap { $0 } ?? []
     return
-      "Hole \(checkpoint?.number ?? 1) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
+      "Hole \(currentHole) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
   }
-  init(_ map: GameMap) {
+  init(_ map: GameMap, options: GameOptions? = nil, camera: GameCamera? = nil) {
+    cameraModel = camera
+    portrait = camera.map { $0 == .swing }
+    self.options = options
     mapID = map.id
     title = map.name
     mode = map.mode
@@ -117,6 +196,7 @@ struct GameCheckpoint: Codable {
   let aim, wind, bearing: Double
   var pending: UUID?
   var target, offset: Double?
+  var aimDistance, altitude: Double?
 
   mutating func finish(with last: GameStroke) {
     guard pending == last.id, last.hole == number, scores.indices.contains(number - 1),
@@ -131,7 +211,9 @@ struct GameCheckpoint: Codable {
       scores.allSatisfy({ $0 == nil || (1...99).contains($0!) }),
       strokes >= 0, strokes < Int.max, map.mode != .course || strokes < 100, pos.count == 2,
       pos.allSatisfy({ $0.isFinite }),
-      aim.isFinite, (0...50).contains(wind), bearing.isFinite
+      aim.isFinite, (0...50).contains(wind), bearing.isFinite,
+      aimDistance.map({ $0.isFinite && $0 >= 0 }) ?? true,
+      (-400...4500).contains(altitude ?? 0)
     else { throw Issue("Invalid game position.") }
   }
 }
@@ -163,6 +245,16 @@ struct GameStroke: Codable {
   var evening: Bool?
   var target, power: Double?
   var onGreen: Bool?
+  // Absent on older records. Never infer a current engine for historical samples.
+  var engine: String?
+  var aimDistance, altitude: Double?
+
+  /// Signed perpendicular distance in metres. Right of this shot’s aim is positive.
+  func signedOffline(at point: [Double]) -> Double {
+    guard start.count == 2, point.count == 2 else { return .nan }
+    return (point[1] - start[1]) * cos(aim) - (point[0] - start[0]) * sin(aim)
+  }
+
   var pinDistance: String { String(format: "%.1f ft", remaining / 0.3048) }
   var pinName: String? {
     guard let target, target > 0 else { return nil }
@@ -180,7 +272,9 @@ struct GameStroke: Codable {
   func validate(for map: GameMap) throws {
     guard map.mode.acceptsTarget(target), (map.mode == .closest) == (onGreen != nil),
       hole >= 1, hole <= max(1, map.holes), stroke > 0, map.mode != .course || stroke <= 100,
-      launch.valid,
+      launch.valid, aim.isFinite, bearing.isFinite,
+      aimDistance.map({ $0.isFinite && $0 >= 0 }) ?? true,
+      (-400...4500).contains(altitude ?? 0),
       putts.map({ (0...99).contains($0) }) ?? true,
       club.count <= 80, lie.count <= 80, land.count <= 80, (0...50).contains(wind),
       [start, first, end].allSatisfy({ $0.count == 2 && $0.allSatisfy(\.isFinite) }),
@@ -198,10 +292,45 @@ extension Shot {
   var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
-    if let portraitClipID {
-      guard portraitClipID == id, calibration.foam == nil, let l = rangeFlight?.launch else {
-        return nil
+    if let impact = sharedImpact, let selected = impact.selected {
+      // The saved estimate is never recalculated using a different model or
+      // editable club. Reject a mismatched shot, stale spin or changed trace.
+      guard let flight = rangeFlight, !flight.usedOpticalSpin, flight.modelVersion == 0,
+        !capture.demo, calibration.foam == nil, calibration.opticalOnly != true,
+        (selected.method.hasPrefix("rtx-") ? rtx?.matches(impact, selected) == true
+          : impact.club == "7 iron" && rtx?.used != true), impact.spin?.source == .estimated,
+        flight.launch.rpm == selected.prediction.rpm, flight.launch.axis == selected.prediction.axis,
+        flight.launch.mph == impact.readings[.mph]?.value,
+        flight.launch.direction == impact.readings[.direction]?.value,
+        flight.launch.elevation == impact.readings[.elevation]?.value else { return nil }
+      if impact.view == .behind {
+        guard portraitClipID == id, impactCamera == nil else { return nil }
+      } else {
+        guard portraitClipID == nil, analysis?.spin == impact.spin, let measured = analysis?.launch,
+          measured.mph == flight.launch.mph, measured.elevation == flight.launch.elevation,
+          measured.direction == flight.launch.direction,
+          (impact.view == .trail && impactCamera == nil) ||
+            (impact.view == .lead && impactCamera == .lead && impactClub == impact.club)
+        else { return nil }
       }
+      let l = flight.launch
+      let launch = GameLaunch(speed: l.mph, loft: l.elevation, direction: l.direction,
+        spin: l.rpm, axis: l.axis)
+      return launch.valid ? launch : nil
+    }
+    if let impactCamera {
+      guard impactCamera.usesBurst, portraitClipID == nil, calibration.foam == nil,
+        let flight = rangeFlight, flight.modelVersion == 0,
+        let launch = analysis?.launch, let spin = analysis?.spin, spin.source != .unavailable,
+        flight.usedOpticalSpin == (spin.source == .optical),
+        launch.mph == flight.launch.mph, launch.direction == flight.launch.direction,
+        launch.elevation == flight.launch.elevation, spin.rpm == flight.launch.rpm,
+        spin.axisDegrees == flight.launch.axis else { return nil }
+    }
+    if let portraitClipID, portraitClipID != id { return nil }
+    if (portraitClipID != nil || impactCamera != nil), calibration.foam == nil {
+      guard let flight = rangeFlight, flight.modelVersion == 0 else { return nil }
+      let l = flight.launch
       let launch = GameLaunch(
         speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
       return launch.valid ? launch : nil
@@ -210,6 +339,12 @@ extension Shot {
       // Saved legacy projections remain viewable, never playable.
       guard let projection = analysis?.regulationProjection,
         projection.modelVersion == ClubImpact.version else { return nil }
+      if portraitClipID != nil {
+        guard calibration.portraitFoam == true, calibration.foam?.isValid == true,
+          capture.fps == 240, analysis?.clubDelivery != nil,
+          analysis?.launch != nil, analysis?.projectionClub != nil
+        else { return nil }
+      }
       let l = projection.launch
       return GameLaunch(
         speed: l.mph, loft: l.elevation, direction: l.direction, spin: l.rpm, axis: l.axis)
@@ -223,7 +358,11 @@ extension Shot {
   var summaryName: String {
     if virtual, let g = game { return "\(g.club) · \(g.source.rawValue.capitalized)" }
     if portraitClipID != nil {
-      return reference.club.isEmpty ? "Portrait" : "Portrait · " + reference.club
+      let name = calibration.foam == nil ? "Portrait" : "Portrait · Foam"
+      return reference.club.isEmpty ? name : name + " · " + reference.club
+    }
+    if let impactCamera {
+      return [impactCamera.label, impactClub ?? reference.club].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     if capture.demo { return "Synthetic replay · " + capture.camera }
     return [calibration.ballName, reference.player, reference.club, reference.environment].filter {
@@ -245,12 +384,40 @@ extension Session {
     saved.filter { $0.roundID == id }.sorted { ($0.sequence ?? 0) > ($1.sequence ?? 0) }
   }
   func begin(_ map: GameMap) {
-    let new = RoundRecord(map)
+    // The standalone recorder has no separate camera preflight.
+    open(RoundRecord(map, camera: .horizontal))
+    if !startHorizontal() { round = nil }
+  }
+
+  func prepareHorizontal(_ map: GameMap, options: GameOptions) {
     do {
-      try new.save()
-      rounds.insert(new, at: 0)
-      open(new)
+      try options.validate(for: map)
+      open(RoundRecord(map, options: options, camera: .horizontal))
     } catch { notice = error.localizedDescription }
+  }
+
+  /// Only publish a new session once calibration succeeds. A resume or a
+  /// second alignment in the same game must keep the original checkpoint.
+  func startHorizontal(preview: Bool? = nil) -> Bool {
+    guard var item = round, item.camera == .horizontal, item.ended == nil else { return false }
+    let persisted = rounds.contains { $0.id == item.id }
+    if let preview, let map = item.map {
+      // A resumed legacy game is treated as live. Preserve its original history.
+      if persisted && (item.previewSession ?? false) != preview {
+        item = RoundRecord(map, options: item.options, camera: .horizontal)
+      }
+      item.previewSession = preview
+    }
+    if item.id == round?.id && persisted { round = item; return true }
+    do {
+      try item.save()
+      round = item
+      rounds.insert(item, at: 0)
+      return true
+    } catch {
+      notice = error.localizedDescription
+      return false
+    }
   }
   func open(_ item: RoundRecord) {
     guard item.ended == nil, item.map != nil, !busy else { return }
@@ -287,6 +454,6 @@ extension Session {
     shot.roundID = round.id
     shot.mapID = round.mapID
     shot.sequence = nextSequence(in: round.id)
-    shot.hole = round.mode == .course ? round.checkpoint?.number ?? 1 : nil
+    shot.hole = round.mode == .course ? round.currentHole : nil
   }
 }

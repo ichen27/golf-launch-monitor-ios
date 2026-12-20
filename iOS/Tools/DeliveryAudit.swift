@@ -2,11 +2,18 @@
 import Foundation
 
 enum Assets {
-  static func file(_ name: String) -> URL { URL(fileURLWithPath: "/dev/null") }
+  static func file(_ name: String) -> URL {
+    // The documented audit runs from the repository root, without private fits.
+    guard name == "NativePhysics.js" else { return URL(fileURLWithPath: "/dev/null") }
+    return URL(fileURLWithPath: "iOS/Fixtures/NativePhysics.js")
+  }
 }
 
 @main struct DeliveryAudit {
   static func main() throws {
+    guard FileManager.default.isReadableFile(atPath: Assets.file("NativePhysics.js").path) else {
+      throw Issue("Run the audit from the repository root with iOS/Fixtures/NativePhysics.js.")
+    }
     while let line = readLine() {
       let fields = line.split(separator: "|")
       let values = fields.dropFirst().compactMap { Double($0) }

@@ -6,12 +6,47 @@ struct ClubReplay {
   let samples: [ClubTrack.Sample]
   let reading: ClubLab.Reading?
   let failure: String?
+  var savedDelivery: HorizontalDelivery?
 
-  static func load(_ shot: Shot, launch: Launch) async -> Self {
+  static func load(_ shot: Shot, launch: Launch?, firstDetection: Double? = nil) async -> Self {
+    guard shot.impactCamera == nil, shot.portraitClipID == nil else {
+      return Self(samples: [], reading: nil, failure: "Use the original capture for replay.")
+    }
+    let flight = shot.analysis?.track ?? []
+    let diameter = flight.first?.diameter ?? 0
     func expanded(_ window: ClubTrack.Window) async -> [ClubTrack.Sample] {
       (try? await ClubTrack.expanded(
-        window, url: shot.movie, ball: shot.calibration.ball,
-        flight: shot.analysis?.track ?? [])) ?? window.delivery
+        window, url: shot.movie, ball: shot.calibration.ball, flight: flight,
+        shaft: { head, luma in
+          guard let line = SwingShaft.detect(
+            luma: luma, head: head, grip: nil, ballDiameter: diameter, width: 960, height: 540)
+          else { return nil }
+          return (line.top, line.bottom)
+        })) ?? window.delivery
+    }
+    guard let launch else {
+      // A partial ball track can bound a visual search, but cannot establish
+      // the time of contact for a delivery estimate.
+      guard let firstDetection, let first = flight.first,
+        first.pixel.distance(shot.calibration.ball) < 100,
+        let window = try? await ClubTrack.decode(
+          shot.movie, ball: shot.calibration.ball, impact: firstDetection)
+      else { return Self(samples: [], reading: nil, failure: "No timed club approach.") }
+      return Self(samples: await expanded(window), reading: nil, failure: nil)
+    }
+    if let saved = shot.analysis?.horizontalDelivery {
+      // Replay may be opened on another build. Use the saved metrics and
+      // decode the visual path only, independent of the installed models.
+      var window = try? await ClubTrack.decode(
+        shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds)
+      if window == nil && !Task.isCancelled && shot.reference.club == "Driver" {
+        window = try? await ClubTrack.decode(
+          shot.movie, ball: shot.calibration.ball, impact: launch.impactSeconds, includeLastFrame: true)
+      }
+      if let window {
+        return Self(samples: await expanded(window), reading: nil, failure: nil, savedDelivery: saved)
+      }
+      return Self(samples: [], reading: nil, failure: "No reliable club track.", savedDelivery: saved)
     }
     do {
       guard ClubLab.available else { throw Issue("Club speed model unavailable.") }
@@ -27,12 +62,15 @@ struct ClubReplay {
     }
   }
 
-  var speed: String? { reading.map { String(format: "%.1f mph", $0.speed) } }
+  var speed: String? {
+    (savedDelivery?.speed ?? reading?.speed).map { String(format: "%.1f mph", $0) }
+  }
 }
 
 extension Shot {
   var supportsClubReplay: Bool {
-    !virtual && !capture.demo && capture.fps == 240 && hasMovie
+    impactCamera == nil && portraitClipID == nil && !virtual && !capture.demo
+      && capture.fps == 240 && hasMovie
   }
 }
 
@@ -42,8 +80,19 @@ struct ClubReview: View {
   @State private var result: ClubReplay?
 
   var body: some View {
-    Section("Experimental · Club delivery") {
-      if let result {
+    Section("Club delivery") {
+      if shot.analysis?.horizontalDelivery != nil, let data = ImpactReading.saved(shot) {
+        ImpactDiagram(data: data).listRowInsets(EdgeInsets())
+        if let measured = shot.analysis?.clubDelivery {
+          Text(String(format: "%d pre-impact frames · Original camera speed error estimate %.1f mph",
+            measured.count, measured.speedError)).font(.footnote)
+        }
+        Text("Club estimates use simulated training data. Open Replay swing and tap Club for a close-up.")
+          .font(.caption).foregroundStyle(.secondary)
+      } else if let result {
+        if let data = ImpactReading.saved(shot, reading: result.reading) {
+          ImpactDiagram(data: data).listRowInsets(EdgeInsets())
+        }
         if let reading = result.reading {
           HStack {
             Reading(label: "Club speed", value: String(format: "%.1f", reading.speed), unit: "mph")
@@ -97,7 +146,7 @@ struct ClubReview: View {
         ProgressView("Tracking the clubhead…")
       }
     }.listRowBackground(panel).task {
-      guard result == nil else { return }
+      guard result == nil, shot.analysis?.horizontalDelivery == nil else { return }
       let replay = await ClubReplay.load(shot, launch: launch)
       if !Task.isCancelled { result = replay }
     }
@@ -128,7 +177,7 @@ struct ClubZoom: View {
     VStack(spacing: 4) {
       HStack {
         Text("Club delivery").bold()
-        Text("Experimental").font(.caption.bold()).foregroundStyle(clubColor)
+        Text("Video track").font(.caption.bold()).foregroundStyle(clubColor)
         Spacer()
         Button {
           dismiss()
@@ -143,7 +192,7 @@ struct ClubZoom: View {
           description: Text(club.failure ?? "Clubhead unavailable"))
       } else {
         let sample = club.samples[index]
-        HStack(spacing: 16) {
+        VStack(spacing: 12) {
           VStack {
             GeometryReader { geo in
               if let frame {
@@ -154,6 +203,18 @@ struct ClubZoom: View {
                   .position(
                     x: center.x + (479.5 - sample.point.x) * scale,
                     y: center.y + (269.5 - sample.point.y) * scale)
+                if let shaft = sample.shaft {
+                  let line = Path { path in
+                    func screen(_ p: Pixel) -> CGPoint {
+                      CGPoint(x: center.x + (p.x - sample.point.x) * scale,
+                              y: center.y + (p.y - sample.point.y) * scale)
+                    }
+                    path.move(to: screen(shaft.bottom))
+                    path.addLine(to: screen(shaft.top))
+                  }
+                  line.stroke(.black.opacity(0.8), lineWidth: 4)
+                  line.stroke(.white, lineWidth: 1.5)
+                }
                 if let edge = sample.edge, showEdge {
                   let p = CGPoint(
                     x: center.x + (edge.center.x - sample.point.x) * scale,
@@ -208,10 +269,14 @@ struct ClubZoom: View {
               if sample.interpolated {
                 Text("Interpolated position · edge unavailable").foregroundStyle(clubColor)
               }
-              if let reading = club.reading {
-                LabeledContent("Club speed", value: String(format: "%.1f mph", reading.speed))
-                LabeledContent("Club path", value: String(format: "%+.1f°", reading.path))
-                LabeledContent("Attack angle", value: String(format: "%+.1f°", reading.attack))
+              let selected = shot.sharedImpact?.selected?.prediction.delivery
+              if let speed = selected?[.speed].map({ String(format: "%.1f mph", $0) }) ?? club.speed,
+                let path = selected?[.path] ?? club.savedDelivery?.path ?? club.reading?.path {
+                LabeledContent("Club speed", value: speed)
+                LabeledContent("Club path", value: String(format: "%+.1f°", path))
+                if let attack = selected?[.attack] ?? club.savedDelivery?.attack ?? club.reading?.attack {
+                  LabeledContent("Attack angle", value: String(format: "%+.1f°", attack))
+                }
                 Text("Estimates for the strike, shared across frames.").font(.caption)
                   .foregroundStyle(quiet)
               } else if let failure = club.failure {
@@ -227,11 +292,11 @@ struct ClubZoom: View {
                   ?? "No clear edge in this frame"
               ).foregroundStyle(clubColor)
               Text(
-                "The line follows a visible clubhead edge. Tilt is relative to screen horizontal. This edge alone cannot give face angle."
+                "Blue marks the clubhead edge. White shows the shaft when visible. Edge tilt is relative to screen horizontal and cannot give face angle on its own."
               )
               .font(.caption).foregroundStyle(quiet)
             }.font(.subheadline.bold()).monospacedDigit()
-          }.frame(width: 245)
+          }.frame(maxWidth: .infinity, maxHeight: 265)
         }
         .task(id: index) {
           frame = nil

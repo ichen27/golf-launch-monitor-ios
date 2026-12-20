@@ -11,7 +11,7 @@ enum BallSilhouette {
   static func estimate(_ images: [CGImage], setup: Calibration) -> Calibration? {
     guard !images.isEmpty, setup.foam == nil, (100...4000).contains(setup.focal),
       abs(simd_length(setup.up) - 1) < 0.01, setup.up.y > 0.7,
-      (0..<0.09).contains(setup.tee), (20...939).contains(setup.ball.x),
+      (0...Calibration.maximumTee).contains(setup.tee), (20...939).contains(setup.ball.x),
       (20...519).contains(setup.ball.y), setup.k1.isFinite
     else { return nil }
     let x = Int((2 * setup.ball.x + 0.5).rounded(.toNearestOrEven))

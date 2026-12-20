@@ -1,17 +1,31 @@
 #!/bin/bash
 # Keep study checkpoints out of normal builds and remove stale optional exports.
 set -eu
+if [[ "${PLATFORM_NAME:-}" == iphoneos && "${SWIFT_OPTIMIZATION_LEVEL:-}" == -Onone ]]; then
+  echo "warning: Live camera scans can expire before Dimple arms. Use the project default -O for phone testing."
+fi
 : "${TARGET_BUILD_DIR:?}" "${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}" "${SRCROOT:?}"
 # Fixtures is an Xcode folder reference. Reject stray model exports before shipping.
 while IFS= read -r -d '' path; do
   case "${path#"$SRCROOT/Fixtures/"}" in
     BallNet.bin|DenseBall.bin|PrecisionNet.bin|FoamModel.json|FoamExtended.json|FlightProfile.json|SpinModels.json) ;;
-    PhysicsLab.html) ;;
+    PhysicsLab.html|NativePhysics.js) ;;
     Replay.json|*/Replay.json|Replay.mov|*/Replay.mov|Preview.jpg|*/Preview.jpg|.DS_Store) ;;
     *) echo "error: Unexpected fixture $path. Keep research weights outside Fixtures."; exit 1 ;;
   esac
 done < <(find "$SRCROOT/Fixtures" -type f -print0)
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+voice="$resources/DimpleVoice"
+rm -rf "${voice:?}"
+if [[ -n "${DIMPLE_VOICE_DIR:-}" ]]; then
+  test -s "$DIMPLE_VOICE_DIR/state.ready.mp3" || { echo "error: Missing offline Ready prompt."; exit 1; }
+  mkdir -p "$voice"
+  # Ship only audio. Keep credentials, generation logs and manifests off the device.
+  (
+    shopt -s nullglob
+    cp "$DIMPLE_VOICE_DIR"/{club,state,carry,left,right}.*.mp3 "$voice/"
+  )
+fi
 fixtures="$resources/Fixtures"
 mkdir -p "$fixtures"
 # Preserve the installed regulation aerodynamics without shipping any translation weights.
@@ -32,19 +46,9 @@ else
   rm -f "$fixtures/FlightProfile.json"
 fi
 target="$resources/Experimental"
-source_dir="${CLUB_MODEL_DIR:-$SRCROOT/../private/club-lab}"
-# Never carry the deprecated fusion network into an incremental build.
+# Delivery retains its on-device path for backward compatibility with club review.
 rm -f "$target/Fusion.json"
-if [[ "${SWINGSCOPE_EXPERIMENTS:-NO}" == YES ]]; then
-  if [[ ! -s "$source_dir/Delivery.bin" ]]; then
-    echo "error: Missing Delivery.bin. Follow the club study instructions in vision/models/README.md."
-    exit 1
-  fi
-  mkdir -p "$target"
-  cp "$source_dir/Delivery.bin" "$target/Delivery.bin"
-else
-  rm -f "$target/Delivery.bin"
-fi
+python3 "$(dirname "$0")/stage_horizontal.py" "$SRCROOT" "$resources"
 
 # Keep trail-arm inference separate from landscape fixtures and game scoring.
 portrait="$resources/Portrait"
@@ -61,6 +65,18 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   # Older six-file bundles still use the original station model.
   if [[ -f "$PORTRAIT_MODEL_DIR/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitZone.bin" "$portrait/"
+  fi
+  # The pre-impact detector is independent of flight and optional on older bundles.
+  if [[ -s "$PORTRAIT_MODEL_DIR/PortraitClub.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitClub.bin" "$portrait/"
+  fi
+  # Optional Motion comparison requires a launch-inferred zone estimate.
+  if [[ -s "$PORTRAIT_MODEL_DIR/ClubDelivery.json" && -s "$portrait/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/ClubDelivery.json" "$portrait/"
+  fi
+  # Historical spin and delivery estimates remain separate from gameplay.
+  if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
+    cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"
   fi
 fi
 
@@ -83,3 +99,6 @@ if [[ "${DIMPLE_STUDY:-NO}" == YES ]]; then
   done
   for file in "${study[@]}"; do cp "$kit/$file" "$target/$file"; done
 fi
+
+# Optional private three-position pack. Always purge a stale prior build when disabled.
+python3 -B "$(dirname "$0")/stage_rtx.py" --resources "$resources"

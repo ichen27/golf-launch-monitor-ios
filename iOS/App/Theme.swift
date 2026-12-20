@@ -2,25 +2,22 @@ import CoreText
 import SwiftUI
 import UIKit
 
-// Warm black, linen text and one orange for the mark and every control.
-let accent = Color(red: 1, green: 0.541, blue: 0.122)
+// Shared neutral surfaces leave orange for selection, flight and the Dimple mark.
+let accent = Color(red: 1, green: 0.565, blue: 0.282)
 let glow = Color(red: 1, green: 0.722, blue: 0.439)
-let ink = Color(red: 0.059, green: 0.047, blue: 0.039)
-let panel = Color(red: 0.110, green: 0.086, blue: 0.067)
-let raised = Color(red: 0.169, green: 0.129, blue: 0.098)
-let linen = Color(red: 0.957, green: 0.925, blue: 0.867)
-let quiet = Color(red: 0.769, green: 0.733, blue: 0.682)
-let faint = Color(red: 0.561, green: 0.525, blue: 0.478)
+let ink = Color(red: 0.067, green: 0.071, blue: 0.078)
+let panel = Color(red: 0.110, green: 0.114, blue: 0.125)
+let raised = Color(red: 0.155, green: 0.159, blue: 0.17)
+let linen = Color(white: 0.975)
+let quiet = Color(red: 0.71, green: 0.715, blue: 0.735)
+let faint = Color(white: 0.59)
 // Warnings and recording keep their own hues so neither reads as the brand orange.
 let caution = Color(red: 0.961, green: 0.812, blue: 0.333)
 let live = Color(red: 1, green: 0.369, blue: 0.290)
 // The club trail sits beside the orange ball path and must not be mistaken for it.
 let clubColor = Color(red: 0.494, green: 0.812, blue: 0.914)
 
-let backdrop: some View = LinearGradient(
-  colors: [Color(red: 0.165, green: 0.110, blue: 0.071), ink, ink],
-  startPoint: .topLeading, endPoint: .bottomTrailing
-).ignoresSafeArea()
+let backdrop: some View = ink.ignoresSafeArea()
 
 enum Brand {
   static let name = "Dimple"
@@ -36,17 +33,17 @@ enum Brand {
     let text = UIColor(linen)
     let bar = UINavigationBar.appearance()
     bar.largeTitleTextAttributes = [
-      .font: UIFont(name: serif, size: 34) ?? .systemFont(ofSize: 34, weight: .bold),
+      .font: UIFont.systemFont(ofSize: 34, weight: .bold),
       .foregroundColor: text,
     ]
     bar.titleTextAttributes = [
-      .font: UIFont(name: serif, size: 19) ?? .systemFont(ofSize: 17, weight: .semibold),
+      .font: UIFont.systemFont(ofSize: 17, weight: .semibold),
       .foregroundColor: text,
     ]
     let segments = UISegmentedControl.appearance()
-    segments.selectedSegmentTintColor = UIColor(accent)
+    segments.selectedSegmentTintColor = UIColor(white: 0.29, alpha: 1)
     segments.setTitleTextAttributes([.foregroundColor: text], for: .normal)
-    segments.setTitleTextAttributes([.foregroundColor: UIColor(ink)], for: .selected)
+    segments.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.boldSystemFont(ofSize: 13)], for: .selected)
   }
 }
 
@@ -104,16 +101,16 @@ struct ToolButton: ButtonStyle {
   }
 }
 
-/// The one orange button on a screen: the next thing to do.
+/// Primary action on a dark surface.
 struct GoButton: ButtonStyle {
-  var fill = accent
+  var fill = linen
   @Environment(\.isEnabled) private var enabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.subheadline.bold()).foregroundStyle(ink)
       .padding(.horizontal, 22).frame(maxWidth: .infinity, minHeight: 46)
-      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
+      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 15))
       .opacity(enabled ? 1 : 0.48)
-      .contentShape(Capsule())
+      .contentShape(Rectangle())
   }
 }
 
@@ -142,7 +139,7 @@ struct Reading: View {
       HStack(alignment: .firstTextBaseline, spacing: 3) {
         // A degree sign belongs to the number, at its size and height.
         Text(unit == "°" ? value + unit : value)
-          .font(.serif(24, relativeTo: .title3).monospacedDigit())
+          .font(.title2.bold().monospacedDigit())
           .foregroundStyle(highlight ? accent : linen)
         if !unit.isEmpty && unit != "°" {
           Text(unit).font(.caption.weight(.medium)).foregroundStyle(quiet)

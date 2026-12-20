@@ -32,6 +32,14 @@ static id<GolfEngine> engine;
             [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Data/globalgamemanagers"]];
 }
 
++ (BOOL)owns:(UIWindow *)window {
+    if (!engine) return NO;
+    // The controller may be installed before Unity publishes its window.
+    UIViewController *root = window.rootViewController;
+    return engine.appController.window == window ||
+        (root && [NSBundle bundleForClass:root.class] == [self framework]);
+}
+
 + (UIView *)startInWindow:(UIWindow *)host {
     if (!engine) {
         NSBundle *bundle = [self framework];
@@ -41,8 +49,14 @@ static id<GolfEngine> engine;
         engine = [factory getInstance];
         [engine setExecuteHeader:&_mh_execute_header];
         [engine runEmbeddedWithArgc:*_NSGetArgc() argv:*_NSGetArgv() appLaunchOpts:nil];
-        // Return focus immediately. SwingScope owns camera setup, sheets and navigation.
-        engine.appController.window.hidden = YES;
+        // UIKit checks even hidden windows when the scene rotates. The player's
+        // controller is landscape-only. Keep its view for GolfSurface, but
+        // disconnect its startup window before restoring the portrait host.
+        UIWindow *playerWindow = engine.appController.window;
+        if (playerWindow != host) {
+            playerWindow.hidden = YES;
+            playerWindow.windowScene = nil;
+        }
         [host makeKeyAndVisible];
     }
     return engine.appController.rootView;

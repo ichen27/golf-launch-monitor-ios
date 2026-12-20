@@ -20,6 +20,8 @@ For this offline experiment, Omniverse RTX rendered **126,360 views of the impac
 
 A 48-tree classifier learned to recognize departure from changes in color, contrast and motion over 17 camera ticks. On the original held-out simulation, it detected **463 of 468 strike views** with no false alarms across 234 control views. Those are three views of 156 strikes and 78 controls. On previously recorded iPhone footage it detected only **4 of 62 strikes**. The [camera breakdown](examples/omniverse/README.md#what-transferred-to-phone-video) explains why this model remains offline. These numbers measure the experimental trigger, separate from the app’s launch estimates.
 
+Dimple’s newer [three-position camera pipeline](docs/RTX-LIVE.md) combines image tracking with the [Omniverse refit](docs/RTX-REFIT.md). It runs by default when the private model pack is present. The 4-of-62 result above describes the earlier offline trigger.
+
 ### From a full swing to a camera frame
 
 [![A rendered seven-iron swing on the fairway with the impact interval slowed down](examples/omniverse/rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4)

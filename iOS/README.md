@@ -2,6 +2,8 @@
 
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
+For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback instructions](../docs/RTX-LIVE.md). Set `DIMPLE_RTX_DIR` at build time to the sealed private pack and keep the original models available. Builds without the pack use the original camera path.
+
 Choose **Full swing** on the Dimple home screen and select **Side** for portrait or **Angled** for landscape. Both use the same clip library. See [the two camera setups](../docs/WHOLE-SWING-IOS.md) for the camera positions, timing and alignment checks, and video export. With portrait models installed, open **Side · Portrait → Frame swing**, tap the mat or draw a box, then select **Start Auto**. A ball can be placed in the zone after starting. To measure aim, choose **Mark aim** before starting and tap two points on the floor along the target line, near to far. Change clubs in the live menu before the next swing. The app supports Range, Closest to the Pin, Play a Course and Capture only. Manual takes and Capture only stay unscored.
 
 **Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.

@@ -25,15 +25,20 @@ final class TrajectoryDetector {
     let dense: MLModel
     let detail: MLModel
 
-    init() throws {
-      dense = try Assets.loadNetwork("DenseBall.bin", units: .all)
-      detail = try Assets.loadNetwork("PrecisionNet.bin", units: .all)
+    init(directory: URL? = nil) throws {
+      func load(_ name: String) throws -> MLModel {
+        let path = directory?.appendingPathComponent(name) ?? Assets.file(name)
+        return try Assets.loadNetwork(at: path, units: .all)
+      }
+      dense = try load("DenseBall.bin")
+      detail = try load("PrecisionNet.bin")
     }
   }
 
   // Keep model compilation out of the frame loop. Buffers and reference frames
   // are owned by one analysis only, even if replay and recording overlap.
   private static let models = try? Models()
+  private static let replacement = Assets.rtxNativeDirectory.flatMap { try? Models(directory: $0) }
   private static let predictionLock = NSLock()
   private let models: Models
   private let pair: MLMultiArray
@@ -41,8 +46,8 @@ final class TrajectoryDetector {
   private var reference: [UInt8]?
   private var current = [UInt8](repeating: 0, count: 960 * 540 * 4)
 
-  init?() throws {
-    guard let models = Self.models else { return nil }
+  init?(rtx: Bool = false) throws {
+    guard let models = rtx ? Self.replacement : Self.models else { return nil }
     self.models = models
     pair = try MLMultiArray(shape: [1, 6, 270, 480], dataType: .float32)
     crop = try MLMultiArray(shape: [1, 6, 32, 32], dataType: .float32)
@@ -147,9 +152,12 @@ final class TrajectoryDetector {
     let diameter = 12 + result[2].doubleValue
     guard (0..<960).contains(point.x), (0..<540).contains(point.y), diameter > 3, diameter < 36
     else { return nil }
+    let errors = (3...5).map { result[$0].doubleValue }
+    let precision = errors.allSatisfy(\.isFinite)
+      ? SIMD3<Double>(errors.map { exp(max(-4.5, min(2, $0))) }) : nil
     return Detection(
       pixel: point, diameter: diameter,
-      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: peak.score)
+      time: time + readout * ((point.y + 0.5) / 540 - 0.5), probability: peak.score, pixelErrors: precision)
   }
 
   func detections(_ buffer: CVPixelBuffer, at time: Double, readout: Double) throws -> [Detection] {
