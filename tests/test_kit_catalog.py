@@ -1,5 +1,6 @@
 """The offline gallery and editable asset inventory must match the Unity project."""
 
+import argparse
 import copy
 import json
 import unittest
@@ -36,6 +37,32 @@ class CatalogTests(unittest.TestCase):
                 pack.ASSETS,
                 {k: v for k, v in refs.items() if not v.endswith(".mat")},
             )
+
+    def test_shared_turf_systems_have_reuse_cards(self):
+        for source in ("TurfSurface.cs", "CloseGrass.cs"):
+            with self.subTest(source=source):
+                spec = copy.deepcopy(self.spec)
+                spec["components"] = [
+                    e for e in spec["components"] if e["source"] != source
+                ]
+                with self.assertRaisesRegex(ValueError, "Unlisted rendering component"):
+                    pack.build(spec)
+
+    def test_packed_gallery_can_pin_project_and_source_links(self):
+        ref = "0123456789abcdef" * 2 + "01234567"
+        html = pack.offline([], ref)
+        self.assertIn(f'const sourceRef = "{ref}";', html)
+        self.assertNotIn(pack.SOURCE_REF, html)
+        self.assertIn(pack.SOURCE_REF, pack.offline([]))
+        with self.assertRaises(argparse.ArgumentTypeError):
+            pack.offline([], 'main";')
+
+    def test_comparison_requires_both_original_views(self):
+        spec = copy.deepcopy(self.spec)
+        item = next(e for e in spec["components"] if e.get("previous"))
+        item["previous"].pop()
+        with self.assertRaisesRegex(ValueError, "Two distinct previous images"):
+            pack.build(spec)
 
     def test_missing_entry_and_duplicate_are_rejected(self):
         spec = copy.deepcopy(self.spec)

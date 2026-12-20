@@ -1,4 +1,4 @@
-"""Validate the library and build the portable, offline SwingScope gallery."""
+"""Validate the library and build the portable, offline Dimple gallery."""
 
 import argparse
 import base64
@@ -14,6 +14,7 @@ KIT = Path("CoastalKit")
 PREFABS = KIT / "Generated/Prefabs"
 DATA = ROOT / "catalog.js"
 SCRIPT = '<script src="catalog.js"></script>'
+SOURCE_REF = 'const sourceRef = "main";'
 GUID = re.compile(r"\bguid: ([0-9a-f]{32})")
 
 
@@ -91,10 +92,12 @@ def build(spec, assets=ASSETS, root=ROOT):
                 if builder == "Trees":
                     entry["related"].append("CoastalKit/Editor/Foliage.cs")
                 entry["dependencies"] = dependencies(source, assets, paths)
-            if len(entry["views"]) != 2 or len(set(entry["views"])) != 2:
-                raise ValueError(f"Two distinct views required for {name}")
-            for view in entry["views"] + entry.get("previous", []):
-                member(root.parent, view)
+            for key in ("views", "previous") if "previous" in entry else ("views",):
+                views = entry[key]
+                if len(views) != 2 or len(set(views)) != 2:
+                    raise ValueError(f"Two distinct {key} images required for {name}")
+                for view in views:
+                    member(root.parent, view)
             digest = hashlib.sha256()
             for path in [
                 entry["source"],
@@ -113,6 +116,9 @@ def build(spec, assets=ASSETS, root=ROOT):
             entries.append(entry)
     # Cross-check the shared renderer contract as well as drag-and-drop assets.
     tracked = {path for item in entries for path in [item["source"], *item["related"]]}
+    for source in ("CloseGrass.cs", "TurfSurface.cs"):
+        if not any(e["source"] == source for e in entries):
+            raise ValueError(f"Unlisted rendering component: {source}")
     for pattern in (
         "Tour/Links*.cs",
         "Tour/Links*.shader",
@@ -131,7 +137,19 @@ def script(entries):
     return f"// Refresh with python3 examples/kit/pack.py --update\nconst pieces = {payload};\n"
 
 
-def offline(entries):
+def source_ref(value):
+    if not re.fullmatch(r"[0-9a-f]{40}", value):
+        raise argparse.ArgumentTypeError("Expected a full Git commit SHA")
+    return value
+
+
+def offline(entries, revision=None):
+    html = (ROOT / "index.html").read_text()
+    for marker in (SCRIPT, "const images = {};", SOURCE_REF):
+        if html.count(marker) != 1:
+            raise ValueError(f"Missing or duplicate gallery template marker: {marker}")
+    if revision is not None:
+        html = html.replace(SOURCE_REF, f'const sourceRef = "{source_ref(revision)}";')
     images = {}
     for entry in entries:
         for view in entry["views"] + entry.get("previous", []):
@@ -143,9 +161,6 @@ def offline(entries):
                 f"data:image/{mime};base64,"
                 + base64.b64encode(path.read_bytes()).decode()
             )
-    html = (ROOT / "index.html").read_text()
-    if html.count(SCRIPT) != 1 or html.count("const images = {};") != 1:
-        raise ValueError("Missing gallery template marker")
     return html.replace(
         "const images = {};", f"const images = {json.dumps(images)};"
     ).replace(SCRIPT, "<script>" + script(entries) + "</script>")
@@ -161,6 +176,12 @@ def main():
     mode.add_argument(
         "--json", action="store_true", help="write a resolved inventory to stdout"
     )
+    mode.add_argument(
+        "--source-ref",
+        type=source_ref,
+        metavar="SHA",
+        help="pin the offline gallery's source links and project ZIP to this commit",
+    )
     args = parser.parse_args()
     entries = build(json.loads((ROOT / "catalog.json").read_text()))
     if args.update:
@@ -172,7 +193,7 @@ def main():
     elif args.json:
         print(json.dumps(entries, ensure_ascii=False, indent=2))
     else:
-        print(offline(entries))
+        print(offline(entries, args.source_ref))
 
 
 if __name__ == "__main__":

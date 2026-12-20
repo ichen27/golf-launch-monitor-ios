@@ -10,6 +10,10 @@ namespace SwingScope
         Transform ball, shadow;
         LineRenderer trail;
         Material land;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        TurfSurface turfSurface;
+        CloseGrass closeGrass;
+#endif
         readonly LinksMap overview = new();
         readonly List<Object> resources = new();
         T Keep<T>(T item)
@@ -54,6 +58,7 @@ namespace SwingScope
             Vector4[] circles = new Vector4[greens.Length];
             for (int i = 0; i < greens.Length; i++)
                 circles[i] = new Vector4(greens[i].pos.x, greens[i].pos.y, greens[i].radius, 0);
+            land.SetVector("_Tee", new Vector4(0, 0, 0, 1));
             land.SetVectorArray("_Green", circles);
             land.SetVectorArray("_Sand", traps);
             Landscape();
@@ -152,6 +157,21 @@ namespace SwingScope
             land.SetVector("_Shadow", Vector4.zero);
         }
 
+        // The analytic bunker lip can be higher or lower than the triangles
+        // between samples. Apply the difference only to the visible shot.
+        Vector3 RenderedShot(Vector3 p)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (turfSurface.Contains(p.x, p.z, 0))
+            {
+                float floor = Mathf.Max(SeaLevel, turfSurface.Sample(p.x, p.z).x);
+                if (Mathf.Abs(p.y - floor) < 3)
+                    p.y = GolfScale.CourseHeight(p.y * Yard, Ground(p.x, p.z) * Yard, floor * Yard) / Yard;
+            }
+#endif
+            return p;
+        }
+
         void DrawShot(GolfFlight f, int sample, float u, float roll)
         {
             shadow.gameObject.SetActive(false);
@@ -165,21 +185,23 @@ namespace SwingScope
                 Facing * new Vector3(6 * descent, Mathf.Lerp(9, 7.8f, descent), -Mathf.Lerp(25, 11, descent));
             var seat = current + behind;
             // Let the ball bounce independently of the camera.
-            seat.y -= (current.y - f.path[f.impact].y) * Blend(.84f, 1, u);
+            var focus = f.path[f.impact] / Yard;
+            seat.y -= (current.y - focus.y) * Blend(.84f, 1, u);
             var cameraPos = Vector3.Lerp(start, seat, progress);
             cameraPos.y = Mathf.Max(cameraPos.y, Ground(cameraPos.x, cameraPos.z) + 1.1f);
             float gap = Vector3.Distance(cameraPos, current);
             Vector3 look = current - cameraPos;
-            // Stabilize the roll view and keep both the cup and the ball visible.
-            var focus = f.path[f.impact] / Yard;
-            look += (focus - current) * (.48f * progress * Blend(.87f, 1, u));
+            // Keep a little of the landing area in view. A long rollout can
+            // pass the original focus point and put the ball behind the camera.
+            var pull = (focus - current) * (.48f * progress * Blend(.87f, 1, u));
+            look += Vector3.ClampMagnitude(pull, .14f * gap);
             if (u < .13f)
                 look = Vector3.Slerp(Facing * new Vector3(0, -.13f, 1), look.normalized, Blend(0, .13f, u));
             var rotation =
                 Quaternion.LookRotation(look) * Quaternion.Euler(-Mathf.Lerp(2, 3, descent) * progress, 0, 0);
             eye.transform.SetPositionAndRotation(cameraPos, rotation);
             eye.fieldOfView = 37 + progress * (5 - 6 * descent);
-            ball.position = current;
+            ball.position = RenderedShot(current);
             ball.Rotate(Vector3.right, 720 * Time.deltaTime);
             float clearance = Mathf.Max(0, current.y - Ground(current.x, current.z));
             land.SetVector("_Shadow", new Vector4(current.x + GolfScale.BallRadius / Yard, current.z, 1 / (1 + clearance * .45f), 0));
@@ -190,12 +212,22 @@ namespace SwingScope
             trail.startColor = new Color(.77f, .89f, .95f, 0);
             trail.endColor = new Color(1, 1, .96f, .78f * (1 - roll));
             for (int i = first; i <= sample; i++)
-                trail.SetPosition(i - first, f.path[i] / Yard);
+                trail.SetPosition(i - first, RenderedShot(f.path[i] / Yard));
             trail.SetPosition(sample - first + 1, ball.position);
+        }
+
+        void UpdateCloseGrass()
+        {
+            var p = ball.position;
+            Shader.SetGlobalVector("_GolfBall", new Vector4(p.x, p.y, p.z, ball.localScale.x * .56f));
+#if !UNITY_WEBGL || UNITY_EDITOR
+            closeGrass.Update(turfSurface, eye, ball, wideLanding: approach);
+#endif
         }
 
         void OnDestroy()
         {
+            Shader.SetGlobalVector("_GolfBall", Vector4.zero);
             if (strike)
                 Destroy(strike);
             if (tap)

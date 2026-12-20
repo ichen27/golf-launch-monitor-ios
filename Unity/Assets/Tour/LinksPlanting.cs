@@ -57,24 +57,48 @@ namespace SwingScope
                         stone.Tri(first + 3 * sides, at, at - 1);
                 }
         }
+        static readonly Color Short = Hex("629338"), Rough = Hex("557D38"), Deep = Hex("405E2E"),
+                              Olive = Hex("657626"), Oat = Hex("EAC177");
+
+        // Shared middle distance between individual blades and the field
+        // shader. Sites may be rejected without shifting the seeded scenery.
+        internal void RoughTuft(Vector3 root, float yard, float outside, float noise, bool secondary,
+                                bool emit = true)
+        {
+            float deep = Blend(5.25f, 6.75f, outside);
+            float meadow = Blend(11, 15, outside + (noise - .5f) * 6);
+            float dry = meadow * Mathf.Lerp(.52f, 1, Mathf.InverseLerp(.31f, .74f, noise));
+            float length = secondary ? .044f : Mathf.Lerp(.088f, .19f, deep) + .28f * dry;
+            float width = secondary ? .003f : Mathf.Lerp(.0035f, .0055f, deep);
+            float height = yard * length * R(.78f, 1.21f);
+            var tint = secondary ? Short : Color.Lerp(Rough, Deep, deep);
+            tint = Color.Lerp(tint, Color.Lerp(Olive, Oat, R(0, 1)), dry);
+            Tuft(root, height, tint, emit, yard * width);
+        }
+
         // Clumps of tapered blades. Short collars leave a clean edge around the tee.
-        internal void Tuft(Vector3 p, float h, Color tint)
+        internal void Tuft(Vector3 p, float h, Color tint, bool emit = true, float width = .013f)
         {
             for (int j = 0; j < 6; j++)
             {
-                var side = Radial(R(0, 6.28f));
-                var a = p + side * R(.01f, .086f) - up * .017f;
-                var b = a + (up * R(.54f, 1.17f) + Radial(R(0, 6.28f)) * .44f) * h;
+                // Suppressed blades still advance the shared planting sequence.
+                float angle = R(0, 6.28f), spread = R(.01f, .086f), reach = R(.54f, 1.17f);
+                float bend = R(0, 6.28f), brightness = R(.72f, 1.23f);
+                if (!emit)
+                    continue;
+                var side = Radial(angle);
+                var a = p + side * spread - up * .017f;
+                var b = a + (up * reach + Radial(bend) * .44f) * h;
                 int k = herbs.Count;
-                herbs.Add(a - side * .013f, tint * .39f, 0, 0);
-                herbs.Add(a + side * .013f, tint * .49f, 1, 0);
-                herbs.Add(b, tint * R(.72f, 1.23f), .5f, 1);
+                herbs.Add(a - side * width, tint * .39f, 0, 0);
+                herbs.Add(a + side * width, tint * .49f, 1, 0);
+                herbs.Add(b, tint * brightness, .5f, 1);
                 herbs.Tri(k, k + 1, k + 2);
             }
         }
 
         // Layer broad shadowed sprays below staggered sunlit tips in each coastal shrub.
-        internal void Heath(Batch leaves, Vector3 root, float scale)
+        internal void Heath(Batch leaves, Vector3 root, float scale, bool emit = true)
         {
             float rust = Mathf.PerlinNoise(root.x * .26f + 123, root.z * .26f + 31);
             Color baseTint = Color.Lerp(Hex("294725"), Hex("778238"), R(.13f, .83f));
@@ -82,9 +106,12 @@ namespace SwingScope
             for (int i = 0; i < 12; i++)
             {
                 var side = Radial(i * 2.4f) * R(.22f, 1.05f);
+                float light = R(.62f, 1.09f);
+                if (!emit)
+                    continue;
                 var centre = root + side * (.31f * scale);
                 var top = centre + (side * .54f + up * (1.04f - .48f * side.magnitude)) * scale;
-                leaves.Bough(centre - up * .09f, top, scale * .36f, baseTint * R(.62f, 1.09f));
+                leaves.Bough(centre - up * .09f, top, scale * .36f, baseTint * light);
                 if (i % 3 == 0)
                     leaves.Bough(Vector3.Lerp(centre, top, .65f), top + up * (.155f * scale), .22f * scale,
                                  tip);

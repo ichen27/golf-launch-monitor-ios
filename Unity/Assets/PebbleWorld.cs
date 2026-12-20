@@ -92,7 +92,9 @@ namespace SwingScope
                                         -a.z <= bottom + 160)
                             .ToArray();
 #endif
-            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay);
+            var tee = fairways.At(Hole.Tee);
+            var forward = Horizontal((Hole.route[1] - Hole.Tee).normalized);
+            fairways.Build(terrain, sea, xs, ys, trees, style.DaylightRay, tee, forward);
             if (pines)
             {
                 var old = coastline.transform.Find("Windward cypress").gameObject;
@@ -103,18 +105,16 @@ namespace SwingScope
             group = coastline.transform;
             pines = Grove(trees, fairways);
             group = null;
-            flag.position = fairways.At(Hole.Pin);
-            teeMarkers.position = fairways.At(Hole.Tee);
-            var tee = teeMarkers.position;
-            var forward = Horizontal((Hole.route[1] - Hole.Tee).normalized);
+            flag.position = fairways.RenderedPoint(Hole.Pin.x, -Hole.Pin.y);
+            teeMarkers.position = tee;
             landMaterial.SetVector("_Tee", new Vector4(tee.x, tee.z, forward.x, forward.z));
             landMaterial.SetVector("_Pin", new Vector4(flag.position.x, flag.position.z, 0, 0));
             DressMap(fairways, terrain, coastline.transform, tee, forward);
-            teeMarkers.rotation = Quaternion.LookRotation(Horizontal((Hole.route[1] - Hole.Tee).normalized));
+            teeMarkers.rotation = Quaternion.LookRotation(forward);
             foreach (Transform marker in teeMarkers)
             {
                 var point = marker.position;
-                point.y = fairways.At(point.x, point.z).y + GolfScale.MarkerDiameter / 2;
+                point.y = fairways.RenderedPoint(point.x, point.z).y + GolfScale.MarkerDiameter / 2;
                 marker.position = point;
             }
         }
@@ -123,7 +123,7 @@ namespace SwingScope
 
         void Address()
         {
-            var origin = fairways.At(round.pos);
+            var origin = fairways.RenderedPoint(round.pos.x, -round.pos.y);
             var forward = Horizontal(heading);
             GolfScale.PlaceBall(ball, origin, 1);
             trace.positionCount = 0;
@@ -139,6 +139,22 @@ namespace SwingScope
                 // Keep the ball above the controls even on an uphill lie.
                 var cam = eye.transform.position;
                 cam.y = Mathf.Max(cam.y, fairways.At(cam.x, cam.z).y + .85f);
+#if !UNITY_WEBGL || UNITY_EDITOR
+                // The seat itself can clear the terrain while a bunker lip
+                // still hides the ball. Raise it just enough for the sightline
+                // to clear the intervening mesh, with room for grass at the rim.
+                var centre = ball.position;
+                var surface = fairways.Surface;
+                for (int step = 1; step < 32; ++step)
+                {
+                    float t = step / 32f;
+                    var probe = Vector3.Lerp(centre, cam, t);
+                    if (!surface.Contains(probe.x, probe.z, 0))
+                        break;
+                    float rim = surface.Sample(probe.x, probe.z).x + Mathf.Min(.13f, t * 1.15f);
+                    cam.y = Mathf.Max(cam.y, centre.y + (rim - centre.y) / t);
+                }
+#endif
                 eye.transform.position = cam;
                 // The iPhone controls and home indicator take up the lower quarter.
                 float pitch = Mathf.Atan2(cam.y - ball.position.y, 5.8f) - (display == null ? .207f : .12f);

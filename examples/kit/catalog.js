@@ -169,7 +169,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Pine sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7945035c5ec5",
+    "revision": "170b8591f3c8",
     "guid": "c4e0221be3d94462782274425af42b21"
   },
   {
@@ -201,7 +201,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Cypress sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "cd84fdc9c764",
+    "revision": "46dde9b6775d",
     "guid": "bfa112d2566894b2c9fdaf2c64cf0763"
   },
   {
@@ -233,7 +233,7 @@ const pieces = [
       "CoastalKit/Generated/Textures/Willow sprig.png",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "7a497e67e13b",
+    "revision": "89fd8d6650d3",
     "guid": "63f04669fe3b74113bc4f438a9459fbc"
   },
   {
@@ -255,7 +255,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Golden Fescue Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "e4d6b2646be3",
+    "revision": "2d5ee18acea1",
     "guid": "e28bd1b9b167c42af900dcfa52ba1875"
   },
   {
@@ -277,7 +277,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Blue Lupine Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "49d21a919e38",
+    "revision": "85d6bbd49f39",
     "guid": "9303fe61174974f139a2d4b3548b7d9e"
   },
   {
@@ -299,7 +299,7 @@ const pieces = [
       "CoastalKit/Generated/Meshes/Dune Broom Stems.asset",
       "CoastalKit/Grove.shader"
     ],
-    "revision": "f2caf0f6302a",
+    "revision": "4899a038cb9b",
     "guid": "136935502eeed4935aa495e2cd256e4e"
   },
   {
@@ -321,7 +321,7 @@ const pieces = [
       "CoastalKit/Generated/Materials/Daylight.mat",
       "CoastalKit/SkyDome.jpg"
     ],
-    "revision": "5a716bf8f52a",
+    "revision": "b5ec19a73fea",
     "guid": "b0644c6999456492bb82e42142bdfe4b"
   },
   {
@@ -342,7 +342,7 @@ const pieces = [
       "CoastalKit/Finish.shader",
       "CoastalKit/Generated/Materials/Swell.mat"
     ],
-    "revision": "df6607c49985",
+    "revision": "a21b602cfade",
     "guid": "fc9e5b5cebf0640a0aea5ecf3a966d58"
   },
   {
@@ -364,18 +364,18 @@ const pieces = [
       "CoastalKit/Generated/Materials/Pearl.mat",
       "CoastalKit/Generated/Meshes/Pearl Ball Shell.asset"
     ],
-    "revision": "8a6438f389d2",
+    "revision": "7e122f42b9c7",
     "guid": "7f9998482f5004301ad5d5eeed19cde6"
   },
   {
     "name": "Tour lighting",
     "category": "Rendering",
     "source": "Tour/LinksStyle.asset",
-    "description": "Warm daylight with deeper turf, amber fescue, copper bark and a warm horizon. Sunset has its own lighting.",
-    "use": "Set Daylight Warmth on LinksStyle before entering Play mode. Use 0 for the original palette or 1 for warm daylight. Call style.Sunlight with the scene light and sunset flag.",
+    "description": "Warm daylight across both scenes. Soft fill opens shaded greens while the cup, pole shadow and sand lip stay dark. Sunset uses a lower sun angle.",
+    "use": "Set Daylight Warmth on LinksStyle before entering Play mode. Call style.Sunlight with the scene light and sunset flag. Supply the same daylight direction when baking tree shadows and preserve the green, bunker and flag masks in Links.shader.",
     "views": [
-      "tour/address.png",
-      "pebble/unity/first.png"
+      "range/refinements/after/green.png",
+      "tour/address.png"
     ],
     "related": [
       "Tour/LinksStyle.cs",
@@ -384,43 +384,135 @@ const pieces = [
       "Resources/CoastalLight.hlsl",
       "Tour/Links.shader",
       "CoastalKit/Grove.shader",
-      "CoastalKit/Finish.shader"
+      "CoastalKit/Finish.shader",
+      "Tour/LinksTerrain.cs",
+      "Tour/TourWorld.cs",
+      "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "c85567a5d403",
+    "revision": "b1876af49b88",
     "guid": "30b0fa8dd9504c2a82356a8e0809f634"
   },
   {
     "name": "Turf and sand shading",
     "category": "Rendering",
     "source": "Tour/Links.shader",
-    "description": "Mowing grain, green collars, raked sand, ground relief and cast shadows.",
-    "use": "Create a material through LinksStyle.Land. For a mapped layout, supply edge distances in UV channel 3.",
+    "description": "Seven grass cuts follow the contours around raked sand. A bentgrass green, surround and fairway lead into a secondary cut, rough, deep rough and fescue.",
+    "use": "Create the ground material with LinksStyle.Land for the active layout. Put the extended rough distance in UV2.z and the original signed cuts in UV3. Keep each map’s tee, pin and sand inputs aligned with its mesh.",
     "views": [
-      "range/unity/range-green.png",
-      "pebble/unity/seventh-green.png"
+      "range/cuts/after/approach.jpg",
+      "range/cuts/after/edge.jpg"
     ],
     "related": [
       "Tour/LinksStyle.cs",
+      "CoastalKit/Generated/Textures/Ryegrass.png",
+      "CoastalKit/Generated/Textures/Bentgrass.png",
+      "CoastalKit/Generated/Textures/Tall fescue.png",
       "Tour/Grass.png",
       "Tour/Fescue.jpg",
       "Tour/FescueNormal.jpg",
       "Tour/SandBed.jpg",
-      "Tour/SandNormal.jpg"
+      "Tour/SandNormal.jpg",
+      "CoastalKit/Generated/Textures/Shell sand.png",
+      "Tour/LinksStyle.asset",
+      "Tour/LinksTerrain.cs",
+      "Tour/TourGround.cs",
+      "Tour/TourWorld.cs"
+    ],
+    "previous": [
+      "range/cuts/before/approach.jpg",
+      "range/cuts/before/edge.jpg"
     ],
     "kind": "Component",
-    "revision": "713882f32472",
+    "revision": "82b7b63d6248",
     "guid": "d24f2f1a5cd84519a47a4f7be4629904"
+  },
+  {
+    "name": "Flight and landing detail",
+    "category": "Rendering",
+    "source": "Tour/Links.shader",
+    "description": "Fine detail fades as the camera climbs. A second layer of ryegrass stays fixed on the ground through the bounce and roll.",
+    "use": "Keep the fairway texture’s mipmaps and 8× filtering. Update _GolfBall with the current ball position and contact size in scene units. Pass the camera’s actual world position. Skip the extra sample in overhead views and check for shimmer at grazing angles.",
+    "views": [
+      "range/cuts/after/flight.jpg",
+      "range/cuts/after/landing.jpg"
+    ],
+    "related": [
+      "Tour/LinksStyle.cs",
+      "CoastalKit/Generated/Textures/Ryegrass.png",
+      "GolfTurf.cs",
+      "Tour/TourHud.cs",
+      "Tour/TourWorld.cs",
+      "SwingScopePlayer.cs",
+      "Tour/LinksMap.cs"
+    ],
+    "kind": "Component",
+    "revision": "4cf2238df160",
+    "guid": "d24f2f1a5cd84519a47a4f7be4629904"
+  },
+  {
+    "name": "Grass around the ball",
+    "category": "Landscapes",
+    "source": "CloseGrass.cs",
+    "description": "Individual blades blend into three overlapping layers of clumps out to 13.2 yards. Roots follow the terrain. Tips bend just enough to keep the ball visible.",
+    "use": "In a native scene create CloseGrass with an unscaled root at the origin and style.CloseGrassMaterial(). Call Update with the active TurfSurface, camera and ball after framing. Hide the patch on exit. Release the mesh and material on teardown. Greens use filtered grain.",
+    "views": [
+      "range/distance/after/rough.jpg",
+      "range/distance/after/fescue.jpg"
+    ],
+    "related": [
+      "TurfSurface.cs",
+      "GolfTurf.cs",
+      "CoveRange.cs",
+      "Tour/LinksTerrain.cs",
+      "Tour/LinksStyle.cs",
+      "Tour/TourGround.cs",
+      "Tour/TourHud.cs",
+      "Tour/TourWorld.cs",
+      "CoastalKit/Grove.shader"
+    ],
+    "previous": [
+      "range/distance/before/rough.jpg",
+      "range/distance/before/fescue.jpg"
+    ],
+    "kind": "Component",
+    "revision": "3303c588eaf9",
+    "guid": "b1323be79ac046b7add56b7807f9def4"
+  },
+  {
+    "name": "Turf surface sampling",
+    "category": "Landscapes",
+    "source": "TurfSurface.cs",
+    "description": "Keeps grass rooted on the same triangles as the visible slopes. Supports regular practice grids and the variable spacing on Pebble Beach.",
+    "use": "Supply ascending east and south axes, terrain heights, rough distance and a cut sampler. Match the terrain diagonal and water level. One yard spans 1 unit on the ranges and 0.9144 units on Pebble. Refresh the surface on a mesh change. Use RenderedPoint for tee markers, grass and resting balls on mapped slopes.",
+    "views": [
+      "range/layouts/after/pin-rough.jpg",
+      "range/layouts/after/pebble-fescue.jpg"
+    ],
+    "related": [
+      "Tour/LinksTerrain.cs",
+      "Tour/TourGround.cs",
+      "PebbleWorld.cs",
+      "PebbleCourse.cs",
+      "CloseGrass.cs"
+    ],
+    "previous": [
+      "range/layouts/before/pin-rough.jpg",
+      "range/layouts/before/pebble-fescue.jpg"
+    ],
+    "kind": "Component",
+    "revision": "d464f41ac04d",
+    "guid": "fee2de79f5c64d15b43646fd8369b233"
   },
   {
     "name": "Terrain contours",
     "category": "Landscapes",
     "source": "Tour/LinksTerrain.cs",
-    "description": "Distance fields shape practice terrain and preserve the Pebble elevation grid.",
-    "use": "Run npm run unity from course to bake the outlines. Use the corresponding layout and terrain data when building the mesh.",
+    "description": "Signed contours supply the green, bunker and fairway edges. The fourth channel identifies water or tees on mapped layouts. A separate distance field carries the rough beyond the narrow contour band.",
+    "use": "Run npm run unity from course to bake the mapped outlines. Select the corresponding LinksStyle layout when building the mesh. Tour Range derives its contours from the headland geometry. Keep visual rough distance separate from lie and scoring rules.",
     "views": [
-      "range/unity/flight.png",
-      "pebble/unity/first.png"
+      "range/layouts/after/pebble-07-landing.jpg",
+      "range/layouts/after/tour-160.jpg"
     ],
     "related": [
       "Resources/LinksRange.bytes",
@@ -428,10 +520,16 @@ const pieces = [
       "Resources/LinksCourse.bytes",
       "CoveModel.cs",
       "PebbleCourse.cs",
-      "PebbleWorld.cs"
+      "PebbleWorld.cs",
+      "Tour/TourGround.cs",
+      "Tour/Links.shader"
+    ],
+    "previous": [
+      "range/layouts/before/pebble-07-landing.jpg",
+      "range/layouts/before/tour-160.jpg"
     ],
     "kind": "Component",
-    "revision": "e5d469e5aad1",
+    "revision": "6bb811a77e59",
     "guid": "a6c47d86e06e4c42a0792febfabbdd56"
   },
   {
@@ -450,7 +548,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "23bc97b3bee0",
+    "revision": "7cf383b02aab",
     "guid": "e29a1a6e12c64989acdb6097f50a44d9"
   },
   {
@@ -470,26 +568,33 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "b29b5be23145",
+    "revision": "4d58a3c4d0cd",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
     "name": "Tee grass and scrub",
     "category": "Landscapes",
     "source": "GolfTurf.cs",
-    "description": "Seeded fine blades, wild fescue, flowers and low brush around tees and bunker rims.",
-    "use": "Use DressMap for mapped terrain and LinksPlanting.Tuft for small clumps. Leave a clear strip through the centre.",
+    "description": "Short grass between the markers. The tee apron opens into trimmed turf, taller grass and dry clumps, with woody scrub confined to the outer cuts.",
+    "use": "Use DressMap on mapped terrain and DressShore on Tour Range. Pass the local cut and yard scale into LinksPlanting.RoughTuft. Consume the same random draws at skipped sites to keep the surrounding scenery in place.",
     "views": [
-      "range/unity/tee.png",
-      "pebble/unity/eighth.png"
+      "range/layouts/after/tour-tee.jpg",
+      "range/layouts/after/pebble-10-tee.jpg"
     ],
     "related": [
       "Tour/LinksPlanting.cs",
       "CoastalKit/Batch.cs",
-      "CoastalKit/Grove.shader"
+      "CoastalKit/Grove.shader",
+      "Tour/LinksTerrain.cs",
+      "Tour/TourPlanting.cs",
+      "Tour/Links.shader"
+    ],
+    "previous": [
+      "range/layouts/before/tour-tee.jpg",
+      "range/layouts/before/pebble-10-tee.jpg"
     ],
     "kind": "Component",
-    "revision": "2f9107d1dd92",
+    "revision": "3f55d85f3ee8",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
   },
   {
@@ -508,25 +613,27 @@ const pieces = [
       "Tour/TourPlanting.cs"
     ],
     "kind": "Component",
-    "revision": "9dbbcc8f55e8",
+    "revision": "089426c30a77",
     "guid": "f213847f850d41ad87d25fbf932ed081"
   },
   {
     "name": "Shoreline surf",
     "category": "Rendering",
     "source": "CoastalKit/Finish.shader",
-    "description": "Wind ripples, glints and foam along irregular coasts.",
-    "use": "Use LinksStyle.Sea with the mapped water mesh. The first UV coordinate supplies distance to shore.",
+    "description": "Sheltered pond ripples with darker banks and reflected sky color. Coastal water retains surf and whitecaps.",
+    "use": "Use LinksStyle.Sea(false) with the mapped water mesh. Put shore distance in UV.x and mark pond vertices with 1 in UV.y. Keep the ocean at 0. Tour Range uses Sea(true) for its open coast. Sky color varies with the viewing angle. Nearby objects have no reflections.",
     "views": [
-      "pebble/unity/seventh-green.png",
+      "range/refinements/after/pond.png",
       "pebble/unity/sunset.png"
     ],
     "related": [
       "Tour/LinksStyle.cs",
-      "Tour/LinksTerrain.cs"
+      "Tour/LinksTerrain.cs",
+      "Tour/TourGround.cs",
+      "CoastalKit/Generated/Prefabs/Open Water.prefab"
     ],
     "kind": "Component",
-    "revision": "f55cf2431ff0",
+    "revision": "df690c7665e3",
     "guid": "096b1c6d98f44768ac3f79b677f08fc6"
   },
   {
@@ -542,11 +649,37 @@ const pieces = [
     "related": [
       "CoastalKit/Finish.shader",
       "CoveRange.cs",
-      "Tour/TourWorld.cs"
+      "Tour/TourWorld.cs",
+      "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "d97cdf924c3a",
+    "revision": "73a758f6e5cb",
     "guid": "27571c1a4b2174912abbe04cf3fdb2f0"
+  },
+  {
+    "name": "Ball scale and contact",
+    "category": "Equipment",
+    "source": "GolfFlight.cs",
+    "description": "The same 42.67 mm ball sits on every lie. Ground contact and the grass immediately in front of the ball respond to its position.",
+    "use": "Call GolfScale.PlaceBall with the Pearl Ball transform, surface point and metres per scene unit. Use 0.9144 for a yard and 1 for a metre. Preserve the ball radius already in flight samples. Validate both units with SwingScope → Validate golf scale.",
+    "views": [
+      "range/cuts/after/green.jpg",
+      "range/distance/after/deep.jpg"
+    ],
+    "related": [
+      "GolfScaleValidation.cs",
+      "CoastalKit/Generated/Prefabs/Pearl Ball.prefab",
+      "CoveRange.cs",
+      "Tour/TourWorld.cs",
+      "PebbleWorld.cs",
+      "GolfTurf.cs",
+      "Tour/TourHud.cs",
+      "Tour/Links.shader",
+      "CoastalKit/Grove.shader"
+    ],
+    "kind": "Component",
+    "revision": "3cb6cf55f6ea",
+    "guid": "01393309db114e149e5e32834ca583dd"
   },
   {
     "name": "Green camera",
@@ -563,18 +696,18 @@ const pieces = [
       "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "cd95c5defd53",
+    "revision": "aa338cdc36cf",
     "guid": "0f60975c644b438e802ec8c54e1d46c2"
   },
   {
     "name": "Follow camera",
     "category": "Cameras",
     "source": "Tour/TourWorld.cs",
-    "description": "Continuous tee, flight and landing views for Tour Range.",
-    "use": "Use TourRange.DrawShot with the shot path and impact sample. The mapped player adapts its own WatchShot to the lie.",
+    "description": "Continuous tee, flight and landing views for Tour Range, with separate framing for mapped holes and embedded replays.",
+    "use": "Use TourRange.DrawShot with the shot path and impact sample. Convert the impact point to yards before stabilizing the camera. Limit the look back toward the landing point during a long roll. For embedded shots pass the recorded path in metres to DisplayShot. Update close grass after the active camera has settled for the frame.",
     "views": [
-      "tour/follow.png",
-      "tour/landing.png"
+      "range/layouts/gameplay/tour-275-impact.jpg",
+      "range/layouts/gameplay/tour-275-rest.jpg"
     ],
     "related": [
       "Tour/TourRange.cs",
@@ -582,10 +715,14 @@ const pieces = [
       "DimplePhysics.cs",
       "Resources/DimplePhysics.txt",
       "Editor/DimplePhysicsBuild.cs",
-      "PebblePlay.cs"
+      "PebblePlay.cs",
+      "SwingScopePlayer.cs",
+      "CoveRange.cs",
+      "Tour/TourHud.cs",
+      "GolfTurf.cs"
     ],
     "kind": "Component",
-    "revision": "1831a8c0972b",
+    "revision": "0a36840db4e8",
     "guid": "966b1a55a31a48f9940301f66d6190c3"
   },
   {
@@ -606,7 +743,7 @@ const pieces = [
       "Tour/Links.shader"
     ],
     "kind": "Component",
-    "revision": "fed7014dae88",
+    "revision": "568c7fc033eb",
     "guid": "a4bfc26edee2497fa7b6410213018285"
   },
   {
@@ -626,7 +763,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "ca1c5a7891dd",
+    "revision": "4be76fd51c97",
     "guid": "9c5d1ea39c59465eb9bff470a650ecb3"
   },
   {
@@ -647,7 +784,7 @@ const pieces = [
       "Editor/CoveBuild.cs"
     ],
     "kind": "Component",
-    "revision": "63c90031b1aa",
+    "revision": "fdb86abfbc71",
     "guid": "4e314b9f708e46e3a5bad05216442ea9"
   },
   {
@@ -673,7 +810,7 @@ const pieces = [
       "GolfFlight.cs"
     ],
     "kind": "Component",
-    "revision": "915a7afe1711",
+    "revision": "138365d9e758",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -701,7 +838,7 @@ const pieces = [
       "CoastalKit/Grove.shader"
     ],
     "kind": "Component",
-    "revision": "8183f9642aa2",
+    "revision": "7b6c72fa967a",
     "guid": "2caad4dc2a70457abb1e9ce50feb50eb"
   },
   {
@@ -731,7 +868,7 @@ const pieces = [
       "Resources/LinksRange.bytes"
     ],
     "kind": "Component",
-    "revision": "93348e188c36",
+    "revision": "8373a245f274",
     "guid": "dfa5fc6abff2414989184b9c24bcf5ca"
   },
   {

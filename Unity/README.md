@@ -75,6 +75,16 @@ The [Coastal Kit library](../examples/kit/README.md) pairs two views of each pie
 
 Both scenes reference [LinksStyle](Assets/Tour/LinksStyle.asset). All four modes use the Tour ground shader for grass cuts, mowing grain, relief, bunker edges and near and distant shadows. They share the daylight sky, animated water, trees, rock and fescue geometry and ball. Each layout controls its own elevations, contours and planting. The sunset option uses a separate sky. Tree and rock positions are illustrative, with simpler crowns for distant trees.
 
+[Compare all four layouts](../examples/range/layouts/README.md) or [reuse their components](../examples/kit/README.md#reuse-the-grass-on-another-layout). A single native grass patch follows the ball between Range, Closest to the Pin and all 18 Pebble Beach holes. Tour Range uses the same component in its own scene. Close blades follow the terrain triangles, including the variable spacing on Pebble. The shared material grades each cut and preserves the map’s original green and hazard boundaries.
+
+[Check how grass fades into the background](../examples/range/distance/README.md). Compare the low camera views in motion or zoom in on the slope. Three overlapping bands of clumps carry the blades away from the ball before the ground texture takes over.
+
+[Compare the seven cuts at Cypress Cove](../examples/range/cuts/README.md). The green uses close, crossed grain. The surround, fairway, secondary cut, rough, deep rough and fescue add progressively taller grass around a grounded ball in native play. The same course contours still determine play.
+
+[See the four practice range refinements](../examples/range/refinements/README.md) in a matched drive. Compare the mowing stripes in flight, sheltered water, shade on the putting green and clearance around both tee markers.
+
+[Compare near turf at address and landing](../examples/range/turf/README.md). The ground shader samples the existing ryegrass at two scales. The finer detail stays fixed to the ground as the camera follows the ball. The second layer fades with distance and skips overhead views.
+
 [Headland](../docs/TOUR-RANGE.md) computes its contours directly. For the other layouts, [the generator](../course/links.js) measures distance to the original polygon and SVG edges. Each compressed grid stores green, sand, fairway and tee or shoreline distances. Negative values are inside a shape. Grid spacing is one metre on Pebble and half a yard in practice. These fields drive the terrain mesh, material transitions, grass and surf. The course mesh becomes coarser beyond the current hole.
 
 The mapped games preserve the original carry, lie, roll, penalties and score calculations. The drawn ball follows the visible contours near impact. New bunker lips, rough undulations and practice slopes are visual approximations. They do not add slope or collision effects to those calculations. Tour Range retains its own terrain contact model.

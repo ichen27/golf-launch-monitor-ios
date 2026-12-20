@@ -71,6 +71,32 @@ Shader "SwingScope/TourFinish"
                     float footprint=length(fwidth(p));
                     float2 drift=float2(_Time.y*.4,_Time.y*.17);
                     float swell=noise2(p*.095+drift*.38);
+                    // The mapped range marks its pond in UV.y. Keep its sheltered
+                    // water separate from both the native and explorer surf.
+                    if(_Coast>1.5 && i.uv.y>.5)
+                    {
+                        float bank=1-smoothstep(.25,10,i.uv.x+1.7*(swell-.5));
+                        float3 water=lerp(float3(.087,.265,.325),float3(.105,.192,.168),bank);
+                        water+=.035*(swell-.5);
+                        if(unity_OrthoParams.w>.5) return float4(water,1);
+
+                        // Two crossing trains of ripples tilt the sky reflection.
+                        // Fade their slopes as a pixel covers a whole wave.
+                        float resolved=1-smoothstep(.035,.215,footprint);
+                        float slope=.05*(swell-.5);
+                        UNITY_BRANCH if(resolved>0)
+                        {
+                            float2 wind=float2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
+                            float2 gust=float2(.98*p.x-.2*p.y,.2*p.x+.98*p.y);
+                            float roll=noise2(wind*float2(1.15,6.4)+1.8*swell+drift.yx*2.2)-.5;
+                            float chop=noise2(gust*float2(2.9,12.3)+1.6*roll-drift.yx*3.1)-.5;
+                            slope+=resolved*(.43*roll+.32*chop*(1-smoothstep(.02,.108,footprint)));
+                        }
+                        float glancing=saturate(1-abs(normalize(ray).y)+slope);
+                        float reflection=(.05+.87*glancing*glancing*glancing)*(1-.64*bank);
+                        float3 sky=float3(.575,.714,.828)+float3(.065,.024,-.023)*_LinksWarmth;
+                        return float4(lerp(water,sky,reflection),1);
+                    }
                     float ripple=noise2(p*float2(.29,1.06)+swell*2+drift);
                     float wave=ripple*.65+noise2(p*float2(1.1,4.5)+drift*2)*.35;
                     float shore=5+46*smoothstep(10,100,p.y)+3*sin(.089*p.y)+2*sin(.22*p.y);
@@ -90,20 +116,8 @@ Shader "SwingScope/TourFinish"
                             margin=min(grid,float2(200,360)-grid);
                         }
                         edge=lerp(40,edge,smoothstep(0,20,min(margin.x,margin.y)));
-                        // The Range and Pins planes are at -9 and -13 yards.
-                        // The Range has one enclosed pond inside the field.
-                        // Its actual boundary is the intersection with terrain.
-                        bool pond=_ArcPractice>0 && abs(i.world.y+9)<.01 && min(margin.x,margin.y)>0;
                         float glancing=unity_OrthoParams.w>.5 ? 0 : 1-saturate(-normalize(ray).y);
                         float reflection=glancing*glancing*glancing;
-                        if(pond)
-                        {
-                            float shelf=1-smoothstep(1,12,edge);
-                            float3 still=lerp(float3(.132,.315,.322),float3(.178,.281,.211),shelf);
-                            float breeze=noise2(p*float2(.32,2.2)+swell+drift*.52)-.5;
-                            still+=.042*(swell-.5)+.075*breeze*(1-smoothstep(.12,.48,footprint));
-                            return float4(lerp(still,float3(.52,.641,.695),reflection),1);
-                        }
                         if(unity_OrthoParams.w>.5)
                         {
                             // Use broad, slow swells at chart scale to avoid
