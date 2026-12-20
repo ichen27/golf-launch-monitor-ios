@@ -101,7 +101,10 @@ struct PortraitPlayView: View {
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
     if let id = play.missedID {
-      if PortraitLibrary.shared.results[id]?.launchOnly == true { return "Ball tracked · No score" }
+      if let result = PortraitLibrary.shared.results[id], result.launchOnly {
+        if let latest = play.latest, result.reviewSpin(latest) != nil { return play.feedback }
+        return "Ball tracked · No score"
+      }
       return lab || play.feedback.isEmpty ? "Video saved · Try again" : play.feedback
     }
     if resultID != nil { return "Shot complete" }

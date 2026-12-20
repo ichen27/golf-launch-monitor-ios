@@ -13,6 +13,55 @@ struct PortraitAnalysis: Codable {
   let optical: [Double]?
   let flight: RegulationProjection?
   var clubFromLaunch: Bool?
+  #if os(iOS)
+    var rtx: RTXReading?
+    var rtxDetector: Bool?
+    // Capture-only practice has no game Shot. Freeze its validated estimate
+    // with the clip, keeping the unmodified camera flight for comparison.
+    var rtxPracticeFlight: RegulationProjection?
+
+    var hasLaunchFit: Bool {
+      launchOnly && !manual && timingUncertain != true && !track.isEmpty
+        && values.count == 3 && values.allSatisfy(\.isFinite)
+        && (1...230).contains(values[0]) && values[1] > 0 && values[1] < 90
+        && abs(values[2]) < 45
+    }
+
+    // A ball-only fit can support a separate spin estimate for review. It
+    // never supplies a flight, game launch, simulated carry or club fallback.
+    func reviewSpin(_ clip: FullSwingClip) -> Double? {
+      guard hasLaunchFit, rtxDetector == true, clip.id == clipID,
+        model == Self.version(for: clip), Self.supportsRTX(clip),
+        !clip.capture.slowShutter, !clip.capture.demo, !clip.interrupted, !clip.mountChanged,
+        clip.automatic?.detectedAt != nil, clip.automatic?.reviewOnly != true,
+        let rtx, rtx.club == clip.club, rtx.view == "behind", let tee = clip.teeMM,
+        rtx.teeMM == Double(tee), (0...1).contains(rtx.registration),
+        RTXReading.supported(balls: rtx.balls, heads: rtx.heads, view: rtx.view),
+        let rpm = rtx.estimates["spin_rpm"], (0...16000).contains(rpm),
+        let axis = rtx.estimates["axis_deg"], abs(axis) <= 90,
+        rtx.agrees(.init(mph: values[0], elevation: values[1], direction: values[2],
+          rpm: rpm, axis: axis))
+      else { return nil }
+      return rpm
+    }
+
+    mutating func freezePracticeFlight(_ clip: FullSwingClip) {
+      guard rtxDetector == true, let rtx, !launchOnly, !manual, !track.isEmpty,
+        clipID == clip.id, model == Self.version, clip.automatic?.detectedAt != nil,
+        let flight = projection, let tee = clip.teeMM, rtx.teeMM == Double(tee),
+        RTXReading.supported(balls: rtx.balls, heads: rtx.heads, view: rtx.view),
+        Self.supportsRTX(clip) else { return }
+      var setup = Calibration.initial
+      setup.tee = Double(tee) / 1000
+      var shot = Shot(id: clip.id, calibration: setup, capture: clip.capture,
+        reference: Reference(club: clip.club), rangeFlight: flight, portraitClipID: clip.id)
+      // Run the same selection and fallback checks as a scored Behind shot.
+      // No round, score or Shot record is created in capture-only mode.
+      shot.freezePortraitImpact(self, clip: clip)
+      shot.applyRTX(rtx)
+      if shot.rtx?.used == true { rtxPracticeFlight = shot.rangeFlight }
+    }
+  #endif
   // Foam values contain just the three fitted ball quantities. Club and
   // simulated regulation outputs stay separate from the recorded launch.
   var foam: Analysis?
@@ -183,11 +232,50 @@ struct PortraitAnalysis: Codable {
     return rest.stable ? [rest.center.x, rest.center.y] : nil
   }
 
-  static func analyze(_ clip: FullSwingClip, at manual: Int? = nil) async throws -> Self {
+  static func supportsRTX(_ clip: FullSwingClip) -> Bool {
+    clip.capture.fps == 240 && clip.foam == nil && clip.viewpoint == .trailArm
+      && clip.mount == .portrait && clip.impactPosition == nil
+  }
+
+  static func analyze(
+    _ clip: FullSwingClip, at manual: Int? = nil, rtx: Bool = false
+  ) async throws -> Self {
     let geometry = try PortraitGeometry(clip)
     guard available else { throw Issue("Portrait weights are absent from this build.") }
     guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
-    let detector = try PortraitDetector()
+    if rtx, supportsRTX(clip), Assets.rtxNativeDirectory != nil {
+      // A timing-review result is final. Only a failed detection or load may
+      // retry on the original models, with a fresh proposal and track.
+      if let reading = try? await attempt(
+        clip, at: manual, geometry: geometry, times: times, detector: PortraitDetector(rtx: true))
+      {
+        #if os(iOS)
+          var result = reading
+          result.rtxDetector = true
+          if manual == nil, reading.projection != nil || reading.hasLaunchFit,
+            let ball = clip.automatic?.ballRaw,
+            times.indices.contains(reading.frame), !clip.mountChanged, !clip.interrupted,
+            clip.automatic?.reviewOnly != true
+          {
+            result.rtx = await RTXInference.shared.movie(clip.movie, view: "behind",
+              anchor: ball, impact: reading.contact?.seconds ?? times[reading.frame], club: clip.club,
+              teeMM: Double(clip.teeMM ?? 0))
+          }
+          return result
+        #else
+          return reading
+        #endif
+      }
+      try Task.checkCancellation()
+    }
+    return try await attempt(
+      clip, at: manual, geometry: geometry, times: times, detector: PortraitDetector())
+  }
+
+  private static func attempt(
+    _ clip: FullSwingClip, at manual: Int?, geometry: PortraitGeometry, times: [Double],
+    detector: PortraitDetector
+  ) async throws -> Self {
     let launchOnly = version(for: clip) == launchVersion
     let locked = clip.foam == nil && clip.automatic?.ballRaw != nil
       && clip.automatic?.detectedAt != nil && manual == nil
@@ -373,7 +461,7 @@ struct PortraitAnalysis: Codable {
   }
 
   func run(
-    _ clip: FullSwingClip, frame: Int? = nil,
+    _ clip: FullSwingClip, frame: Int? = nil, rtx: Bool = false, practice: Bool = false,
     completion: ((Result<PortraitAnalysis, Error>) -> Void)? = nil
   ) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
@@ -382,7 +470,10 @@ struct PortraitAnalysis: Codable {
       defer { running.remove(clip.id) }
       do {
         let result = try await Task.detached(priority: .utility) {
-          let result = try await PortraitAnalysis.analyze(clip, at: frame)
+          var result = try await PortraitAnalysis.analyze(clip, at: frame, rtx: rtx)
+          #if os(iOS)
+            if practice { result.freezePracticeFlight(clip) }
+          #endif
           try JSONEncoder().encode(result).write(to: PortraitAnalysis.url(clip), options: .atomic)
           return result
         }.value

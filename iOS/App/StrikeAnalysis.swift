@@ -3,7 +3,11 @@ import Foundation
 /// One camera attempt. Scoring is a separate decision by the active game turn.
 struct StrikeAttempt {
   let burst: StrikeCapture
+  #if os(iOS)
+    var rtx: RTXReading?
+  #endif
   let ballRefinements: Int
+  private(set) var leadRefined = false
   var ballFitErrors: SIMD3<Double>?
   var closeTrack: TrailImpact?
   let launch: Launch?
@@ -31,6 +35,7 @@ struct StrikeAttempt {
   var readings: [String: Any] {
     var values = [String: Any]()
     values["ballRefinements"] = ballRefinements
+    if leadRefined { values["ballRefinementSource"] = "Lead RTX" }
     values["woodProbability"] = club?.woodProbability
     values["clubImageConfidence"] = club?.imageConfidence
     values["ballMPH"] = launch?.mph
@@ -104,7 +109,8 @@ struct StrikeAttempt {
     return [1, 16 / ball.diameter, texture, light, texture * light, elevation / 30]
   }
 
-  init(_ burst: StrikeCapture, opticalEnabled: Bool = false) {
+  init(_ burst: StrikeCapture, opticalEnabled: Bool = false,
+    leadEvidence: StrikeBallML.LeadEvidence? = nil) {
     self.burst = burst  // Persist original positions and sensor times for independent replay.
     if burst.foam != nil {
       // The impact fits assume regulation equipment. Keep foam as an
@@ -158,12 +164,20 @@ struct StrikeAttempt {
       }
       return
     }
-    let refined = StrikeBallML.refine(burst)
+    let raw = burst.launch
+    let refined: StrikeCapture
+    if !opticalEnabled, let raw, let leadEvidence,
+      let candidate = StrikeBallML.refineLead(burst, evidence: leadEvidence, original: raw)
+    {
+      refined = candidate
+      leadRefined = true
+    } else {
+      refined = StrikeBallML.refine(burst)
+    }
     let changed = zip(burst.samples, refined.samples).filter {
       $0.x != $1.x || $0.y != $1.y || $0.diameter != $1.diameter
     }.count
     ballRefinements = changed
-    let raw = burst.launch
     let estimate = changed == 0 ? raw : refined.launch
     ballFitErrors = estimate?.fitErrors
     // Keep the scale, club and marker models in their original coordinate system.

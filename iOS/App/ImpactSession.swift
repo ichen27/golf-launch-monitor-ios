@@ -66,7 +66,10 @@ extension StrikeAttempt {
     let motion = burst.close
       ? TrailFit.current.map { burst.closeDriver ? $0.driver.use : $0.iron.use } : nil
     shot.sharedImpact = SharedImpactCapture.horizontal(shot, closeMotion: motion, attempt: self)
-    if camera == .lead { shot.applySharedFlight() }
+    if camera == .lead {
+      shot.applySharedFlight()
+      shot.applyRTX(rtx)
+    }
     return shot
   }
 }

@@ -97,7 +97,7 @@ Download the self-contained impact report and open it locally to step through ac
 
 [Archived flight screenshot from the retired estimator](examples/ios/foam-flight.png)
 
-[Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
+[Omniverse camera models and rollback](docs/RTX-LIVE.md) · [Run the iPhone recorder or Mac replay](iOS/README.md) · [Inspect a tracked shot](examples/ios/track.png) · [See the estimate](examples/ios/estimate.png)
 
 ![SwingScope alignment on a synthetic outdoor iron shot](examples/ios/setup.png)
 

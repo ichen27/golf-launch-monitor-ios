@@ -6,6 +6,72 @@ enum StrikeBallML {
   private static let network = StrikeNetwork.load("ball")
   private static let side = 28
 
+  /// Native-resolution Lead disks from the same registered burst as the
+  /// shared encoder. The clock is relative to the original optical impact.
+  struct LeadEvidence: Codable, Equatable {
+    struct Disk: Codable, Equatable {
+      let seconds, x, y, diameter, confidence, jointError: Double
+      let sigma: SIMD3<Double>
+    }
+    let address: SIMD3<Double>
+    let confidence: Double
+    var airborne: [Disk] = []
+  }
+
+  /// The 192 px region often contains just one early moving ball. Refine
+  /// only matching measured samples. The full optical track supplies scale,
+  /// subsequent observations outside the crop and a separate consistency fit.
+  static func refineLead(
+    _ burst: StrikeCapture, evidence: LeadEvidence, original: StrikeLaunch
+  ) -> StrikeCapture? {
+    guard burst.foam == nil, !burst.close, burst.width == 960, burst.height == 540,
+      abs(burst.direction) == 1, burst.assumedReadoutSeconds > 0,
+      let rest = burst.samples.first, (0.75...1).contains(evidence.confidence),
+      (1...8).contains(evidence.airborne.count)
+    else { return nil }
+    let x0 = rest.x.rounded(.toNearestOrEven)
+    let y0 = rest.y.rounded(.toNearestOrEven)
+    let focal = 480 / tan(burst.fov * .pi / 360)
+    // The rendered diameter is focal * physical size / depth. Convert
+    // to the off-axis area-equivalent diameter expected by StrikeLaunch.
+    func measurement(_ x: Double, _ y: Double, _ diameter: Double, _ sample: StrikeSample)
+      -> StrikeSample? {
+      let r = diameter * 0.5
+      guard min(x, y) >= r, max(x, y) <= 191 - r else { return nil }
+      let u = x0 + burst.direction * (x - 96)
+      let v = y0 + y - 96
+      let radial = hypot(u - 479.5, v - 269.5) / focal
+      let d = diameter * pow(1 + radial * radial, 0.25)
+      guard (12...26).contains(d), hypot(u - sample.x, v - sample.y) < 1.25,
+        abs(d - sample.diameter) < 1.5 else { return nil }
+      return StrikeSample(x: u, y: v, diameter: d, time: sample.time)
+    }
+    let a = evidence.address
+    guard measurement(a.x, a.y, a.z, rest) != nil else { return nil }
+    var updated = burst
+    var last = 0
+    for disk in evidence.airborne {
+      guard (0.70...1).contains(disk.confidence), (0...3).contains(disk.jointError),
+        (0...1).contains(disk.sigma.x), (0...1).contains(disk.sigma.y),
+        (0...1.5).contains(disk.sigma.z), (0...0.040).contains(disk.seconds) else { continue }
+      let time = original.impactSeconds + disk.seconds
+      guard let index = burst.samples.indices.first(where: { abs(burst.samples[$0].time - time) < 0.0001 }),
+        index > last, let frame = burst.frames.first(where: { abs($0.time - time) < 0.0001 }),
+        frame.pixels.count == 960 * 540, (0...1.0 / 4000).contains(frame.exposure),
+        let sample = measurement(disk.x, disk.y, disk.diameter, burst.samples[index])
+      else { continue }
+      updated.samples[index] = sample
+      last = index
+    }
+    guard last > 0, let fit = updated.launch, fit.medianPixelError <= original.medianPixelError,
+      abs(fit.speedMPS - original.speedMPS) <= 2,
+      abs(fit.azimuthDeg - original.azimuthDeg) <= 3,
+      abs(fit.elevationDeg - original.elevationDeg) <= 3,
+      abs(fit.impactSeconds - original.impactSeconds) < 0.25 / 240
+    else { return nil }
+    return updated
+  }
+
   static func refine(_ burst: StrikeCapture) -> StrikeCapture {
     // Training used the 45° and 58° positions at 240 Hz, with a 3° setup margin above 58°. Keep the geometric
     // tracker for other angles, frame rates and substantial frame loss.
