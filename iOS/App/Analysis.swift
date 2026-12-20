@@ -22,6 +22,15 @@ enum Assets {
     return try MLModel(contentsOf: compiled, configuration: config)
   }
 
+  // Offline command-line replay compiles this file without an iPhone model pack.
+  static var rtxNativeDirectory: URL? {
+    #if os(iOS)
+      return RTXPack.directory?.appendingPathComponent("native")
+    #else
+      return nil
+    #endif
+  }
+
   static func replay(_ prefix: String = "") throws -> Calibration {
     try JSONDecoder().decode(Calibration.self, from: Data(contentsOf: file(prefix + "Replay.json")))
   }
@@ -34,8 +43,13 @@ final class Detector {
   private var localMean = [UInt8](repeating: 0, count: 960 * 540 * 4)
   private var bright = [UInt8](repeating: 0, count: 960 * 540)
   private var stack = [Int]()
-  init() throws {
-    if Assets.hasDetector {
+  init(rtx: Bool = false) throws {
+    if rtx {
+      guard let directory = Assets.rtxNativeDirectory else {
+        throw Issue("No native Trail detector installed.")
+      }
+      model = try Assets.loadNetwork(at: directory.appendingPathComponent("BallNet.bin"), units: .cpuOnly)
+    } else if Assets.hasDetector {
       model = try Assets.loadNetwork("BallNet.bin", units: .cpuOnly)
     } else {
       model = nil
@@ -442,7 +456,8 @@ extension TrajectoryDetector: BurstDetector {}
 
 enum Analyzer {
   static func analyze(
-    _ url: URL, calibration: Calibration, impactWindow: Bool = false, driver: Bool = false
+    _ url: URL, calibration: Calibration, impactWindow: Bool = false, driver: Bool = false,
+    rtx: Bool = false
   ) async throws
     -> Analysis
   {
@@ -452,25 +467,43 @@ enum Analyzer {
     }
     let duration = try await asset.load(.duration).seconds
     let fps = try await track.load(.nominalFrameRate)
+    // Retry with the original models only if the new pair and its patch detector
+    // both failed to yield a fitted launch. Each attempt owns its complete track.
+    if rtx, calibration.foam == nil, (230...250).contains(fps), Assets.rtxNativeDirectory != nil {
+      if let fitted = try? await attempt(
+        asset, track, calibration, duration: duration, fps: fps, impactWindow: impactWindow,
+        driver: driver, rtx: true), fitted.launch != nil
+      { return fitted }
+      try Task.checkCancellation()
+    }
+    return try await attempt(
+      asset, track, calibration, duration: duration, fps: fps, impactWindow: impactWindow,
+      driver: driver, rtx: false)
+  }
+
+  private static func attempt(
+    _ asset: AVURLAsset, _ track: AVAssetTrack, _ calibration: Calibration, duration: Double,
+    fps: Float, impactWindow: Bool, driver: Bool, rtx: Bool
+  ) async throws -> Analysis {
+    let hasDetector = rtx || Assets.hasDetector
     let tryDriver =
-      driver && Assets.hasDetector && calibration.foam == nil && impactWindow
+      driver && hasDetector && calibration.foam == nil && impactWindow
       && (230...250).contains(fps)
-    if impactWindow, Assets.hasDetector,
+    if impactWindow, hasDetector,
       let window = TrajectoryWindow(
         duration: duration, fps: fps),
-      let detector = try? TrajectoryDetector()
+      let detector = try? TrajectoryDetector(rtx: rtx)
     {
-      // A missing, incompatible or unsuccessful model pair falls back to the
-      // original analyzer. Never mix different detectors in one flight.
+      // Use the patch detector from the same pack when a dense track fails.
       if let reading = try? await run(
         asset, track, calibration, start: window.start,
-        end: window.end, trajectory: detector, duration: duration, driver: tryDriver)
+        end: window.end, trajectory: detector, duration: duration, driver: tryDriver, rtx: rtx)
       {
         if reading.launch != nil { return reading }
         try Task.checkCancellation()
         var fallback = try await run(
           asset, track, calibration, start: duration - 0.42, end: .infinity, trajectory: nil,
-          duration: tryDriver ? duration : nil, driver: tryDriver)
+          duration: tryDriver ? duration : nil, driver: tryDriver, rtx: rtx)
         if !tryDriver { fallback.contrastCheck = reading.contrastCheck }
         return fallback
       }
@@ -478,13 +511,13 @@ enum Analyzer {
     }
     return try await run(
       asset, track, calibration, start: impactWindow ? duration - 0.42 : 0,
-      end: .infinity, trajectory: nil, duration: tryDriver ? duration : nil, driver: tryDriver)
+      end: .infinity, trajectory: nil, duration: tryDriver ? duration : nil, driver: tryDriver, rtx: rtx)
   }
 
   static func run(
     _ asset: AVURLAsset, _ track: AVAssetTrack,
     _ calibration: Calibration, start: Double, end: Double, trajectory: BurstDetector?,
-    duration: Double? = nil, driver: Bool = false
+    duration: Double? = nil, driver: Bool = false, rtx: Bool = false
   ) async throws -> Analysis {
     // Decode the complete clip so saved frame indices remain valid. Run the
     // detector only near the departure, which has 220 ms of post-roll.
@@ -496,8 +529,8 @@ enum Analyzer {
     guard reader.canAdd(output) else { throw Issue("Unable to decode the video.") }
     reader.add(output)
     guard reader.startReading() else { throw reader.error ?? Issue("Cannot start video analysis.") }
-    let useNetwork = Assets.hasDetector
-    let detector = try trajectory == nil ? Detector() : nil
+    let useNetwork = rtx || Assets.hasDetector
+    let detector = try trajectory == nil ? Detector(rtx: rtx) : nil
     var contrast = ContrastTrack()
     var tracker = Tracker(rest: calibration.ball)
     var motion = Tracker(rest: calibration.ball)
@@ -597,10 +630,11 @@ enum Analyzer {
         status = String(format: "%.1f mph · saved without spin · unscored", result.mph)
       }
     }
+    let detectorName = trajectory != nil ? "DenseBall + PrecisionNet" : "BallNet"
+    let source = rtx ? "RTX Trail · " + detectorName : detectorName
     return Analysis(
       times: times, track: tracker.best, launch: result, status: status, spin: spin,
-      detectorName: recovered ? "Driver recovery" :
-        (trajectory != nil ? "DenseBall + PrecisionNet" : (useNetwork ? "BallNet" : nil)),
+      detectorName: recovered ? "Driver recovery" : (useNetwork ? source : nil),
       contrastCheck: comparison, driverRecovery: recovered ? true : nil,
       originalDriverLaunch: recovered ? firstFit : nil,
       rotationWindows: result != nil && models != nil ? votes.count : nil,

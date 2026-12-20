@@ -219,7 +219,11 @@ final class StrikeConfig {
       : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
     camera = StrikeCamera(close: close)
-    let processor = StrikeProcessor(close: close, closeDriver: closeDriver)
+    let trigger = close ? nil : RTXPack.directory.flatMap { try? RTXTrigger(directory: $0, view: "lead") }
+    let processor = StrikeProcessor(close: close, closeDriver: closeDriver,
+      leadTrigger: trigger.map { net in
+        StrikeProcessor.LeadTrigger(update: { net.update(rgb: $0) }, reset: { net.reset() })
+      })
     camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
       let (aim, revision, marked) = config.snapshot()
       let ground = aim.flatMap {
@@ -367,7 +371,23 @@ final class StrikeConfig {
     refresh()
     Task {
       let result = await Task.detached(priority: .userInitiated) {
-        StrikeAttempt(burst, opticalEnabled: marked)
+        // Share one detector pass between the Lead refit and the metrics.
+        // Marked shots retain their original optical measurement path.
+        var reading: RTXReading?
+        let raw = !marked && !burst.close && burst.foam == nil && RTXPack.directory != nil
+          ? burst.launch : nil
+        if let raw {
+          reading = await RTXInference.shared.lead(burst, impact: raw.impactSeconds)
+        }
+        var attempt = StrikeAttempt(burst, opticalEnabled: marked, leadEvidence: reading?.leadEvidence)
+        if let launch = attempt.launch, attempt.flight != nil, attempt.spin.source == .estimated {
+          if let raw, abs(raw.impactSeconds - launch.impactSeconds) < 0.25 / 240 {
+            attempt.rtx = reading
+          } else {
+            attempt.rtx = await RTXInference.shared.lead(burst, impact: launch.impactSeconds)
+          }
+        }
+        return attempt
       }.value
       attempt = result
       processing = false

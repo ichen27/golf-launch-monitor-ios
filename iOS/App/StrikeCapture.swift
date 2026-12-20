@@ -20,6 +20,9 @@ struct StrikeCapture {
   var sessionID: UUID?
   var placement: StrikeProcessor.Placement?
 
+  // Sensor time of a Lead model candidate, never a replacement for measured departure.
+  var leadTriggerTime: Double?
+
   // Horizontal Close uses one fixed, right-moving setup. Gravity measures
   // tilt and roll only. Yaw depends on following the placement instructions.
   static let closeYaw = 19.12
@@ -85,6 +88,7 @@ struct StrikeCapture {
         ["x": $0.x, "y": $0.y, "diameter": $0.diameter, "time": $0.time]
       },
     ]
+    if let leadTriggerTime { metadata["leadTriggerSeconds"] = leadTriggerTime }
     if let sessionID { metadata["sessionID"] = sessionID.uuidString }
     if let placement {
       metadata["lensCM"] = placement.lensCM
@@ -173,7 +177,15 @@ final class StrikeProcessor {
     let burst: StrikeCapture?
     let exposure: Double
   }
+  // Keep the camera processor and its portable optical audit independent of model loading.
+  struct LeadTrigger {
+    let update: ([UInt8]) -> Bool
+    let reset: () -> Void
+  }
+
   let close, closeDriver: Bool
+  private let leadTrigger: LeadTrigger?
+  private var leadFrames = 0
   private var tracker: StrikeTracker?
   private var projection = [UInt8]()
   private var wasAligned = false
@@ -184,7 +196,8 @@ final class StrikeProcessor {
   private var revision: Int?
   private var lastTime = -Double.infinity
 
-  init(close: Bool = false, closeDriver: Bool = false) {
+  init(close: Bool = false, closeDriver: Bool = false, leadTrigger: LeadTrigger? = nil) {
+    self.leadTrigger = close ? nil : leadTrigger
     self.close = close
     self.closeDriver = close && closeDriver
   }
@@ -205,7 +218,63 @@ final class StrikeProcessor {
     return nil
   }
 
+  private func resetLead() {
+    if leadFrames > 0 { leadTrigger?.reset() }
+    leadFrames = 0
+  }
+
+  // Use the measured lock, not the setup mark. Normalize the direction of travel
+  // before repeating camera luma into the three channels used by the Lead fit.
+  private func leadCandidate(
+    _ luma: UnsafePointer<UInt8>, stride: Int, direction: Double, elapsed: Double,
+    eligible: Bool
+  ) -> Bool {
+    guard let leadTrigger, eligible, let rest = tracker?.locked,
+      (0.0039...0.0046).contains(elapsed)
+    else {
+      resetLead()
+      return false
+    }
+    guard let pixels = Self.leadCrop(luma, stride: stride, x: rest.x, y: rest.y,
+      direction: direction) else {
+      resetLead()
+      return false
+    }
+    leadFrames += 1
+    return leadTrigger.update(pixels) && leadFrames >= 17
+  }
+
+  // Live planes may have row padding. Saved planes are packed but use the
+  // same unmirrored sensor coordinates and must share the live crop convention.
+  static func leadCrop(
+    _ luma: UnsafePointer<UInt8>, stride: Int, x: Double, y: Double, direction: Double = 1
+  ) -> [UInt8]? {
+    guard stride >= 960, (0..<960).contains(x), (0..<540).contains(y),
+      direction == 1 || direction == -1 else { return nil }
+    let center = Int(x.rounded(.toNearestOrEven))
+    let top = Int(y.rounded(.toNearestOrEven)) - 96
+    let step = direction < 0 ? -1 : 1
+    let left = center - step * 96
+    guard top >= 0, top + 192 <= 540, (0..<960).contains(left),
+      (0..<960).contains(left + step * 191) else { return nil }
+    return [UInt8](unsafeUninitializedCapacity: 192 * 192 * 3) { out, n in
+      var k = 0
+      for y in 0..<192 {
+        let base = luma + (top + y) * stride + left
+        for x in 0..<192 {
+          let intensity = base[x * step]
+          out[k] = intensity
+          out[k + 1] = intensity
+          out[k + 2] = intensity
+          k += 3
+        }
+      }
+      n = k
+    }
+  }
+
   private func clear() {
+    resetLead()
     tracker = nil
     frames.removeAll(keepingCapacity: true)
     pose = nil
@@ -225,6 +294,7 @@ final class StrikeProcessor {
       lastUpdate = -Double.infinity
       self.revision = revision
     }
+    let elapsed = time - lastTime
     lastTime = time
     if let pose, abs(tilt - pose.tilt) > 1 || abs(roll - pose.roll) > 1 || abs(fov - pose.fov) > 0.2
     {
@@ -270,8 +340,10 @@ final class StrikeProcessor {
           return result
         }
       } else {
+        let cue = leadCandidate(luma, stride: stride, direction: aim.direction, elapsed: elapsed,
+          eligible: aligned && aim.foam == nil)
         samples = tracker?.process(luma: luma, width: width, height: height, stride: stride,
-          time: time, closeFOV: close ? fov : nil, inZone: inZone)
+          time: time, closeFOV: close ? fov : nil, inZone: inZone, leadCue: cue)
         clubEdge = preview(luma, pitch: stride)
       }
       if pose != nil && tracker?.locked == nil && samples == nil {
@@ -297,7 +369,7 @@ final class StrikeProcessor {
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
           closeDriver: close && (aim.club.map { $0 == "Driver" } ?? closeDriver),
           foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
-          placement: aim.placement)
+          placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue)
         clear()
         cooldown = time + 0.65
       }

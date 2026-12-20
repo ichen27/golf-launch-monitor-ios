@@ -22,6 +22,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let previewQueue = DispatchQueue(label: "swingscope.preview")
   private let context = CIContext()
   private var finder: Detector?
+  private var omniFinder: Detector?
   private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
@@ -98,6 +99,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
+    let temporal: RTXLiveCue?
     var sound: ImpactSound?
     var soundTime: Double?
     let log: CaptureLog
@@ -165,6 +167,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       done: @escaping (Result<Swing, Error>) -> Void
     ) {
       self.club = club
+      self.temporal = setup.foam == nil && setup.study?.enabled != true ? RTXPack.directory.flatMap { directory in
+        try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "trail"))
+      } : nil
       self.tracker = PlacementTracker(zone: zone, setup: setup)
       self.up = setup.up
       self.buffer = buffer
@@ -239,6 +244,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: setup)
       watch.pulse = ImpactPulse()
       watch.recovery = ImpactRecovery()
+      watch.temporal?.reset()
       watch.impactInfo = nil
       watch.event = .waiting
       watch.lastReset = watch.lastFrame ?? -.infinity
@@ -282,6 +288,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
         watch.pulse = ImpactPulse()
         watch.recovery = ImpactRecovery()
+        watch.temporal?.reset()
         watch.impactInfo = nil
         watch.lastReset = time
       }
@@ -310,6 +317,24 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       {
         watch.recovery.propose(.init(time: peak, placement: anchor, source: source))
       }
+      if let cue = watch.temporal, rate == 240, event != .waiting,
+        let placement = watch.tracker.placement
+      {
+        let ball = placement.ball
+        let alert = cue.observe(at: time, x: ball.x, y: ball.y) {
+          RTXCrop.rgb(pixel, anchor: ball, view: "trail")
+        }
+        if alert {
+          watch.log.record("Trail temporal cue", frame: time)
+          // Proposing a peak also arms the driver pulse gate. Keep the
+          // independent short pulse requirement on teed driver shots.
+          if watch.club != "Driver", let anchor = watch.recovery.position(at: time) {
+            watch.recovery.propose(.init(time: time, placement: anchor, source: .motion))
+          }
+        }
+      } else {
+        watch.temporal?.reset()
+      }
       var primary: ImpactCandidate?
       if event == .complete, let placement = watch.tracker.placement,
         let departure = watch.tracker.departure
@@ -321,7 +346,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           // a duplicate timeout. A downswing can still trigger at the old tee.
           watch.evidence.unconfirmedDriver(at: departure)
         } else {
-          primary = .init(time: departure, placement: placement, source: .departure)
+          let hint = watch.temporal?.confirmedHint(departure: departure) ?? departure
+          primary = .init(time: hint, placement: placement, source: .departure)
         }
       }
       let selected = watch.recovery.take(at: time, primary: primary, checking: event == .impact)
@@ -345,6 +371,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // Keep the encoder/GOP history alive while the preceding clip is analyzed.
         // A fresh tracker must verify a stationary ball before another departure.
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
+        watch.temporal?.reset()
         watch.log.record("reacquiring placement", frame: time)
         watch.event = .waiting
         watch.impactInfo = nil
@@ -587,7 +614,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let d = device, let info = config
     else { return }
     let activeWatch = watch
-    let driver = activeWatch?.club == "Driver" && activeWatch?.tracker.setup.foam == nil
+    let regulation = activeWatch.map { $0.tracker.setup.foam == nil }
+    let driver = activeWatch?.club == "Driver" && regulation == true
+    let compatible = !info.demo && info.fps == 240 && info.width == 1920 && info.height == 1080
+      && activeWatch?.tracker.setup.study?.enabled != true
     let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
@@ -609,8 +639,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       var suggestions: [Pixel]?
       if scan {
         do {
-          if self.finder == nil { self.finder = try Detector() }
-          let candidates = try self.finder?.teeCandidates(pixel, driver: driver) ?? []
+          let rtx = compatible && RTXPack.directory != nil
+            && (regulation ?? (Session.liveProfile() == nil))
+          var candidates = [Pixel]()
+          if rtx {
+            if self.omniFinder == nil { self.omniFinder = try? Detector(rtx: true) }
+            candidates = (try? self.omniFinder?.teeCandidates(pixel, driver: driver)) ?? []
+          }
+          // A missed setup would prevent all later motion and trajectory checks.
+          if candidates.isEmpty {
+            if self.finder == nil { self.finder = try Detector() }
+            candidates = try self.finder?.teeCandidates(pixel, driver: driver) ?? []
+          }
           if let activeWatch {
             self.queue.async {
               if self.watch === activeWatch, pts.seconds > activeWatch.lastReset {

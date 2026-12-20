@@ -47,8 +47,13 @@ enum StudyPipeline {
     return result
   }
 
+  static func supportsRTX(_ setup: Calibration, fps: Int) -> Bool {
+    fps == 240 && setup.foam == nil && setup.study?.enabled != true
+      && setup.up.y > 0.7 && abs(setup.up.x) < 0.35
+  }
+
   static func detect(
-    _ url: URL, setup: Calibration, fps: Int, automatic: Bool, driver: Bool
+    _ url: URL, setup: Calibration, fps: Int, automatic: Bool, driver: Bool, rtx: Bool = false
   ) async throws -> Analysis {
     let choice = options(setup, fps: fps, automatic: automatic)
     if choice.detector,
@@ -56,7 +61,8 @@ enum StudyPipeline {
     { return reading }
     try Task.checkCancellation()
     var baseline = try await Analyzer.analyze(
-      url, calibration: setup, impactWindow: automatic, driver: driver)
+      url, calibration: setup, impactWindow: automatic, driver: driver,
+      rtx: rtx && supportsRTX(setup, fps: fps))
     if choice.detector { baseline.specializedTrack = false }
     return baseline
   }

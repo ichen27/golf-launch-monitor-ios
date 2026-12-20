@@ -67,6 +67,11 @@ struct ShotInspection: View {
             if shot.capture.demo && !shot.virtual {
               Text("Example footage").font(.footnote).foregroundStyle(quiet)
             }
+            if let evidence = shot.rtx {
+              let source = evidence.method == RTXReading.shared ? "Impact model" : "Position model"
+              Text("Omniverse · \(evidence.used ? source : "Camera fallback") · \(evidence.balls.count) ball and \(evidence.heads.count) club observations")
+                .font(.footnote).foregroundStyle(quiet)
+            }
             switch page {
             case .replay:
               ContentUnavailableView("Replay unavailable", systemImage: "video.slash")
@@ -389,7 +394,13 @@ struct ImpactComparison: View {
           .font(.subheadline.bold())
         if let selection = impact.selected {
           Text("Camera → Used for flight").font(.subheadline.bold()).foregroundStyle(accent)
-          Text("The shared model estimates delivery, strike and spin. The original ball speed and launch angles stay fixed.")
+          if selection.method.hasPrefix("rtx-") {
+            Text(selection.method == RTXReading.shared
+              ? "Omniverse camera estimates feed the shared impact model. Flight uses measured launch and estimated spin."
+              : "The Omniverse position model estimates delivery and spin. Flight uses the measured launch.")
+          } else {
+            Text("The shared model estimates delivery, strike and spin. The original ball speed and launch angles stay fixed.")
+          }
           if let calibration = selection.calibrationID {
             Text("Seven-iron calibration · \(String(calibration.prefix(12)))").font(.caption.monospaced())
           }
@@ -422,7 +433,8 @@ struct ImpactComparison: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(compared == nil ? "Impact evidence" : "Compare impact estimates")
           .font(.headline).foregroundStyle(linen)
-        Text(impact.selected != nil ? "Shared model · Used for flight" :
+        Text(impact.selected?.method == RTXReading.position ? "Position model · Used for flight" :
+          impact.selected != nil ? "Shared model · Used for flight" :
           (compared == nil ? "Recorded measurements" : "Model comparison · Review only"))
           .font(.caption).foregroundStyle(quiet)
       }.frame(minHeight: 44)

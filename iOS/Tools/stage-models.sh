@@ -99,3 +99,6 @@ if [[ "${DIMPLE_STUDY:-NO}" == YES ]]; then
   done
   for file in "${study[@]}"; do cp "$kit/$file" "$target/$file"; done
 fi
+
+# Optional private three-position pack. Always purge a stale prior build when disabled.
+python3 -B "$(dirname "$0")/stage_rtx.py" --resources "$resources"
