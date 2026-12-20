@@ -46,6 +46,93 @@ final class FullSwingTests: XCTestCase {
     XCTAssertFalse(StudyReview.supported(copy))
   }
 
+  func testVideoMountAllowsHighLeadWithoutChangingGameCalibration() {
+    let down = 58.0 * Double.pi / 180
+    let up = V3(0, cos(down), -sin(down))
+    XCTAssertNil(FullSwingMount(up: up))
+    XCTAssertTrue(FullSwingMount.landscape.orientedForVideo(up))
+    XCTAssertFalse(FullSwingMount.portrait.orientedForVideo(up))
+    XCTAssertFalse(FullSwingMount.landscape.orientedForVideo(V3(0, -1, 0)))
+    XCTAssertFalse(FullSwingMount.landscape.orientedForVideo(.zero))
+    XCTAssertFalse(FullSwingMount.landscape.orientedForVideo(V3(-1, 0, 0)))
+  }
+
+  func testSideEditorUsesLandscapeCoordinatesForTapsDragsAndResizing() {
+    let size = CGSize(width: 480, height: 270)
+    for view in [FullSwingViewpoint.rear, .lead] {
+      let tap = CGPoint(x: 140, y: 155)
+      let moved = view.adjusting(view.suggestedZone(), from: tap, to: tap, in: size)
+      XCTAssertTrue(moved.valid)
+      XCTAssertEqual(moved.center, view.rawPoint(Pixel(140.0 / 480, 155.0 / 270)))
+      let dragged = view.adjusting(moved, from: tap, to: CGPoint(x: 170, y: 140), in: size)
+      XCTAssertEqual(dragged.center, Pixel(339.5, 279.5))
+      let corner = CGPoint(x: Double(dragged.minX) / 2, y: Double(dragged.minY) / 2)
+      let resized = view.adjusting(dragged, from: corner,
+        to: CGPoint(x: corner.x - 10, y: corner.y - 10), in: size)
+      XCTAssertTrue(resized.valid)
+      XCTAssertEqual(resized.maxX, dragged.maxX)
+      XCTAssertEqual(resized.maxY, dragged.maxY)
+      XCTAssertEqual(resized.minX, dragged.minX - 20)
+      XCTAssertEqual(resized.minY, dragged.minY - 20)
+    }
+  }
+
+  #if targetEnvironment(simulator)
+    @MainActor func testRecordOnlyAllPositionsKeepOptionalGeometryAndNeverStartPlay() throws {
+      let suite = "video-setup-" + UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      for position in [PhonePosition.behind, .trail, .lead] {
+        let view = FullSwingViewpoint(position: position)
+        let recorder = FullSwingRecorder(viewpoint: view, defaults: defaults, recordOnly: true)
+        XCTAssertFalse(recorder.canRecordVideo)
+        XCTAssertNil(recorder.collectionClip(quick: true))
+        recorder.prepareRecordingFixture()
+        XCTAssertTrue(recorder.canRecordVideo)
+        XCTAssertNil(recorder.search)
+        XCTAssertFalse(recorder.canCollect)
+        XCTAssertFalse(recorder.canStart(.course))
+        XCTAssertNil(recorder.heightFeet, "Do not use another position's saved height")
+        let unmarked = try XCTUnwrap(recorder.collectionClip(quick: true))
+        XCTAssertNil(unmarked.lensCM)
+        XCTAssertNil(unmarked.teeMM)
+        XCTAssertNil(unmarked.continuous?.zone)
+        XCTAssertNil(unmarked.continuous?.lensFeet)
+        XCTAssertTrue(unmarked.manuallyKept)
+        XCTAssertNil(unmarked.automatic)
+        XCTAssertEqual(unmarked.mount, position == .behind ? .portrait : .landscape)
+        recorder.enterHeight(position == .lead ? "6.25" : "3.5")
+        recorder.setZone(view.suggestedZone())
+        recorder.toggleLine()
+        let near: Pixel
+        let far: Pixel
+        switch position {
+        case .behind: near = Pixel(768, 250); far = Pixel(652, 250)
+        case .trail: near = Pixel(384, 432); far = Pixel(480, 270)
+        case .lead: near = Pixel(240, 324); far = Pixel(720, 324)
+        }
+        recorder.markFloor(near)
+        XCTAssertFalse(recorder.canCollect)
+        XCTAssertTrue(recorder.canRecordVideo)
+        XCTAssertNil(recorder.collectionClip(quick: true)?.lensCM)
+        recorder.markFloor(far)
+        XCTAssertTrue(recorder.canCollect, recorder.message(for: .practice))
+        let marked = try XCTUnwrap(recorder.collectionClip(quick: false))
+        let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(marked))
+        XCTAssertEqual(saved.viewpoint?.position, position)
+        XCTAssertEqual(saved.continuous?.zone?.targetLine, PortraitTargetLine(nearRaw: near, farRaw: far))
+        XCTAssertNotNil(saved.continuous?.zone?.footprint)
+        XCTAssertEqual(saved.continuous?.lensFeet, position == .lead ? 6.25 : 3.5)
+        XCTAssertEqual(saved.lensCM, position == .lead ? 191 : 107)
+        XCTAssertNil(saved.alignment)
+        XCTAssertFalse(StudyReview.supported(saved))
+        let reopened = FullSwingRecorder(viewpoint: view, defaults: defaults, recordOnly: true)
+        XCTAssertEqual(reopened.heightFeet, saved.continuous?.lensFeet)
+        XCTAssertNil(reopened.zone)
+      }
+    }
+  #endif
+
   func testPracticeMatOnWiderLensKeepsVideoWithoutScoring() throws {
     let up = V3(-1, 0, 0)
     let line = PortraitTargetLine(nearRaw: Pixel(750, 270), farRaw: Pixel(615, 270))
@@ -497,6 +584,110 @@ final class FullSwingTests: XCTestCase {
     XCTAssertThrowsError(try FullSwingClock(times: [1, 0.95], requestedFPS: 240))
   }
 
+  // One dropped frame makes it possible to compare the sidecar with the movie clock.
+  private func syntheticSamples(_ capture: CaptureInfo, start: Int64 = 0) throws -> [CMSampleBuffer] {
+    var pixel: CVPixelBuffer?
+    XCTAssertEqual(
+      CVPixelBufferCreate(
+        nil, capture.width, capture.height, kCVPixelFormatType_32BGRA,
+        [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &pixel),
+      kCVReturnSuccess)
+    let frame = try XCTUnwrap(pixel)
+    guard CVPixelBufferLockBaseAddress(frame, []) == kCVReturnSuccess else {
+      throw Issue("Could not lock synthetic frame.")
+    }
+    do {
+      defer { CVPixelBufferUnlockBaseAddress(frame, []) }
+      let bytes = try XCTUnwrap(CVPixelBufferGetBaseAddress(frame))
+      memset(bytes, 255, CVPixelBufferGetBytesPerRow(frame) * capture.height)
+    }
+    var format: CMVideoFormatDescription?
+    XCTAssertEqual(
+      CMVideoFormatDescriptionCreateForImageBuffer(
+        allocator: nil, imageBuffer: frame, formatDescriptionOut: &format), noErr)
+    let scale = CMTimeScale(capture.fps)
+    return try [0, 1, 2, 4, 5].map { tick in
+      var sample: CMSampleBuffer?
+      var time = CMSampleTimingInfo(
+        duration: CMTime(value: 1, timescale: scale),
+        presentationTimeStamp: CMTime(value: start + Int64(tick), timescale: scale),
+        decodeTimeStamp: .invalid)
+      XCTAssertEqual(
+        CMSampleBufferCreateReadyWithImageBuffer(
+          allocator: nil, imageBuffer: frame,
+          formatDescription: try XCTUnwrap(format), sampleTiming: &time, sampleBufferOut: &sample),
+        noErr)
+      return try XCTUnwrap(sample)
+    }
+  }
+
+  #if targetEnvironment(simulator)
+    @MainActor func testContinuousRecordingReopensInClipsForEveryPosition() async throws {
+      let suite = "video-writer-" + UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      for position in [PhonePosition.behind, .trail, .lead] {
+        let owner = UUID()
+        defer { try? FileManager.default.removeItem(at: Store.library(for: owner)) }
+        let recorder = FullSwingRecorder(
+          viewpoint: FullSwingViewpoint(position: position), golferID: owner,
+          defaults: defaults, recordOnly: true)
+        recorder.prepareRecordingFixture()
+        var clip = try XCTUnwrap(recorder.collectionClip(quick: true))
+        try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
+        try clip.write()
+
+        // Drive the continuous writer from synthetic sensor timestamps. Only
+        // the final progress callback has the complete count for a short take.
+        let completed = expectation(description: "Finalized \(position) movie and metadata")
+        let recording = try Camera.Recording(
+          url: clip.movie, format: clip.capture, mount: clip.mount,
+          progress: { clip.continuous?.timing = $0 }
+        ) { error in
+          XCTAssertNil(error)
+          do { try clip.write() } catch { XCTFail(error.localizedDescription) }
+          completed.fulfill()
+        }
+        for sample in try syntheticSamples(clip.capture, start: 24000) {
+          for _ in 0..<200 where !recording.input.isReadyForMoreMediaData {
+            try await Task.sleep(for: .milliseconds(5))
+          }
+          XCTAssertTrue(recording.append(sample))
+        }
+        recording.input.markAsFinished()
+        await recording.writer.finishWriting()
+        XCTAssertEqual(recording.writer.status, .completed, recording.writer.error?.localizedDescription ?? "")
+        recording.complete(recording.writer.error?.localizedDescription)
+        await fulfillment(of: [completed], timeout: 5)
+
+        let saved = try XCTUnwrap(FullSwingClip.recent(for: owner).first)
+        XCTAssertEqual(saved.id, clip.id)
+        XCTAssertEqual(saved.viewpoint?.position, position)
+        XCTAssertEqual(saved.mount, position == .behind ? .portrait : .landscape)
+        XCTAssertNil(saved.continuous?.zone)
+        XCTAssertNil(saved.continuous?.lensFeet)
+        XCTAssertNil(saved.automatic)
+        XCTAssertNil(saved.clock)
+        let timing = try XCTUnwrap(saved.continuous?.timing)
+        let clock = try await FullSwingClock.read(saved.movie, mount: saved.mount, capture: saved.capture)
+        XCTAssertEqual(timing.frames, 5)
+        XCTAssertEqual(timing.frames, clock.seconds.count)
+        XCTAssertEqual(timing.gaps, 1)
+        XCTAssertEqual(timing.gaps, clock.gapCount)
+        XCTAssertEqual(timing.seconds, try XCTUnwrap(clock.seconds.last), accuracy: 0.0001)
+
+        let asset = AVURLAsset(url: saved.movie)
+        let playable = try await asset.load(.isPlayable)
+        XCTAssertTrue(playable)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        let (image, _) = try await generator.image(at: .zero)
+        XCTAssertEqual(image.width, position == .behind ? 1080 : 1920)
+        XCTAssertEqual(image.height, position == .behind ? 1920 : 1080)
+      }
+    }
+  #endif
+
   func testCaptureWriterPreservesOrientationAndTimestamps() async throws {
     for mount in [FullSwingMount.portrait, .landscape] {
       let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
@@ -505,31 +696,11 @@ final class FullSwingTests: XCTestCase {
         fps: 120, width: 320, height: 180, exposure: 0.001, iso: 400, camera: "test", demo: true)
       let r = try Camera.Recording(url: url, format: capture, mount: mount) { _ in }
       r.writer.startSession(atSourceTime: .zero)
-      var pixel: CVPixelBuffer?
-      XCTAssertEqual(
-        CVPixelBufferCreate(
-          nil, capture.width, capture.height, kCVPixelFormatType_32BGRA,
-          [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary, &pixel),
-        kCVReturnSuccess)
-      let frame = try XCTUnwrap(pixel)
-      var format: CMVideoFormatDescription?
-      XCTAssertEqual(
-        CMVideoFormatDescriptionCreateForImageBuffer(
-          allocator: nil, imageBuffer: frame, formatDescriptionOut: &format), noErr)
-      for i in [0, 1, 2, 4, 5] {
-        var sample: CMSampleBuffer?
-        var time = CMSampleTimingInfo(
-          duration: CMTime(value: 1, timescale: 120),
-          presentationTimeStamp: CMTime(value: Int64(i), timescale: 120), decodeTimeStamp: .invalid)
-        XCTAssertEqual(
-          CMSampleBufferCreateReadyWithImageBuffer(
-            allocator: nil, imageBuffer: frame,
-            formatDescription: try XCTUnwrap(format), sampleTiming: &time, sampleBufferOut: &sample),
-          noErr)
+      for sample in try syntheticSamples(capture) {
         for _ in 0..<100 where !r.input.isReadyForMoreMediaData {
           try await Task.sleep(for: .milliseconds(5))
         }
-        XCTAssertTrue(r.input.append(try XCTUnwrap(sample)))
+        XCTAssertTrue(r.input.append(sample))
       }
       r.input.markAsFinished()
       await r.writer.finishWriting()

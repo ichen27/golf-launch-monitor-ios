@@ -50,6 +50,7 @@ private struct CameraEntry: Identifiable {
   var resume: RoundRecord?
   var options: GameOptions?
   var clips = false
+  var position = PhonePosition.behind
 }
 
 // Keep the camera and the originating game in the same presentation item.
@@ -63,12 +64,13 @@ private struct ImpactEntry: Identifiable {
 }
 
 private enum HomeSheet: Identifiable {
-  case game(GameMap, GameCamera, returning: Bool = false), catalog, more, lab, settings
+  case game(GameMap, GameCamera, returning: Bool = false), catalog, more, recording, lab, settings
   var id: String {
     switch self {
     case .game(let map, _, _): return map.id
     case .catalog: return "catalog"
     case .more: return "more"
+    case .recording: return "recording"
     case .lab: return "lab"
     case .settings: return "settings"
     }
@@ -134,9 +136,11 @@ struct PlayHome: View {
       } done: { impact = nil }
     }
     .fullScreenCover(item: $camera, onDismiss: {
+      DimpleOrientation.apply(nil)
       state.reloadLibrary()
     }) { entry in
-      FullSwingView(map: entry.map, resume: entry.resume, options: entry.options, showClips: entry.clips, golferID: state.golferID)
+      FullSwingView(map: entry.map, resume: entry.resume, options: entry.options,
+        showClips: entry.clips, golferID: state.golferID, position: entry.position)
     }
     .alert("Could not open session", isPresented: Binding(
       get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
@@ -249,7 +253,7 @@ struct PlayHome: View {
         VStack(alignment: .leading, spacing: 0) {
           SetupTitle(title: "More")
           gameRow("Record only", icon: "video", id: "fullSwing") {
-            advance { camera = CameraEntry() }
+            advance { sheet = .recording }
           }
           Divider()
           gameRow("Arc Lab", icon: "slider.horizontal.3", id: "arcLab") {
@@ -261,6 +265,10 @@ struct PlayHome: View {
           }
         }.padding(24)
       }.scrollBounceBehavior(.basedOnSize).presentationDetents([.medium, .large])
+    case .recording:
+      RecordingSetup { position in
+        advance { camera = CameraEntry(position: position) }
+      }
     case .settings:
       PlaySettings()
     case .lab:
@@ -310,6 +318,31 @@ struct PlayHome: View {
         sheet = .game(map, .preferred())
       }
     #endif
+  }
+}
+
+/// Choosing a video position never changes the camera for the next game.
+private struct RecordingSetup: View {
+  @State private var position = PhonePosition.behind
+  @State private var placement = false
+  let proceed: (PhonePosition) -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          SetupTitle(title: "Record only")
+          PositionPicker(selection: $position, recordOnly: true) { placement = true }
+          Text("Record continuously until you tap Stop. No ball detection or scoring. You can skip height and alignment for video.")
+            .font(.subheadline).foregroundStyle(quiet)
+        }.padding(22)
+      }.scrollBounceBehavior(.basedOnSize)
+      Button("Set up camera") { proceed(position) }
+        .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
+        .padding(.horizontal, 22).padding(.vertical, 16)
+    }
+    .presentationDetents([.large]).presentationDragIndicator(.visible)
+    .sheet(isPresented: $placement) { HorizontalGuide() }
   }
 }
 

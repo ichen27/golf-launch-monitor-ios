@@ -319,6 +319,7 @@ final class RecorderTests: XCTestCase {
 
     func testStrikeOpensFromRangeAndPreservesLeadSelection() {
       let app = XCUIApplication()
+      app.launchArguments += ["-testImpactSetup", "-Dimple.leadLensFeet", "5"]
       app.launch()
       XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 10))
       app.buttons["range"].tap()
@@ -333,16 +334,16 @@ final class RecorderTests: XCTestCase {
       let back = app.buttons["returnToSwing"]
       XCTAssertTrue(back.waitForExistence(timeout: 5))
       XCTAssertEqual(back.label, "Range")
-      XCTAssertTrue(app.buttons["strikeDirection"].exists)
+      XCTAssertTrue(app.buttons["impactLensHeight"].exists)
       let ball = app.segmentedControls["strikeBall"]
       XCTAssertTrue(ball.waitForExistence(timeout: 4))
       ball.buttons["Foam"].tap()
       XCTAssertTrue(ball.buttons["Foam"].isSelected)
       let aim = app.buttons["strikeAim"]
       aim.tap()
-      XCTAssertEqual(aim.label, "Cancel")
+      XCTAssertEqual(aim.label, "Cancel alignment")
       aim.tap()
-      XCTAssertEqual(aim.label, "Mark aim")
+      XCTAssertEqual(aim.label, "Align target")
       capture("Lead setup and foam check")
       ball.buttons["Regulation"].tap()
       back.tap()
@@ -535,6 +536,7 @@ final class RecorderTests: XCTestCase {
         if id == "fullSwing" { app.buttons["morePlay"].tap() }
         if id == "clips" { app.buttons["sessions"].tap() }
         openGame(id, in: app, reviewOptions: true)
+        if id == "fullSwing" { openGame("setUpCamera", in: app) }
         if id == "course" || id == "closest" {
           XCTAssertTrue(app.buttons[id == "course" ? "choosePosition" : "setUpCamera"].waitForExistence(timeout: 6))
           XCTAssertFalse(app.buttons["cameraGuide"].exists)
@@ -752,16 +754,109 @@ final class RecorderTests: XCTestCase {
       }
     }
 
-    func testOptionalRecordOnlyStartsWithoutBallLock() throws {
+    func testSideVideoWithoutCalibrationOrBallLock() {
+      for position in ["trail", "lead"] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-recordOnlyFixture", "-Dimple." + position + "LensFeet", "0"]
+        app.launch()
+        openGame("morePlay", in: app)
+        openGame("fullSwing", in: app)
+        openGame("position." + position, in: app)
+        openGame("setUpCamera", in: app)
+        let quick = app.buttons["quickCollection"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 8))
+        XCTAssertTrue(quick.isEnabled)
+        XCTAssertTrue(app.buttons["portraitEnterHeight"].exists)
+        XCTAssertFalse(app.buttons["startPortraitAuto"].exists)
+        capture("Record without setup " + position)
+        quick.tap()
+        let failure = app.staticTexts["portraitStanceHint"]
+        let error = expectation(for: NSPredicate(format: "label CONTAINS 'Camera is not ready'"),
+                                evaluatedWith: failure)
+        wait(for: [error], timeout: 6)
+        XCTAssertTrue(quick.isEnabled)
+        XCTAssertFalse(app.buttons["stopCollection"].exists)
+        app.terminate()
+      }
+    }
+
+    func testAlignedSideRecordingUsesLandscapeSensorPoints() {
+      for position in ["trail", "lead"] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-recordOnlyFixture", "-Dimple." + position + "LensFeet",
+          position == "lead" ? "5.5" : "3"]
+        app.launch()
+        openGame("morePlay", in: app)
+        openGame("fullSwing", in: app)
+        openGame("position." + position, in: app)
+        openGame("setUpCamera", in: app)
+        openGame("portraitQuickAim", in: app)
+        let area = app.descendants(matching: .any)["portraitZone"].firstMatch
+        XCTAssertTrue(area.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(area.frame.width, area.frame.height)
+        let lead = position == "lead"
+        area.coordinate(withNormalizedOffset: CGVector(dx: lead ? 0.25 : 0.4, dy: lead ? 0.6 : 0.8)).tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        area.coordinate(withNormalizedOffset: CGVector(dx: lead ? 0.75 : 0.5, dy: lead ? 0.6 : 0.5)).tap()
+        let start = app.buttons["startCollection"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.isEnabled && start.isHittable)
+        capture("Aligned video " + position)
+        start.tap()
+        let error = expectation(for: NSPredicate(format: "label CONTAINS 'Camera is not ready'"),
+                                evaluatedWith: app.staticTexts["portraitStanceHint"])
+        wait(for: [error], timeout: 6)
+        XCTAssertTrue(start.isEnabled)
+        app.terminate()
+      }
+    }
+
+    func testLeadRoundStartsWithAnEmptyMat() {
       let app = XCUIApplication()
-      app.launchArguments += ["-portraitZoneFixture", "-Dimple.behindLensFeet", "3.5"]
+      app.launchArguments += ["-testImpactSetup", "-Dimple.leadLensFeet", "0"]
+      app.launch()
+      openGame("course", in: app)
+      openGame("position.lead", in: app)
+      openGame("setUpCamera", in: app)
+      let ball = app.segmentedControls["strikeBall"]
+      XCTAssertTrue(ball.waitForExistence(timeout: 8))
+      ball.buttons["Regulation"].tap()
+      let start = app.buttons["startImpact"]
+      XCTAssertFalse(start.exists)
+      openGame("impactLensHeight", in: app)
+      let field = app.alerts.textFields.firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      field.typeText("5.5")
+      app.alerts.buttons["Set height"].tap()
+      openGame("strikeAim", in: app)
+      let frame = app.descendants(matching: .any)["strikeZone"].firstMatch
+      XCTAssertTrue(frame.waitForExistence(timeout: 5))
+      // The setup is drawn clockwise inside its portrait cover.
+      let near = frame.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+      near.tap()
+      XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+      app.buttons["Undo"].tap()
+      near.tap()
+      frame.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+      XCTAssertTrue(start.waitForExistence(timeout: 5))
+      XCTAssertEqual(start.label, "Start round")
+      XCTAssertTrue(start.isEnabled && start.isHittable)
+      capture("Lead round ready")
+      start.tap()
+      XCTAssertTrue(app.buttons["impactKeepRecent"].waitForExistence(timeout: 45))
+      capture("Lead watching")
+    }
+
+    func testRecordOnlyStartsWithoutBallLock() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-recordOnlyFixture", "-Dimple.behindLensFeet", "3.5"]
       app.launch()
       openGame("morePlay", in: app)
       openGame("fullSwing", in: app)
+      openGame("position.behind", in: app)
+      openGame("setUpCamera", in: app)
       let area = app.descendants(matching: .any)["portraitZone"].firstMatch
-      guard area.waitForExistence(timeout: 8) else {
-        throw XCTSkip("Provision a synthetic portrait 7 iron full swing.")
-      }
+      XCTAssertTrue(area.waitForExistence(timeout: 8))
       let start = app.buttons["startCollection"]
       XCTAssertFalse(start.exists)
       app.buttons["portraitQuickAim"].tap()
@@ -1707,18 +1802,20 @@ extension RecorderTests {
   func testStartWithEmptyZone() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()
-      app.launchArguments.append("-exampleRecorder")
+      app.launchArguments += ["-Dimple.trailLensFeet", "0"]
       app.launchArguments.append("-testEmptyZone")
       app.launch()
-      app.buttons["range"].tap()
+      openGame("course", in: app)
+      openGame("position.trail", in: app)
+      openGame("setUpCamera", in: app)
       let next = app.buttons["primary"]
-      XCTAssertTrue(next.waitForExistence(timeout: 8))
-      if app.staticTexts["Capture only · BallNet unavailable"].exists {
+      XCTAssertTrue(app.buttons["trailLensHeight"].waitForExistence(timeout: 8))
+      if app.staticTexts["trailSetupHint"].label.contains("Ball detector missing") {
         throw XCTSkip("Requires the local camera model.")
       }
       XCTAssertTrue(app.otherElements["setupFrame"].exists)
       XCTAssertTrue(app.segmentedControls["trailQuickBall"].exists)
-      XCTAssertFalse(next.isEnabled)
+      XCTAssertFalse(next.exists)
       let walls = app.descendants(matching: .any)["trailGroundGuide"].firstMatch
       XCTAssertTrue(walls.waitForExistence(timeout: 4))
       XCTAssertEqual(walls.value as? String, "Camera aim")
@@ -1728,23 +1825,25 @@ extension RecorderTests {
       XCTAssertTrue(height.waitForExistence(timeout: 3))
       let confirm = app.alerts.buttons["Set height"]
       XCTAssertFalse(confirm.isEnabled)
-      height.typeText("6")
+      height.typeText("62")
       XCTAssertFalse(confirm.isEnabled)
-      height.typeText("5")
+      height.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "2.125")
       XCTAssertTrue(confirm.isEnabled)
       confirm.tap()
       let frame = app.otherElements["setupFrame"]
       XCTAssertTrue(frame.waitForExistence(timeout: 4))
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.81, dy: 0.79)).tap()
-      XCTAssertFalse(next.isEnabled)
+      XCTAssertFalse(next.exists)
       XCTAssertEqual(app.staticTexts["trailZoneStatus"].label, "No ball yet")
       capture("Empty zone")
       app.buttons["trailQuickAim"].tap()
-      XCTAssertFalse(next.isEnabled)
+      XCTAssertFalse(next.exists)
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.945)).tap()
-      XCTAssertFalse(next.isEnabled)
+      XCTAssertFalse(next.exists)
       frame.coordinate(withNormalizedOffset: CGVector(dx: 0.665, dy: 0.715)).tap()
-      XCTAssertTrue(next.isEnabled)
+      XCTAssertTrue(next.waitForExistence(timeout: 4))
+      XCTAssertEqual(next.label, "Start round")
+      XCTAssertTrue(next.isEnabled && next.isHittable)
       XCTAssertEqual(walls.value as? String, "Floor aim")
       capture("Aim without detection")
       next.tap()
