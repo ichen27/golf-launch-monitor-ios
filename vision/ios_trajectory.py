@@ -59,8 +59,15 @@ def export(root, directory):
             if isinstance(net, DenseBall):
                 original = prediction.permute(0, 3, 1, 2).numpy()
             else:
-                original = prediction[0].numpy()
-                converted = converted.reshape(1, 6)[:, :3]
+                # Core ML exports the six raw logits. Compare them before clamping
+                # so saturated log-error outputs cannot conceal a conversion bug.
+                original = model(pair).numpy()
+                converted = converted.reshape(1, 6)
+                np.testing.assert_allclose(
+                    np.clip(converted[:, 3:], -4.5, 2),
+                    prediction[1].numpy(),
+                    atol=0.001,
+                )
             np.testing.assert_allclose(converted, original, atol=0.001)
         target = directory / (type(net).__name__ + ".bin")
         target.write_bytes(core.get_spec().SerializeToString())

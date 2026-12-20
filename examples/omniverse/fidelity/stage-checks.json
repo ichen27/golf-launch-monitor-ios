@@ -1,0 +1,89 @@
+{
+  "71/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "d0112677e8f73bf59ddc8a84389ce99bef595dc82e28825a9eed4f779c08ae77"
+  },
+  "71/motion.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr"
+    ],
+    "pose_samples": 199,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "d0112677e8f73bf59ddc8a84389ce99bef595dc82e28825a9eed4f779c08ae77"
+  },
+  "72/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "7ebf3027ea390b12484e34eb44cd5a04e09944ada70046b72195eded41c9e4de"
+  },
+  "0/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "Grass005_1K-JPG_Color.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "sunset_fairway_2k.hdr"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "98936ce6e25fa3f689b3f6c6647229c87247bd7f95af5b3b517dae6c580ca7b2"
+  },
+  "80/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "Grass005_1K-JPG_Color.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "4a2a497bd6a2490083299908357ec8c92f29f5339da64e19d4c74ad8596ce949"
+  },
+  "25/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr",
+      "sand_01_diff_1k.jpg",
+      "sand_01_nor_gl_1k.jpg"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "713d04c9a7c454ee91b992cb1830a15838a96622d02dcf1363e8cdda6d8efee2"
+  },
+  "89/impact.usdc": {
+    "maps": [
+      "Grass001_1K-JPG_Color.jpg",
+      "Grass001_1K-JPG_NormalGL.jpg",
+      "cotton_jersey_nor_gl_1k.jpg",
+      "limpopo_golf_course_2k.hdr"
+    ],
+    "pose_samples": 128,
+    "validators": 30,
+    "issues": 0,
+    "plan_hash": "89fcbe7e442190e597515db13266c59d1c44614873631769c27c29112a44ce95"
+  }
+}

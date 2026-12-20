@@ -12,11 +12,11 @@ Only the existing session and camera handlers can persist a score or request a c
 
 ## Play and review
 
-1. Choose **Range**, **Play a Course** or **Closest to the Pin**. A session is saved immediately, including when you exit without hitting a ball. Pebble Beach opens at hole 1.
-2. Follow [camera setup](../iOS/README.md#play-a-swing). Enter the lens height, confirm the zone and set the target line. Tap **Start playing**, place one ball in the zone, then wait for Ready and swing. The game plays automatically from the analyzed clip. The simulator offers a labeled example. **Preview controls** opens the manual workflow with presets and, on the course, launch entry and CSV import.
+1. Choose **Range**, **Play a Course → Pebble Beach** or **Closest to the Pin**. Select any round options before choosing the phone position. Back 9 begins on hole 10.
+2. Follow the [camera setup guide](../iOS/README.md#play-a-swing) for the selected position. Start the session, place one ball in the zone and wait for Ready. The game plays automatically from the analyzed clip. The simulator offers a labeled example.
 3. In course play, accept the result to update the lie or complete the hole. A mulligan keeps the original video and marks the stroke as excluded. Replay never adds a shot. Only completed holes contribute to the scorecard. Automatic putts are part of the approach result.
 4. Open **… → Review shots** at any time between shots. **Save & exit** leaves the session open. **Finish session** or **Finish round** closes it for play. Finishing directly on a completed hole also counts its automatic putts.
-5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores an unfinished session, including a course result awaiting a decision. Recordings from before session support appear in **Earlier shots**.
+5. From **Sessions**, open any session for its summary and shot list. Select a shot to watch its video, inspect readings or export the JSON and movie. **Resume** restores the camera and unfinished session, including a course result awaiting a decision. Check alignment again before swinging. Recordings from before session support appear in **Earlier shots**.
 
 ## Saved course replays
 
@@ -55,6 +55,8 @@ When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../cours
 ## What gets saved
 
 Guest retains the original Documents library. Each [signed-in golfer](../iOS/README.md#your-golf-profile) has a separate library under `Library/Application Support/Golfers/<golfer UUID>`. SwingScope records, FullSwings clips, Strike and Horizontal Close bursts stay with the recording owner. Records without a golfer ID belong to Guest. Editing a profile name leaves its library in place.
+
+The [saved camera](../iOS/App/Games.swift) uses `swing` for Behind, `horizontal` for standard Trail, `lead` for Lead and `closeTrail` for the closer Trail mount. Rounds without `cameraModel` fall back to Behind when `portrait` is true and standard Trail otherwise. A historical flag alone cannot establish the mount of every shot.
 
 Inside each SwingScope directory, Sessions/&lt;session UUID&gt;.json holds the stable map ID, mode, title, start and optional end time, and latest game checkpoint. Each &lt;shot UUID&gt; directory holds shot.json and swing.mov. JSON writes use atomic replacement. Timestamps are ISO 8601. Shots refer to the session by roundID and have an independent sequence number, so incomplete swings and mulligans remain identifiable.
 
@@ -100,7 +102,7 @@ The hole number is one-based (1 on the range). Scores has one entry per course h
 
 ### Verify a map change
 
-From the repository root, rebuild the bundled maps and run the physics and bridge tests.
+For solver changes first [regenerate all engine bundles and fixtures](ENGINE.md#rebuild-and-verify). For map-only changes, rebuild the bundled maps and run the physics and bridge tests.
 
 ```sh
 cd course

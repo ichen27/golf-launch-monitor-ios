@@ -6,6 +6,7 @@ struct Burst: Decodable {
   let offset: [Int]
   let matrix: [[Double]]
   let exposure, focal, scan: Double
+  let teeMM: Int?
 }
 
 let detector = try PortraitDetector()
@@ -40,11 +41,12 @@ while true {
     let rows = try detector.candidates(frames)
     let result = try PortraitSolver.solve(
       frames: frames, candidates: rows, address: center, eye: m.eye, matrix: m.matrix,
-      focal: m.focal, offset: m.offset, scan: m.scan, exposure: m.exposure, club: m.club)
+      focal: m.focal, offset: m.offset, scan: m.scan, exposure: m.exposure, club: m.club,
+      teeMM: m.teeMM)
     let seconds = ProcessInfo.processInfo.systemUptime - begin
     let item: [String: Any] = [
       "id": m.id, "setupAccepted": mark != nil, "values": result?.values as Any,
-      "track": result?.track ?? [], "seconds": seconds,
+      "station": result?.station as Any, "track": result?.track ?? [], "seconds": seconds,
     ]
     var encoded = try JSONSerialization.data(withJSONObject: item)
     encoded.append(10)

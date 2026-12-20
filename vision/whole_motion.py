@@ -11,9 +11,10 @@ from pathlib import Path
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from vision.engine_video import EngineSwing, club_name
+from vision.engine_video import EngineSwing, club_name, event_tee
+from vision.omni_equipment import tee_height
 from vision.scene import Camera, rotation, unit
-from vision.shot_matrix import CLUBS
+from vision.shot_matrix import ENGINE_CLUBS
 
 FPS = 240
 IMPACT = 2.0
@@ -84,8 +85,11 @@ class WholeSwing(EngineSwing):
         self.scale = stature / 1.78
         self.tempo = tempo
         self.chip = event.get("shape") == "Chip"
-        self.wood = CLUBS[club_name(event["club"])].family in ("wood", "driver")
-        super().__init__(event, seed, 0.035 if event["club"] == "Driver" else 0.0)
+        club = club_name(event["club"])
+        self.wood = ENGINE_CLUBS[club].family in ("wood", "driver")
+        declared = event_tee(event)
+        self.tee = tee_height(club, {}) if declared is None else declared
+        super().__init__(event, seed, self.tee)
         step = FPS * 4
         bridge = Path(__file__).with_name("whole_motion.mjs")
         payload = dict(delivery=event["delivery"], shape=event.get("shape"), hz=step)

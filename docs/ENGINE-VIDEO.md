@@ -4,6 +4,8 @@ The input to Dimple is a video, a player-selected club and a calibrated setup. T
 
 Try the included [driver shot](../examples/engine-video/capture/inputs/train/6548060fab5f5c61086f/swing.mp4) and [whiff](../examples/engine-video/capture/inputs/train/d94b847d2dd281d6bd65/swing.mp4) in a player with frame stepping. Each is half a second at 240 fps. Both use an illustrative synthetic camera. [One event](../examples/engine-video/event.jsonl) and [the evaluator's answers](../examples/engine-video/capture/answers/train.jsonl) accompany the videos. No phone recording is needed for this example.
 
+For short side-by-side camera checks, see the [Omniverse impact pilot](OMNIVERSE.md).
+
 ## Render
 
 Use the [vision environment](VISION.md) with Python 3.13, a working OpenGL 3.3 context, FFmpeg with libx264, and ffprobe. Run these commands from the repository root. Choose a fresh output directory each time.
