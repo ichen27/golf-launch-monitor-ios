@@ -466,7 +466,7 @@ struct CourseView: View {
             Circle().trim(from: 0, to: min(1, Double(countdown.remaining) / Double(max(1, delay))))
               .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
               .rotationEffect(.degrees(-90))
-            Text("\(countdown.remaining)").font(.serif(22)).monospacedDigit()
+            Text("\(countdown.remaining)").font(.title2.bold()).monospacedDigit()
           }.frame(width: 48, height: 48).accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 1) {
             Text("Shot saved").font(.headline)
@@ -532,7 +532,7 @@ struct CourseView: View {
           ink.opacity(0.5).ignoresSafeArea().onTapGesture { editingDelay = false }
           VStack(alignment: .leading, spacing: 12) {
             HStack {
-              Text("Shot delay").font(.serif(27))
+              Text("Shot delay").font(.title.bold())
               Spacer()
               Button {
                 editingDelay = false

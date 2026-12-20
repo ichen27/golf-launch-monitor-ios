@@ -465,11 +465,11 @@ struct RecorderView: View {
         VStack(alignment: .leading, spacing: 10) {
           switch step {
           case .camera:
-            Text("Position your phone").font(.serif(24)).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Position your phone").font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8)
             Text("This example includes the camera measurements.")
               .font(.subheadline).foregroundStyle(quiet)
           case .zone:
-            Text("Check the ball").font(.serif(25))
+            Text("Check the ball").font(.title2.bold())
             Text("Tap the ball or drag the ring to its center.")
               .font(.subheadline).foregroundStyle(quiet)
             Button {
@@ -487,7 +487,7 @@ struct RecorderView: View {
             }
           case .aim:
             HStack {
-              Text("Aim line").font(.serif(25))
+              Text("Aim line").font(.title2.bold())
               Spacer()
               if aimStage != .first {
                 Button(aimStage == .example ? "Two points" : "Reset", action: clearAim)
@@ -550,7 +550,7 @@ struct RecorderView: View {
       ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Text(title).font(.serif(25))
+        Text(title).font(.title2.bold())
         Spacer(minLength: 4)
         Button {
           ballSheet = true

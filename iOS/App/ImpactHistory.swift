@@ -374,7 +374,7 @@ private struct ImpactPlayback: View {
   private var metrics: some View {
     let m = item.metadata.estimates
     return VStack(alignment: .leading, spacing: 10) {
-      Text(item.reading).font(.serif(26))
+      Text(item.reading).font(.title.bold())
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
       if let ball = item.metadata.practiceBall {

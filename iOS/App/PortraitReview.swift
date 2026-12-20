@@ -18,7 +18,7 @@ struct PortraitReview: View {
     VStack(spacing: 14) {
       HStack {
         VStack(alignment: .leading, spacing: 3) {
-          Text("Behind · \(clip.club)").font(.serif(26))
+          Text("Behind · \(clip.club)").font(.title.bold())
           Text(
             clip.capture.camera == "Synthetic preview"
               ? "Simulated video" : clip.requestedAt.formatted(date: .abbreviated, time: .shortened)
@@ -137,7 +137,7 @@ struct PortraitReview: View {
     }
     if let flight = result.rtxPracticeFlight ?? result.projection {
       HStack(alignment: .firstTextBaseline) {
-        Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
+        Text(String(format: "%.1f", flight.carryYards)).font(.largeTitle.bold()).foregroundStyle(accent)
         Text("yd carry")
         Spacer()
         Text(

@@ -18,7 +18,7 @@ struct PracticeDashboard: View {
   @State private var confirm = false
   @State private var challenge: CarryChallenge?
   @State private var now = Date()
-  private let orange = Color(red: 1, green: 0.5, blue: 0.08)
+  private let orange = accent
   private var key: String { CarryChallenge.key(golfer?.id) }
 
   var body: some View {

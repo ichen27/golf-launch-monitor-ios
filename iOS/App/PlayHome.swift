@@ -115,7 +115,7 @@ struct PlayHome: View {
       launch?()
     }) { item in
       sheetContent(item).foregroundStyle(linen).tint(accent)
-        .presentationBackground(panel).presentationCornerRadius(30)
+        .presentationBackground(ink).presentationCornerRadius(26)
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
     .fullScreenCover(isPresented: $lab) { ShotBuilder() }
@@ -168,10 +168,10 @@ struct PlayHome: View {
   {
     Button(action: action) {
       HStack(spacing: 16) {
-        Image(systemName: icon).frame(width: 26).accessibilityHidden(true)
+        Image(systemName: icon).font(.body).foregroundStyle(quiet).frame(width: 24).accessibilityHidden(true)
         Text(title)
         Spacer()
-        Image(systemName: "chevron.right").font(.subheadline.weight(.medium)).foregroundStyle(quiet)
+        Image(systemName: "arrow.up.right").font(.subheadline.weight(.medium)).foregroundStyle(quiet)
       }.font(.title3.weight(.medium)).padding(.vertical, 12).frame(minHeight: 67)
         .contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityIdentifier(id)
@@ -226,18 +226,19 @@ struct PlayHome: View {
             Button {
               advance { start(course) }
             } label: {
-              VStack(spacing: 0) {
-                if course.id == "pebble" { CoursePhoto(height: 184) }
+              ZStack(alignment: .bottomLeading) {
+                if course.id == "pebble" { CoursePhoto(height: 242) }
+                LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
                 HStack {
                   VStack(alignment: .leading, spacing: 4) {
-                    Text(course.name).font(.title2.bold())
-                    Text(course.summary).font(.subheadline).foregroundStyle(quiet)
+                    Text(course.summary.uppercased()).font(.caption2.bold()).tracking(1.5)
+                    Text(course.name).font(.title.bold()).tracking(-0.6)
                   }
                   Spacer()
-                  Image(systemName: "arrow.right").font(.title3).foregroundStyle(accent)
-                    .accessibilityHidden(true)
-                }.padding(16)
-              }.surface(fill: raised).contentShape(Rectangle())
+                  Image(systemName: "arrow.up.right").font(.title3).accessibilityHidden(true)
+                }.padding(18)
+              }.frame(minHeight: 150).clipShape(RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("course.\(course.id)")
           }
         }.padding(22)

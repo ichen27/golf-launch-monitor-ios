@@ -23,7 +23,7 @@ struct SetupTitle: View {
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     HStack {
-      Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+      Text(title).font(.largeTitle.bold()).tracking(-0.9).accessibilityAddTraits(.isHeader)
       Spacer()
       Button { dismiss() } label: {
         Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
@@ -95,9 +95,9 @@ private struct SettingPicker<Value: Hashable>: View {
       HStack(spacing: 9) {
         Text(title).fontWeight(.medium)
         Spacer()
-        Text(format(selection)).monospacedDigit()
-        Image(systemName: "chevron.down").font(.caption.bold())
-      }.padding(.vertical, 9).frame(minHeight: 58).contentShape(Rectangle())
+        Text(format(selection)).monospacedDigit().foregroundStyle(quiet)
+        Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(quiet)
+      }.padding(.vertical, 6).frame(minHeight: 48).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(format(selection))
   }
 }
@@ -131,7 +131,6 @@ struct GameSetup: View {
   @State private var preview = false
   @State private var placement = false
   @State private var closeSetup = false
-  @Environment(\.dynamicTypeSize) private var typeSize
 
   init(map: GameMap, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
        openPilot: @escaping (ImpactPilot, GameOptions) -> Void,
@@ -155,8 +154,8 @@ struct GameSetup: View {
         gameSettings
       }
     }
-    .presentationDetents(closeSetup || map.mode == .course || typeSize > .large
-      ? [.large] : [.height(map.mode == .closest ? 688 : (position == .trail ? 704 : 630)), .large])
+    .presentationDetents([.large])
+    .presentationDragIndicator(.visible)
     .sheet(isPresented: $placement) { HorizontalGuide() }
     .sheet(isPresented: $preview) {
       HolePreview(numbers: options.holes.numbers, strokes: [])
@@ -177,14 +176,15 @@ struct GameSetup: View {
       ScrollView {
         VStack(spacing: 0) {
           if map.mode == .course {
-            if map.id == "pebble" { CoursePhoto(height: 146) }
+            courseHeading.padding(.horizontal, 23)
           } else {
             SetupTitle(title: map.name).padding(.horizontal, 22).padding(.vertical, 14)
           }
           VStack(alignment: .leading, spacing: 0) {
             PositionPicker(selection: $position) {
               placement = true
-            }.padding(.top, map.mode == .course ? 18 : 2).padding(.bottom, 12)
+            }.padding(.vertical, 12)
+            Divider()
             if position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
@@ -194,8 +194,9 @@ struct GameSetup: View {
                   }
                   Spacer()
                   Image(systemName: "chevron.right").foregroundStyle(accent)
-                }.padding(12).surface(radius: 12, fill: raised)
-              }.buttonStyle(.plain).accessibilityIdentifier("horizontalClose").padding(.bottom, 8)
+                }.padding(.vertical, 10).contentShape(Rectangle())
+              }.buttonStyle(.plain).accessibilityIdentifier("horizontalClose")
+              Divider()
             }
             if map.mode == .course {
               courseSettings
@@ -206,7 +207,6 @@ struct GameSetup: View {
               Divider()
             }
             if map.mode == .shotLab {
-              Divider()
               Text(position == .lead
                 ? "Check launch, club delivery and contact. Review saved frames in Sessions → Saved impacts."
                 : "See your swing alongside the latest shot. Switch to Numbers or Impact for a closer look.")
@@ -224,6 +224,7 @@ struct GameSetup: View {
           }.padding(.horizontal, 23)
         }
       }.scrollBounceBehavior(.basedOnSize)
+      Divider()
       Button(position == .trail ? "Set up standard Trail camera" : "Set up camera") {
         let camera = position.camera
         options.remember(for: map)
@@ -234,22 +235,28 @@ struct GameSetup: View {
     }
   }
 
-  private var courseSettings: some View {
-    VStack(alignment: .leading, spacing: 0) {
+  private var courseHeading: some View {
+    VStack(spacing: 15) {
       HStack {
         VStack(alignment: .leading, spacing: 5) {
           Text(map.summary.uppercased())
             .font(.caption2.bold()).tracking(1.5).foregroundStyle(quiet)
-          Text(map.name).font(.title.bold())
+          Text(map.name).font(.title.bold()).tracking(-0.6)
         }
         Spacer()
         if map.id == "pebble", HoleLayout.pebble != nil {
           Button { preview = true } label: {
             Label("Preview holes", systemImage: "map").labelStyle(.iconOnly).font(.title3)
-              .frame(width: 46, height: 46).background(raised, in: Circle())
+              .frame(width: 46, height: 46).foregroundStyle(linen).background(panel, in: Circle())
           }.buttonStyle(.plain).accessibilityIdentifier("previewHoles")
         }
-      }.padding(.top, 22).padding(.bottom, 6)
+      }.padding(.top, 3)
+      Divider()
+    }
+  }
+
+  private var courseSettings: some View {
+    VStack(alignment: .leading, spacing: 0) {
       SettingPicker(title: "Holes", selection: $options.holes,
         choices: GameOptions.Holes.allCases.filter { ($0.numbers.last ?? 0) <= map.holes },
         format: { $0.rawValue }).accessibilityIdentifier("roundHoles")

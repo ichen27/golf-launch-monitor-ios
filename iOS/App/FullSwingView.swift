@@ -1074,7 +1074,7 @@ struct FullSwingView: View {
             cameraHeight
             Divider()
             VStack(alignment: .leading, spacing: 12) {
-              Text("Your ball").font(.serif(24))
+              Text("Ball type").font(.title3.bold())
               HStack(spacing: 10) {
                 ballOption("Regulation", foam: false)
                 ballOption("Foam", foam: true)
@@ -1093,7 +1093,7 @@ struct FullSwingView: View {
             Divider()
           }
           VStack(alignment: .leading, spacing: 14) {
-            Text("Behind the ball").font(.serif(26))
+            Text("Behind the ball").font(.title.bold())
             setupTip("iphone", "Stand the phone upright", "About 2.5 m back and 48 cm toward your feet. Keep both shoes and the raised club in view.")
             if recorder.zoneMode {
               setupTip("viewfinder", "Frame the hitting zone", "Tap the mat to move the box. Drag a corner to resize it.")

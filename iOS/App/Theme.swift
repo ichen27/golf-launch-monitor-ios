@@ -3,11 +3,11 @@ import SwiftUI
 import UIKit
 
 // Shared neutral surfaces leave orange for selection, flight and the Dimple mark.
-let accent = Color(red: 1, green: 0.565, blue: 0.282)
+let accent = Color(red: 1, green: 0.50, blue: 0.08)
 let glow = Color(red: 1, green: 0.722, blue: 0.439)
-let ink = Color(red: 0.067, green: 0.071, blue: 0.078)
-let panel = Color(red: 0.110, green: 0.114, blue: 0.125)
-let raised = Color(red: 0.155, green: 0.159, blue: 0.17)
+let ink = Color.black
+let panel = Color(white: 0.072)
+let raised = Color(white: 0.135)
 let linen = Color(white: 0.975)
 let quiet = Color(red: 0.71, green: 0.715, blue: 0.735)
 let faint = Color(white: 0.59)
@@ -47,39 +47,28 @@ enum Brand {
   }
 }
 
-extension Font {
-  /// Fraunces Soft for headlines and large numbers. The size follows Dynamic Type.
-  static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle = .title2) -> Font {
-    .custom(Brand.serif, size: size, relativeTo: style)
-  }
-
-  static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-    .custom(Brand.serifItalic, size: size, relativeTo: style)
-  }
-}
-
 extension View {
   /// A solid card.
-  func surface(radius: CGFloat = 18, fill: Color = panel) -> some View {
+  func surface(radius: CGFloat = 12, fill: Color = panel) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return background(fill).clipShape(shape)
-      .overlay(shape.strokeBorder(linen.opacity(0.13), lineWidth: 0.8).allowsHitTesting(false))
+      .overlay(shape.strokeBorder(linen.opacity(0.085), lineWidth: 0.7).allowsHitTesting(false))
   }
 
   /// A control that floats over the camera or the course and lets the scene show through.
-  func frost(radius: CGFloat = 999, tint: Color = ink.opacity(0.5)) -> some View {
+  func frost(radius: CGFloat = 14, tint: Color = ink.opacity(0.72)) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return background {
-      shape.fill(.ultraThinMaterial).overlay(shape.fill(tint))
+      shape.fill(tint)
     }
     .clipShape(shape)
-    .overlay(shape.strokeBorder(linen.opacity(0.2), lineWidth: 0.8).allowsHitTesting(false))
+    .overlay(shape.strokeBorder(linen.opacity(0.17), lineWidth: 0.8).allowsHitTesting(false))
   }
 
-  /// A full-width row set into a frosted panel.
+  /// Picker on a dark background.
   func field(height: CGFloat = 44) -> some View {
     padding(.horizontal, 15).frame(minHeight: height)
-      .background(linen.opacity(0.09), in: Capsule())
+      .background(linen.opacity(0.08), in: RoundedRectangle(cornerRadius: 11))
   }
 
   func reviewSurface() -> some View {
@@ -89,15 +78,15 @@ extension View {
   }
 }
 
-/// The frosted pill used for every secondary control.
+/// Compact secondary action on camera, course and review screens.
 struct ToolButton: ButtonStyle {
   @Environment(\.isEnabled) private var enabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.subheadline.weight(.medium)).foregroundStyle(linen)
       .padding(.horizontal, 16).frame(minHeight: 42)
-      .frost(tint: configuration.isPressed ? accent.opacity(0.34) : ink.opacity(0.5))
+      .frost(tint: configuration.isPressed ? raised : panel.opacity(0.91))
       .opacity(enabled ? 1 : 0.45)
-      .contentShape(Capsule()).frame(minHeight: 44)
+      .contentShape(Rectangle()).frame(minHeight: 44)
   }
 }
 
@@ -108,7 +97,7 @@ struct GoButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.subheadline.bold()).foregroundStyle(ink)
       .padding(.horizontal, 22).frame(maxWidth: .infinity, minHeight: 46)
-      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 15))
+      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
       .opacity(enabled ? 1 : 0.48)
       .contentShape(Rectangle())
   }

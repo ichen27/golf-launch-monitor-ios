@@ -171,7 +171,7 @@ struct StrikeView: View {
             .disabled(busy)
           Spacer()
           Text(monitor.watching ? (monitor.close ? "Trail impact" : "Lead side") : "Camera setup")
-            .font(.serif(20)).lineLimit(1).minimumScaleFactor(0.75)
+            .font(.headline).lineLimit(1).minimumScaleFactor(0.75)
           HandsFreeButton(assist: assist)
           Spacer()
           Button("Done") { leave(returning: false) }.disabled(busy)
@@ -519,7 +519,7 @@ struct StrikeView: View {
         .font(.caption2.bold()).foregroundStyle(accent)
     }
     if let launch = shot.launch {
-      Text(String(format: "%.1f mph", launch.mph)).font(.serif(27)).foregroundStyle(linen)
+      Text(String(format: "%.1f mph", launch.mph)).font(.title.bold()).foregroundStyle(linen)
       Text(String(format: "%.1f° launch   %+.1f° direction", launch.elevation, launch.direction))
         .monospacedDigit()
       if let flight = shot.flight {
@@ -540,7 +540,7 @@ struct StrikeView: View {
         Text(shot.spin.reason).font(.caption2).foregroundStyle(caution)
       }
     } else if shot.burst.foam == nil {
-      Text("No read").font(.serif(24)).foregroundStyle(caution)
+      Text("No read").font(.title2.bold()).foregroundStyle(caution)
       if monitor.close {
         Text("Check the mount, add light and keep early flight visible to the right.")
       } else {
