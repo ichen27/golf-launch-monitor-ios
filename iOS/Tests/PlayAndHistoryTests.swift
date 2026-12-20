@@ -217,11 +217,14 @@ final class PlayAndHistoryTests: XCTestCase {
     let unscored = clip(UUID(), 2)
     var kept = clip(UUID(), 3)
     kept.automatic = .init(session: round.id, sequence: 3, detectedAt: nil, reviewOnly: true)
+    var obscured = clip(UUID(), 4)
+    obscured.automatic?.reviewOnly = true
+    XCTAssertFalse(obscured.manuallyKept)
     let summary = SessionSummary(round, shots: [scored, discarded, pending, review, shot(in: RoundRecord(.range))],
-                                 clips: [clip(scored.id, 1), unscored, kept])
+                                 clips: [clip(scored.id, 1), unscored, kept, obscured])
     XCTAssertEqual(summary.accepted.map(\.id), [scored.id])
-    XCTAssertEqual(summary.recordings, Set([scored.id, unscored.id, kept.id]))
-    XCTAssertEqual(summary.unlinked.map(\.id), [unscored.id, kept.id])
+    XCTAssertEqual(summary.recordings, Set([scored.id, unscored.id, kept.id, obscured.id]))
+    XCTAssertEqual(summary.unlinked.map(\.id), [unscored.id, kept.id, obscured.id])
     XCTAssertEqual(summary.unlinkedAttempts, 1)
   }
 

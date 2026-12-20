@@ -45,6 +45,7 @@ enum PortraitMode: String, CaseIterable {
   @Published private(set) var saving = 0
   @Published private(set) var keeping = false
   @Published private(set) var lastKept: FullSwingClip?
+  @Published private(set) var lastReview: FullSwingClip?
   @Published var keepStatus: String?
   @Published private(set) var count = 0
   @Published private(set) var reads = 0
@@ -91,7 +92,8 @@ enum PortraitMode: String, CaseIterable {
   private var reply: GameReply?
   private var token = UUID()
   private var monitor: PortraitMonitor?
-  private var capturing = Set<UUID>()
+  private enum CaptureKind { case departure, review }
+  private var capturing = [UUID: CaptureKind]()
   private var last: UUID?
 
   private let selectedMap: GameMap?
@@ -239,6 +241,9 @@ enum PortraitMode: String, CaseIterable {
     keeping = false
     keepStatus = nil
     lastKept = nil
+    lastReview = recordings.filter { $0.automatic?.reviewOnly == true && !$0.manuallyKept }.max {
+      ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0)
+    }
     reads = 0
     latest = nil
     latestLabShot = nil
@@ -257,7 +262,7 @@ enum PortraitMode: String, CaseIterable {
       count = summary.recordings.count
       reads = summary.accepted.count
       latestLabShot = summary.accepted.first
-      latest = recordings.filter { !$0.manuallyKept }.max {
+      latest = recordings.filter(SessionSummary.isAttempt).max {
         ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0)
       }
       last = latest?.id ?? latestLabShot?.id
@@ -355,15 +360,18 @@ enum PortraitMode: String, CaseIterable {
       if candidateEligible == nil { candidateEligible = canPlay }
       armed = false
     case .review(let id):
+      // The ball was hidden. Save footage without replacing the last
+      // attempt or consuming a watch, even while its analysis is pending.
+      guard capturing[id] == nil else { return }
       candidateEligible = nil
-      capturing.insert(id)
+      restingBall = nil
+      armed = false
+      capturing[id] = .review
       saving = capturing.count
-      last = id
-      reading = nil
-      feedback = "Saving video for review"
     case .departure(let id):
       restingBall = nil
-      guard capturing.insert(id).inserted else { return }
+      guard capturing[id] == nil else { return }
+      capturing[id] = .departure
       last = id
       captureFailure = nil
       missedID = nil
@@ -388,18 +396,21 @@ enum PortraitMode: String, CaseIterable {
         keepStatus = "Video copy failed · " + error.localizedDescription
       }
     case .saved(let clip):
-      guard capturing.remove(clip.id) != nil else { return }
+      guard let kind = capturing.removeValue(forKey: clip.id) else { return }
       count += 1
       saving = capturing.count
-      if (clip.alignment == nil || clip.automatic?.reviewOnly == true) && reservation == clip.id {
-        reservation = nil
+      if kind == .review || clip.automatic?.reviewOnly == true {
+        if reservation == clip.id { reservation = nil }
+        if (clip.automatic?.sequence ?? 0) >= (lastReview?.automatic?.sequence ?? 0) {
+          lastReview = clip
+          keepStatus = "Video saved in Clips · No shot confirmed"
+        }
+        return
       }
+      if clip.alignment == nil && reservation == clip.id { reservation = nil }
       if last == clip.id {
         latest = clip
-        if clip.automatic?.reviewOnly == true {
-          missedID = clip.id
-          feedback = "No score · Check saved video"
-        } else if clip.alignment == nil {
+        if clip.alignment == nil {
           missedID = clip.id
           feedback =
             clip.automatic?.zone == nil
@@ -413,8 +424,12 @@ enum PortraitMode: String, CaseIterable {
         }
       }
     case .failed(let id, let error):
-      capturing.remove(id)
+      let kind = capturing.removeValue(forKey: id)
       saving = capturing.count
+      if kind == .review {
+        keepStatus = "Review video could not be saved · " + error
+        return
+      }
       if reservation == id { reservation = nil }
       if last == id {
         captureFailure = error
@@ -425,6 +440,7 @@ enum PortraitMode: String, CaseIterable {
   }
 
   func analyzed(_ clip: FullSwingClip, _ outcome: Result<PortraitAnalysis, Error>) {
+    guard clip.automatic?.reviewOnly != true else { return }
     let eligible = reservation == clip.id
     // Late captures and swings during review stay in Clips only.
     if mode == .shotLab && !eligible { return }

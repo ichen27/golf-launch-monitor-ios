@@ -69,6 +69,50 @@ final class PortraitDisplayTests: XCTestCase {
     }
   }
 
+  @MainActor func testReviewVideoStaysSeparateFromSwingFeedback() {
+    let play = PortraitPlay(map: nil)
+    let session = UUID()
+    func review(_ number: Int) -> FullSwingClip {
+      FullSwingClip(
+        id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+        capture: FlightMovie.format, viewpoint: .trailArm, lensCM: 90, teeMM: 0,
+        alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil,
+        automatic: .init(session: session, sequence: number, detectedAt: Date(), reviewOnly: true))
+    }
+    let earlier = review(1)
+    let later = review(2)
+    play.receive(.armed)
+    play.receive(.checking)
+    play.receive(.review(earlier.id))
+    XCTAssertFalse(play.checking)
+    XCTAssertFalse(play.armed)
+    XCTAssertNil(play.reservation)
+    play.receive(.review(later.id))
+    XCTAssertEqual(play.saving, 2)
+    play.receive(.saved(later))
+    play.receive(.saved(earlier))
+    play.receive(.saved(later))
+    play.analyzed(later, .failure(Issue("No trajectory")))
+    XCTAssertEqual(play.lastReview?.id, later.id)
+    XCTAssertEqual(play.count, 2)
+    XCTAssertEqual(play.reads, 0)
+    XCTAssertEqual(play.saving, 0)
+    XCTAssertNil(play.latest)
+    XCTAssertNil(play.lastKept)
+    XCTAssertNil(play.missedID)
+    XCTAssertTrue(play.feedback.isEmpty)
+    XCTAssertEqual(play.keepStatus, "Video saved in Clips · No shot confirmed")
+
+    let failed = UUID()
+    play.receive(.review(failed))
+    play.receive(.failed(failed, "No storage"))
+    XCTAssertEqual(play.saving, 0)
+    XCTAssertEqual(play.count, 2)
+    XCTAssertNil(play.missedID)
+    XCTAssertEqual(play.keepStatus, "Review video could not be saved · No storage")
+    XCTAssertEqual(play.lastReview?.id, later.id)
+  }
+
   @MainActor func testShotSaveFailureDoesNotAnnounceAMissedSwing() {
     let play = PortraitPlay()
     let setup = FullSwingClip(

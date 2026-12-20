@@ -65,6 +65,55 @@ import SwiftUI
   }
 #endif
 
+/// A height entered for one physical mount is never evidence for another.
+struct SideLensHeight: Equatable {
+  let feet: Double
+  var centimeters: Int { Int((feet * PortraitLensHeight.metersPerFoot * 100).rounded()) }
+  var display: String { feet.formatted(.number.precision(.fractionLength(0...3))) }
+
+  private init?(feet: Double, position: PhonePosition) {
+    guard position != .behind, feet.isFinite,
+      (position == .lead ? 1.64...8.2 : 0.33...5.25).contains(feet) else { return nil }
+    self.feet = feet
+  }
+
+  init?(_ input: String, position: PhonePosition) {
+    let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+      .replacingOccurrences(of: ",", with: ".")
+    guard text.range(of: #"^[0-9]+([.][0-9]{1,3})?$"#, options: .regularExpression) != nil,
+      let feet = Double(text) else { return nil }
+    self.init(feet: feet, position: position)
+  }
+
+  static func load(_ position: PhonePosition, defaults: UserDefaults = .standard) -> Self? {
+    Self(feet: defaults.double(forKey: "Dimple.\(position.rawValue)LensFeet"), position: position)
+  }
+
+  func save(_ position: PhonePosition, defaults: UserDefaults = .standard) {
+    guard Self(feet: feet, position: position) != nil else { return }
+    defaults.set(feet, forKey: "Dimple.\(position.rawValue)LensFeet")
+  }
+}
+
+extension View {
+  func sideHeightEntry(
+    _ position: PhonePosition, presented: Binding<Bool>, input: Binding<String>,
+    apply: @escaping (SideLensHeight) -> Void
+  ) -> some View {
+    let range = position == .lead ? "1.64–8.2 ft" : "0.33–5.25 ft"
+    let height = SideLensHeight(input.wrappedValue, position: position)
+    return alert("Camera height", isPresented: presented) {
+      TextField(range, text: input).keyboardType(.decimalPad)
+      Button("Cancel", role: .cancel) {}
+      Button("Set height") {
+        if let height { apply(height) }
+      }.disabled(height == nil)
+    } message: {
+      Text("Measure from the mat to the center of the rear lens in decimal feet (\(range)). Enter 3.5 for 3 ft 6 in.")
+    }
+  }
+}
+
 enum AimStage {
   case first, second, aligned, example
 }
@@ -83,8 +132,8 @@ struct RecorderView: View {
   private var lab: Bool { state.round?.mode == .shotLab }
   @State private var step: SetupStep = .zone
   @State private var enteringHeight = false
-  @State private var lensCM = ""
-  @State private var heightEntered = false
+  @State private var lensFeet = ""
+  @State private var trailHeight: SideLensHeight?
   @State private var aimStage: AimStage = .first
   @State private var captured: Shot?
   @State private var leaveMenu = false
@@ -210,12 +259,24 @@ struct RecorderView: View {
     }
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
+    .onChange(of: state.calibration.matStart) { _, mark in
+      if !state.demo && mark == nil && aimStage != .first {
+        aimStage = .first
+        step = .zone
+      }
+    }
     .onChange(of: aimStage) { _, stage in
       // Ground marks stay fixed as the box moves to a different hitting spot.
       if !state.demo && stage == .aligned { step = .zone }
     }
     .onChange(of: state.calibration.height) { _, _ in
-      if height && !state.demo { heightEntered = true }
+      guard height && !state.demo else { return }
+      // The optional ball-outline tool and legacy centimetre slider change the same setting.
+      let feet = state.calibration.height / PortraitLensHeight.metersPerFoot
+      if let entry = SideLensHeight(String(format: "%.3f", max(0.33, feet)), position: .trail) {
+        trailHeight = entry
+        entry.save(.trail)
+      }
     }
     .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
@@ -248,16 +309,10 @@ struct RecorderView: View {
     .sheet(isPresented: $ballSheet) { BallSettings(state: state) }
     .sheet(isPresented: $height) { Heights(state: state) }
     .sheet(isPresented: $help) { Help() }
-    .alert("Lens height", isPresented: $enteringHeight) {
-      TextField("10–160 cm", text: $lensCM).keyboardType(.numberPad)
-      Button("Cancel", role: .cancel) {}
-      Button("Set height") {
-        guard let measuredHeight else { return }
-        state.calibration.height = measuredHeight
-        heightEntered = true
-      }.disabled(measuredHeight == nil)
-    } message: {
-      Text("Measure from the hitting surface to the center of the rear lens in centimeters.")
+    .sideHeightEntry(.trail, presented: $enteringHeight, input: $lensFeet) { entry in
+      trailHeight = entry
+      entry.save(.trail)
+      state.calibration.height = Double(entry.centimeters) / 100
     }
     .alert(
       Brand.name,
@@ -280,23 +335,25 @@ struct RecorderView: View {
     .accessibilityLabel("Adjust target " + label)
   }
   private func resetGuide() {
-    heightEntered = false
+    trailHeight = state.demo ? nil : SideLensHeight.load(.trail)
     step = state.demo ? .aim : .zone
     if state.demo {
       aimStage = state.calibration.matStart == nil ? .example : .aligned
     } else {
+      if let trailHeight { state.calibration.height = Double(trailHeight.centimeters) / 100 }
+      state.calibration.screenEdge = false
       clearAim()
     }
   }
 
   private func clearAim() {
     aimStage = .first
-    state.calibration.matStart = nil
+    state.beginTrailAim(nil)
   }
 
-  private var measuredHeight: Double? {
-    guard let cm = Int(lensCM), (10...160).contains(cm) else { return nil }
-    return Double(cm) / 100
+  private func editTrailHeight() {
+    lensFeet = trailHeight?.display ?? ""
+    enteringHeight = true
   }
 
   private var aimIssue: String? {
@@ -336,24 +393,29 @@ struct RecorderView: View {
     }
   }
 
+  private var trailIssue: String? {
+    if !Assets.hasDetector { return "Ball detector missing. Use Record only for video." }
+    if state.preview == nil || state.format == nil { return "Starting camera…" }
+    if state.busy { return "Finishing the previous capture…" }
+    if let issue = state.trailScoringIssue { return issue }
+    if let issue = state.trailMountIssue { return issue }
+    return aimIssue
+  }
+
   private var trailHint: String {
-    if !Assets.hasDetector { return "Capture only · BallNet unavailable" }
-    if state.preview == nil { return "Starting camera…" }
-    if state.calibration.up.y <= 0.7 { return "Level the phone with the top edge left." }
+    if !Assets.hasDetector, let issue = trailIssue { return issue }
+    if trailHeight == nil { return "Measure from the mat to the rear lens in feet." }
+    if let issue = state.trailMountIssue { return issue }
     if step == .aim { return aimIssue ?? "Drag either point to adjust." }
-    if !heightEntered { return "Move the box onto the mat. Enter the rear lens height." }
-    if state.gameSetup == nil || (!state.demo && state.zone.ground(state.calibration) == nil) {
-      return "Move the box off the stripes or check lens height."
-    }
-    if aimStage == .aligned, let issue = aimIssue { return issue }
+    if aimStage != .aligned { return "Tap the hitting spot or drag the box. Leave the mat empty if needed." }
+    if let issue = trailIssue { return issue }
     if state.slowScan || state.outsideBall != nil || (state.candidate != nil && !state.candidateUsable) {
       return state.placementHint
     }
     if state.format?.lightWarning == true { return "Add light around the hitting spot." }
-    if aimStage != .aligned { return "Walls follow the camera. Mark aim along the mat." }
     return state.canStartTracking
       ? "Ball found. Wait for Ready after starting."
-      : "Start with an empty mat or test one ball in the box."
+      : "Target aligned. Start with an empty mat or test one ball in the box."
   }
 
   private var trailEquipment: some View {
@@ -402,16 +464,15 @@ struct RecorderView: View {
   private func trailSetup(_ startGame: @escaping (Bool) -> Void) -> some View {
     let marking = step == .aim
     let aligned = aimStage == .aligned
-    let issue = state.trailScoringIssue
-    let ready = issue == nil && heightEntered && aligned && aimIssue == nil && Assets.hasDetector
-      && state.preview != nil && state.format != nil && !state.busy
+    let issue = trailIssue
     return VStack(alignment: .leading, spacing: 7) {
+      Text(trailHint).font(.subheadline.weight(.medium))
+        .foregroundStyle(aligned && issue != nil ? caution : linen)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        .accessibilityIdentifier("trailSetupHint")
       ScrollView {
         VStack(alignment: .leading, spacing: 6) {
-          Text(trailHint).font(.subheadline).foregroundStyle(marking ? linen : quiet)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .accessibilityIdentifier("trailSetupHint")
           if marking {
             Picker("Alignment", selection: Binding(
               get: { state.calibration.screenEdge == true },
@@ -423,36 +484,48 @@ struct RecorderView: View {
               Text("Mat edge").tag(false)
               Text("Screen edge").tag(true)
             }.pickerStyle(.segmented)
+            if aimStage == .second {
+              Button("Undo") { clearAim() }.frame(minHeight: 44)
+            }
           } else {
             ballPicker.accessibilityIdentifier("trailQuickBall")
+            if let trailHeight {
+              HStack {
+                Button(action: editTrailHeight) {
+                  Label(trailHeight.display + " ft", systemImage: "ruler")
+                }.frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
+                Spacer()
+                if aligned {
+                  Button("Realign") { clearAim(); step = .aim }
+                    .frame(minHeight: 44).accessibilityIdentifier("trailQuickAim")
+                }
+              }.font(.subheadline.bold()).foregroundStyle(accent)
+            }
+            trailEquipment
+            if !lab { ShotDelayMenu() }
           }
-          HStack {
-            Button {
-              lensCM = heightEntered ? String(Int((state.calibration.height * 100).rounded())) : ""
-              enteringHeight = true
-            } label: {
-              Label(heightEntered
-                ? String(format: "Lens %.0f cm", state.calibration.height * 100) : "Lens height",
-                systemImage: "ruler")
-            }.frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
-            Spacer(minLength: 4)
-            Button(marking ? "Cancel" : aligned ? "Clear aim" : "Mark aim") {
-              clearAim()
-              step = marking || aligned ? .zone : .aim
-            }.frame(minHeight: 44).accessibilityIdentifier("trailQuickAim")
-          }.font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(accent)
-          trailEquipment
-          if let issue {
-            Text(issue).font(.footnote).foregroundStyle(linen)
-              .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trailScoringIssue")
-          }
-          if !lab { ShotDelayMenu() }
         }
       }.scrollBounceBehavior(.basedOnSize)
-      Button(startLabel) {
-        state.lockForPlay()
-        if state.phase == .ready { startGame(true) }
-      }.buttonStyle(GoButton()).accessibilityIdentifier("primary").disabled(!ready)
+      if trailHeight == nil {
+        Button("Enter camera height", action: editTrailHeight)
+          .buttonStyle(GoButton()).accessibilityIdentifier("trailLensHeight")
+      } else if let issue = state.trailMountIssue, !marking {
+        Button("Check setup") { state.notice = issue }
+          .buttonStyle(GoButton()).accessibilityIdentifier("trailSetupIssue")
+      } else if marking || !aligned {
+        Button(marking ? "Cancel alignment" : "Align target") {
+          clearAim()
+          step = marking ? .zone : .aim
+        }.buttonStyle(GoButton()).accessibilityIdentifier("trailQuickAim")
+      } else if let issue {
+        Button("Check setup") { state.notice = issue }
+          .buttonStyle(GoButton()).accessibilityIdentifier("trailSetupIssue")
+      } else {
+        Button(startLabel) {
+          state.lockForPlay()
+          if state.phase == .ready { startGame(true) }
+        }.buttonStyle(GoButton()).accessibilityIdentifier("primary")
+      }
     }
   }
 
@@ -706,9 +779,9 @@ struct AlignmentView: View {
                 if step == .zone {
                   if state.demo { state.markBall(point) } else { state.setZone(point) }
                 }
-                if step == .aim {
+                if step == .aim, state.trailMountIssue == nil {
                   if aimStage == .first {
-                    state.calibration.matStart = point
+                    state.beginTrailAim(point)
                     aimStage = .second
                   } else {
                     state.calibration.target = point

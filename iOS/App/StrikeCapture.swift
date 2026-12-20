@@ -214,7 +214,7 @@ final class StrikeProcessor {
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
     if close, abs(tilt - StrikeCapture.closeTilt) > 3 { return "Tilt the camera down to 52°" }
     if !(45...75).contains(tilt) { return "Tilt the camera down 45°–75°" }
-    if abs(roll) > 1.5 { return "Level the long edge of the phone" }
+    if abs(roll) > 1.5 { return "Level the long edge to within ±1.5°" }
     return nil
   }
 

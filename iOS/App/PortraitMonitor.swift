@@ -105,6 +105,7 @@ final class PortraitMonitor {
   private var pending: Pending?
   private var lastFrame: Double?
   private var lastImpact = -Double.infinity
+  private var lastReview = -Double.infinity
   var sound: ImpactSound?
   private var peaks = [Double]()
 
@@ -189,6 +190,10 @@ final class PortraitMonitor {
         temporal?.reset()
       }
     #endif
+    // A regulation ball stays locked while the club crosses it. Freeze
+    // the tee and the current game watch at the first obscured frame.
+    if state == .armed && trigger.checkingDeparture { return .checking }
+    if trigger.coverExpired { flushPending() }
     if state == .armed, let center = trigger.center {
       if heightAnchor.map({ $0.distance(center) > 1 }) ?? true { resetHeight(center) }
     } else if state == .searching || state == .lowContrast {
@@ -251,7 +256,7 @@ final class PortraitMonitor {
     buffer.append(sample)
     copyIfRequested(up: up, info: info())
     if firstTime == nil { firstTime = time }
-    if let lastFrame, time - lastFrame > 0.10 {
+    if let lastFrame, time - lastFrame > trigger.maximumFrameGap {
       flushPending()
       peaks.removeAll()
     }
@@ -280,6 +285,8 @@ final class PortraitMonitor {
         cover: trigger.coverDuration)
       resetHeight()
     }
+    // A verified return or a stable replacement cancels the tentative
+    // save. Only a timed-out or interrupted cover needs a review clip.
     if state != .checking { pending = nil }
     let warming = time - (firstTime ?? time) < 2
     let next: PortraitTrigger.State =
@@ -301,7 +308,14 @@ final class PortraitMonitor {
   private func save(_ candidate: Pending, reviewOnly: Bool = false, cover: Double = 0) {
     let impact = candidate.time
     guard impact - lastImpact > 0.6, zone?.contains(candidate.ball) != false else { return }
-    lastImpact = impact
+    if reviewOnly {
+      // An uncertain event within the previous review's follow-through
+      // already has video. It must never suppress a subsequent departure.
+      guard impact - lastReview > 1.3 else { return }
+      lastReview = impact
+    } else {
+      lastImpact = impact
+    }
     let date = candidate.date
     var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
     if cover > 0 { take.automatic?.coverSeconds = cover }

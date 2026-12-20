@@ -75,6 +75,16 @@ enum FullSwingMount: String, Codable {
     }
   }
 
+  /// Video needs only the correct display rotation. A high Lead mount has
+  /// very little vertical gravity in the image, even with zero roll.
+  func orientedForVideo(_ up: V3) -> Bool {
+    guard abs(simd_length(up) - 1) < 0.025 else { return false }
+    switch self {
+    case .portrait: return -up.x > max(0.08, abs(up.y))
+    case .landscape: return up.y > max(0.08, abs(up.x))
+    }
+  }
+
   func transform(height: Int) -> CGAffineTransform {
     switch self {
     case .portrait: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: CGFloat(height), ty: 0)
@@ -84,13 +94,15 @@ enum FullSwingMount: String, Codable {
 }
 
 enum FullSwingViewpoint: String, Codable {
-  case trailArm, rear
+  // "rear" is the existing landscape Trail position on disk.
+  case trailArm, rear, lead
 
   var mount: FullSwingMount { self == .trailArm ? .portrait : .landscape }
-  var lensCM: Int { self == .trailArm ? 90 : 89 }
-  var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : 18 }
+  var lensCM: Int { self == .trailArm ? 90 : self == .lead ? 160 : 89 }
+  var angle: Double { self == .trailArm ? atan2(0.48, 2.5) * 180 / .pi : self == .lead ? 90 : 18 }
   var pitch: Double {
     if self == .trailArm { return 0 }
+    if self == .lead { return 58 }
     let aim = 0.35
     let distance = self == .trailArm ? 2.5 : 1.86
     return atan2(Double(lensCM) / 100 - aim, distance) * 180 / .pi
@@ -271,8 +283,9 @@ struct FullSwingClip: Codable, Identifiable {
   // Long takes keep exact per-frame times in the movie. Never load the whole
   // session into the single-swing clock, analysis or replay pipeline.
   struct Continuous: Codable {
-    let zone: PortraitZone
-    let lensFeet: Double
+    // Quick video can omit these. Never write nominal calibration as measured.
+    let zone: PortraitZone?
+    let lensFeet: Double?
     var timing: RecordingTiming?
     var stopReason: String?
   }

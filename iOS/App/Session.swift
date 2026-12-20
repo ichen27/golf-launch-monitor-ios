@@ -139,6 +139,10 @@ final class Session: ObservableObject {
 
   static func liveSetup(defaults: UserDefaults = .standard) -> Calibration {
     var setup = Calibration.initial
+    // Camera startup also runs after foregrounding without a demo-to-live transition.
+    if let height = SideLensHeight.load(.trail, defaults: defaults) {
+      setup.height = Double(height.centimeters) / 100
+    }
     setup.foam = liveProfile(defaults: defaults)
     setup.opticalOnly = setup.foam == nil && defaults.bool(forKey: opticalKey)
     if setup.foam == nil, let data = defaults.data(forKey: studyKey), StudyPipeline.available {
@@ -220,6 +224,31 @@ final class Session: ObservableObject {
     ballConfirmed = false
     slowScan = false
     confirmedAt = -Double.infinity
+  }
+
+  private var trailAimUp: V3?
+
+  var trailMountIssue: String? {
+    guard !demo else { return nil }
+    let up = calibration.up
+    guard up.y.isFinite, up != .zero else { return "Waiting for camera and motion data…" }
+    if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
+    if up.y <= 0.7 { return "Level the long edge and tilt down less than 45°." }
+    return nil
+  }
+
+  func beginTrailAim(_ point: Pixel?) {
+    guard point == nil || trailMountIssue == nil else { return }
+    trailAimUp = point == nil || demo ? nil : calibration.up
+    calibration.matStart = point
+  }
+
+  func updateTrailPose(_ up: V3) {
+    calibration.up = up
+    guard !demo, let trailAimUp, calibration.matStart != nil,
+      simd_distance(up, trailAimUp) >= 0.035 else { return }
+    beginTrailAim(nil)
+    findBall()
   }
 
   func findBall() {
@@ -618,7 +647,7 @@ final class Session: ObservableObject {
               self.format = info
             }
             if self.phase == .setup {
-              self.calibration.up = up
+              self.updateTrailPose(up)
               self.calibration.focal = f
             } else if let locked = self.lockUp,
               simd_distance(up, locked) > 0.016 && self.phase != .processing
@@ -661,6 +690,7 @@ final class Session: ObservableObject {
     do {
       if !demo {
         try CaptureReadiness.live()
+        if let issue = trailMountIssue { throw Issue(issue) }
         if let issue = trailScoringIssue { throw Issue(issue) }
       }
       guard demo || zone.ground(calibration) != nil else {

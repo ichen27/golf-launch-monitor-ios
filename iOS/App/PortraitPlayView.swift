@@ -34,6 +34,7 @@ struct PortraitPlayView: View {
   @State private var mapRequest = 0
   @State private var showMenu = false
   @State private var reviewShots = false
+  @State private var reviewClips = [FullSwingClip]()
   @State private var replayShot: Shot?
   @State private var replayClip: FullSwingClip?
   @State private var resultID: UUID?
@@ -310,6 +311,9 @@ struct PortraitPlayView: View {
           } else if let clip = play.latest {
             menuRow("Replay last clip", icon: "gobackward") { replayClip = clip }
           }
+          if let clip = play.lastReview {
+            menuRow("Replay latest review video", icon: "film") { replayClip = clip }
+          }
           if session.round != nil {
             menuRow("Review shots", icon: "list.bullet") { reviewShots = true }
           }
@@ -338,8 +342,16 @@ struct PortraitPlayView: View {
       .presentationBackground(ink).preferredColorScheme(.dark)
       .sheet(isPresented: $reviewShots) {
         NavigationStack {
-          SessionDetail(state: session, round: session.round)
+          SessionDetail(state: session, round: session.round, recordings: reviewClips)
         }.preferredColorScheme(.dark)
+          .task(id: session.round?.id) {
+            guard let id = session.round?.id else { return }
+            let owner = session.golferID
+            let clips = await Task.detached(priority: .userInitiated) {
+              FullSwingClip.recent(for: owner).filter { $0.automatic?.session == id }
+            }.value
+            if !Task.isCancelled { reviewClips = clips }
+          }
       }
       .sheet(item: $replayShot) { ShotReplay(shot: $0) }
       .sheet(item: $replayClip) { ShotReplay(clip: $0) }
@@ -404,8 +416,15 @@ struct PortraitPlayView: View {
         } label: {
           Label("Last clip", systemImage: "film")
         }
-      } else if mostRecent == nil && play.lastKept == nil {
+      } else if mostRecent == nil && play.lastKept == nil && play.lastReview == nil {
         Text("Swing to see Impact, Data and Replay.")
+      }
+      if let clip = play.lastReview {
+        Button {
+          inspect(.clip(clip))
+        } label: {
+          Label("Latest review video", systemImage: "film")
+        }
       }
       if let clip = play.lastKept {
         Button {
