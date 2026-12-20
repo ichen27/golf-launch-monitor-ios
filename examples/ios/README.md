@@ -16,6 +16,16 @@ Under **Position**, tap a dot to see where to put the phone. The diagram shows a
 
 Captured on the Dimple Mat Alignment simulator at [8508a8c](https://github.com/ichen27/golf-launch-monitor-ios/commit/8508a8c69b0fd53d78c65be0e9d65a21f0ae12cf). The installed Unity frameworks and scene data matched the simulator export.
 
+## Behind camera setup
+
+Choose a ball and follow [the setup guide](../../iOS/README.md#remember-camera-settings). Use the club menu between swings.
+
+| Regulation | Foam | Target alignment |
+| --- | --- | --- |
+| ![Regulation ball settings](cameras/behind-regulation.png) | ![Foam ball settings](cameras/behind-foam.png) | ![Hitting zone and marked mat line](cameras/behind-alignment.png) |
+
+Captured on the Dimple Mat Alignment simulator at [0e85a5a](https://github.com/ichen27/golf-launch-monitor-ios/commit/0e85a5a6937c47d3569962f7692756cc145b688b). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
+
 ## Choose a mode
 
 Choose Range, Play a Course, Closest to the Pin or [Shot Lab](../../iOS/README.md#shot-lab). Use **Resume** to return to an unfinished session with its original camera. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
