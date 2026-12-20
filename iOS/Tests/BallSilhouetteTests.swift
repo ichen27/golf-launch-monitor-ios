@@ -47,6 +47,44 @@ final class BallSilhouetteTests: XCTestCase {
     XCTAssertEqual(result.height - lower.height, c.tee, accuracy: 0.0001)
   }
 
+  func testRecoverClearanceFromProjectedSphereOnAndAboveMat() throws {
+    // Render the angular silhouette independently of the contour fit. Moving
+    // the ball downrange must not be interpreted as lifting it onto a tee.
+    let up = V3(-1, 0, 0)
+    let focal = 680.0
+    func observe(bottom: Double, range: Double) throws -> Double {
+      let center = V3(0.90 - radius - bottom, 0.48, range)
+      let expected = Pixel(479.5 + focal * center.x / range, 269.5 - focal * center.y / range)
+      let ctx = try XCTUnwrap(CGContext(
+        data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      ctx.setFillColor(gray: 0.15, alpha: 1)
+      ctx.fill(CGRect(x: 0, y: 0, width: 1920, height: 1080))
+      let axis = simd_normalize(center)
+      let horizontal = simd_normalize(simd_cross(axis, up))
+      let vertical = simd_cross(axis, horizontal)
+      let angle = asin(radius / simd_length(center))
+      for i in 0..<180 {
+        let a = Double(i) * .pi / 90
+        let ray = axis + tan(angle) * (horizontal * cos(a) + vertical * sin(a))
+        let point = CGPoint(x: 960 + 2 * focal * ray.x / ray.z, y: 540 + 2 * focal * ray.y / ray.z)
+        if i == 0 { ctx.move(to: point) } else { ctx.addLine(to: point) }
+      }
+      ctx.closePath()
+      ctx.setFillColor(gray: 1, alpha: 1)
+      ctx.fillPath()
+      let frame = try XCTUnwrap(ctx.makeImage())
+      return try XCTUnwrap(BallSilhouette.portraitDrop(frame, at: expected, up: up, focal: focal, foam: nil))
+    }
+    let lens = try observe(bottom: 0, range: 2.5)
+    XCTAssertEqual(lens, 0.90, accuracy: 0.012)
+    for mm in [0, 35, 70] {
+      let drop = try observe(bottom: Double(mm) / 1000, range: 2.65)
+      let height = try XCTUnwrap(PortraitHeightSamples.clearance(lens: lens, drop: drop))
+      XCTAssertEqual(height, mm, accuracy: 5)
+    }
+  }
+
   func testRejectsMissingBallAndUnsupportedSetups() throws {
     let blank = try preview(withBall: false)
     let frame = try preview(withBall: true)

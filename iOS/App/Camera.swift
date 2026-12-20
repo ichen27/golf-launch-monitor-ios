@@ -602,10 +602,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     lastPreview = pts.seconds
     let began = ProcessInfo.processInfo.systemUptime
     let portraitFrame = !scanPreview
+    let monitor = portrait
+    let heightProbe = monitor?.heightProbe(up: up)
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
       guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
+      if let (measure, id) = heightProbe, let monitor {
+        let drop = measure(frame)
+        self.queue.async {
+          if self.portrait === monitor { monitor.acceptDrop(drop, lockID: id) }
+        }
+      }
       var suggestions: [Pixel]?
       if scan {
         do {

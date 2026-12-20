@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import simd
 
-/// Snapshot both settings at the same frame boundary. The default is a
-/// suggestion only. Projection uses the height saved with the recording.
+/// Keep the last known setting as a fallback when the silhouette is unclear.
+/// A stable per-ball estimate takes precedence for both projection and storage.
 struct PortraitClubSelection: Equatable {
   let name: String
   let teeMM: Int
@@ -37,6 +37,7 @@ final class PortraitMonitor {
   enum Event {
     case searching, armed, lowContrast, checking
     case located(Pixel)
+    case clearance(Int?)
     case departure(UUID)
     case review(UUID)
     case saved(FullSwingClip)
@@ -55,6 +56,38 @@ final class PortraitMonitor {
   private var pendingClub: PortraitClubSelection?
   private var keepRequested = false
   private var selected: PortraitClubSelection
+  private let lensReference: Double?
+  private var heightSamples = PortraitHeightSamples()
+  private var lockID = 0
+  private var heightAnchor: Pixel?
+  private var measuredTee: Int?
+
+  // Capture the lock identity on the sample queue. The contour fit runs
+  // on the throttled preview queue, never in the 240 fps trigger path.
+  func heightProbe(up: V3) -> ((CGImage) -> Double?, Int)? {
+    guard !stopped, let point = heightAnchor, measuredTee == nil,
+      zone != nil, lensReference != nil, pending == nil else { return nil }
+    let focal = setup.focalPixels / 2
+    let foam = setup.foam
+    return ({ BallSilhouette.portraitDrop($0, at: point, up: up, focal: focal, foam: foam) }, lockID)
+  }
+
+  func acceptDrop(_ drop: Double?, lockID id: Int) {
+    guard !stopped, id == lockID, heightAnchor != nil, measuredTee == nil, pending == nil,
+      let lensReference, let stable = heightSamples.add(drop),
+      let mm = PortraitHeightSamples.clearance(lens: lensReference, drop: stable)
+    else { return }
+    measuredTee = mm
+    emit(.clearance(mm))
+  }
+
+  private func resetHeight(_ point: Pixel? = nil) {
+    lockID += 1
+    heightAnchor = point
+    heightSamples = PortraitHeightSamples()
+    if measuredTee != nil { emit(.clearance(nil)) }
+    measuredTee = nil
+  }
   private var stopped = false
   private var sequence: Int
   private var firstTime: Double?
@@ -88,7 +121,7 @@ final class PortraitMonitor {
 
   init(
     setup: FullSwingClip, session: UUID, sequence: Int, ballOnly: Pixel? = nil,
-    zone: PortraitZone? = nil,
+    zone: PortraitZone? = nil, lensReference: Double? = nil,
     emit: @escaping (Event) -> Void
   ) throws {
     guard setup.viewpoint == .trailArm, setup.upRaw.count == 3,
@@ -96,6 +129,7 @@ final class PortraitMonitor {
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
     else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
     self.setup = setup
+    self.lensReference = lensReference
     self.session = session
     self.sequence = sequence
     self.selected = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
@@ -132,10 +166,18 @@ final class PortraitMonitor {
     }) {
       flushPending()
       peaks.removeAll()
+      resetHeight()
       selected = change
       trigger.reset()
     }
-    return trigger.observe(pixel, at: time)
+    guard !selected.name.isEmpty else { return .searching }
+    let state = trigger.observe(pixel, at: time)
+    if state == .armed, let center = trigger.center {
+      if heightAnchor.map({ $0.distance(center) > 1 }) ?? true { resetHeight(center) }
+    } else if state == .searching || state == .lowContrast {
+      if heightAnchor != nil { resetHeight() }
+    }
+    return state
   }
 
   // The UI requests a copy. Only the camera queue touches the ring or
@@ -211,6 +253,7 @@ final class PortraitMonitor {
       save(
         Pending(time: impact, ball: ball, up: pending?.up ?? up, info: now, date: date),
         cover: trigger.coverDuration)
+      resetHeight()
     }
     if state != .checking { pending = nil }
     let warming = time - (firstTime ?? time) < 2
@@ -258,26 +301,29 @@ final class PortraitMonitor {
 
   func makeClip(ball: Pixel?, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
     sequence += 1
+    let estimate = ball == nil ? nil : measuredTee
+    let tee = estimate ?? selected.teeMM
     // Never use a preview anchor or a floor-line endpoint as the ball.
     let aligned: FullSwingAlignment?
     if let ball, zone != nil {
       aligned = try? PortraitGeometry.zoneAlignment(
         ballRaw: ball, up: up, focal: setup.focalPixels / 2,
-        lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM, targetLine: zone?.targetLine)
+        lensCM: setup.lensCM ?? 90, teeMM: tee, targetLine: zone?.targetLine)
     } else if let ball {
       aligned = try? setup.alignment?.translatedBall(
         to: ball, up: up, focal: setup.focalPixels / 2,
-        lensCM: setup.lensCM ?? 90, teeMM: selected.teeMM)
+        lensCM: setup.lensCM ?? 90, teeMM: tee)
     } else {
       aligned = nil
     }
     return FullSwingClip(
       id: UUID(), requestedAt: date, club: selected.name, mount: .portrait,
-      capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: selected.teeMM,
+      capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: tee,
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
       automatic: .init(
         session: session, sequence: sequence, detectedAt: ball == nil ? nil : date,
+        estimatedTee: ball == nil ? nil : estimate != nil, lensReferenceMeters: lensReference,
         reviewOnly: ball == nil ? true : nil, ballRaw: ball, zone: zone),
       foam: setup.foam)
   }

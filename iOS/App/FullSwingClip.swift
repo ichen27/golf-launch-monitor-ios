@@ -242,6 +242,9 @@ struct FullSwingClip: Codable, Identifiable {
     // Microphone peak minus the trigger hint on the capture session clock.
     // The clip stores no waveform, host timestamp or inferred contact label.
     var soundDeltaSeconds: Double?
+    // Missing on earlier clips. A fallback is never a measured tee.
+    var estimatedTee: Bool?
+    var lensReferenceMeters: Double?
     var failure: String?
     var reviewOnly: Bool?
     var ballRaw: Pixel?
