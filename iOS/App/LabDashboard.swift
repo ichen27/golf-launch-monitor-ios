@@ -59,8 +59,9 @@ struct LabDashboard<Camera: View>: View {
               }
             }
           } else {
-            content(current, wide: false)
             pages
+            Divider()
+            content(current, wide: false)
           }
         }
       }
@@ -71,9 +72,13 @@ struct LabDashboard<Camera: View>: View {
   }
 
   private var pages: some View {
-    Picker("Shot Lab view", selection: $panel) {
-      ForEach(Panel.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-    }.pickerStyle(.segmented).accessibilityIdentifier("labPanels")
+    HStack(spacing: 0) {
+      ForEach(Panel.allCases, id: \.self) { tab in
+        Button { panel = tab } label: {
+          PlayTab(title: tab.rawValue, selected: tab == panel)
+        }.buttonStyle(.plain).accessibilityAddTraits(tab == panel ? .isSelected : [])
+      }
+    }.accessibilityElement(children: .contain).accessibilityIdentifier("labPanels")
   }
 
   private func preview(expandable: Bool) -> some View {

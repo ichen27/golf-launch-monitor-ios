@@ -192,7 +192,7 @@ struct SessionDetail: View {
           Section {
             RangeDispersion(shots: results, club: $club) { inspection = $0 }
               .listRowInsets(EdgeInsets())
-          }.listRowBackground(panel)
+          }.listRowBackground(ink)
         }
         Section {
           if round.mode == .closest {

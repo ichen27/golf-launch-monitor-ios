@@ -382,7 +382,7 @@ private struct StrikeFace: View {
       let mark = Path(ellipseIn: CGRect(x: across - 3.7, y: -height - 3.7, width: 7.4, height: 7.4))
       ctx.fill(mark, with: .color(accent))
       ctx.stroke(mark, with: .color(.white), lineWidth: 1)
-    }.frame(height: 144).accessibilityHidden(true)
+    }.frame(height: 174).background(InstrumentGrid()).accessibilityHidden(true)
   }
 }
 
@@ -464,9 +464,6 @@ struct ImpactDiagram: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(data.note).font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
-      diagram(.top)
-      Divider()
-      diagram(.side)
       if data.strikeAcross != nil || data.strikeHeight != nil || data.edgeOffset != nil {
         Divider()
         Text(data.inferred ? "Inferred contact" : "Estimated contact").font(.headline)
@@ -485,6 +482,10 @@ struct ImpactDiagram: View {
           : "Offset is measured from the visible edge center. The sweet spot may be elsewhere.")
           .font(.caption).foregroundStyle(quiet)
       }
+      Divider()
+      diagram(.top)
+      Divider()
+      diagram(.side)
       Divider()
       Text(data.spinSource).font(.headline)
       pair {

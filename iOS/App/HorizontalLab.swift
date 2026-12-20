@@ -83,11 +83,19 @@ struct HorizontalLab: View {
       guard started, !state.demo else { return }
       if stop { state.disarm("Lab paused") } else { listen() }
     }
-    .confirmationDialog("Shot Lab", isPresented: $menu) {
-      Button("Camera setup") { resetCamera() }
-      Button("Review shots") { library = true }
-      Button("Save & exit") { state.closeGame(finish: false) }
-      Button("Finish session") { state.closeGame(finish: true) }
+    .accessibilityHidden(menu)
+    .overlay {
+      if menu {
+        LandscapePause(title: "Shot Lab", presented: $menu) {
+          if let latest, latest.hasMovie {
+            Button("Replay last shot", systemImage: "gobackward") { replay = latest; menu = false }
+          }
+          Button("Review shots", systemImage: "list.bullet") { library = true; menu = false }
+          Button("Camera setup", systemImage: "slider.horizontal.3") { menu = false; resetCamera() }
+          Button("Save & exit") { menu = false; state.closeGame(finish: false) }
+          Button("Finish session") { menu = false; state.closeGame(finish: true) }
+        }
+      }
     }
     .sheet(isPresented: $library) {
       NavigationStack { SessionDetail(state: state, round: state.round) }

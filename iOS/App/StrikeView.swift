@@ -24,6 +24,7 @@ struct StrikeView: View {
   @State private var returningToSetup = false
   @State private var playing = false
   @State private var paused = false
+  @State private var labMenu = false
   @State private var failure: String?
   @State private var latest: Shot?
 
@@ -51,7 +52,7 @@ struct StrikeView: View {
   }
 
   private var cameraActive: Bool {
-    scene == .active && !paused && !leaving && !exiting && !monitor.reviewing
+    scene == .active && !paused && !labMenu && !leaving && !exiting && !monitor.reviewing
   }
   private var busy: Bool { monitor.captureLocked || monitor.keeping }
   private var linked: Bool { state.round != nil || resume != nil }
@@ -117,7 +118,19 @@ struct StrikeView: View {
     GeometryReader { geometry in
       Group {
         if inLab {
-          lab
+          lab.accessibilityHidden(labMenu).overlay {
+            if labMenu {
+              LandscapePause(title: "Shot Lab", presented: $labMenu) {
+                Button("Camera setup", systemImage: "slider.horizontal.3") {
+                  labMenu = false
+                  if monitor.pauseForInspection() { paused = false }
+                }.disabled(monitor.saveFailed)
+                Button("Save & exit") { labMenu = false; leave(returning: false) }
+                Button("Finish session") { labMenu = false; leave(returning: false, finish: true) }
+                  .disabled(monitor.saveFailed)
+              }
+            }
+          }
         } else {
           capture(width: geometry.size.height)
         }
@@ -316,13 +329,9 @@ struct StrikeView: View {
 
   private var labHeader: some View {
     HStack(spacing: 8) {
-      Menu {
-        Button("Camera setup") {
-          if monitor.pauseForInspection() { paused = false }
-        }.disabled(monitor.saveFailed)
-        Button("Save & exit") { leave(returning: false) }
-        Button("Finish session") { leave(returning: false, finish: true) }
-          .disabled(monitor.saveFailed)
+      Button {
+        guard paused || monitor.suspendForConfirmation() else { return }
+        labMenu = true
       } label: {
         Image(systemName: "ellipsis").frame(width: 44, height: 44)
       }.disabled(busy).accessibilityLabel("Session menu").accessibilityIdentifier("roundMenu")

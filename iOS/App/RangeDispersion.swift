@@ -77,6 +77,15 @@ struct RangeDispersion: View {
     let styles = Dictionary(uniqueKeysWithValues: clubs.enumerated().map { ($1, $0) })
     let visible = samples.filter { club == nil || club == $0.club }
     VStack(alignment: .leading, spacing: 0) {
+      if let summary = CarrySummary(visible.map(\.carry)), Set(visible.map(\.club)).count == 1 {
+        HStack {
+          figure(String(format: "%.0f yd", summary.average), "Avg carry")
+          Divider()
+          figure("\(summary.withinFive) of \(visible.count)", "Within 5 yd of avg")
+        }.padding(16)
+        Divider()
+      }
+      Text("Dispersion").font(.title2.bold()).padding(.horizontal, 16).padding(.top, 12)
       HStack {
         Menu {
           Button("All clubs") { club = nil }
@@ -95,7 +104,7 @@ struct RangeDispersion: View {
         }.pickerStyle(.segmented).frame(maxWidth: 210).accessibilityIdentifier("dispersionEndpoint")
       }.padding(.horizontal, 16).padding(.vertical, 6)
       chart(visible, styles: styles)
-      Text("Yards along each shot’s aim line · \(visible.count) plotted")
+      Text("5 yd rings · Yards along each shot’s aim line · \(visible.count) plotted")
         .font(.caption).foregroundStyle(quiet).padding(.horizontal, 16).padding(.top, 10)
       VStack(alignment: .leading, spacing: 0) {
         Text("Median carry by club").font(.headline).padding(.vertical, 12)
@@ -134,6 +143,13 @@ struct RangeDispersion: View {
     }
   }
 
+  private func figure(_ value: String, _ title: String) -> some View {
+    VStack(alignment: .leading) {
+      Text(value).font(.title.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+      Text(title).font(.caption).foregroundStyle(quiet)
+    }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+  }
+
   private func label(_ mark: RangeMark) -> String {
     let number = mark.shot.sequence.map { "#\($0)" } ?? mark.shot.date.formatted(date: .omitted, time: .standard)
     let side = String(format: "%.1f yd %@", abs(mark.side), mark.side < 0 ? "left" : "right")
@@ -141,7 +157,7 @@ struct RangeDispersion: View {
   }
 
   private func symbol(_ index: Int) -> some View {
-    let colors: [Color] = [.cyan, .yellow, .mint, .pink, .orange, .purple, .white]
+    let colors: [Color] = [linen, accent, clubColor, quiet, glow, .mint, .purple]
     return RoundedRectangle(cornerRadius: index.isMultiple(of: 2) ? 8 : 2)
       .fill(colors[index % colors.count])
       .overlay(RoundedRectangle(cornerRadius: index.isMultiple(of: 2) ? 8 : 2)
@@ -161,14 +177,10 @@ struct RangeDispersion: View {
           for i in 0..<count {
             let yards = first + Double(i) * map.step
             let y = map.mid.y - (yards - map.center) * map.scale
-            if i.isMultiple(of: 2) {
-              let band = CGRect(x: 0, y: y, width: size.width, height: map.step * map.scale)
-              context.fill(Path(band), with: .color(.white.opacity(0.045)))
-            }
             var line = Path()
             line.move(to: CGPoint(x: 0, y: y))
             line.addLine(to: CGPoint(x: size.width, y: y))
-            context.stroke(line, with: .color(.white.opacity(0.42)), lineWidth: 0.8)
+            context.stroke(line, with: .color(.white.opacity(0.16)), lineWidth: 0.6)
             if y > 3 && y < height - 12 {
               let label = Text(String(Int(yards))).font(.caption2.bold()).foregroundColor(.white)
               context.draw(label, at: CGPoint(x: 6, y: y + 9), anchor: .leading)
@@ -179,11 +191,20 @@ struct RangeDispersion: View {
           aim.addLine(to: CGPoint(x: map.mid.x, y: height))
           context.stroke(aim, with: .color(.white.opacity(0.75)),
                          style: StrokeStyle(lineWidth: 1.5, dash: [5, 6]))
-        }.background(LinearGradient(colors: [
-          Color(red: 0.12, green: 0.24, blue: 0.17), Color(red: 0.225, green: 0.34, blue: 0.18)
-        ], startPoint: .top, endPoint: .bottom))
+          for yards in [5.0, 10, 15] {
+            let radius = yards * map.scale
+            let ring = CGRect(x: map.mid.x - radius, y: map.mid.y - radius,
+                              width: 2 * radius, height: 2 * radius)
+            context.stroke(Path(ellipseIn: ring), with: .color(quiet.opacity(0.55)), lineWidth: 0.7)
+          }
+        }.background(InstrumentGrid()).background(ink)
         ForEach(visible) { mark in
-          symbol(styles[mark.club] ?? 0).accessibilityElement().accessibilityLabel(label(mark))
+          symbol(styles[mark.club] ?? 0)
+            .overlay {
+              if mark.id == visible.first?.id {
+                Circle().stroke(accent, lineWidth: 2).frame(width: 22, height: 22)
+              }
+            }.accessibilityElement().accessibilityLabel(label(mark))
             .accessibilityAddTraits(.isButton).accessibilityAction { inspect(mark.shot) }
             .position(map.point(mark))
         }

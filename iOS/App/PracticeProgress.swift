@@ -43,14 +43,24 @@ struct PracticeShot {
   }
 }
 
+struct CarrySummary {
+  let average: Double
+  let withinFive: Int
+
+  init?(_ yards: [Double]) {
+    guard !yards.isEmpty, yards.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
+    let mean = yards.reduce(0, +) / Double(yards.count)
+    average = mean
+    withinFive = yards.filter { abs($0 - mean) <= 5 }.count
+  }
+}
+
 struct ClubCarry: Identifiable {
   let id: PracticeShot.Club
   let shots: [PracticeShot]
-  var average: Double { shots.reduce(0) { $0 + $1.yards } / Double(shots.count) }
-  var withinFive: Int {
-    let center = average
-    return shots.filter { abs($0.yards - center) <= 5 }.count
-  }
+  private var summary: CarrySummary? { CarrySummary(shots.map(\.yards)) }
+  var average: Double { summary?.average ?? 0 }
+  var withinFive: Int { summary?.withinFive ?? 0 }
 }
 
 struct PracticeProgress {
