@@ -142,6 +142,13 @@ enum PortraitMode: String, CaseIterable {
   }
 
   var finishingSwing: Bool { committing || reservation != nil || saving > 0 }
+  // A golfer can choose the first club before the renderer asks for a shot.
+  // Never change equipment while a swing or a scoring decision is pending.
+  var canChangeClub: Bool {
+    active && !paused && !checking && !finishingSwing && flightID == nil && countdown.remaining == 0
+      && session.round?.ended == nil && session.round?.checkpoint?.pending == nil
+  }
+
   var message: String {
     if let problem { return problem }
     if paused { return "Paused" }
@@ -237,6 +244,8 @@ enum PortraitMode: String, CaseIterable {
     token = key
     recorder.club = setup.club
     recorder.teeMM = setup.teeMM ?? PortraitClubSelection(setup.club).teeMM
+    recorder.useFoam = setup.foam != nil
+    if let foam = setup.foam { recorder.profile = foam }
     count = 0
     keeping = false
     keepStatus = nil
@@ -291,7 +300,8 @@ enum PortraitMode: String, CaseIterable {
     recorder.monitor(source)
   }
 
-  func changeClub(_ club: String, recorder: FullSwingRecorder) {
+  @discardableResult
+  func changeClub(_ club: String, recorder: FullSwingRecorder) -> Bool {
     changeSelection(recorder.selection(for: club), recorder: recorder)
   }
 
@@ -299,15 +309,17 @@ enum PortraitMode: String, CaseIterable {
     changeSelection(PortraitClubSelection(recorder.club, teeMM: height), recorder: recorder)
   }
 
-  private func changeSelection(_ next: PortraitClubSelection, recorder: FullSwingRecorder) {
-    guard active, !finishingSwing, !checking, next.problem == nil,
-      mode == .practice || next.problem(foam: recorder.useFoam) == nil,
-      recorder.selection != next else { return }
+  @discardableResult
+  private func changeSelection(_ next: PortraitClubSelection, recorder: FullSwingRecorder) -> Bool {
+    guard canChangeClub, !recorder.busy, !recorder.markingLine,
+      next.problem(foam: mode != .practice && recorder.useFoam) == nil else { return false }
+    if recorder.selection == next { return true }
+    guard monitor?.setClub(next) != false else { return false }
     let needsMarks = zone == nil && recorder.teeMM != next.teeMM
     if recorder.club == next.name {
       recorder.setTeeHeight(next.teeMM)
     } else {
-      recorder.selectClub(next.name)
+      guard recorder.selectClub(next.name, practice: mode == .practice) else { return false }
     }
     recorder.rememberSetup()
     estimatedTee = nil
@@ -319,14 +331,15 @@ enum PortraitMode: String, CaseIterable {
     reading = nil
     feedback = ""
     armed = false
+    needsFreshLock = true
+    lowContrast = false
     restingBall = nil
     if needsMarks {
       // The old measured aim depends on the original ball height. A pause
       // preserves this round and lets the player mark the new position.
       pause(recorder)
-    } else {
-      monitor?.setClub(next)
     }
+    return true
   }
 
   func watch(_ callback: @escaping GameReply) {

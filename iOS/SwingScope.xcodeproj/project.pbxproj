@@ -68,6 +68,7 @@
 		57B5C853EBF11E452C8F2EA2 /* MissEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11ACC6431C72D62794085970 /* MissEvidence.swift */; };
 		5A2ABDC25565424A1788A0A5 /* ClubTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD203C5D51FCD29A6AD41B2 /* ClubTrack.swift */; };
 		5A53E7B55E129F5FA81CE12F /* ClubCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 994F823B63A35849E9693E89 /* ClubCommands.swift */; };
+		101CD1DF6F0D1EB2678B4A72 /* ClubPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEDC40581C4205F97F3BFB0F /* ClubPicker.swift */; };
 		5A785E814DC38781E5EA51B7 /* SwingDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CEABD8697B17DA59153F5E8 /* SwingDelivery.swift */; };
 		5C6269CEA42650050B62A23E /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 325CC8F50E93B401C21082F3 /* Fixtures */; };
 		5CA08A55102AA5D008E3D06F /* SwingBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11B3815282741152ABA200D0 /* SwingBody.swift */; };
@@ -308,6 +309,7 @@
 		968C3E7110C1D3221C2B29BA /* HandsFreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFreeTests.swift; sourceTree = "<group>"; };
 		98B188D357D69325911B6771 /* FoamTrigger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoamTrigger.swift; sourceTree = "<group>"; };
 		994F823B63A35849E9693E89 /* ClubCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubCommands.swift; sourceTree = "<group>"; };
+		EEDC40581C4205F97F3BFB0F /* ClubPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubPicker.swift; sourceTree = "<group>"; };
 		9A8F57D5F648120134924426 /* LabDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabDashboard.swift; sourceTree = "<group>"; };
 		9AE83D0A8487134D97ADBB87 /* PortraitClubTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubTrace.swift; sourceTree = "<group>"; };
 		9AF6F3E54B5E20E3952401F8 /* Records.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
@@ -434,6 +436,7 @@
 				74A190A2C86F36D59F991D08 /* Camera.swift */,
 				9F98DF918F32FD604060B072 /* CaptureLog.swift */,
 				994F823B63A35849E9693E89 /* ClubCommands.swift */,
+				EEDC40581C4205F97F3BFB0F /* ClubPicker.swift */,
 				59596F1CB8F6D42A91B69740 /* ClubScanner.swift */,
 				D5734BACF71801AA3D15C7C0 /* ContrastCandidates.swift */,
 				BA192169999C89DD6CCD3C2A /* ContrastTrack.swift */,
@@ -859,6 +862,7 @@
 				E225543B0536595E0C7DE310 /* Camera.swift in Sources */,
 				C51A856F51476DE7EC31E1C7 /* CaptureLog.swift in Sources */,
 				5A53E7B55E129F5FA81CE12F /* ClubCommands.swift in Sources */,
+				101CD1DF6F0D1EB2678B4A72 /* ClubPicker.swift in Sources */,
 				42B0D48CB306F9C7D968B8BB /* ClubLab.swift in Sources */,
 				50E3793AA6B0C1DFF1302C6D /* ClubReview.swift in Sources */,
 				702C4D13472A99826304B0BF /* ClubScanner.swift in Sources */,

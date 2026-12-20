@@ -657,61 +657,19 @@ struct StrikeView: View {
 }
 
 struct StrikeClubPicker: View {
-  @Environment(\.golfBag) private var bag
   @ObservedObject var monitor: StrikeMonitor
-  @State private var editingTee = false
-  @State private var pendingHeight = 0
-  private var clubLabel: String {
-    let name = monitor.club.isEmpty ? "Choose club" : monitor.club
-    return monitor.teeMM == 0 ? name : "\(name) · \(monitor.teeMM) mm"
-  }
 
   var body: some View {
-    if monitor.close {
-      HStack(spacing: 4) {
-        Text(monitor.club).accessibilityIdentifier("closeClub")
-        Menu {
-          ForEach(StrikeMonitor.closeClubs, id: \.self) { name in
-            Button(name) { monitor.selectClub(name) }
-          }
-        } label: {
-          Image(systemName: "chevron.up.chevron.down").frame(width: 36, height: 40)
-        }.accessibilityLabel("Change impact club").accessibilityIdentifier("impactClub")
-          .disabled(!monitor.canSelectClub)
-      }
-    } else {
-      Menu {
-        Button("Tee height · \(monitor.teeMM) mm") {
-          pendingHeight = monitor.teeMM
-          editingTee = true
-        }.accessibilityIdentifier("leadLiveTee")
-        ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
-          Menu(group.title) {
-            ForEach(group.clubs, id: \.self) { name in
-              Button(name) { monitor.selectClub(name) }
-            }
-          }
-        }
-        Button("Clear club") { monitor.selectClub("") }
-      } label: {
-        Label(clubLabel, systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.7)
-      }.accessibilityIdentifier("impactClub")
-        .disabled(!monitor.canSelectClub)
-        .popover(isPresented: $editingTee) {
-          VStack(spacing: 12) {
-            Text("Measure the gap under the ball. Use 0 mm on the mat.").font(.subheadline)
-            PortraitTeeControl(height: $pendingHeight)
-            HStack {
-              Button("Cancel") { editingTee = false }
-              Spacer()
-              Button("Apply height") {
-                if monitor.setTeeHeight(pendingHeight) { editingTee = false }
-              }.disabled(!monitor.canSelectClub).accessibilityIdentifier("leadApplyTee")
-            }
-          }.padding(20).frame(maxWidth: 420).presentationCompactAdaptation(.popover)
-        }
-        .onChange(of: monitor.club) { _, _ in editingTee = false }
+    let current = monitor.club
+    let changeHeight: (Int) -> Bool = { [monitor] height in
+      monitor.club == current && monitor.setTeeHeight(height)
     }
+    LiveClubButton(id: "impactClub", choices: ClubChoices(
+      current: current, close: monitor.close, canClear: !monitor.close,
+      tee: monitor.close ? nil : monitor.teeMM,
+      applyTee: monitor.close ? nil : changeHeight,
+      issue: monitor.clubSelectionIssue, select: monitor.selectClub
+    )).disabled(!monitor.canSelectClub)
   }
 }
 

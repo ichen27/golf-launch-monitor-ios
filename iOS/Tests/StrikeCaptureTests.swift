@@ -52,6 +52,34 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(monitor.teeMM, 35)
   }
 
+  @MainActor func testLeadClearAndReselectKeepTheGolfersClubAndMeasuredTee() throws {
+    let suite = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let owner = UUID()
+    defaults.set("Driver", forKey: ClubBag.key)
+    let monitor = StrikeMonitor(leadClub: "SW 56°", golferID: owner, defaults: defaults)
+    XCTAssertTrue(monitor.setTeeHeight(12))
+    XCTAssertTrue(monitor.selectClub("SW 56°"))
+    XCTAssertEqual(ClubBag.current(for: owner, defaults: defaults), "SW 56°")
+    monitor.toggleAim()
+    XCTAssertNotNil(monitor.clubSelectionIssue(""))
+    XCTAssertFalse(monitor.selectClub(""))
+    XCTAssertFalse(monitor.setTeeHeight(30))
+    XCTAssertEqual(monitor.teeMM, 12)
+    monitor.toggleAim()
+    XCTAssertTrue(monitor.selectClub(""))
+    XCTAssertEqual(monitor.teeMM, 0)
+    XCTAssertTrue(monitor.setTeeHeight(23))
+    XCTAssertTrue(monitor.selectClub(""))
+    XCTAssertEqual(monitor.teeMM, 0)
+    let reopened = StrikeMonitor(golferID: owner, defaults: defaults)
+    XCTAssertEqual(reopened.club, "")
+    XCTAssertTrue(reopened.selectClub("SW 56°"))
+    XCTAssertEqual(reopened.teeMM, 12)
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "Driver")
+  }
+
   func testTrailBurstUsesSelectedClubAndDetectsDepartureBeforePreview() throws {
     let mat = [UInt8](repeating: 55, count: 960 * 540)
     var ball = mat

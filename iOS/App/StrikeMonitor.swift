@@ -369,16 +369,26 @@ final class StrikeConfig {
     !reviewing && !marking && !keeping && !processing && !saveFailed && !config.clubLocked
   }
 
+  func clubSelectionIssue(_ name: String) -> String? {
+    if marking { return "Finish aligning the target first." }
+    if reviewing { return "Return to live capture to change clubs." }
+    if saveFailed { return "Retry saving the current shot first." }
+    guard canSelectClub else { return "Wait for the current capture to finish." }
+    if close && !Self.closeClubs.contains(name) { return "Close Trail supports Driver and 7 iron." }
+    return ClubBag.valid(name) ? nil : "Choose a club from the list."
+  }
+
   @discardableResult func selectClub(_ name: String) -> Bool {
-    guard canSelectClub, ClubBag.valid(name), !close || Self.closeClubs.contains(name)
-    else { return false }
-    guard name != club else { return true }
-    guard config.beginEdit() else { return false }
-    club = name
-    teeMM = close ? (name == "Driver" ? 35 : 0)
-      : ClubBag.TeeSetup.lead.height(name, defaults: defaults)
+    guard clubSelectionIssue(name) == nil else { return false }
+    if name != club || (name.isEmpty && teeMM != 0) {
+      guard config.beginEdit() else { return false }
+      club = name
+      teeMM = close ? (name == "Driver" ? 35 : 0)
+        : ClubBag.TeeSetup.lead.height(name, defaults: defaults)
+      refresh()
+    }
+    // A resumed round may have restored a different club than the golfer's default.
     if !close { defaults.set(name, forKey: ClubBag.key(for: golferID)) }
-    refresh()
     return true
   }
 

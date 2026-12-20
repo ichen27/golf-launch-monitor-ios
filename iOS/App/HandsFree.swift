@@ -223,13 +223,14 @@ private struct LiveHandsFree: ViewModifier {
   @ObservedObject private var options = HandsFreeOptions.shared
   @Environment(\.scenePhase) private var scene
   @State private var visible = false
+  @State private var picker: ClubChoices?
   let active, canSelect: Bool
   let club: String
   let ready: Bool
   let select: (String) -> Bool
   private var state: HandsFreeState {
     HandsFreeState(
-      active: visible && scene == .active && active, canSelect: canSelect,
+      active: visible && scene == .active && active, canSelect: canSelect && picker == nil,
       ready: ready, speak: options.speak, scan: options.scan, commands: options.commands)
   }
 
@@ -242,13 +243,16 @@ private struct LiveHandsFree: ViewModifier {
       .onChange(of: state) { _, next in assist.update(next) }
       .onDisappear {
         visible = false
+        picker = nil
         assist.stop()
       }
       .onReceive(assist.requests) { name in
-        guard state.accepting, !name.isEmpty, ClubBag.valid(name) else { return }
+        guard picker == nil, state.accepting, !name.isEmpty, ClubBag.valid(name) else { return }
         if name == club { assist.selected(name) } else if !select(name) { assist.unavailable(name) }
       }
+      .onChange(of: scene) { _, next in if next != .active { picker = nil } }
       .onChange(of: club) { _, name in
+        picker = nil
         if state.active { assist.selected(name) }
       }
       .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
@@ -288,6 +292,7 @@ private struct LiveHandsFree: ViewModifier {
           .allowsHitTesting(!assist.choices.isEmpty)
         }
       }
+      .clubPicker($picker)
   }
 }
 

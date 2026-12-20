@@ -126,6 +126,25 @@ final class ImpactSessionTests: XCTestCase {
     XCTAssertNil(shot.launchForPlay)
   }
 
+  @MainActor func testLeadRoundKeepsTheGolfersSelectionBeforeTheFirstShot() throws {
+    let owner = UUID()
+    let original = UserDefaults.standard.string(forKey: GameCamera.preferenceKey)
+    defer {
+      UserDefaults.standard.set(original, forKey: GameCamera.preferenceKey)
+      UserDefaults.standard.removeObject(forKey: ClubBag.key(for: owner))
+      try? FileManager.default.removeItem(at: Store.library(for: owner))
+    }
+    let state = Session(golferID: owner)
+    let monitor = StrikeMonitor(golferID: owner)
+    let selected = ClubBag.current() == "7 wood" ? "SW 56°" : "7 wood"
+    XCTAssertTrue(monitor.selectClub(selected))
+    let room = try state.startImpact(.strike, map: .range, options: nil, resume: nil)
+    try state.exitImpact(finish: false)
+    let reopened = Session(golferID: owner)
+    let resumed = try reopened.startImpact(.strike, map: .range, options: nil, resume: room)
+    XCTAssertEqual(resumed.impactClub, selected)
+  }
+
   @MainActor func testRetryCannotDuplicateShotAndResumeKeepsRules() async throws {
     let state = Session()
     var options = GameOptions()

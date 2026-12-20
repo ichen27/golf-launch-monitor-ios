@@ -378,7 +378,7 @@ final class RecorderTests: XCTestCase {
         let back = app.buttons["returnToHorizontal"]
         XCTAssertTrue(back.waitForExistence(timeout: 8))
         XCTAssertEqual(back.label, "Range")
-        XCTAssertEqual(app.staticTexts["closeClub"].label, club)
+        XCTAssertEqual(app.buttons["impactClub"].value as? String, club)
         XCTAssertFalse(app.buttons["strikeDirection"].exists)
         XCTAssertFalse(app.switches["Asymmetric dots"].exists)
         XCTAssertFalse(app.buttons["primary"].exists)
@@ -813,7 +813,7 @@ final class RecorderTests: XCTestCase {
 
     func testLeadRoundStartsWithAnEmptyMat() {
       let app = XCUIApplication()
-      app.launchArguments += ["-testImpactSetup", "-Dimple.leadLensFeet", "0"]
+      app.launchArguments += ["-testImpactSetup", "-Dimple.leadLensFeet", "0", "-Dimple.lead.teeMM.8 iron", "unset"]
       app.launch()
       openGame("course", in: app)
       openGame("position.lead", in: app)
@@ -845,6 +845,9 @@ final class RecorderTests: XCTestCase {
       start.tap()
       XCTAssertTrue(app.buttons["impactKeepRecent"].waitForExistence(timeout: 45))
       capture("Lead watching")
+      chooseClub("8 iron", group: "Irons", using: "impactClub", in: app)
+      XCTAssertTrue(app.buttons["impactKeepRecent"].waitForExistence(timeout: 5))
+      capture("Lead watching with 8 iron")
     }
 
     func testRecordOnlyStartsWithoutBallLock() throws {
@@ -1124,47 +1127,210 @@ final class RecorderTests: XCTestCase {
       capture("Portrait delivery")
     }
 
-    func testPortraitClubSelection() {
+    private func openClubPicker(_ id: String, in app: XCUIApplication, captureAs name: String? = nil) {
+      let control = app.buttons[id]
+      XCTAssertTrue(control.waitForExistence(timeout: 8), id)
+      // The control can exist before the full-screen cover finishes rotating.
+      let ready = expectation(for: NSPredicate { _, _ in control.isEnabled && control.isHittable },
+                              evaluatedWith: control)
+      wait(for: [ready], timeout: 5)
+      control.tap()
+      let picker = app.descendants(matching: .any)["clubPicker"].firstMatch
+      XCTAssertTrue(picker.waitForExistence(timeout: 5), id)
+      if let name { capture(name) }
+    }
+
+    private func finishClubPicker(_ action: String, in app: XCUIApplication) {
+      let option = app.buttons[action]
+      XCTAssertTrue(option.waitForExistence(timeout: 4), action)
+      XCTAssertTrue(option.isEnabled && option.isHittable, action)
+      option.tap()
+      let picker = app.descendants(matching: .any)["clubPicker"].firstMatch
+      XCTAssertTrue(picker.waitForNonExistence(timeout: 4), "One tap on \(action) should dismiss the picker")
+    }
+
+    private func chooseClub(_ club: String, group: String, using id: String, in app: XCUIApplication) {
+      openClubPicker(id, in: app)
+      let category = app.buttons[group]
+      XCTAssertTrue(category.waitForExistence(timeout: 4), group)
+      category.tap()
+      finishClubPicker(club, in: app)
+      XCTAssertEqual(app.buttons[id].value as? String, club)
+    }
+
+    // This portrait-sized fixture hosts the standard Trail control at the live game's low anchor.
+    func testPortraitClubSelection() throws {
       let app = XCUIApplication()
-      // Exercise the first-use suggestion even if a prior run saved a different tee.
       app.launchArguments += [
         "-testClubSelection", "-SwingScope.liveClub", "7 iron",
-        "-Dimple.trail.teeMM.Driver", "unset", "-Dimple.trailDriverTeeMM", "unset",
+        "-Dimple.trail.teeMM.7 iron", "unset", "-Dimple.trail.teeMM.8 iron", "unset",
+        "-Dimple.trail.teeMM.9 iron", "unset", "-Dimple.trail.teeMM.GW 52°", "unset",
       ]
       app.launch()
       let picker = app.buttons["liveClub"]
       XCTAssertTrue(picker.waitForExistence(timeout: 8))
       XCTAssertLessThan(app.frame.width, app.frame.height)
       XCTAssertEqual(picker.value as? String, "7 iron")
-      for name in ["9 iron", "8 iron", "7 iron"] {
-        picker.tap()
-        let irons = app.segmentedControls.buttons["Irons"]
-        XCTAssertTrue(irons.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["7 iron"].waitForExistence(timeout: 3))
-        for number in 2...9 {
-          let option = app.buttons["\(number) iron"]
-          XCTAssertTrue(option.waitForExistence(timeout: 2))
-          XCTAssertTrue(option.isHittable)
-        }
-        app.buttons[name].tap()
-        XCTAssertTrue(irons.waitForNonExistence(timeout: 3))
-        XCTAssertEqual(picker.value as? String, name)
+      openClubPicker("liveClub", in: app, captureAs: "Trail club picker")
+      for group in ["Irons", "Woods", "Hybrids", "Wedges", "Lofts"] {
+        XCTAssertTrue(app.buttons[group].isHittable, group)
       }
-      picker.tap()
-      app.segmentedControls.buttons["Woods"].tap()
-      app.buttons["Driver"].tap()
+      for number in 2...9 {
+        XCTAssertTrue(app.buttons["\(number) iron"].isHittable, "\(number) iron")
+      }
+      finishClubPicker("9 iron", in: app)
+      XCTAssertEqual(picker.value as? String, "9 iron")
+      for name in ["8 iron", "7 iron"] {
+        chooseClub(name, group: "Irons", using: "liveClub", in: app)
+      }
+
+      // An argument-domain Driver height would mask the value saved by the editor.
+      openClubPicker("liveClub", in: app)
+      app.buttons["Woods"].tap()
+      finishClubPicker("Driver", in: app)
       let tee = app.steppers["teeStepper"]
+      XCTAssertFalse(tee.exists)
+      let initial = try XCTUnwrap(picker.value as? String)
+      let millimeters = try XCTUnwrap(Int(initial.dropFirst("Driver, tee ".count).dropLast(" mm".count)))
+      XCTAssertEqual(initial, "Driver, tee \(millimeters) mm")
+      let change = millimeters == 0 ? 1 : -1
+      openClubPicker("liveClub", in: app)
+      app.buttons["editClubTee"].tap()
       XCTAssertTrue(tee.waitForExistence(timeout: 3))
-      tee.buttons["teeStepper-Increment"].tap()
-      app.buttons["Apply"].tap()
+      tee.buttons[change > 0 ? "teeStepper-Increment" : "teeStepper-Decrement"].tap()
+      capture("Trail tee editor")
+      finishClubPicker("Apply", in: app)
       XCTAssertTrue(tee.waitForNonExistence(timeout: 3))
-      XCTAssertEqual(picker.value as? String, "Driver, tee 36 mm")
-      picker.tap()
-      XCTAssertTrue(app.buttons["Driver"].waitForExistence(timeout: 3))
-      app.buttons["Clear club"].tap()
-      app.buttons["Ball on mat · 0 mm"].tap()
-      XCTAssertTrue(app.buttons["Clear club"].waitForNonExistence(timeout: 3))
+      let edited = "Driver, tee \(millimeters + change) mm"
+      XCTAssertEqual(picker.value as? String, edited)
+      chooseClub("GW 52°", group: "Lofts", using: "liveClub", in: app)
+      openClubPicker("liveClub", in: app)
+      app.buttons["Woods"].tap()
+      finishClubPicker("Driver", in: app)
+      XCTAssertEqual(picker.value as? String, edited)
+      openClubPicker("liveClub", in: app)
+      app.buttons["editClubTee"].tap()
+      XCTAssertTrue(tee.waitForExistence(timeout: 3))
+      tee.buttons[change > 0 ? "teeStepper-Decrement" : "teeStepper-Increment"].tap()
+      finishClubPicker("Apply", in: app)
+      XCTAssertEqual(picker.value as? String, initial)
+      openClubPicker("liveClub", in: app)
+      finishClubPicker("Clear club", in: app)
       XCTAssertEqual(picker.value as? String, "No club")
+    }
+
+    func testTrailSetupClubSelection() {
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-testEmptyZone", "-Dimple.trailLensFeet", "3", "-Dimple.trail.teeMM.8 iron", "unset",
+      ]
+      app.launch()
+      openGame("range", in: app)
+      openGame("position.trail", in: app)
+      openGame("setUpCamera", in: app)
+      chooseClub("8 iron", group: "Irons", using: "liveClub", in: app)
+      XCTAssertGreaterThan(app.frame.width, app.frame.height)
+      openClubPicker("liveClub", in: app, captureAs: "Trail landscape club picker")
+      XCTAssertTrue(app.buttons["Irons"].isSelected)
+      XCTAssertTrue(app.buttons["8 iron"].isSelected)
+      finishClubPicker("Close club picker", in: app)
+      XCTAssertEqual(app.buttons["liveClub"].value as? String, "8 iron")
+      let aim = app.buttons["trailQuickAim"]
+      XCTAssertTrue(aim.waitForExistence(timeout: 5))
+      aim.tap()
+      XCTAssertEqual(aim.label, "Cancel alignment")
+      aim.tap()
+      XCTAssertEqual(aim.label, "Align target")
+    }
+
+    func testBehindLiveClubSelection() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-testClubSelection", "-testBehindClubs"]
+      app.launch()
+      let club = app.buttons["portraitLiveClub"]
+      if !club.waitForExistence(timeout: 8), app.staticTexts["behindClubKitMissing"].exists {
+        throw XCTSkip("Requires the local portrait models.")
+      }
+      XCTAssertTrue(club.exists)
+      XCTAssertEqual(club.value as? String, "No club")
+      XCTAssertTrue(app.staticTexts["portraitWatchStatus"].exists)
+      openClubPicker("portraitLiveClub", in: app, captureAs: "Behind club picker")
+      XCTAssertTrue(app.buttons["Irons"].isSelected)
+      finishClubPicker("7 iron", in: app)
+      XCTAssertEqual(club.value as? String, "7 iron")
+      chooseClub("9 iron", group: "Irons", using: "portraitLiveClub", in: app)
+      chooseClub("Driver", group: "Woods", using: "portraitLiveClub", in: app)
+      chooseClub("GW 50°", group: "Lofts", using: "portraitLiveClub", in: app)
+      openClubPicker("portraitLiveClub", in: app)
+      app.buttons["Wedges"].tap()
+      finishClubPicker("Close club picker", in: app)
+      XCTAssertEqual(club.value as? String, "GW 50°")
+      XCTAssertTrue(app.staticTexts["portraitWatchStatus"].exists)
+      capture("Behind selected loft")
+    }
+
+    func testLeadClubSelection() {
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-testImpactSetup", "-Dimple.leadLensFeet", "5", "-SwingScope.liveClub", "7 iron",
+        "-Dimple.lead.teeMM.9 iron", "unset", "-Dimple.lead.teeMM.PW", "unset",
+      ]
+      app.launch()
+      openGame("range", in: app)
+      openGame("position.lead", in: app)
+      openGame("setUpCamera", in: app)
+      openClubPicker("impactClub", in: app, captureAs: "Lead club picker")
+      app.buttons["Irons"].tap()
+      finishClubPicker("9 iron", in: app)
+      XCTAssertEqual(app.buttons["impactClub"].value as? String, "9 iron")
+      chooseClub("PW", group: "Wedges", using: "impactClub", in: app)
+      let aim = app.buttons["strikeAim"]
+      XCTAssertTrue(aim.waitForExistence(timeout: 5))
+      aim.tap()
+      XCTAssertEqual(aim.label, "Cancel alignment")
+      aim.tap()
+      XCTAssertEqual(aim.label, "Align target")
+    }
+
+    func testCloseTrailClubSelection() {
+      let app = XCUIApplication()
+      app.launchArguments.append("-testImpactSetup")
+      app.launch()
+      openGame("range", in: app)
+      openGame("position.trail", in: app)
+      openGame("horizontalClose", in: app)
+      openGame("closeDriver", in: app)
+      openClubPicker("impactClub", in: app, captureAs: "Close Trail club picker")
+      XCTAssertFalse(app.buttons["9 iron"].exists)
+      XCTAssertFalse(app.buttons["Clear club"].exists)
+      XCTAssertTrue(app.buttons["Driver"].exists)
+      finishClubPicker("7 iron", in: app)
+      XCTAssertEqual(app.buttons["impactClub"].value as? String, "7 iron")
+      openClubPicker("impactClub", in: app)
+      finishClubPicker("Driver", in: app)
+      XCTAssertEqual(app.buttons["impactClub"].value as? String, "Driver")
+    }
+
+    func testRecordOnlyClubSelection() {
+      for position in ["behind", "trail", "lead"] {
+        let app = XCUIApplication()
+        app.launchArguments += ["-recordOnlyFixture", "-Dimple." + position + "LensFeet", "0"]
+        app.launch()
+        openGame("morePlay", in: app)
+        openGame("fullSwing", in: app)
+        openGame("position." + position, in: app)
+        openGame("setUpCamera", in: app)
+        openClubPicker("recordClub", in: app, captureAs: "Record only club picker " + position)
+        app.buttons["Irons"].tap()
+        finishClubPicker("8 iron", in: app)
+        XCTAssertEqual(app.buttons["recordClub"].value as? String, "8 iron")
+        chooseClub("4 hybrid", group: "Hybrids", using: "recordClub", in: app)
+        let quick = app.buttons["quickCollection"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 4))
+        XCTAssertTrue(quick.isEnabled)
+        XCTAssertFalse(app.buttons["startPortraitAuto"].exists)
+        app.terminate()
+      }
     }
   #endif
 
@@ -1803,7 +1969,7 @@ extension RecorderTests {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()
       app.launchArguments += ["-Dimple.trailLensFeet", "0"]
-      app.launchArguments.append("-testEmptyZone")
+      app.launchArguments += ["-testEmptyZone", "-Dimple.trail.teeMM.8 iron", "unset"]
       app.launch()
       openGame("course", in: app)
       openGame("position.trail", in: app)
@@ -1851,6 +2017,10 @@ extension RecorderTests {
       XCTAssertFalse(app.staticTexts["Ready · swing now"].exists)
       XCTAssertTrue(app.buttons["saveLastSwing"].isHittable)
       capture("Waiting for first ball")
+      chooseClub("8 iron", group: "Irons", using: "liveClub", in: app)
+      XCTAssertTrue(app.staticTexts["Place the ball inside the box"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["saveLastSwing"].isHittable)
+      capture("Trail watching with 8 iron")
     #endif
   }
 

@@ -18,7 +18,6 @@ struct PortraitTeeControl: View {
 }
 
 struct PortraitPlayView: View {
-  @Environment(\.golfBag) private var bag
   @ObservedObject var play: PortraitPlay
   @ObservedObject var recorder: FullSwingRecorder
   @ObservedObject var countdown: FlightCountdown
@@ -151,12 +150,10 @@ struct PortraitPlayView: View {
     .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
     .handsFree(
       assist, active: !finished && !play.paused && !rendererError && !end,
-      canSelect: play.active && play.canPlay && !finishing && !awaitingChoice,
+      canSelect: play.canChangeClub,
       club: recorder.club, ready: ready
     ) { name in
-      guard play.canPlay, !finishing, !awaitingChoice else { return false }
       play.changeClub(name, recorder: recorder)
-      return recorder.club == name
     }
     .onAppear {
       UIApplication.shared.isIdleTimerDisabled = true
@@ -616,41 +613,18 @@ struct PortraitPlayView: View {
   }
 
   private var clubMenu: some View {
-    Menu {
-      ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
-        let clubs = group.clubs.filter {
-          practice || !recorder.useFoam || PortraitGeometry.clubKey($0) != nil
-        }
-        if !clubs.isEmpty {
-          Section(group.title) {
-            ForEach(clubs, id: \.self) { club in
-              let next = recorder.selection(for: club)
-              let reMark = play.zone == nil && recorder.teeMM != next.teeMM
-              let title = club + (next.launchOnly && !recorder.useFoam ? " · Ball only" : "")
-                + (reMark ? " · Mark again" : "")
-              Button {
-                guard !finishing && !play.paused && !awaitingChoice else { return }
-                play.changeClub(club, recorder: recorder)
-              } label: {
-                if next == recorder.selection {
-                  Label(title, systemImage: "checkmark")
-                } else {
-                  Text(title)
-                }
-              }
-            }
-          }
-        }
-      }
-    } label: {
-      HStack(spacing: 6) {
-        Text(recorder.club.isEmpty ? "Club" : recorder.club).font(.subheadline.weight(.semibold))
-        Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(quiet)
-      }.lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44).contentShape(Rectangle())
-    }
-    .disabled(finishing || play.inspecting || awaitingChoice)
-    .accessibilityIdentifier("portraitLiveClub")
-    .accessibilityLabel("Change club")
-    .accessibilityValue(recorder.club)
+    let foamScoring = !practice && recorder.useFoam
+    return LiveClubButton(id: "portraitLiveClub", choices: ClubChoices(
+      current: recorder.club,
+      note: { [play, recorder] name in
+        let next = recorder.selection(for: name)
+        if play.zone == nil && recorder.teeMM != next.teeMM { return "Mark again" }
+        return next.launchOnly && !recorder.useFoam ? "Ball only" : nil
+      },
+      issue: { [recorder] name in
+        recorder.selection(for: name).problem(foam: foamScoring)
+      },
+      select: { [play, recorder] name in play.changeClub(name, recorder: recorder) }
+    )).disabled(!play.canChangeClub)
   }
 }

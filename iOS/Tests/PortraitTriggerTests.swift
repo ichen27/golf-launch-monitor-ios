@@ -489,6 +489,7 @@ final class PortraitTriggerTests: XCTestCase {
       let saved = expectation(description: "One review and one normal clip")
       saved.expectedFulfillmentCount = 2
       saved.assertForOverFulfill = true
+      let kept = expectation(description: "Keep uses the club selected at the tap")
       var events = [String]()
       let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0, zone: zone) {
         event in
@@ -498,11 +499,21 @@ final class PortraitTriggerTests: XCTestCase {
         case .departure: events.append("departure")
         case .saved(let clip):
           defer { try? FileManager.default.removeItem(at: clip.folder) }
+          XCTAssertEqual(clip.club, "7 iron")
           XCTAssertEqual(clip.automatic?.reviewOnly == true, clip.automatic?.sequence == 1)
           XCTAssertNotNil(clip.automatic?.offsetSeconds)
           XCTAssertNotNil(clip.clock)
           XCTAssertFalse(clip.manuallyKept)
           saved.fulfill()
+        case .kept(.success(let clip)):
+          defer { try? FileManager.default.removeItem(at: clip.folder) }
+          XCTAssertTrue(clip.manuallyKept)
+          XCTAssertEqual(clip.club, "Driver")
+          XCTAssertEqual(clip.teeMM, 35)
+          kept.fulfill()
+        case .kept(.failure(let error)):
+          XCTFail(error.localizedDescription)
+          kept.fulfill()
         case .failed(_, let error), .stopped(let error): XCTFail(error)
         default: break
         }
@@ -525,11 +536,17 @@ final class PortraitTriggerTests: XCTestCase {
           allocator: nil, imageBuffer: image, formatDescription: try XCTUnwrap(description),
           sampleTiming: &timing, sampleBufferOut: &sample), noErr)
         monitor.observe(try XCTUnwrap(sample), pixel: image, up: V3(-1, 0, 0), info: setup.capture)
+        if n == 8 { XCTAssertFalse(monitor.setClub(PortraitClubSelection("PW"))) }
         try await Task.sleep(for: .milliseconds(5))
       }
+      // No camera frame intervenes between the two club selections and Stop.
+      XCTAssertTrue(monitor.setClub(PortraitClubSelection("Driver")))
+      monitor.keepRecent()
+      XCTAssertTrue(monitor.setClub(PortraitClubSelection("PW")))
       monitor.stop()
+      XCTAssertFalse(monitor.setClub(PortraitClubSelection("9 iron")))
       XCTAssertEqual(events, ["checking", "review", "checking", "departure"])
-      await fulfillment(of: [saved], timeout: 10)
+      await fulfillment(of: [saved, kept], timeout: 10)
     }
   }
 

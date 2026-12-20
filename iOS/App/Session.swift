@@ -31,49 +31,54 @@ final class Session: ObservableObject {
     return nil
   }
 
-  private func canSwitchClub(_ name: String) -> Bool {
-    if phase != .setup, let round, round.camera == .horizontal, round.mode != .shotLab,
-      calibration.foam != nil, !ClubBag.foamPlayable(name) {
-      notice = "This club is review-only for foam. Club selection unchanged."
-      return false
-    }
-    return true
+  var canSelectClub: Bool {
+    !demo && !busy && !savingHistory && clubEdits?.locked != true
+      && (phase == .setup || locatingBall || readyToSwing)
   }
 
-  func selectClub(_ club: String, defaults: UserDefaults = .standard) {
-    let restore = ClubBag.TeeSetup.trail.height(club, defaults: defaults)
-    let height = club == reference.club && (0...Calibration.maximumTee).contains(calibration.tee)
-      ? Int((calibration.tee * 1000).rounded()) : restore
-    setEquipment(height, club: club, remember: false, defaults: defaults)
+  func clubSelectionIssue(_ name: String) -> String? {
+    guard canSelectClub else { return "Wait for the current capture to finish." }
+    guard ClubBag.valid(name) else { return "Choose a club from the list." }
+    if phase != .setup, let round, round.camera == .horizontal, round.mode != .shotLab,
+      calibration.foam != nil, !ClubBag.foamPlayable(name) {
+      return name.isEmpty ? "Foam scoring needs a club."
+        : "This club is review-only for foam. Use Shot Lab."
+    }
+    return nil
+  }
+
+  @discardableResult func selectClub(_ club: String, defaults: UserDefaults = .standard) -> Bool {
+    let keepTee = !club.isEmpty && club == reference.club && (0...Calibration.maximumTee).contains(calibration.tee)
+    let height = keepTee ? Int((calibration.tee * 1000).rounded())
+      : ClubBag.TeeSetup.trail.height(club, defaults: defaults)
+    return setEquipment(height, club: club, remember: false, defaults: defaults)
   }
 
   /// A spoken selection and a tap restore exactly the same measured clearance.
   func selectDetectedClub(_ name: String, defaults: UserDefaults = .standard) -> Bool {
-    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      !name.isEmpty, ClubBag.valid(name), canSwitchClub(name) else { return false }
-    selectClub(name, defaults: defaults)
-    return reference.club == name
+    !name.isEmpty && selectClub(name, defaults: defaults)
   }
 
-  func applyTee(_ millimeters: Int, club: String, defaults: UserDefaults = .standard) {
+  @discardableResult func applyTee(
+    _ millimeters: Int, club: String, defaults: UserDefaults = .standard
+  ) -> Bool {
     setEquipment(millimeters, club: club, remember: true, defaults: defaults)
   }
 
   private func setEquipment(
     _ millimeters: Int, club: String, remember: Bool, defaults: UserDefaults
-  ) {
-    guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
-      Calibration.teeRangeMM.contains(millimeters), ClubBag.valid(club), canSwitchClub(club)
-    else { return }
-    if remember { ClubBag.TeeSetup.trail.remember(millimeters, for: club, defaults: defaults) }
+  ) -> Bool {
     let height = Double(millimeters) / 1000
-    if height != calibration.tee {
-      calibration.tee = height
-      if phase == .ready { updateTrigger(.waiting) }
-    }
+    let driverChanged = (reference.club == "Driver") != (club == "Driver")
+    let reacquire = height != calibration.tee || (driverChanged && calibration.foam == nil)
+    guard Calibration.teeRangeMM.contains(millimeters), clubSelectionIssue(club) == nil,
+      clubEdits?.request(club, tee: height, reacquire: reacquire) != false else { return false }
+    if remember { ClubBag.TeeSetup.trail.remember(millimeters, for: club, defaults: defaults) }
+    if reacquire && phase == .ready { updateTrigger(.waiting) }
+    calibration.tee = height
     reference.club = club
     defaults.set(club, forKey: ClubBag.key(for: golferID))
-    if automatic { camera.setClub(club, tee: height) }
+    return true
   }
   let golferID: UUID?
   @Published var rounds: [RoundRecord]
@@ -506,6 +511,7 @@ final class Session: ObservableObject {
   }
   private var analysisTail: Task<Void, Never>?
   private var automaticResult: ((Shot) -> Void)?
+  private var clubEdits: Camera.ClubEdits?
   var automatic: Bool { automaticResult != nil }
   func disarm(_ reason: String) {
     if automatic && phase == .processing { phase = .setup }
@@ -515,6 +521,7 @@ final class Session: ObservableObject {
     captureMessage = ""
     watchID += 1
     automaticResult = nil
+    clubEdits = nil
     camera.pauseMonitoring()
     swingStatus = ""
     readyToSwing = false
@@ -541,8 +548,10 @@ final class Session: ObservableObject {
       self.captureMessage = "Diagnostics limited · check storage"
     }
     captureLog = log
+    let edits = Camera.ClubEdits()
+    clubEdits = edits
     camera.monitor(
-      calibration, zone: zone, club: reference.club, sound: soundAssist, log: log,
+      calibration, zone: zone, club: reference.club, edits: edits, sound: soundAssist, log: log,
       soundFailed: { [weak self] in
         guard let self, self.watchID == token else { return }
         self.soundAssist = false

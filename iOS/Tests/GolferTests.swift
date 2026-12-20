@@ -55,6 +55,23 @@ final class GolferTests: XCTestCase {
     XCTAssertEqual(ClubBag.groups(with: []).count, ClubBag.groups.count)
   }
 
+  @MainActor func testLivePickerRestoresTheRightGroupAndRetainsExactLofts() {
+    let choices = ClubChoices(current: "GW 52°", select: { _ in true })
+    let all = choices.groups(bag: [])
+    XCTAssertEqual(all.flatMap(\.clubs).count, 39)
+    XCTAssertEqual(Set(all.flatMap(\.clubs)), Set(ClubBag.groups.flatMap(\.clubs)))
+    XCTAssertEqual(choices.initialGroup(all), "Lofts")
+    XCTAssertEqual(choices.value, "GW 52°")
+    XCTAssertEqual(choices.initialGroup(choices.groups(bag: ["Driver", "GW 52°"])), "My bag")
+    XCTAssertEqual(choices.initialGroup(choices.groups(bag: ["GW 50°"])), "Lofts")
+    let empty = ClubChoices(current: "", select: { _ in true })
+    XCTAssertEqual(empty.value, "No club")
+    XCTAssertEqual(empty.initialGroup(all), "Irons")
+    XCTAssertEqual(empty.initialGroup(empty.groups(bag: ["3 wood"])), "My bag")
+    let close = ClubChoices(current: "Driver", close: true, select: { _ in true })
+    XCTAssertEqual(close.groups(bag: ["GW 52°"]).flatMap(\.clubs), ["Driver", "7 iron"])
+  }
+
   @MainActor func testUnreadableProfileFileIsPreserved() async throws {
     let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let invalid = Data("invalid data".utf8)
