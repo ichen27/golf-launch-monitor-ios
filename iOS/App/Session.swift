@@ -15,13 +15,13 @@ final class Session: ObservableObject {
       camera.setExposureLimit(exposureLimit)
     }
   }
-  @Published var reference = Reference(club: ClubBag.current())
+  @Published var reference: Reference
   func selectClub(_ club: String, defaults: UserDefaults = .standard) {
     guard !demo, !busy, phase == .setup || locatingBall || readyToSwing,
       ClubBag.valid(club)
     else { return }
     reference.club = club
-    defaults.set(club, forKey: ClubBag.key)
+    defaults.set(club, forKey: ClubBag.key(for: golferID))
     if automatic { camera.setClub(club, tee: calibration.tee) }
   }
 
@@ -36,9 +36,22 @@ final class Session: ObservableObject {
     }
     selectClub(club, defaults: defaults)
   }
-  @Published var rounds = RoundRecord.list()
+  let golferID: UUID?
+  @Published var rounds: [RoundRecord]
+  @Published var saved: [Shot]
+
+  init(golferID: UUID? = nil) {
+    self.golferID = golferID
+    reference = Reference(club: ClubBag.current(for: golferID))
+    rounds = RoundRecord.list(for: golferID)
+    saved = Store.list(for: golferID)
+  }
+
+  func reloadLibrary() {
+    rounds = RoundRecord.list(for: golferID)
+    saved = Store.list(for: golferID)
+  }
   @Published var round: RoundRecord?
-  @Published var saved = Store.list()
   @Published var selected: Shot?
   @Published var notice: String?
   @Published var seconds = 0
@@ -645,7 +658,7 @@ final class Session: ObservableObject {
       }
     } catch {
       notice = error.localizedDescription
-      saved = Store.list()
+      saved = Store.list(for: golferID)
       if automatic {
         disarm("recording failed")
         alignmentLost = true
@@ -769,6 +782,7 @@ final class Session: ObservableObject {
     }
   }
   func replace(_ shot: Shot) {
+    guard shot.golferID == golferID else { return }
     if let index = saved.firstIndex(where: { $0.id == shot.id }) {
       saved[index] = shot
     } else {
@@ -776,6 +790,7 @@ final class Session: ObservableObject {
     }
   }
   func update(_ shot: Shot) throws {
+    guard shot.golferID == golferID else { throw Issue("This shot belongs to another golfer.") }
     try shot.save()
     replace(shot)
     if !shot.capture.demo {

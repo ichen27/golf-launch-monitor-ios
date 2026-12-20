@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PortraitPlayView: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var play: PortraitPlay
   @ObservedObject var recorder: FullSwingRecorder
   @ObservedObject var countdown: FlightCountdown
@@ -121,7 +122,7 @@ struct PortraitPlayView: View {
 
   private var clubMenu: some View {
     Menu {
-      ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+      ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
         let clubs = group.clubs.filter { PortraitGeometry.clubKey($0) != nil }
         if !clubs.isEmpty {
           Section(group.title) {

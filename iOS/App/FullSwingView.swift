@@ -17,7 +17,7 @@ import simd
   @Published private(set) var savedPortrait: FullSwingClip?
   @Published private(set) var saving = false
   @Published private(set) var status = "Starting camera…"
-  @Published var club = ClubBag.current()
+  @Published var club: String
 
   let viewpoint: FullSwingViewpoint
   @Published var lensCM: Int
@@ -36,6 +36,7 @@ import simd
       teeMM = next.teeMM
     }
     club = next.name
+    if let golferID { UserDefaults.standard.set(club, forKey: ClubBag.key(for: golferID)) }
     if info != nil { status = "" }
   }
   var zoneMode: Bool { viewpoint == .trailArm && useZone && PortraitAnalysis.available }
@@ -113,7 +114,11 @@ import simd
     }
   #endif
 
-  init(viewpoint: FullSwingViewpoint) {
+  let golferID: UUID?
+
+  init(viewpoint: FullSwingViewpoint, golferID: UUID? = nil) {
+    self.golferID = golferID
+    club = ClubBag.current(for: golferID)
     self.viewpoint = viewpoint
     lensCM = viewpoint.lensCM
     teeMM = PortraitClubSelection(club).teeMM
@@ -245,7 +250,7 @@ import simd
     FullSwingClip(
       id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
-      focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout)
+      focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout, golferID: golferID)
   }
 
   var gameProblem: String? {
@@ -427,7 +432,10 @@ struct FullSwingStudio: View {
   let resume: RoundRecord?
   let onExit: (() -> Void)?
 
-  init(resume: RoundRecord? = nil, onExit: (() -> Void)? = nil) {
+  let golferID: UUID?
+
+  init(resume: RoundRecord? = nil, golferID: UUID? = nil, onExit: (() -> Void)? = nil) {
+    self.golferID = golferID
     self.resume = resume
     self.onExit = onExit
     _selection = State(initialValue: resume == nil ? .rear : .trailArm)
@@ -435,7 +443,7 @@ struct FullSwingStudio: View {
 
   var body: some View {
     FullSwingView(
-      viewpoint: selection, resume: resume, onExit: onExit, switchView: { selection = $0 }
+      viewpoint: selection, golferID: golferID, resume: resume, onExit: onExit, switchView: { selection = $0 }
     )
     .id(selection)
     .onChange(of: selection, initial: true) { _, value in DimpleOrientation.apply(value) }
@@ -451,6 +459,7 @@ struct FullSwingStudio: View {
 }
 
 struct FullSwingView: View {
+  @Environment(\.golfBag) private var bag
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
@@ -473,14 +482,14 @@ struct FullSwingView: View {
   let switchView: (FullSwingViewpoint) -> Void
 
   init(
-    viewpoint: FullSwingViewpoint, resume: RoundRecord?, onExit: (() -> Void)?,
+    viewpoint: FullSwingViewpoint, golferID: UUID?, resume: RoundRecord?, onExit: (() -> Void)?,
     switchView: @escaping (FullSwingViewpoint) -> Void
   ) {
     self.onExit = onExit
     self.switchView = switchView
-    _play = StateObject(wrappedValue: PortraitPlay(resume: resume))
+    _play = StateObject(wrappedValue: PortraitPlay(resume: resume, golferID: golferID))
     self.viewpoint = viewpoint
-    _recorder = StateObject(wrappedValue: FullSwingRecorder(viewpoint: viewpoint))
+    _recorder = StateObject(wrappedValue: FullSwingRecorder(viewpoint: viewpoint, golferID: golferID))
   }
 
   var body: some View {
@@ -526,7 +535,7 @@ struct FullSwingView: View {
           library.toggle()
           if library {
             recorder.stop()
-            clips = FullSwingClip.recent()
+            clips = FullSwingClip.recent(for: recorder.golferID)
           } else {
             recorder.start()
           }
@@ -605,7 +614,7 @@ struct FullSwingView: View {
         guard !ranFixture else { return }
         ranFixture = true
         if vertical && CommandLine.arguments.contains("-portraitZoneFixture"),
-          let take = FullSwingClip.recent().first(where: {
+          let take = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -614,7 +623,7 @@ struct FullSwingView: View {
             guide = false
           } catch { recorder.markFailure(error.localizedDescription) }
         } else if vertical, let mode = UserDefaults.standard.string(forKey: "portraitAutoReplay"),
-          let fixture = FullSwingClip.recent().first(where: {
+          let fixture = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -628,7 +637,7 @@ struct FullSwingView: View {
           }
         } else if vertical && CommandLine.arguments.contains("-reviewPortraitFixture") {
           try? await Task.sleep(for: .milliseconds(650))
-          clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+          clips = FullSwingClip.recent(for: recorder.golferID).filter { $0.capture.camera == "Synthetic preview" }
           guide = false
           library = true
           for clip in clips { analysis.run(clip) }
@@ -843,7 +852,7 @@ struct FullSwingView: View {
   private var clubs: some View {
     ScrollView {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))]) {
-        ForEach(ClubBag.groups.flatMap(\.clubs), id: \.self) { club in
+        ForEach(bag + ClubBag.groups.flatMap(\.clubs).filter { !bag.contains($0) }, id: \.self) { club in
           Button(club) {
             recorder.selectClub(club)
             selecting = false

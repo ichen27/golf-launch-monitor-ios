@@ -74,6 +74,7 @@ struct RoundRecord: Codable, Identifiable {
   var ended: Date?
   var checkpoint: GameCheckpoint?
   var portrait: Bool?
+  var golferID: UUID?
   var map: GameMap? { GameMap.find(mapID) }
   var detail: String {
     guard mode == .course else { return "Range practice" }
@@ -81,20 +82,26 @@ struct RoundRecord: Codable, Identifiable {
     return
       "Hole \(checkpoint?.number ?? 1) · \(scores.count) scored · \(scores.reduce(0,+)) strokes on completed holes"
   }
-  init(_ map: GameMap) {
+  init(_ map: GameMap, golferID: UUID? = nil) {
+    self.golferID = golferID
     mapID = map.id
     title = map.name
     mode = map.mode
   }
-  static var directory: URL { Store.root.appendingPathComponent("Sessions", isDirectory: true) }
-  func save(in directory: URL = Self.directory) throws {
+  static var directory: URL { directory(for: nil) }
+  static func directory(for golferID: UUID?) -> URL {
+    Store.root(for: golferID).appendingPathComponent("Sessions", isDirectory: true)
+  }
+  func save(in directory: URL? = nil) throws {
+    let directory = directory ?? Self.directory(for: golferID)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     try encoder.encode(self).write(
       to: directory.appendingPathComponent(id.uuidString + ".json"), options: .atomic)
   }
-  static func list(in directory: URL = Self.directory) -> [Self] {
+  static func list(in directory: URL? = nil, for golferID: UUID? = nil) -> [Self] {
+    let directory = directory ?? Self.directory(for: golferID)
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     let files =
@@ -103,7 +110,7 @@ struct RoundRecord: Codable, Identifiable {
     return files.compactMap { file -> Self? in
       guard file.pathExtension == "json", let data = try? Data(contentsOf: file),
         let round = try? decoder.decode(Self.self, from: data),
-        round.id.uuidString == file.deletingPathExtension().lastPathComponent
+        round.golferID == golferID, round.id.uuidString == file.deletingPathExtension().lastPathComponent
       else { return nil }
       return round
     }.sorted { $0.started > $1.started }
@@ -245,7 +252,7 @@ extension Session {
     saved.filter { $0.roundID == id }.sorted { ($0.sequence ?? 0) > ($1.sequence ?? 0) }
   }
   func begin(_ map: GameMap) {
-    let new = RoundRecord(map)
+    let new = RoundRecord(map, golferID: golferID)
     do {
       try new.save()
       rounds.insert(new, at: 0)
@@ -253,11 +260,12 @@ extension Session {
     } catch { notice = error.localizedDescription }
   }
   func open(_ item: RoundRecord) {
-    guard item.ended == nil, item.map != nil, !busy else { return }
-    reference = Reference(club: ClubBag.current())
+    guard item.golferID == golferID, item.ended == nil, item.map != nil, !busy else { return }
+    reference = Reference(club: ClubBag.current(for: golferID))
     round = item
   }
   func persist(_ item: RoundRecord) throws {
+    guard item.golferID == golferID else { throw Issue("This session belongs to another golfer.") }
     try item.save()
     if let i = rounds.firstIndex(where: { $0.id == item.id }) { rounds[i] = item }
     if round?.id == item.id { round = item }
@@ -284,6 +292,10 @@ extension Session {
     guard let round, round.ended == nil else {
       throw Issue("Start a session before taking a shot.")
     }
+    guard round.golferID == golferID, shot.golferID == nil || shot.golferID == golferID else {
+      throw Issue("This shot belongs to another golfer.")
+    }
+    shot.golferID = golferID
     shot.roundID = round.id
     shot.mapID = round.mapID
     shot.sequence = nextSequence(in: round.id)

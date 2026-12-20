@@ -54,7 +54,9 @@ When adding a renderer, check `window.swingScopeAuto`. Use [swingInput](../cours
 
 ## What gets saved
 
-Under the app's Documents/SwingScope directory, Sessions/&lt;session UUID&gt;.json holds the stable map ID, mode, title, start and optional end time, and latest game checkpoint. Each &lt;shot UUID&gt; directory holds shot.json and swing.mov. JSON writes use atomic replacement. Timestamps are ISO 8601. Shots refer to the session by roundID and have an independent sequence number, so incomplete swings and mulligans remain identifiable.
+Guest keeps the original `Documents/SwingScope` and `Documents/FullSwings` directories. Each [signed-in golfer](../iOS/README.md#your-golf-profile) has the same two directories under `Library/Application Support/Golfers/<golfer UUID>`. Records carry an optional golfer ID. An absent ID belongs to Guest. The recording keeps its original owner through background analysis and delayed writes. Changing the display name leaves recordings in place.
+
+Inside each SwingScope directory, Sessions/&lt;session UUID&gt;.json holds the stable map ID, mode, title, start and optional end time, and latest game checkpoint. Each &lt;shot UUID&gt; directory holds shot.json and swing.mov. JSON writes use atomic replacement. Timestamps are ISO 8601. Shots refer to the session by roundID and have an independent sequence number, so incomplete swings and mulligans remain identifiable.
 
 - Camera shots retain the original silent video. Example shots retain their synthetic source clip. Available calibration, frame times, tracking, launch, spin and its source, foam projection, manual references and errors stay with the same shot.
 - A preset, manual entry or CSV launch gets a labeled four-second H.264 side view rendered from the saved flight trace. This shows the ball flight only. The app retries an interrupted render when you reopen the shot. A camera failure cannot be reconstructed this way.

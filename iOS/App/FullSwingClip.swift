@@ -231,9 +231,12 @@ struct FullSwingClip: Codable, Identifiable {
   }
   var automatic: Automatic?
 
-  static let root = URL.documentsDirectory.appending(
-    path: "FullSwings", directoryHint: .isDirectory)
-  var folder: URL { Self.root.appending(path: id.uuidString, directoryHint: .isDirectory) }
+  var golferID: UUID?
+
+  static func root(for golferID: UUID?) -> URL {
+    Store.library(for: golferID).appending(path: "FullSwings", directoryHint: .isDirectory)
+  }
+  var folder: URL { Self.root(for: golferID).appending(path: id.uuidString, directoryHint: .isDirectory) }
   var movie: URL { folder.appending(path: "swing.mov") }
   var sidecar: URL { folder.appending(path: "capture.json") }
 
@@ -255,7 +258,8 @@ struct FullSwingClip: Codable, Identifiable {
     try encoder.encode(self).write(to: sidecar, options: .atomic)
   }
 
-  static func recent() -> [Self] {
+  static func recent(for golferID: UUID? = nil) -> [Self] {
+    let root = root(for: golferID)
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .millisecondsSince1970
     let folders =
@@ -264,7 +268,7 @@ struct FullSwingClip: Codable, Identifiable {
     return folders.compactMap { dir -> Self? in
       guard let bytes = try? Data(contentsOf: dir.appending(path: "capture.json")),
         let clip = try? decoder.decode(Self.self, from: bytes),
-        clip.id.uuidString == dir.lastPathComponent,
+        clip.golferID == golferID, clip.id.uuidString == dir.lastPathComponent,
         FileManager.default.fileExists(atPath: clip.movie.path)
       else { return nil }
       return clip

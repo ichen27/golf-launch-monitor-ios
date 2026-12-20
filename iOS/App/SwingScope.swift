@@ -720,6 +720,7 @@ struct AlignmentView: View {
 }
 
 struct ClubMenu: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var state: Session
 
   @State private var showing = false
@@ -747,7 +748,7 @@ struct ClubMenu: View {
           : (state.reference.club.isEmpty ? "No club" : state.reference.club)
       )
       .popover(isPresented: $showing) {
-        ClubPicker(state: state, showing: $showing)
+        ClubPicker(state: state, showing: $showing, bag: bag)
       }
   }
 }
@@ -761,10 +762,14 @@ private struct ClubPicker: View {
   @State private var teeClub: String?
   @State private var gap = 0
 
-  init(state: Session, showing: Binding<Bool>) {
+  private let groups: [ClubBag.Group]
+
+  init(state: Session, showing: Binding<Bool>, bag: [String]) {
+    let groups = ClubBag.groups(with: bag)
+    self.groups = groups
     self.state = state
     _showing = showing
-    _group = State(initialValue: ClubBag.groups.firstIndex {
+    _group = State(initialValue: groups.firstIndex {
       $0.clubs.contains(state.reference.club)
     } ?? 0)
   }
@@ -824,13 +829,13 @@ private struct ClubPicker: View {
         }.accessibilityLabel("Close club picker")
       }
       Picker("Club type", selection: $group) {
-        ForEach(ClubBag.groups.indices, id: \.self) { index in
-          Text(ClubBag.groups[index].title).tag(index)
+        ForEach(groups.indices, id: \.self) { index in
+          Text(groups[index].title).tag(index)
         }
       }.pickerStyle(.segmented)
       ScrollView {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
-          ForEach(ClubBag.groups[group].clubs, id: \.self) { club in
+          ForEach(groups[group].clubs, id: \.self) { club in
             let selected = state.reference.club == club
             Button {
               select(club)

@@ -231,7 +231,7 @@ struct SessionDetail: View {
   }
 }
 
-private struct ModeIcon: View {
+struct ModeIcon: View {
   let mode: GameMode
   var body: some View {
     Image(systemName: mode.icon).font(.title3.weight(.medium))

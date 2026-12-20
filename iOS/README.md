@@ -12,6 +12,14 @@ Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin*
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
+## Your golf profile
+
+Tap the person icon on the home screen, then **Create account**. Choose a display name and a six-digit PIN. Add a photo, short bio, home course and self-reported handicap now or later under **Edit profile**. **Golf bag** lets you select up to 14 clubs for quick access while playing. **Activities** opens your saved sessions, including unfinished rounds. Saved shot counts include examples and no-reads.
+
+These accounts work on this device only. The app starts in Guest on a fresh launch. To return, tap the person icon and choose your name. Sign out before handing over the phone. Names and photos appear on the sign-in screen. There is no online sign-in, cross-device sync or forgotten-PIN recovery. Keep your PIN safe.
+
+Existing recordings and new Guest sessions remain in Guest. Signed-in sessions, shots and full-swing clips go to that golfer’s [local library](../docs/GAME-SESSIONS.md#what-gets-saved). Diagnostic files, camera settings and experimental model settings remain device-wide. A PIN controls access in the app. It does not encrypt exports or protect device diagnostics.
+
 ## Read your range session
 
 After a swing, the left panel shows carry, total distance, lateral offset and ball speed. The upper-right average belongs to the current session. Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.

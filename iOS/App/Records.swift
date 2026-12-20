@@ -81,6 +81,7 @@ struct Shot: Identifiable, Codable {
   // Portrait captures own their original movie in FullSwings. Keep the immutable
   // launch used by the game in rangeFlight, even if the clip is reanalyzed.
   var portraitClipID: UUID?
+  var golferID: UUID?
   var status: String {
     if let error { return error }
     if portraitClipID != nil {
@@ -90,11 +91,11 @@ struct Shot: Identifiable, Codable {
     return analysis?.status
       ?? (sourceSignal?.reviewOnly == true ? "Video saved · review only" : "Unprocessed")
   }
-  var folder: URL { Store.root.appendingPathComponent(id.uuidString, isDirectory: true) }
+  var folder: URL { Store.root(for: golferID).appendingPathComponent(id.uuidString, isDirectory: true) }
   var movie: URL {
     let directory =
       portraitClipID == id
-      ? FullSwingClip.root.appending(path: id.uuidString, directoryHint: .isDirectory) : folder
+      ? FullSwingClip.root(for: golferID).appending(path: id.uuidString, directoryHint: .isDirectory) : folder
     return directory.appendingPathComponent("swing.mov")
   }
   func loadPortraitClip() -> FullSwingClip? {
@@ -104,7 +105,7 @@ struct Shot: Identifiable, Codable {
     let sidecar = movie.deletingLastPathComponent().appending(path: "capture.json")
     guard let data = try? Data(contentsOf: sidecar),
       let clip = try? decoder.decode(FullSwingClip.self, from: data),
-      clip.id == id, clip.viewpoint == .trailArm, clip.mount == .portrait
+      clip.id == id, clip.golferID == golferID, clip.viewpoint == .trailArm, clip.mount == .portrait
     else { return nil }
     return clip
   }
@@ -124,8 +125,18 @@ struct Shot: Identifiable, Codable {
   }
 }
 enum Store {
-  static let root = URL.documentsDirectory.appendingPathComponent("SwingScope", isDirectory: true)
-  static func list() -> [Shot] {
+  // Never move or assign pre-account recordings. Guest uses the original directories.
+  static func library(for golferID: UUID?) -> URL {
+    guard let golferID else { return .documentsDirectory }
+    return URL.applicationSupportDirectory.appending(path: "Golfers/\(golferID.uuidString)", directoryHint: .isDirectory)
+  }
+
+  static func root(for golferID: UUID?) -> URL {
+    library(for: golferID).appendingPathComponent("SwingScope", isDirectory: true)
+  }
+
+  static func list(for golferID: UUID? = nil) -> [Shot] {
+    let root = root(for: golferID)
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     let folders =
@@ -135,7 +146,7 @@ enum Store {
       guard
         let s = try? decoder.decode(
           Shot.self, from: Data(contentsOf: folder.appendingPathComponent("shot.json"))),
-        s.id.uuidString == folder.lastPathComponent
+        s.golferID == golferID, s.id.uuidString == folder.lastPathComponent
       else { return nil }
       return s
     }.sorted { $0.date > $1.date }
@@ -160,16 +171,24 @@ enum ClubBag {
     Group(title: "Hybrids", clubs: (2...9).map { "\($0) hybrid" }),
     Group(title: "Woods", clubs: ["Driver", "3 wood", "4 wood", "5 wood", "6 wood", "7 wood", "8 wood", "9 wood"]),
   ]
+  static func groups(with bag: [String]) -> [Group] {
+    bag.isEmpty ? groups : [Group(title: "My bag", clubs: bag)] + groups
+  }
+
   static let key = "SwingScope.liveClub"
+  static func key(for golferID: UUID?) -> String {
+    golferID.map { key + "." + $0.uuidString } ?? key
+  }
   static func valid(_ name: String) -> Bool {
     name.isEmpty || groups.contains { $0.clubs.contains(name) }
   }
   static func current(
+    for golferID: UUID? = nil,
     defaults: UserDefaults = .standard,
     preset: URL = URL.applicationSupportDirectory.appendingPathComponent("DefaultClub.txt")
   ) -> String {
     let name =
-      defaults.string(forKey: key) ?? (try? String(contentsOf: preset, encoding: .utf8))?
+      defaults.string(forKey: key(for: golferID)) ?? (try? String(contentsOf: preset, encoding: .utf8))?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return valid(name) ? name : ""
   }

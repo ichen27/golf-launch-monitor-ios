@@ -1,14 +1,22 @@
 import SwiftUI
 
 struct GameHost: View {
-  @StateObject private var state = Session()
+  @StateObject private var accounts = GolferAccounts()
+
+  var body: some View {
+    GolfSessionHost(state: accounts.session).environmentObject(accounts)
+      .environment(\.golfBag, accounts.active?.clubs ?? [])
+  }
+}
+
+private struct GolfSessionHost: View {
+  @ObservedObject var state: Session
   var body: some View {
     Group {
       if let round = state.round, round.portrait == true {
-        FullSwingStudio(resume: round) {
+        FullSwingStudio(resume: round, golferID: state.golferID) {
           state.round = nil
-          state.saved = Store.list()
-          state.rounds = RoundRecord.list()
+          state.reloadLibrary()
           DimpleOrientation.apply(.rear)
         }.id(round.id)
       } else if let round = state.round, let map = round.map {
@@ -29,6 +37,8 @@ struct GameHost: View {
 }
 
 struct PlayHome: View {
+  @EnvironmentObject private var accounts: GolferAccounts
+  @State private var profile = false
   @ObservedObject var state: Session
   @State private var history = false
   @State private var tour = false
@@ -69,6 +79,15 @@ struct PlayHome: View {
         } label: {
           Label("Sessions", systemImage: "clock.arrow.circlepath")
         }.accessibilityIdentifier("sessions")
+        Button { profile = true } label: {
+          if let golfer = accounts.active {
+            GolferAvatar(golfer: golfer, size: 38)
+          } else {
+            Image(systemName: "person.crop.circle").font(.title).foregroundStyle(accent)
+          }
+        }.buttonStyle(.plain).frame(width: 44, height: 44)
+          .accessibilityLabel(accounts.active.map { "Me, " + $0.name } ?? "Me, Guest")
+          .accessibilityIdentifier("me")
       }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.76)
       HStack(spacing: 12) {
         #if targetEnvironment(macCatalyst)
@@ -126,13 +145,18 @@ struct PlayHome: View {
       .confirmationDialog("Choose a course", isPresented: $courses) {
         ForEach(GameMap.courses) { map in Button(map.name) { state.begin(map) } }
       }
+      .fullScreenCover(isPresented: $profile, onDismiss: {
+        DimpleOrientation.apply(.rear)
+        openSelection()
+      }) {
+        GolferView(resume: $resume)
+      }
       .fullScreenCover(isPresented: $tour) { TourPractice() }
       .fullScreenCover(isPresented: $fullSwing, onDismiss: {
-        state.saved = Store.list()
-        state.rounds = RoundRecord.list()
+        state.reloadLibrary()
         DimpleOrientation.apply(.rear)
       }) {
-        FullSwingStudio()
+        FullSwingStudio(golferID: state.golferID)
       }
       .fullScreenCover(isPresented: $lab) { ShotLab() }
       .sheet(isPresented: $history, onDismiss: openSelection) {
