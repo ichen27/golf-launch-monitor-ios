@@ -10,6 +10,19 @@ final class PracticeProgressTests: XCTestCase {
       club: .init(name: iron.name, foam: foam), yards: yards, range: range, path: [])
   }
 
+  func testDispersionUsesTheSameInclusiveCarryWindowAsPlay() throws {
+    XCTAssertNil(CarrySummary([]))
+    XCTAssertNil(CarrySummary([100, .nan]))
+    XCTAssertNil(CarrySummary([.infinity]))
+    let yards = [145.25, 155.25, 140.25, 160.25, 150.25]
+    let stats = try XCTUnwrap(CarrySummary(yards))
+    XCTAssertEqual(stats.average, 150.25)
+    XCTAssertEqual(stats.withinFive, 3)
+    let club = ClubCarry(id: iron, shots: yards.map { shot(0, $0) })
+    XCTAssertEqual(club.average, stats.average)
+    XCTAssertEqual(club.withinFive, stats.withinFive)
+  }
+
   func testConsecutiveWeeksGraceAndDistinctLocalDays() {
     let prior = [-28, -14, -7, -7, -1].map { shot($0) }
     let before = PracticeProgress(prior, weeks: 4, now: monday, calendar: calendar)

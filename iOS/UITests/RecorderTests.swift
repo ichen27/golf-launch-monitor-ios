@@ -8,7 +8,7 @@ final class RecorderTests: XCTestCase {
     add(image)
   }
 
-  private func openGame(_ id: String, in app: XCUIApplication) {
+  private func openGame(_ id: String, in app: XCUIApplication, reviewOptions: Bool = false) {
     let game = app.buttons[id]
     XCTAssertTrue(game.waitForExistence(timeout: 12), id)
     game.tap()
@@ -16,6 +16,11 @@ final class RecorderTests: XCTestCase {
       let pebble = app.buttons["course.pebble"]
       XCTAssertTrue(pebble.waitForExistence(timeout: 5))
       pebble.tap()
+      if !reviewOptions {
+        let next = app.buttons["choosePosition"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
+      }
     }
   }
 
@@ -464,6 +469,13 @@ final class RecorderTests: XCTestCase {
 
     private func exitPortraitGame(_ app: XCUIApplication, finish: Bool = true) {
       app.buttons["portraitSessionMenu"].tap()
+      let resume = app.buttons["resumePlay"]
+      XCTAssertTrue(resume.waitForExistence(timeout: 5))
+      capture("Paused session")
+      resume.tap()
+      XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
+      app.buttons["portraitSessionMenu"].tap()
+      XCTAssertTrue(resume.waitForExistence(timeout: 5))
       if finish {
         app.buttons["End session"].tap()
         let confirm = app.buttons["End session"]
@@ -490,7 +502,12 @@ final class RecorderTests: XCTestCase {
       capture("Course selection")
       pebble.tap()
       XCTAssertTrue(app.buttons["roundHoles"].waitForExistence(timeout: 5))
-      XCTAssertTrue(app.buttons["setUpCamera"].exists)
+      let next = app.buttons["choosePosition"]
+      XCTAssertTrue(next.exists)
+      next.tap()
+      XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 5))
+      app.buttons["closeSetup"].tap()
+      XCTAssertTrue(next.waitForExistence(timeout: 5))
       app.buttons["closeSetup"].tap()
       XCTAssertTrue(pebble.waitForExistence(timeout: 5))
       app.buttons["closeSetup"].tap()
@@ -517,9 +534,9 @@ final class RecorderTests: XCTestCase {
                           ("fullSwing", "Capture only"), ("clips", "Clips")] {
         if id == "fullSwing" { app.buttons["morePlay"].tap() }
         if id == "clips" { app.buttons["sessions"].tap() }
-        openGame(id, in: app)
+        openGame(id, in: app, reviewOptions: true)
         if id == "course" || id == "closest" {
-          XCTAssertTrue(app.buttons["setUpCamera"].waitForExistence(timeout: 6))
+          XCTAssertTrue(app.buttons[id == "course" ? "choosePosition" : "setUpCamera"].waitForExistence(timeout: 6))
           XCTAssertFalse(app.buttons["cameraGuide"].exists)
           XCTAssertEqual(app.buttons["roundHoles"].exists, id == "course")
           XCTAssertEqual(app.buttons["roundMulligans"].exists, id == "course")
@@ -531,6 +548,7 @@ final class RecorderTests: XCTestCase {
             app.buttons["Next hole"].tap()
             capture("Hole preview")
             app.buttons["Done"].tap()
+            app.buttons["choosePosition"].tap()
           }
           app.buttons["setUpCamera"].tap()
         }
@@ -607,7 +625,7 @@ final class RecorderTests: XCTestCase {
     }
 
     private func checkLabPanels(_ app: XCUIApplication, camera: String) {
-      let panels = app.segmentedControls["labPanels"]
+      let panels = app.otherElements["labPanels"]
       guard panels.waitForExistence(timeout: 12) else {
         capture(camera + " no reading")
         XCTFail("Shot Lab should show the saved reading")
@@ -659,7 +677,7 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(app.buttons["resumeSession"].waitForExistence(timeout: 5))
       capture("Shot Lab History")
       app.buttons["resumeSession"].tap()
-      XCTAssertTrue(app.segmentedControls["labPanels"].waitForExistence(timeout: 12))
+      XCTAssertTrue(app.otherElements["labPanels"].waitForExistence(timeout: 12))
       waitForPortraitRead(app, count: 2, timeout: 240)
       exitPortraitGame(app)
     }
@@ -765,7 +783,13 @@ final class RecorderTests: XCTestCase {
       app.buttons["portraitQuickAim"].tap()
       XCTAssertFalse(lane.exists)
       XCTAssertFalse(auto.exists)
-      area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.80)).tap()
+      let near = area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.80))
+      near.tap()
+      XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+      app.buttons["Undo"].tap()
+      XCTAssertTrue(app.staticTexts["Tap the near point"].waitForExistence(timeout: 3))
+      near.tap()
+      XCTAssertTrue(app.staticTexts["Tap the far point"].waitForExistence(timeout: 3))
       XCTAssertFalse(auto.exists)
       area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.68)).tap()
       XCTAssertTrue(auto.waitForExistence(timeout: 3))

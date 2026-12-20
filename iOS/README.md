@@ -4,7 +4,7 @@ The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, c
 
 For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback instructions](../docs/RTX-LIVE.md). Set `DIMPLE_RTX_DIR` at build time to the sealed private pack and keep the original models available. Builds without the pack use the original camera path.
 
-On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover the standard Trail view.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover the standard Trail view.
 
 Open **More** for **Record only**, **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
@@ -38,13 +38,18 @@ For **Behind**, tap the ball below the preview to choose **Regulation** or **Foa
 
 Tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
 
-Move the box over the hitting area. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. You can start with an empty box. Repeat alignment after moving the phone.
+Tap **Frame hitting zone**. Move the box over the hitting area, or drag a corner to resize it. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. Use **Undo** if the first point is misplaced. You can start with an empty box. Repeat alignment after moving the phone.
 
 During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
 
 ## Read your range session
 
-After a swing, the left panel shows carry, total distance, lateral offset and ball speed. The upper-right average belongs to the current session. Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.
+In portrait Range, select **Auto**, **Camera** or **Game** to follow the ball or keep one view visible. After a shot the results show carry, total distance and ball speed. Open **…** between swings to pause, review available video, change the delay or return to setup. **Resume** waits for a fresh ball lock. **Save and exit** keeps the session open for later. **End session** asks for confirmation.
+
+**Closest to the Pin** groups shots at each distance into sets of ten. Play can continue into another set. Best on green uses the closest qualifying landing at that target across the session. **Shot Lab** brings estimated contact to the top of Impact when the relevant measurements exist.
+
+Select one club in **Dispersion** to see average carry and how many shots fall within five yards of it. The rings are five yards apart. The orange outline marks the latest visible shot. Switch between carry and total to move the plotted endpoints while keeping the carry summary fixed.
+Open **Review shots** or select the session from **Sessions**. With two or more flight estimates, tap or drag across **Carry by shot** to inspect individual distances in yards. Attempts without a carry estimate are marked with a cross and excluded from the average. The summary counts all attempts.
 
 ## Unity graphics in SwingScope
 
