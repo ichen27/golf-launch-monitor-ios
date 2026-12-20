@@ -18,13 +18,13 @@ Captured on the Dimple Mat Alignment simulator at [8508a8c](https://github.com/i
 
 ## Behind camera setup
 
-Choose a ball and follow [the setup guide](../../iOS/README.md#remember-camera-settings). Use the club menu between swings.
+Enter the camera height in decimal feet, choose a ball and follow [the setup guide](../../iOS/README.md#remember-camera-settings). Use the club menu between swings.
 
 | Regulation | Foam | Target alignment |
 | --- | --- | --- |
 | ![Regulation ball settings](cameras/behind-regulation.png) | ![Foam ball settings](cameras/behind-foam.png) | ![Hitting zone and marked mat line](cameras/behind-alignment.png) |
 
-Captured on the Dimple Mat Alignment simulator at [0e85a5a](https://github.com/ichen27/golf-launch-monitor-ios/commit/0e85a5a6937c47d3569962f7692756cc145b688b). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
+Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/golf-launch-monitor-ios/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
 
 ## Choose a mode
 
