@@ -181,6 +181,31 @@ struct PortraitAnalysis: Codable {
     })
   }
 
+  // A long cover can begin with a fast strike. Search only the first two
+  // frames on either side of its onset. The ordinary departure check still
+  // rejects a club crossing a ball that immediately returns to view.
+  static func reviewDeparture(
+    _ patches: [PortraitMovie.Patch], times: [Double], hint: Double?, cover: Double?
+  ) -> (frame: Int, onset: Double)? {
+    guard let hint, let cover, cover > 0.040, cover <= 0.35, times.count == patches.count,
+      let first = times.first, let last = times.last, hint <= last, hint - cover >= first
+    else { return nil }
+    let onset = hint - cover
+    let near = Set(times.indices.filter { abs(times[$0] - onset) * 240 <= 2 })
+    guard let frame = PortraitMovie.departures(patches, near: near).first else { return nil }
+    return (frame, onset)
+  }
+
+  static func supportsReviewTrack(
+    contact: PortraitContact?, frameTime: Double, onset: Double, elevation: Double
+  ) -> Bool {
+    // Require a fourth observation to check the fit independently of
+    // the three points needed to solve it. This track cannot score.
+    guard let contact, contact.ball.observations >= 4, elevation > 0, elevation < 90,
+      onset.isFinite, abs(contact.ball.seconds - onset) * 240 <= 1.5 else { return false }
+    return !contact.needsReview(at: frameTime, hint: onset)
+  }
+
   private struct Proposal {
     let frame: Int
     let address: [Double]
@@ -281,6 +306,7 @@ struct PortraitAnalysis: Codable {
       && clip.automatic?.detectedAt != nil && manual == nil
     let prolonged = locked && (clip.automatic?.coverSeconds ?? 0) > 0.040
     var proposal: Proposal?
+    var reviewOnset: Double?
     var centers: [Int]
     if let manual {
       centers = [manual]
@@ -302,15 +328,28 @@ struct PortraitAnalysis: Codable {
         proposal = candidate
         centers = [candidate.frame] + centers.filter { $0 != candidate.frame }.prefix(2)
       }
-      // A change at address by itself could be either edge of a long cover.
-      // Keep the video for review if there is no supported outward path.
-      if prolonged { centers = proposal.map { [$0.frame] } ?? [] }
+      if prolonged {
+        // Preserve the original detector order and its outward-flight
+        // proposal. Only the final native pass may try one extra burst.
+        centers = proposal.map { [$0.frame] } ?? []
+        if !detector.usesRTX, clip.capture.fps == 240, !clip.interrupted, !clip.mountChanged,
+          clip.automatic?.reviewOnly != true,
+          let retry = reviewDeparture(patches.luma, times: times, hint: clip.automatic?.offsetSeconds,
+            cover: clip.automatic?.coverSeconds)
+        {
+          reviewOnset = retry.onset
+          centers.append(retry.frame)
+        }
+      }
       try Task.checkCancellation()
       // Keep the original post-ranking filter on foam and older unlocked clips.
       if !locked, let nearby { centers = centers.filter(nearby.contains) }
     }
     var gap = false
-    for center in centers {
+    for (index, center) in centers.enumerated() {
+      // The same timestamp may need a fresh 16-frame fit using the live
+      // address when the wider search could not refine that address.
+      let retryOnset = index == centers.count - 1 ? reviewOnset : nil
       guard let range = try? PortraitMovie.window(at: center, times: times, foam: clip.foam != nil)
       else {
         gap = true
@@ -370,7 +409,7 @@ struct PortraitAnalysis: Codable {
         continue
       }
       let frames = burst.luma
-      let recovered = proposal?.frame == center ? proposal : nil
+      let recovered = retryOnset == nil && proposal?.frame == center ? proposal : nil
       let rows = try recovered?.rows ?? detector.candidates(frames)
       // The first burst image can already show the head instead of the
       // ball. Preserve the live lock unless multiple sightings agree.
@@ -414,6 +453,10 @@ struct PortraitAnalysis: Codable {
           contact = PortraitContact.combine(fit, club: club, hint: hint,
             soundDelta: clip.automatic?.soundDeltaSeconds, range: distance)
         }
+      }
+      if let onset = retryOnset {
+        guard supportsReviewTrack(contact: contact, frameTime: times[center], onset: onset,
+          elevation: result.values[1]) else { continue }
       }
       if locked && (requiresTimingReview(hint: hint, frameTime: times[center], prolonged: prolonged)
         || contact?.needsReview(at: times[center], hint: hint) != false)
