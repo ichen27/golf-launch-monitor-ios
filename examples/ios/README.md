@@ -1,5 +1,17 @@
 # Dimple on iPhone
 
+## Changing clubs
+
+Tap the club to open the picker. Tap a tile to select it and return to the camera. The selected tile has a checkmark. On Trail or Lead, use **Tee** to adjust the gap between the mat and the ball. [How club selection works](../../iOS/README.md#change-clubs-between-swings) covers exact wedge lofts, foam scoring and optional video labels.
+
+| Trail setup with an 8 iron | Record only with a 4 hybrid |
+| --- | --- |
+| ![Trail setup with 8 iron selected and tee set to 0 mm](club-selection/trail.png) | ![Record only with 4 hybrid selected and Clear club available](club-selection/record-only.png) |
+
+[Open the tee height editor example](club-selection/tee.png). The 34 mm gap is an example for Driver. Use the measured height for your setup.
+
+Captured on Dimple iPhone 18 Pro in the simulator at [9680afb](https://github.com/ichen27/golf-launch-monitor-ios/commit/9680afb6579d3dcd4c19aa74e2ba122eb87f5b1a). The app binary, Unity framework UUID and scene data matched the build and export. These screens use simulated camera input. The isolated tee editor has a blank background.
+
 ## Play, Progress and Me
 
 Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launch-monitor-ios/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
