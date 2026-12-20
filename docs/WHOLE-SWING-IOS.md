@@ -2,7 +2,17 @@
 
 Build the SwingScope scheme with the [iOS instructions](../iOS/README.md) and matching private player and model inputs. On **Play**, choose **Range**, **Play a Course** or **Closest to the Pin**. Under **Position**, tap **Behind**, check the game settings and tap **Set up camera**. The rear preview opens directly. The back arrow leaves setup without starting a round.
 
-For unscored swings, tap **…** on Play and choose **Record only** in **More**. Open **Sessions → Clips** to review saved recordings without starting the camera.
+## Continuous recording for field tests
+
+1. Choose **Play → … → Record only**. Stand the phone upright. Confirm the ball type and rear camera height in feet, frame the hitting zone and tap **Align target**. Mark two points along a straight line parallel to the target, near point first. This works on an empty mat without a detection model.
+2. Tap **Start recording** once. Check that the red border appears and the elapsed time and frame count advance. Swing as many times as you like. The camera saves everything between swings, including practice swings, setup motions and missed detections. There is no game, scoring, automatic trimming or ten-second limit.
+3. Leave Dimple open. Tap **Stop recording** and wait for **Saved in Clips**. Open **Sessions → Clips** to play or share the movie and camera data. Start a new take if the phone moves. **… → Record 10 s** remains a separate timed option in Camera setup.
+
+Budget about 540 MB/min at 240 fps or 270 MB/min at 120 fps. Actual file size varies. The screen stays awake while recording. Moving to the background, low storage or a sustained camera stall stops capture and the app tries to finish the partial movie. A write failure or force quit can still lose footage. Verify a short pilot take before a long session.
+
+Each take lives in **Files → On My iPhone → Dimple → FullSwings → unique ID** as a silent H.264 `swing.mov` and `capture.json`. Keep both files together. For offline splitting, use the movie’s frame presentation timestamps. The sidecar stores the start request time, initial camera and ball settings, orientation, zone, floor line and precise lens height. The initial club and tee settings are defaults, not per-swing labels. Record club changes and reference times separately.
+
+`continuous.timing` summarizes accepted frames, elapsed seconds and intervals longer than 1.5 nominal frame periods. Check `interrupted`, `mountChanged` and `continuous.stopReason`. Missing timing means finalization was unconfirmed. A continuous take has no detected impact or single-swing frame array.
 
 ## Placement and calibration
 
@@ -19,7 +29,7 @@ The [portrait models](PORTRAIT-TRAINING.md) enable automatic capture. Use 1080p 
 
 1. In **Hitting zone**, use the faint outline to frame both shoes and the raised club. **Low guide** places the feet lower in the image. Choose **Level guide** under Alignment for more space below them. The orange ring marks the square’s center. Drag inside the square to move it, drag a corner to resize or tap the mat to reposition. **Reset square and aim** restores the suggested area and clears floor marks.
 2. Follow the center arrows between the blue and amber walls. **Camera direction** assumes the rear lens points along the shot line. If the phone angles inward, choose **Mark aim** in Equipment. Tap two points on a straight floor line parallel to the target, near point first and far point 1–2 m ahead. This correction applies across the square. Repeat it after moving the phone.
-3. Tap **Start Range**, **Start challenge**, **Start round** or **Start recording**. The square can be empty or already contain one ball. Use white for Regulation. Foam samples each ball’s color automatically. Keep spare balls outside the square. Wait for **Ready to swing** before each shot.
+3. Tap **Start Range**, **Start challenge** or **Start round**. The square can be empty or already contain one ball. Use white for Regulation. Foam samples each ball’s color automatically. Keep spare balls outside the square. Wait for **Ready to swing** before each shot.
 4. During play, the guides are read-only. Change club or tee height from the club menu. A height change in **Two marks** pauses play for new marks. Use **… → Change setup** to adjust the camera, **Save and exit** to keep a game open, or **End session** to finish.
 
 ### During play

@@ -14,7 +14,7 @@ Dimple remembers the last position you used for play. **Sessions** and the home 
 
 All four camera setups support Range, Course, Closest to the Pin and Shot Lab. A playable regulation shot needs launch and supported spin. [Horizontal delivery](../docs/HORIZONTAL-DELIVERY.md) explains which readings come from the image and which are inferred. Accuracy, trigger reliability and latency still need real-device measurements.
 
-Tap **…** to open the **More** sheet. Choose **Record only** for unscored swings, **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
+Tap **…** to open the **More** sheet. Choose [**Record only**](../docs/WHOLE-SWING-IOS.md#continuous-recording-for-field-tests) to save one continuous video from **Start recording** until **Stop recording**, even when the detector misses every swing. Choose **Settings** for spoken results and shot delay, or **Arc Lab** for experiments. **Sessions → Clips** opens saved recordings without starting the camera. Older horizontal videos keep their original aspect ratio.
 
 See [horizontal capture exports](#horizontal-capture-exports) for the build settings and [model sources](../vision/models/README.md) for training and export. The standard Trail and Behind foam simulations require a reliable club reading. Lead and close Trail use foam for review only.
 
