@@ -50,6 +50,7 @@ enum PhonePosition: String {
 
 struct PositionPicker: View {
   @Binding var selection: PhonePosition
+  @AppStorage("DimpleRTXDisabled") private var rtxDisabled = false
   let showGuide: () -> Void
 
   var body: some View {
@@ -60,6 +61,11 @@ struct PositionPicker: View {
         Text("Right-handed view").font(.caption).foregroundStyle(quiet)
       }
       diagram
+      if RTXPack.installed != nil {
+        Toggle("Omniverse camera · Experimental", isOn: Binding(
+          get: { !rtxDisabled }, set: { rtxDisabled = !$0 }))
+          .font(.footnote).accessibilityIdentifier("omniverseCamera")
+      }
       VStack(alignment: .leading, spacing: 6) {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
           .font(.subheadline.bold()).accessibilityIdentifier("positionTitle")

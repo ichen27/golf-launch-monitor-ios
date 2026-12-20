@@ -195,6 +195,7 @@ enum PortraitMode: String, CaseIterable {
     let recordings = FullSwingClip.recent().filter { $0.automatic?.session == id }
     let prior = recordings.max { ($0.automatic?.sequence ?? 0) < ($1.automatic?.sequence ?? 0) }
     let key = UUID()
+    let practice = mode == .practice
     let source = try PortraitMonitor(
       setup: setup, session: id, sequence: prior?.automatic?.sequence ?? 0, ballOnly: ballOnly,
       zone: zone
@@ -204,7 +205,8 @@ enum PortraitMode: String, CaseIterable {
         if case .saved(let clip) = event, clip.alignment != nil, clip.automatic?.reviewOnly != true
         {
           // A completed take is always analyzed and archived, even after leaving the game.
-          PortraitLibrary.shared.run(clip) { [weak self] result in
+          PortraitLibrary.shared.run(clip, rtx: RTXPack.directory != nil, practice: practice) {
+            [weak self] result in
             guard let self, self.active, self.token == key else { return }
             self.analyzed(clip, result)
           }
@@ -440,7 +442,11 @@ enum PortraitMode: String, CaseIterable {
         }
         if last == clip.id {
           missedID = clip.id
-          feedback = String(format: "Ball tracked at %.1f mph · No score · Video saved", result.values[0])
+          if let rpm = result.reviewSpin(clip) {
+            feedback = String(format: "%.1f mph · Est. %.0f rpm · No score", result.values[0], rpm)
+          } else {
+            feedback = String(format: "Ball tracked at %.1f mph · No score · Video saved", result.values[0])
+          }
         }
         return
       }
@@ -464,7 +470,8 @@ enum PortraitMode: String, CaseIterable {
       }
       reads += 1
       if last == clip.id {
-        let displayed = session.saved.first { $0.id == clip.id }?.rangeFlight ?? flight
+        let displayed = (mode == .practice ? result.rtxPracticeFlight
+          : session.saved.first { $0.id == clip.id }?.rangeFlight) ?? flight
         reading = Reading(id: clip.id, speed: displayed.launch.mph, carry: displayed.carryYards,
           side: displayed.sideYards)
         feedback = mode != .practice && !eligible ? "Video only" : ""
@@ -544,6 +551,7 @@ enum PortraitMode: String, CaseIterable {
       throw Issue("Incomplete portrait reading.")
     }
     shot.freezePortraitImpact(result, clip: clip)
+    if result.rtxDetector == true { shot.applyRTX(result.rtx) }
     try session.link(&shot)
     do {
       try shot.save()

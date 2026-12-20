@@ -50,6 +50,9 @@ final class PortraitMonitor {
   private let zone: PortraitZone?
   private let emit: (Event) -> Void
   private let trigger: PortraitTrigger
+  #if os(iOS)
+    private let temporal: RTXLiveCue?
+  #endif
   private let buffer: PortraitBuffer
   private let lock = NSLock()
   private var pendingClub: PortraitClubSelection?
@@ -101,6 +104,11 @@ final class PortraitMonitor {
     self.selected = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
     self.emit = emit
     self.zone = zone
+    #if os(iOS)
+      self.temporal = setup.foam == nil ? RTXPack.directory.flatMap { directory in
+        try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "behind"))
+      } : nil
+    #endif
     if let zone {
       guard zone.valid else { throw Issue("Redraw the hitting zone.") }
       if let line = zone.targetLine {
@@ -135,7 +143,17 @@ final class PortraitMonitor {
       selected = change
       trigger.reset()
     }
-    return trigger.observe(pixel, at: time)
+    let state = trigger.observe(pixel, at: time)
+    #if os(iOS)
+      if let temporal, let ball = trigger.center {
+        temporal.observe(at: time, x: ball.x, y: ball.y) {
+          RTXCrop.rgb(pixel, anchor: ball, view: "behind")
+        }
+      } else {
+        temporal?.reset()
+      }
+    #endif
+    return state
   }
 
   // The UI requests a copy. Only the camera queue touches the ring or
@@ -205,7 +223,15 @@ final class PortraitMonitor {
       pending = Pending(time: time, ball: ball, up: up, info: now, date: Date())
     }
     if state == .departed, let ball = trigger.center, let now = pending?.info ?? info() {
-      let impact = trigger.impactTime ?? time
+      // The physical trigger must independently see the ball leave without
+      // returning. Only the hint used to search the saved movie can move.
+      let optical = trigger.impactTime ?? time
+      #if os(iOS)
+        let impact = temporal?.confirmedHint(departure: optical, cover: trigger.coverDuration)
+          ?? optical
+      #else
+        let impact = optical
+      #endif
       let origin = pending?.time ?? time
       let date = (pending?.date ?? Date()).addingTimeInterval(impact - origin)
       save(

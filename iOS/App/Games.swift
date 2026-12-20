@@ -297,7 +297,8 @@ extension Shot {
       // editable club. Reject a mismatched shot, stale spin or changed trace.
       guard let flight = rangeFlight, !flight.usedOpticalSpin, flight.modelVersion == 0,
         !capture.demo, calibration.foam == nil, calibration.opticalOnly != true,
-        impact.club == "7 iron", impact.spin?.source == .estimated,
+        (selected.method.hasPrefix("rtx-") ? rtx?.matches(impact, selected) == true
+          : impact.club == "7 iron" && rtx?.used != true), impact.spin?.source == .estimated,
         flight.launch.rpm == selected.prediction.rpm, flight.launch.axis == selected.prediction.axis,
         flight.launch.mph == impact.readings[.mph]?.value,
         flight.launch.direction == impact.readings[.direction]?.value,

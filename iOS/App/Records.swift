@@ -127,6 +127,7 @@ struct Shot: Identifiable, Codable {
   // Frozen comparison and optional flight selection. Editing notes or reopening a shot
   // must not rerun a model or change the launch used by the game.
   var sharedImpact: SharedImpact?
+  var rtx: RTXReading?
   var status: String {
     if let error { return error }
     if portraitClipID != nil {

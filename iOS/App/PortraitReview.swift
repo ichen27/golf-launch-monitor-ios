@@ -128,7 +128,7 @@ struct PortraitReview: View {
         Text("Simulated regulation flight · Assumes centered contact").foregroundStyle(quiet)
       }
     }
-    if let flight = result.projection {
+    if let flight = result.rtxPracticeFlight ?? result.projection {
       HStack(alignment: .firstTextBaseline) {
         Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
         Text("yd carry")
@@ -143,6 +143,11 @@ struct PortraitReview: View {
       )
       .font(.caption).foregroundStyle(quiet)
     }
+    if let practice = result.rtxPracticeFlight {
+      Text(String(format: "Omniverse practice · Estimated spin %.0f rpm", practice.launch.rpm))
+        .font(.subheadline.bold())
+      Text("Original camera estimate").font(.headline)
+    }
     if let data = ImpactReading.portrait(result, club: clip.club) {
       ImpactDiagram(data: data)
     }
@@ -150,6 +155,9 @@ struct PortraitReview: View {
       group("Ball launch", [
         ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
       ])
+      if let rpm = result.reviewSpin(clip) {
+        group("Omniverse · Review only", [("Estimated spin", String(format: "%.0f rpm", rpm))])
+      }
     } else if let foam = result.foam {
       if let launch = foam.regulationProjection?.launch {
         group(
@@ -195,7 +203,11 @@ struct PortraitReview: View {
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
       if result.launchOnly {
-        Text("Estimated from the camera and ball path. Club delivery, spin, carry and scoring are unavailable for this club.")
+        if result.reviewSpin(clip) != nil {
+          Text("Spin is estimated from video. Carry and scoring are unavailable for this club.")
+        } else {
+          Text("Estimated from the camera and ball path. Club delivery, spin, carry and scoring are unavailable for this club.")
+        }
       } else if result.foam != nil {
         Text(
           "The simulation uses club motion and both launch angles. Foam speed and spin are excluded from the impact calculation."

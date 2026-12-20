@@ -756,9 +756,12 @@ final class Session: ObservableObject {
         let impactWindow = writer != nil
         let study = StudyPipeline.options(
           item.calibration, fps: item.capture.fps, automatic: impactWindow)
+        let useRTX = !item.capture.demo && item.capture.width == 1920
+          && item.capture.height == 1080 && !study.enabled && RTXPack.directory != nil
+          && StudyPipeline.supportsRTX(item.calibration, fps: item.capture.fps)
         var analysis = try await StudyPipeline.detect(
           item.movie, setup: item.calibration, fps: item.capture.fps, automatic: impactWindow,
-          driver: item.reference.club == "Driver")
+          driver: item.reference.club == "Driver", rtx: useRTX)
         // Backup windows can include another motion. Only play a fit at the
         // proposed event, never a stray trajectory from the surrounding history.
         if item.sourceSignal == .motion || item.sourceSignal == .assisted,
@@ -811,6 +814,12 @@ final class Session: ObservableObject {
         }
         shot.analysis = analysis
         shot.freezeTrailImpact(study: study)
+        if useRTX, !moved, let launch = analysis.launch, shot.launchForPlay?.valid == true {
+          let evidence = await RTXInference.shared.movie(item.movie, view: "trail",
+            anchor: item.calibration.ball, impact: launch.impactSeconds,
+            club: item.reference.club, teeMM: item.calibration.tee * 1000)
+          shot.applyRTX(evidence)
+        }
       } catch { shot.error = error.localizedDescription }
       do {
         try shot.save()

@@ -21,12 +21,20 @@ final class PortraitDetector {
     let root = Bundle.main.resourceURL ?? Bundle.main.bundleURL
     return try Models(directory: root.appendingPathComponent("Portrait"))
   }
+  private static let replacement = Result {
+    guard let directory = Assets.rtxNativeDirectory else {
+      throw Issue("No native Behind detector installed.")
+    }
+    return try Models(directory: directory)
+  }
   private static let lock = NSLock()
   private let models: Models
+  let usesRTX: Bool
   private static let area = 464 * 192
 
-  init() throws {
-    models = try Self.bundled.get()
+  init(rtx: Bool = false) throws {
+    models = try (rtx ? Self.replacement : Self.bundled).get()
+    usesRTX = rtx
   }
 
   private static func predict(_ model: MLModel, _ input: MLMultiArray) throws -> MLMultiArray {

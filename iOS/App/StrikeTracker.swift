@@ -23,6 +23,9 @@ final class StrikeTracker {
   private var frameWidth = 0
   private var partialFrames = 0
   private var lastCover: Double?
+  private var leadCandidate: Double?
+  private var delayedByCue = false
+  private(set) var confirmedLeadCue: Double?
   private var outgoing = [StrikeSample]()
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
@@ -40,8 +43,9 @@ final class StrikeTracker {
   /// so the app can explain a no-read and rearm for the next shot.
   func process(
     luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
-    closeFOV: Double? = nil, inZone: ((StrikeSample) -> Bool)? = nil
+    closeFOV: Double? = nil, inZone: ((StrikeSample) -> Bool)? = nil, leadCue: Bool = false
   ) -> [StrikeSample]? {
+    confirmedLeadCue = nil
     guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
       (0..<Double(height)).contains(seedY),
       stride >= width
@@ -76,12 +80,17 @@ final class StrikeTracker {
     partialFrames = partial ? partialFrames + 1 : 0
     if sameBall || partialFrames >= 3 || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
       lastCover = nil
+      leadCandidate = nil
+      delayedByCue = false
       outgoing.removeAll(keepingCapacity: true)
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
     }
     let absence = time - rest.time
     if !foam && closeFOV == nil {
+      // A temporal vote starts an additional short optical search. The ball
+      // still has to disappear, clear the club and pass physical track checks.
+      if leadCue { leadCandidate = time }
       // Lead only. A change beyond the ball silhouette means a foreground
       // object can explain the missing ball. Keep the original address and
       // its actual PTS. Never advance the clock with a fabricated sighting.
@@ -103,7 +112,9 @@ final class StrikeTracker {
         time - $0 >= 0.008 && !partial && outgoing.count >= 2
       } ?? true
       if confirmed {
-        let result = [rest] + outgoing
+        // A lone late reflection cannot turn an optical no-read into a trajectory.
+        let result = delayedByCue && outgoing.count < 2 ? [rest] : [rest] + outgoing
+        if result.count >= 3 { confirmedLeadCue = leadCandidate }
         reset()
         return result
       }
@@ -115,16 +126,19 @@ final class StrikeTracker {
     // Coverage can delay the first sighting. Allow a local search shortly
     // after a documented cover, never for unrelated motion long after it.
     // Subsequent samples and the launch solver keep their 18 ms gap limits.
-    if lastCover != nil, outgoing.count == 1, let first = outgoing.first,
+    if lastCover != nil || delayedByCue, outgoing.count == 1, let first = outgoing.first,
       time - first.time > 0.018
     {
       outgoing.removeAll(keepingCapacity: true)
     }
+    let recentCover = lastCover.map { time - $0 <= 0.018 } == true
+    let recentCue = leadCandidate.map { time - $0 <= 0.018 } == true
     let retry = outgoing.isEmpty && absence > 0.018 && absence <= 0.100
-      && lastCover.map { time - $0 <= 0.018 } == true
+      && (recentCover || recentCue)
     if retry || time - (outgoing.last ?? rest).time <= 0.018,
       let next = flight(frame, rest: rest, retry: retry)
     {
+      if outgoing.isEmpty { delayedByCue = retry && !recentCover }
       outgoing.append(next)
     }
     return nil
@@ -132,6 +146,8 @@ final class StrikeTracker {
 
   private func reset() {
     partialFrames = 0
+    leadCandidate = nil
+    delayedByCue = false
     lastCover = nil
     candidate = nil
     locked = nil
