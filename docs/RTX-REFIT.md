@@ -8,7 +8,7 @@ Each of 39 club selections has 30 training, 4 development and 6 new evaluation a
 
 The main source is a path-traced Omniverse range. A club reuses its environment and geometry. The held-out variables include the delivery and camera placement. This design cannot establish transfer to a new environment. Each 192 × 192 RGB camera sample contains 27 poses including 16 consecutive 240 Hz exposures around impact. Separate MP4s pack these with a fixed GOP. Only the pass runs in consecutive sensor time. The stream builder expands the independently authored dwell times, placement and pass, introduces camera bumps and preserves tracker state across each pair. Held frames can make synthetic detection artificially easy.
 
-The camera transform applies variable blur, gain, flicker, paired noise maps and H.264 compression. Lead uses a grayscale conversion and borrowed Trail response. One additional native-format indoor seven-iron render provides appearance supervision across the three views. It counts as one training swing. No club-delivery labels are assumed for that capture. See [camera capture](https://github.com/ichen27/golf-launch-monitor-ios/blob/7c1b4e58b6e6cb0a4325bb3e5efb86dca0afade5/docs/OMNI-PHONE.md) for what was measured and what is approximate.
+The camera transform applies variable blur, gain, flicker, paired noise maps and H.264 compression. Lead uses a grayscale conversion and borrowed Trail response. One additional native-format indoor seven-iron render provides appearance supervision across the three views. It counts as one training swing. No club-delivery labels are assumed for that capture. See [camera capture](OMNI-PHONE.md) for what was measured and what is approximate.
 
 ## Models and controls
 
@@ -22,13 +22,13 @@ The camera transform applies variable blur, gain, flicker, paired noise maps and
 
 Scalar targets use the simulator's delivery, launch and flight fields. Compare with training-club medians and a separate set of 14 settings-only regressors. For the image comparison, positive paired differences mean lower absolute error with video. Intervals resample complete families 2,000 times. Estimates on control windows are conditional outputs, never evidence of registration. Spin is inferred from image and setting correlations. These videos do not resolve physical ball markings.
 
-Two additional networks use the existing [SharedImpact](https://github.com/ichen27/golf-launch-monitor-ios/blob/7c1b4e58b6e6cb0a4325bb3e5efb86dca0afade5/docs/SHARED-IMPACT.md) v1 schema. Use camera predictions made on training families absent from each underlying fit. Withhold the correction fold from all delivery-stage fits. These networks see ten camera estimates with unknown error scales. Exactly 13 club labels match the schema. Return no reading on every other label. Do not use a different club as a substitute.
+Two additional networks use the existing [SharedImpact](SHARED-IMPACT.md) v1 schema. Use camera predictions made on training families absent from each underlying fit. Withhold the correction fold from all delivery-stage fits. These networks see ten camera estimates with unknown error scales. Exactly 13 club labels match the schema. Return no reading on every other label. Do not use a different club as a substitute.
 
 The three camera pipelines share event IDs. Never treat the angles as independent samples. Select firing thresholds on synthetic development only by minimizing misses plus three times false alarms, breaking ties toward the higher threshold. For continuous detection, count one timely trigger from two frames before through 32 frames after the reference or optical bracket. Count all unmatched triggers, including duplicates. Report the phone replay separately. This historical development panel has 93 recordings and no Lead recordings.
 
 ## Reproducing a private run
 
-Use Python 3.13 with the repository requirements, OpenCV with FFmpeg, PyTorch, Node, Swift and the FFmpeg binary. The source requires the prior continuous archive, phone pilot, newly authored plans, rendered panels and previous exposure inventories. Personal videos, answer keys, private weights and prior exposures stay outside Git. See [the split protocol](https://github.com/ichen27/golf-launch-monitor-ios/blob/7c1b4e58b6e6cb0a4325bb3e5efb86dca0afade5/docs/MEASUREMENT-SPLITS.md) and [measurement standard](https://github.com/ichen27/golf-launch-monitor-ios/blob/7c1b4e58b6e6cb0a4325bb3e5efb86dca0afade5/docs/MEASUREMENT-STANDARD.md). A reviewer without the archives can run the fixture suite.
+Use Python 3.13 with the repository requirements, OpenCV with FFmpeg, PyTorch, Node, Swift and the FFmpeg binary. The source requires the prior continuous archive, phone pilot, newly authored plans, rendered panels and previous exposure inventories. Personal videos, answer keys, private weights and prior exposures stay outside Git. See [the split protocol](MEASUREMENT-SPLITS.md) and [measurement standard](MEASUREMENT-STANDARD.md). A reviewer without the archives can run the fixture suite.
 
 ```sh
 python -m unittest discover -s tests -p 'test_rtx*.py'
@@ -49,7 +49,7 @@ done
 python -m vision.rtx_register "$RUN" train --baseline "$REGISTER"
 ```
 
-Render only the replacement plans from RUN/plans using the [continuous RTX capture pipeline](https://github.com/ichen27/golf-launch-monitor-ios/blob/7c1b4e58b6e6cb0a4325bb3e5efb86dca0afade5/docs/TEMPORAL-CAMERA.md). Verify each source transfer against the renderer SHA-256 and supply its original clubNN.npz filename. Supply the historical bag audit/streams.json as PRIOR_BAG_STREAMS for both variants of every previous camera event. Numeric-only exposure records have no video bytes. They remain part of the original event, family and seed checks. Execute the stages in order.
+Render only the replacement plans from RUN/plans using the [continuous RTX capture pipeline](TEMPORAL-CAMERA.md). Verify each source transfer against the renderer SHA-256 and supply its original clubNN.npz filename. Supply the historical bag audit/streams.json as PRIOR_BAG_STREAMS for both variants of every previous camera event. Numeric-only exposure records have no video bytes. They remain part of the original event, family and seed checks. Execute the stages in order.
 
 ```bash
 for panel in "$CAPTURE"/club??.npz; do

@@ -1,6 +1,7 @@
 """Paired, anonymized, calibrated impact windows from shared engine events."""
 
 import argparse
+import colorsys
 import hashlib
 import json
 from pathlib import Path
@@ -59,9 +60,34 @@ def identifiers(event, miss):
     return hashlib.sha256(raw).hexdigest()[:20]
 
 
-def render_window(renderer, event, mode, miss, *, lateral=None):
+def foam_appearance(key):
+    """Sample a paint and lighting once per burst, independently of camera and motion."""
+    seed = hashlib.sha256(f"portrait-foam-v1/{key}".encode()).digest()
+    rng = np.random.default_rng(int.from_bytes(seed[:8], "big"))
+    if rng.random() < 0.75:
+        saturation, value = rng.uniform(0.45, 0.98), rng.uniform(0.6, 1)
+    else:
+        # Include near-white and dark neutral balls that have no useful hue.
+        saturation = rng.uniform(0, 0.08)
+        value = rng.uniform(0.06, 0.3) if rng.random() < 0.5 else rng.uniform(0.85, 1)
+    warmth = rng.uniform(-0.2, 0.2)
+    gain = rng.uniform(0.58, 1.22)
+    return dict(
+        paint=colorsys.hsv_to_rgb(rng.random(), saturation, value),
+        illuminant=(gain * (1 + warmth), gain, gain * (1 - warmth)),
+        shadeEdge=rng.uniform(0.06, 0.9) if rng.random() < 0.25 else 0.0,
+        surfaceKind=int(rng.choice([0, 0, 0, 2, 4, 5])),
+        matGain=tuple(rng.uniform(0.65, 1.3, 3)),
+    )
+
+
+def render_window(
+    renderer, event, mode, miss, *, lateral=None, station=None, foam_colors=False
+):
     import cv2
 
+    if foam_colors and (mode != "portrait" or event["split"] != "train"):
+        raise ValueError("Foam colors are for portrait training only")
     key = identifiers(event, miss)
     rng = np.random.default_rng(int(key[:15], 16))
     # Only nuisance settings depend on this seed. Neither key nor seed enters a predictor.
@@ -71,6 +97,10 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
     exposure = rng.uniform(0.00028, 0.0026 if indoor else 0.0012)
     phase = rng.uniform(-1, 1)
     tee = 0.035 if event["club"] == "Driver" else 0.0
+    if station is not None:
+        if mode != "portrait" or lateral is not None:
+            raise ValueError("Station override requires an upright camera")
+        cam, tee = station(cam, tee)
     seed = int(rng.integers(10000, 900000))
     swing = EngineSwing(event, seed, tee, miss)
     address = cam.project(swing.origin)[:2] + rng.normal(0, 0.85, 2)
@@ -80,13 +110,30 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
     shader["venue"].value = 2 if indoor else 0
     shader["clutterMode"].value = 1
     frames, dots = [], []
-    for t in (TICKS + phase) / 240:
-        rgb, _ = renderer.frame(
-            cam, swing, t, indoor, seed, exposure, 3, crop=offset, marking=4
-        )
-        frames.append(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
-        dot = projected_ball(cam, swing, t)
-        dots.append([*(dot[:2] - offset), dot[2]])
+    appearance = foam_appearance(key) if foam_colors else {}
+    previous = {name: shader[name].value for name in appearance}
+    try:
+        for name, value in appearance.items():
+            shader[name].value = value
+        for t in (TICKS + phase) / 240:
+            rgb, _ = renderer.frame(
+                cam,
+                swing,
+                t,
+                indoor,
+                seed,
+                exposure,
+                3,
+                crop=offset,
+                marking=5 if foam_colors else 4,
+            )
+            frames.append(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
+            dot = projected_ball(cam, swing, t)
+            dots.append([*(dot[:2] - offset), dot[2]])
+    finally:
+        # A single renderer also produces the unchanged development and test splits.
+        for name, value in previous.items():
+            shader[name].value = value
     ok, jpg = cv2.imencode(".jpg", np.vstack(frames), [cv2.IMWRITE_JPEG_QUALITY, 88])
     if not ok:
         raise ValueError("Cannot encode window")
@@ -102,6 +149,8 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
         scan=scan,
         exposure=exposure,
     )
+    if station is not None:
+        meta["teeMM"] = round(tee * 1000)
     labels = (
         [event["launch"][k] for k in LAUNCH[:3]]
         + [event["delivery"][k] for k in DELIVERY]
@@ -117,12 +166,24 @@ def render_window(renderer, event, mode, miss, *, lateral=None):
         phase=phase,
         values=None if miss else labels,
     )
+    if foam_colors:
+        answer["foamAppearance"] = appearance
     return key, meta, jpg, answer
 
 
-def materialize(src, root, mode, start, step, limit):
+def materialize(src, root, mode, start, step, limit, *, foam_colors=False):
     import cv2
 
+    if foam_colors and mode != "portrait":
+        raise ValueError("Foam colors are for portrait training only")
+    # The same event IDs are used by both recipes. Never silently resume one
+    # run from the other's cached windows.
+    marker = root / mode / "foam-colors-v1"
+    if marker.exists() != foam_colors:
+        if not foam_colors or (root / mode / "inputs" / "train").exists():
+            raise ValueError("Use a separate output directory for foam colors")
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
     cv2.setNumThreads(1)
     renderer = Renderer(SHAPE[1], SHAPE[0], True)
     try:
@@ -139,7 +200,13 @@ def materialize(src, root, mode, start, step, limit):
                     key = identifiers(row, miss)
                     if (truth / (key + ".json")).exists():
                         continue
-                    key, meta, jpg, answer = render_window(renderer, row, mode, miss)
+                    key, meta, jpg, answer = render_window(
+                        renderer,
+                        row,
+                        mode,
+                        miss,
+                        foam_colors=foam_colors and split == "train",
+                    )
                     (data / (key + ".jpg")).write_bytes(jpg.tobytes())
                     (data / (key + ".json")).write_text(
                         json.dumps(meta, allow_nan=False)
@@ -158,6 +225,11 @@ if __name__ == "__main__":
     p.add_argument("pilot", type=Path)
     p.add_argument("destination", type=Path)
     p.add_argument("mode", choices=FORMATS)
+    p.add_argument(
+        "--foam-colors",
+        action="store_true",
+        help="Vary smooth ball paint, lighting and mats in portrait training windows only",
+    )
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--step", type=int, default=1)
     p.add_argument("--limit", type=int, default=5000)
@@ -165,5 +237,11 @@ if __name__ == "__main__":
     if not 0 <= args.start < args.step or args.limit < 1:
         p.error("Expected nonnegative shard below step and positive event limit")
     materialize(
-        args.pilot, args.destination, args.mode, args.start, args.step, args.limit
+        args.pilot,
+        args.destination,
+        args.mode,
+        args.start,
+        args.step,
+        args.limit,
+        foam_colors=args.foam_colors,
     )

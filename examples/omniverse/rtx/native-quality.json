@@ -1,0 +1,22 @@
+{
+  "stream": {
+    "codec_name": "h264",
+    "profile": "High",
+    "width": 1920,
+    "height": 1080,
+    "has_b_frames": 0,
+    "pix_fmt": "yuv420p",
+    "avg_frame_rate": "240/1",
+    "nb_frames": "16"
+  },
+  "crf": 18,
+  "sha256": "fb70b35c17e045325857fbb9249e08d20f63d2642fe85c41e45b7c4f36b8c2df",
+  "codec_mae_rgb": 2.718231201171875,
+  "codec_max_error_rgb": 77,
+  "mean_decoded_rgb": [
+    112.41745026765047,
+    128.16739161361883,
+    103.61412829740547
+  ],
+  "repeated_adjacent_frames": 0
+}

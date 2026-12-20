@@ -1,10 +1,10 @@
 # Driving range
 
-Choose **Range** in SwingScope for offline practice. Align the ball and target, lock the camera, wait for Ready and swing. **Preview controls** offers a manual recorder and presets. Both feed the [session archive](GAME-SESSIONS.md) in the app. The separate browser preview and Unity project run independently.
+Choose **Range** in Dimple for offline practice. Align the ball and target, lock the camera, wait for Ready and swing. **Preview controls** offers a manual recorder and presets. Both feed the [session archive](GAME-SESSIONS.md) in the app. The separate browser preview and Unity project run independently.
 
 ## Shot Lab
 
-Choose **Shot Lab** on the SwingScope home screen. It works offline with no camera, account or model downloads. In a browser, open the downloaded range file and append `#lab` to its address, then reload. The Unity player has separate controls.
+Choose **Shot Lab** on the Dimple home screen. It works offline with no camera, account or model downloads. In a browser, open the downloaded range file and append `#lab` to its address, then reload. The Unity player has separate controls.
 
 ![A toe strike with an in-to-out path and a closed driver face](../examples/ios/shot-lab.png)
 
@@ -24,7 +24,9 @@ Try a centered driver with face and path at +5°. The ball starts right with lit
 
 [See the same driver shot in flight on the iPhone simulator](../examples/ios/shot-lab-flight.png).
 
-The [impact calculation](../course/range/impact.js) adapts [the collision model](../vision/foam.py) and [shot library](../vision/shot_matrix.py) for a regulation ball. It holds rebound, friction and grip fixed at 0.8, 0.23 and 0.78 and approximates off-center energy loss and gear effect. The [game physics](../course/physics.js) use still air and a level fairway. If a combination cannot produce a supported launch, the lab explains what to adjust. These are illustrative predictions. The controls do not model a particular manufacturer's head geometry, hosel or turf contact, or measure a real swing.
+Shot Lab uses the same [impact](../course/engine/mechanics.js) and [flight](../course/engine/flight.js) calculations as [Physics Lab](ENGINE.md) in delivery mode with default settings, still air and a level fairway. The face and loft controls describe the center of the clubface. The engine accounts for wood curvature at the selected impact point. The simulated material properties and club dimensions are illustrative.
+
+To compare the labs, choose a stock **7 iron** in Shot Lab and **7 Iron → Stock** in Physics Lab. Both predict 164.8 yd of carry and 190.1 yd total. **Draw** and **Fade** use the 7 iron, **Hook** and **Slice** use the driver, and **Chip** uses the sand wedge. The advanced lab also lets you change body motion, shaft flex, weather and turf. These examples test agreement between the two displays. Real shots need independent measurements.
 
 ## Browser preview
 
@@ -34,11 +36,11 @@ Download [range.html](../examples/range/range.html) and open it in a current Web
 
 Choose a club, change power or aim, then tap **Hit shot**. The overhead map marks every 25 yards up to 325. From the tee, short guides mark every 50 yards. The first four guides have smaller numbers that line up from the tee camera. The yellow centerline stays fixed when you adjust aim.
 
-A shallow dip separates the raised tee from the landing area. The fairway winds between a pond on the right and a cart path on the left. The pond, sand bunkers and five red flags are visual landmarks. They do not change your aim or score. The browser and app animate through roll using a flat practice surface. Carry marks indicate the first bounce. There are no tree collisions or sand bounces.
+A shallow dip separates the raised tee from the landing area. The fairway winds between a pond on the right and a cart path on the left. The pond, sand bunkers and five red flags are visual landmarks. They do not change your aim or score. The browser and app animate through roll using a flat practice surface. Carry marks indicate the first bounce. Mapped trunks can stop an offline shot. Sand on the practice range is decorative.
 
-Try a stock 7 iron at 100% and aim one degree left. Expect 159.9 yards of carry and 2.8 yards left. Carry is the straight-line distance from the tee to the first bounce. Yardage lines measure downrange position, so the two distances diverge on angled shots. The map shows the most recent 100 first landings. The counter and average include the whole current practice run.
+For preset range practice, choose a 7 iron at 100% and aim one degree left. Expect 159.1 yards of carry and 2.8 yards left. This preset supplies a ball launch at 108 mph, 20° and 6,300 rpm. Shot Lab starts with the club delivery, so its 7 iron produces a different launch. Carry is the straight-line distance from the tee to the first bounce. Yardage lines measure downrange position, so the two distances diverge on angled shots. The map shows the most recent 100 first landings. The counter and average include the whole current practice run.
 
-In SwingScope, start **Closest to the Pin** from the home screen. Each session saves its shots, videos and best first landing on each green. Choose a yardage on the overhead map. Only on-green shots qualify for the best distance, shown in feet. The dedicated map can replace this layout through the [native game bridge](GAME-SESSIONS.md#closest-to-the-pin).
+In Dimple, start **Closest to the Pin** from the home screen. Each session saves its shots, videos and best first landing on each green. Choose a yardage on the overhead map. Only on-green shots qualify for the best distance, shown in feet. The dedicated map can replace this layout through the [native game bridge](GAME-SESSIONS.md#closest-to-the-pin).
 
 In the standalone browser preview, select **Closest to pin** from the practice menu to play [the ten target greens](../examples/range/closest-to-pin.png). Each flag selects a stock club. The miss distance is measured to the flag, and a landing within the green radius counts as a hit. Switching drills, reloading or pressing reset clears the current run.
 

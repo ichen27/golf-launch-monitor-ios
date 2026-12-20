@@ -1,5 +1,7 @@
 # Golf scale in SwingScope
 
+See [offline club dimensions](SCENE-FIDELITY.md#equipment-references) for the separate camera study and its socket assumptions.
+
 The ball stays 42.67 mm across at address, in flight, on the ground and during replay. Camera motion changes its apparent size through perspective alone. When it becomes smaller than one pixel, follow the tip of the orange trace. The map also shows a small position symbol. Tracers, labels, touch targets and map symbols are screen graphics and have no effect on distances or scoring.
 
 [At the tee](../examples/ios/unity/course-tee.jpg) · [In flight](../examples/ios/unity/course-flight.jpg) · [Approach](../examples/ios/unity/course-approach.jpg) · [Range](../examples/ios/unity/range-tee.jpg)

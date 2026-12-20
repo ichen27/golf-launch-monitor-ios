@@ -100,7 +100,8 @@ def trial(i):
 
 
 def setup(view, swing, rng):
-    distance, azimuth, height = VIEWS[view]
+    # A custom placement must not change the published panel or shutter control.
+    distance, azimuth, height = VIEWS[view] if isinstance(view, str) else view
     a = np.deg2rad(azimuth)
     eye = np.array([-distance * np.cos(a), distance * np.sin(a), height])
     aim = np.array([0.72 * np.sin(a), 0, 0.37])

@@ -1,0 +1,425 @@
+{
+  "source": "rendered 240 fps training and development only",
+  "seed": 2718,
+  "threshold": 0.75,
+  "training_attempts": 1600,
+  "training_candidates": 872,
+  "comparison": {
+    "current": {
+      "overall": {
+        "attempts": 280,
+        "marked": 183,
+        "reads": 43,
+        "no_read": 237,
+        "within_250rpm_6deg": 41,
+        "unmarked_reads": 0,
+        "large_error": 0,
+        "mae_rpm_axis": [
+          18.672913762874728,
+          3.008029746265555
+        ],
+        "worst_rpm_axis": [
+          132.18228394749394,
+          6.221915406885202
+        ]
+      },
+      "panels": {
+        "core": {
+          "attempts": 160,
+          "marked": 103,
+          "reads": 33,
+          "no_read": 127,
+          "within_250rpm_6deg": 32,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            19.25080304547737,
+            3.1458922775318787
+          ],
+          "worst_rpm_axis": [
+            132.18228394749394,
+            6.221915406885202
+          ]
+        },
+        "stress": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 3,
+          "no_read": 37,
+          "within_250rpm_6deg": 3,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            9.613591808365376,
+            2.4168824073341906
+          ],
+          "worst_rpm_axis": [
+            11.994863535657714,
+            4.154204020750494
+          ]
+        },
+        "foam": {
+          "attempts": 40,
+          "marked": 28,
+          "reads": 7,
+          "no_read": 33,
+          "within_250rpm_6deg": 6,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            19.83114512539487,
+            2.61145524412347
+          ],
+          "worst_rpm_axis": [
+            39.42250514685293,
+            6.125337671640263
+          ]
+        },
+        "whiff": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 0,
+          "no_read": 40,
+          "within_250rpm_6deg": 0,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": null,
+          "worst_rpm_axis": null
+        }
+      }
+    },
+    "eligible_only": {
+      "overall": {
+        "attempts": 280,
+        "marked": 183,
+        "reads": 55,
+        "no_read": 225,
+        "within_250rpm_6deg": 52,
+        "unmarked_reads": 0,
+        "large_error": 0,
+        "mae_rpm_axis": [
+          19.523072328799614,
+          3.1756043246663777
+        ],
+        "worst_rpm_axis": [
+          132.18228394749394,
+          6.221915406885202
+        ]
+      },
+      "panels": {
+        "core": {
+          "attempts": 160,
+          "marked": 103,
+          "reads": 41,
+          "no_read": 119,
+          "within_250rpm_6deg": 39,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            18.704608211219693,
+            3.1892905144837598
+          ],
+          "worst_rpm_axis": [
+            132.18228394749394,
+            6.221915406885202
+          ]
+        },
+        "stress": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 6,
+          "no_read": 34,
+          "within_250rpm_6deg": 6,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            21.670628832135588,
+            3.615462296737457
+          ],
+          "worst_rpm_axis": [
+            86.91228928365217,
+            5.640307420390418
+          ]
+        },
+        "foam": {
+          "attempts": 40,
+          "marked": 28,
+          "reads": 8,
+          "no_read": 32,
+          "within_250rpm_6deg": 7,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            22.107033553894723,
+            2.7755691227989905
+          ],
+          "worst_rpm_axis": [
+            39.42250514685293,
+            6.125337671640263
+          ]
+        },
+        "whiff": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 0,
+          "no_read": 40,
+          "within_250rpm_6deg": 0,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": null,
+          "worst_rpm_axis": null
+        }
+      }
+    },
+    "rule": {
+      "overall": {
+        "attempts": 280,
+        "marked": 183,
+        "reads": 53,
+        "no_read": 227,
+        "within_250rpm_6deg": 50,
+        "unmarked_reads": 0,
+        "large_error": 0,
+        "mae_rpm_axis": [
+          17.739659785859992,
+          3.121773882253235
+        ],
+        "worst_rpm_axis": [
+          132.18228394749394,
+          6.221915406885202
+        ]
+      },
+      "panels": {
+        "core": {
+          "attempts": 160,
+          "marked": 103,
+          "reads": 40,
+          "no_read": 120,
+          "within_250rpm_6deg": 38,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            18.00585541275651,
+            3.167872431793315
+          ],
+          "worst_rpm_axis": [
+            132.18228394749394,
+            6.221915406885202
+          ]
+        },
+        "stress": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 5,
+          "no_read": 35,
+          "within_250rpm_6deg": 5,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            8.622296741832269,
+            3.3069131010593935
+          ],
+          "worst_rpm_axis": [
+            11.994863535657714,
+            5.640307420390418
+          ]
+        },
+        "foam": {
+          "attempts": 40,
+          "marked": 28,
+          "reads": 8,
+          "no_read": 32,
+          "within_250rpm_6deg": 7,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            22.107033553894723,
+            2.7755691227989905
+          ],
+          "worst_rpm_axis": [
+            39.42250514685293,
+            6.125337671640263
+          ]
+        },
+        "whiff": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 0,
+          "no_read": 40,
+          "within_250rpm_6deg": 0,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": null,
+          "worst_rpm_axis": null
+        }
+      }
+    },
+    "linear": {
+      "overall": {
+        "attempts": 280,
+        "marked": 183,
+        "reads": 54,
+        "no_read": 226,
+        "within_250rpm_6deg": 51,
+        "unmarked_reads": 0,
+        "large_error": 0,
+        "mae_rpm_axis": [
+          18.275123866672715,
+          3.1388894366948703
+        ],
+        "worst_rpm_axis": [
+          132.18228394749394,
+          6.221915406885202
+        ]
+      },
+      "panels": {
+        "core": {
+          "attempts": 160,
+          "marked": 103,
+          "reads": 41,
+          "no_read": 119,
+          "within_250rpm_6deg": 39,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            18.704608211219693,
+            3.1892905144837598
+          ],
+          "worst_rpm_axis": [
+            132.18228394749394,
+            6.221915406885202
+          ]
+        },
+        "stress": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 5,
+          "no_read": 35,
+          "within_250rpm_6deg": 5,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            8.622296741832269,
+            3.3069131010593935
+          ],
+          "worst_rpm_axis": [
+            11.994863535657714,
+            5.640307420390418
+          ]
+        },
+        "foam": {
+          "attempts": 40,
+          "marked": 28,
+          "reads": 8,
+          "no_read": 32,
+          "within_250rpm_6deg": 7,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            22.107033553894723,
+            2.7755691227989905
+          ],
+          "worst_rpm_axis": [
+            39.42250514685293,
+            6.125337671640263
+          ]
+        },
+        "whiff": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 0,
+          "no_read": 40,
+          "within_250rpm_6deg": 0,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": null,
+          "worst_rpm_axis": null
+        }
+      }
+    },
+    "mlp": {
+      "overall": {
+        "attempts": 280,
+        "marked": 183,
+        "reads": 54,
+        "no_read": 226,
+        "within_250rpm_6deg": 51,
+        "unmarked_reads": 0,
+        "large_error": 0,
+        "mae_rpm_axis": [
+          18.275123866672715,
+          3.1388894366948703
+        ],
+        "worst_rpm_axis": [
+          132.18228394749394,
+          6.221915406885202
+        ]
+      },
+      "panels": {
+        "core": {
+          "attempts": 160,
+          "marked": 103,
+          "reads": 41,
+          "no_read": 119,
+          "within_250rpm_6deg": 39,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            18.704608211219693,
+            3.1892905144837598
+          ],
+          "worst_rpm_axis": [
+            132.18228394749394,
+            6.221915406885202
+          ]
+        },
+        "stress": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 5,
+          "no_read": 35,
+          "within_250rpm_6deg": 5,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            8.622296741832269,
+            3.3069131010593935
+          ],
+          "worst_rpm_axis": [
+            11.994863535657714,
+            5.640307420390418
+          ]
+        },
+        "foam": {
+          "attempts": 40,
+          "marked": 28,
+          "reads": 8,
+          "no_read": 32,
+          "within_250rpm_6deg": 7,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": [
+            22.107033553894723,
+            2.7755691227989905
+          ],
+          "worst_rpm_axis": [
+            39.42250514685293,
+            6.125337671640263
+          ]
+        },
+        "whiff": {
+          "attempts": 40,
+          "marked": 26,
+          "reads": 0,
+          "no_read": 40,
+          "within_250rpm_6deg": 0,
+          "unmarked_reads": 0,
+          "large_error": 0,
+          "mae_rpm_axis": null,
+          "worst_rpm_axis": null
+        }
+      }
+    }
+  },
+  "selected": "linear"
+}

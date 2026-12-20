@@ -1,0 +1,7 @@
+mount_id,visit_id,view,local_day,local_start,participant_id,venue_id,device,os,build,lens,measured_fps,light,surface,height_cm,lateral_cm,downrange_cm,tilt_deg,alignment,handedness,observed_idle_seconds,idle_alarms,notes
+V1-lead,V1,lead,,,,,,,,,,,,,,,,,,,,
+V1-behind,V1,behind,,,,,,,,,,,,,,,,,,,,
+V1-trail,V1,trail,,,,,,,,,,,,,,,,,,,,
+V2-lead,V2,lead,,,,,,,,,,,,,,,,,,,,
+V2-behind,V2,behind,,,,,,,,,,,,,,,,,,,,
+V2-trail,V2,trail,,,,,,,,,,,,,,,,,,,,

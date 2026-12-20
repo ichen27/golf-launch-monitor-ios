@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<title>Dimple • 7-iron swing study</title>
+<style>
+:root{--bg:#0d1218;--card:#111922;--line:#273440;--mint:#68efd1;--text:#eff5f8;--muted:#9dabb9;--amber:#f9bc65;--blue:#9bc8f7;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.38 var(--sans);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,select{display:inline-flex;gap:6px;align-items:center;justify-content:center;border:none;border-radius:7px;background:transparent;font-weight:550;white-space:nowrap;transition:background .12s,color .12s}
+button{padding:7px 10px;min-height:33px}
+button:hover,select:hover{background-color:#263340}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button[disabled]{opacity:.3;cursor:default}
+main{max-width:1980px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(302px,25vw,366px);grid-template-areas:'top top' 'stage metrics' 'bottom bottom';grid-template-rows:auto minmax(506px,1fr) auto;height:100vh;height:100svh}
+header,.group,.toolbar,.cap,.meter,.subhead,.transport,.caption,.phase,.brand{display:flex;align-items:center}
+header{grid-area:top;padding:10px 22px;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}
+.brand{gap:9px;font-size:19px;letter-spacing:-.045em;font-weight:670}
+.brand svg{width:32px;height:32px}.brand strong{font-weight:600}.brand span{font-size:15px;color:var(--muted);font-weight:450;border-left:1px solid var(--line);padding-left:15px;margin-left:6px;letter-spacing:-.02em}
+.group{gap:8px}.club{color:#c6d2de;font-size:14px;gap:12px}.club i{background:#546576;border-radius:50%;width:4px;height:4px}
+#stage{grid-area:stage;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#243647 0,#172531 45%,#101922 78%,#0c131c);min-height:0}
+canvas{display:block}
+#screen,#overlay{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+#screen{cursor:grab}#screen:active{cursor:grabbing}#overlay{pointer-events:none}
+.toolbar,.caption{position:absolute;left:20px;right:20px;justify-content:space-between;pointer-events:none;gap:4px}
+.toolbar>*:not(.phase),.caption>div{pointer-events:auto}
+.toolbar{top:18px}.caption{bottom:15px}
+.phase{gap:11px}.phase strong{font-size:clamp(16px,1.5vw,23px);font-weight:560;letter-spacing:-.035em}
+#pnum{font:600 13px var(--mono);border:1px solid #436260;color:var(--mint);padding:6px 7px;border-radius:6px;background:#14282c}
+.segment{gap:1px;background:#0a1019aa;border:1px solid #30414f;border-radius:9px;padding:3px;backdrop-filter:blur(8px)}
+.segment button{font-size:13px;color:#b6c6d5;min-height:30px;padding:5px 12px;border-radius:6px}
+.segment button[aria-pressed=true]{background:#30404f;color:#fff}
+.layers{gap:5px}
+.layers button{font-size:13px;color:#8797a7;background:#0e1721c9;border:1px solid #354552;gap:7px;padding:8px 10px;backdrop-filter:blur(6px)}
+.layers button:hover{background:#202e3c}
+.layers button[aria-pressed=true]{color:var(--text)}
+.layers i{display:block;width:10px;height:10px;background:transparent;border:1.5px solid currentColor;border-radius:3px}
+.layers button[aria-pressed=true] i{background:var(--tint);border-color:var(--tint)}
+.layers button:first-child i{transform:skewX(-20deg);border-radius:1px}
+.layers button:nth-child(2) i{border-radius:50%}
+.layers button:last-child i{transform:rotate(45deg)}
+.corner{text-align:right;color:#9aabbc;font-size:12px}
+.corner span{color:var(--text);font:12px var(--mono)}
+.icons{gap:0;color:#d0dce7}
+.icons button{padding:6px 7px;min-width:32px}
+aside{grid-area:metrics;border-left:1px solid var(--line);background:linear-gradient(165deg,#131d27,#10171e);display:flex;flex-direction:column;justify-content:center;padding:20px clamp(18px,1.9vw,32px);gap:clamp(14px,2.6vh,34px);min-width:0}
+.cap{justify-content:space-between;gap:7px}.cap b{font-size:19px;letter-spacing:-.04em;font-weight:560}
+#clock{color:var(--mint);font:13px var(--mono);white-space:nowrap}
+.subhead{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;gap:7px;color:var(--muted);margin-bottom:4px}
+.subhead:before{content:"";background:var(--tone,var(--blue));width:14px;height:2px;border-radius:3px}
+.meter{min-height:clamp(34px,4.9vh,62px);justify-content:space-between;gap:8px;border-bottom:1px solid #25303b}
+.meter label{color:#c1cfdb;flex:1;font-size:13px;white-space:nowrap}
+.meter .value{font-size:clamp(16px,1.4vw,20px);font-weight:530;text-align:right;min-width:59px;white-space:nowrap;letter-spacing:-.02em}
+.meter .value small{font-weight:400;color:#b0bfcd;font-size:12px;margin-left:4px}
+.meter svg{height:24px;width:clamp(40px,4.2vw,65px);flex-shrink:1;overflow:visible}
+.meter svg path{stroke-width:1.5px}
+.meter:last-child{border-bottom:none}
+.angle{display:flex;gap:12px;align-items:center;background:#1c2228;border:1px solid #41413c;border-radius:10px;padding:9px 12px}.angle svg{width:54px;height:43px;flex-shrink:0}
+.angle strong{font-size:24px;line-height:1.1;font-weight:550;letter-spacing:-.03em;color:var(--amber)}
+.angle span{display:block;color:#dacbb5;font-size:13px}
+footer{grid-area:bottom;border-top:1px solid var(--line);padding:12px 22px 18px}
+.transport{gap:13px}.transport .group{gap:2px}
+#play{border-radius:50%;height:39px;width:39px;background:var(--mint);color:#102b29}
+#play:hover{background:#9bf6e1}
+#play svg{width:19px;height:19px;fill:currentColor;stroke:none}
+#play[aria-pressed=true] .paused,#play[aria-pressed=false] .playing{display:none}
+.transport select{border:1px solid #33404c;padding:6px;font-size:13px}
+#bar{flex:1;min-width:30px;position:relative;height:35px;display:flex;align-items:center}
+#bar input{display:block;position:relative;z-index:3;appearance:none;-webkit-appearance:none;width:100%;margin:0;height:36px;background:transparent;touch-action:none}
+#bar input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;border:2px solid #e9fffb;background:var(--mint);box-shadow:0 0 0 4px #68efd121;border-radius:50%}
+#bar input::-moz-range-thumb{width:11px;height:11px;background:var(--mint);border:2px solid #e9fffb;border-radius:50%}
+#line{position:absolute;left:7px;right:7px;height:4px;top:calc(50% - 2px);border-radius:8px;background:#354654}
+#done{border-radius:8px;display:block;height:100%;background:var(--mint)}
+#line i{position:absolute;top:50%;height:9px;width:1px;transform:translate(-50%,-50%);background:#8295a7}
+#line i.impact{height:16px;background:var(--amber);width:2px}
+#frame{color:#aebccb;font:12px var(--mono);white-space:nowrap}
+#events{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:8px}
+#events button{background:#18212b;border:1px solid transparent;flex-direction:column;gap:3px;font-size:12px;color:#b5c2ce;border-radius:6px;font-weight:500}
+#events b{font:600 12px var(--mono);color:#d9e4ec}
+#events button[aria-current=true]{border-color:#448b7e;background:#16312e;color:#c9f4ea}
+#events button[aria-current=true] b{color:var(--mint)}
+#events button:hover{background:#243341}
+#events button:nth-child(7) b{color:var(--amber)}
+dialog{color:#e4edf5;background:#131e29;border:1px solid #354a60;border-radius:15px;width:min(538px,94vw);max-height:90svh;padding:24px}
+dialog::backdrop{background:#05090fc4}dialog p{color:#bdccdb;line-height:1.48}dialog b{font-weight:550;color:#fff}dialog h2{margin:0;font-size:22px;font-weight:550}
+#save{background:var(--mint);color:#09221f;padding:9px 14px}
+#warn{position:absolute;inset:35% 8%;text-align:center;font-size:17px;color:var(--amber)}
+@media(max-width:1120px){
+ .corner{display:none}.segment button{padding:5px 8px}.toolbar,.caption{left:13px;right:13px}.phase{gap:7px}
+}
+@media(max-width:969px){
+ main{grid-template-columns:100%;grid-template-areas:'top' 'stage' 'bottom' 'metrics';grid-template-rows:auto minmax(395px,58svh) auto auto;height:auto}
+ aside{display:grid;grid-template-columns:1fr 1fr;align-content:start;padding:17px 20px;gap:12px 28px;border-top:1px solid var(--line);border-left:none}
+ aside .cap{grid-column:1/-1}.angle{grid-column:1/-1;justify-content:center;padding:6px}.angle strong{margin-right:12px;font-size:20px}.angle span{display:inline}.angle svg{height:34px}
+ .meter{min-height:36px}.meter svg{width:52px}.meter .value{font-size:16px}
+ #events button{padding-inline:0;font-size:11px}
+}
+@media(max-width:700px){
+ header{padding:8px 12px}.brand{font-size:17px;gap:6px}.brand svg{width:27px;height:26px}.brand span{font-size:13px;padding-left:9px;margin-left:3px}
+ .club{gap:5px;font-size:13px}.club .hand,.club i{display:none}
+ .toolbar,.caption{left:11px;right:11px}.toolbar{top:10px}.caption{bottom:10px}
+ .toolbar{align-items:flex-start;flex-wrap:wrap}.phase{flex-basis:100%;margin-bottom:5px}
+ .phase strong{font-size:18px}#pnum{padding:4px 6px}.segment button{font-size:12px;min-height:27px;padding:4px 7px}
+ .layers button{padding:6px 7px;font-size:12px;gap:5px}.layers i{width:9px;height:9px}.layers{gap:4px}
+ main{grid-template-rows:auto max(422px,56svh) auto auto}
+ footer{padding:9px 11px 12px}.transport{gap:6px}.transport button{padding-inline:6px}#frame{display:none}#play{width:35px;height:35px}
+ #events{gap:3px;margin-top:8px}#events b{font-size:11px}#events button{min-height:33px}#events span{display:none}
+ aside{display:grid;grid-template-columns:1fr 1fr;padding:13px;gap:10px 15px}
+ aside .cap{grid-column:1/-1}.cap b{font-size:16px}.meter{gap:4px}.meter .value{min-width:0;font-size:15px}.meter label{font-size:12px}.meter svg{display:none}.meter .value small{font-size:10px;margin-left:2px}
+ .subhead{font-size:10px}.angle span{font-size:12px}
+}
+@media(max-width:375px){
+ .segment button{padding-inline:5px;font-size:11px}.icons button{min-width:27px;padding:5px 4px}.layers button{font-size:11px}.meter label{font-size:11px}aside{padding-inline:10px;gap:10px}.meter .value{font-size:14px}
+}
+@media(min-width:970px) and (max-height:760px){
+ aside{gap:12px;padding-block:14px}.meter{min-height:35px}.angle{padding-block:6px}footer{padding-block:10px}
+}
+@media(min-width:550px) and (max-height:540px) {
+ main{grid-template-columns:100%;grid-template-areas:'top' 'stage' 'bottom' 'metrics';grid-template-rows:37px max(206px,calc(100svh - 121px)) 84px auto;height:auto}
+ .club,.brand{font-size:13px}.brand svg{width:23px;height:23px}.brand span{font-size:12px}header{padding:1px 12px}
+ footer{padding:6px 12px}.transport{gap:8px}.transport button{min-height:30px;padding:5px 8px}#play{width:30px;height:30px}
+ #events{margin-top:6px;gap:4px}#events button{min-height:34px;padding:4px 0}#events span{display:none}
+ .toolbar,.caption{left:9px;right:9px}.toolbar{top:6px;align-items:center;flex-wrap:nowrap}.caption{bottom:5px}.phase{flex-basis:auto;margin:0}
+ .phase strong{font-size:14px}#pnum{font-size:11px;padding:4px}.segment button{padding:4px 6px;min-height:23px;font-size:11px}
+ .layers button,.icons button{min-height:27px;font-size:11px;padding:4px 7px}
+}
+@media(min-width:769px) and (max-height:540px) {
+ main{grid-template-columns:minmax(0,1fr) 218px;grid-template-areas:'stage top' 'stage metrics' 'bottom bottom';grid-template-rows:36px max(224px,calc(100svh - 120px)) 84px}
+ .brand span,.club .hand,.club i{display:none}.club{gap:3px}header{padding:1px 8px 1px 11px;border-left:1px solid var(--line)}
+ aside{display:flex;gap:4px;padding:4px 12px 8px;justify-content:center;min-width:0;border-left:1px solid var(--line);border-top:none}
+ .cap b,.meter .value{font-size:13px}.meter svg,.subhead,.angle svg{display:none}.meter label,.meter .value small,#clock{font-size:11px}
+ .meter{min-height:clamp(19px,5.8svh,29px)}.angle{padding:4px}.angle span{font-size:11px;display:inline}.angle strong{font-size:15px;margin-right:7px}
+}
+#gripViews[hidden]{display:none}
+#gripViews{position:absolute;right:20px;top:62px}
+#gripViews button{font-size:12px;min-height:25px;padding:4px 10px}
+#gripViews button[aria-pressed=true]{color:#a8fae9;background:#204840}
+.phase strong,.corner{text-shadow:0 1px 5px #08131e}
+@media(max-width:700px){#gripViews{left:11px;right:auto;top:84px}#gripViews button{padding:4px 6px;font-size:11px}}
+@media(max-width:350px){#gripViews button{padding:4px 4px;font-size:10px}}
+@media(min-width:550px) and (max-height:540px){#gripViews{top:39px;left:auto;right:9px}#gripViews button{font-size:11px;min-height:20px;padding:2px 7px}}
+[hidden]{display:none!important}
+#mode {background:#18212a;padding:3px}
+#mode button {min-height:27px;padding:4px 13px;font-size:13px;gap:6px}
+#mode button[aria-pressed=true]{background:#22453f;color:#9bf9e2}
+#mode svg{width:15px;height:15px}
+#handsPanel {position:absolute;bottom:60px;left:50%;transform:translateX(-50%);width:min(458px,calc(100% - 30px));padding:10px 14px;border:1px solid #304454;background:#121d28e8;backdrop-filter:blur(12px);border-radius:10px}
+#handsPanel .testHead,.handTest,#legend,#legend span{display:flex;align-items:center}
+.testHead,.handTest{justify-content:space-between;gap:12px}
+.testHead{font-size:13px;font-weight:600}
+#legend{font-size:12px;color:#d8e2e7;gap:15px;font-weight:500}
+#legend span{gap:6px}
+#legend i{display:inline-block;width:8px;height:8px;background:#68e5c5;border-radius:50%}
+#legend span:last-child i{background:#ffa876}
+.handTest {font-size:12px;color:#b4c3d3;margin-top:5px}
+.handTest input{width:100%;min-width:1px;margin:0;padding:0;height:20px;accent-color:#64e5cb}
+.handTest output{min-width:31px;font:12px var(--mono);text-align:right;color:var(--mint)}
+#inspectJoint{font-size:12px;font-weight:500;color:#b8d3e8;border:1px solid #415264;background:#203342;max-width:165px;padding:3px 5px}
+#landmark {position:absolute;pointer-events:none;border-radius:6px;padding:7px 10px;background:#091620ee;border:1px solid #4e6674;font:12px/1.5 var(--mono);white-space:pre;color:#edfcff}
+#fingers{padding:9px 14px;background:#283949;color:#edf9ff}
+#help .downloads{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:970px){
+ #mode button {padding:4px 10px}
+}
+@media(max-width:700px){
+ .brand span,.club b,#mode svg {display:none}
+ #mode button{font-size:12px;padding:3px 9px;min-height:25px}
+ header{gap:5px}
+ #handsPanel{bottom:50px;padding:6px 10px}
+ #inspectJoint{max-width:110px;font-size:11px;padding:3px 1px}
+ #legend span{gap:4px}#legend{gap:9px}#legend .sideLong{display:none}
+ .testHead,.handTest{font-size:11px;gap:6px}#handsPanel .testHead{font-size:11px;white-space:nowrap}
+ #legend{font-size:11px;gap:10px}
+ .handTest{margin-top:1px}
+}
+@media(min-width:550px) and (max-height:540px){
+ #handsPanel{bottom:37px;padding:3px 8px;width:min(382px,calc(100% - 24px))}
+ .handTest{margin-top:0}
+ #handsPanel .testHead{font-size:11px}
+ #inspectJoint{max-width:125px;font-size:11px;padding:1px 2px}
+ #legend span{gap:4px}#legend{gap:8px}
+ #mode svg{display:none}
+ #mode button{font-size:11px;padding:3px 7px;min-height:21px}
+}
+@media(min-width:769px) and (max-height:540px){
+ header{gap:3px;padding:0 3px;justify-content:space-around}
+ .brand,.club b{display:none}
+}
+@media(max-width:355px){#inspectJoint{max-width:94px}#legend{font-size:10px;gap:5px}}
+@media(prefers-reduced-motion:reduce){button,select{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Dimple"><circle cx="18" cy="18" r="9" fill="none" stroke="#65e5cd" stroke-width="2.4"/><ellipse cx="18" cy="18" rx="17" ry="5.25" transform="rotate(-38 18 18)" fill="none" stroke="#65e5cd" stroke-width="2.1"/><circle cx="29" cy="7.25" r="2.8" fill="#effffb"/></svg><strong>Dimple</strong><span>Swing study</span></div>
+<div id="mode" class="segment group" role="group" aria-label="Representation">
+<button id="skeleton" aria-pressed="true" title="Joint and vector view">
+<svg viewBox="0 0 24 24"><circle cx="5" cy="18" r="3"/><circle cx="11" cy="5" r="3"/><circle cx="20" cy="14" r="2.6"/><path d="M6 15 10 8m3-1 5 5"/></svg>
+Skeleton</button>
+<button id="model" aria-pressed="false" title="Preview the model in the same pose">
+<svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10"/></svg>
+Model</button>
+</div>
+<div class="group club"><b>7-iron</b><i></i><span class="hand">Right-handed</span><button id="info" title="Measurement guide and data" aria-label="Measurement guide and data"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.3"/></svg></button></div>
+</header>
+<section id="stage" aria-label="Orbit the 3D model by dragging. Pinch or scroll to zoom.">
+<canvas id="screen" tabindex="0" aria-label="3D swing. Drag to rotate. Use left and right arrows to step through the motion."></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+<div id="warn" hidden>3D graphics are unavailable. Open the downloaded file in a browser with WebGL enabled.</div>
+<div class="toolbar">
+<div class="phase"><span id="pnum"></span><strong id="phase"></strong></div>
+<div class="segment group" aria-label="Camera">
+<button data-cam="orbit" aria-pressed="true">Orbit</button>
+<button data-cam="face" aria-pressed="false">Face-on</button>
+<button data-cam="line" aria-pressed="false">Down the line</button>
+<button data-cam="top" aria-pressed="false">Overhead</button>
+<button data-cam="grip" title="Inspect the hands and grip" aria-pressed="false">Grip</button>
+</div>
+</div>
+<div class="segment group" id="gripViews" aria-label="Grip view" hidden>
+<button data-detail="front" aria-pressed="true">Front</button>
+<button data-detail="eye" aria-pressed="false">Golfer’s eye</button>
+<button data-detail="thumbs" aria-pressed="false">Thumbs</button>
+<button data-detail="under" aria-pressed="false">Underside</button>
+<button id="macro" aria-pressed="false">Macro</button>
+</div>
+<div id="handsPanel" hidden>
+<div class="testHead"><label for="openHand">Finger test</label>
+<select id="inspectJoint" aria-label="Inspect a hand joint"><option value="-1">Inspect joint</option></select>
+<div id="legend"><span><i></i>Left<span class="sideLong">· Lead</span></span><span><i></i>Right<span class="sideLong">· Trail</span></span></div>
+</div>
+<div class="handTest">
+<span>Closed</span>
+<input id="openHand" type="range" min="0" max="30" value="0" step="1" aria-label="Test opening the fingers. The swing pauses during this test.">
+<span>Open</span><output id="percent" for="openHand">0%</output>
+</div>
+</div>
+<div id="landmark" hidden></div>
+<div class="caption">
+<div class="group layers" aria-label="Visible guides">
+<button style="--tint:var(--amber)" data-guide="plane" aria-pressed="true"><i></i>Plane</button>
+<button style="--tint:var(--mint)" data-guide="path" aria-pressed="true"><i></i>Clubhead</button>
+<button style="--tint:var(--blue)" data-guide="body" aria-pressed="true"><i></i><span id="axisLabel">Axes</span></button>
+</div>
+<div class="corner">Drag to orbit · Scroll to zoom</div>
+<div class="group icons" aria-label="Zoom">
+<button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button id="reset" title="Fit to view" aria-label="Fit to view"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+</div></div>
+</section>
+<aside>
+<div class="cap"><b>Model angles</b><span id="clock">0 ms</span></div>
+<div class="series"><div class="subhead">Body</div><div id="bodyStats"></div></div>
+<div class="series"><div class="subhead" style="--tone:var(--mint)">Arms &amp; club</div><div id="toolStats"></div></div>
+<div class="angle"><svg viewBox="0 0 55 44" aria-hidden="true"><path id="arc" fill="#a4763540" stroke="#fbb866" stroke-width="1.6"/><path d="M2 38h51" stroke="#e3b374" stroke-width="1.3"/><circle cx="47" cy="38" r="3" fill="#ffda94"/></svg><div><strong id="inclination"></strong><span>Impact plane · Fixed</span></div></div>
+</aside>
+<footer>
+<div class="transport">
+<div class="group">
+<button id="prev" title="Previous key" aria-label="Previous key"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7z"/></svg></button>
+<button id="play" aria-pressed="false" aria-label="Play" title="Play or pause"><svg viewBox="0 0 24 24"><path class="paused" d="M6 3l15 9-15 9z"/><path class="playing" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+<button id="next" title="Next key" aria-label="Next key"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+</div>
+<div id="bar"><div id="line"><span id="done"></span></div><input min="0" step="1" type="range" value="0" aria-label="Motion key" id="seek"></div>
+<div id="frame"></div>
+<select id="speed" title="Playback speed" aria-label="Playback speed"><option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option></select>
+</div>
+<nav id="events" aria-label="Jump to a swing position"></nav>
+</footer>
+</main>
+<dialog id="help">
+<div class="cap"><h2>Reading this swing</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+<p>This is one modeled right-handed swing. Times are relative to the designated strike at P7. Measurements describe the rig. The ball follows an illustrative launch with gravity. The animation does not measure foot pressure or infer launch from club impact.</p>
+<p><b>Skeleton.</b> The spheres mark joints and end points. Bars connect each child to its parent. Arrowheads show segment direction. Mint is the lead side and orange is the trail side. Model previews the skinned figure in the same swing pose.<span id="pathNote" hidden> In Model, tap Trail to show the full path, then tap Full path to hide it. The short trail spans 145 ms.</span></p>
+<p id="handNote"><b>Hands.</b> In Skeleton → Grip, select a joint to see the parent link and its length. Finger test pauses playback and opens the fingers without changing the recorded swing. The model uses a fixed grasp. Playback, seeking and leaving Grip restore that grasp. The hand JSON contains the closed grip in world coordinates at every key and a separate local opening test.</p>
+<p><b>Gold plane.</b> The plane crosses the center of the score lines at P7 and runs parallel to the target line and the impact shaft. The angle uses the down-the-line view. Plane offset is the signed perpendicular distance from the clubhead marker to that fixed plane. Positive offsets are on the upper side of the plane. The marker lies on the plane at P7 by construction.</p>
+<p><b>Mint path.</b> The center of the clubface grooves is tracked through every pose. The faint line previews the rest of the motion. The live shaft angle uses its full 3D elevation above horizontal, so it can differ from the plane angle.</p>
+<p><b>Body guides.</b> The dashed spine runs from pelvis to shoulder midpoint. Forward bend is measured from vertical in the down-the-line view. Shoulder and pelvic turns are horizontal changes from P1. Negative is backswing, positive is opening toward the target. Hip shift is positive toward the target. Elbow flexion is zero when straight.</p>
+<p>Grip shows the hands and distal forearm directions around the handle. Choose Front, Golfer’s eye, Thumbs or Underside, then Macro for tighter framing. The lead glove is white and the bare trail hand is warm brown. Drag to rotate. Scroll or pinch to zoom, and double-click to fit. Use Space to play or pause, and the arrow keys to advance one pose. Select a P position to hold it. The CSV uses meters, seconds, and Y up with +X toward target and +Z toward the ball.</p>
+<div class="downloads"><button id="save">Save motion CSV</button><button id="fingers">Save hand JSON</button></div>
+</dialog>
+<script>/*LIBRARY*/</script>
+<script type="application/json" id="data">/*MOTION*/</script>
+<!-- /*NOTICE*/ -->
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("data").textContent);
+const T = window.THREE;
+const vec = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
+const from = a => vec().fromArray(a);
+const clamp = (a,lo,hi) => Math.min(hi,Math.max(a,lo));
+const rad = Math.PI/180;
+const count = data.n;
+const finalKey = count-1;
+const impact = data.events[6];
+const guide = data.guide;
+const mint = "#67f6d3", gold = "#f8b85f", ice = "#a7d5ff";
+const studio=data.meshes.some(m=>m.name==="/Golfer/Jersey");
+if(studio){
+  el("stage").style.background="radial-gradient(ellipse at 50% 46%, #3a4049, #181c23 83%)";
+  el("model").title="Inspect the neutral golfer";
+  el("pathNote").hidden=false;
+}
+let showRig=!studio, spread=0, fullPath=false;
+const wideGuides = {body:!studio, axes:true, path:true, plane:!studio};
+const detailGuides = {body:false, axes:true, path:false, plane:false};
+let guideOn = wideGuides;
+function unpack(s, Type=Float32Array) {
+  const binary = atob(s), bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return new Type(bytes.buffer);
+}
+const head = unpack(data.head), grip=unpack(data.grip), rotations=unpack(data.rotation);
+const poses=unpack(data.poses), roots=unpack(data.roots), inverses=unpack(data.inverseBind);
+const values=unpack(data.data), nc=data.columns.length;
+const sampled=(k,c)=>values[k*nc+c];
+const column = name => data.columns.indexOf(name);
+const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,0.01,36);
+const screenCanvas = el("screen"), overlay=el("overlay"), ctx=overlay.getContext("2d");
+function createRenderer() {
+  try {
+    return new T.WebGLRenderer({canvas:screenCanvas,alpha:true,antialias:true,powerPreference:"low-power"});
+  } catch (err) {
+    el("warn").hidden=false;
+    throw err;
+  }
+}
+const renderer=createRenderer();
+renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;
+const pointAt = (v, dest) => v.lookAt(dest.x,dest.y,dest.z);
+function light(color, strength, v) {
+  const obj = new T.DirectionalLight(color,strength);
+  obj.position.copy(v);
+  scene.add(obj);
+  return obj;
+}
+const fill=light(0xfff5e1,0,vec(0,1,0));
+const keylight=light(0xffecda,2.5,vec(3,5,3));
+keylight.castShadow=true;
+keylight.shadow.mapSize.set(1024,1024);
+Object.assign(keylight.shadow.camera,{left:-2.5,right:2.5,top:3,bottom:-2,near:.15,far:15});
+keylight.shadow.camera.updateProjectionMatrix();
+keylight.shadow.normalBias=.005;keylight.shadow.bias=-.0002;
+const rim=light(0x82e6f8,3.6,vec(-3,3,-4));
+const bounce=light(0x8aace4,1.35,vec(-3,1,2));
+scene.add(new T.HemisphereLight(0xb8d8fc,0x7c8590,1.34));
+
+// Articulated joint hierarchy, plus a rigid equipment group for both hands and the club.
+const bones=data.parents.map(()=>new T.Bone());
+const restInverse=bones.map((bone,j)=>{
+  bone.position.fromArray(data.rests[j]);
+  (j===0?scene:bones[data.parents[j]]).add(bone);
+  return new T.Matrix4().fromArray(inverses,16*j);
+});
+const skeleton=new T.Skeleton(bones,restInverse);
+const equipment=new T.Group();
+scene.add(equipment);
+const colors={
+  Skin:0x99a7b1, Iris:0x435562, Polo:0x25445a, Stripe:0x548099, Trim:0x6397a7,
+  Slacks:0x7e94a4, Cap:0xc1cdd2, Canvas:0x9eb0bd, Cord:0x526d80, Nickel:0xa7b7c4,
+  Hair:0x1e2834, White:0xc9dae0, Lead:0xeeeeea, Trail:0xc78762,
+  GloveTab:0x182d4d, TrailNail:0xeeb49e,
+  Rubber:0x202d38, Band:0x1a2630, Grip:0x172631, Winding:0x364857, Tube:0xd2ece9,
+  Hosel:0xc2d1df, Blade:0xb8d1da, Cavity:0x405663, Grooves:0x405462,
+};
+if(studio) {
+  Object.assign(colors,{
+    Jersey:0x424448, Trousers:0x37393f, Mask:0x44464b, Neck:0x393b42,
+    LeftEar:0x3e434d, RightEar:0x3e434d,
+    Cap:0x333944, Canvas:0x343a45, Cord:0x515763,Rubber:0x242933,
+    Lead:0xe6e7e7,Trail:0xc4cbd1,TrailNail:0xc4cbd1,GloveTab:0xaab6c0,
+    Grip:0x54616d,Winding:0x647483,Butt:0x86929d,Ferrule:0x657581,
+    Tube:0xeaf0fa,Blade:0xe3ecfa,Hosel:0xe7eef5
+  });
+  keylight.position.set(3.1,5,4);
+  keylight.color.setHex(0xfff6ec);
+  keylight.intensity=2.8;
+  light(0xfff6ef,1.05,vec(-3,2,4));
+  if(renderer.extensions.has("EXT_color_buffer_float"))renderer.shadowMap.type=T.VSMShadowMap;
+  keylight.shadow.radius=7;
+  keylight.shadow.blurSamples=9;
+  keylight.shadow.mapSize.set(1024,1024);
+  Object.assign(keylight.shadow.camera,{left:-1.6,right:1.6,top:2.6,bottom:-.6});
+  keylight.shadow.camera.updateProjectionMatrix();
+}
+const studioMaterials = new Map();
+for (const item of data.meshes) {
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.BufferAttribute(unpack(item.points),3));
+  const Index=geometry.attributes.position.count>65535?Uint32Array:Uint16Array;
+  geometry.setIndex(new T.BufferAttribute(unpack(item.faces,Index),1));
+  if(item.normals)geometry.setAttribute("normal",new T.BufferAttribute(unpack(item.normals),3));
+  else geometry.computeVertexNormals();
+  const name=item.name.split("/").pop(), metal=/Head|Tube|Hosel/.test(item.name);
+  const paint=new T.MeshStandardMaterial({color:colors[name]??0x334557,
+    metalness:metal?.49:.07,roughness:metal?.32:.7,side:T.DoubleSide});
+  if(name==="Trail"||name==="Lead"||name==="Skin"||name==="TrailNail"){
+    paint.metalness=0;
+    paint.roughness=name==="TrailNail"?.42:.70;
+  }
+  if(studio&&item.joints) {
+    // A cool grazing light separates overlapping limbs without outlining the skeleton.
+    paint.roughness=.76;
+    paint.metalness=.04;
+    paint.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+        float facing = clamp(abs(normal.z), 0., 1.);
+        float edge = pow(1.-facing, 3.4);
+        outgoingLight += vec3(.049,.106,.148)*edge;
+        #include <opaque_fragment>
+      `);
+    };
+  }
+  if(studio&&metal) {
+    paint.metalness=.30;
+    paint.emissive.setHex(name==="Tube"?0x697681:0x37404b);
+  }
+  if(studio&&item.name.startsWith("/Equipment/Shaft/")&&!metal)
+    paint.emissive.setHex(0x303a41);
+  studioMaterials.set(item.name,paint);
+  let mesh;
+  if (item.joints) {
+    const j=unpack(item.joints,Uint8Array), w=unpack(item.weights);
+    const ids=new Uint16Array(2*j.length), weights=new Float32Array(2*j.length);
+    for(let i=0;i<j.length;i+=2) {
+      ids[2*i]=j[i]; ids[2*i+1]=j[i+1];
+      weights[2*i]=w[i]; weights[2*i+1]=w[i+1];
+    }
+    geometry.setAttribute("skinIndex",new T.BufferAttribute(ids,4));
+    geometry.setAttribute("skinWeight",new T.BufferAttribute(weights,4));
+    mesh=new T.SkinnedMesh(geometry,paint);
+    mesh.bind(skeleton,new T.Matrix4());
+    mesh.frustumCulled=false;
+    scene.add(mesh);
+  } else {
+    mesh=new T.Mesh(geometry,paint);
+    equipment.add(mesh);
+  }
+  mesh.name=item.name;
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+}
+// Each displayed joint and link is true 3D geometry. Three shared draw calls
+// keep the 21 body anchors and 50 hand landmarks responsive during playback.
+const rig=new T.Group();
+scene.add(rig);
+const layer = geometry => {
+  const material=new T.MeshStandardMaterial({
+    metalness:.08,roughness:.43,emissive:0x07101b
+  });
+  const batch=new T.InstancedMesh(geometry,material,104);
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  batch.frustumCulled=false;
+  batch.castShadow=true;
+  rig.add(batch);
+  return batch;
+};
+const nodes=layer(new T.SphereGeometry(1,18,12));
+const rods=layer(new T.CylinderGeometry(.78,1,1,12));
+const arrows=layer(new T.ConeGeometry(1,1,14));
+const transform=new T.Object3D(), vertical=vec(0,1,0), tint=new T.Color();
+function instance(batch,point,size,color,dir){
+  transform.position.copy(point);
+  transform.scale.copy(size);
+  if(dir)transform.quaternion.setFromUnitVectors(vertical,dir);
+  else transform.quaternion.identity();
+  transform.updateMatrix();
+  batch.setColorAt(batch.count,tint.setHex(color));
+  batch.setMatrixAt(batch.count++,transform.matrix);
+}
+function node(point,radius,color){
+  instance(nodes,point,vec(radius,radius,radius),color);
+}
+function link(a,b,radius,color,arrowColor) {
+  const d=b.clone().sub(a), length=d.length();
+  if(length<1e-7)return;
+  d.divideScalar(length);
+  const mid=a.clone().lerp(b,.5);
+  instance(rods,mid,vec(radius,length,radius),color,d);
+  if(arrowColor&&length>radius*6){
+    const long=Math.min(.30*length,radius*4.4), wide=1.9*radius;
+    instance(arrows,mid.addScaledVector(d,.086*length),vec(wide,long,wide),arrowColor,d);
+  }
+}
+const leadTone={joint:0x71f2cf,rod:0x269fa0,base:0x3dc0b3,tip:0xd4fff0};
+const trailTone={joint:0xffab76,rod:0xe2774c,base:0xef8952,tip:0xffe3bd};
+const coreTone={joint:0xd9ecff,rod:0x78a0c4};
+const bodyPoints=bones.map(()=>vec());
+const fingers=data.hands;
+const fingerPoints=fingers?fingers.xyz_m.map(()=>vec()):[];
+const handTest=!!fingers?.open_xyz_m;
+const limitsOfTest=handTest?fingers.open_xyz_m.flat().map(from):[];
+function gripSpan(right,up){
+  // Fit the entire opening envelope once for each orientation. The camera
+  // stays fixed when the finger test moves between open and closed poses.
+  if(!renderGrip())return .30;
+  const iq=equipment.quaternion.clone().invert();
+  const x=right.clone().applyQuaternion(iq), y=up.clone().applyQuaternion(iq);
+  let radius=.102;
+  for(const point of limitsOfTest) {
+    radius=Math.max(radius,Math.abs(x.dot(point)),Math.abs(y.dot(point)));
+  }
+  return radius*2+.026;
+}
+const modelMeshes=scene.children.filter(x=>x.isSkinnedMesh).concat(
+  equipment.children.filter(x=>x.name.startsWith("/Equipment/Hands/")));
+const wrap=equipment.children.find(x=>x.name.endsWith("/Winding"));
+const rubber=studioMaterials.get("/Equipment/Shaft/Grip");
+const renderGrip=()=>showRig&&guideOn===detailGuides&&!!fingers;
+function worldHand(points,center,rotation) {
+  return points.map(v=>from(v).applyQuaternion(rotation).add(center));
+}
+function updateRig(){
+  const close=renderGrip(), axes=guideOn.axes;
+  for(const batch of rig.children)batch.count=0;
+  bones.forEach((b,i)=>bodyPoints[i].setFromMatrixPosition(b.matrixWorld));
+  bodyPoints.forEach((point,i)=>{
+    const left=(i>=5&&i<=8)||(i>=13&&i<=16);
+    const tone=i<5?coreTone:left?leadTone:trailTone;
+    const wrist=i===8||i===12, collar=i===5||i===9;
+    if(close&&!wrist)return;
+    const joint=i===4?.047:i===0?.032:collar?.014:wrist?.016:.024;
+    // The wrist endpoint also belongs to the hand. Draw it once, at hand scale
+    // when inspecting the grip, keeping the same world-space centre.
+    if(!wrist||!close)node(point,joint,tone.joint);
+    const parent=data.parents[i];
+    if(parent>=0) {
+      const radius=i<5?.016:collar?.011:wrist?(close?.005:.011):.014;
+      // Near the grip, show the distal forearm vector and skip the torso,
+      // legs and upper arm so they cannot obscure the finger articulations.
+      const origin=close?point.clone().lerp(bodyPoints[parent],.32):bodyPoints[parent];
+      link(origin,point,radius,tone.rod,
+        axes&&[7,8,11,12,14,18].includes(i)?tone.joint:null);
+    }
+  });
+  if(fingers){
+    const coords=spread?fingers.open_xyz_m[spread]:fingers.xyz_m;
+    for(let i=0;i<coords.length;i++){
+      const side=i<25?leadTone:trailTone;
+      const point=fingerPoints[i].fromArray(coords[i]).applyQuaternion(equipment.quaternion).add(equipment.position);
+      const parent=fingers.parents[i], role=fingers.role[i];
+      const color=role==="tip"?side.tip:role==="base"?side.base:side.joint;
+      if(parent>=0||close)node(point,fingers.radius_m[i]*(close?1:1.2),color);
+      if(parent>=0){
+        const radius=role==="base"?.0014:role==="mcp"?.0020:role==="tip"?.00135:.0017;
+        link(fingerPoints[parent],point,radius*(close?1:1.42),side.rod,
+          axes&&close&&role!=="base"?side.joint:null);
+      }
+    }
+  }
+  for(const batch of rig.children){
+    batch.instanceMatrix.needsUpdate=true;
+    if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
+    batch.visible=batch.count>0;
+  }
+}
+// Keep the same metal club in either representation. The handle turns into
+// a transparent cylinder only while examining the finger links.
+function pathLabel(){
+  const button=document.querySelector('[data-guide="path"]');
+  button.lastChild.textContent=studio&&!showRig?(fullPath?"Full path":"Trail"):"Clubhead";
+}
+function setRepresentation(){
+  pathLabel();
+  for(const mesh of modelMeshes)mesh.visible=!showRig;
+  rig.visible=showRig;
+  if(wrap)wrap.visible=!renderGrip();
+  if(rubber){
+    const alpha=renderGrip();
+    rubber.transparent=alpha;
+    rubber.depthWrite=!alpha;
+    rubber.opacity=alpha?.28:1;
+    rubber.color.setHex(alpha?0x90acc0:colors.Grip);
+    rubber.needsUpdate=true;
+  }
+  renderer.shadowMap.needsUpdate=true;
+  el("axisLabel").textContent=showRig?"Axes":"Body";
+  el("skeleton").setAttribute("aria-pressed",String(showRig));
+  el("model").setAttribute("aria-pressed",String(!showRig));
+}
+
+function planeMesh(width,height,material) {
+  const floor=new T.Mesh(new T.PlaneGeometry(width,height),material);
+  floor.rotation.x=-Math.PI*.5;
+  scene.add(floor);
+  return floor;
+}
+const ground=planeMesh(13,13,new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  vertexShader:"varying vec2 v; void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:`
+  varying vec2 v;
+  void main() {
+    vec2 q=v*4.;
+    vec2 grid=abs(fract(q-.5)-.5)/max(fwidth(q),vec2(.001));
+    float ink=(1.-min(1.,min(grid.x,grid.y)))*(1.-smoothstep(.45,1.1,fwidth(q.y)));
+    float fade=1.-smoothstep(1.,4.25,length(v));
+    vec3 color=mix(vec3(.1,.155,.19),vec3(.22,.36,.41),ink*.5);
+    gl_FragColor=vec4(color,fade*.78);
+  }`
+}));
+ground.renderOrder=-4;
+if(studio)ground.visible=false;
+const shadow=planeMesh(10,10,new T.ShadowMaterial({opacity:studio?.24:.42,depthWrite:false}));
+shadow.position.y=.0001;
+shadow.receiveShadow=true;
+shadow.renderOrder=-3;
+const footShadows=[15,19].map(() => {
+  const o=planeMesh(.51,.65,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:"varying vec2 v;void main(){float blur=exp(-13.*dot(v-.5,v-.5));gl_FragColor=vec4(.01,.024,.03,blur*.72);}"
+  }));
+  o.renderOrder=-2;
+  return o;
+});
+const ball=new T.Mesh(new T.SphereGeometry(.021335,24,16), new T.MeshStandardMaterial({color:0xfff5d6,roughness:.7}));
+ball.castShadow=true;scene.add(ball);ball.visible=!!data.ball;
+
+// All guides and the reference surface live in world coordinates.
+const planeOrigin=from(guide.origin), normal=from(guide.normal);
+const rise=vec(0,normal.z,-normal.y), target=vec(1,0,0);
+const onPlane=(u,v)=>planeOrigin.clone().addScaledVector(target,u).addScaledVector(rise,v);
+let highest=0,span=1.4;
+const trace=[];
+for(let i=0;i<count;i++) {
+  const p=vec().fromArray(head,i*3);
+  trace.push(p);
+  highest=Math.max(highest,p.y);
+  span=Math.max(span,Math.abs(p.x-planeOrigin.x));
+}
+span=Math.min(2.3,span+.16);
+const height=Math.max(2.22,highest+.04)/rise.y, bottom=-planeOrigin.y/rise.y;
+const glass=new T.Mesh(new T.PlaneGeometry(span*2,height-bottom),new T.ShaderMaterial({
+  transparent:true, depthWrite:false,side:T.DoubleSide,
+  vertexShader:"varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:`
+  varying vec2 v;
+  void main() {
+    vec2 edge=min(v,1.-v);
+    vec2 pixel=edge/max(fwidth(v),vec2(.00001));
+    float line=1.-smoothstep(.55,1.4,min(pixel.x,pixel.y));
+    vec2 tiles=v*vec2(10.,8.);
+    vec2 grid=abs(fract(tiles-.5)-.5)/max(fwidth(tiles),vec2(.00001));
+    float ink=1.-min(1.,min(grid.x,grid.y));
+    float vignette=.45+.55*(1.-smoothstep(.18,.52,abs(v.x-.5)));
+    gl_FragColor=vec4(.98,.69,.31,(.093+.085*ink+.53*line)*vignette);
+  }`
+}));
+glass.position.copy(onPlane(0,(height+bottom)*.5));
+glass.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(target,rise,normal));
+glass.renderOrder=1; scene.add(glass);
+const rows=[
+  ["bodyStats","Shoulder turn","shoulders_deg",ice],
+  ["bodyStats","Pelvis turn","pelvis_deg",ice],
+  ["bodyStats","Hip shift","shift_cm",ice],
+  ["bodyStats","Spine lean","spine_deg",ice],
+  ["toolStats","Lead elbow","lead_deg",mint],
+  ["toolStats","Trail elbow","trail_deg",mint],
+  ["toolStats","Shaft angle","shaft_deg",mint],
+  ["toolStats","Plane offset","plane_cm",gold],
+];
+const readouts=rows.map(([id,label,name,color])=>{
+  const ci=column(name),samples=Array.from({length:count},(_,i)=>sampled(i,ci));
+  const lo=Math.min(...samples), hi=Math.max(...samples);
+  const points=samples.map((value,i)=>[64*i/finalKey,21-18*(value-lo)/Math.max(.01,hi-lo)]);
+  const path=points.map(([x,y],i)=>(i?"L":"M")+x.toFixed(2)+" "+y.toFixed(2)).join(" ");
+  const div=document.createElement("div");div.className="meter";
+  div.innerHTML=`<label>${label}</label><svg viewBox="0 0 64 24" aria-hidden="true"><path d="${path}" stroke="${color}" fill="none" opacity=".56"/><circle r="2.5" fill="${color}"/></svg><span class="value"></span>`;
+  el(id).appendChild(div);
+  const spot=div.querySelector("circle"), readout=div.querySelector(".value");
+  return k=>{
+    const raw=Number(samples[k].toFixed(1));
+    const prefix=raw<0?"−":raw>0&&["shift_cm","plane_cm","pelvis_deg","shoulders_deg"].includes(name)?"+":"";
+    readout.innerHTML=prefix+Math.abs(raw).toFixed(1)+(name.endsWith("_cm")?"<small>cm</small>":"°");
+    spot.setAttribute("cx",points[k][0]);spot.setAttribute("cy",points[k][1]);
+  };
+});
+el("inclination").textContent=guide.angle.toFixed(1)+"°";
+el("arc").setAttribute("d",`M47 38H17A30 30 0 0 1 ${47-30*normal.y} ${38-30*normal.z}Z`);
+
+const intervals=["Takeaway","Backswing","Completing the turn","Transition","Downswing",
+  "Approaching impact","Early release","Follow-through","Turning to finish"];
+const stages=[
+  ["Setup","Address"],["Takeaway","Shaft parallel back"],["Lead arm up","Lead arm parallel"],
+  ["Top","Top of backswing"],["Transition","Lead arm returning"],["Delivery","Shaft parallel down"],
+  ["Impact","Impact"],["Release","Shaft parallel through"],["Extension","Lead arm through"],["Finish","Finish"]
+];
+const markers=stages.map(([short,name],i)=>{
+  const tick=document.createElement("i");
+  tick.style.left=100*data.events[i]/finalKey+"%";
+  if(i===6)tick.className="impact";
+  el("line").appendChild(tick);
+  const b=document.createElement("button");
+  b.innerHTML=`<b>P${i+1}</b><span>${short}</span>`;
+  b.setAttribute("aria-label","P"+(i+1)+" "+name);b.title=name;
+  b.onclick=()=>seek(data.events[i]);
+  el("events").appendChild(b);
+  return b;
+});
+let W=1,H=1,zoom=1,key=-1,cursor=0,playing=false;
+let yaw=-36,pitch=11,selected="orbit",detail="front";
+const views={orbit:[-36,11],face:[0,0],line:[-90,0],top:[0,89.99],grip:[-15,16]};
+const samplesForFit=trace.slice();
+for (const name of ["Head","LeftFoot","RightFoot","LeftHand","RightHand"]) {
+  const c=column(name+"_x_m");
+  for(let i=0;i<count;i+=2) samplesForFit.push(vec(sampled(i,c),sampled(i,c+1),sampled(i,c+2)));
+}
+samplesForFit.push(vec(0,0,0));
+if(data.ball)samplesForFit.push(from(data.ball[0]));
+const project=v=>{
+  const p=v.clone().project(camera);
+  return [(p.x+1)*.5*W, (1-p.y)*.5*H];
+};
+let pathPx;
+const detailDirection=vec(), detailUp=vec();
+function aim() {
+  const cp=Math.cos(pitch*rad);
+  const eye=vec(Math.sin(yaw*rad)*cp,Math.sin(pitch*rad),Math.cos(yaw*rad)*cp);
+  const tracking=guideOn===detailGuides;
+  camera.near=.01;
+  camera.far=studio&&tracking?10.18:36;
+  camera.up.set(0,1,0);
+  if(tracking&&detail==="free"){
+    eye.copy(detailDirection);
+    camera.up.copy(detailUp);
+    camera.near=9.80;
+  }else if(tracking&&detail==="eye"){
+    // Clip the cap, face and chest between the camera and the hands.
+    const headPos=vec().setFromMatrixPosition(bones[4].matrixWorld);
+    eye.copy(headPos).add(vec(0,-.035,.095)).sub(equipment.position);
+    camera.near=10-clamp(eye.length()-.19,.15,.5);
+    eye.normalize();
+    camera.up.set(0,0,1);
+  }else if(tracking&&(detail==="under"||detail==="thumbs")){
+    if(detail==="thumbs")eye.set(0,-1,.08);
+    else eye.set(0,1,.06);
+    eye.normalize().applyQuaternion(equipment.quaternion);
+    camera.up.set(0,0,1).applyQuaternion(equipment.quaternion);
+    camera.near=showRig?9.80:9.86;
+  }
+  fill.intensity=tracking?(detail==="under"?1.40:.50):0;
+  fill.position.copy(eye).multiplyScalar(4);
+  const right=vec().crossVectors(camera.up,eye).normalize();
+  const up=vec().crossVectors(eye,right).normalize();
+  let left=Infinity, bottom=Infinity, high=-Infinity, far=-Infinity;
+  for(const p of (tracking?[equipment.position]:samplesForFit)) {
+    const x=right.dot(p), y=up.dot(p);
+    left=Math.min(left,x);far=Math.max(far,x);bottom=Math.min(bottom,y);high=Math.max(high,y);
+  }
+  const compact=window.innerHeight<=540&&window.innerWidth>=550;
+  const margin=(compact?35:window.innerWidth<=700?88:57)+(tracking?(compact?26:34):0);
+  const lower=(compact?32:58)+(renderGrip()&&handTest?(compact?51:window.innerWidth<=700?59:79):0);
+  const usable=Math.max(80,H-margin-lower);
+  const closeSpan=tracking?gripSpan(right,up):.30;
+  const width=Math.max(far-left+(tracking?closeSpan:.38),(high-bottom+(tracking?closeSpan:.31))*(W-22)/usable)*W/Math.max(40,W-22)/zoom;
+  const height=width*H/W;
+  const focus=right.multiplyScalar((left+far)*.5).addScaledVector(up,(bottom+high)*.5+height*(margin-lower)*.5/H);
+  if(tracking)focus.addScaledVector(eye,eye.dot(equipment.position));
+  camera.position.copy(focus).addScaledVector(eye,10);
+  pointAt(camera,focus);
+  Object.assign(camera,{left:-width*.5,right:width*.5,bottom:-height*.5,top:height*.5});
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  pathPx=trace.map(project);
+}
+function resize(){
+  const bounds=el("stage").getBoundingClientRect();
+  W=Math.max(1,Math.round(bounds.width));H=Math.max(1,Math.round(bounds.height));
+  const scale=Math.min(devicePixelRatio||1,2);
+  renderer.setPixelRatio(Math.min(scale,1.65));
+  renderer.setSize(W,H,false);
+  overlay.width=Math.round(W*scale);overlay.height=Math.round(H*scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
+  aim();render();
+}
+function line(points,color,width=1,alpha=1,dash=[]) {
+  if(points.length<2)return;
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.globalAlpha=alpha;
+  ctx.setLineDash(dash);ctx.lineJoin="round";ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(...points[0]);
+  for(let j=1;j<points.length;j++)ctx.lineTo(...points[j]);
+  ctx.stroke();ctx.restore();
+}
+function dot([x,y],color,size,stroke="#07191d",outline=1.2) {
+  ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);
+  ctx.fillStyle=color;ctx.fill();
+  ctx.strokeStyle=stroke;ctx.lineWidth=outline;ctx.stroke();
+}
+function axisArrow(a,b,color,width,tip){
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(length<2*tip)return;
+  const x=dx/length,y=dy/length;
+  const base=[b[0]-x*tip,b[1]-y*tip];
+  line([a,base],"#111b26",width+2,.67);
+  line([a,base],color,width,.93);
+  ctx.save();ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...b);
+  ctx.lineTo(base[0]-y*tip*.46,base[1]+x*tip*.46);
+  ctx.lineTo(base[0]+y*tip*.46,base[1]-x*tip*.46);
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+function rigGuides(joint,s) {
+  if(guideOn===detailGuides)return;
+  const axis=joint[6].clone().lerp(joint[10],.5).sub(joint[0]).normalize();
+  const spin=d=>project(joint[0].clone().addScaledVector(axis,d));
+  line([spin(-.23),spin(.83)],"#091927",3.1*s,.52);
+  line([spin(-.23),spin(.83)],"#ecf7ff",1.55*s,.92,[4,4]);
+  axisArrow(spin(.82),spin(.94),"#ecf7ff",1.7*s,7*s);
+  const clubPoint=d=>project(vec(0,0,d).applyMatrix4(equipment.matrixWorld));
+  const hosel=clubPoint(data.limits[1]), handle=clubPoint(data.limits[0]);
+  axisArrow(handle,hosel,"#cfffee",1.45*s,7*s);
+  dot(handle,mint,2.5*s);
+  dot(hosel,mint,2.4*s);
+  line([hosel,pathPx[key]],"#e2fff4",1.5*s,.98);
+  if(!guideOn.path)dot(pathPx[key],mint,3.5*s);
+  const targetStart=planeOrigin.clone().addScaledVector(target,.07);
+  const targetEnd=planeOrigin.clone().addScaledVector(target,.59);
+  axisArrow(project(targetStart),project(targetEnd),gold,1.6*s,7*s);
+}
+let picked=-1;
+const jointName=i=>fingers.names[i].replace(/(Left|Right|Thumb|Middle|Little|Index|Ring)/g,"$1 ").trim();
+if(fingers)fingers.names.forEach((_,i)=>el("inspectJoint").add(new Option(jointName(i),String(i))));
+function selectFinger(index){
+  picked=index;
+  el("inspectJoint").value=String(index);
+  if(picked>=0)play(false);
+  render();
+}
+el("inspectJoint").onchange=e=>selectFinger(Number(e.target.value));
+function highlightFinger(){
+  const box=el("landmark");
+  box.hidden=picked<0||!renderGrip();
+  if(box.hidden)return;
+  const index=picked, parent=fingers.parents[index], point=fingerPoints[index];
+  const screen=project(point), color=index<25?"#72ffdc":"#ffb48a";
+  let text=jointName(index);
+  if(parent>=0){
+    const start=fingerPoints[parent], v=point.clone().sub(start);
+    text+="\n"+(v.length()*1000).toFixed(1)+" mm from "+jointName(parent);
+    text+="\nUnit XYZ  "+v.normalize().toArray().map(x=>x.toFixed(2)).join("  ");
+    axisArrow(project(start),screen,color,2.2,7);
+  }
+  const r=clamp(fingers.radius_m[index]*W/(camera.right-camera.left)+3,7,48);
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(...screen,r,0,Math.PI*2);ctx.stroke();ctx.restore();
+  box.textContent=text;
+  const side=screen[0]>W/2?W-box.offsetWidth-17:17;
+  const vertical=screen[1]<H/2?screen[1]+r+6:screen[1]-r-box.offsetHeight-6;
+  box.style.left=clamp(side,8,W-box.offsetWidth-8)+"px";
+  box.style.top=clamp(W>=740?screen[1]-box.offsetHeight/2:vertical,8,H-box.offsetHeight-8)+"px";
+}
+function pickFinger(x,y){
+  if(!renderGrip())return;
+  let best=Infinity, candidate=-1;
+  for(const [i,p] of fingerPoints.entries()){
+    const s=project(p), distance=Math.hypot(x-s[0],y-s[1]);
+    if(distance>Math.max(12,fingers.radius_m[i]*W/(camera.right-camera.left)+4))continue;
+    const score=distance+p.clone().project(camera).z*5;
+    if(score<best){candidate=i;best=score}
+  }
+  selectFinger(picked===candidate?-1:candidate);
+}
+
+function annotations() {
+  ctx.clearRect(0,0,W,H);
+  const s=clamp(Math.min(W,H)/565,.82,1.5);
+  const club=trace[key], joint=bones.map(b=>vec().setFromMatrixPosition(b.matrixWorld));
+  const screen=joint.map(project);
+  if(guideOn.plane){
+    const a=onPlane(0,bottom), b=onPlane(0,height);
+    const edge=Math.abs(normal.dot(camera.getWorldDirection(vec())))<.02;
+    line([project(a),project(b)],gold,edge?2.4:1.4,edge?.98:.78,edge?[]:[6,5]);
+    const baseline=[project(onPlane(-span,bottom)),project(onPlane(span,bottom))];
+    line(baseline,gold,1.35,.85);
+    if(selected==="line"){
+      const corner=project(a), end=project(a.clone().addScaledVector(vec(0,0,-1),.62));
+      line([corner,end],gold,1.3,.9);
+      const slope=project(b), start= Math.atan2(end[1]-corner[1],end[0]-corner[0]);
+      const final=Math.atan2(slope[1]-corner[1],slope[0]-corner[0]);
+      ctx.save();ctx.strokeStyle=gold;ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.arc(...corner,38*s,start,final,Math.sin(final-start)<0);ctx.stroke();
+      const text=guide.angle.toFixed(1)+"°";
+      ctx.font="600 "+Math.round(13*s)+"px -apple-system,Arial,sans-serif";
+      ctx.textBaseline="middle";
+      ctx.strokeStyle="#101921";ctx.lineWidth=3;
+      ctx.strokeText(text,corner[0]+13*s,corner[1]-17*s);
+      ctx.fillStyle=gold;
+      ctx.fillText(text,corner[0]+13*s,corner[1]-17*s);
+      ctx.restore();
+    }
+    const distance=normal.dot(club.clone().sub(planeOrigin));
+    if(Math.abs(distance)>.04){
+      const projected=project(club.clone().addScaledVector(normal,-distance));
+      line([pathPx[key],projected],gold,1.3,.92,[3,4]);
+      dot(projected,gold,2.3*s);
+    }
+  }
+  if(guideOn.path&&studio&&!showRig&&!fullPath){
+    // Draw the last 145 ms of actual 3D samples, fading the oldest first.
+    const span=Math.round(data.fps*.145);
+    for(let i=0;i<12;i++){
+      const start=key-Math.round(span*(12-i)/12);
+      const end=key-Math.round(span*(11-i)/12);
+      if(end>0)line(pathPx.slice(Math.max(0,start),end+1),mint,(1.6+i*.13)*s,(i+1)/12);
+    }
+  }else if(guideOn.path){
+    line(pathPx.slice(key),mint,1.6*s,.34,[4,5]);
+    line(pathPx.slice(0,key+1),"#042221",4*s,.44);
+    line(pathPx.slice(0,key+1),mint,2.05*s,.94);
+    const fade=Math.max(1,Math.round(data.fps*.045));
+    line(pathPx.slice(Math.max(0,key-fade),key+1),"#c8fff6",2.6*s,.94);
+  }
+  if(showRig&&guideOn.axes)rigGuides(joint,s);
+  if(!showRig&&guideOn.body){
+    const links=[[6,10],[13,17],[6,7,8],[10,11,12],[13,14,15],[17,18,19],[6,13],[10,17]];
+    for(const [index,ids] of links.entries()){
+      const points=ids.map(j=>screen[j]);
+      const broad=index<2, opaque=index<6;
+      line(points,"#071e32",broad?4.2*s:3*s,opaque?.48:.15);
+      line(points,broad?"#e8f7ff":ice,broad?2.55*s:1.65*s,opaque?.96:.55);
+    }
+    const axis=joint[6].clone().lerp(joint[10],.5).sub(joint[0]).normalize();
+    const spin=d=>project(joint[0].clone().addScaledVector(axis,d));
+    line([spin(-.32),spin(.93)],"#06121a",3,.65);
+    line([spin(-.32),spin(.93)],"#f6f9fc",1.8,.93,[5,4]);
+    for(const i of [0,6,7,8,10,11,12,13,14,15,17,18,19])dot(screen[i],i===0?"#f6f9fc":ice,3.65*s);
+    dot(screen[4],"#f6f9fc",3.2*s);
+    const handle=project(vec(0,0,data.limits[0]).applyMatrix4(equipment.matrixWorld));
+    const hosel=project(vec(0,0,data.limits[1]).applyMatrix4(equipment.matrixWorld));
+    const equipmentLine=[handle,hosel,pathPx[key]];
+    line(equipmentLine,"#0a1c20",3.75*s,.8);
+    line(equipmentLine,"#d3fff8",1.75*s,.97);
+    dot(handle,mint,3.1*s);dot(project(equipment.position),mint,3.1*s);
+    dot(hosel,mint,2.55*s);
+  }
+  if(guideOn.path){
+    const [x,y]=pathPx[key], radius=17*s;
+    const glow=ctx.createRadialGradient(x,y,1,x,y,radius);
+    glow.addColorStop(0,"#78ffd8bf");glow.addColorStop(1,"#68ffd100");
+    ctx.fillStyle=glow;ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
+    dot([x,y],mint,5.6*s,"#103c37",1.3);
+    dot([x,y],"#f0fffb",2*s,mint,.8);
+  }
+}
+function render(){
+  if (key<0||!pathPx)return;
+  glass.visible=guideOn.plane;
+  if(showRig)updateRig();
+  renderer.render(scene,camera);
+  annotations();
+  highlightFinger();
+}
+function pose(k) {
+  if(k===key)return;
+  key=k;
+  for(let j=0;j<bones.length;j++)bones[j].quaternion.fromArray(poses,(k*bones.length+j)*4).normalize();
+  bones[0].position.fromArray(roots,k*3);
+  equipment.quaternion.fromArray(rotations,k*4).normalize();
+  equipment.position.fromArray(grip,k*3);
+  if(data.ball) {
+    const t=Math.max(0,(k-impact)/data.fps);
+    ball.position.fromArray(data.ball[0]).addScaledVector(from(data.ball[1]),t);
+    ball.position.y-=4.905*t*t;
+    ball.visible=t<.18&&ball.position.y>0;
+  }
+  bones[0].updateMatrixWorld(true);
+  if(guideOn===detailGuides)aim();
+  footShadows.forEach((o,j)=>{
+    const pos=vec().setFromMatrixPosition(bones[15+j*4].matrixWorld);
+    o.position.set(pos.x,.001,pos.z+.045);
+    o.visible=pos.y<.135;
+  });
+  renderer.shadowMap.needsUpdate=true;
+  const phase=Math.max(0,data.events.findLastIndex(v=>k>=v));
+  const between=k>data.events[phase]&&phase<9;
+  el("pnum").textContent="P"+(phase+1)+(between?" → P"+(phase+2):"");
+  el("phase").textContent=between?intervals[phase]:stages[phase][1];
+  el("seek").value=k;
+  el("done").style.width=(100*k/finalKey)+"%";
+  el("frame").textContent=k+" / "+finalKey;
+  el("prev").disabled=k===0;el("next").disabled=k===finalKey;
+  el("clock").textContent=(k>impact?"+":k<impact?"−":"")+Math.round(Math.abs(k-impact)*1000/data.fps)+" ms";
+  readouts.forEach(f=>f(k));
+  markers.forEach((b,i)=>b.setAttribute("aria-current",String(i===phase)));
+  render();
+}
+let last=0,raf=0;
+function animate(now){
+  if(!playing)return;
+  if(last)cursor+=Math.min(100,now-last)*data.fps*Number(el("speed").value)/1000;
+  last=now;
+  if(cursor>finalKey+.3*data.fps*Number(el("speed").value))cursor=0;
+  pose(Math.min(finalKey,Math.round(cursor)));
+  raf=requestAnimationFrame(animate);
+}
+function play(value) {
+  if(value&&spread)closeTest();
+  playing=value;
+  el("play").setAttribute("aria-pressed",String(value));
+  el("play").setAttribute("aria-label",value?"Pause":"Play");
+  cancelAnimationFrame(raf);
+  last=0;
+  if(value) {
+    if(key>=finalKey)cursor=0;
+    raf=requestAnimationFrame(animate);
+  }
+}
+function seek(n){
+  play(false);if(spread)closeTest();
+  cursor=clamp(n,0,finalKey);
+  pose(cursor);
+}
+el("seek").max=finalKey;
+el("seek").oninput=e=>seek(Number(e.target.value));
+el("play").onclick=()=>play(!playing);
+el("prev").onclick=()=>seek(key-1);
+el("next").onclick=()=>seek(key+1);
+function guideName(button) {
+  return button.dataset.guide==="body"&&showRig?"axes":button.dataset.guide;
+}
+function syncControls() {
+  el("inspectJoint").value=String(picked);
+  setRepresentation();
+  document.querySelectorAll("[data-guide]").forEach(b=>
+    b.setAttribute("aria-pressed",String(guideOn[guideName(b)])));
+  el("handsPanel").hidden=!(renderGrip()&&handTest);
+  el("fingers").hidden=!fingers;
+  el("handNote").hidden=!fingers;
+  el("openHand").value=spread;
+  el("percent").textContent=Math.round(spread*100/30)+"%";
+}
+function setSpread(n){
+  if(!renderGrip()||!handTest)return;
+  play(false);
+  const next=clamp(Math.round(n),0,30);
+  if(spread===0&&next>0&&zoom>1)zoom=1;
+  spread=next;
+  el("openHand").value=spread;
+  el("percent").textContent=Math.round(spread*100/30)+"%";
+  syncGrip();aim();render();
+}
+function closeTest(){
+  if(picked>=0){picked=-1;el("inspectJoint").value="-1";render()}
+  if(spread!==0){
+    spread=0;
+    el("openHand").value=0;
+    el("percent").textContent="0%";
+    aim();render();
+  }
+}
+function representation(skeletonView) {
+  closeTest();
+  showRig=skeletonView;
+  syncControls();syncGrip();aim();render();
+}
+el("skeleton").onclick=()=>representation(true);
+el("model").onclick=()=>representation(false);
+el("openHand").oninput=e=>setSpread(Number(e.target.value));
+
+function syncGrip(){
+  const isDetail=guideOn===detailGuides;
+  el("gripViews").hidden=!isDetail;
+  studioMaterials.get("/Golfer/Skin")?.color.setHex(isDetail?colors.Trail:colors.Skin);
+  studioMaterials.get("/Golfer/White")?.color.setHex(isDetail?colors.Lead:colors.White);
+  rim.color.setHex(isDetail?0xd1e3f2:0x82e6f8);
+  rim.intensity=isDetail?1.55:3.6;
+  if(studio&&!isDetail){
+    rim.color.setHex(0xafd6fa);rim.intensity=4.2;
+  }
+  bounce.color.setHex(isDetail?0xffdece:0x8aace4);
+  bounce.intensity=isDetail?.90:1.35;
+  if(studio)keylight.intensity=isDetail?1.65:2.8;
+  document.querySelectorAll("[data-detail]").forEach(b=>
+    b.setAttribute("aria-pressed",String(detail===b.dataset.detail)));
+  el("macro").setAttribute("aria-pressed",String(zoom>=1.5));
+}
+document.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>{
+  detail=b.dataset.detail;
+  if(detail==="front")[yaw,pitch]=views.grip;
+  syncGrip();aim();render();
+});
+el("macro").onclick=()=>magnify(zoom>=1.5?1:1.9);
+function changeView(name) {
+  selected=name;
+  if(name!=="free") {
+    closeTest();
+    [yaw,pitch]=views[name];zoom=1;detail="front";
+    guideOn=name==="grip"?detailGuides:wideGuides;
+    syncControls();
+  }
+  syncGrip();
+  document.querySelectorAll("[data-cam]").forEach(b=>b.setAttribute("aria-pressed",
+      String(b.dataset.cam===(guideOn===detailGuides?"grip":name==="free"?"orbit":name))));
+  aim();render();
+}
+function magnify(v){
+  zoom=clamp(v,.6,3.5);syncGrip();
+  aim();render();
+}
+document.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>changeView(b.dataset.cam));
+document.querySelectorAll("[data-guide]").forEach(b=>b.onclick=()=>{
+  const name=guideName(b);
+  if(studio&&!showRig&&name==="path"){
+    if(guideOn.path&&!fullPath)fullPath=true;
+    else{guideOn.path=!guideOn.path; fullPath=false;}
+    pathLabel();
+  }else guideOn[name]=!guideOn[name];
+  b.setAttribute("aria-pressed",String(guideOn[name]));
+  render();
+});
+el("plus").onclick=()=>magnify(zoom*1.2);
+el("minus").onclick=()=>magnify(zoom/1.2);
+el("reset").onclick=()=>magnify(1);
+const touches=new Map();
+let tapOrigin=null;
+function separation(){
+  const [a,b]=touches.values();
+  return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]));
+}
+screenCanvas.onpointerdown=e=>{
+  screenCanvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId,[e.clientX,e.clientY]);
+  tapOrigin=touches.size===1?[e.clientX,e.clientY]:null;
+};
+screenCanvas.onpointermove=e=>{
+  if(!touches.has(e.pointerId))return;
+  const prev=touches.get(e.pointerId),before=touches.size===2?separation():0;
+  touches.set(e.pointerId,[e.clientX,e.clientY]);
+  if(before) {
+    magnify(zoom*separation()/before);
+    return;
+  }
+  const dx=(e.clientX-prev[0])*.38,dy=(e.clientY-prev[1])*.32;
+  if(guideOn===detailGuides){
+    // Keep the current camera roll when leaving an eye or shaft-relative preset.
+    detailDirection.copy(camera.getWorldDirection(vec())).negate();
+    detailUp.setFromMatrixColumn(camera.matrixWorld,1);
+    const right=vec().setFromMatrixColumn(camera.matrixWorld,0);
+    detailDirection.applyAxisAngle(detailUp,-dx*rad).applyAxisAngle(right,-dy*rad);
+    detailUp.applyAxisAngle(right,-dy*rad);
+    detail="free";
+  }else{
+    yaw-=dx;
+    pitch=clamp(pitch+dy,-8,89.99);
+  }
+  changeView("free");
+};
+screenCanvas.onlostpointercapture=screenCanvas.onpointercancel=e=>touches.delete(e.pointerId);
+screenCanvas.onpointerup=e=>{
+  touches.delete(e.pointerId);
+  if(tapOrigin&&Math.hypot(e.clientX-tapOrigin[0],e.clientY-tapOrigin[1])<5){
+    const rect=screenCanvas.getBoundingClientRect();
+    pickFinger(e.clientX-rect.left,e.clientY-rect.top);
+  }
+  tapOrigin=null;
+};
+screenCanvas.ondblclick=()=>magnify(1);
+screenCanvas.addEventListener("wheel",e=>{
+  e.preventDefault();
+  magnify(zoom*Math.exp(-e.deltaY*.002));
+},{passive:false});
+document.addEventListener("keydown",e=>{
+  if(el("help").open||e.target===el("openHand")||e.target.tagName==="SELECT"||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft") {
+    e.preventDefault(); seek(key+(e.key==="ArrowRight"?1:-1));
+  } else if(e.code==="Space"&&e.target.tagName!=="BUTTON") {
+    e.preventDefault();play(!playing);
+  }
+});
+el("info").onclick=()=>{play(false);el("help").showModal()};
+el("close").onclick=()=>el("help").close();
+el("save").onclick=()=>{
+  const lines=["key,position,relative_s,"+data.columns.join(",")];
+  for(let i=0;i<count;i++){
+    const ev=data.events.indexOf(i);
+    lines.push([i,ev>=0?"P"+(ev+1):"",((i-impact)/data.fps).toFixed(7),...Array.from(
+      values.subarray(i*nc,(i+1)*nc),v=>v.toFixed(7))].join(","));
+  }
+  download("seven-iron-motion.csv",lines.join("\n")+"\n","text/csv");
+};
+function download(filename,content,type){
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const a=document.createElement("a");
+  a.href=url;a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function handMotion(){
+  const world=Array.from({length:count},(_,i)=>{
+    const center=vec().fromArray(grip,i*3);
+    const rotation=new T.Quaternion().fromArray(rotations,i*4).normalize();
+    return worldHand(fingers.xyz_m,center,rotation)
+      .map(v=>v.toArray().map(x=>Number(x.toFixed(8))));
+  });
+  const directions=Array.from({length:count},(_,i)=>{
+    const rotation=new T.Quaternion().fromArray(rotations,i*4).normalize();
+    return fingers.unit_vector.map(v=>from(v).applyQuaternion(rotation)
+      .toArray().map(x=>Number(x.toFixed(8))));
+  });
+  return {
+    axes:"Y up, +X toward target, +Z toward the ball",
+    units:"meters",fps:data.fps,keys:count,impact_key:impact,
+    parents:fingers.parents,names:fingers.names,roles:fingers.role,
+    wrist_body_nodes:[8,12],body_nodes:data.joints,body_parents:data.parents,
+    xyz_world_m:world,child:fingers.child,length_m:fingers.length_m,
+    vector_order:"Parent to child. Index unit vectors and lengths by child array.",
+    unit_vector_world:directions,unit_vector_grip_local:fingers.unit_vector,
+    grip_local_m:fingers.xyz_m,radius_m:fingers.radius_m,
+    test_only_open_grip_local_m:fingers.open_xyz_m
+  };
+}
+el("fingers").onclick=()=>download("seven-iron-hands.json",JSON.stringify(handMotion()),"application/json");
+
+syncControls();
+syncGrip();
+new ResizeObserver(resize).observe(el("stage"));
+resize();
+pose(0);
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches) play(true);
+</script>
+</body>
+</html>
