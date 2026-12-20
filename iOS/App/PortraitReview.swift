@@ -1,6 +1,34 @@
 import AVFoundation
 import SwiftUI
 
+// The trigger can timestamp the return of clear ground after a long cover.
+// Start review at the last visible ball. This is never an impact label.
+struct PortraitReviewStart {
+  let frame: Int
+  var coverMilliseconds: Int?
+
+  init(times: [Double], automatic: FullSwingClip.Automatic?, resultFrame: Int?) {
+    guard times.count >= 16 else { frame = 0; return }
+    let window = 6...(times.count - 10)
+    if let resultFrame, window.contains(resultFrame) {
+      frame = resultFrame
+      return
+    }
+    let fallback = min(times.count / 2, window.upperBound)
+    guard let automatic, automatic.detectedAt != nil, let time = automatic.offsetSeconds,
+      let first = times.first, let last = times.last, time >= first, time <= last
+    else {
+      frame = fallback
+      return
+    }
+    let cover = automatic.coverSeconds.flatMap { $0 > 0.040 && $0 <= 0.35 ? $0 : nil } ?? 0
+    let start = time - cover
+    guard start >= first else { frame = fallback; return }
+    frame = window.min { abs(times[$0] - start) < abs(times[$1] - start) } ?? fallback
+    if cover > 0 { coverMilliseconds = Int((cover * 1000).rounded()) }
+  }
+}
+
 struct PortraitReview: View {
   let clip: FullSwingClip
   @ObservedObject private var library = PortraitLibrary.shared
@@ -13,6 +41,10 @@ struct PortraitReview: View {
   private var result: PortraitAnalysis? { library.results[clip.id] }
   private var running: Bool { library.running.contains(clip.id) }
   private var times: [Double] { clip.clock?.seconds ?? [] }
+
+  private var reviewStart: PortraitReviewStart {
+    PortraitReviewStart(times: times, automatic: clip.automatic, resultFrame: result?.frame)
+  }
 
   var body: some View {
     VStack(spacing: 14) {
@@ -56,6 +88,10 @@ struct PortraitReview: View {
             Text("Camera \(feet) ft · " + position + (estimated ? " (estimated)" : " (assumed)"))
               .font(.footnote).foregroundStyle(quiet)
           }
+          if !running, result == nil, clip.foam == nil, let ms = reviewStart.coverMilliseconds {
+            Text("Dimple lost sight of the ball area for about \(ms) ms. Replay the swing before choosing a frame. If the tee estimate looks off, recheck the height from the mat to the rear lens.")
+              .font(.footnote).foregroundStyle(caution)
+          }
           if result != nil || (!running && !times.isEmpty) {
             Button {
               replay = true
@@ -96,11 +132,9 @@ struct PortraitReview: View {
     .fullScreenCover(isPresented: $replay) { ShotReplay(clip: clip) }
     .onAppear {
       library.load(clip)
-      index = result?.frame ?? times.count / 2
+      index = reviewStart.frame
     }
-    .onChange(of: result?.frame) { _, frame in
-      if let frame { index = frame }
-    }
+    .onChange(of: result?.frame) { index = reviewStart.frame }
   }
 
   private func timing(_ contact: PortraitContact) -> some View {
@@ -311,9 +345,11 @@ struct PortraitReview: View {
         }
         .disabled(index >= times.count - 10).accessibilityLabel("Next frame")
       }.buttonStyle(ToolButton())
-      Slider(
-        value: Binding(get: { Double(index) }, set: { index = Int($0.rounded()) }),
-        in: 6...Double(max(7, times.count - 10)), step: 1)
+      if times.count > 16 {
+        Slider(
+          value: Binding(get: { Double(index) }, set: { index = Int($0.rounded()) }),
+          in: 6...Double(times.count - 10), step: 1)
+      }
       Button("Analyze this frame") {
         choosing = false
         library.run(clip, frame: index)

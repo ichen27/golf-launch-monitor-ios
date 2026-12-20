@@ -410,7 +410,8 @@ struct ShotReplay: View {
     self.init(
       shot: Shot(
         id: clip.id, date: clip.requestedAt, calibration: setup,
-        capture: clip.capture, reference: Reference(club: clip.club), portraitClipID: clip.id))
+        capture: clip.capture, reference: Reference(club: clip.club), portraitClipID: clip.id,
+        golferID: clip.golferID))
   }
 
   private var portrait: Bool { shot.portraitClipID != nil }
