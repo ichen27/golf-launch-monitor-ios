@@ -1,6 +1,6 @@
 # Dimple · three-position Omniverse refit
 
-This offline experiment asks whether fitting a separate camera model for each physical position helps on a new group of swings and on previously reviewed recordings. No runtime model, detector threshold, or saved shot in Dimple changes.
+This offline experiment asks whether fitting a separate camera model for each physical position helps on a new group of swings and on previously reviewed recordings. The follow-up [iPhone integration](RTX-LIVE.md) describes the live model pack, scoring checks and rollback.
 
 ## Data and independence
 
