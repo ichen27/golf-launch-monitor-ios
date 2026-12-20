@@ -966,6 +966,9 @@ final class PortraitAnalysisTests: XCTestCase {
       try? FileManager.default.removeItem(
         at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
     }
+    XCTAssertTrue(recorder.useFoam)
+    XCTAssertFalse(play.changeClub("4 hybrid", recorder: recorder))
+    XCTAssertEqual(recorder.club, take.club)
     play.receive(.armed)
     play.receive(.checking)
     play.watch { _, _ in }
@@ -984,7 +987,10 @@ final class PortraitAnalysisTests: XCTestCase {
 
   @MainActor func testZoneChangesClubWithoutRestartingOrDisplayingThePreviousReading() throws {
     guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
-    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    let suite = "behind-switch-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
     let play = PortraitPlay()
     let take = try clip()
     let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
@@ -998,34 +1004,42 @@ final class PortraitAnalysisTests: XCTestCase {
       try? FileManager.default.removeItem(
         at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
     }
+    XCTAssertTrue(play.canChangeClub)
+    XCTAssertFalse(play.canPlay)
+    play.receive(.armed)
+    XCTAssertTrue(play.changeClub(take.club, recorder: recorder))
+    XCTAssertTrue(play.armed)
+    play.receive(.checking)
+    XCTAssertFalse(play.changeClub("Driver", recorder: recorder))
     play.receive(.departure(take.id))
-    play.changeClub("Driver", recorder: recorder)
+    XCTAssertFalse(play.changeClub("Driver", recorder: recorder))
     XCTAssertEqual(recorder.club, "7 iron")
     play.receive(.saved(take))
     XCTAssertEqual(play.latest?.id, take.id)
     play.watch { _, _ in }
     play.receive(.armed)
-    play.changeClub("Driver", recorder: recorder)
+    XCTAssertTrue(play.changeClub("Driver", recorder: recorder))
     XCTAssertEqual(recorder.club, "Driver")
     XCTAssertEqual(recorder.teeMM, 35)
     XCTAssertFalse(play.armed)
     XCTAssertNil(play.latest)
     play.analyzed(take, .failure(Issue("Late analysis")))
     XCTAssertTrue(play.feedback.isEmpty)
-    play.changeClub("4 hybrid", recorder: recorder)
+    XCTAssertTrue(play.changeClub("4 hybrid", recorder: recorder))
     XCTAssertEqual(recorder.club, "4 hybrid")
     XCTAssertTrue(recorder.selection.launchOnly)
-    play.changeClub("SW 56°", recorder: recorder)
+    XCTAssertTrue(play.changeClub("SW 56°", recorder: recorder))
     XCTAssertEqual(recorder.club, "SW 56°")
     XCTAssertEqual(recorder.teeMM, 0)
     XCTAssertTrue(play.active)
     XCTAssertTrue(play.canPlay)
     XCTAssertEqual(play.session.round?.id, round.id)
     XCTAssertEqual(play.count, 1)
+    play.receive(.armed)
     let next = try clip(club: "SW 56°")
     play.receive(.departure(next.id))
     play.receive(.saved(next))
-    play.changeClub("Driver", recorder: recorder)
+    XCTAssertFalse(play.changeClub("Driver", recorder: recorder))
     XCTAssertEqual(recorder.club, "SW 56°")
     XCTAssertEqual(play.reservation, next.id)
   }

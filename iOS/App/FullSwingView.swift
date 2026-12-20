@@ -36,6 +36,18 @@ struct PortraitSetup: Codable {
   let profile: PracticeBall
 
   static let setupKey = "Dimple.portraitEquipment.v1"
+  static func equipmentKey(for golferID: UUID?) -> String {
+    golferID.map { setupKey + "." + $0.uuidString } ?? setupKey
+  }
+
+  // Record-only labels never select a scoring model. Guest Behind retains
+  // its own last club, independent of the older horizontal preference.
+  static func clubKey(for golferID: UUID?, recordOnly: Bool) -> String {
+    let key = ClubBag.key(for: golferID)
+    if recordOnly { return key + ".video" }
+    return golferID == nil ? key + ".behind" : key
+  }
+
   struct Equipment: Codable {
     var club: String?
     var lens: Int
@@ -44,8 +56,8 @@ struct PortraitSetup: Codable {
     var low: Bool
   }
 
-  static func equipment(in defaults: UserDefaults) -> Equipment? {
-    guard let data = defaults.data(forKey: setupKey) else { return nil }
+  static func equipment(in defaults: UserDefaults, golferID: UUID? = nil) -> Equipment? {
+    guard let data = defaults.data(forKey: equipmentKey(for: golferID)) else { return nil }
     return try? JSONDecoder().decode(Equipment.self, from: data)
   }
 
@@ -294,21 +306,17 @@ extension FullSwingViewpoint {
   // Remember approved equipment only. A previous square or floor line must
   // never be treated as a measured reference after the device has moved.
   func rememberSetup() {
-    if recordOnly && mount == .landscape {
-      if profile.isValid {
-        SetupBallPreference.save(useFoam ? profile : nil, remembering: profile, defaults: defaults)
-      }
-      return
-    }
-    guard viewpoint == .trailArm, !resumingPortrait, club.isEmpty || selection.problem(foam: useFoam) == nil,
-      profile.isValid else { return }
+    guard !resumingPortrait, profile.isValid, recordOnly || viewpoint == .trailArm else { return }
     SetupBallPreference.save(useFoam ? profile : nil, remembering: profile, defaults: defaults)
-    PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
-    if !club.isEmpty { teeByClub[club] = teeMM }
+    guard !recordOnly, selection.problem(foam: useFoam) == nil else { return }
+    if golferID == nil {
+      PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
+    }
+    teeByClub[club] = teeMM
     let equipment = PortraitSetup.Equipment(
       club: club, lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
     if let data = try? JSONEncoder().encode(equipment) {
-      defaults.set(data, forKey: PortraitSetup.setupKey)
+      defaults.set(data, forKey: PortraitSetup.equipmentKey(for: golferID))
     }
   }
 
@@ -330,15 +338,31 @@ extension FullSwingViewpoint {
     if info != nil { status = "" }
   }
 
-  func selectClub(_ name: String) {
+  @discardableResult
+  func selectClub(_ name: String) -> Bool {
+    // A command queued in setup must not bypass the live swing lock.
+    guard !monitoring else { return false }
+    return selectClub(name, practice: recordOnly)
+  }
+
+  @discardableResult
+  func selectClub(_ name: String, practice: Bool) -> Bool {
+    guard !busy, !markingLine, ClubBag.valid(name), recordOnly || !name.isEmpty else { return false }
     let next = selection(for: name)
+    // An unscored practice label must not become an approved foam preset.
+    if recordOnly || next.problem(foam: useFoam) == nil {
+      defaults.set(name, forKey: PortraitSetup.clubKey(for: golferID, recordOnly: recordOnly))
+    } else if !practice {
+      return false
+    }
+    if next == selection { return true }
     if viewpoint == .trailArm || (club == "Driver") != (name == "Driver") {
       if teeMM != next.teeMM { marks = [] }
       teeMM = next.teeMM
     }
     club = next.name
-    if let golferID { UserDefaults.standard.set(club, forKey: ClubBag.key(for: golferID)) }
     if info != nil { status = "" }
+    return true
   }
   var zoneMode: Bool { recordOnly || (viewpoint == .trailArm && PortraitAnalysis.available) }
   func setZone(_ box: PortraitZone?) {
@@ -492,7 +516,7 @@ extension FullSwingViewpoint {
     self.golferID = golferID
     self.viewpoint = viewpoint
     self.defaults = defaults
-    resumingPortrait = resume?.portrait == true
+    resumingPortrait = resume?.camera == .swing
     lensCM = viewpoint.lensCM
     let saved = viewpoint == .trailArm ? PortraitSetup.load(defaults: defaults, preset: preset) : nil
     club = saved?.club ?? ClubBag.current(defaults: defaults)
@@ -501,7 +525,7 @@ extension FullSwingViewpoint {
       profile = resume?.portraitFoam ?? saved?.profile ?? Session.liveProfile(defaults: defaults)
         ?? PracticeBall()
     }
-    if viewpoint == .trailArm, let equipment = PortraitSetup.equipment(in: defaults) {
+    if viewpoint == .trailArm, let equipment = PortraitSetup.equipment(in: defaults, golferID: golferID) {
       // Strike builds saved the latest club globally. Prefer the new
       // portrait-only choice once the equipment sheet has saved it.
       let name = equipment.club ?? ClubBag.current(defaults: defaults)
@@ -515,7 +539,15 @@ extension FullSwingViewpoint {
         if let ball = equipment.foam, ball.isValid { profile = ball }
       }
     }
-    if let golferID { club = ClubBag.current(for: golferID, defaults: defaults) }
+    let clubKey = PortraitSetup.clubKey(for: golferID, recordOnly: recordOnly)
+    if recordOnly {
+      let label = defaults.string(forKey: clubKey) ?? ""
+      club = ClubBag.valid(label) ? label : ""
+    } else if let golferID {
+      club = ClubBag.current(for: golferID, defaults: defaults)
+    } else if let preferred = defaults.string(forKey: clubKey), ClubBag.valid(preferred) {
+      club = preferred
+    }
     if recordOnly && viewpoint.mount == .landscape {
       sideHeight = SideLensHeight.load(viewpoint.position, defaults: defaults)
       if let sideHeight { lensCM = sideHeight.centimeters }
@@ -716,11 +748,14 @@ extension FullSwingViewpoint {
       ball: ball, line: line, up: up, focal: focal / 2, lensCM: lensCM, teeMM: teeMM)
   }
 
-  private func snapshot(_ info: CaptureInfo, id: UUID = UUID(), quick: Bool = false) -> FullSwingClip {
+  private func snapshot(
+    _ info: CaptureInfo, id: UUID = UUID(), quick: Bool = false,
+    equipment: PortraitClubSelection? = nil
+  ) -> FullSwingClip {
     FullSwingClip(
-      id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
+      id: id, requestedAt: Date(), club: equipment?.name ?? club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: quick || (recordOnly && heightFeet == nil) ? nil : lensCM,
-      teeMM: quick ? nil : teeMM, alignment: quick ? nil : alignment,
+      teeMM: quick ? nil : (equipment?.teeMM ?? teeMM), alignment: quick ? nil : alignment,
       focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout,
       foam: useFoam && profile.isValid ? profile : nil, golferID: golferID)
   }
@@ -835,10 +870,10 @@ extension FullSwingViewpoint {
     status = message
   }
 
-  private func sessionSetup(_ info: CaptureInfo, id: UUID, mode: PortraitMode) -> FullSwingClip {
-    // An old club outside the foam catalog must not strand the player in setup.
+  func sessionSetup(_ info: CaptureInfo, id: UUID, mode: PortraitMode) -> FullSwingClip {
+    // Ask for another club in play without deleting the regulation preference.
     if zoneMode, mode != .practice, selection.problem(foam: useFoam) != nil {
-      selectClub("")
+      return snapshot(info, id: id, equipment: PortraitClubSelection(""))
     }
     return snapshot(info, id: id)
   }
@@ -1108,11 +1143,8 @@ struct FullSwingView: View {
         && movie == nil && !play.active && recorder.continuous == nil,
       canSelect: !recorder.busy && !recorder.markingLine, club: recorder.club
     ) { name in
-      guard !recorder.busy, !recorder.markingLine,
-        play.mode == .practice || recorder.selection(for: name).problem(foam: recorder.useFoam) == nil
-      else { return false }
-      recorder.selectClub(name)
-      return recorder.club == name
+      guard !play.active else { return false }
+      return recorder.selectClub(name)
     }
     .onChange(of: recorder.mounted && recorder.zoneMode && recorder.preview != nil, initial: true) {
       _, ready in
@@ -1187,6 +1219,11 @@ struct FullSwingView: View {
         Image(systemName: "chevron.left").frame(width: 44, height: 44)
       }
       .accessibilityLabel("Done").disabled(recorder.busy)
+      if recorder.recordOnly && !library && recorder.continuous == nil && !recorder.markingLine {
+        LiveClubButton(id: "recordClub", choices: ClubChoices(
+          current: recorder.club, canClear: true, select: recorder.selectClub
+        )).disabled(recorder.busy)
+      }
       Spacer()
       if library {
         Button("Camera") {
@@ -1222,10 +1259,12 @@ struct FullSwingView: View {
       }
     }
     .overlay {
-      Button(library ? "Clips" : (recorder.markingLine ? "Align target" : setupTitle)) { guide = true }
-        .font(.headline).disabled(recorder.busy || library)
-        .accessibilityLabel(library ? "Clips" : play.mode.rawValue + " setup")
-        .accessibilityIdentifier("cameraGuide")
+      if library || !recorder.recordOnly || recorder.markingLine || recorder.mount == .landscape {
+        Button(library ? "Clips" : (recorder.markingLine ? "Align target" : setupTitle)) { guide = true }
+          .font(.headline).disabled(recorder.busy || library)
+          .accessibilityLabel(library ? "Clips" : play.mode.rawValue + " setup")
+          .accessibilityIdentifier("cameraGuide")
+      }
     }
     .buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 4)
   }
@@ -1629,10 +1668,7 @@ struct FullSwingView: View {
           VStack {
             HStack {
               VStack(alignment: .leading, spacing: 3) {
-                Text(clip.continuous == nil
-                  ? "\(clip.club) · \(clip.impactPosition?.rawValue ?? clip.mount.rawValue.capitalized)"
-                  : "Record only · \(clip.viewpoint?.position.label ?? clip.mount.rawValue.capitalized) · \(clip.capture.fps) fps")
-                  .font(.headline)
+                Text(clip.archiveTitle).font(.headline)
                 Text(clip.requestedAt.formatted()).font(.caption)
                 Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
               }

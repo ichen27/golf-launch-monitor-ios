@@ -294,6 +294,55 @@ final class GameTests: XCTestCase {
 }
 
 extension GameTests {
+  func testTrailChangesWaitForTheSensorAndPreservePendingTeeReset() throws {
+    let edits = Camera.ClubEdits()
+    XCTAssertTrue(edits.request("Driver", tee: 0.035, reacquire: true))
+    // A repeat tap before the next sensor frame must not cancel rearming.
+    XCTAssertTrue(edits.request("Driver", tee: 0.035, reacquire: false))
+    edits.setCapturing(true)
+    XCTAssertTrue(edits.locked)
+    XCTAssertFalse(edits.request("7 iron", tee: 0, reacquire: true))
+    XCTAssertNil(edits.take())
+    edits.setCapturing(false)
+    let change = try XCTUnwrap(edits.take())
+    XCTAssertEqual(change.club, "Driver")
+    XCTAssertEqual(change.tee, 0.035)
+    XCTAssertTrue(change.reacquire)
+    XCTAssertNil(edits.take())
+  }
+
+  func testTrailClearAndSwitchRestoreTeeWithoutChangingAnImpact() throws {
+    let suite = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let owner = UUID()
+    let session = Session(golferID: owner)
+    session.demo = false
+    session.phase = .ready
+    session.updateTrigger(.waiting)
+    XCTAssertTrue(session.applyTee(0, club: "Driver", defaults: defaults))
+    session.updateTrigger(.armed)
+    XCTAssertTrue(session.selectClub("8 iron", defaults: defaults))
+    XCTAssertTrue(session.locatingBall, "Leaving the driver detector requires a new lock even at 0 mm.")
+    XCTAssertTrue(session.applyTee(12, club: "8 iron", defaults: defaults))
+    session.updateTrigger(.impact)
+    XCTAssertFalse(session.canSelectClub)
+    XCTAssertNotNil(session.clubSelectionIssue("Driver"))
+    XCTAssertFalse(session.selectClub("", defaults: defaults))
+    XCTAssertFalse(session.applyTee(35, club: "Driver", defaults: defaults))
+    XCTAssertFalse(session.selectDetectedClub("8 iron", defaults: defaults))
+    XCTAssertEqual(ClubBag.current(for: owner, defaults: defaults), "8 iron")
+    XCTAssertEqual(ClubBag.TeeSetup.trail.saved("Driver", defaults: defaults), 0)
+    XCTAssertEqual(session.calibration.tee, 0.012)
+    session.updateTrigger(.waiting)
+    XCTAssertTrue(session.selectClub("", defaults: defaults))
+    XCTAssertEqual(session.calibration.tee, 0)
+    XCTAssertEqual(ClubBag.current(for: owner, defaults: defaults), "")
+    XCTAssertTrue(session.selectClub("8 iron", defaults: defaults))
+    XCTAssertEqual(session.calibration.tee, 0.012)
+    XCTAssertNil(defaults.string(forKey: ClubBag.key))
+  }
+
   func testDriverTeeChangeRequiresFreshPlacementAndRespectsImpactLock() throws {
     let name = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -380,6 +429,9 @@ extension GameTests {
     session.reference.club = "Driver"
     session.phase = .ready
     session.updateTrigger(.waiting)
+    XCTAssertNotNil(session.clubSelectionIssue("3 hybrid"))
+    XCTAssertFalse(session.selectClub(""))
+    XCTAssertFalse(session.selectClub("3 hybrid"))
     XCTAssertFalse(session.selectDetectedClub("3 hybrid"))
     XCTAssertEqual(session.reference.club, "Driver")
   }

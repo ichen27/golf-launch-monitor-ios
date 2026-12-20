@@ -96,7 +96,8 @@ extension Session {
       let settings = options ?? GameOptions()
       try settings.validate(for: map)
       var item = RoundRecord(map, options: settings, camera: camera, golferID: golferID)
-      item.impactClub = pilot == .strike ? ClubBag.current() : (pilot == .closeDriver ? "Driver" : "7 iron")
+      item.impactClub = pilot == .strike
+        ? ClubBag.current(for: golferID) : (pilot == .closeDriver ? "Driver" : "7 iron")
       try item.save()
       rounds.insert(item, at: 0)
       record = item

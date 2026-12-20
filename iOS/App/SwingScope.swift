@@ -37,7 +37,11 @@ import SwiftUI
     WindowGroup {
       #if targetEnvironment(simulator)
         if CommandLine.arguments.contains("-testClubSelection") {
-          ClubSelectionFixture().preferredColorScheme(.dark)
+          if CommandLine.arguments.contains("-testBehindClubs") {
+            BehindClubFixture().preferredColorScheme(.dark)
+          } else {
+            ClubSelectionFixture().preferredColorScheme(.dark)
+          }
         } else {
           GameHost().preferredColorScheme(.dark)
         }
@@ -49,13 +53,43 @@ import SwiftUI
 }
 
 #if targetEnvironment(simulator)
-  // A simulator cannot arm the rear camera. Exercise the same live picker
-  // at the low landscape anchor used while waiting for a swing.
+  // Run the live footer and its selection logic without camera hardware.
+  private struct BehindClubFixture: View {
+    @StateObject private var play = PortraitPlay(map: nil)
+    @StateObject private var recorder = FullSwingRecorder(
+      viewpoint: .trailArm, defaults: UserDefaults(suiteName: "test-behind-clubs")!)
+    @State private var error: String?
+
+    var body: some View {
+      Group {
+        if !PortraitAnalysis.available {
+          Text("Behind requires the portrait models.").accessibilityIdentifier("behindClubKitMissing")
+        } else if play.active {
+          PortraitPlayView(play: play, recorder: recorder, leave: {})
+        } else {
+          Text(error ?? "Starting…")
+        }
+      }.task {
+        let clip = FullSwingClip(
+          id: UUID(), requestedAt: Date(), club: "", mount: .portrait,
+          capture: CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
+            iso: 200, camera: "Picker fixture", demo: true),
+          viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil, focalPixels: 1360,
+          upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+        do {
+          try play.start(clip, recorder: recorder, zone: .suggested(low: true))
+        } catch { self.error = error.localizedDescription }
+      }
+    }
+  }
+
   private struct ClubSelectionFixture: View {
     @StateObject var state = Session()
+    @State private var picker: ClubChoices?
     var body: some View {
       ClubMenu(state: state).padding(.leading, 12).padding(.bottom, 66)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .clubPicker($picker)
         .onAppear {
           state.demo = false
           state.phase = .ready
@@ -899,146 +933,22 @@ struct AlignmentView: View {
 }
 
 struct ClubMenu: View {
-  @Environment(\.golfBag) private var bag
   @ObservedObject var state: Session
 
-  @State private var showing = false
-
   var body: some View {
-    Button {
-      showing = true
-    } label: {
-      HStack(spacing: 6) {
-        Image(systemName: "figure.golf")
-        Text(state.reference.club.isEmpty ? "Club" : state.reference.club)
-        if state.reference.club == "Driver" || state.calibration.tee > 0 {
-          Text("\(Int((state.calibration.tee * 1000).rounded())) mm")
-            .font(.caption.bold()).foregroundStyle(accent)
-        }
-        Image(systemName: "chevron.up.chevron.down").font(.caption2.bold()).foregroundStyle(quiet)
-      }
-      .lineLimit(1).font(.subheadline.weight(.semibold)).foregroundStyle(linen)
-      .padding(.horizontal, 16).frame(minHeight: 44)
-      .frost()
-    }.buttonStyle(.plain).accessibilityIdentifier("liveClub")
-      .accessibilityLabel("Select club").accessibilityValue(
-        state.reference.club == "Driver" || state.calibration.tee > 0
-          ? "\(state.reference.club), tee \(Int((state.calibration.tee * 1000).rounded())) mm"
-          : (state.reference.club.isEmpty ? "No club" : state.reference.club)
-      )
-      .popover(isPresented: $showing) {
-        ClubPicker(state: state, showing: $showing, bag: bag)
-      }
-  }
-}
-
-// Each presentation starts with the saved group and a fresh tee editor.
-private struct ClubPicker: View {
-  @ObservedObject var state: Session
-  @Binding var showing: Bool
-  @State private var group: Int
-
-  @State private var teeClub: String?
-  @State private var gap = 0
-
-  private let groups: [ClubBag.Group]
-
-  init(state: Session, showing: Binding<Bool>, bag: [String]) {
-    groups = ClubBag.groups(with: bag)
-    self.state = state
-    _showing = showing
-    _group = State(initialValue: groups.firstIndex {
-      $0.clubs.contains(state.reference.club)
-    } ?? 0)
-  }
-
-  var body: some View {
-    if let teeClub { teePicker(teeClub) } else { picker }
-  }
-
-  private func select(_ club: String) {
-    if club == "Driver" || (state.reference.club == "Driver" && state.calibration.tee > 0) {
-      editTee(club)
-    } else {
-      state.selectClub(club)
-      showing = false
-    }
-  }
-
-  private func editTee(_ club: String) {
-    let measured = Int((state.calibration.tee * 1000).rounded())
-    gap = club == state.reference.club ? measured : ClubBag.TeeSetup.trail.height(club)
-    teeClub = club
-  }
-
-  private func teePicker(_ club: String) -> some View {
-    VStack(spacing: 10) {
-      HStack {
-        Button("Back") { teeClub = nil }.frame(minHeight: 44)
-        Spacer()
-        Text(club.isEmpty ? "Clear club" : club).font(.headline)
-        Spacer()
-        Button("Apply") {
-          state.applyTee(gap, club: club)
-          showing = false
-        }.font(.headline).foregroundStyle(accent).frame(minHeight: 44)
-      }
-      Text("Measure from the mat to the bottom of the ball.").font(.subheadline)
-      Stepper("Tee height · \(gap) mm", value: $gap, in: Calibration.teeRangeMM)
-        .accessibilityIdentifier("teeStepper")
-      Slider(value: Binding(get: { Double(gap) }, set: { gap = Int($0.rounded()) }),
-        in: 0...Double(Calibration.teeRangeMM.upperBound), step: 1).tint(accent).accessibilityLabel("Tee height in millimeters")
-      Button("Ball on mat · 0 mm") {
-        state.applyTee(0, club: club)
-        showing = false
-      }.frame(minHeight: 44)
-    }.padding(.horizontal, 18)
-      .frame(width: 460, height: 260)
-      .background(panel).foregroundStyle(linen)
-      .presentationCompactAdaptation(.popover)
-  }
-
-  private var picker: some View {
-    VStack(spacing: 8) {
-      HStack {
-        Button("Tee · \(Int((state.calibration.tee * 1000).rounded())) mm") {
-          editTee(state.reference.club)
-        }.accessibilityIdentifier("editClubTee").foregroundStyle(accent)
-        Spacer()
-        Button("Clear club") { select("") }
-          .disabled(state.reference.club.isEmpty)
-        Button {
-          showing = false
-        } label: {
-          Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
-        }.accessibilityLabel("Close club picker")
-      }
-      Picker("Club type", selection: $group) {
-        ForEach(groups.indices, id: \.self) { index in
-          Text(groups[index].title).tag(index)
-        }
-      }.pickerStyle(.segmented)
-      ScrollView {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
-          ForEach(groups[group].clubs, id: \.self) { club in
-            let selected = state.reference.club == club
-            Button {
-              select(club)
-            } label: {
-              Text(club).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(selected ? ink : linen)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .surface(radius: 22, fill: selected ? accent : raised)
-                .contentShape(Rectangle())
-            }.accessibilityAddTraits(selected ? .isSelected : [])
-          }
-        }
-      }.id(group)
-    }
-    .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
-    .frame(width: 460, height: 260)
-    .background(panel).foregroundStyle(linen)
-    .presentationCompactAdaptation(.popover)
+    let current = state.reference.club
+    LiveClubButton(id: "liveClub", choices: ClubChoices(
+      current: current, canClear: true,
+      tee: Int((state.calibration.tee * 1000).rounded()),
+      applyTee: { [state] height in
+        state.reference.club == current && state.applyTee(height, club: current)
+      },
+      note: { [state] name in
+        state.calibration.foam != nil && !ClubBag.foamPlayable(name) ? "Review only" : nil
+      },
+      issue: state.clubSelectionIssue,
+      select: { [state] club in state.selectClub(club) }
+    )).disabled(!state.canSelectClub)
   }
 }
 

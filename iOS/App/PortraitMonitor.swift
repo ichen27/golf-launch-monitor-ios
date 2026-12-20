@@ -56,8 +56,10 @@ final class PortraitMonitor {
   #endif
   private let buffer: PortraitBuffer
   private let lock = NSLock()
-  private var pendingClub: PortraitClubSelection?
-  private var keepRequested = false
+  private var requestedClub: PortraitClubSelection
+  private var resetRequested = false
+  private var checkingClub = false
+  private var keepRequested: PortraitClubSelection?
   private var selected: PortraitClubSelection
   private let lensReference: Double?
   private var heightSamples = PortraitHeightSamples()
@@ -136,7 +138,9 @@ final class PortraitMonitor {
     self.lensReference = lensReference
     self.session = session
     self.sequence = sequence
-    self.selected = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
+    let initial = PortraitClubSelection(setup.club, teeMM: setup.teeMM)
+    self.selected = initial
+    self.requestedClub = initial
     self.emit = emit
     self.zone = zone
     #if os(iOS)
@@ -162,16 +166,22 @@ final class PortraitMonitor {
     buffer = try PortraitBuffer(fps: setup.capture.fps) { message in emit(.stopped(message)) }
   }
 
-  func setClub(_ selection: PortraitClubSelection) {
-    lock.withLock { pendingClub = selection }
+  @discardableResult
+  func setClub(_ selection: PortraitClubSelection) -> Bool {
+    lock.withLock {
+      guard !stopped, !checkingClub else { return false }
+      requestedClub = selection
+      resetRequested = true
+      return true
+    }
   }
 
   // Apply changes at a frame boundary on the sample queue. Require a fresh
   // resting-ball lock before accepting a departure with the new club.
   func observeBall(_ pixel: CVPixelBuffer, at time: Double) -> PortraitTrigger.State {
     if let change = lock.withLock({
-      defer { pendingClub = nil }
-      return pendingClub
+      defer { resetRequested = false }
+      return resetRequested ? requestedClub : nil
     }) {
       flushPending()
       peaks.removeAll()
@@ -181,6 +191,14 @@ final class PortraitMonitor {
     }
     guard !selected.name.isEmpty else { return .searching }
     let state = trigger.observe(pixel, at: time)
+    // Publish the swing lock before scheduling any UI callbacks. If a tap
+    // won the race with detection, discard this old frame and reset next.
+    let checking = state == .armed && trigger.checkingDeparture
+    guard lock.withLock({
+      guard !resetRequested else { return false }
+      checkingClub = checking || state == .checking
+      return true
+    }) else { return .searching }
     #if os(iOS)
       if let temporal, let ball = trigger.center {
         temporal.observe(at: time, x: ball.x, y: ball.y) {
@@ -192,7 +210,7 @@ final class PortraitMonitor {
     #endif
     // A regulation ball stays locked while the club crosses it. Freeze
     // the tee and the current game watch at the first obscured frame.
-    if state == .armed && trigger.checkingDeparture { return .checking }
+    if checking { return .checking }
     if trigger.coverExpired { flushPending() }
     if state == .armed, let center = trigger.center {
       if heightAnchor.map({ $0.distance(center) > 1 }) ?? true { resetHeight(center) }
@@ -207,18 +225,20 @@ final class PortraitMonitor {
   func keepRecent() {
     let accepted = lock.withLock {
       guard !stopped else { return false }
-      keepRequested = true
+      // The camera may still be processing the previous club. Use the
+      // label visible at the tap, even if it changes before the next frame.
+      keepRequested = requestedClub
       return true
     }
     if !accepted { emit(.kept(.failure(Issue("Recording has stopped.")))) }
   }
 
   private func copyIfRequested(up: V3, info: @autoclosure () -> CaptureInfo?) {
-    guard lock.withLock({
-      defer { keepRequested = false }
+    guard let club = lock.withLock({
+      defer { keepRequested = nil }
       return keepRequested
     }) else { return }
-    let clip = makeClip(ball: nil, up: up, info: info() ?? setup.capture, date: Date())
+    let clip = makeClip(ball: nil, up: up, info: info() ?? setup.capture, date: Date(), keptClub: club)
     store(clip, impact: nil)
   }
 
@@ -338,10 +358,13 @@ final class PortraitMonitor {
     }
   }
 
-  func makeClip(ball: Pixel?, up: V3, info: CaptureInfo, date: Date) -> FullSwingClip {
+  func makeClip(
+    ball: Pixel?, up: V3, info: CaptureInfo, date: Date, keptClub: PortraitClubSelection? = nil
+  ) -> FullSwingClip {
     sequence += 1
+    let equipment = ball == nil ? (keptClub ?? selected) : selected
     let estimate = ball == nil ? nil : measuredTee
-    let tee = estimate ?? selected.teeMM
+    let tee = estimate ?? equipment.teeMM
     // Never use a preview anchor or a floor-line endpoint as the ball.
     let aligned: FullSwingAlignment?
     if let ball, zone != nil {
@@ -356,7 +379,7 @@ final class PortraitMonitor {
       aligned = nil
     }
     return FullSwingClip(
-      id: UUID(), requestedAt: date, club: selected.name, mount: .portrait,
+      id: UUID(), requestedAt: date, club: equipment.name, mount: .portrait,
       capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: tee,
       alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,

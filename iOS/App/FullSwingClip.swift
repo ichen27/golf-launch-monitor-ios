@@ -311,6 +311,15 @@ struct FullSwingClip: Codable, Identifiable {
     continuous != nil || impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
   }
 
+  var archiveTitle: String {
+    let position = viewpoint?.position.label ?? mount.rawValue.capitalized
+    if continuous != nil {
+      return ["Record only", club, position, "\(capture.fps) fps"]
+        .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    return "\(club) · \(impactPosition?.rawValue ?? mount.rawValue.capitalized)"
+  }
+
   var summary: String {
     if let continuous {
       guard let timing = continuous.timing else { return "Continuous · Check unfinished video" }

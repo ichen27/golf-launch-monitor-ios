@@ -85,6 +85,7 @@ final class FullSwingTests: XCTestCase {
       for position in [PhonePosition.behind, .trail, .lead] {
         let view = FullSwingViewpoint(position: position)
         let recorder = FullSwingRecorder(viewpoint: view, defaults: defaults, recordOnly: true)
+        XCTAssertTrue(recorder.selectClub(""))
         XCTAssertFalse(recorder.canRecordVideo)
         XCTAssertNil(recorder.collectionClip(quick: true))
         recorder.prepareRecordingFixture()
@@ -99,11 +100,16 @@ final class FullSwingTests: XCTestCase {
         XCTAssertNil(unmarked.continuous?.zone)
         XCTAssertNil(unmarked.continuous?.lensFeet)
         XCTAssertTrue(unmarked.manuallyKept)
+        XCTAssertTrue(unmarked.club.isEmpty)
+        XCTAssertEqual(unmarked.archiveTitle, "Record only · \(position.label) · \(unmarked.capture.fps) fps")
         XCTAssertNil(unmarked.automatic)
         XCTAssertEqual(unmarked.mount, position == .behind ? .portrait : .landscape)
         recorder.enterHeight(position == .lead ? "6.25" : "3.5")
+        XCTAssertTrue(recorder.selectClub("PW"))
+        XCTAssertEqual(recorder.collectionClip(quick: true)?.club, "PW")
         recorder.setZone(view.suggestedZone())
         recorder.toggleLine()
+        XCTAssertFalse(recorder.selectClub("Driver"))
         let near: Pixel
         let far: Pixel
         switch position {
@@ -117,9 +123,15 @@ final class FullSwingTests: XCTestCase {
         XCTAssertNil(recorder.collectionClip(quick: true)?.lensCM)
         recorder.markFloor(far)
         XCTAssertTrue(recorder.canCollect, recorder.message(for: .practice))
+        XCTAssertTrue(recorder.selectClub("Driver"))
         let marked = try XCTUnwrap(recorder.collectionClip(quick: false))
+        XCTAssertEqual(marked.club, "Driver")
+        XCTAssertTrue(recorder.selectClub(""))
+        XCTAssertEqual(recorder.collectionClip(quick: false)?.club, "")
+        XCTAssertEqual(marked.club, "Driver")
         let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(marked))
         XCTAssertEqual(saved.viewpoint?.position, position)
+        XCTAssertEqual(saved.archiveTitle, "Record only · Driver · \(position.label) · \(saved.capture.fps) fps")
         XCTAssertEqual(saved.continuous?.zone?.targetLine, PortraitTargetLine(nearRaw: near, farRaw: far))
         XCTAssertNotNil(saved.continuous?.zone?.footprint)
         XCTAssertEqual(saved.continuous?.lensFeet, position == .lead ? 6.25 : 3.5)
@@ -241,6 +253,90 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(camera(round).profile.grams, 5)
   }
 
+  @MainActor func testBehindRemembersExplicitSelectionAcrossResumeAndKeepsGuestSeparate() throws {
+    let suite = "behind-club-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let owner = UUID()
+    let preset = FileManager.default.temporaryDirectory.appending(path: suite)
+    func camera(_ id: UUID? = nil, resume: RoundRecord? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: .trailArm, golferID: id, resume: resume, defaults: defaults, preset: preset)
+    }
+    defaults.set("3 wood", forKey: ClubBag.key)
+    defaults.set("5 iron", forKey: ClubBag.key(for: owner))
+    let guest = camera()
+    XCTAssertTrue(guest.selectClub("PW"))
+    guest.setTeeHeight(6)
+    guest.rememberSetup()
+    let player = camera(owner)
+    XCTAssertEqual(player.club, "5 iron")
+    XCTAssertTrue(player.selectClub("PW"))
+    XCTAssertEqual(player.teeMM, 0)
+    XCTAssertTrue(player.selectClub("Driver"))
+    player.setTeeHeight(41)
+    player.rememberSetup()
+    XCTAssertEqual(ClubBag.current(for: owner, defaults: defaults), "Driver")
+    XCTAssertEqual(camera(owner).teeMM, 41)
+    XCTAssertEqual(camera().club, "PW")
+    XCTAssertEqual(camera().teeMM, 6)
+    let resumed = camera(resume: RoundRecord(.range, camera: .swing))
+    XCTAssertTrue(resumed.selectClub("7 iron"))
+    resumed.rememberSetup()
+    XCTAssertEqual(camera().club, "7 iron")
+    XCTAssertEqual(camera(owner).club, "Driver")
+    XCTAssertEqual(ClubBag.current(defaults: defaults), "3 wood")
+    XCTAssertFalse(resumed.selectClub("unknown"))
+    XCTAssertFalse(resumed.selectClub(""))
+    XCTAssertEqual(camera().club, "7 iron")
+  }
+
+  @MainActor func testRecordOnlyLabelsSupportClearAndDoNotSelectAClubForPlay() throws {
+    let suite = "video-label-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let owner = UUID()
+    defaults.set("7 iron", forKey: ClubBag.key(for: owner))
+    func video(_ viewpoint: FullSwingViewpoint, owner: UUID? = nil) -> FullSwingRecorder {
+      FullSwingRecorder(viewpoint: viewpoint, golferID: owner, defaults: defaults, recordOnly: true)
+    }
+    let behind = video(.trailArm, owner: owner)
+    XCTAssertTrue(behind.club.isEmpty)
+    behind.useFoam = true
+    XCTAssertTrue(behind.selectClub("4 hybrid"))
+    XCTAssertTrue(behind.selectClub("4 hybrid"))
+    XCTAssertFalse(behind.selectClub("unlisted"))
+    behind.rememberSetup()
+    let lead = video(.lead, owner: owner)
+    XCTAssertEqual(lead.club, "4 hybrid")
+    XCTAssertTrue(video(.lead).club.isEmpty)
+    XCTAssertTrue(lead.selectClub(""))
+    XCTAssertTrue(video(.rear, owner: owner).club.isEmpty)
+    XCTAssertEqual(ClubBag.current(for: owner, defaults: defaults), "7 iron")
+    XCTAssertNil(PortraitSetup.equipment(in: defaults, golferID: owner))
+  }
+
+  @MainActor func testFoamSetupPromptsForClubWithoutDeletingTheRegulationChoice() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let suite = "behind-foam-club-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    for owner: UUID? in [nil, UUID()] {
+      let camera = FullSwingRecorder(viewpoint: .trailArm, golferID: owner, defaults: defaults)
+      camera.useFoam = false
+      XCTAssertTrue(camera.selectClub("4 hybrid"))
+      camera.rememberSetup()
+      camera.useFoam = true
+      let setup = camera.sessionSetup(portraitCapture, id: UUID(), mode: .range)
+      XCTAssertTrue(setup.club.isEmpty)
+      XCTAssertEqual(camera.club, "4 hybrid")
+      XCTAssertEqual(camera.sessionSetup(portraitCapture, id: UUID(), mode: .practice).club, "4 hybrid")
+      camera.club = setup.club
+      camera.rememberSetup()
+      let next = FullSwingRecorder(viewpoint: .trailArm, golferID: owner, defaults: defaults)
+      XCTAssertEqual(next.club, "4 hybrid")
+    }
+  }
+
   func testDecimalFeetKeepPrecisionForTeeAndRoundForProjection() throws {
     let height = try XCTUnwrap(PortraitLensHeight("3.5"))
     XCTAssertEqual(height.meters, 1.0668, accuracy: 1e-9)
@@ -302,8 +398,10 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(next.club, "Driver")
     XCTAssertTrue(next.useFoam)
     XCTAssertEqual(next.profile.grams, 7)
-    // A capture-only foam selection must not replace the approved preset.
-    next.selectClub("4 hybrid")
+    // An unavailable foam club must not replace the approved preset.
+    XCTAssertFalse(next.selectClub("4 hybrid"))
+    XCTAssertEqual(next.club, "Driver")
+    XCTAssertTrue(next.selectClub("4 hybrid", practice: true))
     next.setTeeHeight(102)
     next.rememberSetup()
     XCTAssertEqual(camera().club, "Driver")
@@ -415,16 +513,26 @@ final class FullSwingTests: XCTestCase {
     defer { play.pause(recorder) }
     XCTAssertTrue(recorder.club.isEmpty)
     XCTAssertFalse(play.armed)
-    play.changeClub("7 iron", recorder: recorder)
+    play.rendererFailed = true
+    XCTAssertTrue(play.canChangeClub)
+    XCTAssertTrue(play.changeClub("7 iron", recorder: recorder))
+    play.rendererFailed = false
     XCTAssertEqual(recorder.club, "7 iron")
     play.receive(.armed)
     play.receive(.clearance(14))
-    play.changeClub("Driver", recorder: recorder)
+    XCTAssertTrue(play.changeClub("Driver", recorder: recorder))
     XCTAssertNil(play.estimatedTee)
     XCTAssertFalse(play.armed)
     XCTAssertTrue(play.active)
     XCTAssertEqual(play.zone, zone)
     XCTAssertEqual(PortraitSetup.equipment(in: defaults)?.club, "Driver")
+    play.receive(.armed)
+    XCTAssertTrue(play.changeClub("Driver", recorder: recorder))
+    XCTAssertTrue(play.armed)
+    play.reviewing = true
+    XCTAssertFalse(play.changeClub("PW", recorder: recorder))
+    play.reviewing = false
+    XCTAssertEqual(recorder.club, "Driver")
   }
 
   @MainActor func testLiveTeeChangeRearmsWithoutDiscardingFloorAim() throws {

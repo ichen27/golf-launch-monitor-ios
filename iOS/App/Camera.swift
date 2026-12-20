@@ -94,8 +94,38 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     frames: [CMSampleBuffer], placement: Calibration, capture: CaptureInfo?, source: CaptureSource,
     triggerTime: Double?, club: String
   )
+
+  /// One per watch. The sensor sees impact before its status reaches the UI.
+  /// Hold edits accepted during that last frame until the shot has its club.
+  final class ClubEdits {
+    private let lock = NSLock()
+    private var capturing = false
+    private var pending: (club: String, tee: Double, reacquire: Bool)?
+
+    var locked: Bool { lock.withLock { capturing } }
+
+    func request(_ club: String, tee: Double, reacquire: Bool) -> Bool {
+      lock.withLock {
+        guard !capturing else { return false }
+        pending = (club, tee, reacquire || pending?.reacquire == true)
+        return true
+      }
+    }
+
+    func setCapturing(_ value: Bool) { lock.withLock { capturing = value } }
+
+    func take() -> (club: String, tee: Double, reacquire: Bool)? {
+      lock.withLock {
+        guard !capturing, let change = pending else { return nil }
+        pending = nil
+        return change
+      }
+    }
+  }
+
   private final class Watch {
     var club: String
+    let edits: ClubEdits
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
@@ -162,11 +192,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let done: (Result<Swing, Error>) -> Void
     var event = SwingTrigger.Event.waiting
     init(
-      setup: Calibration, zone: PlacementZone, club: String, buffer: ImpactBuffer, log: CaptureLog,
+      setup: Calibration, zone: PlacementZone, club: String, edits: ClubEdits,
+      buffer: ImpactBuffer, log: CaptureLog,
       status: @escaping (SwingTrigger.Event) -> Void,
       done: @escaping (Result<Swing, Error>) -> Void
     ) {
       self.club = club
+      self.edits = edits
       self.temporal = setup.foam == nil && setup.study?.enabled != true ? RTXPack.directory.flatMap { directory in
         try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "trail"))
       } : nil
@@ -181,7 +213,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func monitor(
-    _ setup: Calibration, zone: PlacementZone, club: String, sound: Bool, log: CaptureLog,
+    _ setup: Calibration, zone: PlacementZone, club: String, edits: ClubEdits, sound: Bool, log: CaptureLog,
     soundFailed: @escaping () -> Void, status: @escaping (SwingTrigger.Event) -> Void,
     done: @escaping (Result<Swing, Error>) -> Void
   ) {
@@ -193,7 +225,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           throw Issue("Camera interrupted. Check setup.")
         }
         let watch = Watch(
-          setup: setup, zone: zone, club: club, buffer: try ImpactBuffer(format: format), log: log,
+          setup: setup, zone: zone, club: club, edits: edits, buffer: try ImpactBuffer(format: format), log: log,
           status: status, done: done)
         self.watch = watch
         log.record("watch started", value: Double(format.fps))
@@ -231,25 +263,25 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       } catch { DispatchQueue.main.async { done(.failure(error)) } }
     }
   }
-  // Apply a live club/tee edit on the camera queue without losing video history.
-  func setClub(_ club: String, tee: Double) {
-    queue.async {
-      guard let watch = self.watch else { return }
-      let driverChanged = (watch.club == "Driver") != (club == "Driver")
-      watch.club = club
-      watch.log.record("club", frame: watch.lastFrame, value: tee * 1000, reason: club)
-      var setup = watch.tracker.setup
-      guard setup.tee != tee || (driverChanged && setup.foam == nil) else { return }
-      setup.tee = tee
-      watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: setup)
-      watch.pulse = ImpactPulse()
-      watch.recovery = ImpactRecovery()
-      watch.temporal?.reset()
-      watch.impactInfo = nil
-      watch.event = .waiting
-      watch.lastReset = watch.lastFrame ?? -.infinity
-      DispatchQueue.main.async { watch.status(.waiting) }
-    }
+
+  private func applyClubEdit(_ watch: Watch) {
+    guard let edit = watch.edits.take(), edit.reacquire || edit.club != watch.club else { return }
+    watch.club = edit.club
+    watch.log.record("club", frame: watch.lastFrame, value: edit.tee * 1000, reason: edit.club)
+    // Never attribute an earlier motion peak to the new club. Preserve the
+    // video buffer and keep the ball lock for edits on the same tee plane.
+    watch.pulse = ImpactPulse()
+    watch.recovery.dismissMotion(through: watch.lastFrame ?? -.infinity, forgetAnchor: true)
+    watch.temporal?.reset()
+    watch.soundTime = nil
+    guard edit.reacquire else { return }
+    var setup = watch.tracker.setup
+    setup.tee = edit.tee
+    watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: setup)
+    watch.impactInfo = nil
+    watch.event = .waiting
+    watch.lastReset = watch.lastFrame ?? -.infinity
+    DispatchQueue.main.async { watch.status(.waiting) }
   }
 
   func pauseMonitoring() { queue.async { self.watch = nil } }
@@ -258,6 +290,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     queue.async {
       let result = Result<Swing, Error> {
         guard let watch = self.watch else { throw Issue("No active video history.") }
+        self.applyClubEdit(watch)
         return (
           try watch.buffer.drain(fullHistory: true),
           watch.recovery.anchor ?? watch.tracker.placement ?? watch.tracker.setup,
@@ -277,6 +310,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3) {
     guard let watch else { return }
+    applyClubEdit(watch)
     do {
       guard simd_distance(up, watch.up) <= 0.016 else {
         throw Issue("Phone moved. Realign the ball and target.")
@@ -296,6 +330,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       watch.evidence.observe(pixel, at: time)
       try watch.buffer.append(pixel, time: pts)
       let event = watch.tracker.observe(pixel, at: time)
+      if event != watch.event { watch.edits.setCapturing(event == .impact) }
       watch.evidence.transition(from: watch.event, to: event, at: time)
       if event == .armed, let placement = watch.tracker.placement {
         // Three returning frames cancel a cover immediately. Even if a

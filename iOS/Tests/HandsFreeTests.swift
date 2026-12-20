@@ -83,7 +83,7 @@ final class HandsFreeTests: XCTestCase {
     XCTAssertEqual(ClubBag.TeeSetup.trail.height("Driver", defaults: preferences), 47)
     let bag = ClubBag.groups.flatMap(\.clubs)
     for (index, club) in bag.enumerated() {
-      session.applyTee(index + 1, club: club, defaults: preferences)
+      XCTAssertTrue(session.applyTee(index + 1, club: club, defaults: preferences))
       XCTAssertEqual(session.reference.club, club)
       let saved = try JSONDecoder().decode(Calibration.self, from: JSONEncoder().encode(session.calibration))
       XCTAssertEqual(saved.tee, Double(index + 1) / 1000, accuracy: 1e-9)
@@ -98,7 +98,7 @@ final class HandsFreeTests: XCTestCase {
     XCTAssertEqual(session.calibration.tee, 0)
     session.selectClub("PW 44°", defaults: preferences)
     XCTAssertEqual(session.calibration.tee, 0.102)
-    session.applyTee(-1, club: "PW 44°", defaults: preferences)
+    XCTAssertFalse(session.applyTee(-1, club: "PW 44°", defaults: preferences))
     XCTAssertEqual(session.calibration.tee, 0.102)
     XCTAssertNil(ClubBag.TeeSetup.lead.saved("PW 44°", defaults: preferences))
   }
