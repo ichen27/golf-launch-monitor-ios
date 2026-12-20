@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 
 from flight import RADIUS
+from vision.omni_equipment import tee_height
 from vision.scene import Camera, Renderer, unit
-from vision.shot_matrix import CLUBS, MatrixSwing
+from vision.shot_matrix import ENGINE_CLUBS, MatrixSwing
 
 WIDTH, HEIGHT = 1920, 1080
 CLOCK = 60_000
@@ -38,7 +39,7 @@ def club_name(label):
         ("lobwedge", "lw"),
     ):
         key = key.replace(long, short)
-    table = {name.lower(): name for name in CLUBS}
+    table = {name.lower(): name for name in ENGINE_CLUBS}
     if key not in table:
         raise ValueError(f"Unsupported club {label}")
     return table[key]
@@ -47,9 +48,25 @@ def club_name(label):
 def native_club(label):
     """Swift ClubImpact.headMass uses picker spelling and case."""
     name = club_name(label)
-    if CLUBS[name].family in ("wood", "iron", "hybrid"):
-        return f"{name[:-1]} {CLUBS[name].family}"
+    if ENGINE_CLUBS[name].family in ("wood", "iron", "hybrid"):
+        return f"{name[:-1]} {ENGINE_CLUBS[name].family}"
+    if name.endswith("°") and name[:2] in ("PW", "GW", "SW", "LW"):
+        return f"{name[:2]} {name[2:]}"
     return name
+
+
+def event_tee(event):
+    """Return the declared gap in metres, keeping legacy free-camera inputs."""
+    config = event.get("config", {})
+    if "teeMM" not in event and "teeMM" not in config:
+        return None
+    if "teeMM" not in event:
+        raise ValueError("Missing event teeMM")
+    club = club_name(event["club"])
+    height = tee_height(club, {"tee_mm": event["teeMM"]})
+    if "teeMM" in config and tee_height(club, {"tee_mm": config["teeMM"]}) != height:
+        raise ValueError("Event and flight tee height mismatch")
+    return height
 
 
 def read_events(path):
@@ -63,6 +80,7 @@ def read_events(path):
                 raise ValueError(f"Invalid split or duplicate ID {e['id']}")
             ids.add(e["id"])
             club = club_name(e["club"])
+            event_tee(e)
             delivery = [float(e["delivery"][key]) for key in DELIVERY]
             launch = [float(e["launch"][key]) for key in LAUNCH]
             route = np.asarray(e["path"], dtype=float)
@@ -248,6 +266,9 @@ class Sensor(Camera):
 class EngineSwing(MatrixSwing):
     def __init__(self, event, seed, tee, miss=False):
         club = club_name(event["club"])
+        declared = event_tee(event)
+        if declared is not None and not math.isclose(tee, declared, abs_tol=1e-9):
+            raise ValueError("Camera and event tee height mismatch")
         d = event["delivery"]
         super().__init__(
             dict(
@@ -263,7 +284,7 @@ class EngineSwing(MatrixSwing):
                 side=d["side"],
                 height=d["height"],
                 loss=1.0,
-                length=CLUBS[club].length,
+                length=ENGINE_CLUBS[club].length,
                 tee=tee,
                 wind=0.0,
                 foam=False,
@@ -404,13 +425,13 @@ def treatment(code, cameras, readout_ms=None, marking="mixed"):
     )
 
 
-def scan_projection(cam, swing, t):
-    """Center at the exposure midpoint of its own sensor row (optics.frag)."""
-    center = cam.project(swing.pose(t)[0])
+def scan_projection(cam, swing, t, *, pose_index=0):
+    """Pose landmark at the exposure midpoint of its own sensor row (optics.frag)."""
+    center = cam.project(swing.pose(t)[pose_index])
     if cam.readout:
         for _ in range(5):
             row = np.clip((center[1] + 0.5) / cam.height, 0, 1)
-            center = cam.project(swing.pose(t + cam.readout * (row - 0.5))[0])
+            center = cam.project(swing.pose(t + cam.readout * (row - 0.5))[pose_index])
     return center
 
 
@@ -440,9 +461,12 @@ def render(
 
     rng = np.random.default_rng(seed)
     cal, cap = profile.calibration, profile.capture
+    declared = event_tee(event)
+    if declared is not None and profile.source == "synthetic":
+        cal = dict(cal, tee=declared)
     cam = Sensor(cal)
     swing = EngineSwing(event, seed, cal["tee"], miss)
-    club = CLUBS[club_name(event["club"])]
+    club = ENGINE_CLUBS[club_name(event["club"])]
     light = ("day", "warm", "cool", "dim", "bright", "shade")[condition % 6]
     color = ("white", "white", "yellow", "orange", "white", "lime")[
         (condition + condition // 6) % 6

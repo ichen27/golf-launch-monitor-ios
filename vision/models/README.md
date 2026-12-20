@@ -1,12 +1,14 @@
 # SwingScope models
 
-[Active definitions](active/) feed standard iPhone analysis. [Experimental definitions](experimental/) include the optional club estimator used for foam scoring and review. [Deprecated models](deprecated/) are retained for historical comparisons. Real-world accuracy still needs validation.
+[Active definitions](active/) supply the standard Trail detectors and spin models. The [temporal club model](experimental/delivery.py) also supports regulation delivery, club-based foam scoring and review. Its source stays with the training experiments. [Deprecated models](deprecated/) are retained for historical comparisons. Real-world accuracy still needs validation.
 
 [Training and evaluation coverage](../../docs/TRAINING-COVERAGE.md) documents the 29 clubs, 15 shot types, scene variations, split checks and sample datasets.
 
+Follow the [measurement standard](../../docs/MEASUREMENT-STANDARD.md) and record each new training or comparison run in a [run card](../../examples/measurement/RUN.md).
+
 ## Active models
 
-The [iOS setup guide](../../iOS/README.md) explains how to install the local exports in `iOS/Fixtures`. A checkout without BallNet supports collection and replay.
+The [horizontal capture exports](../../docs/HORIZONTAL-DELIVERY.md#horizontal-capture-exports) guide covers production build settings and legacy fixtures. A checkout without private weights still supports capture and replay. [Lead](../../docs/STRIKE.md) and [close Trail](../../docs/TRAIL-IMPACT.md) use separate trackers and calibration files.
 
 | Export | When it runs | Source |
 | --- | --- | --- |
@@ -14,6 +16,7 @@ The [iOS setup guide](../../iOS/README.md) explains how to install the local exp
 | DenseBall.bin | Find candidates on automatic 240 fps recordings | [DenseBall](active/ball.py) |
 | PrecisionNet.bin | Refine candidate centers and diameters | [PrecisionNet](active/ball.py) |
 | SpinModels.json | Score optical rotation when available and supply a regulation-only spin estimate | [Optical ranker](active/optical.py) and [spin export](active/ios_spin.py) |
+| Delivery.bin | Estimate pre-impact club speed, path and attack for standard Trail, foam simulation and club review | [Temporal delivery](experimental/delivery.py) and [Core ML export](experimental/export_club.py) |
 
 The [native launch solver](../../iOS/Core/Launch.swift) and [flight integrator](../../iOS/Core/FoamFlight.swift) are numerical calculations. They do not add neural networks to the list.
 
@@ -35,9 +38,11 @@ Use the shared [contact equations](../paired_contact.py) and [paired simulator](
 | --- | --- | --- |
 | [ClubNet](experimental/clubnet.py) and [SpinNet](experimental/spinnet.py) | Original camera motion study | Offline. SpinNet training also produces the optical ranker exported for iOS. |
 | [Launch correction](experimental/launch_model.py), [scaling study](experimental/scale_models.py) and [temporal ball heads](experimental/temporal_models.py) | Post-impact ball measurements | Offline. Use the [launch benchmark](../../docs/LAUNCH-BENCHMARK.md) for comparisons. |
-| [Temporal club heads](experimental/delivery.py) | Estimate club speed, path, attack and expected absolute errors | The selected model supplies optional foam scoring and club review. |
+| [Temporal club heads](experimental/delivery.py) | Estimate club speed, path, attack and expected absolute errors | The selected model supplies Delivery.bin for the active paths above. |
 
 ### Try club review
+
+For ordinary 240 fps regulation capture, [horizontal delivery](../../docs/HORIZONTAL-DELIVERY.md) combines a supported pre-impact track with the selected club and measured launch. The model’s predicted error limits for this path include 5° for path and 3° for attack. Optical spin takes priority and the optical-only setting still withholds inferred spin. The separate replay tool below can inspect older footage.
 
 Open **Sessions**, select a recording and use **Replay swing → Club** for a frame-by-frame view. **Experimental · Club delivery** runs automatically in shot details. The tracker can draw a trail without weights. Numerical estimates require the optional exports. Use a real 240 fps recording with a saved launch and at least 21 frames before impact. Both ball types share the tracker. Foam shots can also show a refitted foam speed. The view computes results locally on demand. It never modifies the saved analysis, live capture, carry history, score or game trajectory.
 
@@ -60,7 +65,7 @@ python -m vision.models.experimental.export_club "$D"
 bash ci/run.sh
 ```
 
-Build with `SWINGSCOPE_EXPERIMENTS=YES` and follow the [iOS build instructions](../../iOS/README.md). Set `CLUB_MODEL_DIR` to an absolute path if using another output directory. The [build phase](../../iOS/Tools/stage-models.sh) copies only `Delivery.bin` into the separate Experimental resource directory. Standard builds remove stale experimental exports. Keep raw weights, private records and calibration files outside Git.
+Set `CLUB_MODEL_DIR` to the absolute export directory or include `Delivery.bin` in the standard Trail pack selected by `DIMPLE_HORIZONTAL_DIR`. Neither requires the study flag. The [build phase](../../iOS/Tools/stage-models.sh) retains the `Experimental/Delivery.bin` bundle path and removes stale exports on incremental builds. See [all settings and overrides](../../docs/HORIZONTAL-DELIVERY.md#horizontal-capture-exports). Keep raw weights, private records and calibration files outside Git.
 
 ### Synthetic results
 

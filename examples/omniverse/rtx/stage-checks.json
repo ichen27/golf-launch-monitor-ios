@@ -1,0 +1,56 @@
+{
+  "swing": {
+    "poseKeys": 199,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "71.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "0.json": {
+    "poseKeys": 128,
+    "dependencies": 5,
+    "validators": 30,
+    "issues": 0
+  },
+  "25.json": {
+    "poseKeys": 128,
+    "dependencies": 6,
+    "validators": 30,
+    "issues": 0
+  },
+  "7.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "8.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "80.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "89.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  },
+  "72.json": {
+    "poseKeys": 128,
+    "dependencies": 4,
+    "validators": 30,
+    "issues": 0
+  }
+}

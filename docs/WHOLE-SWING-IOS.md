@@ -1,5 +1,7 @@
 # Compare Dimple on two physical mounts
 
+**Historical recording protocol.** The controls below describe the two-mount study. For current use, follow the [Behind setup](../iOS/README.md#remember-camera-settings), [Trail setup](../iOS/README.md#play-a-swing) or [continuous recording guide](../iOS/README.md#continuous-recording-for-field-tests). The [horizontal camera guide](HORIZONTAL-DELIVERY.md) covers Lead and both Trail mounts.
+
 Build the regular SwingScope scheme using the [iOS build instructions](../iOS/README.md) and matching private player and model inputs. One Dimple installation includes both positions. Open **Full swing**, then select **Side · Portrait** or **Angled · Landscape**. Use the info button to return to the guide, or **Done** to return to the landscape game.
 
 ## Placement and calibration

@@ -1,0 +1,62 @@
+{
+  "train_shots": 540,
+  "train_crops": 14971,
+  "calibration_shots": 64,
+  "epochs": 18,
+  "models": {
+    "light": {
+      "parameters": 9868,
+      "positive": 1807,
+      "negative": 2660,
+      "false_positive": 0,
+      "false_negative": 0,
+      "refined": 1637,
+      "tracker": {
+        "center_mae": 0.23926743840047035,
+        "diameter_mae": 0.8439824700253483,
+        "rest_diameter_mae": 0.5763468097628184,
+        "flight_center_mae": 0.24406367249312969
+      },
+      "cnn": {
+        "center_mae": 0.1280612279217044,
+        "diameter_mae": 0.17352645651757861,
+        "rest_diameter_mae": 0.1487508490557462,
+        "flight_center_mae": 0.13274921819029623
+      },
+      "combined": {
+        "center_mae": 0.14888293970580027,
+        "diameter_mae": 0.33444282314740403,
+        "rest_diameter_mae": 0.15508998958395154,
+        "flight_center_mae": 0.15633024155106473
+      }
+    },
+    "deep": {
+      "parameters": 39708,
+      "positive": 1807,
+      "negative": 2660,
+      "false_positive": 0,
+      "false_negative": 0,
+      "refined": 1642,
+      "tracker": {
+        "center_mae": 0.23926743840047035,
+        "diameter_mae": 0.8439824700253483,
+        "rest_diameter_mae": 0.5763468097628184,
+        "flight_center_mae": 0.24406367249312969
+      },
+      "cnn": {
+        "center_mae": 0.1011365785964789,
+        "diameter_mae": 0.13310800545599727,
+        "rest_diameter_mae": 0.10648388176944416,
+        "flight_center_mae": 0.10443817628418343
+      },
+      "combined": {
+        "center_mae": 0.1312230067698874,
+        "diameter_mae": 0.3170639465242763,
+        "rest_diameter_mae": 0.13788011787518098,
+        "flight_center_mae": 0.1378929127602111
+      }
+    }
+  },
+  "dev_shots": 280,
+  "selected": "deep"
+}

@@ -1,0 +1,2578 @@
+{
+  "prior": {
+    "core": {
+      "attempts": 480,
+      "events": 478,
+      "reads": 444,
+      "ms_p50_p95": [
+        15.29,
+        27.45
+      ],
+      "passes": 413,
+      "wrong_side": 0,
+      "marked": 314,
+      "speed_mps": {
+        "n": 444,
+        "mae": 0.466,
+        "p90": 1.037
+      },
+      "elevation_deg": {
+        "n": 444,
+        "mae": 0.175,
+        "p90": 0.348
+      },
+      "azimuth_deg": {
+        "n": 444,
+        "mae": 0.202,
+        "p90": 0.401
+      },
+      "club_mps": {
+        "n": 430,
+        "mae": 0.788,
+        "p90": 1.67
+      },
+      "path_deg": {
+        "n": 430,
+        "mae": 1.473,
+        "p90": 2.622
+      },
+      "face_deg": {
+        "n": 344,
+        "mae": 0.876,
+        "p90": 1.788
+      },
+      "lateral_mm": {
+        "n": 336,
+        "mae": 3.548,
+        "p90": 7.697
+      },
+      "spin_rpm": {
+        "n": 438,
+        "mae": 599.032,
+        "p90": 1197.746
+      },
+      "axis_deg": {
+        "n": 438,
+        "mae": 8.759,
+        "p90": 17.784
+      },
+      "carry_yd": {
+        "n": 438,
+        "mae": 5.396,
+        "p90": 17.599
+      },
+      "side_yd": {
+        "n": 438,
+        "mae": 2.697,
+        "p90": 6.483
+      }
+    },
+    "stress": {
+      "attempts": 120,
+      "events": 120,
+      "reads": 90,
+      "ms_p50_p95": [
+        12.13,
+        20.93
+      ],
+      "passes": 82,
+      "wrong_side": 1,
+      "marked": 86,
+      "speed_mps": {
+        "n": 90,
+        "mae": 0.513,
+        "p90": 1.156
+      },
+      "elevation_deg": {
+        "n": 90,
+        "mae": 0.293,
+        "p90": 0.528
+      },
+      "azimuth_deg": {
+        "n": 90,
+        "mae": 0.281,
+        "p90": 0.489
+      },
+      "club_mps": {
+        "n": 94,
+        "mae": 1.224,
+        "p90": 2.714
+      },
+      "path_deg": {
+        "n": 94,
+        "mae": 2.592,
+        "p90": 5.025
+      },
+      "face_deg": {
+        "n": 66,
+        "mae": 0.968,
+        "p90": 1.964
+      },
+      "lateral_mm": {
+        "n": 64,
+        "mae": 7.171,
+        "p90": 15.188
+      },
+      "spin_rpm": {
+        "n": 78,
+        "mae": 724.031,
+        "p90": 1354.16
+      },
+      "axis_deg": {
+        "n": 78,
+        "mae": 25.043,
+        "p90": 61.934
+      },
+      "carry_yd": {
+        "n": 78,
+        "mae": 8.429,
+        "p90": 24.978
+      },
+      "side_yd": {
+        "n": 78,
+        "mae": 4.791,
+        "p90": 12.219
+      }
+    },
+    "foam": {
+      "attempts": 120,
+      "events": 120,
+      "reads": 108,
+      "ms_p50_p95": [
+        14.83,
+        20.88
+      ],
+      "passes": 56,
+      "wrong_side": 3,
+      "marked": 84,
+      "speed_mps": {
+        "n": 108,
+        "mae": 0.687,
+        "p90": 1.218
+      },
+      "elevation_deg": {
+        "n": 108,
+        "mae": 1.624,
+        "p90": 2.777
+      },
+      "azimuth_deg": {
+        "n": 108,
+        "mae": 1.297,
+        "p90": 2.25
+      },
+      "club_mps": {
+        "n": 110,
+        "mae": 1.398,
+        "p90": 2.637
+      },
+      "path_deg": {
+        "n": 110,
+        "mae": 1.877,
+        "p90": 3.738
+      },
+      "face_deg": {
+        "n": 90,
+        "mae": 0.736,
+        "p90": 1.514
+      },
+      "lateral_mm": {
+        "n": 88,
+        "mae": 3.607,
+        "p90": 7.752
+      },
+      "spin_rpm": {
+        "n": 105,
+        "mae": 768.907,
+        "p90": 1513.6
+      },
+      "axis_deg": {
+        "n": 105,
+        "mae": 9.651,
+        "p90": 17.109
+      }
+    },
+    "whiff": {
+      "attempts": 120,
+      "events": 0,
+      "reads": 0,
+      "ms_p50_p95": [
+        2.09,
+        3.06
+      ],
+      "false_launches": 0
+    }
+  },
+  "candidate": {
+    "core": {
+      "attempts": 480,
+      "events": 478,
+      "reads": 445,
+      "ms_p50_p95": [
+        16.08,
+        27.6
+      ],
+      "passes": 443,
+      "wrong_side": 0,
+      "marked": 314,
+      "speed_mps": {
+        "n": 445,
+        "mae": 0.222,
+        "p90": 0.448
+      },
+      "elevation_deg": {
+        "n": 445,
+        "mae": 0.16,
+        "p90": 0.3
+      },
+      "azimuth_deg": {
+        "n": 445,
+        "mae": 0.207,
+        "p90": 0.402
+      },
+      "club_mps": {
+        "n": 430,
+        "mae": 0.736,
+        "p90": 1.539
+      },
+      "path_deg": {
+        "n": 430,
+        "mae": 1.473,
+        "p90": 2.622
+      },
+      "face_deg": {
+        "n": 344,
+        "mae": 0.779,
+        "p90": 1.532
+      },
+      "lateral_mm": {
+        "n": 336,
+        "mae": 3.084,
+        "p90": 6.834
+      },
+      "spin_rpm": {
+        "n": 442,
+        "mae": 565.666,
+        "p90": 1183.444
+      },
+      "axis_deg": {
+        "n": 442,
+        "mae": 7.396,
+        "p90": 14.788
+      },
+      "carry_yd": {
+        "n": 442,
+        "mae": 4.952,
+        "p90": 15.257
+      },
+      "side_yd": {
+        "n": 442,
+        "mae": 1.924,
+        "p90": 4.824
+      }
+    },
+    "stress": {
+      "attempts": 120,
+      "events": 120,
+      "reads": 90,
+      "ms_p50_p95": [
+        13.16,
+        21.73
+      ],
+      "passes": 87,
+      "wrong_side": 1,
+      "marked": 86,
+      "speed_mps": {
+        "n": 90,
+        "mae": 0.325,
+        "p90": 0.756
+      },
+      "elevation_deg": {
+        "n": 90,
+        "mae": 0.249,
+        "p90": 0.398
+      },
+      "azimuth_deg": {
+        "n": 90,
+        "mae": 0.263,
+        "p90": 0.439
+      },
+      "club_mps": {
+        "n": 94,
+        "mae": 1.171,
+        "p90": 2.636
+      },
+      "path_deg": {
+        "n": 94,
+        "mae": 2.592,
+        "p90": 5.025
+      },
+      "face_deg": {
+        "n": 66,
+        "mae": 0.822,
+        "p90": 1.918
+      },
+      "lateral_mm": {
+        "n": 64,
+        "mae": 6.362,
+        "p90": 13.819
+      },
+      "spin_rpm": {
+        "n": 80,
+        "mae": 646.469,
+        "p90": 1090.424
+      },
+      "axis_deg": {
+        "n": 80,
+        "mae": 26.749,
+        "p90": 79.242
+      },
+      "carry_yd": {
+        "n": 80,
+        "mae": 8.915,
+        "p90": 22.265
+      },
+      "side_yd": {
+        "n": 80,
+        "mae": 4.2,
+        "p90": 11.808
+      }
+    },
+    "foam": {
+      "attempts": 120,
+      "events": 120,
+      "reads": 108,
+      "ms_p50_p95": [
+        15.55,
+        20.87
+      ],
+      "passes": 60,
+      "wrong_side": 3,
+      "marked": 84,
+      "speed_mps": {
+        "n": 108,
+        "mae": 0.623,
+        "p90": 1.119
+      },
+      "elevation_deg": {
+        "n": 108,
+        "mae": 1.633,
+        "p90": 2.769
+      },
+      "azimuth_deg": {
+        "n": 108,
+        "mae": 1.322,
+        "p90": 2.289
+      },
+      "club_mps": {
+        "n": 110,
+        "mae": 1.409,
+        "p90": 2.777
+      },
+      "path_deg": {
+        "n": 110,
+        "mae": 1.877,
+        "p90": 3.738
+      },
+      "face_deg": {
+        "n": 90,
+        "mae": 0.623,
+        "p90": 1.463
+      },
+      "lateral_mm": {
+        "n": 88,
+        "mae": 3.225,
+        "p90": 6.988
+      },
+      "spin_rpm": {
+        "n": 105,
+        "mae": 861.325,
+        "p90": 1744.73
+      },
+      "axis_deg": {
+        "n": 105,
+        "mae": 7.898,
+        "p90": 13.877
+      }
+    },
+    "whiff": {
+      "attempts": 120,
+      "events": 0,
+      "reads": 0,
+      "ms_p50_p95": [
+        2.08,
+        3.25
+      ],
+      "false_launches": 0
+    }
+  },
+  "core": {
+    "gained": 30,
+    "lost": 0,
+    "pass_change_pp": 6.25,
+    "interval95_pp": [
+      4.167,
+      8.542
+    ],
+    "paired": {
+      "speed_mps": {
+        "n": 444,
+        "mae_delta": -0.2439,
+        "interval95": [
+          -0.284,
+          -0.206
+        ]
+      },
+      "elevation_deg": {
+        "n": 444,
+        "mae_delta": -0.0151,
+        "interval95": [
+          -0.023,
+          -0.007
+        ]
+      },
+      "azimuth_deg": {
+        "n": 444,
+        "mae_delta": 0.0052,
+        "interval95": [
+          -0.002,
+          0.012
+        ]
+      },
+      "club_mps": {
+        "n": 430,
+        "mae_delta": -0.0517,
+        "interval95": [
+          -0.086,
+          -0.019
+        ]
+      },
+      "path_deg": {
+        "n": 430,
+        "mae_delta": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "face_deg": {
+        "n": 344,
+        "mae_delta": -0.097,
+        "interval95": [
+          -0.149,
+          -0.044
+        ]
+      },
+      "lateral_mm": {
+        "n": 336,
+        "mae_delta": -0.4638,
+        "interval95": [
+          -0.65,
+          -0.281
+        ]
+      },
+      "spin_rpm": {
+        "n": 438,
+        "mae_delta": -31.4452,
+        "interval95": [
+          -60.14,
+          -2.735
+        ]
+      },
+      "axis_deg": {
+        "n": 438,
+        "mae_delta": -1.4947,
+        "interval95": [
+          -2.019,
+          -0.986
+        ]
+      },
+      "carry_yd": {
+        "n": 438,
+        "mae_delta": -0.5265,
+        "interval95": [
+          -0.896,
+          -0.165
+        ]
+      },
+      "side_yd": {
+        "n": 438,
+        "mae_delta": -0.7722,
+        "interval95": [
+          -0.972,
+          -0.576
+        ]
+      }
+    },
+    "groups": {
+      "all": {
+        "paired_carry_yd": {
+          "n": 438,
+          "prior": 5.396,
+          "candidate": 4.869,
+          "interval95": [
+            -0.896,
+            -0.165
+          ]
+        },
+        "prior": {
+          "attempts": 480,
+          "passes": 413,
+          "speed": {
+            "n": 444,
+            "mae": 0.466,
+            "p90": 1.037
+          },
+          "axis": {
+            "n": 438,
+            "mae": 8.759,
+            "p90": 17.784
+          },
+          "rpm": {
+            "n": 438,
+            "mae": 599.032,
+            "p90": 1197.746
+          },
+          "carry": {
+            "n": 438,
+            "mae": 5.396,
+            "p90": 17.599
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 438,
+            "mae": 599.032,
+            "p90": 1197.746
+          },
+          "calculated_axis": {
+            "n": 438,
+            "mae": 8.759,
+            "p90": 17.784
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 480,
+          "passes": 443,
+          "speed": {
+            "n": 445,
+            "mae": 0.222,
+            "p90": 0.448
+          },
+          "axis": {
+            "n": 442,
+            "mae": 7.396,
+            "p90": 14.788
+          },
+          "rpm": {
+            "n": 442,
+            "mae": 565.666,
+            "p90": 1183.444
+          },
+          "carry": {
+            "n": 442,
+            "mae": 4.952,
+            "p90": 15.257
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 442,
+            "mae": 565.666,
+            "p90": 1183.444
+          },
+          "calculated_axis": {
+            "n": 442,
+            "mae": 7.396,
+            "p90": 14.788
+          },
+          "neural_spin": 397,
+          "refined_ball_tracks": 441,
+          "family_reads": 430,
+          "family_correct": 430
+        }
+      },
+      "driver": {
+        "paired_carry_yd": {
+          "n": 109,
+          "prior": 14.747,
+          "candidate": 14.98,
+          "interval95": [
+            -1.07,
+            1.558
+          ]
+        },
+        "prior": {
+          "attempts": 136,
+          "passes": 96,
+          "speed": {
+            "n": 115,
+            "mae": 0.649,
+            "p90": 1.638
+          },
+          "axis": {
+            "n": 109,
+            "mae": 22.195,
+            "p90": 42.682
+          },
+          "rpm": {
+            "n": 109,
+            "mae": 571.262,
+            "p90": 1173.153
+          },
+          "carry": {
+            "n": 109,
+            "mae": 14.747,
+            "p90": 31.2
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 109,
+            "mae": 571.262,
+            "p90": 1173.153
+          },
+          "calculated_axis": {
+            "n": 109,
+            "mae": 22.195,
+            "p90": 42.682
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 136,
+          "passes": 115,
+          "speed": {
+            "n": 116,
+            "mae": 0.3,
+            "p90": 0.586
+          },
+          "axis": {
+            "n": 113,
+            "mae": 21.138,
+            "p90": 54.834
+          },
+          "rpm": {
+            "n": 113,
+            "mae": 548.312,
+            "p90": 1169.519
+          },
+          "carry": {
+            "n": 113,
+            "mae": 14.946,
+            "p90": 32.745
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 113,
+            "mae": 548.312,
+            "p90": 1169.519
+          },
+          "calculated_axis": {
+            "n": 113,
+            "mae": 21.138,
+            "p90": 54.834
+          },
+          "neural_spin": 81,
+          "refined_ball_tracks": 114,
+          "family_reads": 102,
+          "family_correct": 102
+        }
+      },
+      "irons_wedges": {
+        "paired_carry_yd": {
+          "n": 329,
+          "prior": 2.298,
+          "candidate": 1.52,
+          "interval95": [
+            -0.995,
+            -0.561
+          ]
+        },
+        "prior": {
+          "attempts": 344,
+          "passes": 317,
+          "speed": {
+            "n": 329,
+            "mae": 0.402,
+            "p90": 0.908
+          },
+          "axis": {
+            "n": 329,
+            "mae": 4.308,
+            "p90": 9.43
+          },
+          "rpm": {
+            "n": 329,
+            "mae": 608.233,
+            "p90": 1196.748
+          },
+          "carry": {
+            "n": 329,
+            "mae": 2.298,
+            "p90": 5.218
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 329,
+            "mae": 608.233,
+            "p90": 1196.748
+          },
+          "calculated_axis": {
+            "n": 329,
+            "mae": 4.308,
+            "p90": 9.43
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 344,
+          "passes": 328,
+          "speed": {
+            "n": 329,
+            "mae": 0.195,
+            "p90": 0.393
+          },
+          "axis": {
+            "n": 329,
+            "mae": 2.677,
+            "p90": 6.008
+          },
+          "rpm": {
+            "n": 329,
+            "mae": 571.626,
+            "p90": 1187.184
+          },
+          "carry": {
+            "n": 329,
+            "mae": 1.52,
+            "p90": 3.426
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 329,
+            "mae": 571.626,
+            "p90": 1187.184
+          },
+          "calculated_axis": {
+            "n": 329,
+            "mae": 2.677,
+            "p90": 6.008
+          },
+          "neural_spin": 316,
+          "refined_ball_tracks": 327,
+          "family_reads": 328,
+          "family_correct": 328
+        }
+      },
+      "marked": {
+        "paired_carry_yd": {
+          "n": 276,
+          "prior": 5.951,
+          "candidate": 4.803,
+          "interval95": [
+            -1.633,
+            -0.661
+          ]
+        },
+        "prior": {
+          "attempts": 314,
+          "passes": 249,
+          "speed": {
+            "n": 280,
+            "mae": 0.608,
+            "p90": 1.36
+          },
+          "axis": {
+            "n": 276,
+            "mae": 8.856,
+            "p90": 19.252
+          },
+          "rpm": {
+            "n": 276,
+            "mae": 617.692,
+            "p90": 1227.624
+          },
+          "carry": {
+            "n": 276,
+            "mae": 5.951,
+            "p90": 17.634
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 276,
+            "mae": 617.692,
+            "p90": 1227.624
+          },
+          "calculated_axis": {
+            "n": 276,
+            "mae": 8.856,
+            "p90": 19.252
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 314,
+          "passes": 279,
+          "speed": {
+            "n": 281,
+            "mae": 0.252,
+            "p90": 0.502
+          },
+          "axis": {
+            "n": 278,
+            "mae": 7.783,
+            "p90": 18.186
+          },
+          "rpm": {
+            "n": 278,
+            "mae": 578.563,
+            "p90": 1180.592
+          },
+          "carry": {
+            "n": 278,
+            "mae": 4.865,
+            "p90": 13.812
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 278,
+            "mae": 578.563,
+            "p90": 1180.592
+          },
+          "calculated_axis": {
+            "n": 278,
+            "mae": 7.783,
+            "p90": 18.186
+          },
+          "neural_spin": 251,
+          "refined_ball_tracks": 277,
+          "family_reads": 277,
+          "family_correct": 277
+        }
+      },
+      "unmarked": {
+        "paired_carry_yd": {
+          "n": 162,
+          "prior": 4.451,
+          "candidate": 4.982,
+          "interval95": [
+            0.046,
+            1.068
+          ]
+        },
+        "prior": {
+          "attempts": 166,
+          "passes": 164,
+          "speed": {
+            "n": 164,
+            "mae": 0.223,
+            "p90": 0.481
+          },
+          "axis": {
+            "n": 162,
+            "mae": 8.595,
+            "p90": 15.205
+          },
+          "rpm": {
+            "n": 162,
+            "mae": 567.241,
+            "p90": 1133.58
+          },
+          "carry": {
+            "n": 162,
+            "mae": 4.451,
+            "p90": 16.264
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 162,
+            "mae": 567.241,
+            "p90": 1133.58
+          },
+          "calculated_axis": {
+            "n": 162,
+            "mae": 8.595,
+            "p90": 15.205
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 166,
+          "passes": 164,
+          "speed": {
+            "n": 164,
+            "mae": 0.172,
+            "p90": 0.354
+          },
+          "axis": {
+            "n": 164,
+            "mae": 6.741,
+            "p90": 8.994
+          },
+          "rpm": {
+            "n": 164,
+            "mae": 543.803,
+            "p90": 1176.792
+          },
+          "carry": {
+            "n": 164,
+            "mae": 5.1,
+            "p90": 18.338
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 164,
+            "mae": 543.803,
+            "p90": 1176.792
+          },
+          "calculated_axis": {
+            "n": 164,
+            "mae": 6.741,
+            "p90": 8.994
+          },
+          "neural_spin": 146,
+          "refined_ball_tracks": 164,
+          "family_reads": 153,
+          "family_correct": 153
+        }
+      },
+      "dim": {
+        "paired_carry_yd": {
+          "n": 223,
+          "prior": 4.551,
+          "candidate": 4.297,
+          "interval95": [
+            -0.733,
+            0.253
+          ]
+        },
+        "prior": {
+          "attempts": 236,
+          "passes": 209,
+          "speed": {
+            "n": 226,
+            "mae": 0.46,
+            "p90": 1.069
+          },
+          "axis": {
+            "n": 223,
+            "mae": 8.721,
+            "p90": 16.757
+          },
+          "rpm": {
+            "n": 223,
+            "mae": 549.233,
+            "p90": 1129.336
+          },
+          "carry": {
+            "n": 223,
+            "mae": 4.551,
+            "p90": 10.802
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 223,
+            "mae": 549.233,
+            "p90": 1129.336
+          },
+          "calculated_axis": {
+            "n": 223,
+            "mae": 8.721,
+            "p90": 16.757
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 236,
+          "passes": 225,
+          "speed": {
+            "n": 227,
+            "mae": 0.229,
+            "p90": 0.443
+          },
+          "axis": {
+            "n": 226,
+            "mae": 7.353,
+            "p90": 12.2
+          },
+          "rpm": {
+            "n": 226,
+            "mae": 539.455,
+            "p90": 1165.09
+          },
+          "carry": {
+            "n": 226,
+            "mae": 4.488,
+            "p90": 11.875
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 226,
+            "mae": 539.455,
+            "p90": 1165.09
+          },
+          "calculated_axis": {
+            "n": 226,
+            "mae": 7.353,
+            "p90": 12.2
+          },
+          "neural_spin": 211,
+          "refined_ball_tracks": 225,
+          "family_reads": 221,
+          "family_correct": 221
+        }
+      },
+      "bright": {
+        "paired_carry_yd": {
+          "n": 215,
+          "prior": 6.272,
+          "candidate": 5.463,
+          "interval95": [
+            -1.369,
+            -0.243
+          ]
+        },
+        "prior": {
+          "attempts": 244,
+          "passes": 204,
+          "speed": {
+            "n": 218,
+            "mae": 0.472,
+            "p90": 1.009
+          },
+          "axis": {
+            "n": 215,
+            "mae": 8.799,
+            "p90": 20.468
+          },
+          "rpm": {
+            "n": 215,
+            "mae": 650.685,
+            "p90": 1222.74
+          },
+          "carry": {
+            "n": 215,
+            "mae": 6.272,
+            "p90": 20.474
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 215,
+            "mae": 650.685,
+            "p90": 1222.74
+          },
+          "calculated_axis": {
+            "n": 215,
+            "mae": 8.799,
+            "p90": 20.468
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 244,
+          "passes": 218,
+          "speed": {
+            "n": 218,
+            "mae": 0.215,
+            "p90": 0.451
+          },
+          "axis": {
+            "n": 216,
+            "mae": 7.442,
+            "p90": 17.327
+          },
+          "rpm": {
+            "n": 216,
+            "mae": 593.09,
+            "p90": 1204.45
+          },
+          "carry": {
+            "n": 216,
+            "mae": 5.438,
+            "p90": 17.516
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 216,
+            "mae": 593.09,
+            "p90": 1204.45
+          },
+          "calculated_axis": {
+            "n": 216,
+            "mae": 7.442,
+            "p90": 17.327
+          },
+          "neural_spin": 186,
+          "refined_ball_tracks": 216,
+          "family_reads": 209,
+          "family_correct": 209
+        }
+      }
+    }
+  },
+  "stress": {
+    "gained": 5,
+    "lost": 0,
+    "pass_change_pp": 4.167,
+    "interval95_pp": [
+      0.833,
+      8.333
+    ],
+    "paired": {
+      "speed_mps": {
+        "n": 90,
+        "mae_delta": -0.1878,
+        "interval95": [
+          -0.281,
+          -0.097
+        ]
+      },
+      "elevation_deg": {
+        "n": 90,
+        "mae_delta": -0.044,
+        "interval95": [
+          -0.07,
+          -0.022
+        ]
+      },
+      "azimuth_deg": {
+        "n": 90,
+        "mae_delta": -0.0173,
+        "interval95": [
+          -0.036,
+          -0.0
+        ]
+      },
+      "club_mps": {
+        "n": 94,
+        "mae_delta": -0.0536,
+        "interval95": [
+          -0.147,
+          0.043
+        ]
+      },
+      "path_deg": {
+        "n": 94,
+        "mae_delta": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "face_deg": {
+        "n": 66,
+        "mae_delta": -0.1459,
+        "interval95": [
+          -0.272,
+          -0.032
+        ]
+      },
+      "lateral_mm": {
+        "n": 64,
+        "mae_delta": -0.8087,
+        "interval95": [
+          -1.406,
+          -0.217
+        ]
+      },
+      "spin_rpm": {
+        "n": 78,
+        "mae_delta": -67.7839,
+        "interval95": [
+          -163.215,
+          24.26
+        ]
+      },
+      "axis_deg": {
+        "n": 78,
+        "mae_delta": -1.1985,
+        "interval95": [
+          -2.498,
+          0.026
+        ]
+      },
+      "carry_yd": {
+        "n": 78,
+        "mae_delta": -0.7505,
+        "interval95": [
+          -2.328,
+          0.705
+        ]
+      },
+      "side_yd": {
+        "n": 78,
+        "mae_delta": -0.6168,
+        "interval95": [
+          -1.164,
+          -0.143
+        ]
+      }
+    },
+    "groups": {
+      "all": {
+        "paired_carry_yd": {
+          "n": 78,
+          "prior": 8.429,
+          "candidate": 7.679,
+          "interval95": [
+            -2.328,
+            0.705
+          ]
+        },
+        "prior": {
+          "attempts": 120,
+          "passes": 82,
+          "speed": {
+            "n": 90,
+            "mae": 0.513,
+            "p90": 1.156
+          },
+          "axis": {
+            "n": 78,
+            "mae": 25.043,
+            "p90": 61.934
+          },
+          "rpm": {
+            "n": 78,
+            "mae": 724.031,
+            "p90": 1354.16
+          },
+          "carry": {
+            "n": 78,
+            "mae": 8.429,
+            "p90": 24.978
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 78,
+            "mae": 724.031,
+            "p90": 1354.16
+          },
+          "calculated_axis": {
+            "n": 78,
+            "mae": 25.043,
+            "p90": 61.934
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 120,
+          "passes": 87,
+          "speed": {
+            "n": 90,
+            "mae": 0.325,
+            "p90": 0.756
+          },
+          "axis": {
+            "n": 80,
+            "mae": 26.749,
+            "p90": 79.242
+          },
+          "rpm": {
+            "n": 80,
+            "mae": 646.469,
+            "p90": 1090.424
+          },
+          "carry": {
+            "n": 80,
+            "mae": 8.915,
+            "p90": 22.265
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 80,
+            "mae": 646.469,
+            "p90": 1090.424
+          },
+          "calculated_axis": {
+            "n": 80,
+            "mae": 26.749,
+            "p90": 79.242
+          },
+          "neural_spin": 67,
+          "refined_ball_tracks": 90,
+          "family_reads": 94,
+          "family_correct": 93
+        }
+      },
+      "driver": {
+        "paired_carry_yd": {
+          "n": 24,
+          "prior": 18.893,
+          "candidate": 18.179,
+          "interval95": [
+            -5.276,
+            3.265
+          ]
+        },
+        "prior": {
+          "attempts": 43,
+          "passes": 26,
+          "speed": {
+            "n": 30,
+            "mae": 0.714,
+            "p90": 1.839
+          },
+          "axis": {
+            "n": 24,
+            "mae": 46.64,
+            "p90": 119.213
+          },
+          "rpm": {
+            "n": 24,
+            "mae": 802.548,
+            "p90": 1391.708
+          },
+          "carry": {
+            "n": 24,
+            "mae": 18.893,
+            "p90": 38.554
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 24,
+            "mae": 802.548,
+            "p90": 1391.708
+          },
+          "calculated_axis": {
+            "n": 24,
+            "mae": 46.64,
+            "p90": 119.213
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 43,
+          "passes": 28,
+          "speed": {
+            "n": 30,
+            "mae": 0.556,
+            "p90": 1.197
+          },
+          "axis": {
+            "n": 26,
+            "mae": 53.557,
+            "p90": 128.217
+          },
+          "rpm": {
+            "n": 26,
+            "mae": 636.258,
+            "p90": 1075.024
+          },
+          "carry": {
+            "n": 26,
+            "mae": 21.176,
+            "p90": 48.002
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 26,
+            "mae": 636.258,
+            "p90": 1075.024
+          },
+          "calculated_axis": {
+            "n": 26,
+            "mae": 53.557,
+            "p90": 128.217
+          },
+          "neural_spin": 19,
+          "refined_ball_tracks": 30,
+          "family_reads": 31,
+          "family_correct": 30
+        }
+      },
+      "irons_wedges": {
+        "paired_carry_yd": {
+          "n": 54,
+          "prior": 3.779,
+          "candidate": 3.012,
+          "interval95": [
+            -2.027,
+            0.287
+          ]
+        },
+        "prior": {
+          "attempts": 77,
+          "passes": 56,
+          "speed": {
+            "n": 60,
+            "mae": 0.412,
+            "p90": 0.983
+          },
+          "axis": {
+            "n": 54,
+            "mae": 15.445,
+            "p90": 31.221
+          },
+          "rpm": {
+            "n": 54,
+            "mae": 689.135,
+            "p90": 1320.343
+          },
+          "carry": {
+            "n": 54,
+            "mae": 3.779,
+            "p90": 7.263
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 54,
+            "mae": 689.135,
+            "p90": 1320.343
+          },
+          "calculated_axis": {
+            "n": 54,
+            "mae": 15.445,
+            "p90": 31.221
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 77,
+          "passes": 59,
+          "speed": {
+            "n": 60,
+            "mae": 0.209,
+            "p90": 0.411
+          },
+          "axis": {
+            "n": 54,
+            "mae": 13.841,
+            "p90": 31.144
+          },
+          "rpm": {
+            "n": 54,
+            "mae": 651.385,
+            "p90": 1206.536
+          },
+          "carry": {
+            "n": 54,
+            "mae": 3.012,
+            "p90": 5.731
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 54,
+            "mae": 651.385,
+            "p90": 1206.536
+          },
+          "calculated_axis": {
+            "n": 54,
+            "mae": 13.841,
+            "p90": 31.144
+          },
+          "neural_spin": 48,
+          "refined_ball_tracks": 60,
+          "family_reads": 63,
+          "family_correct": 63
+        }
+      },
+      "marked": {
+        "paired_carry_yd": {
+          "n": 55,
+          "prior": 8.691,
+          "candidate": 7.658,
+          "interval95": [
+            -3.305,
+            0.909
+          ]
+        },
+        "prior": {
+          "attempts": 86,
+          "passes": 55,
+          "speed": {
+            "n": 63,
+            "mae": 0.6,
+            "p90": 1.396
+          },
+          "axis": {
+            "n": 55,
+            "mae": 21.263,
+            "p90": 36.268
+          },
+          "rpm": {
+            "n": 55,
+            "mae": 765.216,
+            "p90": 1429.235
+          },
+          "carry": {
+            "n": 55,
+            "mae": 8.691,
+            "p90": 26.139
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 55,
+            "mae": 765.216,
+            "p90": 1429.235
+          },
+          "calculated_axis": {
+            "n": 55,
+            "mae": 21.263,
+            "p90": 36.268
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 86,
+          "passes": 60,
+          "speed": {
+            "n": 63,
+            "mae": 0.331,
+            "p90": 0.718
+          },
+          "axis": {
+            "n": 57,
+            "mae": 25.014,
+            "p90": 42.099
+          },
+          "rpm": {
+            "n": 57,
+            "mae": 682.949,
+            "p90": 1154.761
+          },
+          "carry": {
+            "n": 57,
+            "mae": 9.394,
+            "p90": 22.388
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 57,
+            "mae": 682.949,
+            "p90": 1154.761
+          },
+          "calculated_axis": {
+            "n": 57,
+            "mae": 25.014,
+            "p90": 42.099
+          },
+          "neural_spin": 50,
+          "refined_ball_tracks": 63,
+          "family_reads": 69,
+          "family_correct": 68
+        }
+      },
+      "unmarked": {
+        "paired_carry_yd": {
+          "n": 23,
+          "prior": 7.803,
+          "candidate": 7.729,
+          "interval95": [
+            -1.471,
+            1.123
+          ]
+        },
+        "prior": {
+          "attempts": 34,
+          "passes": 27,
+          "speed": {
+            "n": 27,
+            "mae": 0.308,
+            "p90": 0.507
+          },
+          "axis": {
+            "n": 23,
+            "mae": 34.084,
+            "p90": 104.161
+          },
+          "rpm": {
+            "n": 23,
+            "mae": 625.547,
+            "p90": 1063.826
+          },
+          "carry": {
+            "n": 23,
+            "mae": 7.803,
+            "p90": 20.591
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 23,
+            "mae": 625.547,
+            "p90": 1063.826
+          },
+          "calculated_axis": {
+            "n": 23,
+            "mae": 34.084,
+            "p90": 104.161
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 34,
+          "passes": 27,
+          "speed": {
+            "n": 27,
+            "mae": 0.309,
+            "p90": 0.669
+          },
+          "axis": {
+            "n": 23,
+            "mae": 31.048,
+            "p90": 103.579
+          },
+          "rpm": {
+            "n": 23,
+            "mae": 556.061,
+            "p90": 1036.695
+          },
+          "carry": {
+            "n": 23,
+            "mae": 7.729,
+            "p90": 17.385
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 23,
+            "mae": 556.061,
+            "p90": 1036.695
+          },
+          "calculated_axis": {
+            "n": 23,
+            "mae": 31.048,
+            "p90": 103.579
+          },
+          "neural_spin": 17,
+          "refined_ball_tracks": 27,
+          "family_reads": 25,
+          "family_correct": 25
+        }
+      },
+      "dim": {
+        "paired_carry_yd": {
+          "n": 34,
+          "prior": 8.691,
+          "candidate": 8.392,
+          "interval95": [
+            -2.687,
+            1.878
+          ]
+        },
+        "prior": {
+          "attempts": 55,
+          "passes": 34,
+          "speed": {
+            "n": 42,
+            "mae": 0.677,
+            "p90": 1.797
+          },
+          "axis": {
+            "n": 34,
+            "mae": 24.193,
+            "p90": 40.181
+          },
+          "rpm": {
+            "n": 34,
+            "mae": 633.927,
+            "p90": 1311.598
+          },
+          "carry": {
+            "n": 34,
+            "mae": 8.691,
+            "p90": 28.47
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 34,
+            "mae": 633.927,
+            "p90": 1311.598
+          },
+          "calculated_axis": {
+            "n": 34,
+            "mae": 24.193,
+            "p90": 40.181
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 55,
+          "passes": 39,
+          "speed": {
+            "n": 42,
+            "mae": 0.398,
+            "p90": 0.779
+          },
+          "axis": {
+            "n": 36,
+            "mae": 28.848,
+            "p90": 65.919
+          },
+          "rpm": {
+            "n": 36,
+            "mae": 617.381,
+            "p90": 1197.148
+          },
+          "carry": {
+            "n": 36,
+            "mae": 11.1,
+            "p90": 34.224
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 36,
+            "mae": 617.381,
+            "p90": 1197.148
+          },
+          "calculated_axis": {
+            "n": 36,
+            "mae": 28.848,
+            "p90": 65.919
+          },
+          "neural_spin": 35,
+          "refined_ball_tracks": 42,
+          "family_reads": 48,
+          "family_correct": 47
+        }
+      },
+      "bright": {
+        "paired_carry_yd": {
+          "n": 44,
+          "prior": 8.227,
+          "candidate": 7.127,
+          "interval95": [
+            -3.38,
+            0.685
+          ]
+        },
+        "prior": {
+          "attempts": 65,
+          "passes": 48,
+          "speed": {
+            "n": 48,
+            "mae": 0.368,
+            "p90": 0.986
+          },
+          "axis": {
+            "n": 44,
+            "mae": 25.7,
+            "p90": 66.017
+          },
+          "rpm": {
+            "n": 44,
+            "mae": 793.657,
+            "p90": 1400.453
+          },
+          "carry": {
+            "n": 44,
+            "mae": 8.227,
+            "p90": 17.745
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 44,
+            "mae": 793.657,
+            "p90": 1400.453
+          },
+          "calculated_axis": {
+            "n": 44,
+            "mae": 25.7,
+            "p90": 66.017
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 65,
+          "passes": 48,
+          "speed": {
+            "n": 48,
+            "mae": 0.261,
+            "p90": 0.565
+          },
+          "axis": {
+            "n": 44,
+            "mae": 25.031,
+            "p90": 75.729
+          },
+          "rpm": {
+            "n": 44,
+            "mae": 670.268,
+            "p90": 1061.71
+          },
+          "carry": {
+            "n": 44,
+            "mae": 7.127,
+            "p90": 19.715
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 44,
+            "mae": 670.268,
+            "p90": 1061.71
+          },
+          "calculated_axis": {
+            "n": 44,
+            "mae": 25.031,
+            "p90": 75.729
+          },
+          "neural_spin": 32,
+          "refined_ball_tracks": 48,
+          "family_reads": 46,
+          "family_correct": 46
+        }
+      }
+    }
+  },
+  "foam": {
+    "gained": 5,
+    "lost": 1,
+    "pass_change_pp": 3.333,
+    "interval95_pp": [
+      0.0,
+      7.5
+    ],
+    "paired": {
+      "speed_mps": {
+        "n": 108,
+        "mae_delta": -0.0643,
+        "interval95": [
+          -0.157,
+          0.022
+        ]
+      },
+      "elevation_deg": {
+        "n": 108,
+        "mae_delta": 0.0092,
+        "interval95": [
+          -0.011,
+          0.03
+        ]
+      },
+      "azimuth_deg": {
+        "n": 108,
+        "mae_delta": 0.0246,
+        "interval95": [
+          0.007,
+          0.043
+        ]
+      },
+      "club_mps": {
+        "n": 110,
+        "mae_delta": 0.0105,
+        "interval95": [
+          -0.059,
+          0.081
+        ]
+      },
+      "path_deg": {
+        "n": 110,
+        "mae_delta": 0.0,
+        "interval95": [
+          0.0,
+          0.0
+        ]
+      },
+      "face_deg": {
+        "n": 90,
+        "mae_delta": -0.1129,
+        "interval95": [
+          -0.227,
+          -0.003
+        ]
+      },
+      "lateral_mm": {
+        "n": 88,
+        "mae_delta": -0.3821,
+        "interval95": [
+          -0.777,
+          0.011
+        ]
+      },
+      "spin_rpm": {
+        "n": 105,
+        "mae_delta": 92.4179,
+        "interval95": [
+          -10.145,
+          195.617
+        ]
+      },
+      "axis_deg": {
+        "n": 105,
+        "mae_delta": -1.7529,
+        "interval95": [
+          -2.999,
+          -0.555
+        ]
+      }
+    },
+    "groups": {
+      "all": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 120,
+          "passes": 56,
+          "speed": {
+            "n": 108,
+            "mae": 0.687,
+            "p90": 1.218
+          },
+          "axis": {
+            "n": 105,
+            "mae": 9.651,
+            "p90": 17.109
+          },
+          "rpm": {
+            "n": 105,
+            "mae": 768.907,
+            "p90": 1513.6
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 105,
+            "mae": 768.907,
+            "p90": 1513.6
+          },
+          "calculated_axis": {
+            "n": 105,
+            "mae": 9.651,
+            "p90": 17.109
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 120,
+          "passes": 60,
+          "speed": {
+            "n": 108,
+            "mae": 0.623,
+            "p90": 1.119
+          },
+          "axis": {
+            "n": 105,
+            "mae": 7.898,
+            "p90": 13.877
+          },
+          "rpm": {
+            "n": 105,
+            "mae": 861.325,
+            "p90": 1744.73
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 105,
+            "mae": 861.325,
+            "p90": 1744.73
+          },
+          "calculated_axis": {
+            "n": 105,
+            "mae": 7.898,
+            "p90": 13.877
+          },
+          "neural_spin": 94,
+          "refined_ball_tracks": 108,
+          "family_reads": 110,
+          "family_correct": 110
+        }
+      },
+      "driver": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 33,
+          "passes": 11,
+          "speed": {
+            "n": 30,
+            "mae": 0.804,
+            "p90": 1.176
+          },
+          "axis": {
+            "n": 27,
+            "mae": 17.916,
+            "p90": 38.867
+          },
+          "rpm": {
+            "n": 27,
+            "mae": 806.731,
+            "p90": 2169.315
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 27,
+            "mae": 806.731,
+            "p90": 2169.315
+          },
+          "calculated_axis": {
+            "n": 27,
+            "mae": 17.916,
+            "p90": 38.867
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 33,
+          "passes": 13,
+          "speed": {
+            "n": 30,
+            "mae": 0.511,
+            "p90": 0.951
+          },
+          "axis": {
+            "n": 27,
+            "mae": 17.35,
+            "p90": 49.307
+          },
+          "rpm": {
+            "n": 27,
+            "mae": 725.075,
+            "p90": 1680.169
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 27,
+            "mae": 725.075,
+            "p90": 1680.169
+          },
+          "calculated_axis": {
+            "n": 27,
+            "mae": 17.35,
+            "p90": 49.307
+          },
+          "neural_spin": 17,
+          "refined_ball_tracks": 30,
+          "family_reads": 25,
+          "family_correct": 25
+        }
+      },
+      "irons_wedges": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 87,
+          "passes": 45,
+          "speed": {
+            "n": 78,
+            "mae": 0.642,
+            "p90": 1.224
+          },
+          "axis": {
+            "n": 78,
+            "mae": 6.79,
+            "p90": 13.529
+          },
+          "rpm": {
+            "n": 78,
+            "mae": 755.814,
+            "p90": 1439.936
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 78,
+            "mae": 755.814,
+            "p90": 1439.936
+          },
+          "calculated_axis": {
+            "n": 78,
+            "mae": 6.79,
+            "p90": 13.529
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 87,
+          "passes": 47,
+          "speed": {
+            "n": 78,
+            "mae": 0.666,
+            "p90": 1.17
+          },
+          "axis": {
+            "n": 78,
+            "mae": 4.626,
+            "p90": 10.187
+          },
+          "rpm": {
+            "n": 78,
+            "mae": 908.488,
+            "p90": 1736.174
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 78,
+            "mae": 908.488,
+            "p90": 1736.174
+          },
+          "calculated_axis": {
+            "n": 78,
+            "mae": 4.626,
+            "p90": 10.187
+          },
+          "neural_spin": 77,
+          "refined_ball_tracks": 78,
+          "family_reads": 85,
+          "family_correct": 85
+        }
+      },
+      "marked": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 84,
+          "passes": 37,
+          "speed": {
+            "n": 75,
+            "mae": 0.717,
+            "p90": 1.245
+          },
+          "axis": {
+            "n": 73,
+            "mae": 10.079,
+            "p90": 16.854
+          },
+          "rpm": {
+            "n": 73,
+            "mae": 751.53,
+            "p90": 1490.233
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 73,
+            "mae": 751.53,
+            "p90": 1490.233
+          },
+          "calculated_axis": {
+            "n": 73,
+            "mae": 10.079,
+            "p90": 16.854
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 84,
+          "passes": 41,
+          "speed": {
+            "n": 75,
+            "mae": 0.627,
+            "p90": 1.132
+          },
+          "axis": {
+            "n": 73,
+            "mae": 7.854,
+            "p90": 12.714
+          },
+          "rpm": {
+            "n": 73,
+            "mae": 917.771,
+            "p90": 1762.6
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 73,
+            "mae": 917.771,
+            "p90": 1762.6
+          },
+          "calculated_axis": {
+            "n": 73,
+            "mae": 7.854,
+            "p90": 12.714
+          },
+          "neural_spin": 66,
+          "refined_ball_tracks": 75,
+          "family_reads": 76,
+          "family_correct": 76
+        }
+      },
+      "unmarked": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 36,
+          "passes": 19,
+          "speed": {
+            "n": 33,
+            "mae": 0.619,
+            "p90": 1.141
+          },
+          "axis": {
+            "n": 32,
+            "mae": 8.674,
+            "p90": 18.201
+          },
+          "rpm": {
+            "n": 32,
+            "mae": 808.548,
+            "p90": 1803.065
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 32,
+            "mae": 808.548,
+            "p90": 1803.065
+          },
+          "calculated_axis": {
+            "n": 32,
+            "mae": 8.674,
+            "p90": 18.201
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 36,
+          "passes": 19,
+          "speed": {
+            "n": 33,
+            "mae": 0.615,
+            "p90": 0.968
+          },
+          "axis": {
+            "n": 32,
+            "mae": 7.998,
+            "p90": 14.33
+          },
+          "rpm": {
+            "n": 32,
+            "mae": 732.557,
+            "p90": 1385.281
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 32,
+            "mae": 732.557,
+            "p90": 1385.281
+          },
+          "calculated_axis": {
+            "n": 32,
+            "mae": 7.998,
+            "p90": 14.33
+          },
+          "neural_spin": 28,
+          "refined_ball_tracks": 33,
+          "family_reads": 34,
+          "family_correct": 34
+        }
+      },
+      "dim": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 65,
+          "passes": 34,
+          "speed": {
+            "n": 58,
+            "mae": 0.587,
+            "p90": 1.135
+          },
+          "axis": {
+            "n": 56,
+            "mae": 7.731,
+            "p90": 15.196
+          },
+          "rpm": {
+            "n": 56,
+            "mae": 735.305,
+            "p90": 1498.855
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 56,
+            "mae": 735.305,
+            "p90": 1498.855
+          },
+          "calculated_axis": {
+            "n": 56,
+            "mae": 7.731,
+            "p90": 15.196
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 65,
+          "passes": 37,
+          "speed": {
+            "n": 58,
+            "mae": 0.631,
+            "p90": 1.047
+          },
+          "axis": {
+            "n": 56,
+            "mae": 5.935,
+            "p90": 12.762
+          },
+          "rpm": {
+            "n": 56,
+            "mae": 789.03,
+            "p90": 1621.284
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 56,
+            "mae": 789.03,
+            "p90": 1621.284
+          },
+          "calculated_axis": {
+            "n": 56,
+            "mae": 5.935,
+            "p90": 12.762
+          },
+          "neural_spin": 51,
+          "refined_ball_tracks": 58,
+          "family_reads": 60,
+          "family_correct": 60
+        }
+      },
+      "bright": {
+        "paired_carry_yd": {
+          "n": 0
+        },
+        "prior": {
+          "attempts": 55,
+          "passes": 22,
+          "speed": {
+            "n": 50,
+            "mae": 0.804,
+            "p90": 1.344
+          },
+          "axis": {
+            "n": 49,
+            "mae": 11.845,
+            "p90": 20.644
+          },
+          "rpm": {
+            "n": 49,
+            "mae": 807.309,
+            "p90": 1719.115
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 49,
+            "mae": 807.309,
+            "p90": 1719.115
+          },
+          "calculated_axis": {
+            "n": 49,
+            "mae": 11.845,
+            "p90": 20.644
+          },
+          "neural_spin": 0,
+          "refined_ball_tracks": 0,
+          "family_reads": 0,
+          "family_correct": 0
+        },
+        "candidate": {
+          "attempts": 55,
+          "passes": 23,
+          "speed": {
+            "n": 50,
+            "mae": 0.613,
+            "p90": 1.149
+          },
+          "axis": {
+            "n": 49,
+            "mae": 10.141,
+            "p90": 17.365
+          },
+          "rpm": {
+            "n": 49,
+            "mae": 943.947,
+            "p90": 1756.775
+          },
+          "carry": {
+            "n": 0
+          },
+          "optical": 0,
+          "optical_accurate": 0,
+          "unmarked_optical": 0,
+          "calculated_rpm": {
+            "n": 49,
+            "mae": 943.947,
+            "p90": 1756.775
+          },
+          "calculated_axis": {
+            "n": 49,
+            "mae": 10.141,
+            "p90": 17.365
+          },
+          "neural_spin": 43,
+          "refined_ball_tracks": 50,
+          "family_reads": 50,
+          "family_correct": 50
+        }
+      }
+    }
+  }
+}

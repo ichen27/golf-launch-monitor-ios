@@ -10,7 +10,7 @@ from math import cos, hypot, radians, sin
 import numpy as np
 
 from flight import INITIAL, RADIUS, FoamAir, step
-from vision.curriculum import Club
+from vision.curriculum import BAG, Club
 from vision.impact import Delivery, direction, unit
 from vision.paired_contact import impact, launch_values
 
@@ -35,6 +35,16 @@ for loft in range(44, 65, 2):
     name = {46: "PW", 50: "GW", 56: "SW", 60: "LW"}.get(loft, f"{loft}°")
     CLUBS[name] = Club("wedge", loft, 80 - 0.42 * (loft - 44), 0.884, 0.291)
 CLUBS["Putter"] = Club("putter", 3, 9, 0.86, 0.35)
+
+# Preserve the published 33-club matrix, its sequence and benchmark seeds.
+# Engine replays additionally accept the complete picker, including distinct
+# explicit loft selections even where the nominal loft matches a generic club.
+ENGINE_CLUBS = BAG | CLUBS
+for loft in range(44, 65, 2):
+    group = "PW" if loft <= 48 else "GW" if loft <= 52 else "SW" if loft <= 56 else "LW"
+    ENGINE_CLUBS[f"{group}{loft}°"] = Club(
+        "wedge", loft, 80 - 0.42 * (loft - 44), 0.908 - 0.0016 * (loft - 46), 0.291
+    )
 
 EXTRA = {
     "driver": ("sky", "low-drive", "long-drive", "400-yard", "pop-up"),
@@ -396,9 +406,7 @@ class MatrixSwing(Delivery):
     """Use the delivery arc and shaft, with explicit impact location and launch."""
 
     def __init__(self, s):
-        from vision.curriculum import BAG
-
-        c = (BAG if "curriculum" in s else CLUBS)[s["club"]]
+        c = (BAG if "curriculum" in s else ENGINE_CLUBS)[s["club"]]
         self.net = s.get("net")
         self.downswing = s.get("downswing")
         self.metrics = [s["speed"] * s["loss"], s["path"], s["attack"]]

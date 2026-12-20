@@ -46,6 +46,8 @@ def predict(runner, path):
     if meta["mode"] != "portrait" or meta.get("station") != "trailArm":
         raise ValueError(f"Expected trail-arm camera metadata in {path}")
     payload = {key: meta[key] for key in FIELDS}
+    if "teeMM" in meta:
+        payload["teeMM"] = meta["teeMM"]
     data = json.dumps(dict(payload, id=path.stem), allow_nan=False).encode()
     runner.stdin.write(struct.pack("<I", len(data)))
     runner.stdin.write(data)

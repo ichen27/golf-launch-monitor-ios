@@ -39,6 +39,7 @@ iOS/Fixtures/FlightProfile.json
 
 # Header-only roster for field validation
 !examples/validation/attempts.csv
+!examples/validation/portrait-attempts.csv
 
 # On-device trajectory release weights
 iOS/Fixtures/DenseBall.bin

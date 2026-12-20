@@ -2,7 +2,7 @@
 
 Practice offline with simulated shots on five coastal greens. Select **Tour Range** in [SwingScope Golf](../Unity/README.md), or use the standalone macOS player below. In Golf, **Back to Golf** returns to the round or practice session you left.
 
-The [shared scenery guide](../Unity/README.md#shared-scenery) explains how the other maps use the Tour renderer and where their shot models differ.
+The [shared scenery guide](../Unity/README.md#shared-scenery) explains how the other maps use the Tour renderer. The downloadable 0.6.0 players and screenshots below predate the shared physics integration. Build the current checkout to use it.
 
 Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **G** to inspect the sand and flag up close and **Space** to hit from the tee. Compare the [previous tee view](https://github.com/ichen27/golf-launch-monitor-ios/blob/tour-range-v0.2.2/examples/tour/tee.png) from the same camera.
 
@@ -62,15 +62,29 @@ Press **Tab** to scout the landing area, then press **Space** or click **HIT**. 
 
 [Daylight Warmth](../Unity/README.md#shared-scenery) controls the shared sun, turf, tree and sky palette. The terrain, pins, markers and ball share one 3D world. The [overhead map](../Unity/README.md#read-the-overhead-map) captures the same planting, bunker contours and ocean. Click a yardage or a dot to switch targets. The camera turns with your aim and can follow a shot all the way to its resting point. The wind moves the grass and flags, and waves break around the rocks. The distant headlands are meshes. A panoramic sky follows the viewing direction. The ocean surface uses animated wave shading and shoreline foam. The [earlier version](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/tour-range-v0.1.0) is available for comparison.
 
-The same height function shapes the mesh and feeds the flight model for impacts and roll. Suggested power is calibrated for a straight shot in calm air from the elevated tee. The range is fictional. Trees and shoreline rocks are decorative, the overhead map is illustrative and the distances are simulated. The sample has no live sensor feed, persistent shot log or iOS build.
+The same height function shapes the mesh and feeds the flight model for impacts and roll. Suggested power is calibrated for a straight shot in calm air from the elevated tee. The range is fictional. Trees and shoreline rocks are decorative, the overhead map is illustrative and the distances are simulated. The standalone sample has no live sensor feed or persistent shot log. Dimple also embeds this scene for practice on iPhone.
 
 The scene, controls and test driver are in [Assets/Tour](../Unity/Assets/Tour). Shared models and shaders are in [Assets/CoastalKit](../Unity/Assets/CoastalKit). The shot integrator is shared with the other modes. The sample adds a surface lookup for its own greens, sand, water, fairway and rough. See [course data notes](PEBBLE.md) for the separate course included in the project. Existing third-party terms apply. No additional redistribution license is granted.
+
+### Shared physics in current builds
+
+On macOS and iOS, [GolfFlight](../Unity/Assets/GolfFlight.cs) calls the same [gameplay adapter](../course/physics.js) and [flight solver](../course/engine/flight.js) as Dimple. The local [JavaScriptCore bridge](../Unity/Assets/DimplePhysics.cs) loads a bundled program once and passes numeric launch inputs and synchronous terrain queries. No network connection is needed. Tour Range uses the course's own slopes and bunker profiles, so its carry and roll can differ from Physics Lab's level fairway. The [player adapter](../course/engine/unity.js) samples by elapsed time for animation and preserves first contact and rest. Arc Lab's WebGL viewer continues to receive precomputed paths from the browser.
+
+After changing the solver, rebuild its Unity text asset from the repository root and verify agreement with the gameplay code.
+
+```sh
+npm ci --prefix course
+node course/engine/unity-build.js
+node --test course/engine/unity.test.js
+```
+
+Refresh the [course fixtures and player](../Unity/README.md#rebuild-the-layers-and-verify) after flight changes. An iOS export links the public JavaScriptCore framework to UnityFramework. Rebuild and embed that export to update Tour Range on the phone.
 
 ## The 160-yard shot
 
 [View from the tee](../examples/tour/address.png) · [Greenside inspection](../examples/tour/green.png) · [Side-by-side replay with Clear Coast](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.3.0/Tour-Range-Comparison.mp4)
 
-The seven cypresses closest to the tee and practice greens use rotated and scaled instances of the kit model. The distant grove still shares two meshes for bark and foliage. Each near tree uses the same wind motion and cutout silhouette in its lighting and shadow passes. Distant shadows are projected onto the terrain grid. The bunkers have modeled sand faces and raised collars. Changing their shape affects ground contact near the lips. The flight integrator is unchanged. The high-detail planting is concentrated around the tee and 160-yard target.
+The seven cypresses closest to the tee and practice greens use rotated and scaled instances of the kit model. The distant grove still shares two meshes for bark and foliage. Each near tree uses the same wind motion and cutout silhouette in its lighting and shadow passes. Distant shadows are projected onto the terrain grid. The bunkers have modeled sand faces and raised collars. Changing their shape affects ground contact near the lips. The high-detail planting is concentrated around the tee and 160-yard target.
 
 ### Third-party assets
 

@@ -1,0 +1,915 @@
+{
+  "split": "heldout",
+  "systems": {
+    "v2-plain": {
+      "attempts": 240,
+      "events": 240,
+      "reads": 238,
+      "ms_p50_p95": [
+        20.66,
+        47.06
+      ],
+      "passes": 238,
+      "wrong_side": 0,
+      "marked": 0,
+      "speed_mps": {
+        "n": 238,
+        "mae": 0.193,
+        "p90": 0.389
+      },
+      "elevation_deg": {
+        "n": 238,
+        "mae": 0.136,
+        "p90": 0.218
+      },
+      "azimuth_deg": {
+        "n": 238,
+        "mae": 0.186,
+        "p90": 0.295
+      },
+      "club_mps": {
+        "n": 221,
+        "mae": 0.879,
+        "p90": 1.883
+      },
+      "path_deg": {
+        "n": 221,
+        "mae": 1.448,
+        "p90": 2.861
+      },
+      "face_deg": {
+        "n": 170,
+        "mae": 0.767,
+        "p90": 1.559
+      },
+      "lateral_mm": {
+        "n": 167,
+        "mae": 2.74,
+        "p90": 5.343
+      },
+      "spin_rpm": {
+        "n": 235,
+        "mae": 567.269,
+        "p90": 1156.932
+      },
+      "axis_deg": {
+        "n": 235,
+        "mae": 8.718,
+        "p90": 19.722
+      },
+      "carry_yd": {
+        "n": 235,
+        "mae": 5.162,
+        "p90": 16.132
+      },
+      "side_yd": {
+        "n": 235,
+        "mae": 2.183,
+        "p90": 4.976
+      }
+    },
+    "v2-marked": {
+      "attempts": 240,
+      "events": 239,
+      "reads": 218,
+      "ms_p50_p95": [
+        20.33,
+        50.8
+      ],
+      "passes": 218,
+      "wrong_side": 0,
+      "marked": 240,
+      "speed_mps": {
+        "n": 218,
+        "mae": 0.259,
+        "p90": 0.623
+      },
+      "elevation_deg": {
+        "n": 218,
+        "mae": 0.164,
+        "p90": 0.298
+      },
+      "azimuth_deg": {
+        "n": 218,
+        "mae": 0.212,
+        "p90": 0.385
+      },
+      "club_mps": {
+        "n": 223,
+        "mae": 0.991,
+        "p90": 1.702
+      },
+      "path_deg": {
+        "n": 223,
+        "mae": 1.57,
+        "p90": 2.96
+      },
+      "face_deg": {
+        "n": 172,
+        "mae": 0.763,
+        "p90": 1.562
+      },
+      "lateral_mm": {
+        "n": 169,
+        "mae": 2.981,
+        "p90": 5.966
+      },
+      "spin_rpm": {
+        "n": 215,
+        "mae": 592.099,
+        "p90": 1091.773
+      },
+      "axis_deg": {
+        "n": 215,
+        "mae": 8.888,
+        "p90": 18.999
+      },
+      "carry_yd": {
+        "n": 215,
+        "mae": 4.729,
+        "p90": 15.134
+      },
+      "side_yd": {
+        "n": 215,
+        "mae": 1.868,
+        "p90": 4.259
+      }
+    },
+    "candidate-plain": {
+      "attempts": 240,
+      "events": 240,
+      "reads": 238,
+      "ms_p50_p95": [
+        20.08,
+        42.44
+      ],
+      "passes": 238,
+      "wrong_side": 0,
+      "marked": 0,
+      "speed_mps": {
+        "n": 238,
+        "mae": 0.193,
+        "p90": 0.389
+      },
+      "elevation_deg": {
+        "n": 238,
+        "mae": 0.136,
+        "p90": 0.218
+      },
+      "azimuth_deg": {
+        "n": 238,
+        "mae": 0.186,
+        "p90": 0.295
+      },
+      "club_mps": {
+        "n": 221,
+        "mae": 0.879,
+        "p90": 1.883
+      },
+      "path_deg": {
+        "n": 221,
+        "mae": 1.448,
+        "p90": 2.861
+      },
+      "face_deg": {
+        "n": 170,
+        "mae": 0.767,
+        "p90": 1.559
+      },
+      "lateral_mm": {
+        "n": 167,
+        "mae": 2.74,
+        "p90": 5.343
+      },
+      "spin_rpm": {
+        "n": 237,
+        "mae": 524.191,
+        "p90": 1020.548
+      },
+      "axis_deg": {
+        "n": 237,
+        "mae": 8.172,
+        "p90": 17.199
+      },
+      "carry_yd": {
+        "n": 237,
+        "mae": 4.825,
+        "p90": 14.446
+      },
+      "side_yd": {
+        "n": 237,
+        "mae": 1.522,
+        "p90": 3.707
+      }
+    },
+    "candidate-marked": {
+      "attempts": 240,
+      "events": 239,
+      "reads": 218,
+      "ms_p50_p95": [
+        20.96,
+        50.64
+      ],
+      "passes": 218,
+      "wrong_side": 0,
+      "marked": 240,
+      "speed_mps": {
+        "n": 218,
+        "mae": 0.259,
+        "p90": 0.623
+      },
+      "elevation_deg": {
+        "n": 218,
+        "mae": 0.164,
+        "p90": 0.298
+      },
+      "azimuth_deg": {
+        "n": 218,
+        "mae": 0.212,
+        "p90": 0.385
+      },
+      "club_mps": {
+        "n": 223,
+        "mae": 0.991,
+        "p90": 1.702
+      },
+      "path_deg": {
+        "n": 223,
+        "mae": 1.57,
+        "p90": 2.96
+      },
+      "face_deg": {
+        "n": 172,
+        "mae": 0.763,
+        "p90": 1.562
+      },
+      "lateral_mm": {
+        "n": 169,
+        "mae": 2.981,
+        "p90": 5.966
+      },
+      "spin_rpm": {
+        "n": 217,
+        "mae": 533.1,
+        "p90": 1025.119
+      },
+      "axis_deg": {
+        "n": 217,
+        "mae": 8.149,
+        "p90": 17.646
+      },
+      "carry_yd": {
+        "n": 217,
+        "mae": 4.471,
+        "p90": 11.283
+      },
+      "side_yd": {
+        "n": 217,
+        "mae": 1.315,
+        "p90": 3.352
+      }
+    }
+  },
+  "all": {
+    "v2_to_candidate_plain": {
+      "attempts": 240,
+      "common_reads": 238,
+      "before_passes": 238,
+      "after_passes": 238,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 235,
+        "before_mae": 5.162,
+        "after_mae": 4.668,
+        "delta_mae": -0.494,
+        "interval95": [
+          -1.176,
+          0.201
+        ]
+      },
+      "side_yd": {
+        "n": 235,
+        "before_mae": 2.183,
+        "after_mae": 1.525,
+        "delta_mae": -0.658,
+        "interval95": [
+          -0.982,
+          -0.378
+        ]
+      },
+      "spin_rpm": {
+        "n": 235,
+        "before_mae": 567.269,
+        "after_mae": 524.164,
+        "delta_mae": -43.105,
+        "interval95": [
+          -93.282,
+          5.461
+        ]
+      },
+      "axis_deg": {
+        "n": 235,
+        "before_mae": 8.718,
+        "after_mae": 7.465,
+        "delta_mae": -1.253,
+        "interval95": [
+          -1.982,
+          -0.571
+        ]
+      }
+    },
+    "v2_to_candidate_marked": {
+      "attempts": 240,
+      "common_reads": 218,
+      "before_passes": 218,
+      "after_passes": 218,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 215,
+        "before_mae": 4.729,
+        "after_mae": 4.283,
+        "delta_mae": -0.446,
+        "interval95": [
+          -1.184,
+          0.261
+        ]
+      },
+      "side_yd": {
+        "n": 215,
+        "before_mae": 1.868,
+        "after_mae": 1.316,
+        "delta_mae": -0.552,
+        "interval95": [
+          -0.812,
+          -0.317
+        ]
+      },
+      "spin_rpm": {
+        "n": 215,
+        "before_mae": 592.099,
+        "after_mae": 533.056,
+        "delta_mae": -59.043,
+        "interval95": [
+          -109.394,
+          -11.317
+        ]
+      },
+      "axis_deg": {
+        "n": 215,
+        "before_mae": 8.888,
+        "after_mae": 7.386,
+        "delta_mae": -1.502,
+        "interval95": [
+          -2.342,
+          -0.673
+        ]
+      }
+    },
+    "plain_to_marked_v2": {
+      "attempts": 240,
+      "common_reads": 218,
+      "before_passes": 238,
+      "after_passes": 218,
+      "gained": 0,
+      "lost": 20,
+      "delta_pass_pp": -8.333,
+      "interval95_pp": [
+        -12.083,
+        -5.0
+      ],
+      "carry_yd": {
+        "n": 215,
+        "before_mae": 4.671,
+        "after_mae": 4.729,
+        "delta_mae": 0.057,
+        "interval95": [
+          -0.331,
+          0.436
+        ]
+      },
+      "side_yd": {
+        "n": 215,
+        "before_mae": 1.87,
+        "after_mae": 1.868,
+        "delta_mae": -0.001,
+        "interval95": [
+          -0.123,
+          0.11
+        ]
+      },
+      "spin_rpm": {
+        "n": 215,
+        "before_mae": 568.609,
+        "after_mae": 592.099,
+        "delta_mae": 23.49,
+        "interval95": [
+          -16.458,
+          64.112
+        ]
+      },
+      "axis_deg": {
+        "n": 215,
+        "before_mae": 8.541,
+        "after_mae": 8.888,
+        "delta_mae": 0.347,
+        "interval95": [
+          -0.0,
+          0.753
+        ]
+      }
+    },
+    "plain_to_marked_candidate": {
+      "attempts": 240,
+      "common_reads": 218,
+      "before_passes": 238,
+      "after_passes": 218,
+      "gained": 0,
+      "lost": 20,
+      "delta_pass_pp": -8.333,
+      "interval95_pp": [
+        -12.083,
+        -5.0
+      ],
+      "carry_yd": {
+        "n": 217,
+        "before_mae": 4.152,
+        "after_mae": 4.471,
+        "delta_mae": 0.319,
+        "interval95": [
+          -0.265,
+          1.01
+        ]
+      },
+      "side_yd": {
+        "n": 217,
+        "before_mae": 1.382,
+        "after_mae": 1.315,
+        "delta_mae": -0.067,
+        "interval95": [
+          -0.166,
+          0.031
+        ]
+      },
+      "spin_rpm": {
+        "n": 217,
+        "before_mae": 515.051,
+        "after_mae": 533.1,
+        "delta_mae": 18.049,
+        "interval95": [
+          -11.743,
+          49.718
+        ]
+      },
+      "axis_deg": {
+        "n": 217,
+        "before_mae": 8.353,
+        "after_mae": 8.149,
+        "delta_mae": -0.203,
+        "interval95": [
+          -0.818,
+          0.451
+        ]
+      }
+    }
+  },
+  "drivers": {
+    "v2_to_candidate_plain": {
+      "attempts": 74,
+      "common_reads": 74,
+      "before_passes": 74,
+      "after_passes": 74,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 71,
+        "before_mae": 13.395,
+        "after_mae": 11.82,
+        "delta_mae": -1.575,
+        "interval95": [
+          -3.788,
+          0.646
+        ]
+      },
+      "side_yd": {
+        "n": 71,
+        "before_mae": 3.41,
+        "after_mae": 1.96,
+        "delta_mae": -1.45,
+        "interval95": [
+          -2.374,
+          -0.642
+        ]
+      },
+      "spin_rpm": {
+        "n": 71,
+        "before_mae": 555.571,
+        "after_mae": 419.647,
+        "delta_mae": -135.924,
+        "interval95": [
+          -245.06,
+          -36.111
+        ]
+      },
+      "axis_deg": {
+        "n": 71,
+        "before_mae": 22.403,
+        "after_mae": 19.707,
+        "delta_mae": -2.695,
+        "interval95": [
+          -4.931,
+          -0.379
+        ]
+      }
+    },
+    "v2_to_candidate_marked": {
+      "attempts": 74,
+      "common_reads": 63,
+      "before_passes": 63,
+      "after_passes": 63,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 60,
+        "before_mae": 12.468,
+        "after_mae": 11.06,
+        "delta_mae": -1.408,
+        "interval95": [
+          -3.861,
+          1.218
+        ]
+      },
+      "side_yd": {
+        "n": 60,
+        "before_mae": 2.623,
+        "after_mae": 1.378,
+        "delta_mae": -1.245,
+        "interval95": [
+          -2.028,
+          -0.564
+        ]
+      },
+      "spin_rpm": {
+        "n": 60,
+        "before_mae": 533.154,
+        "after_mae": 409.756,
+        "delta_mae": -123.398,
+        "interval95": [
+          -232.766,
+          -30.111
+        ]
+      },
+      "axis_deg": {
+        "n": 60,
+        "before_mae": 25.037,
+        "after_mae": 21.236,
+        "delta_mae": -3.801,
+        "interval95": [
+          -6.565,
+          -0.928
+        ]
+      }
+    },
+    "plain_to_marked_v2": {
+      "attempts": 74,
+      "common_reads": 63,
+      "before_passes": 74,
+      "after_passes": 63,
+      "gained": 0,
+      "lost": 11,
+      "delta_pass_pp": -14.865,
+      "interval95_pp": [
+        -22.973,
+        -6.757
+      ],
+      "carry_yd": {
+        "n": 60,
+        "before_mae": 12.822,
+        "after_mae": 12.468,
+        "delta_mae": -0.354,
+        "interval95": [
+          -1.605,
+          0.972
+        ]
+      },
+      "side_yd": {
+        "n": 60,
+        "before_mae": 2.596,
+        "after_mae": 2.623,
+        "delta_mae": 0.028,
+        "interval95": [
+          -0.179,
+          0.247
+        ]
+      },
+      "spin_rpm": {
+        "n": 60,
+        "before_mae": 549.613,
+        "after_mae": 533.154,
+        "delta_mae": -16.459,
+        "interval95": [
+          -69.313,
+          34.144
+        ]
+      },
+      "axis_deg": {
+        "n": 60,
+        "before_mae": 23.613,
+        "after_mae": 25.037,
+        "delta_mae": 1.424,
+        "interval95": [
+          0.307,
+          2.777
+        ]
+      }
+    },
+    "plain_to_marked_candidate": {
+      "attempts": 74,
+      "common_reads": 63,
+      "before_passes": 74,
+      "after_passes": 63,
+      "gained": 0,
+      "lost": 11,
+      "delta_pass_pp": -14.865,
+      "interval95_pp": [
+        -22.973,
+        -6.757
+      ],
+      "carry_yd": {
+        "n": 62,
+        "before_mae": 10.94,
+        "after_mae": 11.499,
+        "delta_mae": 0.56,
+        "interval95": [
+          -1.454,
+          3.072
+        ]
+      },
+      "side_yd": {
+        "n": 62,
+        "before_mae": 1.589,
+        "after_mae": 1.373,
+        "delta_mae": -0.217,
+        "interval95": [
+          -0.463,
+          0.029
+        ]
+      },
+      "spin_rpm": {
+        "n": 62,
+        "before_mae": 382.675,
+        "after_mae": 413.891,
+        "delta_mae": 31.216,
+        "interval95": [
+          -31.788,
+          107.429
+        ]
+      },
+      "axis_deg": {
+        "n": 62,
+        "before_mae": 23.899,
+        "after_mae": 23.46,
+        "delta_mae": -0.439,
+        "interval95": [
+          -2.61,
+          1.862
+        ]
+      }
+    }
+  },
+  "non_drivers": {
+    "v2_to_candidate_plain": {
+      "attempts": 166,
+      "common_reads": 164,
+      "before_passes": 164,
+      "after_passes": 164,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 164,
+        "before_mae": 1.598,
+        "after_mae": 1.572,
+        "delta_mae": -0.026,
+        "interval95": [
+          -0.224,
+          0.169
+        ]
+      },
+      "side_yd": {
+        "n": 164,
+        "before_mae": 1.651,
+        "after_mae": 1.336,
+        "delta_mae": -0.315,
+        "interval95": [
+          -0.497,
+          -0.137
+        ]
+      },
+      "spin_rpm": {
+        "n": 164,
+        "before_mae": 572.334,
+        "after_mae": 569.412,
+        "delta_mae": -2.921,
+        "interval95": [
+          -55.105,
+          50.152
+        ]
+      },
+      "axis_deg": {
+        "n": 164,
+        "before_mae": 2.793,
+        "after_mae": 2.165,
+        "delta_mae": -0.628,
+        "interval95": [
+          -0.898,
+          -0.353
+        ]
+      }
+    },
+    "v2_to_candidate_marked": {
+      "attempts": 166,
+      "common_reads": 155,
+      "before_passes": 155,
+      "after_passes": 155,
+      "gained": 0,
+      "lost": 0,
+      "delta_pass_pp": 0.0,
+      "interval95_pp": [
+        0.0,
+        0.0
+      ],
+      "carry_yd": {
+        "n": 155,
+        "before_mae": 1.733,
+        "after_mae": 1.66,
+        "delta_mae": -0.073,
+        "interval95": [
+          -0.244,
+          0.088
+        ]
+      },
+      "side_yd": {
+        "n": 155,
+        "before_mae": 1.576,
+        "after_mae": 1.292,
+        "delta_mae": -0.284,
+        "interval95": [
+          -0.478,
+          -0.085
+        ]
+      },
+      "spin_rpm": {
+        "n": 155,
+        "before_mae": 614.917,
+        "after_mae": 580.784,
+        "delta_mae": -34.132,
+        "interval95": [
+          -89.305,
+          20.52
+        ]
+      },
+      "axis_deg": {
+        "n": 155,
+        "before_mae": 2.637,
+        "after_mae": 2.025,
+        "delta_mae": -0.612,
+        "interval95": [
+          -0.924,
+          -0.3
+        ]
+      }
+    },
+    "plain_to_marked_v2": {
+      "attempts": 166,
+      "common_reads": 155,
+      "before_passes": 164,
+      "after_passes": 155,
+      "gained": 0,
+      "lost": 9,
+      "delta_pass_pp": -5.422,
+      "interval95_pp": [
+        -9.036,
+        -2.41
+      ],
+      "carry_yd": {
+        "n": 155,
+        "before_mae": 1.516,
+        "after_mae": 1.733,
+        "delta_mae": 0.217,
+        "interval95": [
+          0.022,
+          0.411
+        ]
+      },
+      "side_yd": {
+        "n": 155,
+        "before_mae": 1.589,
+        "after_mae": 1.576,
+        "delta_mae": -0.012,
+        "interval95": [
+          -0.159,
+          0.118
+        ]
+      },
+      "spin_rpm": {
+        "n": 155,
+        "before_mae": 575.962,
+        "after_mae": 614.917,
+        "delta_mae": 38.954,
+        "interval95": [
+          -12.134,
+          91.818
+        ]
+      },
+      "axis_deg": {
+        "n": 155,
+        "before_mae": 2.707,
+        "after_mae": 2.637,
+        "delta_mae": -0.07,
+        "interval95": [
+          -0.267,
+          0.123
+        ]
+      }
+    },
+    "plain_to_marked_candidate": {
+      "attempts": 166,
+      "common_reads": 155,
+      "before_passes": 164,
+      "after_passes": 155,
+      "gained": 0,
+      "lost": 9,
+      "delta_pass_pp": -5.422,
+      "interval95_pp": [
+        -9.036,
+        -2.41
+      ],
+      "carry_yd": {
+        "n": 155,
+        "before_mae": 1.437,
+        "after_mae": 1.66,
+        "delta_mae": 0.223,
+        "interval95": [
+          0.061,
+          0.399
+        ]
+      },
+      "side_yd": {
+        "n": 155,
+        "before_mae": 1.3,
+        "after_mae": 1.292,
+        "delta_mae": -0.007,
+        "interval95": [
+          -0.113,
+          0.093
+        ]
+      },
+      "spin_rpm": {
+        "n": 155,
+        "before_mae": 568.002,
+        "after_mae": 580.784,
+        "delta_mae": 12.783,
+        "interval95": [
+          -19.406,
+          47.516
+        ]
+      },
+      "axis_deg": {
+        "n": 155,
+        "before_mae": 2.134,
+        "after_mae": 2.025,
+        "delta_mae": -0.109,
+        "interval95": [
+          -0.265,
+          0.023
+        ]
+      }
+    }
+  }
+}

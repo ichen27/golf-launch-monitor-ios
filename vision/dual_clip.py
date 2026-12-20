@@ -12,6 +12,7 @@ import numpy as np
 from flight import RADIUS
 from vision.dual_data import SHAPE, TICKS, crop_at
 from vision.engine_video import club_name
+from vision.shot_matrix import CLUBS
 from vision.whole_calibration import read_metadata, sensor_frames
 
 
@@ -22,7 +23,12 @@ def _club(name):
     if wedge:
         loft = int(wedge[2])
         name = {46: "PW", 50: "GW", 56: "SW", 60: "LW"}.get(loft, f"{loft}°")
-    return club_name(name)
+    # This archived estimator indexes the original shot matrix in
+    # dual_features.extract. The newer rendering catalog has more heads.
+    key = club_name(name)
+    if key not in CLUBS:
+        raise ValueError("Club is absent from the legacy impact matrix")
+    return key
 
 
 def window(times, impact):

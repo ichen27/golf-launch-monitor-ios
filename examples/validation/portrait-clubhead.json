@@ -1,0 +1,230 @@
+{
+  "metric": "All five centers strictly under 6 working pixels from independent labels. Abstentions count as failures.",
+  "methods": {
+    "legacy": "Original motion search",
+    "learned": "Adapted detector",
+    "combined": "Adapted detector then motion fallback"
+  },
+  "commonErrorsOrder": [
+    "legacy",
+    "learned",
+    "combined"
+  ],
+  "pairedGainsAndLosses": "learned vs legacy",
+  "phoneCrossValidation": {
+    "attempts": 17,
+    "legacy": {
+      "reads": 12,
+      "good": 10,
+      "within6": 57,
+      "total": 85,
+      "mean": 2.9924058153159945,
+      "p95": 5.657644634472462,
+      "controlTracks": 0
+    },
+    "learned": {
+      "reads": 13,
+      "good": 13,
+      "within6": 65,
+      "total": 85,
+      "mean": 1.824445240951044,
+      "p95": 4.131407420927251,
+      "controlTracks": 0
+    },
+    "combined": {
+      "reads": 16,
+      "good": 16,
+      "within6": 80,
+      "total": 85,
+      "mean": 1.9492855505642084,
+      "p95": 4.189310444035453,
+      "controlTracks": 0
+    },
+    "common": 9,
+    "commonErrors": [
+      3.159787678569797,
+      1.8481140368434918,
+      1.8481140368434918
+    ],
+    "gains": 6,
+    "losses": 3,
+    "controls": 14
+  },
+  "syntheticFinal": {
+    "inward-low": {
+      "attempts": 240,
+      "legacy": {
+        "reads": 57,
+        "good": 34,
+        "within6": 254,
+        "total": 1200,
+        "mean": 3.6466972518366476,
+        "p95": 8.058486138178159
+      },
+      "learned": {
+        "reads": 236,
+        "good": 228,
+        "within6": 1169,
+        "total": 1200,
+        "mean": 0.7739787263822961,
+        "p95": 1.6986126436304831
+      },
+      "combined": {
+        "reads": 236,
+        "good": 228,
+        "within6": 1169,
+        "total": 1200,
+        "mean": 0.7739787263822961,
+        "p95": 1.6986126436304831
+      },
+      "common": 57,
+      "commonErrors": [
+        3.6466972518366476,
+        0.7891982322131222,
+        0.7891982322131222
+      ],
+      "gains": 194,
+      "losses": 0
+    },
+    "inward-level": {
+      "attempts": 240,
+      "legacy": {
+        "reads": 75,
+        "good": 54,
+        "within6": 353,
+        "total": 1200,
+        "mean": 2.8401083118693538,
+        "p95": 6.811670919101481
+      },
+      "learned": {
+        "reads": 240,
+        "good": 237,
+        "within6": 1197,
+        "total": 1200,
+        "mean": 0.7269629488155559,
+        "p95": 1.5175727601268614
+      },
+      "combined": {
+        "reads": 240,
+        "good": 237,
+        "within6": 1197,
+        "total": 1200,
+        "mean": 0.7269629488155559,
+        "p95": 1.5175727601268614
+      },
+      "common": 75,
+      "commonErrors": [
+        2.8401083118693538,
+        0.7404833251805768,
+        0.7404833251805768
+      ],
+      "gains": 183,
+      "losses": 0
+    },
+    "normal": {
+      "attempts": 240,
+      "legacy": {
+        "reads": 145,
+        "good": 90,
+        "within6": 627,
+        "total": 1200,
+        "mean": 4.950099892567126,
+        "p95": 9.978437839297339
+      },
+      "learned": {
+        "reads": 220,
+        "good": 217,
+        "within6": 1096,
+        "total": 1200,
+        "mean": 1.0922871230546827,
+        "p95": 2.2303889050483554
+      },
+      "combined": {
+        "reads": 229,
+        "good": 224,
+        "within6": 1134,
+        "total": 1200,
+        "mean": 1.4263510988289636,
+        "p95": 2.554271572742
+      },
+      "common": 136,
+      "commonErrors": [
+        4.644365354763935,
+        1.0657919366736688,
+        1.0657919366736688
+      ],
+      "gains": 134,
+      "losses": 7
+    },
+    "varied": {
+      "attempts": 240,
+      "legacy": {
+        "reads": 84,
+        "good": 67,
+        "within6": 394,
+        "total": 1200,
+        "mean": 3.0889747140562505,
+        "p95": 6.1326591537164825
+      },
+      "learned": {
+        "reads": 198,
+        "good": 188,
+        "within6": 978,
+        "total": 1200,
+        "mean": 1.179162674605191,
+        "p95": 2.6255738140144884
+      },
+      "combined": {
+        "reads": 201,
+        "good": 190,
+        "within6": 988,
+        "total": 1200,
+        "mean": 1.425756755638842,
+        "p95": 2.632551659948088
+      },
+      "common": 81,
+      "commonErrors": [
+        2.5385140861127016,
+        1.1983976536286756,
+        1.1983976536286756
+      ],
+      "gains": 124,
+      "losses": 3
+    },
+    "whiff": {
+      "attempts": 96,
+      "legacy": {
+        "reads": 7,
+        "good": 1,
+        "within6": 14,
+        "total": 480,
+        "mean": 32.80015386203687,
+        "p95": 106.30339768632676
+      },
+      "learned": {
+        "reads": 79,
+        "good": 78,
+        "within6": 394,
+        "total": 480,
+        "mean": 0.972030988228272,
+        "p95": 2.261138131019757
+      },
+      "combined": {
+        "reads": 81,
+        "good": 78,
+        "within6": 395,
+        "total": 480,
+        "mean": 3.0185535428506025,
+        "p95": 2.7281018489988194
+      },
+      "common": 5,
+      "commonErrors": [
+        12.37773762667857,
+        1.2118312341821404,
+        1.2118312341821404
+      ],
+      "gains": 77,
+      "losses": 0
+    }
+  }
+}
