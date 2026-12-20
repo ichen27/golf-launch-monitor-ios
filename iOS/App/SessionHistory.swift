@@ -38,7 +38,11 @@ struct SessionSummary {
       && round.checkpoint == nil && shot.sourceSignal == nil && shot.carry != nil
   }
 
-  var unlinkedAttempts: Int { unlinked.filter { !$0.manuallyKept }.count }
+  static func isAttempt(_ clip: FullSwingClip) -> Bool {
+    !clip.manuallyKept && clip.automatic?.reviewOnly != true
+  }
+
+  var unlinkedAttempts: Int { unlinked.filter(Self.isAttempt).count }
 
   var detail: String {
     var info = [cameraLabel, session.started.formatted(.dateTime.month(.abbreviated).day().year())]
@@ -282,7 +286,8 @@ struct SessionDetail: View {
         Section("Recordings without a shot") {
           ForEach(unlinked) { clip in
             Button { clipReplay = clip } label: {
-              let title = clip.manuallyKept ? "Kept video" : "Clip #\(clip.automatic?.sequence ?? 0)"
+              let kind = clip.automatic?.reviewOnly == true ? "Review video" : "Clip"
+              let title = clip.manuallyKept ? "Kept video" : "\(kind) #\(clip.automatic?.sequence ?? 0)"
               Label(title + " · " + clip.club, systemImage: "play.circle")
             }
           }

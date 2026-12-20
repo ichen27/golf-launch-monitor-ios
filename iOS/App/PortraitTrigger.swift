@@ -37,6 +37,12 @@ final class PortraitTrigger {
   private(set) var coverDuration = 0.0
   private(set) var center: Pixel?
 
+  // A brief obstruction keeps the original lock. The recorder can retain
+  // its first frame while we distinguish a return, replacement or timeout.
+  var checkingDeparture: Bool { missingSince != nil }
+  private(set) var coverExpired = false
+  var maximumFrameGap: Double { foam == nil ? 0.060 : 0.100 }
+
   private static let side = 41
   private static let middle = side * side / 2
 
@@ -176,6 +182,7 @@ final class PortraitTrigger {
     foam?.reset()
     impactTime = nil
     coverDuration = 0
+    coverExpired = false
     center = nil
     anchor = nil
     last = nil
@@ -195,13 +202,14 @@ final class PortraitTrigger {
   }
 
   func observe(_ pixel: CVPixelBuffer, at seconds: Double) -> State {
+    coverExpired = false
     if let foam {
       let state = foam.observe(pixel, at: seconds)
       center = foam.center
       impactTime = foam.impactTime
       return state
     }
-    if impactTime != nil || last.map({ seconds <= $0 || seconds - $0 > 0.06 }) == true {
+    if impactTime != nil || last.map({ seconds <= $0 || seconds - $0 > maximumFrameGap }) == true {
       reset()
     }
     guard seconds.isFinite else {
@@ -297,6 +305,7 @@ final class PortraitTrigger {
       }
       if elapsed > (surroundClear ? 0.35 : 0.25) {
         reset()
+        coverExpired = true
         return .searching
       }
     }

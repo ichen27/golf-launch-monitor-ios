@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import CoreVideo
 import XCTest
@@ -443,6 +444,93 @@ final class PortraitTriggerTests: XCTestCase {
     XCTAssertFalse(stale.contains(.departed))
     XCTAssertNil(trigger.center)
     XCTAssertTrue(observe(trigger, mat, 335..<415).allSatisfy { $0 == .searching })
+  }
+
+  func testBehindReturnsAndReplacementsCancelReviewButExpiredCoverSignalsOnce() throws {
+    let trigger = try PortraitTrigger(zone: zone)
+    let ball = try frame(ball: mark)
+    let cover = try frame(ball: mark, radius: 9, color: 0x080808)
+    let replacement = try frame(ball: Pixel(772, 160))
+    let hidden = try frame(mat: 8)
+    var expirations = 0
+    func feed(_ image: CVPixelBuffer, _ ticks: Range<Int>) {
+      for n in ticks {
+        XCTAssertNotEqual(trigger.observe(image, at: Double(n) / 240), .departed)
+        if trigger.coverExpired { expirations += 1 }
+      }
+    }
+    feed(ball, 0..<80)
+    feed(cover, 80..<120)
+    XCTAssertTrue(trigger.checkingDeparture)
+    feed(ball, 120..<123)
+    XCTAssertFalse(trigger.checkingDeparture)
+    feed(replacement, 123..<250)
+    XCTAssertFalse(trigger.checkingDeparture)
+    XCTAssertEqual(trigger.center, Pixel(772, 160))
+    XCTAssertEqual(expirations, 0)
+    feed(hidden, 250..<410)
+    XCTAssertEqual(expirations, 1)
+    XCTAssertFalse(trigger.checkingDeparture)
+    XCTAssertNil(trigger.center)
+    XCTAssertNil(trigger.impactTime)
+  }
+
+  func testBehindSavesInterruptedCoverForReviewAndKeepsTheNextDeparture() async throws {
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+        camera: "Synthetic test", demo: false),
+      viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
+      focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    let ball = try frame(ball: mark)
+    let hidden = try frame(mat: 8)
+    let mat = try frame()
+    for gap in [false, true] {
+      let saved = expectation(description: "One review and one normal clip")
+      saved.expectedFulfillmentCount = 2
+      saved.assertForOverFulfill = true
+      var events = [String]()
+      let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0, zone: zone) {
+        event in
+        switch event {
+        case .checking: events.append("checking")
+        case .review: events.append("review")
+        case .departure: events.append("departure")
+        case .saved(let clip):
+          defer { try? FileManager.default.removeItem(at: clip.folder) }
+          XCTAssertEqual(clip.automatic?.reviewOnly == true, clip.automatic?.sequence == 1)
+          XCTAssertNotNil(clip.automatic?.offsetSeconds)
+          XCTAssertNotNil(clip.clock)
+          XCTAssertFalse(clip.manuallyKept)
+          saved.fulfill()
+        case .failed(_, let error), .stopped(let error): XCTFail(error)
+        default: break
+        }
+      }
+      defer { monitor.stop() }
+      // Sparse 240 Hz sensor ticks keep the movie small. The 83 ms gap is
+      // large enough to reset the regulation lock but below the foam limit.
+      // The next departure is only 542 ms after the review candidate.
+      for n in 0..<34 where !(gap && n == 9) {
+        let image = n < 8 || (15..<22).contains(n) ? ball : (n < 15 ? hidden : mat)
+        var description: CMVideoFormatDescription?
+        XCTAssertEqual(CMVideoFormatDescriptionCreateForImageBuffer(
+          allocator: nil, imageBuffer: image, formatDescriptionOut: &description), noErr)
+        var timing = CMSampleTimingInfo(
+          duration: CMTime(value: 1, timescale: 240),
+          presentationTimeStamp: CMTime(value: Int64(24000 + n * 10), timescale: 240),
+          decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        XCTAssertEqual(CMSampleBufferCreateReadyWithImageBuffer(
+          allocator: nil, imageBuffer: image, formatDescription: try XCTUnwrap(description),
+          sampleTiming: &timing, sampleBufferOut: &sample), noErr)
+        monitor.observe(try XCTUnwrap(sample), pixel: image, up: V3(-1, 0, 0), info: setup.capture)
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      monitor.stop()
+      XCTAssertEqual(events, ["checking", "review", "checking", "departure"])
+      await fulfillment(of: [saved], timeout: 10)
+    }
   }
 
   func testBlankFrameLineAndCoveredViewDoNotTrigger() throws {

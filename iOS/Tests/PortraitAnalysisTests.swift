@@ -784,9 +784,9 @@ final class PortraitAnalysisTests: XCTestCase {
       try? FileManager.default.removeItem(
         at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
     }
-    func recording(_ sequence: Int) throws -> FullSwingClip {
+    func recording(_ sequence: Int, reviewOnly: Bool? = nil) throws -> FullSwingClip {
       var take = try clip()
-      take.automatic = .init(session: round.id, sequence: sequence, detectedAt: Date())
+      take.automatic = .init(session: round.id, sequence: sequence, detectedAt: Date(), reviewOnly: reviewOnly)
       take.clock = try FullSwingClock(times: (0..<60).map { Double($0) / 240 }, requestedFPS: 240)
       try FileManager.default.createDirectory(at: take.folder, withIntermediateDirectories: true)
       folders.append(take.folder)
@@ -803,6 +803,12 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertEqual(play.reservation, first.id)
     XCTAssertFalse(play.canPlay)
     play.receive(.saved(first))
+    let hidden = try recording(2, reviewOnly: true)
+    play.receive(.review(hidden.id))
+    play.receive(.saved(hidden))
+    XCTAssertEqual(play.reservation, first.id)
+    XCTAssertEqual(play.latest?.id, first.id)
+    XCTAssertNil(play.missedID)
     let flight = try XCTUnwrap(RegulationFlight.flight(
       .init(mph: 107, elevation: 18, direction: 2, rpm: 5800, axis: -3), optical: false))
     let result = PortraitAnalysis(
@@ -821,13 +827,16 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertFalse(play.canPlay)
     play.reviewing = false
     play.recheckBall(recorder)
-    let missed = try recording(2)
+    let missed = try recording(3)
     play.receive(.armed)
     play.receive(.departure(missed.id))
     XCTAssertNil(play.displayedLabShot)
     play.receive(.saved(missed))
     play.analyzed(missed, .failure(Issue("No flight")))
     play.analyzed(first, .success(result))  // A late callback cannot replace the no-read.
+    let obscured = try recording(4, reviewOnly: true)
+    play.receive(.review(obscured.id))
+    play.receive(.saved(obscured))
     XCTAssertEqual(play.missedID, missed.id)
     XCTAssertTrue(play.canPlay)
     XCTAssertEqual(play.reads, 1)
@@ -836,7 +845,8 @@ final class PortraitAnalysisTests: XCTestCase {
     let resumed = PortraitPlay(resume: round)
     try resumed.start(setup, recorder: recorder)
     defer { resumed.pause(recorder) }
-    XCTAssertEqual(resumed.count, 2)
+    XCTAssertEqual(resumed.count, 4)
+    XCTAssertEqual(resumed.lastReview?.id, obscured.id)
     XCTAssertEqual(resumed.reads, 1)
     XCTAssertEqual(resumed.latestLabShot?.id, first.id)
     XCTAssertEqual(resumed.missedID, missed.id)
