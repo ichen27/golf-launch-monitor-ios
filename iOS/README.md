@@ -58,9 +58,9 @@ Tap the waveform in setup or during play to toggle spoken results, club scanning
 
 For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
 
-Move the box over the hitting area. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. The low zone and floor line are the single alignment method. Repeat after moving the phone.
+Tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
 
-To measure lens height, rest a ball directly on the mat inside the box. When the outline is stable, tap **Measure height**. You can start with an empty box using the displayed lens height instead (initially 90 cm). Check this distance under **Camera details** if the phone moves or the ball edge is unclear.
+Move the box over the hitting area. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. You can start with an empty box. Repeat alignment after moving the phone.
 
 During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
 

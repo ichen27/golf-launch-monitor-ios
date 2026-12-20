@@ -51,7 +51,9 @@ struct PortraitReview: View {
           }
           if let estimated = clip.automatic?.estimatedTee, let tee = clip.teeMM, let lens = clip.lensCM {
             let position = tee == 0 ? "On mat" : "Tee \(tee) mm"
-            Text("Lens \(lens) cm · " + position + (estimated ? " (estimated)" : " (assumed)"))
+            let meters = clip.automatic?.lensReferenceMeters ?? Double(lens) / 100
+            let feet = (meters / PortraitLensHeight.metersPerFoot).formatted(.number.precision(.fractionLength(0...3)))
+            Text("Camera \(feet) ft · " + position + (estimated ? " (estimated)" : " (assumed)"))
               .font(.footnote).foregroundStyle(quiet)
           }
           if result != nil || (!running && !times.isEmpty) {

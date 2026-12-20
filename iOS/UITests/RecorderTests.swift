@@ -391,7 +391,7 @@ final class RecorderTests: XCTestCase {
 
     func testPortraitAutoSetup() throws {
       let app = XCUIApplication()
-      app.launchArguments += ["-Dimple.gameCamera", "swing"]
+      app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0"]
       app.launch()
       let entry = app.buttons["range"]
       XCTAssertTrue(entry.waitForExistence(timeout: 10))
@@ -409,13 +409,26 @@ final class RecorderTests: XCTestCase {
       XCTAssertFalse(app.buttons["portraitMode"].exists)
       XCTAssertFalse(app.segmentedControls.buttons["Angled · Landscape"].exists)
       capture("Range setup")
-      app.buttons["portraitEquipment"].tap()
-      let frame = app.buttons["frameFullSwing"]
-      XCTAssertTrue(frame.waitForExistence(timeout: 5))
-      let foam = app.buttons["portraitFoam"]
-      guard foam.waitForExistence(timeout: 3) else {
+      let enterHeight = app.buttons["portraitEnterHeight"]
+      guard enterHeight.waitForExistence(timeout: 3) else {
         throw XCTSkip("Optional portrait model assets required.")
       }
+      XCTAssertFalse(app.buttons["portraitQuickAim"].exists)
+      enterHeight.tap()
+      let frame = app.buttons["frameFullSwing"]
+      XCTAssertTrue(frame.waitForExistence(timeout: 5))
+      let feet = app.textFields["portraitLensFeet"]
+      XCTAssertTrue(feet.waitForExistence(timeout: 3))
+      XCTAssertFalse(frame.isEnabled)
+      feet.tap()
+      feet.typeText("3.5")
+      XCTAssertTrue(frame.isEnabled)
+      frame.tap()
+      XCTAssertTrue(app.buttons["portraitQuickAim"].waitForExistence(timeout: 4))
+      app.buttons["portraitEquipment"].tap()
+      XCTAssertTrue(feet.waitForExistence(timeout: 3))
+      XCTAssertEqual(feet.value as? String, "3.5")
+      let foam = app.buttons["portraitFoam"]
       XCTAssertFalse(app.segmentedControls["portraitFraming"].exists)
       XCTAssertFalse(app.buttons["portraitSetupClub"].exists)
       XCTAssertFalse(app.steppers["portraitTeeHeight"].exists)
@@ -725,6 +738,7 @@ final class RecorderTests: XCTestCase {
       let app = XCUIApplication()
       app.launchArguments += [
         "-openFullSwing", "-openTrailArm", "-portraitZoneFixture", "-SwingScope.shotDisplayDelay", "0",
+        "-Dimple.behindLensFeet", "2.95",
       ]
       app.launch()
       let area = app.descendants(matching: .any)["portraitZone"].firstMatch

@@ -3,6 +3,31 @@ import QuickLook
 import SwiftUI
 import simd
 
+/// Preserve the entered precision for tee clearance. Existing projection and
+/// clip formats use the nearest whole centimeter.
+struct PortraitLensHeight: Equatable {
+  static let key = "Dimple.behindLensFeet"
+  static let metersPerFoot = 0.3048
+  let feet: Double
+  var meters: Double { feet * Self.metersPerFoot }
+  var centimeters: Int { Int((meters * 100).rounded()) }
+  var display: String { feet.formatted(.number.precision(.fractionLength(0...3))) }
+
+  init?(feet: Double) {
+    // Endpoints round to the existing 30–160 cm calibration bounds.
+    guard (0.98...5.25).contains(feet) else { return nil }
+    self.feet = feet
+  }
+
+  init?(_ input: String) {
+    let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+      .replacingOccurrences(of: ",", with: ".")
+    guard value.range(of: #"^[0-9]+([.][0-9]{1,3})?$"#, options: .regularExpression) != nil,
+      let feet = Double(value) else { return nil }
+    self.init(feet: feet)
+  }
+}
+
 /// Keep legacy portrait setup and club presets readable. A resumed round
 /// always uses the ball with which it started.
 struct PortraitSetup: Codable {
@@ -80,7 +105,6 @@ struct PortraitSetup: Codable {
   }
 
   func checkPlacement(_ search: Search?) {
-    clearSamples()
     if detection != .searching { detection = .searching }
     switch search {
     case .zone(let area, let foam): probe = try? PortraitTrigger(zone: area, foam: foam)
@@ -90,7 +114,6 @@ struct PortraitSetup: Codable {
     camera.setPortraitPreview(probe) { [weak self, weak probe] result in
       // A queued callback for the previous square or material is obsolete.
       guard let self, let probe, self.probe === probe else { return }
-      self.clearSamples()
       self.detection = result
     }
   }
@@ -146,41 +169,17 @@ struct PortraitSetup: Codable {
   private var lineUp: V3?
   // Ignore retired framing preferences on upgrade.
   let lowFraming = true
-  @Published private(set) var measuredLens: Double?
-  @Published private(set) var matDrop: Double?
-  private var matSamples = PortraitHeightSamples()
+  @Published private(set) var lensHeight: PortraitLensHeight?
+  var lensReference: Double? { lensHeight?.meters }
 
-  var lensReference: Double { measuredLens ?? Double(lensCM) / 100 }
-
-  func useMatBall() {
-    guard !busy, zone?.targetLine != nil, detection.center != nil, let matDrop else { return }
-    measuredLens = matDrop
-    lensCM = Int((matDrop * 100).rounded())
-    status = ""
+  func setLensHeight(_ height: PortraitLensHeight) {
+    guard viewpoint == .trailArm, !busy else { return }
+    lensHeight = height
+    lensCM = height.centimeters
+    defaults.set(height.feet, forKey: PortraitLensHeight.key)
   }
 
-  func useMeasuredHeight(_ cm: Int) {
-    guard (30...160).contains(cm), !busy else { return }
-    measuredLens = nil
-    lensCM = cm
-  }
-
-  private func sampleMatBall(_ frame: CGImage) {
-    guard !monitoring, zoneMode, zone?.targetLine != nil, measuredLens == nil,
-      let point = detection.center, !busy else { return }
-    let drop = BallSilhouette.portraitDrop(frame, at: point, up: up, focal: focal / 2,
-      foam: useFoam ? profile : nil)
-    let result = matSamples.add(drop)
-    matDrop = result.flatMap { (0.30...1.60).contains($0) ? $0 : nil }
-  }
-
-  private func clearSamples() {
-    matSamples = PortraitHeightSamples()
-    matDrop = nil
-  }
-  @Published var useFoam = false {
-    didSet { if oldValue != useFoam { clearReference() } }
-  }
+  @Published var useFoam = false
   @Published private(set) var soundTiming = false
 
   func setSoundTiming(_ enabled: Bool) {
@@ -198,9 +197,7 @@ struct PortraitSetup: Codable {
     soundTiming = false
     status = "Microphone unavailable · Camera timing only"
   }
-  @Published var profile = PracticeBall() {
-    didSet { if oldValue.diameterMM != profile.diameterMM { clearReference() } }
-  }
+  @Published var profile = PracticeBall()
   var selection: PortraitClubSelection { PortraitClubSelection(club, teeMM: teeMM) }
   private var teeByClub: [String: Int] = [:]
   private let resumingPortrait: Bool
@@ -264,13 +261,7 @@ struct PortraitSetup: Codable {
     clearLine()
     markingLine = begin
   }
-  private func clearReference() {
-    measuredLens = nil
-    clearSamples()
-  }
-
   private func clearLine() {
-    clearReference()
     markingLine = false
     firstFloorMark = nil
     lineUp = nil
@@ -314,7 +305,8 @@ struct PortraitSetup: Codable {
   func canStart(_ mode: PortraitMode) -> Bool {
     guard ready, supportsAuto else { return false }
     if zoneMode {
-      return !markingLine && zone?.targetLine != nil && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
+      return lensHeight != nil && !markingLine && zone?.targetLine != nil
+        && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
         && projectedZone?.valid == true
     }
     return !marks.isEmpty && (mode == .practice || gameProblem == nil)
@@ -352,7 +344,7 @@ struct PortraitSetup: Codable {
       useFoam = take.foam != nil
       if let foam = take.foam { profile = foam }
       teeMM = take.teeMM ?? 0
-      lensCM = take.lensCM ?? 90
+      lensCM = lensHeight?.centimeters ?? take.lensCM ?? 90
       info = take.capture
       up = V3(take.upRaw)
       planeUp = up
@@ -396,6 +388,12 @@ struct PortraitSetup: Codable {
     if viewpoint == .trailArm, !resumingPortrait, let shared = SetupBallPreference.current(defaults) {
       useFoam = shared.useFoam
       profile = shared.profile
+    }
+    // Older settings mixed nominal and measured values. Use them for preview
+    // only until the player has entered a height in feet.
+    if viewpoint == .trailArm, let saved = PortraitLensHeight(feet: defaults.double(forKey: PortraitLensHeight.key)) {
+      lensHeight = saved
+      lensCM = saved.centimeters
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
   }
@@ -507,7 +505,6 @@ struct PortraitSetup: Codable {
             self.status = "Phone moved. Check the zone and mark the line again."
           }
           self.focal = f * Double(info.width) / 960
-          self.sampleMatBall(frame)
           if let samples, let zone = self.zone, self.zoneMode {
             self.surface = SurfaceMap(samples, center: zone.center, calibration: self.matCalibration)
           } else if self.zone == nil {
@@ -612,6 +609,9 @@ struct PortraitSetup: Codable {
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
+    if zoneMode && lensHeight == nil {
+      return "Enter the height from the mat to the center of the camera lens."
+    }
     if zoneMode && zone == nil {
       return "Tap the mat to place the box."
     }
@@ -638,13 +638,7 @@ struct PortraitSetup: Codable {
         return "Foam scoring unavailable. Use Record only."
       }
       switch detection {
-      case .found:
-        if measuredLens == nil {
-          return matDrop == nil
-            ? "Keep the ball still and clear of the club to measure height."
-            : "With the ball flat on the mat, tap “Measure height”."
-        }
-        return "Height set. You can move the ball or tee it up."
+      case .found: return "Ball found. Start before swinging."
       case .lowContrast: return "Low contrast · Try brighter light or a different mat."
       case .searching:
         return surface.visible
@@ -774,6 +768,7 @@ struct FullSwingView: View {
     @State private var ranFixture = false
   #endif
   @State private var guide = false
+  @State private var heightText = ""
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
@@ -983,16 +978,15 @@ struct FullSwingView: View {
           }.buttonStyle(.plain).disabled(recorder.busy).accessibilityIdentifier("portraitEquipment")
           Spacer(minLength: 0)
           if recorder.zoneMode && recorder.zone?.targetLine != nil {
-            if recorder.detection.center != nil && recorder.measuredLens == nil {
-              Button("Measure height") { recorder.useMatBall() }
-                .disabled(recorder.matDrop == nil).accessibilityIdentifier("portraitMeasureLens")
-            } else {
-              Button("Realign") { recorder.toggleLine() }
-                .accessibilityIdentifier("portraitQuickAim")
-            }
+            Button("Realign") { recorder.toggleLine() }
+              .accessibilityIdentifier("portraitQuickAim")
           }
         }.font(.subheadline.weight(.semibold))
-        if recorder.zoneMode && recorder.zone?.targetLine == nil {
+        if recorder.zoneMode && recorder.lensHeight == nil {
+          Button("Enter camera height") { guide = true }
+            .buttonStyle(GoButton()).disabled(recorder.busy)
+            .accessibilityIdentifier("portraitEnterHeight")
+        } else if recorder.zoneMode && recorder.zone?.targetLine == nil {
           Button("Align target") { recorder.toggleLine() }
             .buttonStyle(GoButton()).disabled(recorder.zone == nil || recorder.busy)
             .accessibilityIdentifier("portraitQuickAim")
@@ -1011,7 +1005,31 @@ struct FullSwingView: View {
   }
 
   private var lensSummary: String {
-    recorder.measuredLens == nil ? "Using \(recorder.lensCM) cm" : "Measured ~\(recorder.lensCM) cm"
+    recorder.lensHeight.map { "Camera · \($0.display) ft" } ?? "Camera setup"
+  }
+
+  private var cameraHeight: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 12) {
+        Text("Camera height").font(.serif(24))
+        Spacer(minLength: 0)
+        HStack(spacing: 6) {
+          TextField("3.5", text: $heightText)
+            .multilineTextAlignment(.trailing).keyboardType(.decimalPad)
+            .font(.headline.monospacedDigit()).frame(width: 68)
+            .accessibilityLabel("Camera height in feet")
+            .accessibilityIdentifier("portraitLensFeet")
+          Text("ft").foregroundStyle(quiet)
+        }.padding(.horizontal, 12).frame(minHeight: 46).surface(radius: 12)
+      }
+      if !heightText.isEmpty && PortraitLensHeight(heightText) == nil {
+        Text("Enter 0.98 to 5.25 ft, with up to three decimal places.")
+          .font(.footnote).foregroundStyle(caution)
+      } else {
+        Text("Measure from the mat to the center of the rear lens. For 3 ft 6 in, enter 3.5.")
+          .font(.footnote).foregroundStyle(quiet)
+      }
+    }
   }
 
   private func ballIcon(foam: Bool, size: CGFloat) -> some View {
@@ -1047,8 +1065,10 @@ struct FullSwingView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
           if PortraitAnalysis.available {
+            cameraHeight
+            Divider()
             VStack(alignment: .leading, spacing: 12) {
-              Text("Your ball").font(.serif(32, relativeTo: .title))
+              Text("Your ball").font(.serif(24))
               HStack(spacing: 10) {
                 ballOption("Regulation", foam: false)
                 ballOption("Foam", foam: true)
@@ -1072,7 +1092,6 @@ struct FullSwingView: View {
             if recorder.zoneMode {
               setupTip("viewfinder", "Frame the hitting zone", "Tap the mat to move the box. Drag a corner to resize it.")
               setupTip("arrow.up", "Align the target", "Use a mat edge parallel to your target. Tap the near end, then 1–2 m farther along.")
-              setupTip("ruler", "Measure once", "Rest a ball on the mat and tap “Measure height”. Dimple estimates tee height as you play.")
               Button("Reset zone and aim") {
                 recorder.resetZone()
                 guide = false
@@ -1084,10 +1103,6 @@ struct FullSwingView: View {
           DisclosureGroup("Camera details") {
             VStack(alignment: .leading, spacing: 14) {
               if let aim = recorder.floorAimSummary { Text(aim) }
-              Text("If the outline is unclear, measure from the mat to the lens. Check again after moving the phone.")
-                .font(.footnote).foregroundStyle(quiet)
-              Stepper("Lens · \(recorder.lensCM) cm", value: Binding(
-                get: { recorder.lensCM }, set: recorder.useMeasuredHeight), in: 30...160)
               if !recorder.useFoam && PortraitAnalysis.available {
                 Toggle("Impact sound timing", isOn: Binding(
                   get: { recorder.soundTiming }, set: recorder.setSoundTiming))
@@ -1111,11 +1126,19 @@ struct FullSwingView: View {
         .navigationTitle("Camera setup").navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { guide = false }.accessibilityIdentifier("frameFullSwing")
+            Button("Done") { guide = false }
+              .disabled(recorder.zoneMode && PortraitLensHeight(heightText) == nil)
+              .accessibilityIdentifier("frameFullSwing")
           }
         }
     }.tint(accent).preferredColorScheme(.dark)
-      .onDisappear { recorder.rememberSetup() }
+      .onAppear { heightText = recorder.lensHeight?.display ?? "" }
+      .onDisappear {
+        if recorder.zoneMode, let entered = PortraitLensHeight(heightText) {
+          recorder.setLensHeight(entered)
+        }
+        recorder.rememberSetup()
+      }
   }
 
   private func setupTip(_ symbol: String, _ title: String, _ detail: String) -> some View {
