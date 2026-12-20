@@ -467,7 +467,7 @@ enum PortraitMode: String, CaseIterable {
       if result.timingUncertain == true {
         if last == clip.id {
           missedID = clip.id
-          feedback = "Ball tracked · Impact hidden · No score"
+          feedback = "Ball tracked · Timing uncertain · No score"
         }
         return
       }

@@ -54,6 +54,8 @@ Tap **Frame hitting zone**. Move the box over the hitting area, or drag a corner
 
 If a locked regulation ball disappears behind an obstruction and the camera cannot confirm departure, Behind may save a video for review. The clip cannot advance the game. A ball that returns promptly to the same spot cancels the pending review.
 
+A saved automatic swing can also have a late trigger. If a 240 fps regulation clip loses sight of the ball for over 40 ms, the analyzer can check the start of that interval for a short outward track. It needs at least four observations and a contact estimate consistent with the video. **Timing uncertain** keeps the track available in **Replay swing** and leaves carry and score blank. To recheck an earlier clip, open **Clips → Review → Analyze swing**. This does not change a saved score.
+
 During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
 
 ## Read your range session
@@ -248,5 +250,7 @@ xcodebuild -project SwingScope.xcodeproj -scheme SwingScope \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -parallel-testing-enabled NO test
 ```
+
+To check automatic Behind swings against known outcomes, use a dedicated simulator with the matching camera models. Copy each test recording's folder containing `capture.json` and `swing.mov` into the simulator app's `Documents/FullSwings` under its original UUID. Put a `BehindReplay.json` array in `Documents`. Each entry needs an `id` matching a guest recording and an `expected` value of `flight`, `review` (track with no score), or `absent` (no supported flight). Supply `contactSeconds` only for a manually checked impact with four or more visible ball positions. Run `PortraitAnalysisTests/testOptionalBehindReviewReplay` with the same scheme. The test reads those movies without replacing saved results. Keep personal recordings and the manifest out of Git.
 
 Tests cover pose, a moving and stationary ball, dropped observations, video writing and timing, reference validation, replay and the save flow. With the detector installed, the full and partial reference strikes must fall within 3 mph and 1.5 degrees of their rendered values. The practice swing must produce no reading. Additional tests exercise dotted and plain shots, fallback selection, ball dimensions, projection and saved history. Numerical parity tests with weights installed target the evaluation checkpoints. Retraining or changing the flight calibration can change these values. For real validation, compare manual centers and detector tracks on identical paired clips, hold out players and venues, and report coverage alongside errors separately indoors and outdoors.

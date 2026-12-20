@@ -41,6 +41,49 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(start.coverMilliseconds)
   }
 
+  func testReviewRetryRequiresAnObservedDepartureAtCoverOnset() throws {
+    let times = (0..<150).map { Double($0) / 240 }
+    let onset = times[60]
+    let hint = times[93]
+    let cover = hint - onset
+    func retry(change: Int, end: Int = 150, duration: Double? = nil) -> (frame: Int, onset: Double)? {
+      let frames = times.indices.map { [UInt8((change..<end).contains($0) ? 10 : 200)] }
+      return PortraitAnalysis.reviewDeparture(
+        frames, times: times, hint: hint, cover: duration ?? cover)
+    }
+    let retryFrame = try XCTUnwrap(retry(change: 61))
+    XCTAssertEqual(retryFrame.onset, onset, accuracy: 1e-9)
+    XCTAssertLessThanOrEqual(abs(retryFrame.frame - 60), 1)
+    XCTAssertNil(retry(change: 61, end: 63))
+    XCTAssertNil(retry(change: 93))
+    XCTAssertNil(retry(change: 45))
+    XCTAssertNil(retry(change: 61, duration: 0.040))
+    XCTAssertNil(retry(change: 61, duration: 0.36))
+    XCTAssertNil(retry(change: 61, duration: .nan))
+  }
+
+  func testReviewRetryNeedsConsistentContactAndAnExtraObservation() {
+    func accepts(
+      observations: Int = 4, conflict: Bool = false, delay: Double = 0, elevation: Double = 22
+    ) -> Bool {
+      let ball = PortraitContact.Flight(
+        seconds: 1 + delay, uncertainty: 0.001, observations: observations, hiddenFrames: 1,
+        medianErrorPixels: 0.2)
+      let fit = PortraitContact(ball: ball, clubSeconds: nil, soundSeconds: nil,
+        seconds: ball.seconds, uncertainty: ball.uncertainty, conflict: conflict)
+      return PortraitAnalysis.supportsReviewTrack(contact: fit, frameTime: 1 + 1.0 / 240,
+        onset: 1, elevation: elevation)
+    }
+    XCTAssertTrue(accepts())
+    XCTAssertFalse(accepts(observations: 3))
+    XCTAssertFalse(accepts(conflict: true))
+    XCTAssertFalse(accepts(delay: 2.0 / 240))
+    XCTAssertFalse(accepts(elevation: -1))
+    XCTAssertFalse(accepts(elevation: .nan))
+    XCTAssertFalse(PortraitAnalysis.supportsReviewTrack(
+      contact: nil, frameTime: 1, onset: 1, elevation: 22))
+  }
+
   func testLongCoverIncludesEarlyAndLateImpactButExcludesUnrelatedMotion() throws {
     var capture = FullSwingClip.Automatic(
       session: UUID(), sequence: 1, detectedAt: Date(), offsetSeconds: 1)
@@ -1045,6 +1088,50 @@ final class PortraitAnalysisTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    // Opt in with a manifest in the simulator's Documents folder. Only read
+    // the listed guest clips. Never replace their saved results or sidecars.
+    func testOptionalBehindReviewReplay() async throws {
+      let manifest = URL.documentsDirectory.appending(path: "BehindReplay.json")
+      guard FileManager.default.fileExists(atPath: manifest.path) else {
+        throw XCTSkip("No optional Behind replay manifest.")
+      }
+      enum Outcome: String, Decodable { case flight, review, absent }
+      struct Example: Decodable {
+        let id: UUID
+        let expected: Outcome
+        let contactSeconds: Double?
+      }
+      let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: manifest))
+      XCTAssertFalse(examples.isEmpty)
+      let clips = FullSwingClip.recent()
+      for (index, example) in examples.enumerated() {
+        let clip = try XCTUnwrap(clips.first { $0.id == example.id })
+        do {
+          let result = try await PortraitAnalysis.analyze(clip, rtx: true)
+          print("Behind replay", index + 1, "frame", result.frame, "observations", result.track.count)
+          XCTAssertFalse(result.manual)
+          switch example.expected {
+          case .absent: XCTFail("Unexpected reading for clip \(index + 1)")
+          case .flight: XCTAssertNotNil(result.projection)
+          case .review:
+            XCTAssertTrue(result.timingUncertain == true)
+            XCTAssertNil(result.projection)
+            XCTAssertNil(result.flight)
+            XCTAssertFalse(result.hasLaunchFit)
+            XCTAssertNil(result.rtx)
+          }
+          if let seconds = example.contactSeconds {
+            let fit = try XCTUnwrap(result.contact)
+            XCTAssertGreaterThanOrEqual(fit.ball.observations, 4)
+            XCTAssertEqual(try XCTUnwrap(fit.seconds), seconds, accuracy: 1.5 / 240)
+          }
+        } catch let error as Issue where example.expected == .absent {
+          XCTAssertTrue(error.message.hasPrefix("No clear flight"), error.message)
+          print("Behind replay", index + 1, "no flight")
+        }
+      }
+    }
+
     func testOptionalSyntheticMovies() async throws {
       let fixtures = FullSwingClip.recent().filter {
         $0.capture.camera == "Synthetic preview" && $0.automatic == nil
