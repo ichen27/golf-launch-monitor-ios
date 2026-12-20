@@ -358,6 +358,16 @@ extension RTXMeasurements {
     ]
   }
 
+  /// Check a missing joint-encoder return against observed foreground at the
+  /// same exposure. The disk is a spatial witness, never a new network score.
+  static func confirms(_ center: SIMD2<Double>, in frame: [UInt8], seated: [UInt8],
+    address: SIMD3<Double>) -> Bool {
+    guard frame.count == pixels, seated.count == pixels,
+      let anchor = Disk(seated, measured: address),
+      let observed = disk(frame, over: seated, anchor: anchor) else { return false }
+    return hypot(center.x - observed.point.x, center.y - observed.point.y) <= 5
+  }
+
   /// Same 108 observations and missing-value encoding as vision.rtx_metrics.
   /// An absent empty frame requires a separate measured address disk.
   static func features(

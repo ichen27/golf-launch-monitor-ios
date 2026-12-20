@@ -44,6 +44,15 @@ final class RTXMeasurementsTests: XCTestCase {
     return data
   }
 
+  func testMovingDiskMustCorroborateTheSameExposureAndCenter() {
+    let address = SIMD3<Double>(90, 110, 10)
+    let proposed = SIMD2<Double>(110, 95)
+    XCTAssertTrue(RTXMeasurements.confirms(proposed, in: ball(5), seated: ball(0), address: address))
+    XCTAssertFalse(RTXMeasurements.confirms(proposed, in: ball(2), seated: ball(0), address: address))
+    XCTAssertFalse(RTXMeasurements.confirms(proposed, in: ball(0), seated: ball(0), address: address))
+    XCTAssertFalse(RTXMeasurements.confirms(proposed, in: [], seated: [], address: address))
+  }
+
   func testFeaturesUseOnlyObservedMotionAtKnownScale() throws {
     let f = try XCTUnwrap(RTXMeasurements.features(seated: ball(0), empty: mat, pass: sequence))
     XCTAssertEqual(f.count, 108)

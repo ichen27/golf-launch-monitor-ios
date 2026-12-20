@@ -167,7 +167,15 @@ actor RTXInference {
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { return nil }
     reader.add(output)
-    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, impact - 0.095),
+    // Portrait timestamps start at the first recorded frame. Trail's estimator
+    // retains asset PTS directly, including any initial edit.
+    let start: Double
+    if view == "behind" {
+      guard let origin = try? await track.load(.timeRange).start.seconds, origin.isFinite
+      else { return nil }
+      start = origin
+    } else { start = 0 }
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, start + impact - 0.095),
       preferredTimescale: 60000), duration: CMTime(seconds: 0.145, preferredTimescale: 60000))
     guard reader.startReading() else { return nil }
     defer { reader.cancelReading() }
@@ -176,7 +184,7 @@ actor RTXInference {
       guard !Task.isCancelled, burst.count < 48,
         let pixel = CMSampleBufferGetImageBuffer(sample),
         let rgb = RTXCrop.rgb(pixel, anchor: anchor, view: view) else { return nil }
-      burst.append(Frame(time: CMSampleBufferGetPresentationTimeStamp(sample).seconds, rgb: rgb))
+      burst.append(Frame(time: CMSampleBufferGetPresentationTimeStamp(sample).seconds - start, rgb: rgb))
     }
     guard reader.status == .completed else { return nil }
     let target = view == "behind" ? Pixel(96, 108) : Pixel(90, 114)
@@ -234,9 +242,22 @@ actor RTXInference {
       if let head = joint[i].club {
         heads.append(.init(seconds: time, x: head.x, y: head.y, confidence: head.z))
       }
-      guard i >= 8, let ball = disks[i - 8], let point = joint[i].ball,
-        hypot(point.x - ball.x, point.y - ball.y) <= max(5, ball.diameter * 0.6),
+      guard i >= 8, let ball = disks[i - 8],
         hypot(ball.x - address.x, ball.y - address.y) > address.diameter * 0.55
+      else { continue }
+      guard let point = joint[i].ball else {
+        // The ball rapidly shrinks in Behind. Only paired, same-frame agreement
+        // can supplement a missing joint response. A disagreement stays rejected.
+        if view == "behind", ball.confidence >= 0.5,
+          RTXMeasurements.confirms(SIMD2(ball.x, ball.y), in: pass[i], seated: seated,
+            address: SIMD3(address.x, address.y, address.diameter))
+        {
+          balls.append(.init(seconds: time, x: ball.x, y: ball.y, confidence: ball.confidence))
+          tracks[i - 8] = SIMD3(ball.x, ball.y, ball.diameter)
+        }
+        continue
+      }
+      guard hypot(point.x - ball.x, point.y - ball.y) <= max(5, ball.diameter * 0.6)
       else { continue }
       if let sigma = ball.uncertainty {
         leadEvidence?.airborne.append(.init(seconds: time, x: ball.x, y: ball.y,
