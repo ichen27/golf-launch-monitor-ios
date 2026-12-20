@@ -37,6 +37,39 @@ final class PortraitBufferTests: XCTestCase {
     }
   }
 
+  func testContinuousMovieSpansTimerAndBufferLimitsWithoutAnImpact() async throws {
+    let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let sample = try frameMaker()
+    let final = expectation(description: "Last frame delivered before completion")
+    var latest = RecordingTiming()
+    let r = try Camera.Recording(
+      url: url, format: format, mount: .portrait, progress: { latest = $0 }
+    ) { error in
+      XCTAssertNil(error)
+      XCTAssertEqual(latest.frames, 1500)
+      XCTAssertEqual(latest.elapsed, "00:00:12")
+      XCTAssertEqual(latest.gaps, 1)
+      final.fulfill()
+    }
+    // Start with a non-zero camera clock and omit one frame just after ten seconds.
+    for i in 0...1500 where i != 1210 {
+      for _ in 0..<200 where !r.input.isReadyForMoreMediaData {
+        try await Task.sleep(for: .milliseconds(3))
+      }
+      XCTAssertTrue(r.append(try sample(i)))
+    }
+    r.input.markAsFinished()
+    await r.writer.finishWriting()
+    XCTAssertEqual(r.writer.status, .completed, r.writer.error?.localizedDescription ?? "")
+    r.complete(r.writer.error?.localizedDescription)
+    await fulfillment(of: [final], timeout: 5)
+    let clock = try await FullSwingClock.read(url, mount: .portrait, capture: format)
+    XCTAssertEqual(clock.seconds.count, 1500)
+    XCTAssertEqual(clock.gapCount, 1)
+    XCTAssertEqual(try XCTUnwrap(clock.seconds.last), 12.5, accuracy: 0.001)
+  }
+
   func testConsecutivePortraitTakesAndEarlyStop() async throws {
     let dir = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)

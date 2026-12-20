@@ -6,7 +6,7 @@ For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback 
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover the standard Trail view.
 
-Open **More** for **Record only**, **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
+Open **More** for [**Record only**](#continuous-recording-for-field-tests), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
@@ -31,6 +31,18 @@ Choose four, eight or twelve calendar weeks including this week on **Progress**.
 A qualifying shot belongs to the current library, has a known club and a valid captured launch and carry. The summary omits preview sessions, examples, manual or imported launches, mulligans, pending strokes, failed captures and review-only attempts. Counts can be lower than the totals in Me or Sessions. These are model estimates and can include different playing conditions.
 
 **Start challenge** fixes the selected club’s rounded mean as the target. Select the same club and ball in Range. The next ten qualifying Range carries after confirmation count across sessions, even if you leave setup and return later. Aim for eight within five yards of the target. Check progress or end the challenge on **Progress**. Only one challenge per library is active. This practice drill does not establish five-yard measurement accuracy.
+
+## Continuous recording for field tests
+
+1. Choose **Play → … → Record only**. Stand the phone upright. Confirm the ball type and rear camera height in feet, frame the hitting zone and tap **Align target**. Mark two points along a straight line parallel to the target, near point first. This works on an empty mat without a detection model.
+2. Tap **Start recording** once. Check that the red border appears and the elapsed time and frame count advance. Swing as many times as you like. The camera saves everything between swings, including practice swings, setup motions and missed detections. There is no game, scoring, automatic trimming or ten-second limit.
+3. Leave Dimple open. Tap **Stop recording** and wait for **Saved in Clips**. Open **Record only → … → Clips** to play or share the movie and camera data. Start a new take if the phone moves. **… → Record 10 s** remains a separate timed option in Camera setup.
+
+Budget about 540 MB/min at 240 fps or 270 MB/min at 120 fps. Actual file size varies. The screen stays awake while recording. Moving to the background, low storage or a sustained camera stall stops capture and the app tries to finish the partial movie. A write failure or force quit can still lose footage. Verify a short pilot take before a long session.
+
+Each take includes a silent H.264 `swing.mov` and `capture.json`. Guest saves in **Files → On My iPhone → Dimple → FullSwings → unique ID**. For signed-in golfers use **Clips** in the same profile and share both files. Keep both files together. For offline splitting, use the movie’s frame presentation timestamps. The sidecar stores the start request time, initial camera and ball settings, orientation, zone, floor line and precise lens height. The initial club and tee settings are defaults and may differ from individual swings. Record club changes and reference times separately.
+
+`continuous.timing` summarizes accepted frames, elapsed seconds and intervals longer than 1.5 nominal frame periods. Check `interrupted`, `mountChanged` and `continuous.stopReason`. Missing timing means finalization was unconfirmed. A continuous take has no detected impact or single-swing frame array.
 
 ## Remember camera settings
 
