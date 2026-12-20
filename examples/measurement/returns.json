@@ -1,0 +1,21 @@
+{
+  "schema": 1, "dataset": "toy", "version": "1",
+  "mode": "rendered", "split": "dev", "stage": "raw", "run": "example",
+  "rows": [
+    {
+      "event_id": "a", "view": "behind",
+      "values": {
+        "ball_mph": {"value": 103, "source": "image"},
+        "elevation_deg": {"value": 15.5, "source": "image"},
+        "direction_deg": {"value": 1.5, "source": "image"},
+        "club_mph": {"value": 82, "source": "inferred"},
+        "lateral_mm": {"value": -1, "source": "inferred"},
+        "height_mm": {"value": -4, "source": "inferred"},
+        "spin_rpm": {"value": 5700, "source": "inferred"},
+        "axis_deg": {"value": 179, "source": "inferred"}
+      }
+    },
+    {"event_id": "b", "view": "behind", "values": {}, "reason": "short_track"},
+    {"event_id": "c", "view": "behind", "values": {}, "reason": "no_motion"}
+  ]
+}
