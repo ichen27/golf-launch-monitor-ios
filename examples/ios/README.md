@@ -1,5 +1,29 @@
 # Dimple on iPhone
 
+## Play, Progress and Me
+
+Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launch-monitor-ios/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
+
+| Play | Progress | Me | First practice |
+| --- | --- | --- | --- |
+| ![Play with a selected iron and four game modes](progress/play.png) | ![Calendar and club carries](progress/progress.png) | ![Local golf profile](progress/me.png) | ![The first practice prompt](progress/first-practice.png) |
+
+Open the avatar to edit [your profile](../../iOS/README.md#your-golf-profile). Select a club on Progress to feature it on Play. [How days, distances and challenges are counted](../../iOS/README.md#play-and-progress) explains qualifying shots and the limits of the estimates.
+
+To reproduce these views on the simulator, run `GolferUITests/testPlayAndProgress` and `GolferUITests/testCreateEditBagAndSignIn` in the SwingScope scheme. The sample launch argument `-practiceDashboardFixture` is available on the simulator only. The fixture is in memory and leaves saved activities unchanged.
+
+## Behind camera setup
+
+Enter the camera height in decimal feet, choose a ball and follow [the setup guide](../../iOS/README.md#remember-camera-settings). Use the club menu between swings.
+
+| Regulation | Foam | Target alignment |
+| --- | --- | --- |
+| ![Regulation ball settings](cameras/behind-regulation.png) | ![Foam ball settings](cameras/behind-foam.png) | ![Hitting zone and marked mat line](cameras/behind-alignment.png) |
+
+Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/golf-launch-monitor-ios/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
+
+## Earlier landscape screens
+
 These landscape captures use the iPhone simulator with synthetic footage and preset shots. The distances show simulated outcomes. The app requires the embedded Unity player for gameplay. [Build the app and try a swing](../../iOS/README.md).
 
 ## Choose a mode

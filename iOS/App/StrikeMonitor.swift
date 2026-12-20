@@ -203,14 +203,17 @@ final class StrikeConfig {
   @Published var index = 0
   private var active = false
 
+  let golferID: UUID?
+
   init(
     close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil,
-    defaults: UserDefaults = .standard
+    golferID: UUID? = nil, defaults: UserDefaults = .standard
   ) {
+    self.golferID = golferID
     self.defaults = defaults
     // Restoring a regulation session must leave the user's next ball choice intact.
     _useFoam = Published(initialValue: !regulation && Session.liveProfile() != nil)
-    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(defaults: defaults))
+    let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(for: golferID, defaults: defaults))
     club = initialClub
     self.close = close
     let stored = UserDefaults.standard.integer(forKey: Self.lensKey)
@@ -326,7 +329,7 @@ final class StrikeConfig {
     club = name
     teeMM = close ? (name == "Driver" ? 35 : 0)
       : ClubBag.TeeSetup.lead.height(name, defaults: defaults)
-    if !close { defaults.set(name, forKey: ClubBag.key) }
+    if !close { defaults.set(name, forKey: ClubBag.key(for: golferID)) }
     refresh()
     return true
   }
@@ -489,13 +492,14 @@ final class StrikeConfig {
     refresh()
     let folder = close ? "Horizontal Close" : "Strike"
     saveStatus = "Saving…"
+    let library = Store.library(for: golferID)
     let alreadySaved = savedBurstID == attempt.burst.id
     Task {
       let error = await Task.detached(priority: .utility) { () -> String? in
         if alreadySaved { return nil }
         do {
-          let directory = URL.documentsDirectory
-          if let free = try directory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+          let directory = library
+          if let free = try URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityKey])
             .volumeAvailableCapacity,
             Int64(free) < CaptureReadiness.minimumBytes
           {

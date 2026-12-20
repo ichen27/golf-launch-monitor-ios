@@ -39,7 +39,7 @@ struct StrikeView: View {
     self.done = done
     _monitor = StateObject(wrappedValue: StrikeMonitor(
       close: pilot != .strike, closeDriver: pilot == .closeDriver, regulation: resume != nil,
-      leadClub: Self.restoredLeadClub(resume, in: state)))
+      leadClub: Self.restoredLeadClub(resume, in: state), golferID: state.golferID))
   }
 
   private static func restoredLeadClub(_ round: RoundRecord?, in state: Session) -> String? {
@@ -615,6 +615,7 @@ struct StrikeView: View {
 }
 
 struct StrikeClubPicker: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var monitor: StrikeMonitor
   @State private var editingTee = false
   @State private var pendingHeight = 0
@@ -642,7 +643,7 @@ struct StrikeClubPicker: View {
           pendingHeight = monitor.teeMM
           editingTee = true
         }.accessibilityIdentifier("leadLiveTee")
-        ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+        ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
           Menu(group.title) {
             ForEach(group.clubs, id: \.self) { name in
               Button(name) { monitor.selectClub(name) }

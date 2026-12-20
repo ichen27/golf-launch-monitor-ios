@@ -4,15 +4,43 @@ The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, c
 
 For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback instructions](../docs/RTX-LIVE.md). Set `DIMPLE_RTX_DIR` at build time to the sealed private pack and keep the original models available. Builds without the pack use the original camera path.
 
-Choose **Full swing** on the Dimple home screen and select **Side** for portrait or **Angled** for landscape. Both use the same clip library. See [the two camera setups](../docs/WHOLE-SWING-IOS.md) for the camera positions, timing and alignment checks, and video export. With portrait models installed, open **Side · Portrait → Frame swing**, tap the mat or draw a box, then select **Start Auto**. A ball can be placed in the zone after starting. To measure aim, choose **Mark aim** before starting and tap two points on the floor along the target line, near to far. Change clubs in the live menu before the next swing. The app supports Range, Closest to the Pin, Play a Course and Capture only. Manual takes and Capture only stay unscored.
+On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover the standard Trail view.
 
-**Shot Lab → Physics Lab** opens the [offline physics experiments](../docs/ENGINE.md). Export a shot through the share sheet and import it into Arc Lab. Launch with `-openShotLab -openEngine` to check the bundled lab.
+Open **More** for **Record only**, **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
 [Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
+
+## Your golf profile
+
+Tap the person icon on the home screen, then **Create account**. Choose a display name and a six-digit PIN. Add a photo, short bio, home course and self-reported handicap now or later under **Edit profile**. **Golf bag** lets you select up to 14 clubs for quick access while playing. **Activities** opens your saved sessions, including unfinished rounds. Saved shot counts include examples and no-reads.
+
+These accounts work on this device only. The app starts in Guest on a fresh launch. To return, tap the person icon and choose your name. Sign out before handing over the phone. Names and photos appear on the sign-in screen. There is no online sign-in, cross-device sync or forgotten-PIN recovery. Keep your PIN safe.
+
+Existing recordings and new Guest sessions remain in Guest. Signed-in sessions, shots, full-swing clips and saved impact bursts go to that golfer’s [local library](../docs/GAME-SESSIONS.md#what-gets-saved). Diagnostic files, camera settings and experimental model settings remain device-wide. A PIN controls access in the app. It does not encrypt exports or protect device diagnostics.
+
+## Play and Progress
+
+The greeting and handicap come from the current profile. Guest has no assumed name or handicap. Tap the avatar for **Me**, the weekday strip for **Progress**, or **Resume** for the original game and position. The weekly goal is three distinct days. A streak counts consecutive Monday–Sunday weeks with at least one qualifying shot. An unfinished week without a shot preserves the preceding streak until Sunday ends. Dates use the phone’s local calendar.
+
+Choose four, eight or twelve calendar weeks including this week on **Progress**. Tap a club to feature it on **Play**. Averages use that window, with regulation and projected foam carries listed separately. Play highlights the newest flight in orange and shows up to eleven older paths in gray. After five qualifying shots, the consistency line counts carries within five yards of the unrounded mean.
+
+A qualifying shot belongs to the current library, has a known club and a valid captured launch and carry. The summary omits preview sessions, examples, manual or imported launches, mulligans, pending strokes, failed captures and review-only attempts. Counts can be lower than the totals in Me or Sessions. These are model estimates and can include different playing conditions.
+
+**Start challenge** fixes the selected club’s rounded mean as the target. Select the same club and ball in Range. The next ten qualifying Range carries after confirmation count across sessions, even if you leave setup and return later. Aim for eight within five yards of the target. Check progress or end the challenge on **Progress**. Only one challenge per library is active. This practice drill does not establish five-yard measurement accuracy.
+
+## Remember camera settings
+
+For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
+
+Tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
+
+Move the box over the hitting area. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. You can start with an empty box. Repeat alignment after moving the phone.
+
+During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
 
 ## Read your range session
 
@@ -48,7 +76,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 ## Play a swing
 
-You can start a live game with an empty mat.
+These steps cover standard Trail side capture. For Behind, use the [upright setup](#remember-camera-settings). You can start with an empty mat.
 
 1. **Camera** — Allow camera access. Put the phone on a steady stand clear of the swing and ball path. Try about 2.5 m from the hitting spot, 45° behind it on the side opposite the golfer. This is a [starting point from simulated trials](../docs/PLACEMENT.md#decision-for-phone-testing). Turn the top edge left. Frame the mat and early flight. Tap **Enter lens height**, enter the measured height from the mat to the center of the rear lens in whole centimeters (10–160), then tap **Set ball zone**.
 2. **Zone** — Tap the hitting spot or drag the square over it. Leave room clear of yellow stripes. The pale dots assume level ground. Choose **Ball type** for regulation or foam. **Lens / tee** includes tee height and optional exposure settings. Tap **Use this zone**.

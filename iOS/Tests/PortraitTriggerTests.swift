@@ -206,6 +206,72 @@ final class PortraitTriggerTests: XCTestCase {
     XCTAssertEqual(observe(trigger, mat, 500..<560).filter { $0 == .departed }.count, 1)
   }
 
+  func testPortraitHeightUsesBallSizeAndRejectsUnstableOrImpossibleClearance() throws {
+    let up = V3(-1, 0, 0)
+    let image = try preview(frame(ball: mark))
+    let drop = try XCTUnwrap(BallSilhouette.portraitDrop(image, at: mark, up: up, focal: 680, foam: nil))
+    XCTAssertEqual(drop, 0.79, accuracy: 0.04)
+    var foam = PracticeBall()
+    foam.diameterMM = 40
+    let orange = try preview(frame(ball: mark, color: 0xff8120))
+    let colored = try XCTUnwrap(BallSilhouette.portraitDrop(orange, at: mark, up: up, focal: 680, foam: foam))
+    XCTAssertEqual(colored, drop * 40 / 42.67, accuracy: 0.003)
+    XCTAssertNil(BallSilhouette.portraitDrop(try preview(frame()), at: mark, up: up, focal: 680, foam: nil))
+    var samples = PortraitHeightSamples()
+    XCTAssertNil(samples.add(0.82))
+    XCTAssertNil(samples.add(0.88))
+    XCTAssertNil(samples.add(0.90))
+    XCTAssertNil(samples.add(nil))
+    XCTAssertNil(samples.add(0.90))
+    XCTAssertNil(samples.add(0.901))
+    XCTAssertEqual(samples.add(0.899), 0.90)
+    XCTAssertEqual(PortraitHeightSamples.clearance(lens: 0.9, drop: 0.865), 35)
+    XCTAssertEqual(PortraitHeightSamples.clearance(lens: 0.9, drop: 0.798), 102)
+    XCTAssertNil(PortraitHeightSamples.clearance(lens: 0.9, drop: .nan))
+    XCTAssertEqual(PortraitHeightSamples.clearance(lens: 0.9, drop: 0.904), 0)
+    XCTAssertNil(PortraitHeightSamples.clearance(lens: 0.9, drop: 0.92))
+    XCTAssertNil(PortraitHeightSamples.clearance(lens: 0.9, drop: 0.70))
+  }
+
+  func testHeightBelongsToOneLockAndClubIsChosenInSession() throws {
+    let up = V3(-1, 0, 0)
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "", mount: .portrait,
+      capture: CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
+        camera: "Synthetic test", demo: false),
+      viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
+      focalPixels: 1360, upRaw: [-1,0,0], configuredReadoutSeconds: nil)
+    let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0, zone: zone,
+      lensReference: 0.9) { _ in }
+    defer { monitor.stop() }
+    let ball = try frame(ball: mark)
+    var n = 0
+    func observe() -> PortraitTrigger.State {
+      defer { n += 1 }
+      return monitor.observeBall(ball, at: Double(n) / 240)
+    }
+    for _ in 0..<90 { XCTAssertEqual(observe(), .searching) }
+    monitor.setClub(PortraitClubSelection("7 iron"))
+    for _ in 0..<90 { _ = observe() }
+    let (_, id) = try XCTUnwrap(monitor.heightProbe(up: up))
+    for _ in 0..<3 { monitor.acceptDrop(0.875, lockID: id) }
+    let shot = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
+    XCTAssertEqual(shot.club, "7 iron")
+    XCTAssertEqual(shot.teeMM, 25)
+    XCTAssertEqual(shot.automatic?.estimatedTee, true)
+    XCTAssertEqual(try PortraitGeometry(shot).teeMM, 25)
+    monitor.setClub(PortraitClubSelection("Driver"))
+    for _ in 0..<90 { _ = observe() }
+    for _ in 0..<3 { monitor.acceptDrop(0.875, lockID: id) }
+    let fallback = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
+    XCTAssertEqual(fallback.club, "Driver")
+    XCTAssertEqual(fallback.teeMM, 35)
+    XCTAssertEqual(fallback.automatic?.estimatedTee, false)
+    let (_, next) = try XCTUnwrap(monitor.heightProbe(up: up))
+    for _ in 0..<3 { monitor.acceptDrop(0.9, lockID: next) }
+    XCTAssertEqual(monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date()).teeMM, 0)
+  }
+
   func testZoneClubChangesReacquireAndSnapshotTheCorrectTee() throws {
     let session = UUID()
     let pitch = Double.pi / 60

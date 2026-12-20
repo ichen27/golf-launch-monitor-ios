@@ -18,6 +18,7 @@ struct PortraitTeeControl: View {
 }
 
 struct PortraitPlayView: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var play: PortraitPlay
   @ObservedObject var recorder: FullSwingRecorder
   @ObservedObject var countdown: FlightCountdown
@@ -28,8 +29,6 @@ struct PortraitPlayView: View {
   @State private var failed = false
   @State private var unavailable = false
   @State private var end = false
-  @State private var editingTee = false
-  @State private var pendingTee = 0
   @State private var surface = PortraitSurface.automatic
   @State private var followingBall = false
   @State private var mapRequest = 0
@@ -97,6 +96,7 @@ struct PortraitPlayView: View {
     if inFlight { return countdown.remaining > 0 ? "Shot saved" : "Shot playback" }
     if awaitingChoice { return gameVisible ? "Review shot" : "Open Game to review shot" }
     if let failure = play.captureFailure { return "Save failed · " + failure }
+    if recorder.club.isEmpty { return "Choose your first club" }
     if ready { return "Ready to swing" }
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
@@ -145,7 +145,7 @@ struct PortraitPlayView: View {
     }
     .background(ink.ignoresSafeArea()).tint(accent).foregroundStyle(linen)
     .handsFree(
-      assist, active: !finished && !play.paused && !rendererError && !end && !editingTee,
+      assist, active: !finished && !play.paused && !rendererError && !end,
       canSelect: play.active && play.canPlay && !finishing && !awaitingChoice,
       club: recorder.club, ready: ready
     ) { name in
@@ -238,7 +238,6 @@ struct PortraitPlayView: View {
           .frame(maxWidth: .infinity).background(ink)
       }.preferredColorScheme(.dark)
     }
-    .sheet(isPresented: $editingTee, onDismiss: { play.reviewing = false }) { teeEditor }
     .confirmationDialog("End this session?", isPresented: $end, titleVisibility: .visible) {
       Button("End session", role: .destructive) {
         guard !finishing && !awaitingChoice else { return }
@@ -456,6 +455,13 @@ struct PortraitPlayView: View {
         Spacer(minLength: 0)
         if !finished { clubMenu }
       }.frame(minHeight: 44)
+      if play.armed, play.zone != nil {
+        let mm = play.estimatedTee ?? recorder.teeMM
+        let position = mm == 0 ? "On mat" : "Tee · ~\(mm) mm"
+        Text(position + (play.estimatedTee == nil ? " (assumed)" : " (estimated)"))
+          .font(.caption).foregroundStyle(quiet)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
       if recorder.useFoam {
         Text(recorder.ballLabel + " · Simulated regulation flight").font(.caption).foregroundStyle(quiet)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -523,39 +529,9 @@ struct PortraitPlayView: View {
       .accessibilityElement(children: .combine)
   }
 
-  private var teeEditor: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text(recorder.club).font(.headline)
-      Text("Measure from the mat to the bottom of the ball. Use 0 mm on the mat.")
-      PortraitTeeControl(height: $pendingTee)
-      if play.zone == nil && pendingTee != recorder.teeMM {
-        Text("Changing height pauses play for new marks.").font(.footnote)
-      }
-      HStack {
-        Button("Cancel") { editingTee = false }
-        Spacer()
-        Button("Apply height") {
-          editingTee = false
-          play.changeTee(pendingTee, recorder: recorder)
-        }
-        .disabled(finishing)
-        .accessibilityIdentifier("portraitApplyTee")
-      }
-    }.padding(24).presentationDetents([.medium, .large])
-  }
-
   private var clubMenu: some View {
     Menu {
-      Section("\(recorder.aimStatus) · \(recorder.timingStatus)") {
-        Button("Tee height · \(recorder.teeMM) mm") {
-          guard !finishing && !play.paused && !awaitingChoice else { return }
-          pendingTee = recorder.teeMM
-          play.reviewing = true
-          editingTee = true
-        }
-        .accessibilityIdentifier("portraitLiveTee")
-      }
-      ForEach(ClubBag.groups.reversed(), id: \.title) { group in
+      ForEach(ClubBag.groups(with: bag).reversed(), id: \.title) { group in
         let clubs = group.clubs.filter {
           practice || !recorder.useFoam || PortraitGeometry.clubKey($0) != nil
         }
@@ -582,13 +558,13 @@ struct PortraitPlayView: View {
       }
     } label: {
       HStack(spacing: 6) {
-        Text(recorder.club).font(.subheadline.weight(.semibold))
+        Text(recorder.club.isEmpty ? "Club" : recorder.club).font(.subheadline.weight(.semibold))
         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(quiet)
       }.lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44).contentShape(Rectangle())
     }
     .disabled(finishing || play.inspecting || awaitingChoice)
     .accessibilityIdentifier("portraitLiveClub")
-    .accessibilityLabel("Change club or tee height")
-    .accessibilityValue("\(recorder.club), \(recorder.selection.position)")
+    .accessibilityLabel("Change club")
+    .accessibilityValue(recorder.club)
   }
 }

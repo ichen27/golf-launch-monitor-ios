@@ -118,6 +118,38 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(camera(round).profile.grams, 5)
   }
 
+  func testDecimalFeetKeepPrecisionForTeeAndRoundForProjection() throws {
+    let height = try XCTUnwrap(PortraitLensHeight("3.5"))
+    XCTAssertEqual(height.meters, 1.0668, accuracy: 1e-9)
+    XCTAssertEqual(height.centimeters, 107)
+    XCTAssertEqual(PortraitLensHeight(" 3,5 "), height)
+    XCTAssertEqual(PortraitLensHeight("0.98")?.centimeters, 30)
+    XCTAssertEqual(PortraitLensHeight("5.25")?.centimeters, 160)
+    XCTAssertEqual(PortraitHeightSamples.clearance(lens: height.meters, drop: 1.0318), 35)
+    for bad in ["", "0", "-1", "0.97", "5.26", "3.4.5", "3.1234", "3 ft", "nan", "3e0"] {
+      XCTAssertNil(PortraitLensHeight(bad), bad)
+    }
+  }
+
+  @MainActor func testEnteredCameraHeightPersistsIndependentlyOfBallAndAlignment() throws {
+    let suite = "camera-height-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    func camera() -> FullSwingRecorder { FullSwingRecorder(viewpoint: .trailArm, defaults: defaults) }
+    let first = camera()
+    XCTAssertNil(first.lensHeight)
+    first.setLensHeight(try XCTUnwrap(PortraitLensHeight("3.125")))
+    first.useFoam.toggle()
+    first.resetZone()
+    first.rememberSetup()
+    let next = camera()
+    XCTAssertEqual(next.lensHeight?.feet, 3.125)
+    XCTAssertEqual(next.lensCM, 95)
+    XCTAssertEqual(try XCTUnwrap(next.lensReference), 0.9525, accuracy: 1e-9)
+    defaults.set(500.0, forKey: PortraitLensHeight.key)
+    XCTAssertNil(camera().lensHeight)
+  }
+
   @MainActor func testUpgradeKeepsEquipmentAndDistinguishesRegulationFromMissingSettings() throws {
     let suite = "equipment-upgrade-" + UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -136,7 +168,8 @@ final class FullSwingTests: XCTestCase {
     XCTAssertFalse(first.useFoam)
     XCTAssertNil(Session.liveProfile(defaults: defaults))
     XCTAssertEqual(first.lensCM, 112)
-    XCTAssertFalse(first.lowFraming)
+    XCTAssertNil(first.lensHeight, "A legacy default cannot confirm the physical mount height.")
+    XCTAssertTrue(first.lowFraming)
     XCTAssertEqual(first.teeMM, 4)
     first.useFoam = true
     first.selectClub("Driver")
@@ -239,6 +272,36 @@ final class FullSwingTests: XCTestCase {
     recorder.marks = [Pixel(0.5, 0.5), Pixel(0.6, 0.6)]
     recorder.setTeeHeight(0)
     XCTAssertTrue(recorder.marks.isEmpty)
+  }
+
+  @MainActor func testStartWithoutClubThenSwitchInSessionKeepsZoneAndAim() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let suite = "live-club-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
+    let play = PortraitPlay()
+    play.mode = .practice
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0,
+      alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    var zone = PortraitZone.suggested(low: true)
+    zone.targetLine = PortraitTargetLine(nearRaw: Pixel(785, 270), farRaw: Pixel(650, 270))
+    try play.start(setup, recorder: recorder, zone: zone)
+    defer { play.pause(recorder) }
+    XCTAssertTrue(recorder.club.isEmpty)
+    XCTAssertFalse(play.armed)
+    play.changeClub("7 iron", recorder: recorder)
+    XCTAssertEqual(recorder.club, "7 iron")
+    play.receive(.armed)
+    play.receive(.clearance(14))
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertNil(play.estimatedTee)
+    XCTAssertFalse(play.armed)
+    XCTAssertTrue(play.active)
+    XCTAssertEqual(play.zone, zone)
+    XCTAssertEqual(PortraitSetup.equipment(in: defaults)?.club, "Driver")
   }
 
   @MainActor func testLiveTeeChangeRearmsWithoutDiscardingFloorAim() throws {
