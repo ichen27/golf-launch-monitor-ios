@@ -27,7 +27,7 @@ struct ShotDelayMenu: View {
         Spacer()
         Text(ShotDelay.label(delay)).monospacedDigit().fontWeight(.semibold)
         Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(quiet)
-      }.font(.subheadline.weight(.medium)).field()
+      }.font(.headline).frame(minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityIdentifier("shotDelay")
       .accessibilityLabel("Shot display delay").accessibilityValue(ShotDelay.label(delay))
   }
@@ -466,7 +466,7 @@ struct CourseView: View {
             Circle().trim(from: 0, to: min(1, Double(countdown.remaining) / Double(max(1, delay))))
               .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
               .rotationEffect(.degrees(-90))
-            Text("\(countdown.remaining)").font(.serif(22)).monospacedDigit()
+            Text("\(countdown.remaining)").font(.title2.bold()).monospacedDigit()
           }.frame(width: 48, height: 48).accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 1) {
             Text("Shot saved").font(.headline)
@@ -511,18 +511,27 @@ struct CourseView: View {
     .onChange(of: failed) { _, lost in
       if lost { cancelWatch() }
     }
-    .confirmationDialog("Round", isPresented: $menu) {
-      if automatic {
-        Button("Shot delay · " + ShotDelay.label(delay)) { editingDelay = true }
-      }
-      Button("Camera setup") { resetCamera() }
-      if let last = state.currentShots.first, last.hasMovie || last.game != nil {
-        Button("Replay last shot") { replay = last }
-      }
-      Button("Review shots") { library = true }
-      Button("Save & exit") { state.closeGame(finish: false) }
-      Button(state.round?.mode == .course ? "Finish round" : "Finish session") {
-        state.closeGame(finish: true)
+    .accessibilityHidden(menu)
+    .overlay {
+      if menu {
+        LandscapePause(title: state.round?.title ?? "Round", presented: $menu) {
+          if let last = state.currentShots.first, last.hasMovie || last.game != nil {
+            Button("Replay last shot", systemImage: "gobackward") { replay = last; menu = false }
+          }
+          Button("Review shots", systemImage: "list.bullet") { library = true; menu = false }
+          if automatic {
+            Button("Shot delay · " + ShotDelay.label(delay), systemImage: "timer") {
+              editingDelay = true
+              menu = false
+            }
+          }
+          Button("Camera setup", systemImage: "slider.horizontal.3") { menu = false; resetCamera() }
+          Button("Save & exit") { menu = false; state.closeGame(finish: false) }
+          Button(state.round?.mode == .course ? "Finish round" : "Finish session") {
+            menu = false
+            state.closeGame(finish: true)
+          }
+        }
       }
     }
     .accessibilityHidden(editingDelay)
@@ -532,7 +541,7 @@ struct CourseView: View {
           ink.opacity(0.5).ignoresSafeArea().onTapGesture { editingDelay = false }
           VStack(alignment: .leading, spacing: 12) {
             HStack {
-              Text("Shot delay").font(.serif(27))
+              Text("Shot delay").font(.title.bold())
               Spacer()
               Button {
                 editingDelay = false

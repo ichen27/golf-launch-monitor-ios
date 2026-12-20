@@ -18,7 +18,7 @@ struct PortraitReview: View {
     VStack(spacing: 14) {
       HStack {
         VStack(alignment: .leading, spacing: 3) {
-          Text("Behind · \(clip.club)").font(.serif(26))
+          Text("Behind · \(clip.club)").font(.title.bold())
           Text(
             clip.capture.camera == "Synthetic preview"
               ? "Simulated video" : clip.requestedAt.formatted(date: .abbreviated, time: .shortened)
@@ -48,6 +48,13 @@ struct PortraitReview: View {
                 : "Hitting zone · Direction and offline estimates use the marked floor line.",
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
+          }
+          if let estimated = clip.automatic?.estimatedTee, let tee = clip.teeMM, let lens = clip.lensCM {
+            let position = tee == 0 ? "On mat" : "Tee \(tee) mm"
+            let meters = clip.automatic?.lensReferenceMeters ?? Double(lens) / 100
+            let feet = (meters / PortraitLensHeight.metersPerFoot).formatted(.number.precision(.fractionLength(0...3)))
+            Text("Camera \(feet) ft · " + position + (estimated ? " (estimated)" : " (assumed)"))
+              .font(.footnote).foregroundStyle(quiet)
           }
           if result != nil || (!running && !times.isEmpty) {
             Button {
@@ -130,7 +137,7 @@ struct PortraitReview: View {
     }
     if let flight = result.rtxPracticeFlight ?? result.projection {
       HStack(alignment: .firstTextBaseline) {
-        Text(String(format: "%.1f", flight.carryYards)).font(.serif(48)).foregroundStyle(accent)
+        Text(String(format: "%.1f", flight.carryYards)).font(.largeTitle.bold()).foregroundStyle(accent)
         Text("yd carry")
         Spacer()
         Text(

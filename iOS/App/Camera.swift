@@ -419,13 +419,50 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let writer: AVAssetWriter
     let input: AVAssetWriterInput
     let done: (String?) -> Void
-    var first: CMTime?
+    private(set) var first: CMTime?
+    private let fps: Int
+    private let progress: ((RecordingTiming) -> Void)?
+    private(set) var timing = RecordingTiming()
+
+    func append(_ sample: CMSampleBuffer) -> Bool {
+      guard writer.status == .writing else { return false }
+      let pts = sample.presentationTimeStamp
+      guard pts.isNumeric else { return true }
+      if first == nil {
+        first = pts
+        writer.startSession(atSourceTime: pts)
+      }
+      guard input.isReadyForMoreMediaData else { return true }
+      guard input.append(sample) else { return false }
+      if let progress, let first {
+        let previous = Int(timing.seconds)
+        timing.append(at: (pts - first).seconds, fps: fps)
+        if timing.frames == 1 || Int(timing.seconds) > previous {
+          DispatchQueue.main.async { [timing] in progress(timing) }
+        }
+      }
+      return true
+    }
+
+    func complete(_ error: String?) {
+      DispatchQueue.main.async { [progress, timing, done] in
+        progress?(timing)
+        done(error)
+      }
+    }
+
     init(
       url: URL, format: CaptureInfo, mount: FullSwingMount = .landscape,
-      done: @escaping (String?) -> Void
+      progress: ((RecordingTiming) -> Void)? = nil, done: @escaping (String?) -> Void
     ) throws {
       self.done = done
+      self.progress = progress
+      fps = format.fps
       writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+      if progress != nil {
+        // Write playable movie fragments periodically during long field sessions.
+        writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
+      }
       let props: [String: Any] = [
         AVVideoAverageBitRateKey: format.fps * 300000,
         AVVideoExpectedSourceFrameRateKey: format.fps, AVVideoAllowFrameReorderingKey: false,
@@ -558,14 +595,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
-  func record(to url: URL, mount: FullSwingMount = .landscape, done: @escaping (String?) -> Void) {
+  func record(
+    to url: URL, mount: FullSwingMount = .landscape,
+    progress: ((RecordingTiming) -> Void)? = nil, done: @escaping (String?) -> Void
+  ) {
     queue.async {
       guard let format = self.config, self.session.isRunning, self.recording == nil else {
         DispatchQueue.main.async { done("Camera is not ready.") }
         return
       }
       do {
-        self.recording = try Recording(url: url, format: format, mount: mount, done: done)
+        self.recording = try Recording(
+          url: url, format: format, mount: mount, progress: progress, done: done)
       } catch {
         DispatchQueue.main.async { done(error.localizedDescription) }
       }
@@ -577,8 +618,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     recording = nil
     guard r.first != nil, r.writer.status == .writing else {
       let message = r.writer.error?.localizedDescription ?? "No frames were written."
-      r.writer.cancelWriting()
-      DispatchQueue.main.async { r.done(message) }
+      if r.writer.status == .writing { r.writer.cancelWriting() }
+      r.complete(message)
       return
     }
     r.input.markAsFinished()
@@ -586,7 +627,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       let error =
         r.writer.status == .completed
         ? nil : r.writer.error?.localizedDescription ?? "Recording interrupted."
-      DispatchQueue.main.async { r.done(error) }
+      r.complete(error)
     }
   }
   func captureOutput(
@@ -594,13 +635,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     from connection: AVCaptureConnection
   ) {
     let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-    if let r = recording {
-      if r.first == nil {
-        r.first = pts
-        r.writer.startSession(atSourceTime: pts)
-      }
-      if r.input.isReadyForMoreMediaData && !r.input.append(sample) { finish() }
-    }
+    if let r = recording, !r.append(sample) { finish() }
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     let g = motion.deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
@@ -632,10 +667,18 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     lastPreview = pts.seconds
     let began = ProcessInfo.processInfo.systemUptime
     let portraitFrame = !scanPreview
+    let monitor = portrait
+    let heightProbe = monitor?.heightProbe(up: up)
     previewQueue.async {
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
       guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
+      if let (measure, id) = heightProbe, let monitor {
+        let drop = measure(frame)
+        self.queue.async {
+          if self.portrait === monitor { monitor.acceptDrop(drop, lockID: id) }
+        }
+      }
       var suggestions: [Pixel]?
       if scan {
         do {

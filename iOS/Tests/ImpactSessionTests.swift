@@ -138,7 +138,7 @@ final class ImpactSessionTests: XCTestCase {
     defer {
       try? FileManager.default.removeItem(at: RoundRecord.directory.appendingPathComponent(
         room.id.uuidString + ".json"))
-      try? FileManager.default.removeItem(at: Store.root.appendingPathComponent(attempt.burst.id.uuidString))
+      try? FileManager.default.removeItem(at: Store.root(for: room.golferID).appendingPathComponent(attempt.burst.id.uuidString))
     }
     let shot = try state.saveImpact(attempt, in: room)
     let retry = try state.saveImpact(attempt, in: room)

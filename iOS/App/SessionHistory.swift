@@ -74,7 +74,7 @@ struct SessionHistory: View {
     let known = Set(state.rounds.map(\.id))
     List {
       NavigationLink {
-        ImpactHistory()
+        ImpactHistory(golferID: state.golferID)
       } label: {
         Label {
           VStack(alignment: .leading, spacing: 4) {
@@ -104,7 +104,8 @@ struct SessionHistory: View {
         #endif
       }
       .task(id: state.saved.count) {
-        let all = await Task.detached(priority: .userInitiated) { FullSwingClip.recent() }.value
+        let owner = state.golferID
+        let all = await Task.detached(priority: .userInitiated) { FullSwingClip.recent(for: owner) }.value
         guard !Task.isCancelled else { return }
         recordings = Dictionary(grouping: all.filter { $0.automatic != nil }, by: { $0.automatic!.session })
       }
@@ -191,7 +192,7 @@ struct SessionDetail: View {
           Section {
             RangeDispersion(shots: results, club: $club) { inspection = $0 }
               .listRowInsets(EdgeInsets())
-          }.listRowBackground(panel)
+          }.listRowBackground(ink)
         }
         Section {
           if round.mode == .closest {
@@ -372,7 +373,7 @@ struct SessionDetail: View {
   }
 }
 
-private struct ModeIcon: View {
+struct ModeIcon: View {
   let mode: GameMode
   var body: some View {
     Image(systemName: mode.icon).font(.title3.weight(.medium))

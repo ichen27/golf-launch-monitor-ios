@@ -3,6 +3,31 @@ import QuickLook
 import SwiftUI
 import simd
 
+/// Preserve the entered precision for tee clearance. Existing projection and
+/// clip formats use the nearest whole centimeter.
+struct PortraitLensHeight: Equatable {
+  static let key = "Dimple.behindLensFeet"
+  static let metersPerFoot = 0.3048
+  let feet: Double
+  var meters: Double { feet * Self.metersPerFoot }
+  var centimeters: Int { Int((meters * 100).rounded()) }
+  var display: String { feet.formatted(.number.precision(.fractionLength(0...3))) }
+
+  init?(feet: Double) {
+    // Endpoints round to the existing 30–160 cm calibration bounds.
+    guard (0.98...5.25).contains(feet) else { return nil }
+    self.feet = feet
+  }
+
+  init?(_ input: String) {
+    let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+      .replacingOccurrences(of: ",", with: ".")
+    guard value.range(of: #"^[0-9]+([.][0-9]{1,3})?$"#, options: .regularExpression) != nil,
+      let feet = Double(value) else { return nil }
+    self.init(feet: feet)
+  }
+}
+
 /// Keep legacy portrait setup and club presets readable. A resumed round
 /// always uses the ball with which it started.
 struct PortraitSetup: Codable {
@@ -54,6 +79,11 @@ struct PortraitSetup: Codable {
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
+  let recordOnly: Bool
+  @Published private(set) var continuous: RecordingTiming?
+  private var preserveResult = false
+  private var previousIdleSetting = false
+  private var finalizing = UIBackgroundTaskIdentifier.invalid
   private var requested = false
   private var probe: PortraitTrigger?
   @Published private(set) var detection = PortraitTrigger.Preview.searching
@@ -68,7 +98,7 @@ struct PortraitSetup: Codable {
   }
 
   var search: Search? {
-    guard viewpoint == .trailArm, mounted, !busy, !markingLine, preview != nil,
+    guard !recordOnly, viewpoint == .trailArm, mounted, !busy, !markingLine, preview != nil,
       supportsAuto, PortraitAnalysis.available
     else { return nil }
     if zoneMode { return projectedZone.map { .zone($0, foam: useFoam) } }
@@ -132,7 +162,7 @@ struct PortraitSetup: Codable {
   @Published private(set) var savedPortrait: FullSwingClip?
   @Published private(set) var saving = false
   @Published private(set) var status = "Starting camera…"
-  @Published var club = ClubBag.current()
+  @Published var club: String
 
   let viewpoint: FullSwingViewpoint
   @Published var lensCM: Int
@@ -142,8 +172,18 @@ struct PortraitSetup: Codable {
   @Published private(set) var markingLine = false
   @Published private(set) var firstFloorMark: Pixel?
   private var lineUp: V3?
-  @Published var useZone = true
-  @Published var lowFraming = true
+  // Ignore retired framing preferences on upgrade.
+  let lowFraming = true
+  @Published private(set) var lensHeight: PortraitLensHeight?
+  var lensReference: Double? { lensHeight?.meters }
+
+  func setLensHeight(_ height: PortraitLensHeight) {
+    guard viewpoint == .trailArm, !busy else { return }
+    lensHeight = height
+    lensCM = height.centimeters
+    defaults.set(height.feet, forKey: PortraitLensHeight.key)
+  }
+
   @Published var useFoam = false
   @Published private(set) var soundTiming = false
 
@@ -170,11 +210,11 @@ struct PortraitSetup: Codable {
   // Remember approved equipment only. A previous square or floor line must
   // never be treated as a measured reference after the device has moved.
   func rememberSetup() {
-    guard viewpoint == .trailArm, !resumingPortrait, selection.problem(foam: useFoam) == nil,
+    guard viewpoint == .trailArm, !resumingPortrait, club.isEmpty || selection.problem(foam: useFoam) == nil,
       profile.isValid else { return }
     SetupBallPreference.save(useFoam ? profile : nil, remembering: profile, defaults: defaults)
     PortraitSetup(club: club, useFoam: useFoam, profile: profile).save(to: defaults)
-    teeByClub[club] = teeMM
+    if !club.isEmpty { teeByClub[club] = teeMM }
     let equipment = PortraitSetup.Equipment(
       club: club, lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
     if let data = try? JSONEncoder().encode(equipment) {
@@ -207,9 +247,10 @@ struct PortraitSetup: Codable {
       teeMM = next.teeMM
     }
     club = next.name
+    if let golferID { UserDefaults.standard.set(club, forKey: ClubBag.key(for: golferID)) }
     if info != nil { status = "" }
   }
-  var zoneMode: Bool { viewpoint == .trailArm && useZone && PortraitAnalysis.available }
+  var zoneMode: Bool { viewpoint == .trailArm && (recordOnly || PortraitAnalysis.available) }
   func setZone(_ box: PortraitZone?) {
     guard !busy else { return }
     status = ""
@@ -222,11 +263,14 @@ struct PortraitSetup: Codable {
   func toggleLine() {
     guard zone != nil, !busy else { return }
     status = ""
-    if markingLine || zone?.targetLine != nil {
-      clearLine()
-    } else {
-      markingLine = true
-    }
+    let begin = !markingLine
+    clearLine()
+    markingLine = begin
+  }
+  func undoNearPoint() {
+    guard markingLine else { return }
+    firstFloorMark = nil
+    lineUp = nil
   }
   private func clearLine() {
     markingLine = false
@@ -270,9 +314,10 @@ struct PortraitSetup: Codable {
   }
 
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard ready, supportsAuto, mode == .practice || selection.problem(foam: useFoam) == nil else { return false }
+    guard !recordOnly, ready, supportsAuto else { return false }
     if zoneMode {
-      return !markingLine && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
+      return lensHeight != nil && !markingLine && zone?.targetLine != nil
+        && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
         && projectedZone?.valid == true
     }
     return !marks.isEmpty && (mode == .practice || gameProblem == nil)
@@ -310,7 +355,7 @@ struct PortraitSetup: Codable {
       useFoam = take.foam != nil
       if let foam = take.foam { profile = foam }
       teeMM = take.teeMM ?? 0
-      lensCM = take.lensCM ?? 90
+      lensCM = lensHeight?.centimeters ?? take.lensCM ?? 90
       info = take.capture
       up = V3(take.upRaw)
       planeUp = up
@@ -322,10 +367,14 @@ struct PortraitSetup: Codable {
     }
   #endif
 
+  let golferID: UUID?
+
   init(
-    viewpoint: FullSwingViewpoint, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
-    preset: URL = PortraitSetup.preset
+    viewpoint: FullSwingViewpoint, golferID: UUID? = nil, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
+    preset: URL = PortraitSetup.preset, recordOnly: Bool = false
   ) {
+    self.recordOnly = recordOnly
+    self.golferID = golferID
     self.viewpoint = viewpoint
     self.defaults = defaults
     resumingPortrait = resume?.portrait == true
@@ -350,11 +399,17 @@ struct PortraitSetup: Codable {
         useFoam = equipment.foam?.isValid == true
         if let ball = equipment.foam, ball.isValid { profile = ball }
       }
-      lowFraming = equipment.low
     }
+    if let golferID { club = ClubBag.current(for: golferID, defaults: defaults) }
     if viewpoint == .trailArm, !resumingPortrait, let shared = SetupBallPreference.current(defaults) {
       useFoam = shared.useFoam
       profile = shared.profile
+    }
+    // Older settings mixed nominal and measured values. Use them for preview
+    // only until the player has entered a height in feet.
+    if viewpoint == .trailArm, let saved = PortraitLensHeight(feet: defaults.double(forKey: PortraitLensHeight.key)) {
+      lensHeight = saved
+      lensCM = saved.centimeters
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
   }
@@ -365,8 +420,11 @@ struct PortraitSetup: Codable {
 
   var mount: FullSwingMount { viewpoint.mount }
   var mounted: Bool { FullSwingMount(up: up) == mount }
-  var busy: Bool { remaining > 0 || saving || sweeping }
-  var ready: Bool { info != nil && mounted && !busy && !club.isEmpty }
+  var busy: Bool { remaining > 0 || continuous != nil || saving || sweeping }
+  var canCollect: Bool {
+    recordOnly && ready && !markingLine && lensHeight != nil && zone?.targetLine != nil
+  }
+  var ready: Bool { info != nil && mounted && !busy && (viewpoint == .trailArm || !club.isEmpty) }
   var tiltOK: Bool { PortraitGeometry.tiltCorrection(up) == nil }
 
   var stanceHint: String {
@@ -461,6 +519,7 @@ struct PortraitSetup: Codable {
             self.planeUp = up
           }
           if let lineUp = self.lineUp, simd_distance(up, lineUp) >= 0.035 {
+            self.active?.mountChanged = true
             self.clearLine()
             self.zone = nil
             self.status = "Phone moved. Check the zone and mark the line again."
@@ -473,7 +532,8 @@ struct PortraitSetup: Codable {
           }
           if self.info?.timingKey != info.timingKey {
             if self.info == nil {
-              self.status = ""
+              if !self.preserveResult { self.status = "" }
+              self.preserveResult = false
             } else {
               self.clearLine()
               self.marks = []
@@ -485,7 +545,7 @@ struct PortraitSetup: Codable {
           }
           self.info = info
           let pose = FullSwingMount(up: up)
-          if self.remaining > 0 {
+          if self.remaining > 0 || self.continuous != nil {
             if pose != self.mount { self.active?.mountChanged = true }
           } else if pose != self.mount && !self.marks.isEmpty {
             self.marks = []
@@ -507,7 +567,9 @@ struct PortraitSetup: Codable {
     camera.setSweep(false)
     sweeping = false
     marks = []
-    if remaining > 0 {
+    if continuous != nil {
+      stopCollection(reason: "Recording interrupted")
+    } else if remaining > 0 {
       active?.interrupted = true
       end()
     }
@@ -534,7 +596,7 @@ struct PortraitSetup: Codable {
       id: id, requestedAt: Date(), club: club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: lensCM, teeMM: teeMM, alignment: alignment,
       focalPixels: focal, upRaw: [up.x, up.y, up.z], configuredReadoutSeconds: readout,
-      foam: viewpoint == .trailArm && useFoam ? profile : nil)
+      foam: viewpoint == .trailArm && useFoam ? profile : nil, golferID: golferID)
   }
 
   var gameProblem: String? {
@@ -558,8 +620,13 @@ struct PortraitSetup: Codable {
   }
 
   func message(for mode: PortraitMode) -> String {
+    if let continuous {
+      if continuous.frames == 0 { return "Starting recording…" }
+      let gaps = continuous.gaps == 0 ? "" : " · \(continuous.gaps) gaps"
+      return "Recording · \(continuous.elapsed)" + gaps
+    }
     if remaining > 0 { return "Recording · \(remaining) s" }
-    if saving { return "Checking saved frames…" }
+    if saving { return active?.continuous != nil ? "Saving video…" : "Checking saved frames…" }
     if !status.isEmpty { return status }
     if sweeping {
       return viewpoint == .trailArm
@@ -570,6 +637,9 @@ struct PortraitSetup: Codable {
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
+    if zoneMode && lensHeight == nil {
+      return "Enter the height from the mat to the center of the camera lens."
+    }
     if zoneMode && zone == nil {
       return "Tap the mat to place the box."
     }
@@ -578,12 +648,15 @@ struct PortraitSetup: Codable {
         ? "Tap the near end of a floor line parallel to your target."
         : "Tap 1–2 m farther along that line, toward the target."
     }
+    if recordOnly {
+      if zone?.targetLine == nil { return "Move the box onto the mat, then tap Align target." }
+      return "Continuous video · No ball detection needed"
+    }
     if viewpoint == .trailArm, PortraitAnalysis.available, !supportsAuto {
       return "Auto needs 1080p at 240 fps. Use Record 10 s for video."
     }
-    if club.isEmpty { return "Choose the club you’re using." }
-    if viewpoint == .trailArm, PortraitAnalysis.available, let issue = selection.problem(foam: useFoam) {
-      return mode == .practice ? "Video only · No estimates for this club and tee." : issue
+    if zoneMode && zone?.targetLine == nil {
+      return "Move the box onto the mat, then tap Align target."
     }
     if zoneMode {
       if projectedZone == nil { return "Move the box onto the ground and check lens height." }
@@ -597,25 +670,12 @@ struct PortraitSetup: Codable {
         return "Foam scoring unavailable. Use Record only."
       }
       switch detection {
-      case .found: return "Ball found · Start before swinging."
+      case .found: return "Ball found. Start before swinging."
       case .lowContrast: return "Low contrast · Try brighter light or a different mat."
       case .searching:
         return surface.visible
           ? "Ground estimated · Place one ball in the box."
           : "Move the box onto the mat. Place one ball inside to check."
-      }
-    }
-    if viewpoint == .trailArm, PortraitAnalysis.available {
-      if mode == .practice {
-        if marks.isEmpty { return "Tap the center of the ball to start Auto." }
-        return gameProblem == nil
-          ? "Capture only · Video and estimates" : "Capture only · Video without a score"
-      }
-      if let gameProblem { return gameProblem }
-      switch detection {
-      case .found: return "Ball found · Start before swinging."
-      case .lowContrast: return "Low contrast · Try brighter light or a different mat."
-      case .searching: return "Place one ball on the first mark to check."
       }
     }
     if viewpoint == .trailArm && mode != .practice && !PortraitAnalysis.available {
@@ -642,6 +702,14 @@ struct PortraitSetup: Codable {
     status = message
   }
 
+  private func sessionSetup(_ info: CaptureInfo, id: UUID, mode: PortraitMode) -> FullSwingClip {
+    // An old club outside the foam catalog must not strand the player in setup.
+    if zoneMode, mode != .practice, selection.problem(foam: useFoam) != nil {
+      selectClub("")
+    }
+    return snapshot(info, id: id)
+  }
+
   func startAuto(_ play: PortraitPlay) {
     guard canStart(play.mode), viewpoint == .trailArm, let info else { return }
     do {
@@ -651,27 +719,120 @@ struct PortraitSetup: Codable {
         if let zoneFixtureID, zoneMode { id = zoneFixtureID }
       #endif
       try play.start(
-        snapshot(info, id: id), recorder: self,
+        sessionSetup(info, id: id, mode: play.mode), recorder: self,
         ballOnly: marks.first.map(viewpoint.rawPoint), zone: zoneMode ? projectedZone : nil)
       rememberSetup()
       savedPortrait = nil
     } catch { status = error.localizedDescription }
   }
 
-  func record() {
-    guard ready, let info else { return }
-    let clip = snapshot(info)
+  func startCollection() {
+    guard canCollect, let info, let zone = projectedZone ?? zone, let lensHeight else { return }
+    var clip = snapshot(info)
+    clip.continuous = .init(zone: zone, lensFeet: lensHeight.feet)
+    guard prepare(clip) else { return }
+    rememberSetup()
+    previousIdleSetting = UIApplication.shared.isIdleTimerDisabled
+    UIApplication.shared.isIdleTimerDisabled = true
+    continuous = RecordingTiming()
+    camera.record(to: clip.movie, mount: mount, progress: { timing in
+      if self.continuous != nil { self.continuous = timing }
+      self.active?.continuous?.timing = timing
+    }) { error in
+      self.finishCollection(error)
+    }
+    // A stalled encoder or interrupted camera can stop delivering frames
+    // without failing the writer. The on-screen clock follows accepted video.
+    timer = Task {
+      var count = 0
+      var stalled = 0
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        guard let continuous = self.continuous else { return }
+        stalled = continuous.frames == count ? stalled + 1 : 0
+        count = continuous.frames
+        if stalled >= 5 {
+          stopCollection(reason: "Camera stopped sending video")
+          return
+        }
+        do { try CaptureReadiness.live() }
+        catch {
+          stopCollection(reason: error.localizedDescription)
+          return
+        }
+      }
+    }
+  }
+
+  func stopCollection(reason: String? = nil) {
+    guard continuous != nil else { return }
+    timer?.cancel()
+    active?.interrupted = reason != nil
+    active?.continuous?.stopReason = reason
+    continuous = nil
+    saving = true
+    finalizing = UIApplication.shared.beginBackgroundTask(withName: "Save recording") { [weak self] in
+      self?.endFinalization()
+    }
+    camera.end()
+  }
+
+  private func endFinalization() {
+    guard finalizing != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(finalizing)
+    finalizing = .invalid
+  }
+
+  private func finishCollection(_ error: String?) {
+    timer?.cancel()
+    continuous = nil
+    saving = false
+    UIApplication.shared.isIdleTimerDisabled = previousIdleSetting
+    defer {
+      active = nil
+      endFinalization()
+    }
+    guard var clip = active else { return }
+    preserveResult = !requested
+    if let error {
+      clip.interrupted = true
+      clip.continuous?.stopReason = error
+      clip.continuous?.timing = nil
+    }
+    do {
+      try clip.write()
+      if let error {
+        status = "Recording failed · " + error
+      } else if let reason = clip.continuous?.stopReason {
+        status = reason + " · Partial video saved in Clips"
+      } else {
+        status = "Saved in Clips · " + clip.summary
+      }
+    } catch {
+      status = "Could not update recording details · " + error.localizedDescription
+    }
+  }
+
+  private func prepare(_ clip: FullSwingClip) -> Bool {
     do {
       try CaptureReadiness.live()
       try FileManager.default.createDirectory(at: clip.folder, withIntermediateDirectories: true)
       try clip.write()
     } catch {
       status = error.localizedDescription
-      return
+      return false
     }
+    preserveResult = false
     active = clip
     savedPortrait = nil
     status = ""
+    return true
+  }
+
+  func record() {
+    guard ready, let info else { return }
+    let clip = snapshot(info)
+    guard prepare(clip) else { return }
     remaining = 10
     camera.record(to: clip.movie, mount: mount) { error in
       self.finish(error: error)
@@ -732,6 +893,8 @@ struct FullSwingView: View {
     @State private var ranFixture = false
   #endif
   @State private var guide = false
+  @State private var heightText = ""
+  @State private var foamDetails = true
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
   @State private var movie: URL?
@@ -740,13 +903,15 @@ struct FullSwingView: View {
   @State private var review: FullSwingClip?
   @ObservedObject private var analysis = PortraitLibrary.shared
   init(
-    map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false
+    map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false,
+    golferID: UUID? = nil
   ) {
-    _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options))
+    _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options, golferID: golferID))
     _recorder = StateObject(
-      wrappedValue: FullSwingRecorder(viewpoint: .trailArm, resume: resume))
+      wrappedValue: FullSwingRecorder(
+        viewpoint: .trailArm, golferID: golferID, resume: resume, recordOnly: map == nil))
     _library = State(initialValue: showClips)
-    if showClips { _clips = State(initialValue: FullSwingClip.recent()) }
+    if showClips { _clips = State(initialValue: FullSwingClip.recent(for: golferID)) }
   }
 
   var body: some View {
@@ -788,7 +953,7 @@ struct FullSwingView: View {
     .statusBarHidden().interactiveDismissDisabled(recorder.busy)
     .handsFree(
       assist, active: !library && !guide && review == nil && replay == nil && studyClip == nil
-        && movie == nil && !play.active,
+        && movie == nil && !play.active && recorder.continuous == nil,
       canSelect: !recorder.busy && !recorder.markingLine, club: recorder.club
     ) { name in
       guard !recorder.busy, !recorder.markingLine,
@@ -820,7 +985,7 @@ struct FullSwingView: View {
         guard !ranFixture, !library else { return }
         ranFixture = true
         if CommandLine.arguments.contains("-portraitZoneFixture"),
-          let take = FullSwingClip.recent().first(where: {
+          let take = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -829,7 +994,7 @@ struct FullSwingView: View {
             guide = false
           } catch { recorder.markFailure(error.localizedDescription) }
         } else if let mode = UserDefaults.standard.string(forKey: "portraitAutoReplay"),
-          let fixture = FullSwingClip.recent().first(where: {
+          let fixture = FullSwingClip.recent(for: recorder.golferID).first(where: {
             $0.capture.camera == "Synthetic preview" && $0.automatic == nil && $0.club == "7 iron"
           })
         {
@@ -848,7 +1013,7 @@ struct FullSwingView: View {
           }
         } else if CommandLine.arguments.contains("-reviewPortraitFixture") {
           try? await Task.sleep(for: .milliseconds(650))
-          clips = FullSwingClip.recent().filter { $0.capture.camera == "Synthetic preview" }
+          clips = FullSwingClip.recent(for: recorder.golferID).filter { $0.capture.camera == "Synthetic preview" }
           guide = false
           library = true
           for clip in clips { analysis.run(clip) }
@@ -873,17 +1038,17 @@ struct FullSwingView: View {
           recorder.start()
         }.accessibilityIdentifier("cameraClips")
       } else {
-        HandsFreeButton(assist: assist)
+        if recorder.continuous == nil { HandsFreeButton(assist: assist) }
         Menu {
           Button {
             guide = true
           } label: {
-            Label("Equipment and help", systemImage: "slider.horizontal.3")
+            Label("Ball and camera settings", systemImage: "slider.horizontal.3")
           }
           Button {
             library = true
             recorder.stop()
-            clips = FullSwingClip.recent()
+            clips = FullSwingClip.recent(for: recorder.golferID)
           } label: {
             Label("Clips", systemImage: "play.rectangle")
           }
@@ -901,7 +1066,7 @@ struct FullSwingView: View {
       }
     }
     .overlay {
-      Button(library ? "Clips" : "Camera setup") { guide = true }
+      Button(library ? "Clips" : (recorder.markingLine ? "Align target" : "Camera setup")) { guide = true }
         .font(.headline).disabled(recorder.busy || library)
         .accessibilityLabel(library ? "Clips" : play.mode.rawValue + " setup")
         .accessibilityIdentifier("cameraGuide")
@@ -920,215 +1085,247 @@ struct FullSwingView: View {
     }
   }
 
-  private var equipmentSummary: String {
-    let tee = recorder.teeMM == 0 ? "Mat" : "\(recorder.teeMM) mm tee"
-    let aim =
-      recorder.zoneMode && recorder.zone?.targetLine == nil
-      ? "Camera direction" : recorder.aimStatus
-    return "Lens \(recorder.lensCM) cm · \(tee) · \(aim)"
-  }
-
-  private var ballChoice: Binding<Bool> {
-    Binding(get: { recorder.useFoam }) { useFoam in
-      recorder.useFoam = useFoam
-      recorder.rememberSetup()
-    }
-  }
-
   private var setupFooter: some View {
     VStack(spacing: 8) {
-      if recorder.zoneMode && !recorder.busy && !recorder.markingLine {
-        HStack(spacing: 14) {
-          SetupBallPicker(useFoam: ballChoice)
-            .disabled(play.session.round?.camera == .swing)
-            .accessibilityIdentifier("portraitQuickBall")
-          Button(recorder.zone?.targetLine == nil ? "Mark aim" : "Clear aim") {
-            recorder.toggleLine()
-          }.font(.subheadline.bold()).frame(minHeight: 44)
-            .disabled(recorder.zone == nil).accessibilityIdentifier("portraitQuickAim")
-        }
-      }
-      if recorder.markingLine {
-        Button("Cancel floor marks") { recorder.toggleLine() }
-          .frame(minHeight: 44).accessibilityIdentifier("markPortraitAim")
-      } else if !recorder.zoneMode && !recorder.marks.isEmpty && !recorder.busy {
-        HStack {
-          Button("Clear marks") { recorder.marks = [] }
+      if let continuous = recorder.continuous {
+        HStack(spacing: 8) {
+          Circle().fill(live).frame(width: 10, height: 10)
+          Text(continuous.frames == 0 ? "Starting…" : "\(continuous.frames) frames")
+            .monospacedDigit()
           Spacer()
-          if play.mode != .practice, recorder.gameProblem != nil, PortraitAnalysis.available {
-            Button("Auto video only") {
-              play.mode = .practice
-              recorder.startAuto(play)
-            }.accessibilityIdentifier("portraitVideoOnly")
-          }
-        }.font(.subheadline).frame(minHeight: 44)
-      }
-      if recorder.remaining > 0 {
+          Text("Keep Dimple open").foregroundStyle(quiet)
+        }.font(.footnote.weight(.semibold))
+        Button("Stop recording") { recorder.stopCollection() }
+          .buttonStyle(GoButton(fill: live)).accessibilityIdentifier("stopCollection")
+      } else if recorder.remaining > 0 {
         Button("Stop") { recorder.end() }.buttonStyle(GoButton(fill: live))
-      } else {
-        Button {
-          guide = true
-        } label: {
-          HStack {
-            VStack(alignment: .leading, spacing: 3) {
-              Text(
-                (recorder.club.isEmpty ? "Choose club" : recorder.club)
-                  + " · " + recorder.ballLabel
-              )
-              .font(.headline)
-              Text(equipmentSummary).font(.subheadline).foregroundStyle(quiet)
-                .lineLimit(2).minimumScaleFactor(0.85)
-            }
+      } else if recorder.markingLine {
+        VStack(alignment: .leading, spacing: 5) {
+          Text(recorder.firstFloorMark == nil ? "Tap the near point" : "Tap the far point")
+            .font(.title2.bold())
+          Text(recorder.firstFloorMark == nil
+            ? "Choose a mat edge parallel to your target."
+            : "Follow the same edge 1–2 m toward your target.")
+            .font(.subheadline).foregroundStyle(quiet)
+          Divider()
+        }
+        HStack {
+          if recorder.firstFloorMark != nil {
+            Label("Near point", systemImage: "checkmark.circle.fill").font(.subheadline.bold())
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(
-              quiet)
-          }.frame(minHeight: 56).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(recorder.busy).accessibilityIdentifier("portraitEquipment")
-        if PortraitAnalysis.available {
+            Button("Undo") { recorder.undoNearPoint() }.frame(minHeight: 44)
+          }
+          Button("Cancel alignment") { recorder.toggleLine() }
+            .frame(minHeight: 44).accessibilityIdentifier("markPortraitAim")
+        }
+        Button(startLabel) {}.buttonStyle(GoButton()).disabled(true)
+      } else {
+        if recorder.zoneMode && recorder.lensHeight != nil {
+          VStack(alignment: .leading, spacing: 5) {
+            if recorder.zone?.targetLine == nil {
+              Text("Hitting zone").font(.title2.bold())
+              Text("Tap the mat to move the box. Drag a corner to resize it.")
+                .font(.subheadline).foregroundStyle(quiet)
+            } else {
+              Label("Target aligned", systemImage: "checkmark.circle.fill").font(.headline)
+            }
+            Divider()
+          }
+        }
+        HStack(spacing: 12) {
+          Button { guide = true } label: {
+            HStack(spacing: 10) {
+              ballIcon(foam: recorder.useFoam, size: 26)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(recorder.ballLabel).font(.headline)
+                Text(lensSummary).font(.caption).foregroundStyle(quiet)
+              }
+              Image(systemName: "slider.horizontal.3").font(.footnote).foregroundStyle(quiet)
+            }.frame(minHeight: 48).contentShape(Rectangle())
+          }.buttonStyle(.plain).disabled(recorder.busy).accessibilityIdentifier("portraitEquipment")
+          Spacer(minLength: 0)
+          if recorder.zoneMode && recorder.zone?.targetLine != nil {
+            Button("Realign") { recorder.toggleLine() }
+              .disabled(recorder.busy).accessibilityIdentifier("portraitQuickAim")
+          }
+        }.font(.subheadline.weight(.semibold))
+        if recorder.zoneMode && recorder.lensHeight == nil {
+          Button("Enter camera height") { guide = true }
+            .buttonStyle(GoButton()).disabled(recorder.busy)
+            .accessibilityIdentifier("portraitEnterHeight")
+        } else if recorder.zoneMode && recorder.zone?.targetLine == nil {
+          Button("Align target") { recorder.toggleLine() }
+            .buttonStyle(GoButton()).disabled(recorder.zone == nil || recorder.busy)
+            .accessibilityIdentifier("portraitQuickAim")
+        } else if recorder.recordOnly {
+          if let info = recorder.info {
+            Text("\(info.fps) fps · About \(info.fps * 9 / 4) MB/min · Video only")
+              .font(.footnote).foregroundStyle(quiet)
+          }
+          Button("Start recording") { recorder.startCollection() }
+            .buttonStyle(GoButton()).disabled(!recorder.canCollect)
+            .accessibilityIdentifier("startCollection")
+        } else if PortraitAnalysis.available {
           Button(startLabel) { recorder.startAuto(play) }
             .buttonStyle(GoButton())
-            .disabled(
-              !recorder.canStart(play.mode)
-                || (recorder.useFoam
-                  && (!recorder.profile.isValid || (play.mode != .practice && !ClubLab.available)))
-            )
+            .disabled(!recorder.canStart(play.mode) || (recorder.useFoam
+              && (!recorder.profile.isValid || (play.mode != .practice && !ClubLab.available))))
             .accessibilityIdentifier("startPortraitAuto")
         } else {
           Button("Record 10 s") { recorder.record() }.buttonStyle(GoButton())
             .disabled(!recorder.ready).accessibilityIdentifier("recordFullSwing")
         }
       }
-    }.padding(.horizontal, 20).padding(.vertical, 10).frame(maxWidth: 620)
+    }.padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: 620)
+  }
+
+  private var lensSummary: String {
+    recorder.lensHeight.map { "Camera · \($0.display) ft" } ?? "Camera setup"
+  }
+
+  private var cameraHeight: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 12) {
+        Text("Camera height").font(.title3.bold())
+        Spacer(minLength: 0)
+        HStack(spacing: 6) {
+          TextField("3.5", text: $heightText)
+            .multilineTextAlignment(.trailing).keyboardType(.decimalPad)
+            .font(.title2.bold().monospacedDigit()).frame(width: 88)
+            .accessibilityLabel("Camera height in feet")
+            .accessibilityIdentifier("portraitLensFeet")
+          Text("ft").foregroundStyle(quiet)
+        }.frame(minHeight: 46).overlay(alignment: .bottom) { Divider() }
+      }
+      if !heightText.isEmpty && PortraitLensHeight(heightText) == nil {
+        Text("Enter 0.98 to 5.25 ft, with up to three decimal places.")
+          .font(.footnote).foregroundStyle(caution)
+      } else {
+        Text("Measure from the mat to the center of the rear lens.\n3 ft 6 in = 3.5 ft. Update if you move the phone.")
+          .font(.footnote).foregroundStyle(quiet)
+      }
+    }
+  }
+
+  private func ballIcon(foam: Bool, size: CGFloat) -> some View {
+    Circle().fill(RadialGradient(
+      colors: foam ? [glow, accent, Color(red: 0.68, green: 0.25, blue: 0.06)]
+        : [.white, linen, Color(white: 0.54)],
+      center: .init(x: 0.33, y: 0.25), startRadius: 0, endRadius: size * 0.8))
+      .frame(width: size, height: size).accessibilityHidden(true)
+  }
+
+  private func ballOption(_ name: String, foam: Bool) -> some View {
+    let selected = recorder.useFoam == foam
+    return Button {
+      recorder.useFoam = foam
+      recorder.rememberSetup()
+    } label: {
+      HStack(spacing: 8) {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+          .font(.title3).foregroundStyle(selected ? accent : quiet)
+        ballIcon(foam: foam, size: 30)
+        Text(name).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.85)
+        Spacer(minLength: 0)
+      }.frame(minHeight: 50).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+      .disabled(play.session.round?.camera == .swing)
+      .accessibilityIdentifier(foam ? "portraitFoam" : "portraitRegulation")
   }
 
   private var equipment: some View {
     NavigationStack {
-      Form {
-        Section {
-          Picker("Club", selection: Binding(get: { recorder.club }, set: recorder.selectClub)) {
-            if recorder.club.isEmpty { Text("Choose club").tag("") }
-            ForEach(ClubBag.groups.reversed(), id: \.title) { group in
-              Section(group.title) {
-                ForEach(group.clubs, id: \.self) { club in
-                  Text(club).tag(club)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+          HStack(alignment: .firstTextBaseline) {
+            Text("Camera setup").font(.largeTitle.bold()).tracking(-1).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Text("Behind").font(.subheadline).foregroundStyle(quiet)
+          }
+          Divider()
+          if recorder.zoneMode {
+            cameraHeight
+            Divider()
+            VStack(alignment: .leading, spacing: 12) {
+              Text("Ball type").font(.title3.bold())
+              HStack(spacing: 10) {
+                ballOption("Regulation", foam: false)
+                ballOption("Foam", foam: true)
+              }
+              if recorder.useFoam {
+                DisclosureGroup("Foam details", isExpanded: $foamDetails) {
+                  PracticeBallControls(profile: $recorder.profile).padding(.top, 12)
+                }.disabled(play.session.round?.camera == .swing)
+                if !recorder.recordOnly {
+                  Text("Use a contrasting mat and keep the club in view. Unclear swings stay unscored.")
+                    .font(.footnote).foregroundStyle(quiet)
+                }
+                if !recorder.recordOnly && !ClubLab.available {
+                  Text("Foam scoring unavailable. Choose Record only.").font(.footnote).foregroundStyle(caution)
                 }
               }
             }
-          }.accessibilityIdentifier("portraitSetupClub")
-          if !recorder.club.isEmpty, !recorder.useFoam, recorder.selection.launchOnly {
-            Text("Ball tracking only · Spin, carry and scoring unavailable for this club.")
-              .font(.footnote).foregroundStyle(caution)
+            Divider()
           }
-          if PortraitAnalysis.available {
-            SetupBallPicker(useFoam: ballChoice)
-              .disabled(play.session.round?.camera == .swing)
-              .accessibilityIdentifier("portraitBallType")
-            if recorder.useFoam {
-              Text(
-                "Dimple learns each foam ball’s color. Use a contrasting mat and keep the club in view. Unclear swings stay unscored."
-              )
-              .font(.footnote).foregroundStyle(quiet)
-              DisclosureGroup(recorder.profile.summary) {
-                PracticeBallControls(profile: $recorder.profile)
-              }.disabled(play.session.round?.camera == .swing)
-              if !ClubLab.available {
-                Text("Club model missing. Choose Record only.").foregroundStyle(caution)
-              }
-            }
-          }
-        }
-        Section {
-          Stepper("Lens height · \(recorder.lensCM) cm", value: $recorder.lensCM, in: 30...160)
-          PortraitTeeControl(height: Binding(get: { recorder.teeMM }, set: recorder.setTeeHeight))
-        } footer: {
-          Text(
-            "Measure the lens from the mat. Set tee height to the gap under the ball, or 0 mm on the mat."
-          )
-        }
-        if PortraitAnalysis.available {
           if !recorder.useFoam {
-            Section {
-              Toggle("Impact sound timing", isOn: Binding(
-                get: { recorder.soundTiming }, set: recorder.setSoundTiming))
-                .accessibilityIdentifier("portraitSoundTiming")
-            } footer: {
-              Text("Check camera timing with the built-in microphone. Saves peak timing only. No audio is saved.")
-            }
+            MountDiagram(height: PortraitLensHeight(heightText)?.display)
           }
-          Section("Alignment") {
-            Picker("Ball setup", selection: $recorder.useZone) {
-              Text("Hitting zone").tag(true)
-              Text("Two marks").tag(false)
-            }.pickerStyle(.segmented)
-              .onChange(of: recorder.useZone) { _, _ in recorder.resetZone() }
-            if recorder.zoneMode {
-              Picker("Framing", selection: $recorder.lowFraming) {
-                Text("Low guide").tag(true)
-                Text("Level guide").tag(false)
-              }.pickerStyle(.segmented).accessibilityIdentifier("portraitFraming")
-                .onChange(of: recorder.lowFraming) { _, _ in recorder.resetZone() }
-              Button(recorder.zone?.targetLine == nil ? "Mark aim" : "Clear aim") {
-                recorder.toggleLine()
-                guide = false
-              }.disabled(recorder.zone == nil).accessibilityIdentifier("markPortraitAim")
-              Button("Reset box and aim") {
-                recorder.resetZone()
-                guide = false
+          Text("Set the phone upright, 2.5 m back and 48 cm toward your feet from the target line. Keep your shoes and raised club in view.")
+            .font(.subheadline).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+          Divider()
+          DisclosureGroup("Camera details") {
+            VStack(alignment: .leading, spacing: 14) {
+              if recorder.zoneMode {
+                Button("Reset zone and aim") {
+                  recorder.resetZone()
+                  guide = false
+                }.frame(minHeight: 44).accessibilityIdentifier("clearPortraitZone")
               }
-              .accessibilityIdentifier("clearPortraitZone")
-              Text(
-                recorder.floorAimSummary
-                  ?? "If the phone points away from the target, use Mark aim to set the direction on the floor."
-              )
-              .font(.footnote).foregroundStyle(quiet)
+              if let aim = recorder.floorAimSummary { Text(aim) }
+              if !recorder.recordOnly && !recorder.useFoam && PortraitAnalysis.available {
+                Toggle("Impact sound timing", isOn: Binding(
+                  get: { recorder.soundTiming }, set: recorder.setSoundTiming))
+                  .accessibilityIdentifier("portraitSoundTiming")
+                Text("Uses the microphone to check timing. No audio is saved.").font(.footnote).foregroundStyle(quiet)
+              }
+              if let info = recorder.info {
+                Text(info.exposureSummary)
+                Text(recorder.stanceHint)
+                Text(String(format: "Tilt %.1f° · Lean %.1f°", recorder.pitch, recorder.lean))
+                Text(recorder.timingStatus).accessibilityIdentifier("portraitTimingStatus")
+                Text("Keep the phone still and move a horizontal edge up and down across the center for six seconds.")
+                  .font(.footnote).foregroundStyle(quiet)
+                Button("Timing") { recorder.sweep(); guide = false }
+                  .disabled(!recorder.mounted || recorder.busy || recorder.markingLine)
+              }
+            }.padding(.top, 12)
+          }
+        }.padding(.horizontal, 22).padding(.vertical, 14).frame(maxWidth: 580)
+      }.background(backdrop).foregroundStyle(linen)
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.immediately)
+        .safeAreaInset(edge: .bottom) {
+          Button {
+            guide = false
+          } label: {
+            HStack {
+              Text(recorder.zoneMode ? "Frame hitting zone" : "Done")
+              Spacer()
+              Image(systemName: "arrow.right")
             }
-          }
-        }
-        Section("Help") {
-          DisclosureGroup("Framing and alignment") {
-            Text(
-              "Stand the phone upright outside the swing path, about 2.5 m behind the ball and 48 cm toward your feet. Point the rear lens along the target line."
-            )
-            Text(
-              "Aim between the blue and red walls. Keep both shoes and the raised club in view. Start level or tilt up slightly for the low guide."
-            )
-            Text(
-              recorder.zoneMode
-                ? "Tap to move the box or drag a corner to resize it. You can start with an empty mat. Use one ball in the box. Mark aim with two taps on a floor line 1–2 m apart, near end first. Mark again if you move the phone."
-                : "Tap the ball, then a point on the floor 1–2 m ahead on the target line. Replace each ball on the same mark."
-            )
-            Text(
-              "Only automatic reads count. Clips can include swings without a usable estimate. Choose Record 10 s in Camera options for a manual clip."
-            )
-          }
-          DisclosureGroup("Camera and timing") {
-            if let info = recorder.info {
-              Text(info.exposureSummary)
-              Text(recorder.stanceHint)
-              Text(String(format: "Tilt %.1f° · Lean %.1f°", recorder.pitch, recorder.lean))
-              Text(recorder.timingStatus).accessibilityIdentifier("portraitTimingStatus")
-            }
-            Text(
-              "To measure timing, keep the phone still and move a horizontal edge up and down across the center for six seconds."
-            )
-            Button("Timing") {
-              recorder.sweep()
-              guide = false
-            }
-            .disabled(!recorder.mounted || recorder.busy || recorder.markingLine)
-          }
-        }
-      }.reviewSurface()
-        .navigationTitle("Equipment").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done") {
-              recorder.rememberSetup()
-              guide = false
-            }.accessibilityIdentifier("frameFullSwing")
-          }
+          }.buttonStyle(GoButton())
+            .disabled(recorder.zoneMode && PortraitLensHeight(heightText) == nil)
+            .accessibilityIdentifier("frameFullSwing")
+            .padding(.horizontal, 22).padding(.vertical, 10).background(ink)
         }
     }.tint(accent).preferredColorScheme(.dark)
+      .onAppear { heightText = recorder.lensHeight?.display ?? "" }
+      .onDisappear {
+        if recorder.zoneMode, let entered = PortraitLensHeight(heightText) {
+          recorder.setLensHeight(entered)
+        }
+        recorder.rememberSetup()
+      }
   }
 
   private var preview: some View {
@@ -1196,7 +1393,7 @@ struct FullSwingView: View {
         .padding(14).allowsHitTesting(false).accessibilityIdentifier("portraitStanceHint")
     }
     .overlay {
-      if recorder.remaining > 0 {
+      if recorder.remaining > 0 || recorder.continuous != nil {
         Rectangle().strokeBorder(live, lineWidth: 4).allowsHitTesting(false)
       }
     }
@@ -1244,7 +1441,9 @@ struct FullSwingView: View {
           VStack {
             HStack {
               VStack(alignment: .leading, spacing: 3) {
-                Text("\(clip.club) · \(clip.impactPosition?.rawValue ?? clip.mount.rawValue.capitalized)")
+                Text(clip.continuous == nil
+                  ? "\(clip.club) · \(clip.impactPosition?.rawValue ?? clip.mount.rawValue.capitalized)"
+                  : "Record only · \(clip.capture.fps) fps")
                   .font(.headline)
                 Text(clip.requestedAt.formatted()).font(.caption)
                 Text(clip.summary).font(.caption.monospacedDigit()).foregroundStyle(quiet)
@@ -1258,7 +1457,7 @@ struct FullSwingView: View {
                 }.accessibilityLabel("Inspect experimental ball detections")
               }
               Button {
-                if clip.viewpoint == .trailArm && clip.mount == .portrait {
+                if clip.continuous == nil && clip.viewpoint == .trailArm && clip.mount == .portrait {
                   replay = clip
                 } else {
                   movie = clip.movie
@@ -1384,7 +1583,9 @@ struct PortraitZoneGuide: View {
 
   var body: some View {
     GeometryReader { geo in
-      if let zone, !recorder.markingLine {
+      if let zone, recorder.markingLine {
+        PortraitZoneBox(zone: zone)
+      } else if let zone {
         let raw = editing && zone == recorder.zone ? recorder.detection.center : liveBall
         if let guide = recorder.ground(zone, ball: raw) {
           GroundOverlay(guide: guide, portrait: true, locked: locked || guide.ball != nil,
@@ -1426,15 +1627,16 @@ private struct PortraitZonePicker: View {
         Color.clear
         if let first = recorder.firstFloorMark ?? recorder.zone?.targetLine?.nearRaw {
           let start = display(first, size: geo.size)
-          Circle().strokeBorder(accent, lineWidth: 2).frame(width: 14, height: 14).position(start)
+
           if let line = recorder.zone?.targetLine {
             let end = display(line.farRaw, size: geo.size)
             Path { path in
               path.move(to: start)
               path.addLine(to: end)
-            }.stroke(accent, lineWidth: 2)
-            Circle().fill(accent).frame(width: 9, height: 9).position(end)
+            }.stroke(accent, style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
+            alignmentPoint(2).position(end)
           }
+          alignmentPoint(1).position(start)
         }
       }
       .contentShape(Rectangle())
@@ -1462,7 +1664,54 @@ private struct PortraitZonePicker: View {
     }
   }
 
+  private func alignmentPoint(_ number: Int) -> some View {
+    Text(String(number)).font(.caption.bold()).foregroundStyle(ink)
+      .frame(width: 23, height: 23).background(accent, in: Circle())
+      .overlay(Circle().strokeBorder(.white, lineWidth: 1)).allowsHitTesting(false)
+  }
+
   private func display(_ p: Pixel, size: CGSize) -> CGPoint {
     CGPoint(x: (539.5 - p.y) / 540 * size.width, y: (p.x + 0.5) / 960 * size.height)
+  }
+}
+
+/// Side elevation, separate from the live camera's calibrated projection.
+private struct MountDiagram: View {
+  let height: String?
+
+  var body: some View {
+    Canvas { context, size in
+      let x = size.width * 0.32, end = size.width * 0.86
+      let base = size.height - 30
+      let lens: CGFloat = 22
+      func line(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ width: CGFloat = 1.5) {
+        var p = Path()
+        p.move(to: a)
+        p.addLine(to: b)
+        context.stroke(p, with: .color(color), lineWidth: width)
+      }
+      let rail = x - 22
+      line(CGPoint(x: rail, y: lens), CGPoint(x: rail, y: base), accent)
+      for y in [lens, base] {
+        line(CGPoint(x: rail - 5, y: y), CGPoint(x: x, y: y), accent)
+      }
+      context.draw(Text(height.map { "\($0) ft" } ?? "Height").font(.caption.bold()).foregroundColor(linen),
+        at: CGPoint(x: rail - 6, y: (lens + base) / 2), anchor: .trailing)
+      context.fill(Path(roundedRect: CGRect(x: x - 4, y: lens - 8, width: 8, height: 43), cornerRadius: 3),
+        with: .color(linen))
+      context.fill(Path(ellipseIn: CGRect(x: x, y: lens - 3, width: 6, height: 6)), with: .color(accent))
+      line(CGPoint(x: x, y: lens + 35), CGPoint(x: x, y: base), quiet, 3)
+      for offset: CGFloat in [-24, 24] {
+        line(CGPoint(x: x, y: base - 44), CGPoint(x: x + offset, y: base), quiet, 2)
+      }
+      line(CGPoint(x: x - 50, y: base), CGPoint(x: end + 28, y: base), quiet)
+      context.fill(Path(ellipseIn: CGRect(x: end - 6, y: base - 12, width: 12, height: 12)), with: .color(linen))
+      for point in [x, end] {
+        line(CGPoint(x: point, y: base + 7), CGPoint(x: point, y: base + 21), quiet)
+        line(CGPoint(x: point, y: base + 14), CGPoint(x: (x + end)/2 + (point == x ? -26 : 26), y: base + 14), quiet)
+      }
+      context.draw(Text("2.5 m").font(.caption.bold()).foregroundColor(linen),
+        at: CGPoint(x: (x + end) / 2, y: base + 14))
+    }.frame(height: 152).background(InstrumentGrid()).accessibilityHidden(true)
   }
 }

@@ -219,7 +219,7 @@ struct ShotEditor: View {
             if let camera = shot.impactCamera {
               if camera.usesBurst && shot.portraitClipID == nil {
                 NavigationLink {
-                  ImpactHistory()
+                  ImpactHistory(golferID: state.golferID)
                 } label: {
                   Label("Saved impacts", systemImage: "photo.stack")
                 }

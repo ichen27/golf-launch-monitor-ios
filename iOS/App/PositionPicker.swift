@@ -56,19 +56,14 @@ struct PositionPicker: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Text("Position").font(.headline).accessibilityAddTraits(.isHeader)
+        Text("Position").font(.title3.bold()).accessibilityAddTraits(.isHeader)
         Spacer()
         Text("Right-handed view").font(.caption).foregroundStyle(quiet)
       }
       diagram
-      if RTXPack.installed != nil {
-        Toggle("Omniverse camera · Experimental", isOn: Binding(
-          get: { !rtxDisabled }, set: { rtxDisabled = !$0 }))
-          .font(.footnote).accessibilityIdentifier("omniverseCamera")
-      }
       VStack(alignment: .leading, spacing: 6) {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
-          .font(.subheadline.bold()).accessibilityIdentifier("positionTitle")
+          .font(.title3.bold()).accessibilityIdentifier("positionTitle")
         if selection == .lead {
           Text("Regulation for play · Foam for replay only")
             .font(.footnote.weight(.semibold)).foregroundStyle(caution)
@@ -82,7 +77,13 @@ struct PositionPicker: View {
               .font(.footnote.weight(.semibold)).frame(minHeight: 44)
           }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("horizontalGuide")
         }
-      }.padding(.top, 3)
+      }.padding(.top, 4)
+      if RTXPack.installed != nil {
+        Divider()
+        Toggle("Omniverse camera · Experimental", isOn: Binding(
+          get: { !rtxDisabled }, set: { rtxDisabled = !$0 }))
+          .font(.footnote).foregroundStyle(quiet).accessibilityIdentifier("omniverseCamera")
+      }
     }
   }
 
@@ -91,10 +92,10 @@ struct PositionPicker: View {
   private var diagram: some View {
     GeometryReader { geo in
       let width = geo.size.width
-      let ball = CGPoint(x: width * 0.44, y: 87)
-      let behind = CGPoint(x: max(88, width * 0.34), y: 176)
-      let trail = CGPoint(x: min(width - 100, width * 0.59), y: 144)
-      let lead = CGPoint(x: min(width - 100, width * 0.67), y: 55)
+      let ball = CGPoint(x: width * 0.44, y: 119)
+      let behind = CGPoint(x: max(88, width * 0.34), y: 228)
+      let trail = CGPoint(x: min(width - 100, width * 0.59), y: 180)
+      let lead = CGPoint(x: min(width - 100, width * 0.67), y: 66)
 
       ZStack(alignment: .topLeading) {
         AddressDiagram(ball: ball, selection: selection, behind: behind, trail: trail, lead: lead)
@@ -104,11 +105,8 @@ struct PositionPicker: View {
         marker(.lead, point: lead)
       }
     }
-    .frame(height: 210)
-    .background(LinearGradient(colors: [Color(red: 0.12, green: 0.23, blue: 0.19),
-      Color(red: 0.08, green: 0.15, blue: 0.14)], startPoint: .top, endPoint: .bottom))
-    .clipShape(RoundedRectangle(cornerRadius: 18))
-    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(linen.opacity(0.12)).allowsHitTesting(false))
+    .frame(height: 258)
+    .background(InstrumentGrid())
     .environment(\.layoutDirection, .leftToRight)
   }
 
@@ -160,10 +158,6 @@ private struct AddressDiagram: View {
 
   var body: some View {
     Canvas { context, size in
-      for x in stride(from: ball.x - 210, to: size.width, by: 60) {
-        context.fill(Path(CGRect(x: x, y: 0, width: 30, height: size.height)), with: .color(linen.opacity(0.025)))
-      }
-
       let origin: CGPoint
       let edgeA, edgeB: CGPoint
       switch selection {
@@ -185,12 +179,12 @@ private struct AddressDiagram: View {
       field.addLine(to: edgeA)
       field.addLine(to: edgeB)
       field.closeSubpath()
-      context.fill(field, with: .linearGradient(Gradient(colors: [accent.opacity(0.4), accent.opacity(0)]),
+      context.fill(field, with: .linearGradient(Gradient(colors: [accent.opacity(0.35), accent.opacity(0.025)]),
         startPoint: origin, endPoint: CGPoint(x: (edgeA.x + edgeB.x) / 2, y: (edgeA.y + edgeB.y) / 2)))
 
       var line = Path()
       line.move(to: CGPoint(x: ball.x, y: 22))
-      line.addLine(to: CGPoint(x: ball.x, y: size.height))
+      line.addLine(to: ball)
       context.stroke(line, with: .color(linen.opacity(0.42)), style: StrokeStyle(lineWidth: 1, dash: [4, 5]))
       var arrow = Path()
       arrow.addLines([CGPoint(x: ball.x - 5, y: 21), CGPoint(x: ball.x, y: 15), CGPoint(x: ball.x + 5, y: 21)])
@@ -221,8 +215,8 @@ private struct AddressDiagram: View {
     func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) {
       context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h)), with: .color(color))
     }
-    let shirt = Color(red: 0.38, green: 0.61, blue: 0.68)
-    let skin = Color(red: 0.84, green: 0.6, blue: 0.42)
+    let shirt = Color(white: 0.46)
+    let skin = Color(white: 0.79)
     oval(-110, -28, 53, 68, ink.opacity(0.35))
     for side: CGFloat in [-1, 1] {
       stroke([CGPoint(x: -102, y: 24 * side), CGPoint(x: -89, y: 27 * side)], linen, 9)

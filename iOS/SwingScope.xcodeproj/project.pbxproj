@@ -181,6 +181,14 @@
 		FCBD67E783C1BED9A8CF2678 /* SwingShaftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5ADDE7963AC3BAC717FAD8B /* SwingShaftTests.swift */; };
 		FE7E846B845E5FC85F81FA57 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9178126DAD76FD0E963A1B79 /* OFL.txt */; };
 		FF0D5F039D4C51DCE7CCE597 /* ContrastCandidateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */; };
+		01D2A0E4E951D6187A738536 /* PracticeProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DC72CC9011AE08424591F4 /* PracticeProgressTests.swift */; };
+		0A70ABC40AA65851806D707E /* PracticeProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A7304787E058EAD5E60BD8 /* PracticeProgress.swift */; };
+		108A351A00D4F130DAC1672F /* GolferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD2B677729224682CB94254 /* GolferTests.swift */; };
+		636CDB93FA0BCADCD09C43FB /* GolferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E59EDBF5731765DA92884B4 /* GolferView.swift */; };
+		677821B0766BAC5CD67129EB /* Golfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93564A7333383537936A9807 /* Golfer.swift */; };
+		BBDC6539A65C6A068B4BBA1F /* PracticeDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0541434409B9C1A645A0884E /* PracticeDashboard.swift */; };
+		F3C71D497DBBB01074E29B50 /* GolferUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2091054C0D4A69E2532347 /* GolferUITests.swift */; };
+		F62FB2C3E033E2838A5B940B /* PracticeFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5620D863C6C8796A5F17BCEE /* PracticeFixture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -379,12 +387,21 @@
 		FC1FED79BAF9BFD790B50DEB /* BallSilhouetteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallSilhouetteTests.swift; sourceTree = "<group>"; };
 		FCA576D405DA63DF955DA6F8 /* RTXMeasurementsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RTXMeasurementsTests.swift; sourceTree = "<group>"; };
 		FDFA0B800DBC286988220458 /* StrikeLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeLaunch.swift; sourceTree = "<group>"; };
+		0541434409B9C1A645A0884E /* PracticeDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeDashboard.swift; sourceTree = "<group>"; };
+		19DC72CC9011AE08424591F4 /* PracticeProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeProgressTests.swift; sourceTree = "<group>"; };
+		5620D863C6C8796A5F17BCEE /* PracticeFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeFixture.swift; sourceTree = "<group>"; };
+		5E59EDBF5731765DA92884B4 /* GolferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolferView.swift; sourceTree = "<group>"; };
+		93564A7333383537936A9807 /* Golfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Golfer.swift; sourceTree = "<group>"; };
+		BBD2B677729224682CB94254 /* GolferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolferTests.swift; sourceTree = "<group>"; };
+		BC2091054C0D4A69E2532347 /* GolferUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolferUITests.swift; sourceTree = "<group>"; };
+		E6A7304787E058EAD5E60BD8 /* PracticeProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeProgress.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
 		0B18E00FFD8B4FA1F4123443 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				BC2091054C0D4A69E2532347 /* GolferUITests.swift */,
 				11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */,
 			);
 			path = UITests;
@@ -434,6 +451,8 @@
 				7F83F1626EC05C9CD79CDAD5 /* GameSetup.swift */,
 				8B4F47904179627107001720 /* GolfRuntime.h */,
 				DB817124EEA30B31FF0C4759 /* GolfRuntime.m */,
+				93564A7333383537936A9807 /* Golfer.swift */,
+				5E59EDBF5731765DA92884B4 /* GolferView.swift */,
 				D50FED3CDE648B6B9915AAF5 /* GolfSurface.swift */,
 				7213A96ED7CF360A98086C93 /* HandsFree.swift */,
 				4FA964353ACA686D2B55533D /* HandsFreeControls.swift */,
@@ -467,6 +486,9 @@
 				3CD89734830152D19C633B64 /* PortraitSolver.swift */,
 				638A23DF0E3051341022E3E7 /* PortraitTrigger.swift */,
 				16B99D4CB2258D7BD5F90A84 /* PositionPicker.swift */,
+				0541434409B9C1A645A0884E /* PracticeDashboard.swift */,
+				5620D863C6C8796A5F17BCEE /* PracticeFixture.swift */,
+				E6A7304787E058EAD5E60BD8 /* PracticeProgress.swift */,
 				E4E9086AA43ED663E4C43F36 /* RangeDispersion.swift */,
 				9AF6F3E54B5E20E3952401F8 /* Records.swift */,
 				D739B51758B1FB214AFC5AC3 /* Review.swift */,
@@ -576,6 +598,7 @@
 				219C24514EAE14985BC98125 /* FoamTriggerTests.swift */,
 				6801229B65F25120B088B606 /* FullSwingTests.swift */,
 				41EEEEE8E0B1017AB6145134 /* GameTests.swift */,
+				BBD2B677729224682CB94254 /* GolferTests.swift */,
 				968C3E7110C1D3221C2B29BA /* HandsFreeTests.swift */,
 				EB1207CF01C512AED6FDE0C3 /* HorizontalDeliveryTests.swift */,
 				801677C687824AF2E0C1B234 /* IronCalibrationTests.swift */,
@@ -589,6 +612,7 @@
 				227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */,
 				DD661F38B16AA366C7FA1C39 /* PortraitDisplayTests.swift */,
 				51372E7D8B585FB6D763ECBA /* PortraitTriggerTests.swift */,
+				19DC72CC9011AE08424591F4 /* PracticeProgressTests.swift */,
 				1C61C44B6D6305FD4EE6DA32 /* RTXBallDetectorTests.swift */,
 				6C13ECFBEB9E7ACF44EAE9EA /* RTXCameraTests.swift */,
 				FCA576D405DA63DF955DA6F8 /* RTXMeasurementsTests.swift */,
@@ -856,6 +880,8 @@
 				105F839385FF34803EEDF916 /* Games.swift in Sources */,
 				A294F59A6AB45742F0553F03 /* GolfRuntime.m in Sources */,
 				3525B381B6CFE3008E6113A7 /* GolfSurface.swift in Sources */,
+				677821B0766BAC5CD67129EB /* Golfer.swift in Sources */,
+				636CDB93FA0BCADCD09C43FB /* GolferView.swift in Sources */,
 				D3979150AC3F2661F5BDB262 /* HandsFree.swift in Sources */,
 				834C692F7E96276B0C47D5B5 /* HandsFreeControls.swift in Sources */,
 				D6C8B9CD4521454309500613 /* HolePreview.swift in Sources */,
@@ -894,6 +920,9 @@
 				56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */,
 				E3CC20BCA36374332156B04A /* PortraitTrigger.swift in Sources */,
 				44F9F69F7B099267E4F99E38 /* PositionPicker.swift in Sources */,
+				BBDC6539A65C6A068B4BBA1F /* PracticeDashboard.swift in Sources */,
+				F62FB2C3E033E2838A5B940B /* PracticeFixture.swift in Sources */,
+				0A70ABC40AA65851806D707E /* PracticeProgress.swift in Sources */,
 				4AB70BA9041A15EE953124E6 /* RTXBallDetector.swift in Sources */,
 				A7ABCDC8771B39D4A374390D /* RTXCamera.swift in Sources */,
 				F22DD101B7B4E4BF1908BD5F /* RTXFlight.swift in Sources */,
@@ -952,6 +981,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F3C71D497DBBB01074E29B50 /* GolferUITests.swift in Sources */,
 				021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -970,6 +1000,7 @@
 				7980B7147E16CEA43AC93C93 /* FoamTriggerTests.swift in Sources */,
 				C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */,
 				34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */,
+				108A351A00D4F130DAC1672F /* GolferTests.swift in Sources */,
 				7DB62EA0636FEF9083AA89BB /* HandsFreeTests.swift in Sources */,
 				89987502DEB3C3ABF2F7E135 /* HorizontalDeliveryTests.swift in Sources */,
 				DDED08EB7646701C6AED4280 /* IronCalibrationTests.swift in Sources */,
@@ -983,6 +1014,7 @@
 				DF4651A984C62E9D35485777 /* PortraitClubTraceTests.swift in Sources */,
 				EE8CCD5E453C90C325E2C38E /* PortraitDisplayTests.swift in Sources */,
 				627D2E6562EEEE3DB67A977A /* PortraitTriggerTests.swift in Sources */,
+				01D2A0E4E951D6187A738536 /* PracticeProgressTests.swift in Sources */,
 				7BB1B86F8F0C788D887782D0 /* RTXBallDetectorTests.swift in Sources */,
 				537D392D3DF3BFC7DF540B85 /* RTXCameraTests.swift in Sources */,
 				357A628E89C40E3AE55E6BF0 /* RTXMeasurementsTests.swift in Sources */,

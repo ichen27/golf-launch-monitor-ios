@@ -131,7 +131,7 @@ struct FlightView: View {
             .font(.caption2).foregroundStyle(quiet)
           }
           VStack(alignment: .leading, spacing: 6) {
-            Text(String(format: "%.0f yd carry", projection.carryYards)).font(.serif(28))
+            Text(String(format: "%.0f yd carry", projection.carryYards)).font(.title.bold())
               .foregroundStyle(accent)
             Text(offsetLabel(projection.sideYards)).foregroundStyle(quiet)
             Divider()

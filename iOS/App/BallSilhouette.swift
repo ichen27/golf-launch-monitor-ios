@@ -2,28 +2,48 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// Estimate lens height from a stationary regulation ball in full-resolution,
-/// upright previews. The tee height must be supplied independently.
+/// Fit a known-size ball to full-resolution preview frames. The contour
+/// determines the vertical drop. Either lens or tee height must be known.
 enum BallSilhouette {
   private typealias Point = SIMD2<Double>
   private static let side = 81
 
   static func estimate(_ images: [CGImage], setup: Calibration) -> Calibration? {
-    guard !images.isEmpty, setup.foam == nil, (100...4000).contains(setup.focal),
-      abs(simd_length(setup.up) - 1) < 0.01, setup.up.y > 0.7,
+    guard setup.foam == nil, setup.up.y > 0.7 else { return nil }
+    return measure(images, setup: setup, portrait: false)
+  }
+
+  /// Vertical distance from lens to the bottom of the ball, in metres.
+  /// The same observation gives lens height only for a ball on the mat.
+  static func portraitDrop(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
+    foam: PracticeBall?) -> Double? {
+    guard up.x < -0.7, foam?.isValid != false else { return nil }
+    var setup = Calibration.initial
+    setup.up = up
+    setup.focal = focal
+    setup.foam = foam
+    setup.ball = ball
+    return measure([frame], setup: setup, portrait: true)?.height
+  }
+
+  private static func measure(_ images: [CGImage], setup: Calibration, portrait: Bool) -> Calibration? {
+    guard !images.isEmpty, (100...4000).contains(setup.focal),
+      abs(simd_length(setup.up) - 1) < 0.01,
       (0...Calibration.maximumTee).contains(setup.tee), (20...939).contains(setup.ball.x),
       (20...519).contains(setup.ball.y), setup.k1.isFinite
     else { return nil }
     let x = Int((2 * setup.ball.x + 0.5).rounded(.toNearestOrEven))
     let y = Int((2 * setup.ball.y + 0.5).rounded(.toNearestOrEven))
     let rect = CGRect(x: x - 40, y: y - 40, width: side, height: side)
-    guard let patch = average(images, rect) else { return nil }
+    guard let patch = average(images, rect, color: setup.foam != nil) else { return nil }
     let offset = Point(Double(x) - 0.5, Double(y) - 0.5)
     // A tee or hard shadow can hide the lower arc.
-    return fit(patch, offset, setup, upper: false) ?? fit(patch, offset, setup, upper: true)
+    if let full = fit(patch, offset, setup, upper: false) { return full }
+    // The partial-arc fallback assumes landscape gravity.
+    return portrait ? nil : fit(patch, offset, setup, upper: true)
   }
 
-  private static func average(_ images: [CGImage], _ rect: CGRect) -> [Double]? {
+  private static func average(_ images: [CGImage], _ rect: CGRect, color: Bool) -> [Double]? {
     let area = side * side
     guard
       let ctx = CGContext(
@@ -39,7 +59,20 @@ enum BallSilhouette {
       else { return nil }
       ctx.draw(crop, in: CGRect(origin: .zero, size: rect.size))
       // Blue separates a white ball from yellow-green turf.
-      for i in 0..<area { result[i] += Double(bytes[4 * i + 2]) / Double(images.count) }
+      // Colored foam may be darker than turf. Project RGB onto the
+      // difference between the center and the surrounding mat.
+      if color {
+        func rgb(_ i: Int) -> V3 {
+          V3(Double(bytes[4*i]), Double(bytes[4*i+1]), Double(bytes[4*i+2]))
+        }
+        let core = rgb(area / 2)
+        let surround = [0, side-1, area-side, area-1].map(rgb).reduce(V3.zero, +) / 4
+        guard simd_length(core - surround) >= 40 else { return nil }
+        let axis = simd_normalize(core - surround)
+        for i in 0..<area { result[i] += simd_dot(rgb(i), axis) / Double(images.count) }
+      } else {
+        for i in 0..<area { result[i] += Double(bytes[4 * i + 2]) / Double(images.count) }
+      }
     }
     // Separable Gaussian blur with a 0.75 pixel standard deviation.
     let weights = (-3...3).map { exp(-Double($0 * $0) / 1.125) }
@@ -159,6 +192,7 @@ enum BallSilhouette {
     guard residual.reduce(0, { $0 + $1 * $1 }) <= 0.75 * 0.75 * Double(residual.count)
     else { return nil }
     let center = Point(sphere.x, sphere.y)
+    let radius = setup.ballRadius
     let distance = radius * focal / sphere.z
     let down = -simd_dot(ray(center), simd_normalize(setup.up))
     let height = setup.tee + radius + down * distance
@@ -169,5 +203,29 @@ enum BallSilhouette {
     answer.ball = pixel(center)
     answer.height = height
     return answer
+  }
+}
+
+/// Three agreeing preview frames reject transient occlusion and noisy edges.
+/// Consistency cannot rule out a biased contour or an incorrect ball size.
+struct PortraitHeightSamples {
+  private var values: [Double] = []
+
+  mutating func add(_ drop: Double?) -> Double? {
+    guard let drop, drop.isFinite, (0.1...1.7).contains(drop) else {
+      values.removeAll()
+      return nil
+    }
+    values.append(drop)
+    if values.count > 3 { values.removeFirst() }
+    let sorted = values.sorted()
+    guard sorted.count == 3, sorted[2] - sorted[0] <= 0.010 else { return nil }
+    return sorted[1]
+  }
+
+  static func clearance(lens: Double, drop: Double) -> Int? {
+    let mm = (lens - drop) * 1000
+    guard mm.isFinite, mm >= -8, mm.rounded() <= Double(Calibration.teeRangeMM.upperBound) else { return nil }
+    return mm < 8 ? 0 : Int(mm.rounded())
   }
 }

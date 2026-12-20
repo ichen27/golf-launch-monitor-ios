@@ -71,7 +71,8 @@ struct SavedImpact: Identifiable {
     return (items.sorted { $0.metadata.recordedAt > $1.metadata.recordedAt }, unreadable)
   }
 
-  static func hasFrames(for shot: Shot, root: URL = .documentsDirectory) -> Bool {
+  static func hasFrames(for shot: Shot, root: URL? = nil) -> Bool {
+    let root = root ?? Store.library(for: shot.golferID)
     guard let camera = shot.impactCamera, camera.usesBurst else { return false }
     let url = root.appendingPathComponent(camera == .lead ? "Strike" : "Horizontal Close")
       .appendingPathComponent(shot.id.uuidString)
@@ -79,7 +80,8 @@ struct SavedImpact: Identifiable {
       && FileManager.default.fileExists(atPath: url.appendingPathComponent("capture.json").path)
   }
 
-  static func linked(to shot: Shot, root: URL = .documentsDirectory) throws -> SavedImpact {
+  static func linked(to shot: Shot, root: URL? = nil) throws -> SavedImpact {
+    let root = root ?? Store.library(for: shot.golferID)
     guard let camera = shot.impactCamera, camera.usesBurst, let id = shot.roundID else {
       throw Issue("Missing impact session.")
     }
@@ -203,6 +205,7 @@ struct SavedImpactSession: Identifiable {
 }
 
 struct ImpactHistory: View {
+  var golferID: UUID? = nil
   @State private var library: (items: [SavedImpact], unreadable: Int)?
 
   var body: some View {
@@ -246,7 +249,8 @@ struct ImpactHistory: View {
   }
 
   private func load() async {
-    let result = await Task.detached(priority: .userInitiated) { SavedImpact.list() }.value
+    let root = Store.library(for: golferID)
+    let result = await Task.detached(priority: .userInitiated) { SavedImpact.list(in: root) }.value
     if !Task.isCancelled { library = result }
   }
 }
@@ -370,7 +374,7 @@ private struct ImpactPlayback: View {
   private var metrics: some View {
     let m = item.metadata.estimates
     return VStack(alignment: .leading, spacing: 10) {
-      Text(item.reading).font(.serif(26))
+      Text(item.reading).font(.title.bold())
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
       if let ball = item.metadata.practiceBall {

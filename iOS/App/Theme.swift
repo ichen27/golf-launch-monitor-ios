@@ -3,11 +3,11 @@ import SwiftUI
 import UIKit
 
 // Shared neutral surfaces leave orange for selection, flight and the Dimple mark.
-let accent = Color(red: 1, green: 0.565, blue: 0.282)
+let accent = Color(red: 1, green: 0.50, blue: 0.08)
 let glow = Color(red: 1, green: 0.722, blue: 0.439)
-let ink = Color(red: 0.067, green: 0.071, blue: 0.078)
-let panel = Color(red: 0.110, green: 0.114, blue: 0.125)
-let raised = Color(red: 0.155, green: 0.159, blue: 0.17)
+let ink = Color.black
+let panel = Color(white: 0.072)
+let raised = Color(white: 0.135)
 let linen = Color(white: 0.975)
 let quiet = Color(red: 0.71, green: 0.715, blue: 0.735)
 let faint = Color(white: 0.59)
@@ -47,39 +47,28 @@ enum Brand {
   }
 }
 
-extension Font {
-  /// Fraunces Soft for headlines and large numbers. The size follows Dynamic Type.
-  static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle = .title2) -> Font {
-    .custom(Brand.serif, size: size, relativeTo: style)
-  }
-
-  static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-    .custom(Brand.serifItalic, size: size, relativeTo: style)
-  }
-}
-
 extension View {
   /// A solid card.
-  func surface(radius: CGFloat = 18, fill: Color = panel) -> some View {
+  func surface(radius: CGFloat = 12, fill: Color = panel) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return background(fill).clipShape(shape)
-      .overlay(shape.strokeBorder(linen.opacity(0.13), lineWidth: 0.8).allowsHitTesting(false))
+      .overlay(shape.strokeBorder(linen.opacity(0.085), lineWidth: 0.7).allowsHitTesting(false))
   }
 
   /// A control that floats over the camera or the course and lets the scene show through.
-  func frost(radius: CGFloat = 999, tint: Color = ink.opacity(0.5)) -> some View {
+  func frost(radius: CGFloat = 14, tint: Color = ink.opacity(0.72)) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     return background {
-      shape.fill(.ultraThinMaterial).overlay(shape.fill(tint))
+      shape.fill(tint)
     }
     .clipShape(shape)
-    .overlay(shape.strokeBorder(linen.opacity(0.2), lineWidth: 0.8).allowsHitTesting(false))
+    .overlay(shape.strokeBorder(linen.opacity(0.17), lineWidth: 0.8).allowsHitTesting(false))
   }
 
-  /// A full-width row set into a frosted panel.
+  /// Picker on a dark background.
   func field(height: CGFloat = 44) -> some View {
     padding(.horizontal, 15).frame(minHeight: height)
-      .background(linen.opacity(0.09), in: Capsule())
+      .background(linen.opacity(0.08), in: RoundedRectangle(cornerRadius: 11))
   }
 
   func reviewSurface() -> some View {
@@ -89,15 +78,15 @@ extension View {
   }
 }
 
-/// The frosted pill used for every secondary control.
+/// Compact secondary action on camera, course and review screens.
 struct ToolButton: ButtonStyle {
   @Environment(\.isEnabled) private var enabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.subheadline.weight(.medium)).foregroundStyle(linen)
       .padding(.horizontal, 16).frame(minHeight: 42)
-      .frost(tint: configuration.isPressed ? accent.opacity(0.34) : ink.opacity(0.5))
+      .frost(tint: configuration.isPressed ? raised : panel.opacity(0.91))
       .opacity(enabled ? 1 : 0.45)
-      .contentShape(Capsule()).frame(minHeight: 44)
+      .contentShape(Rectangle()).frame(minHeight: 44)
   }
 }
 
@@ -108,7 +97,7 @@ struct GoButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.subheadline.bold()).foregroundStyle(ink)
       .padding(.horizontal, 22).frame(maxWidth: .infinity, minHeight: 46)
-      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 15))
+      .background(fill.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
       .opacity(enabled ? 1 : 0.48)
       .contentShape(Rectangle())
   }
@@ -147,5 +136,76 @@ struct Reading: View {
       }
     }.lineLimit(1).minimumScaleFactor(0.68)
       .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+  }
+}
+
+struct InstrumentGrid: View {
+  var body: some View {
+    Canvas { context, size in
+      var grid = Path()
+      for x in stride(from: 6.0, to: size.width, by: 12) {
+        for y in stride(from: 6.0, to: size.height, by: 12) {
+          grid.addEllipse(in: CGRect(x: x, y: y, width: 1.25, height: 1.25))
+        }
+      }
+      context.fill(grid, with: .color(.white.opacity(0.22)))
+    }.allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+struct PlayTab: View {
+  let title: String
+  let selected: Bool
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(title).font(.subheadline.weight(selected ? .bold : .regular))
+        .foregroundStyle(selected ? linen : quiet)
+      if selected { Circle().fill(accent).frame(width: 7, height: 7) }
+    }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+  }
+}
+
+/// Landscape games keep their renderer mounted behind a modal control panel.
+struct LandscapePause<Actions: View>: View {
+  let title: String
+  @Binding var presented: Bool
+  @ViewBuilder let actions: () -> Actions
+
+  var body: some View {
+    ZStack(alignment: .trailing) {
+      Color.black.opacity(0.54).ignoresSafeArea().onTapGesture { presented = false }
+      VStack(spacing: 8) {
+        HStack {
+          Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+          Spacer()
+          Circle().fill(accent).frame(width: 8, height: 8)
+          Text("Paused").font(.subheadline)
+        }
+        Divider()
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) { actions() }
+            .buttonStyle(PauseActionStyle())
+        }.scrollBounceBehavior(.basedOnSize)
+        Button("Resume") { presented = false }.buttonStyle(GoButton())
+      }.padding(.horizontal, 22).padding(.vertical, 12)
+        .frame(maxWidth: 410).background(ink.ignoresSafeArea())
+    }.foregroundStyle(linen).accessibilityAddTraits(.isModal)
+      .accessibilityAction(.escape) { presented = false }
+  }
+}
+
+private struct PauseActionStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    VStack(spacing: 0) {
+      HStack {
+        configuration.label.font(.headline)
+        Spacer()
+        Image(systemName: "chevron.right").foregroundStyle(quiet).font(.footnote)
+      }.frame(minHeight: 46).contentShape(Rectangle())
+      Divider()
+    }.opacity(enabled ? (configuration.isPressed ? 0.55 : 1) : 0.4)
   }
 }

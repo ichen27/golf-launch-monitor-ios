@@ -384,7 +384,7 @@ struct StrikeGame: View {
           }
         }
         NavigationLink("Session shots") { SessionDetail(state: state, round: state.round) }
-        NavigationLink("Saved impacts") { ImpactHistory() }
+        NavigationLink("Saved impacts") { ImpactHistory(golferID: state.golferID) }
         ShotDelayMenu()
       }.reviewSurface()
         .navigationTitle("Scoring paused").navigationBarTitleDisplayMode(.inline)

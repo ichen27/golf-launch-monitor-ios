@@ -60,6 +60,7 @@ extension StrikeAttempt {
     if spin.source == .optical, calculated.source == .estimated { analysis.priorSpin = calculated }
     var shot = Shot(id: burst.id, date: burst.recordedAt, calibration: config, capture: capture,
       reference: Reference(club: clubName), analysis: analysis)
+    shot.golferID = round.golferID
     shot.rangeFlight = flight
     shot.impactCamera = camera
     shot.impactClub = clubName
@@ -94,7 +95,7 @@ extension Session {
     } else {
       let settings = options ?? GameOptions()
       try settings.validate(for: map)
-      var item = RoundRecord(map, options: settings, camera: camera)
+      var item = RoundRecord(map, options: settings, camera: camera, golferID: golferID)
       item.impactClub = pilot == .strike ? ClubBag.current() : (pilot == .closeDriver ? "Driver" : "7 iron")
       try item.save()
       rounds.insert(item, at: 0)

@@ -465,11 +465,11 @@ struct RecorderView: View {
         VStack(alignment: .leading, spacing: 10) {
           switch step {
           case .camera:
-            Text("Position your phone").font(.serif(24)).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Position your phone").font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8)
             Text("This example includes the camera measurements.")
               .font(.subheadline).foregroundStyle(quiet)
           case .zone:
-            Text("Check the ball").font(.serif(25))
+            Text("Check the ball").font(.title2.bold())
             Text("Tap the ball or drag the ring to its center.")
               .font(.subheadline).foregroundStyle(quiet)
             Button {
@@ -487,7 +487,7 @@ struct RecorderView: View {
             }
           case .aim:
             HStack {
-              Text("Aim line").font(.serif(25))
+              Text("Aim line").font(.title2.bold())
               Spacer()
               if aimStage != .first {
                 Button(aimStage == .example ? "Two points" : "Reset", action: clearAim)
@@ -550,7 +550,7 @@ struct RecorderView: View {
       ? "Recording" : state.phase == .processing ? "Analyzing" : locked ? "Ready" : "Align shot"
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Text(title).font(.serif(25))
+        Text(title).font(.title2.bold())
         Spacer(minLength: 4)
         Button {
           ballSheet = true
@@ -826,6 +826,7 @@ struct AlignmentView: View {
 }
 
 struct ClubMenu: View {
+  @Environment(\.golfBag) private var bag
   @ObservedObject var state: Session
 
   @State private var showing = false
@@ -853,7 +854,7 @@ struct ClubMenu: View {
           : (state.reference.club.isEmpty ? "No club" : state.reference.club)
       )
       .popover(isPresented: $showing) {
-        ClubPicker(state: state, showing: $showing)
+        ClubPicker(state: state, showing: $showing, bag: bag)
       }
   }
 }
@@ -867,10 +868,13 @@ private struct ClubPicker: View {
   @State private var teeClub: String?
   @State private var gap = 0
 
-  init(state: Session, showing: Binding<Bool>) {
+  private let groups: [ClubBag.Group]
+
+  init(state: Session, showing: Binding<Bool>, bag: [String]) {
+    groups = ClubBag.groups(with: bag)
     self.state = state
     _showing = showing
-    _group = State(initialValue: ClubBag.groups.firstIndex {
+    _group = State(initialValue: groups.firstIndex {
       $0.clubs.contains(state.reference.club)
     } ?? 0)
   }
@@ -937,13 +941,13 @@ private struct ClubPicker: View {
         }.accessibilityLabel("Close club picker")
       }
       Picker("Club type", selection: $group) {
-        ForEach(ClubBag.groups.indices, id: \.self) { index in
-          Text(ClubBag.groups[index].title).tag(index)
+        ForEach(groups.indices, id: \.self) { index in
+          Text(groups[index].title).tag(index)
         }
       }.pickerStyle(.segmented)
       ScrollView {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
-          ForEach(ClubBag.groups[group].clubs, id: \.self) { club in
+          ForEach(groups[group].clubs, id: \.self) { club in
             let selected = state.reference.club == club
             Button {
               select(club)
