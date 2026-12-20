@@ -734,6 +734,38 @@ final class RecorderTests: XCTestCase {
       }
     }
 
+    func testOptionalRecordOnlyStartsWithoutBallLock() throws {
+      let app = XCUIApplication()
+      app.launchArguments += ["-portraitZoneFixture", "-Dimple.behindLensFeet", "3.5"]
+      app.launch()
+      openGame("morePlay", in: app)
+      openGame("fullSwing", in: app)
+      let area = app.descendants(matching: .any)["portraitZone"].firstMatch
+      guard area.waitForExistence(timeout: 8) else {
+        throw XCTSkip("Provision a synthetic portrait 7 iron full swing.")
+      }
+      let start = app.buttons["startCollection"]
+      XCTAssertFalse(start.exists)
+      app.buttons["portraitQuickAim"].tap()
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.80)).tap()
+      area.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.68)).tap()
+      XCTAssertTrue(start.waitForExistence(timeout: 3))
+      XCTAssertTrue(start.isEnabled)
+      XCTAssertEqual(start.label, "Start recording")
+      XCTAssertFalse(app.buttons["startPortraitAuto"].exists)
+      XCTAssertTrue(app.staticTexts["portraitStanceHint"].label.contains("No ball detection"))
+      capture("Record only aligned")
+      // A simulator fixture provides framing but no live camera. Fail visibly
+      // and allow retry instead of counting down or claiming a video exists.
+      start.tap()
+      let failure = app.staticTexts["portraitStanceHint"]
+      let error = expectation(for: NSPredicate(format: "label CONTAINS 'Camera is not ready'"),
+                              evaluatedWith: failure)
+      wait(for: [error], timeout: 5)
+      XCTAssertTrue(start.isEnabled)
+      XCTAssertFalse(app.buttons["stopCollection"].exists)
+    }
+
     func testOptionalPortraitHittingZone() throws {
       let app = XCUIApplication()
       app.launchArguments += [

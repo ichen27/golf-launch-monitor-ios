@@ -10,6 +10,33 @@ final class FullSwingTests: XCTestCase {
       camera: "Test camera", demo: false)
   }
 
+  @MainActor func testContinuousArchiveKeepsCalibrationWithoutInventingAShot() throws {
+    var clip = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 107, teeMM: 0,
+      alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: 0.002)
+    var zone = PortraitZone.suggested(low: true)
+    zone.targetLine = PortraitTargetLine(nearRaw: Pixel(785, 270), farRaw: Pixel(650, 270))
+    clip.continuous = .init(zone: zone, lensFeet: 3.5)
+    XCTAssertTrue(clip.summary.contains("unfinished"))
+    var timing = RecordingTiming()
+    timing.append(at: 0, fps: 240)
+    timing.append(at: 3661.2, fps: 240)
+    clip.continuous?.timing = timing
+    clip.interrupted = true
+    clip.continuous?.stopReason = "Recording interrupted"
+    let copy = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+    XCTAssertEqual(copy.continuous?.zone, zone)
+    XCTAssertEqual(copy.continuous?.lensFeet, 3.5)
+    XCTAssertEqual(copy.continuous?.stopReason, "Recording interrupted")
+    XCTAssertTrue(copy.summary.contains("01:01:01"))
+    XCTAssertTrue(copy.summary.contains("Check video"))
+    XCTAssertTrue(copy.manuallyKept)
+    XCTAssertNil(copy.clock)
+    XCTAssertNil(copy.automatic)
+    XCTAssertFalse(StudyReview.supported(copy))
+  }
+
   func testPracticeMatOnWiderLensKeepsVideoWithoutScoring() throws {
     let up = V3(-1, 0, 0)
     let line = PortraitTargetLine(nearRaw: Pixel(750, 270), farRaw: Pixel(615, 270))

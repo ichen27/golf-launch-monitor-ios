@@ -214,6 +214,24 @@ struct FullSwingClock: Codable {
   }
 }
 
+struct RecordingTiming: Codable {
+  private(set) var frames = 0
+  private(set) var seconds = 0.0
+  private(set) var gaps = 0
+
+  // Called only for accepted samples, so backpressure and camera gaps both count.
+  mutating func append(at offset: Double, fps: Int) {
+    if frames > 0 && offset - seconds > 1.5 / Double(fps) { gaps += 1 }
+    frames += 1
+    seconds = offset
+  }
+
+  var elapsed: String {
+    let t = Int(seconds)
+    return String(format: "%02d:%02d:%02d", t / 3600, (t / 60) % 60, t % 60)
+  }
+}
+
 struct FullSwingClip: Codable, Identifiable {
   let id: UUID
   var requestedAt: Date
@@ -250,6 +268,15 @@ struct FullSwingClip: Codable, Identifiable {
     var ballRaw: Pixel?
     var zone: PortraitZone?
   }
+  // Long takes keep exact per-frame times in the movie. Never load the whole
+  // session into the single-swing clock, analysis or replay pipeline.
+  struct Continuous: Codable {
+    let zone: PortraitZone
+    let lensFeet: Double
+    var timing: RecordingTiming?
+    var stopReason: String?
+  }
+  var continuous: Continuous?
   var automatic: Automatic?
   var foam: PracticeBall?
   enum ImpactPosition: String, Codable {
@@ -265,10 +292,16 @@ struct FullSwingClip: Codable, Identifiable {
   var sidecar: URL { folder.appending(path: "capture.json") }
 
   var manuallyKept: Bool {
-    impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
+    continuous != nil || impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
   }
 
   var summary: String {
+    if let continuous {
+      guard let timing = continuous.timing else { return "Continuous · Check unfinished video" }
+      let warning = interrupted || mountChanged ? " · Check video" : ""
+      let gaps = timing.gaps > 0 ? " · \(timing.gaps) gaps" : ""
+      return "Continuous · \(timing.elapsed) · \(timing.frames) frames" + gaps + warning
+    }
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
     let timing =
       (foam == nil ? "" : "Foam · ")
