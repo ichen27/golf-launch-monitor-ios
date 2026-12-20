@@ -252,6 +252,9 @@ struct StrikeView: View {
     if !monitor.close && monitor.lensHeight == nil {
       Button("Enter camera height", action: editHeight)
         .buttonStyle(GoButton()).accessibilityIdentifier("impactLensHeight")
+    } else if let issue = monitor.mountIssue, !monitor.marking {
+      Button("Check setup") { failure = issue }
+        .buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
     } else if monitor.marking || (!monitor.close && monitor.target == nil) {
       Button(monitor.marking ? "Cancel alignment" : "Align target") { monitor.toggleAim() }
         .buttonStyle(GoButton()).accessibilityIdentifier("strikeAim")
@@ -410,7 +413,7 @@ struct StrikeView: View {
             }.frame(minHeight: 44).accessibilityIdentifier("impactLensHeight")
           }
           Spacer()
-          if monitor.target != nil || monitor.close {
+          if (monitor.target != nil || monitor.close) && monitor.mountIssue == nil {
             Button(monitor.target == nil ? "Align target" : "Realign") {
               if monitor.target != nil { monitor.toggleAim() }
               monitor.toggleAim()

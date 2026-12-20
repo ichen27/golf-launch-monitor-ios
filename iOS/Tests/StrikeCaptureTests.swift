@@ -187,6 +187,7 @@ final class StrikeCaptureTests: XCTestCase {
 
   @MainActor func testAimSetsTrackingDirectionAndMovingBoxPreservesTheLine() {
     let monitor = StrikeMonitor()
+    monitor.observePose(tilt: 58, roll: 0)
     monitor.toggleAim()
     monitor.mark(CGPoint(x: 600, y: 320))
     monitor.mark(CGPoint(x: 602, y: 420))
@@ -209,6 +210,7 @@ final class StrikeCaptureTests: XCTestCase {
     XCTAssertEqual(monitor.direction, 1)
     XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 84, y: 455))
     let close = StrikeMonitor(close: true)
+    close.observePose(tilt: StrikeCapture.closeTilt, roll: 0)
     close.toggleAim()
     close.mark(CGPoint(x: 500, y: 320))
     close.mark(CGPoint(x: 170, y: 305))
@@ -311,6 +313,58 @@ extension StrikeCaptureTests {
     XCTAssertEqual(SideLensHeight("8.2", position: .lead)?.centimeters, 250)
   }
 
+  @MainActor func testTrailCannotReuseAimAfterFlippingThePhone() {
+    let session = Session()
+    session.demo = false
+    let point = Pixel(300, 360)
+    let correct = V3(0, 0.8, -0.6)
+    let reversed = V3(0, -0.8, -0.6)
+    session.updateTrailPose(reversed)
+    XCTAssertTrue(session.trailMountIssue?.contains("top edge") == true)
+    session.beginTrailAim(point)
+    XCTAssertNil(session.calibration.matStart)
+    session.updateTrailPose(correct)
+    session.beginTrailAim(point)
+    session.updateTrailPose(V3(0.005, 0.8, -0.6))
+    XCTAssertEqual(session.calibration.matStart, point)
+    session.updateTrailPose(reversed)
+    session.updateTrailPose(correct)
+    XCTAssertNil(session.calibration.matStart)
+    XCTAssertNil(session.trailMountIssue)
+  }
+
+  @MainActor func testLeadChecksBothMarksAndDiscardsAFlippedSetup() {
+    let monitor = StrikeMonitor()
+    let near = CGPoint(x: 660, y: 310)
+    let far = CGPoint(x: 320, y: 285)
+    monitor.observePose(tilt: 58, roll: 180)
+    XCTAssertTrue(monitor.mountIssue?.contains("top edge") == true)
+    monitor.mark(near)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 320, y: 270))
+    monitor.observePose(tilt: 58, roll: 0)
+    monitor.toggleAim()
+    monitor.mark(near)
+    monitor.observePose(tilt: 58, roll: 1.8)
+    monitor.mark(far)
+    XCTAssertNil(monitor.target)
+    monitor.observePose(tilt: 58, roll: 0.3)
+    monitor.mark(far)
+    XCTAssertEqual(monitor.target, far)
+    XCTAssertEqual(monitor.direction, -1)
+    monitor.observePose(tilt: 58, roll: -179)
+    XCTAssertNil(monitor.firstMark)
+    XCTAssertNil(monitor.target)
+    XCTAssertEqual(monitor.direction, 1)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 320, y: 270))
+    monitor.observePose(tilt: 58, roll: 0)
+    XCTAssertFalse(monitor.canStart)
+    monitor.toggleAim()
+    monitor.mark(near)
+    monitor.observePose(tilt: 50, roll: 0)
+    XCTAssertNil(monitor.firstMark)
+    XCTAssertFalse(monitor.marking)
+  }
+
   @MainActor func testLeadUndoClearsInvalidLineAndRequiresLiveGeometry() throws {
     let name = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -318,6 +372,7 @@ extension StrikeCaptureTests {
     let monitor = StrikeMonitor(defaults: defaults)
     XCTAssertFalse(monitor.canStart)
     monitor.setLensHeight(try XCTUnwrap(SideLensHeight("5", position: .lead)))
+    monitor.observePose(tilt: 58, roll: 0)
     monitor.toggleAim()
     monitor.mark(CGPoint(x: 250, y: 320))
     monitor.mark(CGPoint(x: 253, y: 321))

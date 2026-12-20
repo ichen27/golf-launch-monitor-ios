@@ -183,6 +183,8 @@ final class StrikeConfig {
   static let zoneRadius = 84
   @Published private(set) var zoneCenter: CGPoint
   private var placedZone = false
+  private var pose: SIMD2<Double>?
+  private var aimPose: SIMD2<Double>?
   @Published private(set) var marking = false
   @Published private(set) var firstMark: CGPoint?
   @Published private(set) var target: CGPoint?
@@ -258,6 +260,7 @@ final class StrikeConfig {
             self.surface = SurfaceMap()
           }
           self.update = update
+          self.observePose(tilt: tilt, roll: roll)
         }
         if let burst = update.burst {
           self.receive(burst, marked: marked)
@@ -299,21 +302,44 @@ final class StrikeConfig {
     rate = 0
     ground = nil
     update = nil
+    pose = nil
+  }
+
+  // Aim points are raw sensor pixels. They cannot survive a change of mount.
+  func observePose(tilt: Double, roll: Double) {
+    pose = SIMD2(tilt, roll)
+    guard !watching, let aimPose,
+      !tilt.isFinite || !roll.isFinite || abs(roll - aimPose.y) > 2 || abs(tilt - aimPose.x) > 2
+    else { return }
+    self.aimPose = nil
+    marking = false
+    firstMark = nil
+    target = nil
+    markError = nil
+    direction = 1
+    placedZone = false
+    zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
+    refresh()
+  }
+
+  var mountIssue: String? {
+    guard let pose, pose.x.isFinite, pose.y.isFinite else { return "Waiting for camera and motion data…" }
+    guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close)
+    else { return nil }
+    let current = String(format: " · %.1f° down · %+.1f° roll", pose.x, pose.y)
+    return adjustment + current
   }
 
   var setupIssue: String? {
     if let status { return status }
     if processing || saveFailed { return "Finish saving the previous impact." }
     if !close && lensHeight == nil { return "Enter the rear lens height above the mat in feet." }
+    if let mountIssue { return mountIssue }
     if marking { return markError ?? (firstMark == nil
       ? "Tap the near end of a mat edge parallel to play."
       : "Tap farther along the same edge toward the target.") }
     if !close && target == nil { return "Move the box onto the mat, then tap Align target." }
     guard let update else { return "Waiting for camera and motion data…" }
-    if let adjustment = StrikeProcessor.alignment(tilt: update.tilt, roll: update.roll, close: close) {
-      let current = String(format: " · %.1f° down · %+.1f° roll", update.tilt, update.roll)
-      return adjustment + (abs(update.roll) > 1.5 && abs(update.roll) <= 90 ? " (within ±1.5° roll)" : "") + current
-    }
     guard ground != nil else { return "Move the box onto the mat and realign the target." }
     return update.placementError
   }
@@ -438,6 +464,7 @@ final class StrikeConfig {
       // Exercise the standard geometry and readiness gates without injecting a ball or a shot.
       if active, CommandLine.arguments.contains("-testImpactSetup") {
         let tilt = close ? StrikeCapture.closeTilt : 58
+        observePose(tilt: tilt, roll: 0)
         preview = UIImage(contentsOfFile: Assets.file("Preview.jpg").path)?.cgImage
         ground = StrikeGround(aim: aim, fov: 62, tilt: tilt, roll: 0, close: close)
         rate = 240
@@ -464,7 +491,8 @@ final class StrikeConfig {
   }
 
   func mark(_ point: CGPoint) {
-    guard !watching else { return }
+    guard !watching, mountIssue == nil else { return }
+    if aimPose == nil { aimPose = pose }
     if marking {
       guard let firstMark else {
         self.firstMark = point

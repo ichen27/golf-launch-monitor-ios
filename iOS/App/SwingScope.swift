@@ -259,6 +259,12 @@ struct RecorderView: View {
     }
     .onChange(of: state.demo) { _, _ in resetGuide() }
     .onChange(of: state.example) { _, _ in resetGuide() }
+    .onChange(of: state.calibration.matStart) { _, mark in
+      if !state.demo && mark == nil && aimStage != .first {
+        aimStage = .first
+        step = .zone
+      }
+    }
     .onChange(of: aimStage) { _, stage in
       // Ground marks stay fixed as the box moves to a different hitting spot.
       if !state.demo && stage == .aligned { step = .zone }
@@ -342,7 +348,7 @@ struct RecorderView: View {
 
   private func clearAim() {
     aimStage = .first
-    state.calibration.matStart = nil
+    state.beginTrailAim(nil)
   }
 
   private func editTrailHeight() {
@@ -392,15 +398,14 @@ struct RecorderView: View {
     if state.preview == nil || state.format == nil { return "Starting camera…" }
     if state.busy { return "Finishing the previous capture…" }
     if let issue = state.trailScoringIssue { return issue }
-    let up = state.calibration.up
-    if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
-    if up.y <= 0.7 { return "Raise the lens toward the horizon. Keep the long edge level and tilt down less than 45°." }
+    if let issue = state.trailMountIssue { return issue }
     return aimIssue
   }
 
   private var trailHint: String {
     if !Assets.hasDetector, let issue = trailIssue { return issue }
     if trailHeight == nil { return "Measure from the mat to the rear lens in feet." }
+    if let issue = state.trailMountIssue { return issue }
     if step == .aim { return aimIssue ?? "Drag either point to adjust." }
     if aimStage != .aligned { return "Tap the hitting spot or drag the box. Leave the mat empty if needed." }
     if let issue = trailIssue { return issue }
@@ -504,6 +509,9 @@ struct RecorderView: View {
       if trailHeight == nil {
         Button("Enter camera height", action: editTrailHeight)
           .buttonStyle(GoButton()).accessibilityIdentifier("trailLensHeight")
+      } else if let issue = state.trailMountIssue, !marking {
+        Button("Check setup") { state.notice = issue }
+          .buttonStyle(GoButton()).accessibilityIdentifier("trailSetupIssue")
       } else if marking || !aligned {
         Button(marking ? "Cancel alignment" : "Align target") {
           clearAim()
@@ -771,9 +779,9 @@ struct AlignmentView: View {
                 if step == .zone {
                   if state.demo { state.markBall(point) } else { state.setZone(point) }
                 }
-                if step == .aim {
+                if step == .aim, state.trailMountIssue == nil {
                   if aimStage == .first {
-                    state.calibration.matStart = point
+                    state.beginTrailAim(point)
                     aimStage = .second
                   } else {
                     state.calibration.target = point
