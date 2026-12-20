@@ -16,6 +16,18 @@ Under **Position**, tap a dot to see where to put the phone. The diagram shows a
 
 Captured on the Dimple Mat Alignment simulator at [8508a8c](https://github.com/ichen27/golf-launch-monitor-ios/commit/8508a8c69b0fd53d78c65be0e9d65a21f0ae12cf). The installed Unity frameworks and scene data matched the simulator export.
 
+## Play, Progress and Me
+
+Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launch-monitor-ios/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
+
+| Play | Progress | Me | First practice |
+| --- | --- | --- | --- |
+| ![Play with a selected iron and four game modes](progress/play.png) | ![Calendar and club carries](progress/progress.png) | ![Local golf profile](progress/me.png) | ![The first practice prompt](progress/first-practice.png) |
+
+Open the avatar to edit [your profile](../../iOS/README.md#your-golf-profile). Select a club on Progress to feature it on Play. [How days, distances and challenges are counted](../../iOS/README.md#play-and-progress) explains qualifying shots and the limits of the estimates.
+
+To reproduce these views on the simulator, run `GolferUITests/testPlayAndProgress` and `GolferUITests/testCreateEditBagAndSignIn` in the SwingScope scheme. The sample launch argument `-practiceDashboardFixture` is available on the simulator only. The fixture is in memory and leaves saved activities unchanged.
+
 ## Choose a mode
 
 Choose Range, Play a Course, Closest to the Pin or [Shot Lab](../../iOS/README.md#shot-lab). Use **Resume** to return to an unfinished session with its original camera. The iPhone app also includes [Tour Range](unity/tour-practice.jpg), a separate five-target practice mode.
