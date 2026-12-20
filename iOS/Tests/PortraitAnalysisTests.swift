@@ -6,6 +6,41 @@ import XCTest
 @testable import SwingScope
 
 final class PortraitAnalysisTests: XCTestCase {
+  func testReviewOpensNearLastSeenBallUsingMovieClock() {
+    let times = (0..<50).map { Double($0) * 0.01 + ($0 >= 12 ? 0.04 : 0) }
+    var take = FullSwingClip.Automatic(
+      session: UUID(), sequence: 1, detectedAt: Date(), offsetSeconds: 0.392, coverSeconds: 0.138)
+    func start(_ result: Int? = nil) -> PortraitReviewStart {
+      PortraitReviewStart(times: times, automatic: take, resultFrame: result)
+    }
+    XCTAssertEqual(start().frame, 21)
+    XCTAssertEqual(start().coverMilliseconds, 138)
+    XCTAssertEqual(start(24).frame, 24)
+    XCTAssertNil(start(24).coverMilliseconds)
+    take.coverSeconds = 0.04
+    XCTAssertNil(start().coverMilliseconds)
+    XCTAssertEqual(start().frame, 35)
+    take.coverSeconds = 0.6
+    XCTAssertNil(start().coverMilliseconds)
+    take.offsetSeconds = 1
+    XCTAssertEqual(start().frame, 25)
+    take.offsetSeconds = 0
+    XCTAssertEqual(start().frame, 6)
+    take.offsetSeconds = times.last
+    XCTAssertEqual(start().frame, 40)
+  }
+
+  func testReviewGuardsMinimumAnalysisWindowAndManualKeeps() {
+    let times = (0..<16).map { Double($0) / 240 }
+    XCTAssertEqual(PortraitReviewStart(times: times, automatic: nil, resultFrame: nil).frame, 6)
+    let manual = FullSwingClip.Automatic(
+      session: UUID(), sequence: 1, detectedAt: nil, offsetSeconds: 0.25, coverSeconds: 0.20)
+    let start = PortraitReviewStart(
+      times: (0..<80).map { Double($0) / 240 }, automatic: manual, resultFrame: nil)
+    XCTAssertEqual(start.frame, 40)
+    XCTAssertNil(start.coverMilliseconds)
+  }
+
   func testLongCoverIncludesEarlyAndLateImpactButExcludesUnrelatedMotion() throws {
     var capture = FullSwingClip.Automatic(
       session: UUID(), sequence: 1, detectedAt: Date(), offsetSeconds: 1)

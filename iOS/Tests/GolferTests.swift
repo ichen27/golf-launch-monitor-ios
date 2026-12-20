@@ -139,6 +139,9 @@ final class GolferTests: XCTestCase {
     try clip.write()
     shot.portraitClipID = shot.id
     XCTAssertEqual(shot.loadPortraitClip()?.golferID, id)
+    let replay = ShotReplay(clip: clip)
+    XCTAssertEqual(replay.shot.movie, clip.movie)
+    XCTAssertEqual(replay.shot.loadPortraitClip()?.golferID, id)
     XCTAssertEqual(FullSwingClip.recent(for: id).first?.id, clip.id)
     XCTAssertTrue(FullSwingClip.recent(for: other).isEmpty)
     XCTAssertEqual(Session(golferID: id).saved.first?.id, shot.id)
