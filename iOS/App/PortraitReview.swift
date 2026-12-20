@@ -49,6 +49,11 @@ struct PortraitReview: View {
               systemImage: "viewfinder"
             ).font(.footnote).foregroundStyle(quiet)
           }
+          if let estimated = clip.automatic?.estimatedTee, let tee = clip.teeMM, let lens = clip.lensCM {
+            let position = tee == 0 ? "On mat" : "Tee \(tee) mm"
+            Text("Lens \(lens) cm · " + position + (estimated ? " (estimated)" : " (assumed)"))
+              .font(.footnote).foregroundStyle(quiet)
+          }
           if result != nil || (!running && !times.isEmpty) {
             Button {
               replay = true

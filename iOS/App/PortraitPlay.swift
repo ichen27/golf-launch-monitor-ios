@@ -38,6 +38,7 @@ enum PortraitMode: String, CaseIterable {
   @Published var mode = PortraitMode.range
   @Published private(set) var zone: PortraitZone?
   @Published private(set) var restingBall: Pixel?
+  @Published private(set) var estimatedTee: Int?
   @Published private(set) var active = false
   @Published private(set) var armed = false
   @Published private(set) var pending = false
@@ -164,7 +165,7 @@ enum PortraitMode: String, CaseIterable {
       }
     }
     guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
-    if mode != .practice,
+    if mode != .practice, !(zone != nil && setup.club.isEmpty),
       let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem(foam: setup.foam != nil)
     {
       throw Issue(issue)
@@ -197,7 +198,7 @@ enum PortraitMode: String, CaseIterable {
     let key = UUID()
     let source = try PortraitMonitor(
       setup: setup, session: id, sequence: prior?.automatic?.sequence ?? 0, ballOnly: ballOnly,
-      zone: zone
+      zone: zone, lensReference: zone == nil ? nil : recorder.lensReference
     ) {
       [weak self, weak recorder] event in
       DispatchQueue.main.async {
@@ -261,6 +262,7 @@ enum PortraitMode: String, CaseIterable {
     }
     captureFailure = nil
     self.zone = zone
+    estimatedTee = nil
     restingBall = nil
     monitor = source
     active = true
@@ -300,6 +302,7 @@ enum PortraitMode: String, CaseIterable {
       recorder.selectClub(next.name)
     }
     recorder.rememberSetup()
+    estimatedTee = nil
     missedID = nil
     captureFailure = nil
     // A pending analysis still belongs in Clips, never under the next club.
@@ -329,6 +332,8 @@ enum PortraitMode: String, CaseIterable {
 
   func receive(_ event: PortraitMonitor.Event) {
     switch event {
+    case .clearance(let mm):
+      estimatedTee = mm
     case .located(let point):
       restingBall = point
     case .armed, .searching, .lowContrast:

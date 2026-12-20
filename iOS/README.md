@@ -24,7 +24,7 @@ See [horizontal capture exports](#horizontal-capture-exports) for the build sett
 
 Choose **Shot Lab** for continuous capture without game playback. Use **Behind** for full swings, standard **Trail side** for landscape video or Lead and close Trail for short impact bursts.
 
-1. Switch from **Foam** to **Regulation** before hitting a real ball. Confirm the actual club and the gap under the ball when using a tee. Recheck the lens height and aim after moving the phone.
+1. Switch from **Foam** to **Regulation** before hitting a real ball. Confirm the actual club before each swing. Behind estimates tee clearance during play. Recheck the lens height and aim after moving the phone.
 2. Put the box over the ball. Check the detection, remove the ball and verify the cue clears. Replace it. Tap **Start** and wait for **Ready**.
 3. Hit one easy iron and check the new clip and reading. If a swing fails to trigger, tap **Keep last 6s** (the rewind button) immediately while the camera is live. This saves up to six seconds of rolling video, including any available frames before a lock. A manual save never creates a score.
 4. In **Sessions**, open the game or Shot Lab session for results. For Lead and close Trail, use **Saved impacts** for automatic bursts or **Clips** for manually kept video. Regulation sessions save all triggered bursts, including no-reads. At 27 MB per burst, 60 attempts can use about 1.6 GB before any manually kept movies.
@@ -35,8 +35,8 @@ Keep the reference monitor's shot order, including misses and no-reads. A detect
 
 Select **Foam** at home or **Regulation** for a real ball. New setups share this choice across positions and retain the previous foam measurements. When upgrading from separate settings, a saved Behind foam profile takes precedence over a horizontal Regulation setting until you choose a ball again.
 
-1. Fix the phone in position. Enter the lens height above the mat and the gap under the ball for an adjustable mount. Use the specified mount for close Trail. Move the box onto the hitting area. You can start with an empty mat.
-2. Check the blue and red walls. **Mark aim** sets the direction along the mat. Tap a point near you and a second point farther toward the target. Until you set aim, the walls show the default heading for the mount. Keep the Lead camera square to play even after marking the line.
+1. Fix the phone in position. For Behind follow the [guided setup](#remember-camera-settings). For other adjustable mounts enter the lens height above the mat and the gap under the ball. Use the specified mount for close Trail. Move the box onto the hitting area. You can start with an empty mat.
+2. Check the blue and red walls. Use **Align target** for Behind or **Mark aim** in other positions. Tap a point near you and a second point farther toward the target. Until you set aim, the walls show the default heading for the mount. Keep the Lead camera square to play even after marking the line.
 3. Place one ball within the dashed boundary, with the club clear. Watch for a stable detection. Move the ball to another spot in the box. The aim lane should follow the ball, leaving the search area fixed. Remove the ball to check that the cue clears.
 4. Wait for a fresh **Ready** after starting. A preview ring confirms visibility only. Check the camera angle, light and contrast if detection fails. A foam check cannot validate real-ball launch or spin.
 
@@ -44,7 +44,7 @@ The floor grid, raised box and walls use camera orientation, lens geometry and a
 
 After the ball settles, Behind and standard Trail can highlight a visible shaft near the ball. The impact cameras can mark a moving club edge. These cues depend on what the camera sees. They are separate from the ball lock.
 
-For Behind with a regulation ball, **Equipment and help → Impact sound timing** is off by default. Enable it to request microphone access. This option saves only the time of an isolated sound peak relative to the camera trigger. A missing microphone, unavailable camera clock or external microphone leaves video timing active. A nearby sharp sound can disagree with the video and hold a shot for review. Sound alone never triggers a capture.
+For Behind with a regulation ball, **Camera setup → Camera details → Impact sound timing** is off by default. Enable it to request microphone access. This option saves only the time of an isolated sound peak relative to the camera trigger. A missing microphone, unavailable camera clock or external microphone leaves video timing active. A nearby sharp sound can disagree with the video and hold a shot for review. Sound alone never triggers a capture.
 
 **Contact timing** in automatic clip review shows the estimated instant in the recording and the signals available for that estimate. The camera needs a clear view of the resting ball before the club passes. The fitted time can differ from the selected analysis frame. A long obstruction or uncertain timing can leave a track available for review without a projected flight or score. The uncertainty reflects fit sensitivity. Only a synchronized reference can establish actual contact accuracy.
 
@@ -56,7 +56,13 @@ Tap the waveform in setup or during play to toggle spoken results, club scanning
 
 ## Remember camera settings
 
-Tap the equipment summary and confirm your club, ball type and foam mass. **Done** saves the selection. New portrait sessions restore it along with the lens height, guide and per-club tee height. Resuming a saved round keeps its ball profile. An existing installation can supply an initial portrait selection in `Library/Application Support/PortraitSetup.json` before these choices are saved.
+For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
+
+Move the box over the hitting area. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. The low zone and floor line are the single alignment method. Repeat after moving the phone.
+
+To measure lens height, rest a ball directly on the mat inside the box. When the outline is stable, tap **Measure height**. You can start with an empty box using the displayed lens height instead (initially 90 cm). Check this distance under **Camera details** if the phone moves or the ball edge is unclear.
+
+During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
 
 ## Inspect a full swing
 
@@ -64,7 +70,7 @@ Open **Sessions → Clips → Play swing** on a 240 fps portrait recording. **Tr
 
 ## Shot Lab
 
-Choose **Play → Shot Lab**, then select **Behind**, **Trail side** or **Lead side**. Trail also offers the closer impact mount. Select the club and ball in setup. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
+Choose **Play → Shot Lab**, then select **Behind**, **Trail side** or **Lead side**. Trail also offers the closer impact mount. For Behind, choose the ball in setup and use the club menu during play. Frame the hitting area, confirm the target line and start. Shot Lab uses the existing camera and automatic detection without loading a course or waiting for a flight animation.
 
 - **Live** pairs the camera with ball speed, launch angle and direction, carry, total, apex, spin, club speed and smash factor. Tap the arrows on the camera to expand it or return to the readings.
 - **Numbers** shows the shot in detail. Carry ends at first landing. Total includes bounce and roll on a simulated level fairway in still air. Offline distance and deviation describe each endpoint relative to the target line. Left and right are from behind the ball looking toward the target.
@@ -113,7 +119,7 @@ The Unity export, compiled frameworks, local inference weights and device signin
 These steps cover **Behind**. For **Trail side**, use the [landscape instructions](#horizontal-setup).
 
 1. On **Play**, choose a game and tap **Behind** under **Position**. **Range** offers shot delay. **Closest to the Pin** adds a flag distance. **Play a Course → Pebble Beach** offers a hole preview, Front 9, Back 9 or All 18, mulligan rules, wind and altitude. Tap **Set up camera**. Backing out before starting leaves history unchanged.
-2. Fix the phone upright with the rear camera looking downrange. Tap the equipment summary to check club, ball, lens height and tee height. Frame both shoes and the raised club. Drag the box onto the mat, drag a corner to resize it or tap to reposition. An empty box is fine. Use **Mark aim** and tap the floor near you, then farther toward the target, to override the default camera direction.
+2. Fix the phone upright with the rear camera looking downrange. Frame both shoes and the raised club. Tap to place the box or drag a corner to resize it. [Align the target and check the ball and height](#remember-camera-settings).
 3. Tap **Start Range**, **Start challenge** or **Start round**. Place one ball in the box and wait for **Ready to swing**. **Auto** switches from the camera to the game when the tracker and game are ready. Tap **Camera** or **Game** to hold that view until you select **Auto** again.
 4. Use the club menu between swings. The grid button opens **Views** for **Map**, **Impact**, **Data** or **Replay** when available. Scoring pauses during inspection. Wait for a fresh Ready cue on return. **Play now** skips the current playback delay.
 5. Use **… → Change setup** to adjust framing, **Save and exit** to resume later, or **End session** to finish. **Sessions** groups games under **In progress** and **Finished**. Resume an unfinished game to recheck the camera with the saved round and ball profile.

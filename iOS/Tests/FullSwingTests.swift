@@ -136,7 +136,7 @@ final class FullSwingTests: XCTestCase {
     XCTAssertFalse(first.useFoam)
     XCTAssertNil(Session.liveProfile(defaults: defaults))
     XCTAssertEqual(first.lensCM, 112)
-    XCTAssertFalse(first.lowFraming)
+    XCTAssertTrue(first.lowFraming)
     XCTAssertEqual(first.teeMM, 4)
     first.useFoam = true
     first.selectClub("Driver")
@@ -239,6 +239,36 @@ final class FullSwingTests: XCTestCase {
     recorder.marks = [Pixel(0.5, 0.5), Pixel(0.6, 0.6)]
     recorder.setTeeHeight(0)
     XCTAssertTrue(recorder.marks.isEmpty)
+  }
+
+  @MainActor func testStartWithoutClubThenSwitchInSessionKeepsZoneAndAim() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let suite = "live-club-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
+    let play = PortraitPlay()
+    play.mode = .practice
+    let setup = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "", mount: .portrait,
+      capture: portraitCapture, viewpoint: .trailArm, lensCM: 90, teeMM: 0,
+      alignment: nil, focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil)
+    var zone = PortraitZone.suggested(low: true)
+    zone.targetLine = PortraitTargetLine(nearRaw: Pixel(785, 270), farRaw: Pixel(650, 270))
+    try play.start(setup, recorder: recorder, zone: zone)
+    defer { play.pause(recorder) }
+    XCTAssertTrue(recorder.club.isEmpty)
+    XCTAssertFalse(play.armed)
+    play.changeClub("7 iron", recorder: recorder)
+    XCTAssertEqual(recorder.club, "7 iron")
+    play.receive(.armed)
+    play.receive(.clearance(14))
+    play.changeClub("Driver", recorder: recorder)
+    XCTAssertNil(play.estimatedTee)
+    XCTAssertFalse(play.armed)
+    XCTAssertTrue(play.active)
+    XCTAssertEqual(play.zone, zone)
+    XCTAssertEqual(PortraitSetup.equipment(in: defaults)?.club, "Driver")
   }
 
   @MainActor func testLiveTeeChangeRearmsWithoutDiscardingFloorAim() throws {
