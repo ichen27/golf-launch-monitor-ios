@@ -3,10 +3,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# These checks use synthetic inputs only. Camera weights and player videos
+# stay outside the hosted test bundle.
+camera_tests=(
+  -only-testing:SwingScopeTests/MatScanTests
+  -only-testing:SwingScopeUITests/MatScanUITests
+  -only-testing:SwingScopeTests/BehindContactTests
+  -only-testing:SwingScopeTests/BehindSwingMotionTests
+  -only-testing:SwingScopeTests/BehindStrikeTests
+  -only-testing:SwingScopeTests/BehindVideoModelTests
+  -only-testing:SwingScopeTests/PortraitAnalysisTests/testBehindPredictionDoesNotOverrideLaunchChecks
+)
+
 run_tests() {
   xcodebuild test-without-building -xctestrun "$SCAN_HOST"/DerivedData/Build/Products/*.xctestrun \
     -destination "platform=iOS Simulator,id=$SCAN_PHONE" -parallel-testing-enabled NO -jobs 2 \
-    -only-testing:SwingScopeTests/MatScanTests -only-testing:SwingScopeUITests/MatScanUITests
+    "${camera_tests[@]}"
 }
 
 if [[ "${1:-all}" == test ]]; then
@@ -44,7 +56,7 @@ print(next((d for d in phones if d["name"] == "iPhone 17"), phones[0])["udid"])
 xcodebuild build-for-testing -project "$project" -scheme SwingScope -configuration Debug \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$host/DerivedData" \
   -parallel-testing-enabled NO -jobs 2 SWIFT_OPTIMIZATION_LEVEL=-Onone ENABLE_DEBUG_DYLIB=NO \
-  -only-testing:SwingScopeTests/MatScanTests -only-testing:SwingScopeUITests/MatScanUITests
+  "${camera_tests[@]}"
 
 if [[ "${1:-all}" == build ]]; then
   printf 'SCAN_HOST=%s\nSCAN_PHONE=%s\n' "$host" "$device" >> "$GITHUB_ENV"

@@ -1157,6 +1157,38 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertTrue(resumed.canPlay)
   }
 
+  @MainActor func testBehindPredictionDoesNotOverrideLaunchChecks() throws {
+    var take = try clip()
+    take.automatic = .init(session: UUID(), sequence: 1, detectedAt: Date(),
+      offsetSeconds: 30.0 / 240, ballRaw: take.alignment?.ballRaw)
+    take.clock = try FullSwingClock(times: (0..<60).map { Double($0) / 240 }, requestedFPS: 240)
+    let flight = try XCTUnwrap(RegulationFlight.flight(
+      .init(mph: 107, elevation: 18, direction: 2, rpm: 5800, axis: -3), optical: false))
+    var result = PortraitAnalysis(clipID: take.id, model: PortraitAnalysis.version, frame: 30,
+      manual: false, addressRefined: false, values: [107, 18, 2, 78, 24, 1, 1.5, -2, 0, 0, 5800, -3],
+      track: [[7, 216, 122, 10, 1], [8, 217, 91, 10, 1], [9, 218, 64, 10, 1]],
+      optical: nil, flight: flight)
+    let contact = BehindContact.Evidence(atMarker: 0.99, nextFrame: 0.99, threshold: 0.9)
+    result.strike = BehindStrike(motion: .swing, contact: contact, outgoing: false, video: .likelyHit)
+    XCTAssertTrue(BehindStrike.applies(to: take))
+    XCTAssertFalse(result.permitsStrike(for: take))
+    XCTAssertNil(result.projection)
+    let play = PortraitPlay(map: nil)
+    play.receive(.departure(take.id))
+    play.receive(.saved(take))
+    play.analyzed(take, .success(result))
+    XCTAssertEqual(play.missedID, take.id)
+    XCTAssertEqual(play.reads, 0)
+    XCTAssertNil(play.reading)
+    result.strike = BehindStrike(motion: .swing, contact: contact, outgoing: true, video: .unlikelyHit)
+    XCTAssertTrue(result.permitsStrike(for: take))
+    XCTAssertNotNil(result.projection)
+    result.timingUncertain = true
+    result.strike?.video = .likelyHit
+    XCTAssertNil(result.projection)
+    XCTAssertNil(ImpactReading.portrait(result, club: take.club))
+  }
+
   @MainActor func testBehindStrikeVetoKeepsGameWatchAndReview() throws {
     guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
     let recorder = FullSwingRecorder(viewpoint: .trailArm)
