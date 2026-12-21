@@ -101,7 +101,9 @@ import simd
     if let first = pairs.first, let last = pairs.last, pairs.count >= 3 {
       trial.stillness = StereoHandoff.verify(
         reference: first.main, current: last.main, maxDriftPixels: 2)
-      trial.floor = StereoFloor.estimate(pairs)
+      let estimate = StereoFloor.compare(pairs)
+      trial.floor = estimate.floor
+      trial.sparseFloor = estimate.sparse
     }
     return trial
   }
@@ -125,7 +127,7 @@ extension StereoTrial {
       details.append(handoffPassed ? "Main view matched" : "Main view unverified")
     }
     if let h = candidateMeters {
-      details.append(String(format: "Estimated lens height %.1f cm above mat", h * 100))
+      details.append(String(format: "Estimated lens height %.1f cm above the detected surface", h * 100))
     } else if let floor, !floor.accepted {
       details.append("No height estimate. " + floor.reason)
     } else if floor?.accepted == true {

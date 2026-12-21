@@ -21,6 +21,13 @@ final class StereoTrialTests: XCTestCase {
     XCTAssertFalse(StereoCadence().sustained240)
   }
 
+  func testPreviousFloorReportDecodesWithoutGridDiagnostics() throws {
+    let json = #"{"heightMeters":0.9,"accepted":true,"reason":"OK","pairsUsed":3,"matches":240}"#
+    let result = try JSONDecoder().decode(StereoFloorResult.self, from: Data(json.utf8))
+    XCTAssertNil(result.fits)
+    XCTAssertEqual(result.heightMeters, 0.9)
+  }
+
   func testHeightNeedsStableTransferAndRejectsMovementPermanently() throws {
     let f = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1200, fy: 1200,
       cx: 960, cy: 540, pts: 0.0)
@@ -37,6 +44,10 @@ final class StereoTrialTests: XCTestCase {
     trial.stillness = StereoHandoffResult(accepted: true)
     trial.handoff = StereoHandoffResult(accepted: true)
     XCTAssertEqual(trial.candidateMeters, 0.91)
+    trial.sparseFloor = trial.floor
+    trial.floor = StereoFloorResult(reason: "Unstable")
+    XCTAssertNil(trial.candidateMeters)
+    trial.floor = trial.sparseFloor
     trial.checkGravity(SIMD3(-0.99, 0, 0.1))
     trial.checkGravity(p.up)
     XCTAssertNil(trial.candidateMeters)

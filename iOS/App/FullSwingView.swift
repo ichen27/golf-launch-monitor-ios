@@ -1410,7 +1410,7 @@ struct FullSwingView: View {
       Button("Start check") { recorder.checkStereo() }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text("Keep the phone mounted and the mat clear. Dimple will check both rear lenses, then Main at 240 fps. Align the target after the switch. Only measurements are saved.")
+      Text("Keep the phone mounted with the floor or mat filling most of the lower half. Dimple checks both lenses, then Main at 240 fps. Align the target afterward. Only measurements are saved.")
     }
     .alert("Stereo check", isPresented: Binding(
       get: { recorder.stereoMessage != nil },

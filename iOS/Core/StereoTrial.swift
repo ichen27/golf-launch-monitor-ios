@@ -56,12 +56,13 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 2
+  var version = 3
   var id = UUID()
   var date = Date()
   var pairs: [Pair] = []
   var captureFailure: String?
   var floor: StereoFloorResult?
+  var sparseFloor: StereoFloorResult?  // Original sampling grid, for comparison only.
   var stillness: StereoHandoffResult?
   var handoff: StereoHandoffResult?
   var nominalHandoff: StereoHandoffResult?

@@ -12,6 +12,26 @@ struct StereoFloorResult: Codable {
   var residualPixels: Double?
   var regionSpreadMeters: Double?
   var pairSpreadMeters: Double?
+  var fits: [PairFit]?
+
+  /// Diagnostic fits include rejected candidates. Only heightMeters on
+  /// an accepted result can supply an estimate to the handoff check.
+  struct PairFit: Codable {
+    let pairIndex, count: Int
+    let height, residual: Double
+    let optics: SIMD4<Double>
+    let heightLeverage: Double
+    // Portrait order in the sampled area: upper right, upper left,
+    // lower right, lower left. Each refit omits one entire region.
+    let regionCounts: [Int]
+    let omittedHeights: [Double]
+    let heldOutBiasPixels: [SIMD2<Double>]
+
+    var spread: Double {
+      let heights = omittedHeights + [height]
+      return heights.max()! - heights.min()!
+    }
+  }
 }
 
 /// Fit a horizontal surface seen from the upright, stationary Behind mount.
@@ -26,10 +46,12 @@ enum StereoFloor {
     let base, shift: Ray
     let pixel: Point
     let quadrant: Int
+    let originalSite: Bool
   }
 
   private struct Fit {
     var inverseHeight = 1.0
+    var heightLeverage = 0.0
     // Relative scale, first radial coefficient, Ultra x/y offsets in pixels.
     var optics = Optics(1, 0, 0, 0)
 
@@ -40,33 +62,49 @@ enum StereoFloor {
     }
   }
 
-  private struct Sample {
-    let height, residual, spread: Double
-    let count: Int
-  }
+  private typealias Sample = StereoFloorResult.PairFit
 
   static func estimate(_ pairs: [StereoPair]) -> StereoFloorResult {
-    var result = StereoFloorResult(reason: "Hold the phone still for fresh paired frames.")
-    guard pairs.count >= 2, let first = pairs.first else { return result }
-    var samples = [Sample]()
+    compare(pairs).floor
+  }
+
+  /// Reuse matches at the original sites as a paired control. Never pick
+  /// a result based on which grid passed or combine the two estimates.
+  static func compare(_ pairs: [StereoPair]) -> (floor: StereoFloorResult, sparse: StereoFloorResult?) {
+    var failure = StereoFloorResult(reason: "Hold the phone still for fresh paired frames.")
+    guard pairs.count >= 2, let first = pairs.first else { return (failure, nil) }
     var previous = Point(repeating: -Double.infinity)
     for pair in pairs {
       let a = pair.main, b = pair.ultra
       guard valid(a), valid(b), valid(pair), abs(a.pts - b.pts) <= 0.025,
-        a.pts > previous.x, b.pts > previous.y else { return result }
+        a.pts > previous.x, b.pts > previous.y else { return (failure, nil) }
       previous = Point(a.pts, b.pts)
       guard simd_distance(first.up, pair.up) < 0.012 else {
-        result.reason = "The phone tilted during the check. Steady the stand and retry."
-        return result
+        failure.reason = "The phone tilted during the check. Steady the stand and retry."
+        return (failure, nil)
       }
-      if let sample = analyze(pair) { samples.append(sample) }
     }
+    // Keep the 11-pixel matching patches separated on the Ultra grid.
+    let dense = pairs.allSatisfy {
+      Double($0.main.width) * 0.0135 * $0.ultra.fx / $0.main.fx >= 11
+        && Double($0.main.height) * 0.032 * $0.ultra.fy / $0.main.fy >= 11
+    }
+    var samples = [Sample](), control = [Sample]()
+    for (index, pair) in pairs.enumerated() {
+      let matches = correspondences(pair, density: dense ? 2 : 1)
+      let f = Point(pair.ultra.fx, pair.ultra.fy)
+      if let fit = analyze(matches, f, index) { samples.append(fit) }
+      if dense, let fit = analyze(matches.filter(\.originalSite), f, index) { control.append(fit) }
+    }
+    return (summarize(samples, checkBias: true), dense ? summarize(control, checkBias: false) : nil)
+  }
+
+  private static func summarize(_ samples: [Sample], checkBias: Bool) -> StereoFloorResult {
+    var result = StereoFloorResult(reason: "Need more detail across the floor. Try brighter, even lighting.")
+    result.fits = samples
     result.pairsUsed = samples.count
     result.matches = samples.reduce(0) { $0 + $1.count }
-    guard samples.count >= 2 else {
-      result.reason = "Need more matching detail across the floor. Clear the mat and improve lighting."
-      return result
-    }
+    guard samples.count >= 2 else { return result }
     let heights = samples.map(\.height).sorted()
     let spread = heights.last! - heights.first!
     let regions = samples.map(\.spread).max()!
@@ -75,8 +113,16 @@ enum StereoFloor {
     result.regionSpreadMeters = regions
     result.residualPixels = median(samples.map(\.residual))
     // Pilot repeatability gates, not estimates of absolute error.
-    guard regions <= max(0.04, 0.07 * height), spread <= max(0.025, 0.04 * height) else {
-      result.reason = "Floor regions or frames disagree. Check that one level surface fills the lower view."
+    guard regions <= max(0.04, 0.07 * height) else {
+      result.reason = String(format: "Estimates vary by %.1f cm across the floor. Keep one surface in most of the lower view.", regions * 100)
+      return result
+    }
+    guard spread <= max(0.025, 0.04 * height) else {
+      result.reason = String(format: "Estimates vary by %.1f cm between frames. Improve lighting and retry.", spread * 100)
+      return result
+    }
+    if checkBias, samples.contains(where: { $0.heldOutBiasPixels.contains { simd_length($0) > 0.55 } }) {
+      result.reason = "One area differs from the rest of the floor. Keep one surface in most of the lower view."
       return result
     }
     result.heightMeters = height
@@ -105,17 +151,17 @@ enum StereoFloor {
     return (v[v.count / 2] + v[(v.count - 1) / 2]) * 0.5
   }
 
-  private static func analyze(_ pair: StereoPair) -> Sample? {
+  private static func correspondences(_ pair: StereoPair, density: Int) -> [Match] {
     let a = pair.main, b = pair.ultra
     let f = Point(b.fx, b.fy), center = Point(b.cx, b.cy)
     let down = -simd_normalize(pair.up)
     var matches = [Match]()
     // Equal sampling per area, not per corner. Portrait rotates clockwise:
     // native +x is down the preview, native +y is to the viewer's left.
-    for i in 0..<16 {
-      for j in 0..<14 {
-        let x = (0.51 + 0.027 * Double(i)) * Double(a.width)
-        let y = (0.08 + 0.064 * Double(j)) * Double(a.height)
+    for i in 0..<(16 * density) {
+      for j in 0..<(14 * density) {
+        let x = (0.51 + 0.027 * Double(i) / Double(density)) * Double(a.width)
+        let y = (0.08 + 0.064 * Double(j) / Double(density)) * Double(a.height)
         let ray = Ray((x - a.cx) / a.fx, (y - a.cy) / a.fy, 1)
         let slope = simd_dot(ray, down)
         let base = pair.rotation * ray
@@ -126,23 +172,36 @@ enum StereoFloor {
         let guess = Fit().project(base, shift, f) + center
         guard let pixel = match(a, b, at: Point(x, y), around: guess) else { continue }
         matches.append(Match(base: base, shift: shift, pixel: pixel - center,
-          quadrant: (i >= 8 ? 2 : 0) + (j >= 7 ? 1 : 0)))
+          quadrant: (i >= 8 * density ? 2 : 0) + (j >= 7 * density ? 1 : 0),
+          originalSite: i % density == 0 && j % density == 0))
       }
     }
+    return matches
+  }
+
+  private static func analyze(_ matches: [Match], _ f: Point, _ index: Int) -> Sample? {
     guard matches.count >= 32, let fit = solve(matches, f) else { return nil }
     let errors = matches.map { simd_distance(fit.project($0.base, $0.shift, f), $0.pixel) }
     let inliers = zip(matches, errors).compactMap { $1 <= 1 ? $0 : nil }
     guard inliers.count >= 28, inliers.count * 3 >= matches.count * 2,
       median(errors) < 0.55 else { return nil }
-    var heights = [1 / fit.inverseHeight]
+    var heights = [Double](), counts = [Int](), biases = [Point]()
     for quadrant in 0..<4 {
       let subset = matches.filter { $0.quadrant != quadrant }
-      guard inliers.filter({ $0.quadrant == quadrant }).count >= 4,
-        let other = solve(subset, f) else { return nil }
+      let count = inliers.filter { $0.quadrant == quadrant }.count
+      guard count >= 4, let other = solve(subset, f) else { return nil }
+      // Include all held-out matches so the full fit cannot mask a step
+      // by discarding the disagreeing side as outliers.
+      let errors = matches.filter { $0.quadrant == quadrant }.map {
+        $0.pixel - other.project($0.base, $0.shift, f)
+      }
+      counts.append(count)
       heights.append(1 / other.inverseHeight)
+      biases.append(Point(median(errors.map(\.x)), median(errors.map(\.y))))
     }
-    return Sample(height: heights[0], residual: median(errors),
-      spread: heights.max()! - heights.min()!, count: inliers.count)
+    return Sample(pairIndex: index, count: inliers.count, height: 1 / fit.inverseHeight,
+      residual: median(errors), optics: fit.optics, heightLeverage: fit.heightLeverage,
+      regionCounts: counts, omittedHeights: heights, heldOutBiasPixels: biases)
   }
 
   /// Robust reprojection fit. Eliminate the four optics terms before
@@ -177,6 +236,7 @@ enum StereoFloor {
       let inverse = normal.inverse
       let leverage = depth - simd_dot(cross, inverse * cross)
       guard leverage > 0.001 * depth, leverage > 0.1 else { return nil }
+      fit.heightLeverage = leverage / depth
       let step = (error - simd_dot(cross, inverse * rhs)) / leverage
       fit.inverseHeight += step
       fit.optics += inverse * (rhs - step * cross)
