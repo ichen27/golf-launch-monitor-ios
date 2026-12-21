@@ -157,7 +157,16 @@ actor RTXInference {
 
   func movie(_ url: URL, view: String, anchor: Pixel, impact: Double, club: String,
     teeMM: Double) async -> RTXReading? {
-    guard RTXPack.directory != nil, impact.isFinite, impact > 0,
+    guard RTXPack.directory != nil,
+      let burst = await burst(url, view: view, anchor: anchor, impact: impact)
+    else { return nil }
+    let target = view == "behind" ? Pixel(96, 108) : Pixel(90, 114)
+    return try? read(burst, impact: impact, view: view, target: target, club: club, teeMM: teeMM)
+  }
+
+  /// Keep the sensor crop and timestamp origin identical for contact and launch analysis.
+  func burst(_ url: URL, view: String, anchor: Pixel, impact: Double) async -> [Frame]? {
+    guard !Task.isCancelled, impact.isFinite, impact > 0,
       RTXCrop.box(anchor, view: view) != nil else { return nil }
     let asset = AVURLAsset(url: url)
     guard let track = try? await asset.loadTracks(withMediaType: .video).first,
@@ -187,8 +196,7 @@ actor RTXInference {
       burst.append(Frame(time: CMSampleBufferGetPresentationTimeStamp(sample).seconds - start, rgb: rgb))
     }
     guard reader.status == .completed else { return nil }
-    let target = view == "behind" ? Pixel(96, 108) : Pixel(90, 114)
-    return try? read(burst, impact: impact, view: view, target: target, club: club, teeMM: teeMM)
+    return burst
   }
 
   func lead(_ capture: StrikeCapture, impact: Double) -> RTXReading? {

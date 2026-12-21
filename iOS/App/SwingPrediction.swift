@@ -9,7 +9,7 @@ struct SwingPrediction: Codable {
   static func estimate(
     result: PortraitAnalysis, geometry: PortraitGeometry, motion: SwingMotion, times: [Double]
   ) -> Self? {
-    guard result.foam == nil, result.clubFromLaunch == true,
+    guard !result.measurementWithheld, result.foam == nil, result.clubFromLaunch == true,
       let trace = result.clubApproach, let first = result.track.first, first.count >= 4,
       let burst = try? PortraitMovie.window(at: result.frame, times: times),
       let nominal = motion.nominal, abs(nominal - times[result.frame]) < 0.00002,

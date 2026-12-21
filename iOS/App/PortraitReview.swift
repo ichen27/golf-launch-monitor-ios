@@ -37,6 +37,7 @@ struct PortraitReview: View {
   @State private var choosing = false
   @State private var replay = false
   @State private var preview: CGImage?
+  @State private var videoCheck: BehindStrike?
 
   private var result: PortraitAnalysis? { library.results[clip.id] }
   private var running: Bool { library.running.contains(clip.id) }
@@ -101,6 +102,13 @@ struct PortraitReview: View {
             Text("Tracer shows the ball, clubhead, shaft and body points where visible. Tap Motion to inspect a frame.")
               .font(.footnote).foregroundStyle(quiet)
           }
+          if let strike = result?.strike ?? videoCheck {
+            evidence(strike)
+            if result != nil && result?.strike == nil {
+              Text("This check is for review. The original reading is unchanged.")
+                .font(.footnote).foregroundStyle(quiet)
+            }
+          }
           if let result {
             if result.timingUncertain == true {
               if result.ballSizeMismatch(clip) {
@@ -113,7 +121,7 @@ struct PortraitReview: View {
                 Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
                   .font(.footnote).foregroundStyle(quiet)
               }
-            } else {
+            } else if !result.measurementWithheld {
               readings(result)
             }
             if let contact = result.contact { timing(contact) }
@@ -143,6 +151,43 @@ struct PortraitReview: View {
       index = reviewStart.frame
     }
     .onChange(of: result?.frame) { index = reviewStart.frame }
+    // Check older estimates and video-only clips on demand, without
+    // fitting a launch, replacing a saved estimate or starting a game watch.
+    .task(id: running) {
+      videoCheck = nil
+      guard !running else { return }
+      library.load(clip)
+      let needsPrediction = result?.strike?.video == nil && BehindVideoModel.bundled != nil
+      guard result?.strike == nil || needsPrediction, result?.manual != true,
+        BehindStrike.applies(to: clip),
+        let pack = RTXPack.directory else { return }
+      let check = await BehindStrike.check(clip, fit: result, directory: pack)
+      if !Task.isCancelled { videoCheck = check }
+    }
+  }
+
+  private func evidence(_ strike: BehindStrike) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(strike.summary).font(.headline)
+      LabeledContent("Swing motion", value: strike.motion == .swing ? "Detected"
+        : strike.motion == .noSwing ? "Not detected" : "Unclear")
+      LabeledContent("Contact", value: strike.contact.map { $0.supported ? "Likely" : "Unconfirmed" }
+        ?? "Unavailable")
+      LabeledContent("Outgoing ball", value: strike.outgoing ? "Tracked" : "Unconfirmed")
+      if let video = strike.video ?? videoCheck?.video {
+        Divider()
+        LabeledContent("Video model", value: video == .likelyHit ? "Likely hit"
+          : video == .unlikelyHit ? "Unlikely hit" : "Unclear")
+          .accessibilityIdentifier("behindVideoPrediction")
+        Text("Experimental prediction. Your score stays the same.")
+          .font(.footnote).foregroundStyle(quiet)
+      }
+      if !strike.supported {
+        Text("Video saved for review. No score from this check.")
+          .foregroundStyle(quiet)
+      }
+    }.font(.subheadline).padding(14).surface()
+      .accessibilityIdentifier("behindStrikeEvidence")
   }
 
   private func timing(_ contact: PortraitContact) -> some View {

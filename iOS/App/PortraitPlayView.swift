@@ -106,6 +106,7 @@ struct PortraitPlayView: View {
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
     if let id = play.missedID {
+      if PortraitLibrary.shared.results[id]?.strike?.supported == false { return play.feedback }
       if let result = PortraitLibrary.shared.results[id], result.launchOnly {
         if let latest = play.latest, result.reviewSpin(latest) != nil { return play.feedback }
         return "Ball tracked · No score"
@@ -183,7 +184,7 @@ struct PortraitPlayView: View {
     }
     .onChange(of: play.missedID) { _, id in
       guard let id, !play.paused, !inFlight else { return }
-      if PortraitLibrary.shared.results[id]?.launchOnly == true {
+      if let result = PortraitLibrary.shared.results[id], result.launchOnly, !result.measurementWithheld {
         assist.launchOnly(id, nil)
       } else {
         assist.noRead(id)

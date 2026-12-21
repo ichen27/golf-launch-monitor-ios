@@ -74,6 +74,11 @@ if [[ -n "${PORTRAIT_MODEL_DIR:-}" ]]; then
   if [[ -s "$PORTRAIT_MODEL_DIR/ClubDelivery.json" && -s "$portrait/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/ClubDelivery.json" "$portrait/"
   fi
+  # Optional Behind review classifier. Keep learned weights out of the
+  # signed RTX manifest and out of source control.
+  if [[ -f "$PORTRAIT_MODEL_DIR/BehindVideo.json" ]]; then
+    python3 "$(dirname "$0")/stage_behind_video.py" "$PORTRAIT_MODEL_DIR/BehindVideo.json" "$portrait"
+  fi
   # Historical spin and delivery estimates remain separate from gameplay.
   if [[ -s "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" && -s "$portrait/PortraitZone.bin" ]]; then
     cp "$PORTRAIT_MODEL_DIR/PortraitShadow.bin" "$portrait/"

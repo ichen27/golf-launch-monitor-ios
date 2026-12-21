@@ -1917,7 +1917,7 @@ struct FullSwingView: View {
                 format: clip.foam == nil ? "%.1f mph · %.1f yd" : "Simulated · %.1f mph · %.1f yd",
                 flight.launch.mph, flight.carryYards))
           } else {
-            Text(clip.foam == nil ? "No flight" : "Foam · No score")
+            Text(result.strike?.summary ?? (clip.foam == nil ? "No flight" : "Foam · No score"))
           }
         } else {
           Text("Analyze swing")
