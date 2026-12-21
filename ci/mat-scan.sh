@@ -38,6 +38,18 @@ xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-ios17.0 \
 # simulator test host omits the private course player. It cannot run a game.
 host="$(mktemp -d)"
 if [[ "${1:-all}" != build ]]; then trap 'rm -rf "$host"' EXIT; fi
+# Check the native landscape extractor separately from the iPhone app.
+# A missing movie must retain its ID and position without inventing features.
+bash iOS/Tools/behind-video-features.sh "$host/features"
+id=10000000-0000-4000-8000-000000000001
+printf '[{"id":"%s","movie":"%s/%s/swing.mov","anchor":{"x":480,"y":270},"marker":1}]' \
+  "$id" "$host" "$id" > "$host/missing.json"
+for view in lead trail close; do
+  "$host/features" --side "$view" "$host/missing.json" | python3 -c '
+import json, sys
+assert json.load(sys.stdin) == {"id": sys.argv[1], "position": sys.argv[2]}
+' "$id" "$view"
+done
 mkdir "$host/iOS"
 ln -s "$PWD/course" "$PWD/examples" "$host/"
 ln -s "$PWD"/iOS/{App,Core,Fixtures,Tests,UITests,Tools} "$host/iOS/"

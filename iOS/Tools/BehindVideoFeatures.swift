@@ -13,6 +13,7 @@ import Foundation
     let id: String
     let features: [Double]?
     let verdict: BehindVideoModel.Verdict?
+    var position: String?
   }
 
   static func emit<T: Encodable>(_ row: T) throws {
@@ -39,6 +40,29 @@ import Foundation
         let frames = (0..<16).map { Array(data[($0 * size)..<(($0 + 1) * size)]) }
         try emit(BehindVideoModel.cropFeatures(frames))
       }
+    }
+    if args.count == 4 && args[1] == "--side" {
+      let position = args[2]
+      guard ["trail", "lead", "close"].contains(position) else {
+        throw CocoaError(.fileReadInvalidFileName)
+      }
+      let manifest = try Data(contentsOf: URL(fileURLWithPath: args[3]))
+      for clip in try JSONDecoder().decode([Clip].self, from: manifest) {
+        let movie = URL(fileURLWithPath: clip.movie)
+        guard let id = UUID(uuidString: clip.id),
+          id == UUID(uuidString: movie.deletingLastPathComponent().lastPathComponent)
+        else { throw CocoaError(.fileReadInvalidFileName) }
+        // All three side views record landscape movies. Use the same unrotated
+        // crop around a sensor-space anchor, with no Behind pose or weights.
+        let burst = await RTXInference.shared.burst(
+          movie, view: "trail", anchor: clip.anchor, impact: clip.marker)
+        let pass = BehindVideoModel.pass(burst ?? [], impact: clip.marker)
+        try emit(
+          Row(
+            id: clip.id, features: BehindVideoModel.cropFeatures(pass), verdict: nil,
+            position: position))
+      }
+      return
     }
     guard args.count == 3 else { throw CocoaError(.fileReadInvalidFileName) }
     let manifest = try Data(contentsOf: URL(fileURLWithPath: args[1]))
