@@ -105,6 +105,59 @@ final class MatScanTests: XCTestCase {
     XCTAssertNil(tracker.snapshot(now: 1.85))
   }
 
+  func testFloatRoundoffKeepsTheSelectedSurfaceThroughSweepAndHold() throws {
+    var tracker = MatScanTracker()
+    var continuity = MatScanContinuity()
+    for frame in 0...18 {
+      let time = 10 + Double(frame) / 10
+      var pose = camera(min(0, Float(frame - 10) * 0.03))
+      // A rigid view transform inverted in Float need not have an exact last row.
+      pose.columns.3.w = frame.isMultiple(of: 2) ? Float(1).nextDown : Float(1).nextUp
+      if frame > 5 { pose.columns.1.w = -Float.ulpOfOne }
+      XCTAssertEqual(continuity.step(time: time, camera: pose, tracking: true), .accept)
+      guard tracker.observe(camera: pose, time: time, normal: true, a: a) else {
+        return XCTFail("A rounding difference cleared the scan at frame \(frame)")
+      }
+    }
+    XCTAssertEqual(tracker.sweepProgress, 1)
+    let scan = try XCTUnwrap(tracker.snapshot(now: 11.8))
+    XCTAssertEqual(scan.heightMeters, 1, accuracy: 1e-6)
+  }
+
+  func testInvalidPosePausesBeforeProjectionAndRequiresAnotherHold() {
+    var tracker = settled()
+    var continuity = MatScanContinuity()
+    var invalid = camera()
+    invalid.columns.3.w = 0.98
+    XCTAssertEqual(continuity.step(time: 1.9, camera: camera(), tracking: true), .accept)
+    XCTAssertEqual(continuity.step(time: 2, camera: invalid, tracking: true), .pause)
+    tracker.pause()
+    XCTAssertEqual(tracker.sweepProgress, 1)
+    XCTAssertNil(tracker.snapshot(now: 2))
+    for frame in 1...8 {
+      let time = 2 + Double(frame) / 10
+      XCTAssertEqual(continuity.step(time: time, camera: camera(), tracking: true), .accept)
+      XCTAssertTrue(tracker.observe(camera: camera(), time: time, normal: true, a: a, b: b))
+      if frame <= 6 { XCTAssertNil(tracker.snapshot(now: time)) }
+    }
+    XCTAssertNotNil(tracker.snapshot(now: 2.8))
+    XCTAssertEqual(continuity.step(time: 3, camera: invalid, tracking: true), .pause)
+    XCTAssertEqual(continuity.step(time: 4.31, camera: invalid, tracking: true), .reset)
+  }
+
+  func testNonAffineOrNonfiniteCameraCannotAuthorizeHandoff() {
+    for column in 0..<4 {
+      for delta in [Float(0.001), -0.001, .nan, .infinity] {
+        var pose = camera()
+        pose[column].w += delta
+        XCTAssertNil(MatScanSnapshot(camera: pose, a: a))
+        var tracker = settled()
+        XCTAssertFalse(tracker.observe(camera: pose, time: 2, normal: true, a: a, b: b))
+        XCTAssertNil(tracker.snapshot(now: 2))
+      }
+    }
+  }
+
   func testDropoutOrMotionRequiresAnotherHold() {
     let changes: [(simd_float4x4, SIMD3<Float>?)] = [
       (camera(0.03), a), (camera(pitch: 0.02), a),

@@ -588,6 +588,7 @@ struct MatScanGuide {
       guard !guide.mounted else { return }
       guard let camera, let frame = camera.session.currentFrame,
         case .normal = frame.camera.trackingState,
+        MatScanPose(frame.camera.transform) != nil,
         (0...0.3).contains(now - frame.timestamp)
       else {
         warn("Wait for tracking. Keep a bright mat edge in view.")
@@ -667,7 +668,8 @@ struct MatScanGuide {
       if planeID != nil && planes.isEmpty && message == nil {
         message = "Keep the selected mat in view while tracking recovers."
       }
-      switch continuity.step(time: time, valid: message == nil, hardLoss: hardLoss) {
+      switch continuity.step(time: time, camera: pose, tracking: message == nil, hardLoss: hardLoss)
+      {
       case .pause:
         pause(at: time, message: message ?? "Hold still as tracking recovers.")
         return

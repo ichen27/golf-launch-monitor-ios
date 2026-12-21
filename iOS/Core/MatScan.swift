@@ -3,7 +3,7 @@ import simd
 
 /// An AR camera-to-world pose. Reject invalid transforms before using the
 /// transpose as the inverse rotation. Units are metres in a gravity-aligned world.
-private struct MatScanPose {
+struct MatScanPose {
   let origin: SIMD3<Float>
   let rotation: simd_float3x3
 
@@ -13,7 +13,11 @@ private struct MatScanPose {
     let x = xyz(a)
     let y = xyz(b)
     let z = xyz(c)
-    guard a.w == 0, b.w == 0, c.w == 0, t.w == 1, simd_length(xyz(t)).isFinite,
+    // Inverting a Float camera matrix can leave a few ULPs of error in
+    // the affine row. Retain tight bounds on all four entries.
+    let epsilon: Float = 1e-5
+    guard abs(a.w) <= epsilon, abs(b.w) <= epsilon, abs(c.w) <= epsilon,
+      abs(t.w - 1) <= epsilon, simd_length(xyz(t)).isFinite,
       abs(simd_length(x) - 1) < 0.001, abs(simd_length(y) - 1) < 0.001,
       abs(simd_dot(x, y)) < 0.001, simd_distance(simd_cross(x, y), z) < 0.001
     else { return nil }
@@ -244,6 +248,14 @@ struct MatScanContinuity {
   private var lastFrame: Double?
   private var lastValid: Double?
   private var didReset = false
+
+  /// A bad camera sample must invalidate the hold before it reaches the
+  /// tracker, without destroying a sweep measured in the same AR session.
+  mutating func step(time: Double, camera: simd_float4x4, tracking: Bool, hardLoss: Bool = false)
+    -> Action
+  {
+    step(time: time, valid: tracking && MatScanPose(camera) != nil, hardLoss: hardLoss)
+  }
 
   mutating func step(time: Double, valid: Bool, hardLoss: Bool = false) -> Action {
     let previous = lastFrame
