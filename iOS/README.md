@@ -44,6 +44,8 @@ Each take includes a silent H.264 `swing.mov` and `capture.json`. Guest saves in
 
 `continuous.timing` summarizes accepted frames, elapsed seconds and intervals longer than 1.5 nominal frame periods. Check `interrupted`, `mountChanged` and `continuous.stopReason`. Missing timing means finalization was unconfirmed. A continuous take has no detected impact or single-swing frame array.
 
+New continuous takes include optional `continuous.timing.poseSamples`. Each entry gives seconds relative to the movie clock and the latest available gravity-derived up vector in sensor coordinates (`upRaw`, an array of three numbers). Missing or stale motion leaves the vector absent. The first and last written frames are retained. Sampling starts about every half second and becomes less frequent on long takes to stay within 4,096 entries. Compare tilt and roll near a strike against the original setup. Sensor delay and sparse samples limit timing precision. These values cannot detect a slide or rotation around the vertical axis.
+
 ## Remember camera settings
 
 For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
@@ -52,11 +54,15 @@ Tap **Enter camera height**. Measure vertically from the hitting mat to the cent
 
 Tap **Frame hitting zone**. Move the box over the hitting area, or drag a corner to resize it. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. Use **Undo** if the first point is misplaced. You can start with an empty box. Repeat alignment after moving the phone.
 
+For an optional height check in **Behind** setup, place one white regulation ball **directly on the mat** in the box. Tap the ball settings below the preview. If six consecutive outline fits agree within 10 mm, you’ll see a second estimate. A tee, an incorrect ball size or a shadow can bias it. Measure the actual height and correct the entry as needed. The app never applies the estimate to the camera height. This check does not run in **Record only**.
+
 If a locked regulation ball disappears behind an obstruction and the camera cannot confirm departure, Behind may save a video for review. The clip cannot advance the game. A ball that returns promptly to the same spot cancels the pending review.
 
 A saved automatic swing can also have a late trigger. If a 240 fps regulation clip loses sight of the ball for over 40 ms, the analyzer can check the start of that interval for a short outward track. It needs at least four observations and a contact estimate consistent with the video. **Timing uncertain** keeps the track available in **Replay swing** and leaves carry and score blank. To recheck an earlier clip, open **Clips → Review → Analyze swing**. This does not change a saved score.
 
 During play, the camera fits the ball outline and uses its diameter and gravity to estimate the vertical drop from the lens to the ball bottom. Clearance equals lens height minus this drop. Three frames must agree within 10 mm. Values within about 8 mm of the mat count as grounded. Estimates outside the accepted range, poor edges and early swings use the saved club fallback (initially 35 mm for Driver and zero for other clubs). The live view and clip review label that fallback as assumed. An incorrect lens height, ball diameter or blurred edge can bias all three frames. This is an experimental estimate with no physical accuracy guarantee.
+
+When a regulation ball locks, the Ready cue waits up to 0.45 seconds for the initial check. A stable clearance below −30 mm or above 132 mm shows **Check camera height**. Tap **Setup** between swings to remeasure. Capture continues during the check and warning. If two more groups of three frames agree that an existing tee estimate is incompatible, the camera discards it and uses the selected club’s fallback until it gets a valid estimate. The first obscured frame freezes the selection for that swing.
 
 ## Read your range session
 

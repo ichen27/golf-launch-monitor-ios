@@ -226,10 +226,55 @@ struct FullSwingClock: Codable {
   }
 }
 
+/// Gravity available when a movie frame was written. This supports tilt
+/// and roll checks only. Sensor delivery can lag behind frame capture.
+struct RecordingPoses {
+  struct Sample: Codable, Equatable {
+    let seconds: Double
+    let upRaw: V3?
+  }
+
+  static let limit = 4096
+  private var saved = [Sample]()
+  private var latest: Sample?
+  private var spacing = 0.5
+  private var lastMotion = -Double.infinity
+  private var refreshedAt = -Double.infinity
+
+  mutating func observe(at seconds: Double, up: V3, motionTimestamp: Double?) {
+    guard seconds.isFinite, seconds >= 0, seconds > (latest?.seconds ?? -.infinity) else { return }
+    // Core Motion and the movie need not share an epoch. Use the motion
+    // clock only to detect a stale reading from a stalled sensor.
+    if let motionTimestamp, motionTimestamp.isFinite, motionTimestamp > lastMotion {
+      lastMotion = motionTimestamp
+      refreshedAt = seconds
+    }
+    let valid = motionTimestamp == lastMotion && seconds - refreshedAt <= 0.2
+      && abs(simd_length(up) - 1) < 0.025
+    let sample = Sample(seconds: seconds, upRaw: valid ? up : nil)
+    latest = sample
+    guard seconds - (saved.last?.seconds ?? -.infinity) >= spacing else { return }
+    // Keep the first and final frames even on long takes. Never retain a
+    // per-frame stream in memory or copy it into the periodic UI updates.
+    if saved.count == Self.limit - 1 {
+      saved = stride(from: 0, to: saved.count, by: 2).map { saved[$0] }
+      spacing *= 2
+    }
+    saved.append(sample)
+  }
+
+  var samples: [Sample]? {
+    guard let latest else { return nil }
+    return saved.last?.seconds == latest.seconds ? saved : saved + [latest]
+  }
+}
+
 struct RecordingTiming: Codable {
   private(set) var frames = 0
   private(set) var seconds = 0.0
   private(set) var gaps = 0
+  // Absent on older takes. Missing upRaw at a sampled time means no usable gravity.
+  var poseSamples: [RecordingPoses.Sample]?
 
   // Called only for accepted samples, so backpressure and camera gaps both count.
   mutating func append(at offset: Double, fps: Int) {

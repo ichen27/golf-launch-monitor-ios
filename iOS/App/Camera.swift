@@ -458,8 +458,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let fps: Int
     private let progress: ((RecordingTiming) -> Void)?
     private(set) var timing = RecordingTiming()
+    private var poses = RecordingPoses()
 
-    func append(_ sample: CMSampleBuffer) -> Bool {
+    func append(_ sample: CMSampleBuffer, up: V3 = .zero, motionTimestamp: Double? = nil) -> Bool {
       guard writer.status == .writing else { return false }
       let pts = sample.presentationTimeStamp
       guard pts.isNumeric else { return true }
@@ -472,6 +473,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let progress, let first {
         let previous = Int(timing.seconds)
         timing.append(at: (pts - first).seconds, fps: fps)
+        poses.observe(at: timing.seconds, up: up, motionTimestamp: motionTimestamp)
         if timing.frames == 1 || Int(timing.seconds) > previous {
           DispatchQueue.main.async { [timing] in progress(timing) }
         }
@@ -480,8 +482,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     func complete(_ error: String?) {
-      DispatchQueue.main.async { [progress, timing, done] in
-        progress?(timing)
+      var final = timing
+      final.poseSamples = poses.samples
+      DispatchQueue.main.async { [progress, final, done] in
+        progress?(final)
         done(error)
       }
     }
@@ -670,10 +674,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     from connection: AVCaptureConnection
   ) {
     let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-    if let r = recording, !r.append(sample) { finish() }
-    guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
-    let g = motion.deviceMotion?.gravity
+    let deviceMotion = motion.deviceMotion
+    let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if let r = recording, !r.append(sample, up: up, motionTimestamp: deviceMotion?.timestamp) {
+      finish()
+    }
+    guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
     if !scanPreview, portrait == nil, sweep == nil, recording == nil {
       portraitPreview?(pixel, pts.seconds)
     }
