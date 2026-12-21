@@ -892,6 +892,11 @@ struct PortraitStripPreview {
     #endif
   }
 
+  func releaseForScan(_ ready: @escaping @MainActor @Sendable () -> Void) {
+    stop()
+    camera.releaseForScan(ready)
+  }
+
   func stop() {
     guard requested else { return }
     requested = false
@@ -1243,6 +1248,7 @@ struct PortraitStripPreview {
 struct FullSwingView: View {
   @State private var scanning: Bool
   @State private var comparison: MatScanSnapshot?
+  @State private var restartingScan = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
@@ -1302,7 +1308,17 @@ struct FullSwingView: View {
         // Keep the high-speed session alive from comparison into normal setup.
         ZStack {
           if let scan = comparison {
-            MatScanComparison(scan: scan, recorder: recorder) { comparison = nil }
+            MatScanComparison(scan: scan, recorder: recorder, onRescan: {
+              // AV capture stops on its serial queue. Wait for the lens before restarting AR.
+              restartingScan = true
+              recorder.releaseForScan {
+                restartingScan = false
+                guard comparison != nil else { return }
+                comparison = nil
+                scanning = true
+              }
+            }) { comparison = nil }
+            .disabled(restartingScan)
           } else {
             controls
           }
@@ -1313,7 +1329,7 @@ struct FullSwingView: View {
       if recorder.mount == .landscape { DimpleOrientation.apply(.horizontal) }
     }
     .onChange(of: scene, initial: true) { _, phase in
-      if phase == .active && !library && review == nil && replay == nil { recorder.start() }
+      if phase == .active && !restartingScan && !library && review == nil && replay == nil { recorder.start() }
       if phase == .background {
         comparison = nil
         play.pause(recorder)

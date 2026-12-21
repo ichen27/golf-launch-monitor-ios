@@ -65,6 +65,22 @@ import XCTest
         openSessions(app), sessions, "Skipping a scan must leave session scores unchanged.")
     }
 
+    func testRescanFromComparisonCanStillSkipIntoSetup() {
+      continueAfterFailure = false
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-openFullSwing", "-matScanComparisonFixture", "-Dimple.behindLensFeet", "0",
+      ]
+      app.launch()
+      let rescan = app.buttons["matScanAgain"]
+      XCTAssertTrue(rescan.waitForExistence(timeout: 12))
+      rescan.tap()
+      XCTAssertTrue(app.staticTexts["matScanUnavailable"].waitForExistence(timeout: 8))
+      app.buttons["matScanSkip"].tap()
+      assertUncalibratedRange(app)
+      XCTAssertFalse(rescan.exists)
+    }
+
     func testMatScanComparisonCanRetryWithoutApplyingReferenceHeight() {
       continueAfterFailure = false
       let app = XCUIApplication()

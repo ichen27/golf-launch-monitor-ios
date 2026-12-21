@@ -10,6 +10,7 @@ struct MatScanFrame {
 struct MatScanComparison: View {
   let scan: MatScanSnapshot
   @ObservedObject var recorder: FullSwingRecorder
+  let onRescan: () -> Void
   let onContinue: () -> Void
 
   @State private var still: MatScanFrame?
@@ -51,7 +52,8 @@ struct MatScanComparison: View {
       HStack {
         Text("Check the scan").font(.title2.bold())
         Spacer()
-        Button("Skip", action: onContinue).frame(minHeight: 44)
+        Button("Scan again", action: onRescan).frame(minHeight: 44)
+          .accessibilityIdentifier("matScanAgain")
       }
       if let sample {
         comparisonImage(sample)
@@ -125,7 +127,7 @@ struct MatScanComparison: View {
     if let projection = sample.projection {
       if projection.moved {
         Label(
-          "Tilt changed since the scan. Check the mount.", systemImage: "exclamationmark.triangle"
+          "Tilt changed. Restore the mount or scan again.", systemImage: "exclamationmark.triangle"
         )
         .font(.subheadline).foregroundStyle(caution)
       } else if let errorLabel {
@@ -146,7 +148,7 @@ struct MatScanComparison: View {
           .font(.headline)
       }
     } else {
-      Label("Both marks must fit in the high-speed view.", systemImage: "viewfinder")
+      Label("Scan again with both marks centered and farther apart.", systemImage: "viewfinder")
         .foregroundStyle(caution)
     }
   }

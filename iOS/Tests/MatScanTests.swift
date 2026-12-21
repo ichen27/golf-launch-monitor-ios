@@ -37,6 +37,16 @@ final class MatScanTests: XCTestCase {
     XCTAssertNil(view.residuals(a: view.a, b: view.a))
   }
 
+  func testFarLandmarksCanBeTooCloseInTheMountedView() throws {
+    let near = SIMD3<Float>(0, 0, -3.6)
+    let far = SIMD3<Float>(0, 0, -4.01)
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: near, b: far))
+    // Physically over 40 cm apart, but only 19.3 pixels apart at this distance.
+    XCTAssertNil(scan.projection(focal: 680, up: up))
+    let wider = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: near, b: SIMD3(0, 0, -5)))
+    XCTAssertNotNil(wider.projection(focal: 680, up: up))
+  }
+
   func testPitchAndTranslationAreInCameraSpace() throws {
     let scan = try XCTUnwrap(MatScanSnapshot(camera: camera(0.25, pitch: atan(0.5)), a: a, b: b))
     let pitched = simd_normalize(V3(-1, 0, -0.5))
