@@ -40,6 +40,17 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 
 Budget about 540 MB/min at 240 fps or 270 MB/min at 120 fps. Actual file size varies. The screen stays awake while recording. Moving to the background, low storage or a sustained camera stall stops capture and the app tries to finish the partial movie. A write failure or force quit can still lose footage. Verify a short pilot take before a long session.
 
+### Check stereo calibration in Behind
+
+Use **Record only → Behind → Set up camera → Stereo check**. Leave the phone on its stand with the hitting surface clear in the lower half of the portrait view. Keep people still and outside the view. Tap **Start check** and wait for the result. The experimental check releases high-speed capture, takes three Main and Ultra Wide pairs in memory, releases both cameras and reopens Main. It compares scene features across the switch and measures delivery using video timestamps. On unsupported devices or weak surfaces, continue with ordinary recording.
+
+The result reports Main delivery, image alignment and any candidate lens height separately. A matched view can still have no usable height. A consistent plane might belong to the surrounding floor. Keep the normal lens height and confirm the target line after the switch. Start a continuous take within two minutes and repeat the check after moving the phone. The feature leaves scoring, saved height, AR metadata and automatic detection unchanged.
+
+For a first field test, record a few seconds each of the clear mat and a stationary ball, then a practice pass and three shots with the same club. Confirm **Saved in Clips**. Keep the monitor readings in shot order, including misses and missing values. Check actual movie timestamps and gaps separately from the brief startup measurement.
+
+Dimple writes a measurement-only JSON report under **Documents/StereoChecks** and attaches the result to the next continuous take as `continuous.stereoTrial`, including failed checks. Both records share the trial ID. The report contains lens parameters, timestamps, fit and motion checks. No stereo images or audio are saved. The take can mark a later tilt or delay as invalid. A level slide after the check may escape detection. These values support offline evaluation only. Validate height against a separate reference before drawing accuracy conclusions.
+
+
 Each take includes a silent H.264 `swing.mov` and `capture.json`. Guest saves in **Files → On My iPhone → Dimple → FullSwings → unique ID**. For signed-in golfers use **Clips** in the same profile and share both files. Keep both files together. For offline splitting, use the movie’s frame presentation timestamps. The sidecar stores the start request time, camera and ball settings, position and orientation. **Record without setup** omits height, tee, zone and aim. For an aligned take the saved zone and target line use the original sensor coordinates. Initial equipment settings may differ from individual swings. Record club changes and reference times separately.
 
 `continuous.timing` summarizes accepted frames, elapsed seconds and intervals longer than 1.5 nominal frame periods. Check `interrupted`, `mountChanged` and `continuous.stopReason`. Missing timing means finalization was unconfirmed. A continuous take has no detected impact or single-swing frame array.

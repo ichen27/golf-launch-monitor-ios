@@ -191,6 +191,30 @@ struct PortraitStripPreview {
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
+  private let stereoCheck = StereoCheck()
+  @Published private(set) var stereoProgress: String?
+  @Published var stereoMessage: String?
+  private(set) var stereoTrial: StereoTrial?
+
+  func checkStereo() {
+    guard recordOnly, viewpoint == .trailArm, !busy, !monitoring, requested else { return }
+    stop()
+    stereoProgress = "Checking Main and Ultra Wide…"
+    stereoCheck.run(camera: camera) { [weak self] in
+      self?.stereoProgress = "Switching to Main and measuring frame rate…"
+      self?.start()
+    } finish: { [weak self] result in
+      guard let self, self.stereoProgress != nil else { return }
+      self.stereoTrial = result
+      self.stereoProgress = nil
+      do {
+        try result.writeReport()
+        self.stereoMessage = result.message
+      } catch {
+        self.stereoMessage = result.message + "\nCouldn’t save the separate check report."
+      }
+    }
+  }
   // One setup only. Keep this out of the calibration and scoring paths.
   private(set) var groundScan: MatScanSnapshot?
 
@@ -750,7 +774,7 @@ struct PortraitStripPreview {
   var mounted: Bool {
     recordOnly ? mount.orientedForVideo(up) : FullSwingMount(up: up) == mount
   }
-  var busy: Bool { remaining > 0 || continuous != nil || saving || sweeping }
+  var busy: Bool { stereoProgress != nil || remaining > 0 || continuous != nil || saving || sweeping }
   var canRecordVideo: Bool {
     // If no motion reading is available, use the player's explicit position.
     recordOnly && info != nil && preview != nil && !busy && (mounted || up == .zero)
@@ -825,7 +849,7 @@ struct PortraitStripPreview {
   }
 
   func start() {
-    guard !requested else { return }
+    guard !requested, !stereoCheck.waitForRelease({ [weak self] in self?.start() }) else { return }
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
       #if targetEnvironment(simulator)
         if zoneFixtureID != nil { return }
@@ -844,13 +868,18 @@ struct PortraitStripPreview {
         // Automatic exposure at 240 fps can exceed the portrait model's 2.6 ms ceiling.
         let preferred = ExposureLimit.saved()
         let limit: ExposureLimit = viewpoint == .trailArm && preferred == .auto ? .twoMS : preferred
-        camera.start(exposureLimit: limit, scanPreview: false) {
+        camera.start(exposureLimit: limit, scanPreview: false, stereoCheck: stereoProgress != nil) {
           [weak self] frame, up, f, scan, samples, info in
           guard let self, self.requested else { return }
           self.preview = frame
           self.previewTime = scan.began
           self.checkMat(frame, up: up, focal: f)
           self.up = up
+          if self.stereoTrial != nil || self.active?.continuous?.stereoTrial != nil {
+            let cameraUp = V3(up.x, -up.y, up.z)
+            self.stereoTrial?.checkGravity(cameraUp)
+            self.active?.continuous?.stereoTrial?.checkGravity(cameraUp)
+          }
           if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
             self.planeUp = up
           }
@@ -880,6 +909,8 @@ struct PortraitStripPreview {
               self.clearLine()
               self.marks = []
               self.zone = self.zoneMode && self.mounted ? self.viewpoint.suggestedZone() : nil
+              self.stereoTrial?.invalidated = true
+              self.active?.continuous?.stereoTrial?.invalidated = true
               self.status = "Camera format changed. Check the framing again."
             }
             let saved = UserDefaults.standard.object(forKey: self.timingKey(for: info)) as? Double
@@ -910,6 +941,10 @@ struct PortraitStripPreview {
   }
 
   func stop() {
+    stereoCheck.cancel()
+    stereoProgress = nil
+    stereoMessage = nil
+    stereoTrial = nil
     groundScan = nil
     guard requested else { return }
     requested = false
@@ -1101,6 +1136,12 @@ struct PortraitStripPreview {
     guard quick ? canRecordVideo : canCollect, let info else { return nil }
     var clip = snapshot(info, quick: quick)
     clip.continuous = .init(zone: quick ? nil : (projectedZone ?? zone), lensFeet: quick ? nil : heightFeet)
+    if let stereoTrial {
+      clip.continuous?.stereoTrial = stereoTrial
+      if Date().timeIntervalSince(stereoTrial.date) > 120 {
+        clip.continuous?.stereoTrial?.invalidated = true
+      }
+    }
     return clip
   }
 
@@ -1109,6 +1150,8 @@ struct PortraitStripPreview {
     if quick && markingLine { clearLine() }
     guard prepare(clip) else { return }
     rememberSetup()
+    // The diagnostic belongs to one take only. Require a fresh check on a new take.
+    stereoTrial = nil
     previousIdleSetting = UIApplication.shared.isIdleTimerDisabled
     UIApplication.shared.isIdleTimerDisabled = true
     continuous = RecordingTiming()
@@ -1262,6 +1305,7 @@ struct PortraitStripPreview {
 
 struct FullSwingView: View {
   @State private var scanning = false
+  @State private var confirmStereo = false
   @State private var comparison: MatScanSnapshot?
   @State private var restartingScan = false
   @Environment(\.dismiss) private var dismiss
@@ -1362,13 +1406,31 @@ struct FullSwingView: View {
       recorder.stop()
     }
     .interactiveDismissDisabled(play.active || recorder.busy)
+    .alert("Check both cameras", isPresented: $confirmStereo) {
+      Button("Start check") { recorder.checkStereo() }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Keep the phone mounted and the mat clear. Dimple will check both rear lenses, then Main at 240 fps. Align the target after the switch. Only measurements are saved.")
+    }
+    .alert("Stereo check", isPresented: Binding(
+      get: { recorder.stereoMessage != nil },
+      set: { if !$0 { recorder.stereoMessage = nil } }
+    )) {
+      Button("Continue", role: .cancel) {}
+    } message: { Text(recorder.stereoMessage ?? "") }
     .statusBarHidden()
   }
 
   private var controls: some View {
     VStack(spacing: 0) {
       header
-      if library {
+      if let progress = recorder.stereoProgress {
+        Spacer()
+        ProgressView().tint(.white)
+        Text(progress).font(.headline).multilineTextAlignment(.center).padding()
+        Text("Keep the phone still and the mat clear.").foregroundStyle(quiet)
+        Spacer()
+      } else if library {
         archive.padding(.horizontal, 14)
       } else if recorder.mount == .landscape {
         GeometryReader { geo in
@@ -1475,6 +1537,13 @@ struct FullSwingView: View {
         )).disabled(recorder.busy)
       }
       Spacer()
+      if recorder.recordOnly && recorder.viewpoint == .trailArm && !library
+        && !recorder.markingLine && !recorder.busy {
+        Button("Stereo check") { confirmStereo = true }
+          .font(.subheadline.weight(.semibold)).foregroundStyle(Color.orange)
+          .frame(minHeight: 44).disabled(recorder.info == nil)
+          .accessibilityIdentifier("stereoCheck")
+      }
       if library {
         Button("Camera") {
           library = false

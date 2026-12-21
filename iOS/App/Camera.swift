@@ -32,6 +32,21 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
+  private var stereoProbe: StereoProbe?
+
+  func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    queue.async { [weak self] in
+      guard let self else { return }
+      let probe = StereoProbe(done: done)
+      self.stereoProbe = probe
+      self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
+        guard let self, let probe, self.stereoProbe === probe else { return }
+        self.stereoProbe = nil
+        done(.failure(Issue("Main camera timed out. Retry the check.")))
+      }
+    }
+  }
+
   private var portraitPreview: ((CVPixelBuffer, Double) -> Void)?
 
   // The displayed preview runs too slowly for the capture trigger's stability
@@ -560,7 +575,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func start(
-    exposureLimit: ExposureLimit, scanPreview: Bool = true,
+    exposureLimit: ExposureLimit, scanPreview: Bool = true, stereoCheck: Bool = false,
     preview: @escaping (CGImage, V3, Double, PreviewScan, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
@@ -569,7 +584,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.previewCallback = preview
       self.failure = failed
       do {
-        if self.device == nil { try self.configure() }
+        if self.device == nil { try self.configure(stereoCheck: stereoCheck) }
         // Format and preset changes reset the auto-exposure ceiling.
         self.applyExposureLimit(exposureLimit)
         guard self.motion.isDeviceMotionAvailable else {
@@ -589,6 +604,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func stop() {
     queue.async {
       self.watch = nil
+      self.stereoProbe = nil
       self.portrait?.stop()
       self.portrait = nil
       self.portraitPreview = nil
@@ -611,7 +627,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
-  private func configure() throws {
+  private func configure(stereoCheck: Bool) throws {
     guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     else { throw Issue("Rear wide camera unavailable. Try replay mode.") }
     let input = try AVCaptureDeviceInput(device: d)
@@ -655,6 +671,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let connection = output.connection(with: .video) {
         if connection.isVideoStabilizationSupported {
           connection.preferredVideoStabilizationMode = .off
+        }
+        if stereoCheck && connection.isCameraIntrinsicMatrixDeliverySupported {
+          connection.isCameraIntrinsicMatrixDeliveryEnabled = true
         }
         if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
       }
@@ -709,6 +728,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let deviceMotion = motion.deviceMotion
     let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if let probe = stereoProbe, let device,
+      let result = probe.read(sample, device: device, rate: rate, up: up) {
+      stereoProbe = nil
+      probe.done(result)
+    }
     if let r = recording, !r.append(sample, up: up, motionTimestamp: deviceMotion?.timestamp) {
       finish()
     }

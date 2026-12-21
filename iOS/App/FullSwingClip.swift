@@ -336,6 +336,8 @@ struct FullSwingClip: Codable, Identifiable {
     // The writer reports progress roughly once a second. This is a
     // review bookmark, never a frame-accurate change in calibration.
     var lastProgressBeforeMountChange: Double?
+    // A shadow measurement. It never replaces the user's entered height or aim.
+    var stereoTrial: StereoTrial?
   }
   var continuous: Continuous?
 
@@ -346,6 +348,7 @@ struct FullSwingClip: Codable, Identifiable {
     mountChanged = true
     capture.groundScan = nil
     if continuous != nil {
+      continuous?.stereoTrial?.invalidated = true
       let progress = continuous?.timing?.seconds ?? 0
       continuous?.lastProgressBeforeMountChange = progress
     }

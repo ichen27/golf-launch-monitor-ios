@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 # stay outside the hosted test bundle.
 camera_tests=(
   -only-testing:SwingScopeTests/MatScanTests
+  -only-testing:SwingScopeTests/StereoFloorTests
+  -only-testing:SwingScopeTests/StereoHandoffTests
+  -only-testing:SwingScopeTests/StereoTrialTests
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
@@ -28,8 +31,8 @@ run_tests() {
 import json, sys
 summary = json.load(sys.stdin)
 passed = summary["passedTests"]
-if passed < 37 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 37 passes), got {passed} passes")
+if passed < 49 or passed != summary["totalTestCount"]:
+    sys.exit(f"Expected the full camera suite (at least 49 passes), got {passed} passes")
 print(f"Camera tests passed: {passed}")
 '
 }
