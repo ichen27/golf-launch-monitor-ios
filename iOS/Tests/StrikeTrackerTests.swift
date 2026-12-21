@@ -301,6 +301,34 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertNil(tracker.locked)
   }
 
+  func testLeadConfirmsTheRimWhenBrightTurfMergesWithTheBall() throws {
+    var still = Image()
+    still.ball(x: 330, y: 300, diameter: 22)
+    var merged = still
+    // On alternating frames a bright stripe breaks the horizontal proposal,
+    // but leaves enough of the circular edge to measure it directly.
+    merged.cover(x: 366, y: 300, halfWidth: 25, halfHeight: 5, luma: 214)
+    let lead = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    let gone = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    let excluded = StrikeTracker(seedX: 330, seedY: 300, direction: 1)
+    let mat = Image()
+    for i in 0...18 {
+      let normal = i.isMultiple(of: 2)
+      let image = normal ? still : merged
+      XCTAssertNil(image.observe(lead, i))
+      XCTAssertNil((normal ? still : mat).observe(gone, i))
+      XCTAssertNil(image.data.withUnsafeBufferPointer { bytes in
+        excluded.process(luma: bytes.baseAddress!, width: Image.width, height: Image.height,
+          stride: Image.pitch, time: Double(i) / 240, inZone: { _ in normal })
+      })
+    }
+    let ball = try XCTUnwrap(lead.locked)
+    XCTAssertEqual(ball.x, 330, accuracy: 0.5)
+    XCTAssertEqual(ball.diameter, 22, accuracy: 0.5)
+    XCTAssertNil(gone.locked)
+    XCTAssertNil(excluded.locked)
+  }
+
   func testLeadRecoversOnlyAValidatedFlightWhenTheAddressBackgroundChanges() throws {
     // The club hides turf near the ball while the tracker locks. On departure
     // the turf reappears, so a simple difference from address never clears.
@@ -313,10 +341,12 @@ final class StrikeTrackerTests: XCTestCase {
     address.cover(x: 320, y: 270, halfWidth: 23, halfHeight: 23)
     address.ball(x: 319.5, y: 269.5, diameter: 17.26)
     func replay(_ points: [(Double, Double, Double)], obstruction: Image? = nil,
-      returns: Bool = false, tilt: Double = 60) -> [StrikeCapture] {
+      returns: Bool = false, tilt: Double = 60, reviewOnly: Bool = false,
+      file: StaticString = #filePath, line: UInt = #line) -> [StrikeCapture] {
       let processor = StrikeProcessor()
       let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1)
       var captures = [StrikeCapture]()
+      var reviews = [Double]()
       for i in 0...56 {
         var image = i <= 22 || (returns && i >= 43) ? address : (obstruction ?? mat)
         if points.indices.contains(i - 23) {
@@ -329,7 +359,10 @@ final class StrikeTrackerTests: XCTestCase {
             tilt: tilt, roll: 0, aim: aim, revision: 0)
         }
         if let burst = update?.burst { captures.append(burst) }
+        if let time = update?.reviewTime { reviews.append(time) }
       }
+      // The normal burst and review-only history must never double-save.
+      XCTAssertEqual(reviews, reviewOnly ? [22.0 / 240] : [], file: file, line: line)
       return captures
     }
     let shots = replay(flight)
@@ -346,12 +379,15 @@ final class StrikeTrackerTests: XCTestCase {
     club.cover(x: 317, y: 270, halfWidth: 3, halfHeight: 6, luma: 82)
     club.cover(x: 323, y: 270, halfWidth: 2, halfHeight: 6, luma: 58)
     XCTAssertTrue(replay(flight, obstruction: club).isEmpty)
-    XCTAssertTrue(replay(Array(flight.prefix(3))).isEmpty)
+    XCTAssertTrue(replay([]).isEmpty)
+    XCTAssertTrue(replay(Array(flight.prefix(1))).isEmpty)
+    XCTAssertTrue(replay(Array(flight.prefix(2)), reviewOnly: true).isEmpty)
+    XCTAssertTrue(replay(Array(flight.prefix(3)), reviewOnly: true).isEmpty)
     XCTAssertTrue(replay(flight, tilt: 39).isEmpty)
     // A reflection with real motion but incompatible flight geometry.
     var glint = flight
     glint[3].0 += 21
-    XCTAssertTrue(replay(glint).isEmpty)
+    XCTAssertTrue(replay(glint, reviewOnly: true).isEmpty)
   }
 
   func testLeadPracticePassKeepsAddressThroughFullCoverAndGlint() throws {

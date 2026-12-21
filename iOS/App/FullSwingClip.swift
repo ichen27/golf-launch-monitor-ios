@@ -368,7 +368,8 @@ struct FullSwingClip: Codable, Identifiable {
   var sidecar: URL { folder.appending(path: "capture.json") }
 
   var manuallyKept: Bool {
-    continuous != nil || impactPosition != nil || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
+    continuous != nil || (impactPosition != nil && automatic == nil)
+      || (automatic?.reviewOnly == true && automatic?.detectedAt == nil)
   }
 
   var archiveTitle: String {
@@ -395,6 +396,7 @@ struct FullSwingClip: Codable, Identifiable {
       (foam == nil ? "" : "Foam · ")
       + String(format: "%.1f s · %.1f fps", duration, clock.measuredFPS)
     if manuallyKept { return "Kept video · " + timing }
+    if impactPosition != nil && automatic?.reviewOnly == true { return "Review only · " + timing }
     if let automatic {
       let state =
         interrupted || mountChanged || automatic.reviewOnly == true || clock.gapCount > 0

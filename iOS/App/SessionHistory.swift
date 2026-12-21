@@ -249,7 +249,8 @@ struct SessionDetail: View {
             }
             if distances.count > 1 { CarryHistory(shots: filtered, counted: Set(plotted.map(\.id))).id(club) }
             if round.mode == .shotLab {
-              let total = filtered.filter { $0.sourceSignal != .manual }.count + (accepted?.unlinkedAttempts ?? 0)
+              let total = filtered.filter { $0.sourceSignal?.countsAsAttempt != false }.count
+                + (accepted?.unlinkedAttempts ?? 0)
               Text("Simulated carry · \(distances.count) of \(total) saved attempts counted")
                 .font(.footnote).foregroundStyle(quiet)
             } else if !distances.isEmpty {
@@ -366,7 +367,13 @@ struct SessionDetail: View {
       .toolbar { if open == nil && round != nil { Button("Done") { dismiss() } } }
       .sheet(item: $frames) { ImpactFrames(shot: $0) }
       .fullScreenCover(item: $inspection) { ShotInspection(shot: $0) }
-      .fullScreenCover(item: $clipReplay) { ShotReplay(clip: $0) }
+      .fullScreenCover(item: $clipReplay) { clip in
+        if clip.mount == .landscape {
+          PlayerView(url: clip.movie, rate: 0.25)
+        } else {
+          ShotReplay(clip: clip)
+        }
+      }
       .sheet(isPresented: $preview) {
         if let round {
           HolePreview(numbers: round.holeNumbers, strokes: results.compactMap(\.game), initial: round.currentHole)

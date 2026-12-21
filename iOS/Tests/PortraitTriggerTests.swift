@@ -501,6 +501,63 @@ final class PortraitTriggerTests: XCTestCase {
     XCTAssertNil(trigger.impactTime)
   }
 
+  func testBehindGapRequiresALockAndExposedMatWithoutAReturnOrReplacement() throws {
+    let ball = try frame(ball: mark)
+    let mat = try frame()
+    let dark = try frame(mat: 8)
+    for trigger in [try PortraitTrigger(zone: zone), try PortraitTrigger(ballRaw: mark)] {
+      func feed(_ image: CVPixelBuffer, _ ticks: Range<Int>) {
+        for tick in ticks {
+          XCTAssertNotEqual(trigger.observe(image, at: Double(tick) / 240), .departed)
+          XCTAssertFalse(trigger.coverExpired)
+          XCTAssertNil(trigger.impactTime)
+        }
+      }
+      feed(mat, 0..<80)
+      feed(mat, 100..<180)
+      XCTAssertNil(trigger.gapBall)
+      feed(ball, 180..<260)
+      XCTAssertNotNil(trigger.center)
+      feed(ball, 280..<360)
+      XCTAssertNotNil(trigger.center)
+      feed(dark, 380..<460)
+      XCTAssertNil(trigger.gapBall)
+      feed(ball, 460..<540)
+      feed(mat, 640..<720)  // Too long to associate with this lock.
+      XCTAssertNil(trigger.gapBall)
+      for replacement in [ball, try frame(ball: Pixel(685, 142))] {
+        trigger.reset()
+        feed(ball, 0..<80)
+        feed(mat, 100..<110)
+        XCTAssertNil(trigger.center)
+        XCTAssertNotNil(trigger.gapBall)
+        feed(replacement, 110..<200)
+        XCTAssertNil(trigger.gapBall)
+        XCTAssertNotNil(trigger.center)
+      }
+      trigger.reset()
+      feed(ball, 0..<80)
+      feed(mat, 100..<110)
+      trigger.reset()
+      feed(mat, 110..<200)
+      XCTAssertNil(trigger.gapBall)
+
+      trigger.reset()
+      feed(ball, 0..<80)
+      XCTAssertEqual(trigger.preview(mat, at: 100.0 / 240), .searching)
+      XCTAssertNil(trigger.gapBall)
+      trigger.reset()
+      feed(ball, 0..<80)
+      var expirations = 0
+      for tick in 100..<200 {
+        XCTAssertEqual(trigger.observe(mat, at: Double(tick) / 240), .searching)
+        if trigger.coverExpired { expirations += 1 }
+        XCTAssertNil(trigger.impactTime)
+      }
+      XCTAssertEqual(expirations, 1)
+    }
+  }
+
   func testBehindSavesInterruptedCoverForReviewAndKeepsTheNextDeparture() async throws {
     let setup = FullSwingClip(
       id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
@@ -511,7 +568,7 @@ final class PortraitTriggerTests: XCTestCase {
     let ball = try frame(ball: mark)
     let hidden = try frame(mat: 8)
     let mat = try frame()
-    for gap in [false, true] {
+    for skipped in [-1, 8, 9] {
       let saved = expectation(description: "One review and one normal clip")
       saved.expectedFulfillmentCount = 2
       saved.assertForOverFulfill = true
@@ -547,9 +604,11 @@ final class PortraitTriggerTests: XCTestCase {
       defer { monitor.stop() }
       // Sparse 240 Hz sensor ticks keep the movie small. The 83 ms gap is
       // large enough to reset the regulation lock but below the foam limit.
-      // The next departure is only 542 ms after the review candidate.
-      for n in 0..<34 where !(gap && n == 9) {
-        let image = n < 8 || (15..<22).contains(n) ? ball : (n < 15 ? hidden : mat)
+      // Skip the first frame without a ball (8) to straddle a possible hit,
+      // or the next (9) to interrupt a cover. With no gap, let cover expire.
+      // The next departure is within 600 ms of each review candidate.
+      for n in 0..<34 where n != skipped {
+        let image = n < 8 || (15..<22).contains(n) ? ball : (n < 15 && skipped != 8 ? hidden : mat)
         var description: CMVideoFormatDescription?
         XCTAssertEqual(CMVideoFormatDescriptionCreateForImageBuffer(
           allocator: nil, imageBuffer: image, formatDescriptionOut: &description), noErr)
@@ -562,7 +621,9 @@ final class PortraitTriggerTests: XCTestCase {
           allocator: nil, imageBuffer: image, formatDescription: try XCTUnwrap(description),
           sampleTiming: &timing, sampleBufferOut: &sample), noErr)
         monitor.observe(try XCTUnwrap(sample), pixel: image, up: V3(-1, 0, 0), info: setup.capture)
-        if n == 8 { XCTAssertFalse(monitor.setClub(PortraitClubSelection("PW"))) }
+        if n == (skipped == 8 ? 9 : 8) {
+          XCTAssertFalse(monitor.setClub(PortraitClubSelection("PW")))
+        }
         try await Task.sleep(for: .milliseconds(5))
       }
       // No camera frame intervenes between the two club selections and Stop.

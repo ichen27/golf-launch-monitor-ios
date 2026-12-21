@@ -593,8 +593,8 @@ final class Session: ObservableObject {
         try record.save()
         self.replace(record)
         if token == self.watchID {
-          self.captureMessage =
-            source == .manual ? "Video saved · review only" : "Busy · video saved only"
+          self.captureMessage = item.sourceSignal == .overflow
+            ? "Busy · video saved only" : "Video saved · review only"
         }
       } catch {
         log?.record("write failed", shot: item.id)
@@ -674,6 +674,11 @@ final class Session: ObservableObject {
           try self.accept(outcome.get(), fallback: info)
         } catch {
           self.captureLog?.record("capture rejected", reason: error.localizedDescription)
+          if case .success(let swing) = outcome, swing.source == .uncertain {
+            self.captureMessage = "Review video unavailable"
+            self.notice = error.localizedDescription
+            return
+          }
           self.disarm("capture rejected")
           self.alignmentLost = true
           self.notice = error.localizedDescription

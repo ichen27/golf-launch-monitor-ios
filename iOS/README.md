@@ -136,6 +136,14 @@ For standard Trail play, the following options also apply.
 
 Wait for **Ready · swing now** before each swing. During automatic play Dimple watches for ball departure and checks for a brief burst of motion around the most recent confirmed position. A short obstruction can trigger an extra video. Only a valid flight can advance the game. The first playable result ends the turn. Wait for Ready again before the next intended shot.
 
+**Review videos.** While the camera is watching a regulation ball, Dimple can save a possible swing even when it cannot measure the shot. In **Sessions**, look for a review video in the Trail shot list or under **Recordings without a shot** for Lead and Behind. These videos never create a score or advance the turn.
+
+- **Lead** can keep a clip when the ball disappears under the club, the mat becomes visible and the camera sees outward motion too briefly for a launch fit.
+- **Trail** can keep a clip when a stationary ball near the edge of the box disappears during a short motion pulse. Return the ball to the usable part of the box before the next shot.
+- **Behind** can keep a clip when the last frame before a brief interruption showed a locked ball and the next frames show empty mat.
+
+The camera can still miss events before a lock, during a pause or if storage runs out. For a full video independent of detection, use **Record only** and check that the timer is advancing before the first swing.
+
 **Miss logging is automatic.** While the live camera is watching, Dimple saves a small grayscale timeline of the selected zone, even before Ready. Sudden motion, a rejected impact or loss of ball lock can also save a short silent full-frame video for investigation. Normal captures that produce no launch stay in shot history with their analysis result. Diagnostic events never affect scoring. Logging stops when the watch ends, including pauses for menus and playback.
 
 **Keep last 6s** is an optional shortcut to put up to six seconds of silent video in **Review shots**. It has no effect on automatic logging or your lie.

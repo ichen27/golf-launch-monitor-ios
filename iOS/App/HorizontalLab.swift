@@ -76,7 +76,7 @@ struct HorizontalLab: View {
     .onReceive(state.$saved) { shots in
       // Writers can finish out of order. A saved backup video is not a swing.
       guard let id = state.round?.id else { return }
-      latest = shots.lazy.filter { $0.roundID == id && $0.sourceSignal != .manual }
+      latest = shots.lazy.filter { $0.roundID == id && $0.sourceSignal?.countsAsAttempt != false }
         .max { ($0.sequence ?? 0) < ($1.sequence ?? 0) }
     }
     .onChange(of: suspended) { _, stop in
@@ -160,7 +160,7 @@ struct HorizontalLab: View {
     state.watchSwing { shot in
       guard live, let round = state.round, shot.roundID == round.id, shot.error == nil,
         shot.sourceSignal?.reviewOnly != true,
-        state.currentShots.first(where: { $0.sourceSignal != .manual })?.id == shot.id
+        state.currentShots.first(where: { $0.sourceSignal?.countsAsAttempt != false })?.id == shot.id
       else { return }
       if SessionSummary.standalone(shot, in: round) {
         assist.shot(shot)

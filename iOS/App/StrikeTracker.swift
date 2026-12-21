@@ -30,6 +30,9 @@ final class StrikeTracker {
   private var coveredTrack = [StrikeSample]()
   private var exposedFrames = 0
   private(set) var recoveredCover = false
+  // One frame only. A likely departure may justify keeping video even
+  // when the moving samples cannot support a launch.
+  private(set) var reviewRest: StrikeSample?
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
 
@@ -50,6 +53,7 @@ final class StrikeTracker {
   ) -> [StrikeSample]? {
     confirmedLeadCue = nil
     recoveredCover = false
+    reviewRest = nil
     guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
       (0..<Double(height)).contains(seedY),
       stride >= width
@@ -135,6 +139,17 @@ final class StrikeTracker {
         return result
       }
       if absence >= 0.120 {
+        // Fast balls can leave the frame before there are enough samples
+        // to fit. Keep the video only after a full return window, exposed
+        // turf and corroborating motion away from the original address.
+        func movedAway(_ track: [StrikeSample]) -> Bool {
+          track.dropFirst().contains {
+            $0.time - rest.time < 0.075 && ($0.x - rest.x) * direction > 2 * rest.diameter
+          }
+        }
+        if exposedFrames >= 3, movedAway(coveredTrack) || movedAway(outgoing) {
+          reviewRest = rest
+        }
         // Wait through the complete return window. The processor must also
         // verify the ordinary geometric launch fit before committing a burst.
         // Retain the original optical samples for compact, slow launches
@@ -228,6 +243,16 @@ final class StrikeTracker {
     if found == nil, levels.shade < threshold {
       threshold = levels.shade
       found = find(threshold)
+    }
+    // Bright turf can merge with the ball in both threshold masks. A recent
+    // proposal gives us a center at which to measure this frame directly.
+    // Require the same silhouette, zone and stability checks as a fresh find.
+    if found == nil, !foam, closeFOV == nil, let candidate,
+      let ball = frame.measure(x: candidate.x, y: candidate.y, radius: candidate.diameter / 2),
+      (9...84).contains(ball.diameter), inZone?(ball) != false
+    {
+      threshold = levels.normal
+      found = ball
     }
     guard let ball = found else {
       candidate = nil

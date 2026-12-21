@@ -256,6 +256,46 @@ final class PortraitBufferTests: XCTestCase {
     }
   }
 
+  func testLeadReviewKeepsVideoOnEarlyStopWithoutCountingAShot() async throws {
+    let make = try frameMaker(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
+    let round = RoundRecord(.range)
+    let date = Date()
+    let owner = UUID()
+    let clip = FullSwingClip(
+      id: UUID(), requestedAt: date, club: "7 iron", mount: .landscape, capture: format,
+      viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil, focalPixels: 240,
+      upRaw: [0, 1, 0], configuredReadoutSeconds: nil,
+      automatic: .init(session: round.id, sequence: 1, detectedAt: date, reviewOnly: true),
+      impactPosition: .lead, golferID: owner)
+    defer { try? FileManager.default.removeItem(at: clip.folder) }
+    let ring = try PortraitBuffer(fps: format.fps, mount: .landscape) { XCTFail($0) }
+    let finished = expectation(description: "Last Lead clip survives disarm")
+    for i in 0...80 {
+      ring.append(try make(i))
+      if i == 76 {
+        ring.store(clip, impact: 100.5) { result in
+          if case .failure(let error) = result { XCTFail(error.localizedDescription) }
+          finished.fulfill()
+        }
+      }
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    ring.stop()
+    await fulfillment(of: [finished], timeout: 10)
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    let copy = try decoder.decode(FullSwingClip.self, from: Data(contentsOf: clip.sidecar))
+    XCTAssertEqual(copy.golferID, owner)
+    XCTAssertFalse(copy.manuallyKept)
+    XCTAssertTrue(copy.summary.contains("Review only"))
+    XCTAssertEqual(try XCTUnwrap(copy.automatic?.offsetSeconds), 0.5, accuracy: 0.001)
+    XCTAssertGreaterThan(try XCTUnwrap(copy.clock?.seconds.last), 0.6)
+    let summary = SessionSummary(round, shots: [], clips: [copy])
+    XCTAssertTrue(summary.accepted.isEmpty)
+    XCTAssertEqual(summary.unlinkedAttempts, 0)
+    XCTAssertEqual(summary.recordings, [clip.id])
+  }
+
   func testInactiveImpactCameraRejectsHistoryOnMainQueue() async {
     let camera = StrikeCamera()
     let failed = expectation(description: "No camera history before Start")

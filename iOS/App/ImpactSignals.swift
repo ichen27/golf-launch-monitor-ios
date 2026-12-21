@@ -7,8 +7,71 @@ enum CaptureSource: String, Codable {
   case assisted = "Motion with sound"
   case manual = "Saved last swing"
   case overflow = "Busy · review only"
+  case uncertain = "Possible swing · review only"
 
-  var reviewOnly: Bool { self == .manual || self == .overflow }
+  var reviewOnly: Bool { self == .manual || self == .overflow || self == .uncertain }
+  var countsAsAttempt: Bool { self != .manual && self != .uncertain }
+}
+
+/// Retain video when the detector saw a stationary ball but the ordinary
+/// trigger did not claim the event. Never extend the calibrated hitting zone.
+struct TrailReview {
+  private var previous: (point: Pixel, time: Double)?
+  private var stable: (point: Pixel, time: Double)?
+  private var pending: (time: Double, point: Pixel, emptyScans: Int)?
+  private var lastClip = -Double.infinity
+  private var lastScan = -Double.infinity
+
+  mutating func scan(_ points: [Pixel], in zone: PlacementZone, at time: Double) {
+    guard time.isFinite, time > lastScan else { return }
+    lastScan = time
+    // Allow one grid cell around the displayed box for video only. If
+    // multiple balls could explain the motion, wait for an unambiguous scan.
+    let margin = PlacementZone.half + PlacementZone.cell
+    let near = points.filter {
+      abs($0.x - zone.center.x) <= margin && abs($0.y - zone.center.y) <= margin
+    }
+    if let event = pending, time > event.time + 0.05 {
+      if near.isEmpty && !BallAlignment.verified(points, at: event.point) {
+        pending?.emptyScans += 1
+      } else {
+        pending = nil
+      }
+    }
+    guard near.count == 1, let point = near.first else {
+      previous = nil
+      if !near.isEmpty { stable = nil }
+      return
+    }
+    if let previous, time - previous.time <= 0.25, point.distance(previous.point) <= 3 {
+      stable = (point, time)
+    } else {
+      stable = nil
+    }
+    previous = (point, time)
+  }
+
+  mutating func motion(at time: Double) {
+    guard pending == nil, time - lastClip > 1, let stable,
+      (0...0.25).contains(time - stable.time) else { return }
+    pending = (time, stable.point, 0)
+    self.stable = nil
+  }
+
+  mutating func captured(at time: Double) {
+    lastClip = time
+    pending = nil
+    stable = nil
+  }
+
+  mutating func take(at time: Double) -> Double? {
+    // Allow the normal tracker, delayed pulses and a returning ball to win.
+    guard let event = pending, time - event.time >= 0.70 else { return nil }
+    pending = nil
+    guard event.emptyScans >= 2, time - lastScan < 0.25 else { return nil }
+    lastClip = event.time
+    return event.time
+  }
 }
 
 // Use the last confirmed placement even if a club briefly hides the ball.
@@ -156,6 +219,9 @@ struct ImpactRecovery {
       }
       if primary.time - lastSaved > 0.30 {
         lastSaved = primary.time
+        // The ball has left. A follow-through at the old tee must not
+        // propose another video. A fresh placement can arm normally.
+        dismissMotion(through: primary.time + 0.30, forgetAnchor: true)
         return primary
       }
     }

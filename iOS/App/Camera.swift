@@ -129,6 +129,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
+    var review = TrailReview()
     let temporal: RTXLiveCue?
     var sound: ImpactSound?
     var soundTime: Double?
@@ -146,6 +147,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // the image at handoff matters because the gate rejects stale placements.
     func scan(_ points: [Pixel], at time: Double) {
       tracker.scan(points, at: time)
+      review.scan(points, in: tracker.zone, at: time)
       guard time - lastScanReport >= 2 else { return }
       lastScanReport = time
       let status: String
@@ -271,6 +273,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // Never attribute an earlier motion peak to the new club. Preserve the
     // video buffer and keep the ball lock for edits on the same tee plane.
     watch.pulse = ImpactPulse()
+    watch.review = TrailReview()
     watch.recovery.dismissMotion(through: watch.lastFrame ?? -.infinity, forgetAnchor: true)
     watch.temporal?.reset()
     watch.soundTime = nil
@@ -322,12 +325,16 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.tracker = PlacementTracker(zone: watch.tracker.zone, setup: watch.tracker.setup)
         watch.pulse = ImpactPulse()
         watch.recovery = ImpactRecovery()
+        watch.review = TrailReview()
         watch.temporal?.reset()
         watch.impactInfo = nil
         watch.lastReset = time
       }
       watch.recordTiming(time, rate: rate)
-      watch.evidence.observe(pixel, at: time)
+      if let peak = watch.evidence.observe(pixel, at: time),
+        watch.tracker.setup.foam == nil, watch.tracker.setup.study?.enabled != true {
+        watch.review.motion(at: peak)
+      }
       try watch.buffer.append(pixel, time: pts)
       let event = watch.tracker.observe(pixel, at: time)
       if event != watch.event { watch.edits.setCapturing(event == .impact) }
@@ -389,6 +396,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let selected {
         let end = selected.time + (selected.source == .departure ? 0.22 : 0.23)
         let frames = try watch.buffer.drain(endingAt: end)
+        watch.review.captured(at: selected.time)
         watch.evidence.captured(at: selected.time)
         watch.log.record(
           selected.source.rawValue, frame: selected.time, value: Double(frames.count))
@@ -397,6 +405,17 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         DispatchQueue.main.async {
           watch.done(
             .success((frames, selected.placement, capture, selected.source, selected.time, club)))
+        }
+      }
+      // Reuse compressed frames without draining the encoder. An uncalibrated
+      // sighting can only preserve video, never provide the next ball position.
+      if let hint = watch.review.take(at: time) {
+        if let frames = watch.buffer.evidence(around: hint) {
+          let clip: Swing = (frames, watch.tracker.setup, config, .uncertain, hint, watch.club)
+          watch.log.record("review video", frame: hint, value: Double(frames.count))
+          DispatchQueue.main.async { watch.done(.success(clip)) }
+        } else {
+          watch.log.record("review video unavailable", frame: hint)
         }
       }
       watch.evidence.check(at: time, buffer: watch.buffer)
