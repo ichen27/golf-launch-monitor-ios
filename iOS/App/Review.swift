@@ -352,7 +352,7 @@ struct ShotEditor: View {
                   Text("Recovered from the ball streak after a missed read.").font(.footnote)
                 }
               }
-              if a.confirmedDeparture == true, a.launch != nil {
+              if a.departureConfirmedAt != nil, a.launch != nil {
                 if let late = a.replacedTrailLaunch {
                   Text(String(format: "Tracked the ball leaving the mat. Replaced a later %.1f mph reading.",
                     late.mph)).font(.footnote)

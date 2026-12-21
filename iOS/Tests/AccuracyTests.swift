@@ -211,18 +211,21 @@ extension AccuracyTests {
     let slow = Launch(mph: 20, elevation: 15, direction: 1, impactSeconds: 0.28, medianPixelError: 1)
     var late = early
     for i in late.indices { late[i].time += 0.04 }
-    XCTAssertTrue(ContrastTrack.needsConfirmation(departure: early, selected: late, launch: slow))
-    XCTAssertFalse(ContrastTrack.needsConfirmation(departure: early, selected: early, launch: slow))
-    XCTAssertFalse(ContrastTrack.needsConfirmation(departure: [], selected: late, launch: nil))
+    XCTAssertTrue(ContrastTrack.needsConfirmation(departureEnd: early.last?.time, selected: late, launch: slow))
+    XCTAssertFalse(ContrastTrack.needsConfirmation(departureEnd: early.last?.time, selected: early, launch: slow))
+    XCTAssertFalse(ContrastTrack.needsConfirmation(departureEnd: nil, selected: late, launch: nil))
     XCTAssertNil(Estimator.fit(early, c))
     let recovered = try XCTUnwrap(
       contrast.confirmedLaunch(departure: early, calibration: c, duration: 0.5))
     XCTAssertGreaterThanOrEqual(recovered.path.count, 8)
     let rescue = Analysis(times: [], track: recovered.path, launch: recovered.launch,
-      status: "Confirmed", confirmedDeparture: true)
+      status: "Confirmed", departureConfirmedAt: early.last?.time)
     var fallback = Analysis(times: [], track: early, launch: slow, status: "BallNet")
     XCTAssertTrue(rescue.needsFallback)
     XCTAssertEqual(rescue.choosingFallback(fallback).status, "BallNet")
+    // The second object starts after the detector lost the ball but
+    // before the independent contrast track ends.
+    XCTAssertLessThan(try XCTUnwrap(late.first).time, try XCTUnwrap(recovered.path.last).time)
     fallback.track = late
     let chosen = rescue.choosingFallback(fallback)
     XCTAssertEqual(chosen.replacedTrailLaunch?.mph, slow.mph)
@@ -231,7 +234,7 @@ extension AccuracyTests {
     XCTAssertEqual(rescue.choosingFallback(fallback).launch?.mph, recovered.launch.mph)
     XCTAssertTrue(rescue.choosingFallback(fallback).needsFallback)
     XCTAssertFalse(ContrastTrack.needsConfirmation(
-      departure: early, selected: late, launch: recovered.launch))
+      departureEnd: early.last?.time, selected: late, launch: recovered.launch))
     XCTAssertEqual(recovered.launch.mph, 133.47, accuracy: 2)
     XCTAssertEqual(recovered.launch.direction, 0, accuracy: 1)
     XCTAssertNil(contrast.confirmedLaunch(

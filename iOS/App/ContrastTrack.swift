@@ -183,12 +183,12 @@ extension ContrastTrack {
   /// track that overlaps the departure, or already reaches half the minimum
   /// recovery speed, always retains priority.
   static func needsConfirmation(
-    departure: [Detection], selected: [Detection], launch: Launch?
+    departureEnd: TimeInterval?, selected: [Detection], launch: Launch?
   ) -> Bool {
-    guard let last = departure.last else { return false }
+    guard let departureEnd else { return false }
     guard let launch else { return true }
     guard let first = selected.first else { return false }
-    return first.time > last.time && launch.mph < 45
+    return first.time > departureEnd && launch.mph < 45
   }
 
   /// Independent foreground subtraction must continue the early trajectory

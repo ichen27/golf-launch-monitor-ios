@@ -422,20 +422,22 @@ struct Analysis: Codable {
   var contrastCheck: Launch?
   var driverRecovery: Bool?
   var originalDriverLaunch: Launch?
-  var confirmedDeparture: Bool?
+  // End of the four matched detector frames. Later contrast observations
+  // can overlap a separate, slower track such as the club follow-through.
+  var departureConfirmedAt: TimeInterval?
   var replacedTrailLaunch: Launch?
 
   // A recovery after a dense no-read must not suppress a plausible patch
   // or original-pack fit. Prefer the confirmed track only for late motion.
   var needsFallback: Bool {
-    launch == nil || (confirmedDeparture == true && replacedTrailLaunch == nil)
+    launch == nil || (departureConfirmedAt != nil && replacedTrailLaunch == nil)
   }
 
   func choosingFallback(_ alternative: Analysis) -> Analysis {
-    guard confirmedDeparture == true, launch != nil else { return alternative }
+    guard departureConfirmedAt != nil, launch != nil else { return alternative }
     guard let other = alternative.launch else { return self }
     guard ContrastTrack.needsConfirmation(
-      departure: track, selected: alternative.track, launch: other) else { return alternative }
+      departureEnd: departureConfirmedAt, selected: alternative.track, launch: other) else { return alternative }
     var retained = self
     retained.replacedTrailLaunch = other
     return retained
@@ -670,7 +672,7 @@ enum Analyzer {
     }
     var recoveredDeparture = false
     if let duration, ContrastTrack.needsConfirmation(
-      departure: departure, selected: tracker.best, launch: result)
+      departureEnd: departure.last?.time, selected: tracker.best, launch: result)
     {
       // Decode only the small confirmation window when the original
       // detector lost a fast departure. Keep the usual path cost unchanged.
@@ -718,7 +720,7 @@ enum Analyzer {
       detectorName: recovered ? "Driver recovery" : (useNetwork ? source : nil),
       contrastCheck: comparison, driverRecovery: recovered ? true : nil,
       originalDriverLaunch: recovered ? firstFit : nil,
-      confirmedDeparture: recoveredDeparture ? true : nil,
+      departureConfirmedAt: recoveredDeparture ? departure.last?.time : nil,
       replacedTrailLaunch: recoveredDeparture ? firstFit : nil,
       rotationWindows: result != nil && models != nil ? votes.count : nil,
       strongRotationWindows: votes.compactMap { $0 }.filter { $0.score >= 0.7 }.count)
