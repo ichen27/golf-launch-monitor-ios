@@ -15,12 +15,13 @@ final class StereoFloorTests: XCTestCase {
   // bounded noise to each camera in three successive pairs at the same mount.
   private func render(_ height: Double, time: Double, seed: UInt32, clear: Bool = false,
     step: Double = 0, nearLevel: Bool = false, noisyHD: Bool = false,
-    pitchDegrees: Double = 43, clutter: Bool = false) -> [StereoPair] {
+    pitchDegrees: Double = 43, clutter: Bool = false, landscape: Bool = false) -> [StereoPair] {
     let w = noisyHD ? 1920 : 960, h = noisyHD ? 1080 : 540
     let ratio = Double(w) / 960
     let pitch = pitchDegrees * Double.pi / 180
     var down = nearLevel ? simd_normalize(SIMD3<Double>(1, 0, 0.04)) : SIMD3<Double>(0.8, 0, 0.6)
     if noisyHD { down = SIMD3(cos(pitch), 0, sin(pitch)) }
+    if landscape { down = SIMD3(0, cos(pitch), sin(pitch)) }
     let t = SIMD3<Double>(0.0175, -0.0002, 0.0001)
     var state = seed
     var noise = [UInt8](repeating: 0, count: w * h)
@@ -33,7 +34,7 @@ final class StereoFloorTests: XCTestCase {
     var main = ultra
     if !clear {
       // Smooth only the Ultra region covering Main’s visible floor in HD.
-      let xs = noisyHD ? 925..<1470 : 1..<(w - 1)
+      let xs = noisyHD ? (landscape ? 430..<1500 : 925..<1470) : 1..<(w - 1)
       let ys = noisyHD ? 220..<860 : 1..<(h - 1)
       for _ in 0..<(noisyHD ? 12 : 1) {
         for y in ys {
@@ -45,10 +46,12 @@ final class StereoFloorTests: XCTestCase {
         }
         noise = ultra
       }
-      for y in 0..<h {
-        for x in (w / 2)..<w {
+      // Shallow side views have no usable texture above the horizon.
+      let startY = landscape && pitchDegrees < 45 ? h / 2 : 0
+      for y in startY..<h {
+        for x in (landscape ? 0 : w / 2)..<w {
           let a = SIMD3<Double>((Double(x) / ratio - 480) / 684, (Double(y) / ratio - 270) / 685, 1)
-          var floor = height + (y < h / 2 ? step : 0)
+          var floor = height + ((landscape ? x < w / 2 : y < h / 2) ? step : 0)
           if clutter {
             // A narrow upright face to the right, a thin strip on the
             // surface and a chair leg on the left. Only the renderer
@@ -95,6 +98,41 @@ final class StereoFloorTests: XCTestCase {
         ultra: StereoFrame(width: w, height: h, luma: capture(ultra),
           fx: 359 * ratio, fy: 360 * ratio, cx: cx - 0.5, cy: cy - 0.5, pts: pts + 0.004),
         rotation: matrix_identity_double3x3, translation: t, up: -down)
+    }
+  }
+
+  func testNoisyLandscapeTrailAndLeadPlanes() throws {
+    for (pitch, height) in [(14.0, 0.72), (52.38, 0.46), (60.0, 1.85)] {
+      let pairs = render(height, time: 1, seed: 234, noisyHD: true,
+        pitchDegrees: pitch, landscape: true)
+      let comparison = StereoFloor.compare(pairs)
+      let result = comparison.floor
+      XCTAssertNotNil(comparison.sparse)
+      XCTAssertTrue(result.accepted, "Pitch \(pitch): \(result)")
+      XCTAssertEqual(try XCTUnwrap(result.heightMeters), height, accuracy: 0.05)
+    }
+  }
+
+  func testRejectsIncorrectLandscapeOrientationAndTilt() {
+    let pairs = [1.0, 2.0].map { render(0.84, time: $0, seed: 234, pitchDegrees: 60, landscape: true)[0] }
+    for up in [SIMD3<Double>(0, 0.5, -sqrt(0.75)), SIMD3(0, -0.1, -sqrt(0.99)),
+      SIMD3(0.05, -sqrt(0.2475), -sqrt(0.75)), SIMD3(0.8, 0, -0.6)] {
+      let invalid = pairs.map { StereoPair(main: $0.main, ultra: $0.ultra, rotation: $0.rotation,
+        translation: $0.translation, up: up) }
+      let result = StereoFloor.estimate(invalid)
+      XCTAssertFalse(result.accepted)
+      XCTAssertNil(result.heightMeters)
+      XCTAssertNil(result.fits)
+    }
+  }
+
+  func testRejectsTwoLandscapeLevelsAndOutOfRangeHeight() {
+    for (pitch, height, step) in [(17.0, 0.84, 0.4), (60.0, 0.41, 0.0), (14.0, 2.0, 0.0)] {
+      let pairs = [1.0, 2.0].map { render(height, time: $0, seed: 234, step: step,
+        pitchDegrees: pitch, landscape: true)[0] }
+      let result = StereoFloor.estimate(pairs)
+      XCTAssertFalse(result.accepted, "\(result)")
+      XCTAssertNil(result.heightMeters)
     }
   }
 
