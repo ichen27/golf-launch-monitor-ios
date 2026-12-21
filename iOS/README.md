@@ -46,6 +46,20 @@ Each take includes a silent H.264 `swing.mov` and `capture.json`. Guest saves in
 
 New continuous takes include optional `continuous.timing.poseSamples`. Each entry gives seconds relative to the movie clock and the latest available gravity-derived up vector in sensor coordinates (`upRaw`, an array of three numbers). Missing or stale motion leaves the vector absent. The first and last written frames are retained. Sampling starts about every half second and becomes less frequent on long takes to stay within 4,096 entries. Compare tilt and roll near a strike against the original setup. Sensor delay and sparse samples limit timing precision. These values cannot detect a slide or rotation around the vertical axis.
 
+## Optional 3D mat scan
+
+On a new **Play → Range → Behind** setup, turn on **3D mat scan** and tap **Set up camera**. The switch starts off. It compares a handheld ARKit measurement with the mounted camera. It never fills in your height, sets aim, starts a round or changes scores. **Skip scan** goes to ordinary setup, including on unsupported phones.
+
+1. Hold the phone upright. Move it sideways over at least 25 cm while looking at the hitting mat. Dots show detected horizontal surfaces. Make sure the dots are on the top of the mat. The floor beside it can be a different height.
+2. Tap a recognizable mark A, then another mark B at least 40 cm farther toward the target on the same surface. Choose points you can find again from the stand. Two small removable tape marks on the mat work well. Keep both clear of the hitting spot.
+3. Mount the phone in the usual Behind position. Keep both marks in frame. When the bar fills, tap **Compare in camera**. Dimple stops AR tracking and starts its high-speed camera. Loss of tracking can require a new sweep.
+4. Tap the same A and B in the 240 fps view. The first tap freezes one frame. Orange rings reveal the scan predictions after the second tap. Crosses show your taps. The two distances use pixels in the 960 × 540 analysis image. Use the circular arrow to mark another frame. If the points are cropped or fewer than 20 pixels apart, tap **Scan again** and choose marks farther apart near the center of the view.
+5. Measure from the top of the mat to the active lens and enter decimal feet in **Tape measure** to see the difference. Save a screenshot if you want to keep the result. **Continue to setup** discards the comparison. Enter the measured height and align the target in regular setup as usual.
+
+The scan keeps no room map, video or landmarks on disk. A tilt change of 2° blocks the comparison. Phone translation, rotation about vertical, focus changes and tap placement can all affect the distances. Even a small mismatch cannot verify ball speed or intended aim. For a repeatability test, remove and remount the phone between trials. Include failed scans and compare with a tape measure and a known target line.
+
+The simulator has no live AR tracking. On a Mac with Xcode and an iPhone simulator, `bash ci/mat-scan.sh` type-checks the scanner against the iPhone SDK and runs the geometry and setup tests in a temporary simulator test host without Unity. It tests the fallback and a synthetic comparison. Use a full device build to check actual tracking and the camera switch.
+
 ## Remember camera settings
 
 For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
