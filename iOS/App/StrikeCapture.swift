@@ -129,8 +129,8 @@ struct StrikeCapture {
   let recordedAt = Date()
 }
 
-/// Confined to the camera's serial output queue. Delay committing the short pre-impact
-/// buffer to disk until a golfer chooses to keep it, including a missed read.
+/// Confined to the camera's serial output queue. A review hint requests a copy
+/// of the compressed video and never enters burst processing or scoring.
 final class StrikeProcessor {
   struct Placement {
     let lensCM, teeMM: Int
@@ -176,6 +176,7 @@ final class StrikeProcessor {
     let placementError: String?
     let burst: StrikeCapture?
     let exposure: Double
+    var reviewTime: Double?
   }
   // Keep the camera processor and its portable optical audit independent of model loading.
   struct LeadTrigger {
@@ -193,6 +194,7 @@ final class StrikeProcessor {
   private var lastUpdate = -Double.infinity
   private var pose: (tilt: Double, roll: Double, fov: Double)?
   private var cooldown = -Double.infinity
+  private var lastReview = -Double.infinity
   private var revision: Int?
   private var lastTime = -Double.infinity
 
@@ -294,7 +296,10 @@ final class StrikeProcessor {
       clear()
       // A new club, an edit or a completed save invalidates the lock but
       // must not re-arm on the same departure in the 650 ms cooldown.
-      if time <= lastTime { cooldown = -Double.infinity }
+      if time <= lastTime {
+        cooldown = -Double.infinity
+        lastReview = -Double.infinity
+      }
       lastUpdate = -Double.infinity
       self.revision = revision
     }
@@ -305,6 +310,7 @@ final class StrikeProcessor {
       clear()
     }
     var burst: StrikeCapture?
+    var reviewTime: Double?
     var clubEdge: StrikeSample?
     // Show stable detections even during alignment. Never carry a lock or
     // pre-impact frames across a change in capture eligibility.
@@ -350,6 +356,12 @@ final class StrikeProcessor {
           time: time, closeFOV: close ? fov : nil, inZone: inZone, leadCue: cue)
         clubEdge = preview(luma, pitch: stride)
       }
+      // The tracker can release its lock on this very frame. Keep the original
+      // address time before clearing it, even between preview updates.
+      if aligned, !close, aim.foam == nil, pose != nil, let rest = tracker?.reviewRest,
+        rest.time - lastReview > 1.3 {
+        reviewTime = rest.time
+      }
       if pose != nil && tracker?.locked == nil && samples == nil {
         // A rejected obstruction ends this address without a saved attempt.
         // Do not carry earlier pixels into the next ball's reference frame.
@@ -378,6 +390,7 @@ final class StrikeProcessor {
         // pass the complete trajectory fit. No cooldown on rejected motion.
         if tracker?.recoveredCover != true || candidate.launch != nil {
           burst = candidate
+          reviewTime = nil
           cooldown = time + 0.65
         }
         clear()
@@ -385,11 +398,12 @@ final class StrikeProcessor {
     } else {
       clear()
     }
-    guard burst != nil || time - lastUpdate >= 0.08 else { return nil }
+    if let reviewTime { lastReview = reviewTime }
+    guard burst != nil || reviewTime != nil || time - lastUpdate >= 0.08 else { return nil }
     lastUpdate = time
     return Update(
       tilt: tilt, roll: roll, ball: aligned ? tracker?.locked : nil, detected: tracker?.detected,
       clubEdge: clubEdge, placementError: tracker?.placementError,
-      burst: burst, exposure: exposure)
+      burst: burst, exposure: exposure, reviewTime: reviewTime)
   }
 }

@@ -109,31 +109,52 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
   }
 
+  private var reviewSequence = 0
+
   func keepHistory(
-    club: String, foam: PracticeBall?, completion: @escaping (Result<Double, Error>) -> Void
+    club: String, foam: PracticeBall?, golferID: UUID? = nil,
+    completion: @escaping (Result<Double, Error>) -> Void
   ) {
     queue.async {
-      guard let history = self.history, let size = self.dimensions, let lens = self.lens,
-        self.historyFOV > 0, self.historyFOV < 180
-      else {
-        DispatchQueue.main.async { completion(.failure(Issue("No active video history."))) }
-        return
-      }
-      let info = CaptureInfo(
-        fps: self.rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
-        iso: Double(lens.iso), camera: lens.localizedName, demo: false)
-      let up = self.motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
-      let clip = FullSwingClip(
-        id: UUID(), requestedAt: Date(), club: club, mount: .landscape, capture: info,
-        viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil,
-        focalPixels: Double(size.width) / (2 * tan(self.historyFOV * .pi / 360)),
-        upRaw: up, configuredReadoutSeconds: nil, foam: foam,
-        impactPosition: self.closeMode ? .trail : .lead)
-      history.store(clip, impact: nil) { result in
-        DispatchQueue.main.async {
-          completion(result.map { $0.clock?.seconds.last ?? 0 })
-        }
-      }
+      self.storeHistory(club: club, foam: foam, golferID: golferID, review: nil,
+        completion: completion)
+    }
+  }
+
+  // This runs inside onFrame. Register the request on the sample queue before
+  // a concurrent stop can drain the encoder. Never wait for the main thread.
+  func keepReview(
+    club: String, golferID: UUID?, session: UUID, lastSeen: Double, now: Double,
+    completion: @escaping (Result<Double, Error>) -> Void
+  ) {
+    dispatchPrecondition(condition: .onQueue(queue))
+    reviewSequence += 1
+    let review = FullSwingClip.Automatic(session: session, sequence: reviewSequence,
+      detectedAt: Date().addingTimeInterval(lastSeen - now), reviewOnly: true)
+    storeHistory(club: club, foam: nil, golferID: golferID, review: review,
+      impact: lastSeen, completion: completion)
+  }
+
+  private func storeHistory(
+    club: String, foam: PracticeBall?, golferID: UUID?, review: FullSwingClip.Automatic?,
+    impact: Double? = nil, completion: @escaping (Result<Double, Error>) -> Void
+  ) {
+    guard let history, let size = dimensions, let lens, historyFOV > 0, historyFOV < 180 else {
+      DispatchQueue.main.async { completion(.failure(Issue("No active video history."))) }
+      return
+    }
+    let info = CaptureInfo(
+      fps: rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
+      iso: Double(lens.iso), camera: lens.localizedName, demo: false)
+    let up = motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
+    let clip = FullSwingClip(
+      id: UUID(), requestedAt: review?.detectedAt ?? Date(), club: club, mount: .landscape,
+      capture: info, viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil,
+      focalPixels: Double(size.width) / (2 * tan(historyFOV * .pi / 360)),
+      upRaw: up, configuredReadoutSeconds: nil, automatic: review, foam: foam,
+      impactPosition: closeMode ? .trail : .lead, golferID: golferID)
+    history.store(clip, impact: impact) { result in
+      DispatchQueue.main.async { completion(result.map { $0.clock?.seconds.last ?? 0 }) }
     }
   }
 

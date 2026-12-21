@@ -236,7 +236,8 @@ final class StrikeConfig {
       leadTrigger: trigger.map { net in
         StrikeProcessor.LeadTrigger(update: { net.update(rgb: $0) }, reset: { net.reset() })
       })
-    camera.onFrame = { [weak self, config] luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
+    camera.onFrame = { [weak self, weak camera, config, golferID]
+      luma, w, h, stride, time, fov, tilt, roll, exposure, chroma in
       let (aim, revision, marked) = config.snapshot()
       let ground = aim.flatMap {
         StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close)
@@ -247,6 +248,22 @@ final class StrikeConfig {
         exposure: exposure, chroma: chroma, inZone: ground?.contains)
       guard config.noteFrame(revision: revision, collecting: processor.collectingFlight,
         committed: update?.burst != nil), let update else { return }
+      if let lastSeen = update.reviewTime, let aim, let session = aim.sessionID {
+        camera?.keepReview(club: aim.club ?? "", golferID: golferID, session: session,
+          lastSeen: lastSeen, now: time) { [weak self] result in
+          guard let self, self.watching, !self.keeping,
+            (self.sessionID ?? self.standaloneID) == session else { return }
+          switch result {
+          case .success:
+            let message = "Possible swing saved in Clips · review only"
+            self.historyStatus = message
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+              if self?.historyStatus == message { self?.historyStatus = "" }
+            }
+          case .failure(let error): self.historyStatus = error.localizedDescription
+          }
+        }
+      }
       // Copy only sparse intensities before releasing the borrowed sensor plane.
       let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
       // As soon as the processor commits an attempt the frames are owned.
@@ -444,7 +461,8 @@ final class StrikeConfig {
     guard active, watching, !keeping, historyError == nil else { return }
     keeping = true
     historyStatus = "Saving video…"
-    camera.keepHistory(club: club, foam: useFoam ? SetupBallPreference.foamProfile() : nil) {
+    camera.keepHistory(club: club, foam: useFoam ? SetupBallPreference.foamProfile() : nil,
+      golferID: golferID) {
       [weak self] result in
       guard let self else { return }
       self.keeping = false
