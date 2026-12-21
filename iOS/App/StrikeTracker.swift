@@ -27,6 +27,9 @@ final class StrikeTracker {
   private var delayedByCue = false
   private(set) var confirmedLeadCue: Double?
   private var outgoing = [StrikeSample]()
+  private var coveredTrack = [StrikeSample]()
+  private var exposedFrames = 0
+  private(set) var recoveredCover = false
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
 
@@ -46,6 +49,7 @@ final class StrikeTracker {
     closeFOV: Double? = nil, inZone: ((StrikeSample) -> Bool)? = nil, leadCue: Bool = false
   ) -> [StrikeSample]? {
     confirmedLeadCue = nil
+    recoveredCover = false
     guard width > 0, height > 0, time.isFinite, (0..<Double(width)).contains(seedX),
       (0..<Double(height)).contains(seedY),
       stride >= width
@@ -82,6 +86,8 @@ final class StrikeTracker {
       lastCover = nil
       leadCandidate = nil
       delayedByCue = false
+      coveredTrack.removeAll(keepingCapacity: true)
+      exposedFrames = 0
       outgoing.removeAll(keepingCapacity: true)
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
@@ -103,6 +109,16 @@ final class StrikeTracker {
       case .clear:
         break
       }
+      // A club present when the lock was acquired can leave a permanent
+      // difference beside the ball. Check the newly exposed surface and
+      // follow a separate series of bright moving disks during that cover.
+      if lastCover != nil {
+        if absence < 0.075, let point = coveredBall(frame, rest: rest) {
+          coveredTrack.append(point)
+        }
+        exposedFrames = !partial && frame.exposed(at: rest, reference: background)
+          ? exposedFrames + 1 : 0
+      }
     }
     if absence >= 0.075 {
       // A moving reflection on the head can resemble a flight. After cover
@@ -119,6 +135,20 @@ final class StrikeTracker {
         return result
       }
       if absence >= 0.120 {
+        // Wait through the complete return window. The processor must also
+        // verify the ordinary geometric launch fit before committing a burst.
+        // Retain the original optical samples for compact, slow launches
+        // that never separated enough to measure a moving foreground disk.
+        let track = coveredTrack.count >= 4 ? coveredTrack
+          : Array(outgoing.prefix { $0.time - rest.time < 0.075 })
+        if exposedFrames >= 3, track.count >= 4, let last = track.last,
+          (last.x - rest.x) * direction > Double(width) * 0.20 {
+          let result = [rest] + track
+          recoveredCover = true
+          confirmedLeadCue = leadCandidate
+          reset()
+          return result
+        }
         reset()
         return nil
       }
@@ -145,6 +175,8 @@ final class StrikeTracker {
   }
 
   private func reset() {
+    coveredTrack.removeAll(keepingCapacity: true)
+    exposedFrames = 0
     partialFrames = 0
     leadCandidate = nil
     delayedByCue = false
@@ -230,6 +262,36 @@ final class StrikeTracker {
     }
   }
 
+  private func coveredBall(_ frame: Frame, rest: StrikeSample) -> StrikeSample? {
+    let last = coveredTrack.last ?? rest
+    let dt = frame.time - last.time
+    let d = rest.diameter
+    guard dt > 0, dt <= 0.018, (12...40).contains(d) else { return nil }
+    let reach = min(16 * d, 110 * dt * max(last.diameter, d) / 0.04267)
+    var x = last.x + direction * reach / 2, y = last.y
+    var rx = reach / 2, ry = reach
+    if coveredTrack.count >= 2 {
+      let earlier = coveredTrack[coveredTrack.count - 2]
+      let scale = dt / (last.time - earlier.time)
+      x = last.x + (last.x - earlier.x) * scale
+      y = last.y + (last.y - earlier.y) * scale
+      rx = 0.6 * d + 0.25 * hypot(x - last.x, y - last.y)
+      ry = rx
+    }
+    return frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background) { p in
+      let dx = direction * (p.x - last.x)
+      let dy = p.y - last.y
+      guard dx > 0.38 * d, hypot(dx, dy) <= reach, abs(dy) <= 1.8 * dx,
+        (p.x - rest.x) * direction > d, abs(p.diameter - last.diameter) < 0.32 * d
+      else { return nil }
+      if !coveredTrack.isEmpty {
+        let ax = last.x - rest.x, ay = last.y - rest.y
+        guard abs(ax * dy - ay * (p.x - last.x)) < 0.35 * d * hypot(ax, ay) else { return nil }
+      }
+      return hypot(x - p.x, y - p.y) / rx + abs(p.diameter - last.diameter) / d
+    }
+  }
+
   private func flight(_ frame: Frame, rest: StrikeSample, retry: Bool) -> StrikeSample? {
     let prior = outgoing.last ?? rest
     let d = rest.diameter
@@ -284,6 +346,92 @@ extension StrikeTracker {
     let time: Double
 
     enum Cover { case clear, local, wide }
+
+    // A textured patch similar to the surrounding mat must replace the
+    // bright ball. Reject dark or uniform occluders and a returning ball.
+    func exposed(at rest: StrikeSample, reference: [UInt8]) -> Bool {
+      var center = 0, surroundings = 0, old = 0, squares = 0, count = 0
+      var rim = 0, rimSquares = 0
+      for v in Self.rays {
+        let x = Int((rest.x + 1.6 * rest.diameter * v.x).rounded())
+        let y = Int((rest.y + 1.6 * rest.diameter * v.y).rounded())
+        guard x >= 0, x < width, y >= 0, y < height else { continue }
+        let u = Int((rest.x + 0.28 * rest.diameter * v.x).rounded())
+        let w = Int((rest.y + 0.28 * rest.diameter * v.y).rounded())
+        let value = Int(image[w * pitch + u])
+        center += value
+        squares += value * value
+        old += Int(reference[w * width + u])
+        surroundings += Int(image[y * pitch + x])
+        // A patterned patch on a smooth club can mimic turf in the center.
+        // Require texture on the same inner ring used by the cover test.
+        let rx = Int((rest.x + 0.80 * rest.diameter * v.x).rounded())
+        let ry = Int((rest.y + 0.80 * rest.diameter * v.y).rounded())
+        let edge = Int(image[ry * pitch + rx])
+        rim += edge
+        rimSquares += edge * edge
+        count += 1
+      }
+      return count >= 16 && old - center >= 20 * count && abs(surroundings - center) < 25 * count
+        && count * squares - center * center >= 9 * count * count
+        && count * rimSquares - rim * rim >= 9 * count * count
+    }
+
+    // On a bright mat the outline can merge into the turf. Use foreground
+    // pixels brighter than the stored frame, never a predicted position.
+    func movingDisk(x: Double, y: Double, rx: Double, ry: Double, rest: StrikeSample,
+      reference: [UInt8], score: (StrikeSample) -> Double?) -> StrikeSample? {
+      let d = rest.diameter
+      let half = Int(d * 1.3)
+      let white = Int(reference[Int(rest.y) * width + Int(rest.x)])
+      // A fixed threshold makes the same blurred disk appear to shrink as
+      // it crosses from bright mat to dark floor. Use local half contrast.
+      let step = max(3, Int(d / 3))
+      let left = max(half, Int(x - rx)), right = min(width - 1 - half, Int(x + rx))
+      let top = max(half, Int(y - ry)), bottom = min(height - 1 - half, Int(y + ry))
+      guard left <= right, top <= bottom else { return nil }
+      func foreground(_ u: Int, _ v: Int) -> Bool {
+        let value = Int(image[v * pitch + u])
+        let old = Int(reference[v * width + u])
+        return value >= 90 && value - old > 16 && 2 * value >= white + old
+      }
+      var best: StrikeSample?
+      var cost = Double.infinity
+      var attempts = 0
+      for j in stride(from: top, through: bottom, by: step) {
+        for i in stride(from: left, through: right, by: step) {
+          guard foreground(i, j), foreground(i - step, j), foreground(i + step, j),
+            foreground(i, j - step), foreground(i, j + step) else { continue }
+          if let best, hypot(best.x - Double(i), best.y - Double(j)) < d { continue }
+          attempts += 1
+          if attempts > 12 { return best }
+          var n = 0, sx = 0, sy = 0, square = 0
+          for v in (j - half)...(j + half) {
+            for u in (i - half)...(i + half) where foreground(u, v) {
+              n += 1
+              sx += u - i
+              sy += v - j
+              square += (u - i) * (u - i) + (v - j) * (v - j)
+            }
+          }
+          let area = Double(n)
+          let diameter = sqrt(4 * area / .pi)
+          let dx = Double(sx) / area, dy = Double(sy) / area
+          // A filled disk has mean squared radius d²/8. A streak or
+          // disconnected reflections spread farther around their centroid.
+          let variance = Double(square) / area - dx * dx - dy * dy
+          guard diameter > 0.72 * d, diameter < 1.65 * d,
+            variance < 1.4 * diameter * diameter / 8 else { continue }
+          let ball = StrikeSample(x: Double(i) + dx, y: Double(j) + dy,
+            diameter: diameter, time: time)
+          if let value = score(ball), value < cost {
+            cost = value
+            best = ball
+          }
+        }
+      }
+      return best
+    }
 
     // Compare two sparse rings with the stationary camera image. A moving
     // ball by itself covers only a small arc just outside its old position.
