@@ -185,6 +185,7 @@ final class StrikeConfig {
   private var placedZone = false
   private var pose: SIMD2<Double>?
   private var aimPose: SIMD2<Double>?
+  private var resetAfterMotion = false
   @Published private(set) var marking = false
   @Published private(set) var firstMark: CGPoint?
   @Published private(set) var target: CGPoint?
@@ -312,6 +313,7 @@ final class StrikeConfig {
       !tilt.isFinite || !roll.isFinite || abs(roll - aimPose.y) > 2 || abs(tilt - aimPose.x) > 2
     else { return }
     self.aimPose = nil
+    resetAfterMotion = !close
     marking = false
     firstMark = nil
     target = nil
@@ -322,12 +324,41 @@ final class StrikeConfig {
     refresh()
   }
 
+  // Never round a reading back into the accepted range while setup is blocked.
+  static func angleReadout(tilt: Double, roll: Double) -> (tilt: String, roll: String) {
+    let limits = StrikeProcessor.leadTilt
+    var down = String(format: "%.1f°", tilt)
+    var bank = String(format: "%+.1f°", roll)
+    if !limits.contains(tilt), limits.contains((tilt * 10).rounded() / 10) {
+      down = (tilt < limits.lowerBound ? "<" : ">") + down
+    }
+    if abs(roll) > StrikeProcessor.rollLimit, (abs(roll) * 10).rounded() / 10 <= StrikeProcessor.rollLimit {
+      bank = (roll < 0 ? "<" : ">") + bank
+    }
+    return (down, bank)
+  }
+
   var mountIssue: String? {
     guard let pose, pose.x.isFinite, pose.y.isFinite else { return "Waiting for camera and motion data…" }
     guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close)
     else { return nil }
-    let current = String(format: " · %.1f° down · %+.1f° roll", pose.x, pose.y)
-    return adjustment + current
+    if close || abs(pose.y) > 90 {
+      return adjustment + String(format: " · %.1f° down · %+.1f° roll", pose.x, pose.y)
+    }
+    // Keep the live readout off the capture queue. The targets are suggestions,
+    // and alignment above still accepts the full calibrated range.
+    let angles = Self.angleReadout(tilt: pose.x, roll: pose.y)
+    let tilt: String
+    if StrikeProcessor.leadTilt.contains(pose.x) {
+      tilt = "Tilt \(angles.tilt) in range"
+    } else {
+      let action = pose.x < StrikeProcessor.leadTilt.lowerBound ? "Tilt down" : "Reduce tilt"
+      tilt = "\(action) to 58° · now \(angles.tilt)"
+    }
+    let roll = abs(pose.y) > StrikeProcessor.rollLimit
+      ? "Level roll to 0° · now \(angles.roll)"
+      : "Roll \(angles.roll) in range"
+    return tilt + "\n" + roll
   }
 
   var setupIssue: String? {
@@ -338,6 +369,7 @@ final class StrikeConfig {
     if marking { return markError ?? (firstMark == nil
       ? "Tap the near end of a mat edge parallel to play."
       : "Tap farther along the same edge toward the target.") }
+    if resetAfterMotion { return "Phone moved. Box and aim reset.\nPlace the box, then tap Align target." }
     if !close && target == nil { return "Move the box onto the mat, then tap Align target." }
     guard let update else { return "Waiting for camera and motion data…" }
     guard ground != nil else { return "Move the box onto the mat and realign the target." }
@@ -493,6 +525,7 @@ final class StrikeConfig {
 
   func toggleAim() {
     guard !watching else { return }
+    resetAfterMotion = false
     marking = !marking && target == nil
     firstMark = nil
     target = nil
@@ -502,6 +535,7 @@ final class StrikeConfig {
 
   func mark(_ point: CGPoint) {
     guard !watching, mountIssue == nil else { return }
+    resetAfterMotion = false
     if aimPose == nil { aimPose = pose }
     if marking {
       guard let firstMark else {
@@ -511,8 +545,12 @@ final class StrikeConfig {
       // Direction selects the tracking side. The launch model still assumes
       // the prescribed mount, so a vertical line cannot calibrate a new yaw.
       let dx = point.x - firstMark.x
-      guard abs(dx) >= 90, abs(point.y - firstMark.y) <= abs(dx) * 0.6 else {
+      guard abs(dx) >= 90 else {
         markError = "Tap farther along the mat, across the screen."
+        return
+      }
+      guard abs(point.y - firstMark.y) <= abs(dx) * 0.6 else {
+        markError = "Line too steep. Tap along a mat edge\nthat runs across the screen."
         return
       }
       guard !close || dx > 0 else {

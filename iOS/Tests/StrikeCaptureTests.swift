@@ -361,6 +361,71 @@ extension StrikeCaptureTests {
     XCTAssertNil(session.trailMountIssue)
   }
 
+  @MainActor func testLeadGuidanceCorrectsBothAxesWithoutChangingTheMountLimits() throws {
+    let monitor = StrikeMonitor()
+    monitor.observePose(tilt: 38.98, roll: 5.28)
+    let shallow = try XCTUnwrap(monitor.mountIssue)
+    XCTAssertTrue(shallow.contains("Tilt down to 58°"))
+    XCTAssertTrue(shallow.contains("39.0°"))
+    XCTAssertTrue(shallow.contains("roll to 0°"))
+    XCTAssertTrue(shallow.contains("+5.3°"))
+    XCTAssertEqual(shallow.split(separator: "\n").count, 2)
+    monitor.observePose(tilt: 80, roll: -3.2)
+    let steep = try XCTUnwrap(monitor.mountIssue)
+    XCTAssertTrue(steep.contains("Reduce tilt to 58°"))
+    XCTAssertTrue(steep.contains("80.0°"))
+    XCTAssertTrue(steep.contains("-3.2°"))
+    for (tilt, roll) in [(45.0, -1.5), (75.0, 1.5)] {
+      monitor.observePose(tilt: tilt, roll: roll)
+      XCTAssertNil(monitor.mountIssue)
+    }
+    for (tilt, roll, reading) in [
+      (44.99, 0.0, "<45.0°"), (75.01, 0.0, ">75.0°"), (58.0, 1.51, ">+1.5°"), (58.0, -1.51, "<-1.5°"),
+    ] {
+      monitor.observePose(tilt: tilt, roll: roll)
+      XCTAssertTrue(monitor.mountIssue?.contains(reading) == true)
+    }
+    let close = StrikeMonitor(close: true)
+    close.observePose(tilt: 39, roll: 5)
+    XCTAssertTrue(close.mountIssue?.contains("52°") == true)
+  }
+
+  @MainActor func testLeadScoringIssueSeparatesShotLabFromScoredGames() throws {
+    let blocked = try XCTUnwrap(StrikeView.scoringIssue(missingSpinModel: true, shotLab: false, close: false))
+    XCTAssertTrue(blocked.contains("Asymmetric dots"))
+    XCTAssertTrue(blocked.contains("Shot Lab"))
+    XCTAssertNil(StrikeView.scoringIssue(missingSpinModel: true, shotLab: true, close: false))
+    XCTAssertNil(StrikeView.scoringIssue(missingSpinModel: false, shotLab: false, close: false))
+    let close = try XCTUnwrap(StrikeView.scoringIssue(missingSpinModel: true, shotLab: false, close: true))
+    XCTAssertFalse(close.contains("Asymmetric dots"))
+  }
+
+  @MainActor func testLeadExplainsResetAfterMotionUntilTheBoxIsPlacedAgain() throws {
+    let name = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let monitor = StrikeMonitor(defaults: defaults)
+    monitor.setLensHeight(try XCTUnwrap(SideLensHeight("5", position: .lead)))
+    monitor.observePose(tilt: 58, roll: 0)
+    monitor.mark(CGPoint(x: 400, y: 300))
+    monitor.toggleAim()
+    monitor.mark(CGPoint(x: 300, y: 270))
+    monitor.mark(CGPoint(x: 620, y: 270))
+    monitor.observePose(tilt: 59, roll: 0.5)
+    XCTAssertNotNil(monitor.target)
+    monitor.observePose(tilt: 39, roll: 5.3)
+    XCTAssertNil(monitor.target)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 320, y: 270))
+    XCTAssertEqual(monitor.guidance, monitor.mountIssue)
+    monitor.observePose(tilt: 58, roll: 0)
+    XCTAssertTrue(monitor.guidance.contains("Phone moved"))
+    XCTAssertTrue(monitor.guidance.contains("box"))
+    XCTAssertTrue(monitor.guidance.contains("aim"))
+    XCTAssertFalse(monitor.canStart)
+    monitor.mark(CGPoint(x: 400, y: 300))
+    XCTAssertFalse(monitor.guidance.contains("Phone moved"))
+  }
+
   @MainActor func testLeadChecksBothMarksAndDiscardsAFlippedSetup() {
     let monitor = StrikeMonitor()
     let near = CGPoint(x: 660, y: 310)
