@@ -236,6 +236,65 @@ struct MatScanProjection: Equatable {
   }
 }
 
+/// The caller supplies valid frames only while the same surface is tracked.
+/// A pause keeps the selection but invalidates the mounted measurement.
+struct MatScanContinuity {
+  enum Action { case accept, pause, reset }
+  fileprivate static let frameGap = 0.35
+  private var lastFrame: Double?
+  private var lastValid: Double?
+  private var didReset = false
+
+  mutating func step(time: Double, valid: Bool, hardLoss: Bool = false) -> Action {
+    let previous = lastFrame
+    lastFrame = time.isFinite && time >= 0 ? time : nil
+    let reference = lastValid ?? time
+    if hardLoss || lastFrame == nil || time < (previous ?? time) || time > reference + 1.5 {
+      lastValid = nil
+      defer { didReset = true }
+      return didReset ? .pause : .reset
+    }
+    guard valid, time != previous else { return .pause }
+    // A good frame after a callback gap starts a new clock. Require one
+    // more contiguous frame before using the measurements again.
+    lastValid = time
+    didReset = false
+    return time > reference + Self.frameGap ? .pause : .accept
+  }
+}
+
+/// Stabilize the orientation of the controls while sweeping a side camera.
+/// Ignore ambiguous gravity when looking almost straight down.
+struct MatScanRotation {
+  private var landscape = false
+  private var candidateSince: Double?
+  private var lastFrame: Double?
+
+  mutating func sideways(upX: Double, upY: Double, time: Double) -> Bool {
+    guard time.isFinite, time >= 0, upX.isFinite, upY.isFinite, hypot(upX, upY) > 0.14 else {
+      candidateSince = nil
+      return landscape
+    }
+    if let lastFrame, time < lastFrame || time > lastFrame + MatScanContinuity.frameGap {
+      candidateSince = nil
+    }
+    lastFrame = time
+    // Use different boundaries entering and leaving landscape near 45°.
+    let change = landscape ? upY < abs(upX) * 0.8 : upY > abs(upX) * 1.2
+    if !change {
+      candidateSince = nil
+    } else if let start = candidateSince {
+      if time >= start + 0.2 {
+        landscape.toggle()
+        candidateSince = nil
+      }
+    } else {
+      candidateSince = time
+    }
+    return landscape
+  }
+}
+
 /// Short-lived coaching thresholds, not evidence of absolute accuracy.
 /// A qualifying sweep is followed by a steady phone and stable landmarks.
 struct MatScanTracker {
@@ -265,6 +324,14 @@ struct MatScanTracker {
   private(set) var sweepProgress = 0.0
   private(set) var stillProgress = 0.0
 
+  /// Only resume within the same tracking epoch, as checked by MatScanContinuity.
+  mutating func pause() {
+    previousTime = nil
+    hold = nil
+    latest = nil
+    stillProgress = 0
+  }
+
   /// False discards this tracking epoch, including any previously tapped points.
   @discardableResult
   mutating func observe(
@@ -273,7 +340,7 @@ struct MatScanTracker {
   ) -> Bool {
     guard normal, time.isFinite, time >= 0, let pose = MatScanPose(camera),
       activePosition == nil || activePosition == position,
-      previousTime.map({ time > $0 && time - $0 <= 0.35 }) ?? true
+      previousTime.map({ time > $0 && time <= $0 + MatScanContinuity.frameGap }) ?? true
     else {
       self = Self()
       return false

@@ -130,6 +130,100 @@ final class MatScanTests: XCTestCase {
     }
   }
 
+  func testBriefLossRetainsSweepButRequiresFreshSteadyMount() {
+    var tracker = settled()
+    var continuity = MatScanContinuity()
+    XCTAssertEqual(continuity.step(time: 1.9, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 2, valid: false), .pause)
+    tracker.pause()
+    XCTAssertEqual(tracker.sweepProgress, 1)
+    XCTAssertEqual(tracker.stillProgress, 0)
+    XCTAssertNil(tracker.snapshot(now: 2))
+    for i in 0...7 {
+      let time = 2.1 + Double(i) / 10
+      XCTAssertEqual(continuity.step(time: time, valid: true), .accept)
+      XCTAssertTrue(tracker.observe(camera: camera(), time: time, normal: true, a: a, b: b))
+      if i < 6 { XCTAssertNil(tracker.snapshot(now: time)) }
+    }
+    XCTAssertNotNil(tracker.snapshot(now: 2.8))
+  }
+
+  func testCallbackGapPausesOnceAndRetainsPartialBaseline() {
+    var tracker = MatScanTracker()
+    var continuity = MatScanContinuity()
+    for (time, x) in [(0.0, Float(0)), (0.1, Float(0.125))] {
+      XCTAssertEqual(continuity.step(time: time, valid: true), .accept)
+      tracker.observe(camera: camera(x), time: time, normal: true, a: nil)
+    }
+    XCTAssertEqual(continuity.step(time: 0.46, valid: true), .pause)
+    tracker.pause()
+    XCTAssertEqual(tracker.sweepProgress, 0.5)
+    XCTAssertEqual(continuity.step(time: 0.56, valid: true), .accept)
+    XCTAssertTrue(tracker.observe(camera: camera(0.25), time: 0.56, normal: true, a: a))
+    XCTAssertEqual(tracker.sweepProgress, 1)
+    XCTAssertNil(tracker.snapshot(now: 0.56))
+  }
+
+  func testLongLossOrChangedWorldResetsOnceAndRecovers() {
+    var continuity = MatScanContinuity()
+    XCTAssertEqual(continuity.step(time: 1, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 1.2, valid: false), .pause)
+    XCTAssertEqual(continuity.step(time: 2.5, valid: false), .pause)
+    XCTAssertEqual(continuity.step(time: 2.51, valid: false), .reset)
+    XCTAssertEqual(continuity.step(time: 5, valid: false), .pause)
+    XCTAssertEqual(continuity.step(time: 6, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 8, valid: true), .reset)
+    XCTAssertEqual(continuity.step(time: 8.1, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 8.2, valid: false, hardLoss: true), .reset)
+    XCTAssertEqual(continuity.step(time: 8.3, valid: false, hardLoss: true), .pause)
+    XCTAssertEqual(continuity.step(time: 8.4, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 8.3, valid: true), .reset)
+    XCTAssertEqual(continuity.step(time: 8.5, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: .nan, valid: true), .reset)
+    XCTAssertEqual(continuity.step(time: .infinity, valid: true), .pause)
+    XCTAssertEqual(continuity.step(time: 0, valid: true), .accept)
+  }
+
+  func testRepeatedShortLossesNeverCompleteAHold() {
+    var tracker = settled()
+    var continuity = MatScanContinuity()
+    XCTAssertEqual(continuity.step(time: 1, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 1.35, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 1.65, valid: true), .accept)
+    XCTAssertEqual(continuity.step(time: 1.9, valid: true), .accept)
+    for i in 0..<40 {
+      let time = 2 + Double(i) / 10
+      let valid = !i.isMultiple(of: 5)
+      XCTAssertEqual(continuity.step(time: time, valid: valid), valid ? .accept : .pause)
+      if valid {
+        XCTAssertTrue(tracker.observe(camera: camera(), time: time, normal: true, a: a, b: b))
+      } else {
+        tracker.pause()
+      }
+      XCTAssertEqual(tracker.sweepProgress, 1)
+      XCTAssertNil(tracker.snapshot(now: time))
+    }
+  }
+
+  func testSideControlsRequireSustainedRotationAwayFromDiagonal() {
+    var rotation = MatScanRotation()
+    XCTAssertFalse(rotation.sideways(upX: -1, upY: 0, time: 0))
+    XCTAssertFalse(rotation.sideways(upX: 0, upY: 1, time: 0.1))
+    XCTAssertFalse(rotation.sideways(upX: -0.7, upY: 0.71, time: 0.2))
+    // A steep Lead camera has little vertical gravity left in the image.
+    XCTAssertFalse(rotation.sideways(upX: 0, upY: 0.26, time: 0.3))
+    XCTAssertTrue(rotation.sideways(upX: 0, upY: 0.26, time: 0.51))
+    for i in 6...20 {
+      let y = i.isMultiple(of: 2) ? 0.71 : 0.69
+      XCTAssertTrue(rotation.sideways(upX: -0.7, upY: y, time: Double(i) / 10))
+    }
+    XCTAssertTrue(rotation.sideways(upX: -1, upY: 0, time: 2.1))
+    XCTAssertTrue(rotation.sideways(upX: -0.01, upY: 0, time: 2.2))
+    XCTAssertTrue(rotation.sideways(upX: -1, upY: 0, time: 2.3))
+    XCTAssertTrue(rotation.sideways(upX: -1, upY: 0, time: 2.8))
+    XCTAssertFalse(rotation.sideways(upX: -1, upY: 0, time: 3.1))
+  }
+
   func testCloseAndStandardTrailPromptForTheirOwnMount() {
     let trail = MatScanPosition.trail
     XCTAssertNil(trail.mountIssue(camera: landscape(25), a: a, closeTrail: false))
@@ -267,6 +361,98 @@ final class MatScanTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    func testBriefLossNeverFlashesAnEmptyGuideOrAuthorizesAStaleMeasurement() {
+      var ui = MatScanFeedback()
+      var sample = MatScanGuide()
+      sample.meshes = [MatScanMesh()]
+      sample.centered = true
+      sample.sweep = 1
+      sample.selected = true
+      sample.ready = true
+      sample.still = 1
+      var visible = ui.present(sample, previous: MatScanGuide(), time: 0)
+      var publications = 0
+      for i in 1...60 {
+        if let update = ui.pause(visible, time: Double(i) / 60, message: "Recovering") {
+          publications += 1
+          visible = update
+        }
+        XCTAssertTrue(visible.mounted)
+        XCTAssertEqual(visible.meshes.count, 1)
+        XCTAssertEqual(visible.sweep, 1)
+        XCTAssertFalse(visible.ready)
+        XCTAssertEqual(visible.still, 0)
+      }
+      XCTAssertLessThanOrEqual(publications, 2)
+      XCTAssertEqual(visible.hint, "Recovering")
+      sample.ready = false
+      sample.still = 0
+      for i in 1...6 {
+        visible = ui.present(sample, previous: visible, time: 1 + Double(i) / 10)
+      }
+      XCTAssertNil(visible.issue)
+      XCTAssertFalse(visible.ready)
+    }
+
+    func testGridAndCrosshairIgnoreSingleFrameMissesButExpire() {
+      var ui = MatScanFeedback()
+      var sample = MatScanGuide()
+      sample.sweep = 1
+      sample.meshes = [MatScanMesh()]
+      sample.centered = true
+      var visible = ui.present(sample, previous: MatScanGuide(), time: 0)
+      let stableHint = visible.hint
+      for i in 1...30 {
+        var next = sample
+        if i % 2 == 1 {
+          next.meshes = []
+          next.centered = false
+        }
+        visible = ui.present(next, previous: visible, time: Double(i) / 15)
+        XCTAssertEqual(visible.meshes.count, 1)
+        XCTAssertEqual(visible.hint, stableHint)
+      }
+      sample.meshes = []
+      sample.centered = false
+      visible = ui.present(sample, previous: visible, time: 2.5)
+      XCTAssertTrue(visible.meshes.isEmpty)
+      XCTAssertFalse(visible.centered)
+    }
+
+    func testMountWarningDoesNotBlinkAtTheRollLimit() {
+      var ui = MatScanFeedback()
+      var sample = MatScanGuide()
+      sample.selected = true
+      sample.sweep = 1
+      var visible = sample
+      for i in 0..<30 {
+        sample.issue = i.isMultiple(of: 2) ? "Level the phone." : nil
+        visible = ui.present(sample, previous: visible, time: Double(i) / 15)
+        XCTAssertEqual(visible.hint, "Level the phone.")
+        XCTAssertFalse(visible.ready)
+      }
+      visible = ui.present(sample, previous: visible, time: 2.4)
+      XCTAssertNil(visible.issue)
+      sample.issue = "Level the phone."
+      visible = ui.present(sample, previous: visible, time: 2.5)
+      sample.issue = nil
+      sample.ready = true
+      visible = ui.present(sample, previous: visible, time: 2.6)
+      XCTAssertTrue(visible.ready)
+      XCTAssertNil(visible.issue)
+    }
+
+    func testFloorGridKeepsItsPitchAsTheDetectedRoomGrows() {
+      let narrow = MatScanMesh.gridLines(low: -2.7, high: 2.69, camera: 0)
+      let wider = MatScanMesh.gridLines(low: -2.7, high: 2.71, camera: 0)
+      XCTAssertGreaterThan(narrow.count, 25)
+      XCTAssertTrue(Set(narrow).isSubset(of: Set(wider)))
+      let huge = MatScanMesh.gridLines(low: -50, high: 100, camera: 12)
+      XCTAssertLessThanOrEqual(huge.count, 61)
+      XCTAssertTrue(huge.contains { abs($0 - 12) < 0.1 })
+      XCTAssertTrue(MatScanMesh.gridLines(low: 0.01, high: 0.02, camera: 1).isEmpty)
+    }
+
     func testComparisonFixtureUsesSameClockwiseSensorTransformAsBehind() throws {
       let scan = MatScanSnapshot.example
       let view = try XCTUnwrap(scan.projection(focal: 650, up: up))
