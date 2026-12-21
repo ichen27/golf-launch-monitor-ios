@@ -420,7 +420,7 @@ extension Session {
     if item.id == round?.id && persisted { round = item; return true }
     do {
       try item.save()
-      round = item
+      publishTrailSetup(item)
       rounds.insert(item, at: 0)
       return true
     } catch {

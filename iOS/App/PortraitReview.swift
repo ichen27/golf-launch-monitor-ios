@@ -74,6 +74,7 @@ struct PortraitReview: View {
               .foregroundStyle(caution).font(.subheadline)
             if result != nil { Text("Previous result retained").font(.caption.bold()) }
           }
+          if let mount = clip.capture.stereo { StereoDetails(mount: mount) }
           if let zone = clip.automatic?.zone {
             Label(
               zone.targetLine == nil

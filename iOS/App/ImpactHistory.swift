@@ -26,6 +26,9 @@ struct SavedImpact: Identifiable {
     let horizontalFOVDegrees, downTiltDegrees, rollDegrees, direction: Double?
     let sessionID: UUID?
     let groundScan: [String: Double]?
+    let stereo: StereoCalibration?
+    let lensCM, teeMM: Int?
+    let matAimPixels: [[Double]]?
     let close: Bool?
     let club: String?
     let practiceBall: PracticeBall?
@@ -378,6 +381,15 @@ private struct ImpactPlayback: View {
       Text(item.reading).font(.title.bold())
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
+      if let calibration = item.metadata.stereo {
+        if let height = calibration.heightMeters {
+          Text(String(format: "Stereo lens height %.1f cm", height * 100))
+            .font(.footnote).foregroundStyle(quiet)
+        } else {
+          Text("Stereo height unused · \(item.metadata.close == true ? "Fixed mount" : "Entered height")")
+            .font(.footnote).foregroundStyle(quiet)
+        }
+      }
       if let ball = item.metadata.practiceBall {
         Text(ball.summary).font(.footnote)
       } else {

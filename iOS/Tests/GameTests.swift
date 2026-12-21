@@ -1,6 +1,7 @@
 import AVFoundation
 import WebKit
 import XCTest
+import simd
 
 @testable import SwingScope
 
@@ -294,6 +295,94 @@ final class GameTests: XCTestCase {
 }
 
 extension GameTests {
+  private func trailStereoFixture() -> (Session, StereoTrial, CaptureInfo) {
+    let state = Session(golferID: UUID())
+    state.prepareHorizontal(.range, options: GameOptions())
+    state.beginTrailCapture()
+    state.demo = false
+    state.useTrailManualHeight(1.05)
+    state.calibration.up = V3(0, 0.8, -0.6)
+    state.calibration.focal = 660
+    let info = CaptureInfo(fps: 240, width: 1920, height: 1080,
+      exposure: 0.001, iso: 100, camera: "Test", demo: false)
+    state.format = info
+    let frame = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1368, fy: 1368,
+      cx: 960, cy: 540, pts: 0)
+    let pair = StereoPair(main: frame, ultra: frame, rotation: matrix_identity_double3x3,
+      translation: SIMD3(0.017, 0, 0), up: V3(0, -0.8, -0.6))
+    var trial = StereoTrial()
+    trial.pairs = Array(repeating: .init(pair), count: 3)
+    trial.floor = StereoFloorResult(heightMeters: 0.932, accepted: true, reason: "Test")
+    trial.highSpeed = .init(frame)
+    trial.measuredIntrinsics = true
+    trial.configuredFPS = 240
+    var cadence = StereoCadence()
+    for frame in 0...144 { cadence.append(Double(frame) / 240) }
+    trial.cadence = cadence
+    trial.checkGravity(pair.up)
+    trial.stillness = StereoHandoffResult(accepted: true)
+    trial.handoff = StereoHandoffResult(accepted: true)
+    return (state, trial, info)
+  }
+
+  func testTrailStereoAppliesScaleWithoutSettingAimAndFreezesBeforeAnalysis() throws {
+    let (state, trial, info) = trailStereoFixture()
+    state.applyTrailStereo(trial)
+    XCTAssertEqual(state.calibration.height, 0.932)
+    XCTAssertEqual(state.calibration.focal, 684)
+    XCTAssertNil(state.calibration.matStart)
+    let up = state.calibration.up
+    let uncertain = state.trailCaptureInfo(info, up: up)
+    XCTAssertEqual(uncertain.stereo?.trial.id, trial.id)
+    XCTAssertNil(uncertain.stereo?.address)
+    var placement = state.calibration
+    placement.ball = Pixel(479.5, 269.5)
+    placement.matStart = Pixel(479.5, 350)
+    placement.target = Pixel(479.5, 150)
+    let capture = state.trailCaptureInfo(info, up: up, placement: placement)
+    let shot = Shot(calibration: placement, capture: capture, reference: Reference())
+    let archived = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(shot))
+    XCTAssertNil(archived.analysis)
+    XCTAssertEqual(archived.capture.stereo?.address?.pixel960, placement.ball)
+    XCTAssertNotNil(archived.capture.stereo?.address?.forward)
+    XCTAssertEqual(archived.capture.stereo?.manualHeightMeters, 1.05)
+    state.observeTrailStereo(up: V3(0, 1, 0), info: info)
+    state.observeTrailStereo(up: up, info: info)
+    XCTAssertTrue(state.trailStereoBlocking)
+    XCTAssertNil(state.trailCaptureInfo(info, up: up).stereo?.heightMeters)
+    XCTAssertEqual(state.calibration.height, 1.05)
+    XCTAssertEqual(state.calibration.focal, 660)
+    XCTAssertEqual(archived.capture.stereo?.heightMeters, 0.932)
+  }
+
+  func testTrailStereoFailureManualOverrideRestartAndScanIsolation() throws {
+    let (state, trial, info) = trailStereoFixture()
+    let up = state.calibration.up
+    var failed = trial
+    failed.floor = StereoFloorResult(reason: "Weak surface")
+    state.applyTrailStereo(failed)
+    XCTAssertTrue(state.trailStereoBlocking)
+    state.useTrailManualHeight(1.1)
+    XCTAssertFalse(state.trailStereoBlocking)
+    XCTAssertEqual(state.trailCaptureInfo(info, up: up).stereo?.trial.floor?.reason, "Weak surface")
+    state.retryTrailStereo()
+    state.applyTrailStereo(trial)
+    state.useTrailManualHeight(1.15)
+    XCTAssertEqual(state.calibration.height, 1.15)
+    XCTAssertNotNil(state.trailCaptureInfo(info, up: up).stereo?.invalidationReason)
+    state.beginTrailCapture()
+    XCTAssertNil(state.trailCaptureInfo(info, up: up).stereo)
+    let camera = simd_float4x4(columns: (
+      SIMD4(1, 0, 0, 0), SIMD4(0, 0.8, -0.6, 0), SIMD4(0, 0.6, 0.8, 0), SIMD4(0, 1, 0, 1)))
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: camera, a: SIMD3(0, 0, -2), position: .trail))
+    state.prepareHorizontal(.range, options: GameOptions(), scan: scan)
+    state.beginTrailCapture()
+    state.applyTrailStereo(trial)
+    XCTAssertNil(state.trailCaptureInfo(info, up: up).stereo)
+    XCTAssertNotNil(state.trailCaptureInfo(info, up: up).groundScan)
+    XCTAssertFalse(state.trailStereoBlocking)
+  }
+
   func testTrailChangesWaitForTheSensorAndPreservePendingTeeReset() throws {
     let edits = Camera.ClubEdits()
     XCTAssertTrue(edits.request("Driver", tee: 0.035, reacquire: true))

@@ -273,6 +273,11 @@ struct StrikeGame: View {
     if state.round?.checkpoint?.pending != nil { return "Review shot" }
     if saving { return "Saving…" }
     if loading || !turn.waiting { return "Getting ready…" }
+    if !monitor.watching, !monitor.checkingStereo, monitor.status == nil,
+      (monitor.needsStereo && monitor.stereo != nil) ||
+        (!monitor.needsStereo && (!monitor.hasHeight || (!monitor.close && monitor.target == nil))) {
+      return "Game menu → Camera setup to check height and aim"
+    }
     return monitor.guidance
   }
 

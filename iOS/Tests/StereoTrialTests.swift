@@ -55,4 +55,123 @@ final class StereoTrialTests: XCTestCase {
     XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("luma"))
     XCTAssertTrue(try JSONDecoder().decode(StereoTrial.self, from: data).invalidated)
   }
+
+  private func verified(_ height: Double = 0.941, up: V3 = V3(-1, 0, 0)) -> StereoTrial {
+    let f = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1368, fy: 1368,
+      cx: 959.5, cy: 539.5, pts: 0.0)
+    let pair = StereoPair(main: f, ultra: f, rotation: matrix_identity_double3x3,
+      translation: V3(0.017, 0, 0), up: up)
+    var result = StereoTrial()
+    result.pairs = Array(repeating: .init(pair), count: 3)
+    result.floor = StereoFloorResult(heightMeters: height, accepted: true, reason: "Consistent")
+    result.stillness = StereoHandoffResult(accepted: true)
+    result.handoff = StereoHandoffResult(accepted: true, usedReferenceIntrinsics: true)
+    result.configuredFPS = 240
+    result.cadence = cadence()
+    result.highSpeed = .init(f)
+    result.checkGravity(up)
+    return result
+  }
+
+  func testMountFreezesAtAddressAndRejectsStaleInputs() throws {
+    let up = V3(-1, 0, 0)
+    var live = StereoCalibration(trial: verified(), position: .behind, manualHeightMeters: 1.0668)
+    let shot = live.snapshot(up: up, fps: 240, width: 1920, height: 1080)
+      .withBall(pixel: Pixel(707.5, 269.5), teeMeters: 0.02, radiusMeters: radius, forward: V3(0, 0, 1))
+    let address = try XCTUnwrap(shot.address)
+    XCTAssertEqual(address.centerMeters.x, 0.941 - radius - 0.02, accuracy: 1e-8)
+    XCTAssertEqual(address.centerMeters.z, 3 * address.centerMeters.x, accuracy: 1e-8)
+    XCTAssertEqual(address.groundMeters.x, 0.941, accuracy: 1e-8)
+    XCTAssertEqual(address.right, V3(0, 1, 0))
+    XCTAssertNil(live.address)
+    XCTAssertNil(shot.withBall(pixel: Pixel(100, 50), teeMeters: 0,
+      radiusMeters: radius, forward: nil).address)
+    XCTAssertNil(live.snapshot(up: up, fps: 120, width: 1920, height: 1080).heightMeters)
+    XCTAssertNil(live.snapshot(up: up, fps: 240, width: 1280, height: 720).heightMeters)
+    live.observe(up: V3(-0.8, 0, -0.6))
+    live.observe(up: up)
+    XCTAssertNil(live.heightMeters)
+    XCTAssertNotNil(live.invalidationReason)
+    XCTAssertEqual(shot.heightMeters, 0.941)
+    XCTAssertEqual(shot.manualHeightMeters, 1.0668)
+    XCTAssertEqual(shot.trial.id, live.trial.id)
+    XCTAssertEqual(shot.focalPixels, 1368)
+    let data = try JSONEncoder().encode(shot)
+    XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("luma"))
+    XCTAssertEqual(try JSONDecoder().decode(StereoCalibration.self, from: data).address?.pixel960.x, 707.5)
+  }
+
+  func testStereoPositionAndLensChecksAreIndependentOfFloorFit() {
+    var trial = verified()
+    func height(_ position: StereoCalibration.Position) -> Double? {
+      StereoCalibration(trial: trial, position: position, manualHeightMeters: 1).heightMeters
+    }
+    XCTAssertNil(height(.trail))
+    trial.handoff?.usedReferenceIntrinsics = nil
+    XCTAssertNil(height(.behind))
+    trial.measuredIntrinsics = true
+    XCTAssertEqual(height(.behind), 0.941)
+    trial.cadence = cadence(fps: 120)
+    XCTAssertNil(height(.behind))
+    let pitch = 52.38 * Double.pi / 180
+    let up = V3(0, -cos(pitch), -sin(pitch))
+    trial = verified(1.9, up: up)
+    XCTAssertEqual(height(.lead), 1.9)
+    XCTAssertNil(height(.closeTrail))
+    trial = verified(0.46, up: up)
+    XCTAssertEqual(height(.closeTrail), 0.46)
+    XCTAssertNil(height(.lead))
+    XCTAssertNil(height(.behind))
+  }
+
+  #if targetEnvironment(simulator)
+    @MainActor func testBehindStereoFeedsEveryPlayModeAndFreezesDistinctShots() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      defaults.set(3.5, forKey: PortraitLensHeight.key)
+      let camera = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, recordOnly: true)
+      camera.prepareRecordingFixture()
+      let trial = verified()
+      camera.applyStereo(trial)
+      let demo = try XCTUnwrap(camera.info)
+      XCTAssertNil(camera.sessionSetup(demo, id: UUID(), mode: .practice).capture.stereo)
+      let info = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
+        iso: 200, camera: "Test Main", demo: false)
+      let line = PortraitTargetLine(nearRaw: Pixel(785, 270), farRaw: Pixel(650, 270))
+      let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+      for mode in PortraitMode.allCases {
+        let setup = camera.sessionSetup(info, id: UUID(), mode: mode)
+        XCTAssertEqual(setup.lensCM, 94)
+        XCTAssertEqual(setup.focalPixels, 1368)
+        XCTAssertEqual(setup.capture.stereo?.trial.id, trial.id)
+        XCTAssertEqual(try XCTUnwrap(setup.capture.stereo?.manualHeightMeters), 1.0668, accuracy: 1e-9)
+        let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0,
+          zone: zone, lensReference: camera.lensReference) { _ in }
+        defer { monitor.stop() }
+        let first = monitor.makeClip(ball: zone.center, up: V3(-1, 0, 0), info: info, date: Date())
+        let second = monitor.makeClip(ball: Pixel(737, 177), up: V3(-1, 0, 0), info: info, date: Date())
+        let kept = monitor.makeClip(ball: nil, up: V3(-1, 0, 0), info: info, date: Date())
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(second.capture.stereo?.trial.id, trial.id)
+        XCTAssertEqual(kept.capture.stereo?.trial.id, trial.id)
+        XCTAssertNil(kept.capture.stereo?.address)
+        let address = try XCTUnwrap(first.capture.stereo?.address)
+        XCTAssertNotNil(address.forward)
+        XCTAssertNotEqual(address.centerMeters, second.capture.stereo?.address?.centerMeters)
+        let stale = monitor.makeClip(ball: zone.center, up: V3(-0.8, 0, -0.6), info: info, date: Date())
+        XCTAssertTrue(stale.mountChanged)
+        XCTAssertNil(stale.capture.stereo?.heightMeters)
+        XCTAssertNil(stale.alignment)
+      }
+      camera.enterHeight(try XCTUnwrap(camera.heightDisplay))
+      XCTAssertEqual(camera.lensCM, 94)
+      XCTAssertEqual(defaults.double(forKey: PortraitLensHeight.key), 3.5)
+      camera.enterHeight("3.25")
+      XCTAssertNil(camera.stereo?.heightMeters)
+      XCTAssertEqual(camera.lensHeight?.feet, 3.25)
+      camera.stop()
+      XCTAssertNil(camera.stereo)
+    }
+  #endif
 }

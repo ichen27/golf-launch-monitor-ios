@@ -10,6 +10,11 @@ camera_tests=(
   -only-testing:SwingScopeTests/StereoFloorTests
   -only-testing:SwingScopeTests/StereoHandoffTests
   -only-testing:SwingScopeTests/StereoTrialTests
+  -only-testing:SwingScopeTests/GameTests/testTrailStereoAppliesScaleWithoutSettingAimAndFreezesBeforeAnalysis
+  -only-testing:SwingScopeTests/GameTests/testTrailStereoFailureManualOverrideRestartAndScanIsolation
+  -only-testing:SwingScopeTests/ImpactSessionTests/testStereoImpactGeometrySurvivesNoReadArchive
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactStereoCannotRestoreAfterMovementOrRestart
+  -only-testing:SwingScopeTests/ImpactSessionTests/testRejectedStereoRetainsEvidenceWithManualHeight
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
@@ -31,8 +36,8 @@ run_tests() {
 import json, sys
 summary = json.load(sys.stdin)
 passed = summary["passedTests"]
-if passed < 54 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 54 passes), got {passed} passes")
+if passed < 65 or passed != summary["totalTestCount"]:
+    sys.exit(f"Expected the full camera suite (at least 65 passes), got {passed} passes")
 print(f"Camera tests passed: {passed}")
 '
 }

@@ -129,7 +129,7 @@ struct CameraSetupActions: View {
   var body: some View {
     VStack(spacing: 10) {
       Button { open(true) } label: {
-        Label("Scan mat in 3D", systemImage: "viewfinder")
+        Label("Optional AR mat scan", systemImage: "viewfinder")
           .frame(maxWidth: .infinity, minHeight: 46)
       }
       .font(.subheadline.bold()).foregroundStyle(accent)
@@ -270,7 +270,7 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
-      CameraSetupActions(title: position == .trail ? "Set up standard Trail camera" : "Set up camera") { scan in
+      CameraSetupActions(title: position == .trail ? "Stereo setup · Standard Trail" : "Set up with stereo") { scan in
         let camera = position.camera
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }
@@ -370,11 +370,11 @@ private struct HorizontalCloseSetup: View {
         Button("Driver") { open(.closeDriver, true) }
         Button("7 iron") { open(.closeIron, true) }
       } label: {
-        Label("Scan mat in 3D", systemImage: "viewfinder")
+        Label("Optional AR mat scan", systemImage: "viewfinder")
           .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 46)
           .background(accent.opacity(0.12), in: Capsule())
       }.accessibilityIdentifier("scanGround")
-      Text("Choose your club to open the camera").font(.footnote.weight(.medium))
+      Text("Choose your club for stereo calibration").font(.footnote.weight(.medium))
       HStack {
         Button("Driver") { open(.closeDriver, false) }.accessibilityIdentifier("closeDriver")
         Button("7 iron") { open(.closeIron, false) }.accessibilityIdentifier("closeIron")

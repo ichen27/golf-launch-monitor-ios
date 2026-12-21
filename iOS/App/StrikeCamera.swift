@@ -15,6 +15,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
   var onHistoryError: ((String) -> Void)?
+  var onStereoExpired: ((StereoCalibration) -> Void)?
 
   private let closeMode: Bool
   private let queue = DispatchQueue(label: "dimple.strike.capture", qos: .userInitiated)
@@ -40,6 +41,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var dimensions: (width: Int, height: Int)?
   private var historyFOV = 0.0
   private var scan: MatScanSnapshot?
+  private var stereoProbe: StereoProbe?
+  private var stereo: StereoCalibration?
 
   init(close: Bool = false, scan: MatScanSnapshot? = nil) {
     closeMode = close
@@ -49,6 +52,49 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   func discardScan() {
     queue.async { self.scan = nil }
+  }
+
+  func releaseForScan(_ ready: @escaping () -> Void) {
+    requested = nil
+    queue.async {
+      self.close()
+      DispatchQueue.main.async { ready() }
+    }
+  }
+
+  func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    queue.async { [weak self] in
+      guard let self else { return }
+      let probe = StereoProbe(done: done)
+      self.stereoProbe = probe
+      self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
+        guard let self, let probe, self.stereoProbe === probe else { return }
+        self.stereoProbe = nil
+        probe.done(.failure(Issue("Main camera timed out. Retry the check.")))
+      }
+    }
+  }
+
+  func setStereo(_ value: StereoCalibration?) {
+    queue.async { self.stereo = value }
+  }
+
+  /// Called inside onFrame, before returning the borrowed image planes.
+  var currentStereo: StereoCalibration? {
+    dispatchPrecondition(condition: .onQueue(queue))
+    return stereo
+  }
+
+  /// Use the native video dimensions and rate, never the reduced tracker grid.
+  /// Reject a moved mount on the sensor queue before the next lock or save.
+  private func validateStereo(up: V3, width: Int, height: Int, id: UUID) {
+    guard let active = stereo, active.heightMeters != nil else { return }
+    let current = active.snapshot(up: up, fps: rate, width: width, height: height)
+    stereo = current
+    guard current.heightMeters == nil else { return }
+    DispatchQueue.main.async {
+      if self.requested == id { self.onStereoExpired?(current) }
+    }
   }
 
   // Freeze each burst's evidence before its asynchronous analysis starts.
@@ -126,11 +172,12 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   func keepHistory(
     club: String, foam: PracticeBall?, golferID: UUID? = nil,
+    placement: StrikeProcessor.Placement? = nil,
     completion: @escaping (Result<Double, Error>) -> Void
   ) {
     queue.async {
       self.storeHistory(club: club, foam: foam, golferID: golferID, review: nil,
-        completion: completion)
+        placement: placement, completion: completion)
     }
   }
 
@@ -138,6 +185,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   // a concurrent stop can drain the encoder. Never wait for the main thread.
   func keepReview(
     club: String, golferID: UUID?, session: UUID, lastSeen: Double, now: Double,
+    placement: StrikeProcessor.Placement?, ball: StrikeSample?, forward: V3?,
     completion: @escaping (Result<Double, Error>) -> Void
   ) {
     dispatchPrecondition(condition: .onQueue(queue))
@@ -145,11 +193,12 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let review = FullSwingClip.Automatic(session: session, sequence: reviewSequence,
       detectedAt: Date().addingTimeInterval(lastSeen - now), reviewOnly: true)
     storeHistory(club: club, foam: nil, golferID: golferID, review: review,
-      impact: lastSeen, completion: completion)
+      placement: placement, ball: ball, forward: forward, impact: lastSeen, completion: completion)
   }
 
   private func storeHistory(
     club: String, foam: PracticeBall?, golferID: UUID?, review: FullSwingClip.Automatic?,
+    placement: StrikeProcessor.Placement?, ball: StrikeSample? = nil, forward: V3? = nil,
     impact: Double? = nil, completion: @escaping (Result<Double, Error>) -> Void
   ) {
     guard let history, let size = dimensions, let lens, historyFOV > 0, historyFOV < 180 else {
@@ -161,10 +210,17 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       iso: Double(lens.iso), camera: lens.localizedName, demo: false)
     let up = motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
     if up.count == 3 { info.groundScan = scanFeatures(up: V3(up)) }
+    info.stereo = stereo?.snapshot(up: up.count == 3 ? V3(up) : .zero, fps: rate,
+      width: size.width, height: size.height)
+    if let ball, let placement {
+      info.stereo = info.stereo?.withBall(pixel: Pixel(ball.x, ball.y),
+        teeMeters: Double(placement.teeMM) / 1000, radiusMeters: radius, forward: forward)
+    }
+    let lensCM = info.stereo?.heightMeters.map { Int(($0 * 100).rounded()) } ?? placement?.lensCM
     let clip = FullSwingClip(
       id: UUID(), requestedAt: review?.detectedAt ?? Date(), club: club, mount: .landscape,
-      capture: info, viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil,
-      focalPixels: Double(size.width) / (2 * tan(historyFOV * .pi / 360)),
+      capture: info, viewpoint: nil, lensCM: lensCM, teeMM: placement?.teeMM, alignment: nil,
+      focalPixels: info.stereo?.focalPixels ?? Double(size.width) / (2 * tan(historyFOV * .pi / 360)),
       upRaw: up, configuredReadoutSeconds: nil, automatic: review, foam: foam,
       impactPosition: closeMode ? .trail : .lead, golferID: golferID)
     history.store(clip, impact: impact) { result in
@@ -174,6 +230,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   private func close() {
     scan = nil
+    stereo = nil
+    stereoProbe = nil
     stopHistory()
     rate = 0
     running = nil
@@ -189,11 +247,13 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   private func fail(_ message: String, id: UUID) {
     guard running == id else { return }
+    let probe = stereoProbe
     close()
     DispatchQueue.main.async {
       guard self.requested == id else { return }
       self.requested = nil
       self.onStatus?(message)
+      probe?.done(.failure(Issue(message)))
     }
   }
 
@@ -389,12 +449,20 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     guard time.isFinite else { return }
     let width = CVPixelBufferGetWidth(pixel)
     let fov = fieldOfView(sample, width: width)
+    let gravity = motion.deviceMotion?.gravity
+    let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if let probe = stereoProbe, let lens,
+      let result = probe.read(sample, device: lens, connection: connection, rate: rate, up: up) {
+      stereoProbe = nil
+      probe.done(result)
+    }
+    validateStereo(up: up, width: width, height: CVPixelBufferGetHeight(pixel), id: id)
     if let history {
       dimensions = (width, CVPixelBufferGetHeight(pixel))
       historyFOV = fov
       history.append(sample)
     }
-    if let gravity = motion.deviceMotion?.gravity {
+    if let gravity {
       if let scan, time - lastPreview >= 0.08,
         scan.features(up: V3(gravity.y, -gravity.x, gravity.z)) == nil {
         self.scan = nil

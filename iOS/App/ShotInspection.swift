@@ -1,4 +1,5 @@
 import SwiftUI
+import simd
 
 /// A shared, read-only inspector. It never sends a game event or writes a clip.
 /// Saved simulation and current camera analysis can be different versions.
@@ -87,6 +88,7 @@ struct ShotInspection: View {
               }
             case .data:
               InspectionData(shot: shot, reading: review)
+              if let mount = shot.capture.stereo { StereoDetails(mount: mount) }
             }
             if loading && page != .replay {
               ProgressView("Checking swing analysis…").font(.footnote)
@@ -480,5 +482,39 @@ private extension SharedImpact.Field {
     case .lateralMM, .heightMM:
       error ? ImpactReading.number(value, "mm") : ImpactReading.strike(value, vertical: self == .heightMM)
     }
+  }
+}
+
+/// Read the evidence frozen with this swing, even if a later check has replaced it.
+struct StereoDetails: View {
+  let mount: StereoCalibration
+
+  var body: some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 7) {
+        if let h = mount.heightMeters {
+          LabeledContent("Lens above surface", value: String(format: "%.1f cm", h * 100))
+          if let address = mount.address, let up = mount.captureUp {
+            let distance = simd_length(address.groundMeters + up * h)
+            LabeledContent("Ball along floor", value: String(format: "%.2f m", distance))
+            Text("Estimated at rest from the floor, tee height and ball size.").foregroundStyle(quiet)
+          }
+        } else {
+          Text(mount.invalidationReason ?? mount.trial.captureFailure ?? mount.trial.highSpeedFailure
+            ?? mount.trial.floor.flatMap { $0.accepted ? nil : $0.reason }
+            ?? "No verified stereo calibration for this shot.").foregroundStyle(quiet)
+        }
+        if let rate = mount.trial.deliveredFPS {
+          LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))
+        }
+        if let fit = mount.trial.floor, let span = fit.regionSpreadMeters {
+          LabeledContent("Regional spread", value: String(format: "%.1f cm", 100 * span))
+        }
+        LabeledContent("Check", value: String(mount.trial.id.uuidString.prefix(8)))
+      }.font(.subheadline).monospacedDigit().padding(.top, 6)
+    } label: {
+      Label(mount.heightMeters == nil ? "Stereo unavailable" : "Stereo calibration",
+        systemImage: "viewfinder").font(.headline)
+    }.padding(14).surface().accessibilityIdentifier("stereoDetails")
   }
 }

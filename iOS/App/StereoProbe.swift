@@ -35,23 +35,37 @@ final class StereoProbe {
       return .failure(Issue("Main couldn’t settle focus. Check lighting and retry."))
     }
     guard let buffer = sample.imageBuffer,
-      CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
       CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess
     else { return .failure(Issue("Couldn’t read the high-speed frame.")) }
     defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-    guard let base = CVPixelBufferGetBaseAddress(buffer) else {
-      return .failure(Issue("Missing high-speed pixels."))
-    }
     let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
-    let stride = CVPixelBufferGetBytesPerRow(buffer)
     var luma = [UInt8](repeating: 0, count: w * h)
-    for y in 0..<h {
-      let line = base.advanced(by: stride * y).assumingMemoryBound(to: UInt8.self)
-      for x in 0..<w {
-        let i = 4 * x
-        let r = Int(line[i + 2]), g = Int(line[i + 1]), b = Int(line[i])
-        luma[y * w + x] = UInt8((77 * r + 150 * g + 29 * b) >> 8)
+    switch CVPixelBufferGetPixelFormatType(buffer) {
+    case kCVPixelFormatType_32BGRA:
+      guard let base = CVPixelBufferGetBaseAddress(buffer) else {
+        return .failure(Issue("Missing high-speed pixels."))
       }
+      let stride = CVPixelBufferGetBytesPerRow(buffer)
+      for y in 0..<h {
+        let line = base.advanced(by: stride * y).assumingMemoryBound(to: UInt8.self)
+        for x in 0..<w {
+          let i = 4 * x
+          let r = Int(line[i + 2]), g = Int(line[i + 1]), b = Int(line[i])
+          luma[y * w + x] = UInt8((77 * r + 150 * g + 29 * b) >> 8)
+        }
+      }
+    case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
+      guard CVPixelBufferGetPlaneCount(buffer) == 2,
+        CVPixelBufferGetWidthOfPlane(buffer, 0) == w, CVPixelBufferGetHeightOfPlane(buffer, 0) == h,
+        let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else {
+        return .failure(Issue("Missing high-speed luma."))
+      }
+      let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+      luma.withUnsafeMutableBytes { bytes in
+        for y in 0..<h { memcpy(bytes.baseAddress! + y * w, base + y * stride, w) }
+      }
+    default:
+      return .failure(Issue("Unsupported high-speed camera format."))
     }
     let focal = Double(w) / (2 * tan(Double(device.activeFormat.videoFieldOfView) * .pi / 360))
     guard focal.isFinite, focal > 0 else { return .failure(Issue("Invalid camera angle.")) }

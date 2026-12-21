@@ -194,25 +194,98 @@ struct PortraitStripPreview {
   private let stereoCheck = StereoCheck()
   @Published private(set) var stereoProgress: String?
   @Published var stereoMessage: String?
-  private(set) var stereoTrial: StereoTrial?
+  private(set) var stereo: StereoCalibration?
+  private var settled: (up: V3, time: Double)?
+  @Published private var autoStereo = true
+  var waitingForStereo: Bool {
+    !recordOnly && requested && autoStereo && groundScan == nil && stereo == nil && info?.demo == false
+  }
+
+  func selectManualSetup() {
+    guard waitingForStereo, !busy else { return }
+    var skipped = StereoTrial()
+    skipped.captureFailure = "Manual height selected before stereo setup."
+    applyStereo(skipped)
+  }
+
+  // Start only after a stable mounted preview. Do not scan while a player
+  // is rotating the phone or interrupt an alignment, take or game.
+  private func beginStereoIfReady(at time: Double) {
+    guard waitingForStereo, !monitoring, !busy, mounted, !markingLine, marks.isEmpty,
+      zone?.targetLine == nil, info?.demo == false else {
+      settled = nil
+      return
+    }
+    guard let settled, simd_distance(settled.up, up) < 0.008, time >= settled.time else {
+      self.settled = (up, time)
+      return
+    }
+    if time - settled.time >= 0.6 { checkStereo() }
+  }
 
   func checkStereo() {
-    guard recordOnly, viewpoint == .trailArm, !busy, !monitoring, requested else { return }
+    guard !busy, !monitoring, !markingLine, requested else { return }
     stop()
+    autoStereo = false
     stereoProgress = "Checking Main and Ultra Wide…"
     stereoCheck.run(camera: camera) { [weak self] in
       self?.stereoProgress = "Switching to Main and measuring frame rate…"
       self?.start()
     } finish: { [weak self] result in
       guard let self, self.stereoProgress != nil else { return }
-      self.stereoTrial = result
       self.stereoProgress = nil
-      do {
-        try result.writeReport()
-        self.stereoMessage = result.message
-      } catch {
-        self.stereoMessage = result.message + "\nCouldn’t save the separate check report."
+      self.applyStereo(result)
+      if self.recordOnly || self.stereo?.heightMeters == nil {
+        self.stereoMessage = result.setupMessage(calibration: self.stereo)
       }
+      do { try result.writeReport() } catch {
+        self.stereoMessage = "The separate stereo report could not be saved. Captures still include the measurements."
+      }
+    }
+  }
+
+  func applyStereo(_ trial: StereoTrial) {
+    let position: StereoCalibration.Position = viewpoint == .trailArm ? .behind :
+      (viewpoint == .rear ? .trail : .lead)
+    let manual = manualLens?.meters ?? manualSide.map { $0.feet * PortraitLensHeight.metersPerFoot }
+    var calibration = StereoCalibration(trial: trial, position: position, manualHeightMeters: manual)
+    if let info {
+      calibration = calibration.snapshot(up: up, fps: info.fps, width: info.width, height: info.height)
+    }
+    stereo = calibration
+    autoStereo = false
+    groundScan = nil
+    surface = SurfaceMap()
+    resetMatCheck()
+    clearLine()
+    if mounted { planeUp = up }
+    status = ""
+  }
+
+  private func useManualHeight() {
+    autoStereo = false
+    if stereo?.heightMeters != nil {
+      stereo?.invalidate("Manual height selected.")
+      clearLine()
+    }
+  }
+
+  // A mount can no longer use its original height once the optical frame changes.
+  private func observeStereo(_ up: V3, format: CaptureInfo) {
+    let wasActive = stereo?.heightMeters != nil
+    stereo?.observe(up: up)
+    active?.capture.stereo?.observe(up: up)
+    active?.continuous?.stereoTrial?.checkGravity(V3(up.x, -up.y, up.z))
+    if let info, info.timingKey != format.timingKey {
+      stereo?.invalidate("Camera format changed.")
+      active?.capture.stereo?.invalidate("Camera format changed.")
+      active?.continuous?.stereoTrial?.invalidated = true
+    }
+    if wasActive && stereo?.heightMeters == nil {
+      active?.markMountChange(recording: remaining > 0 || continuous != nil, up: up)
+      clearLine()
+      surface = SurfaceMap()
+      status = "Stereo setup expired. Check the stand and calibrate again."
     }
   }
   // One setup only. Keep this out of the calibration and scoring paths.
@@ -220,6 +293,7 @@ struct PortraitStripPreview {
 
   func acceptScan(_ scan: MatScanSnapshot?) {
     groundScan = scan?.position == viewpoint.position.scanPosition ? scan : nil
+    if groundScan != nil { stereo = nil; autoStereo = false }
   }
   let recordOnly: Bool
   @Published private(set) var continuous: RecordingTiming?
@@ -340,7 +414,7 @@ struct PortraitStripPreview {
     var c = Calibration.initial
     c.up = planeUp
     c.focal = focal * 960 / Double(info?.width ?? 1920)
-    c.height = Double(lensCM) / 100
+    c.height = stereo?.heightMeters ?? Double(lensCM) / 100
     c.tee = Double(teeMM) / 1000
     c.foam = useFoam && profile.isValid ? profile : nil
     return c
@@ -420,7 +494,8 @@ struct PortraitStripPreview {
     return zone
   }
 
-  private var focal = 0.0
+  private var nominalFocal = 0.0
+  private var focal: Double { stereo?.focalPixels ?? nominalFocal }
   private var active: FullSwingClip?
   @Published private(set) var preview: CGImage?
   @Published private(set) var info: CaptureInfo?
@@ -431,7 +506,8 @@ struct PortraitStripPreview {
   @Published var club: String
 
   let viewpoint: FullSwingViewpoint
-  @Published var lensCM: Int
+  @Published private var manualLensCM: Int
+  var lensCM: Int { lensHeight?.centimeters ?? sideHeight?.centimeters ?? manualLensCM }
   @Published var teeMM = 0
   @Published var marks: [Pixel] = []
   @Published var zone: PortraitZone?
@@ -440,9 +516,17 @@ struct PortraitStripPreview {
   private var lineUp: V3?
   // Ignore retired framing preferences on upgrade.
   let lowFraming = true
-  @Published private(set) var lensHeight: PortraitLensHeight?
+  @Published private var manualLens: PortraitLensHeight?
+  var lensHeight: PortraitLensHeight? {
+    guard mount == .portrait, let meters = stereo?.heightMeters else { return manualLens }
+    return PortraitLensHeight(feet: meters / PortraitLensHeight.metersPerFoot)
+  }
   var lensReference: Double? { lensHeight?.meters }
-  @Published private(set) var sideHeight: SideLensHeight?
+  @Published private var manualSide: SideLensHeight?
+  var sideHeight: SideLensHeight? {
+    guard mount == .landscape, let meters = stereo?.heightMeters else { return manualSide }
+    return SideLensHeight(stereoMeters: meters, position: viewpoint.position)
+  }
   var heightFeet: Double? { lensHeight?.feet ?? sideHeight?.feet }
   var heightDisplay: String? { lensHeight?.display ?? sideHeight?.display }
 
@@ -452,11 +536,13 @@ struct PortraitStripPreview {
 
   func enterHeight(_ text: String) {
     guard !busy else { return }
+    if stereo?.heightMeters != nil && heightDisplay == text { return }
     if mount == .portrait {
       if let value = PortraitLensHeight(text) { setLensHeight(value) }
     } else if let value = SideLensHeight(text, position: viewpoint.position) {
-      sideHeight = value
-      lensCM = value.centimeters
+      useManualHeight()
+      manualSide = value
+      manualLensCM = value.centimeters
       value.save(viewpoint.position, defaults: defaults)
     }
   }
@@ -464,8 +550,9 @@ struct PortraitStripPreview {
   func setLensHeight(_ height: PortraitLensHeight) {
     guard viewpoint == .trailArm, !busy, !monitoring, lensHeight != height else { return }
     keepFloorMarks()
-    lensHeight = height
-    lensCM = height.centimeters
+    useManualHeight()
+    manualLens = height
+    manualLensCM = height.centimeters
     defaults.set(height.feet, forKey: PortraitLensHeight.key)
     guard !recordOnly else { return }
     // Floor marks may now be too close in metres. A valid line still
@@ -511,7 +598,7 @@ struct PortraitStripPreview {
     }
     teeByClub[club] = teeMM
     let equipment = PortraitSetup.Equipment(
-      club: club, lens: lensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
+      club: club, lens: manualLensCM, heights: teeByClub, foam: useFoam ? profile : nil, low: lowFraming)
     if let data = try? JSONEncoder().encode(equipment) {
       defaults.set(data, forKey: PortraitSetup.equipmentKey(for: golferID))
     }
@@ -631,7 +718,7 @@ struct PortraitStripPreview {
   }
 
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard !recordOnly, ready, supportsAuto, stripPreview == nil else { return false }
+    guard !recordOnly, !waitingForStereo, ready, supportsAuto, stripPreview == nil else { return false }
     if zoneMode {
       return lensHeight != nil && !markingLine && zone?.targetLine != nil
         && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
@@ -678,7 +765,7 @@ struct PortraitStripPreview {
       let down = (viewpoint == .lead ? 58.0 : 18.0) * .pi / 180
       up = mount == .portrait ? V3(-1, 0, 0) : V3(0, cos(down), -sin(down))
       planeUp = up
-      focal = 1360
+      nominalFocal = 1360
       status = ""
       zoneFixtureID = UUID()
     }
@@ -693,11 +780,11 @@ struct PortraitStripPreview {
       useFoam = take.foam != nil
       if let foam = take.foam { profile = foam }
       teeMM = take.teeMM ?? 0
-      lensCM = lensHeight?.centimeters ?? take.lensCM ?? 90
+      manualLensCM = lensHeight?.centimeters ?? take.lensCM ?? 90
       info = take.capture
       up = V3(take.upRaw)
       planeUp = up
-      focal = take.focalPixels
+      nominalFocal = take.focalPixels
       readout = take.configuredReadoutSeconds
       status = ""
       // Retain only the movie reference. Use the live selection at Start Auto.
@@ -716,7 +803,7 @@ struct PortraitStripPreview {
     self.viewpoint = viewpoint
     self.defaults = defaults
     resumingPortrait = resume?.camera == .swing
-    lensCM = viewpoint.lensCM
+    manualLensCM = viewpoint.lensCM
     let saved = viewpoint == .trailArm ? PortraitSetup.load(defaults: defaults, preset: preset) : nil
     club = saved?.club ?? ClubBag.current(defaults: defaults)
     if viewpoint == .trailArm {
@@ -729,7 +816,7 @@ struct PortraitStripPreview {
       // portrait-only choice once the equipment sheet has saved it.
       let name = equipment.club ?? ClubBag.current(defaults: defaults)
       if ClubBag.valid(name) { club = name }
-      if (30...160).contains(equipment.lens) { lensCM = equipment.lens }
+      if (30...160).contains(equipment.lens) { manualLensCM = equipment.lens }
       teeByClub = equipment.heights.filter {
         ClubBag.valid($0.key) && PortraitGeometry.teeRange.contains($0.value)
       }
@@ -748,8 +835,8 @@ struct PortraitStripPreview {
       club = preferred
     }
     if recordOnly && viewpoint.mount == .landscape {
-      sideHeight = SideLensHeight.load(viewpoint.position, defaults: defaults)
-      if let sideHeight { lensCM = sideHeight.centimeters }
+      manualSide = SideLensHeight.load(viewpoint.position, defaults: defaults)
+      if let sideHeight { manualLensCM = sideHeight.centimeters }
       if let ball = Session.liveProfile(defaults: defaults) { useFoam = true; profile = ball }
     }
     if !resumingPortrait, let shared = SetupBallPreference.current(defaults) {
@@ -759,8 +846,8 @@ struct PortraitStripPreview {
     // Older settings mixed nominal and measured values. Use them for preview
     // only until the player has entered a height in feet.
     if viewpoint == .trailArm, let saved = PortraitLensHeight(feet: defaults.double(forKey: PortraitLensHeight.key)) {
-      lensHeight = saved
-      lensCM = saved.centimeters
+      manualLens = saved
+      manualLensCM = saved.centimeters
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
     if resume == nil { acceptScan(scan) }
@@ -873,13 +960,9 @@ struct PortraitStripPreview {
           guard let self, self.requested else { return }
           self.preview = frame
           self.previewTime = scan.began
-          self.checkMat(frame, up: up, focal: f)
+          self.checkMat(frame, up: up, focal: self.stereo?.focalPixels.map { $0 / 2 } ?? f)
           self.up = up
-          if self.stereoTrial != nil || self.active?.continuous?.stereoTrial != nil {
-            let cameraUp = V3(up.x, -up.y, up.z)
-            self.stereoTrial?.checkGravity(cameraUp)
-            self.active?.continuous?.stereoTrial?.checkGravity(cameraUp)
-          }
+          self.observeStereo(up, format: info)
           if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
             self.planeUp = up
           }
@@ -895,7 +978,7 @@ struct PortraitStripPreview {
             self.zone = self.zoneMode && self.mounted ? self.viewpoint.suggestedZone() : nil
             self.status = "Phone moved. Check the zone and mark the line again."
           }
-          self.focal = f * Double(info.width) / 960
+          self.nominalFocal = f * Double(info.width) / 960
           if let samples, let zone = self.zone, self.zoneMode {
             self.surface = SurfaceMap(samples, center: zone.center, calibration: self.matCalibration)
           } else if self.zone == nil {
@@ -909,14 +992,13 @@ struct PortraitStripPreview {
               self.clearLine()
               self.marks = []
               self.zone = self.zoneMode && self.mounted ? self.viewpoint.suggestedZone() : nil
-              self.stereoTrial?.invalidated = true
-              self.active?.continuous?.stereoTrial?.invalidated = true
               self.status = "Camera format changed. Check the framing again."
             }
             let saved = UserDefaults.standard.object(forKey: self.timingKey(for: info)) as? Double
             self.readout = saved.flatMap { self.acceptsTiming($0, for: info) ? $0 : nil }
           }
           self.info = info
+          self.beginStereoIfReady(at: scan.began)
           if let shown = self.stripPreview, self.busy || !shown.matches(self.zone,
             calibration: self.matCalibration, up: up, height: self.lensHeight, club: self.club)
           {
@@ -944,7 +1026,9 @@ struct PortraitStripPreview {
     stereoCheck.cancel()
     stereoProgress = nil
     stereoMessage = nil
-    stereoTrial = nil
+    stereo = nil
+    settled = nil
+    autoStereo = true
     groundScan = nil
     guard requested else { return }
     requested = false
@@ -984,6 +1068,13 @@ struct PortraitStripPreview {
   ) -> FullSwingClip {
     var info = info
     info.groundScan = info.demo ? nil : groundScan?.features(up: up)
+    info.stereo = info.demo ? nil : stereo?.snapshot(up: up, fps: info.fps, width: info.width, height: info.height)
+    if let point = alignment?.ballRaw, !quick {
+      let setup = matCalibration
+      let measured = info.stereo?.withBall(pixel: point, teeMeters: setup.tee,
+        radiusMeters: setup.ballRadius, forward: nil)
+      info.stereo = measured
+    }
     return FullSwingClip(
       id: id, requestedAt: Date(), club: equipment?.name ?? club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: quick || (recordOnly && heightFeet == nil) ? nil : lensCM,
@@ -1034,6 +1125,7 @@ struct PortraitStripPreview {
       return viewpoint == .trailArm
         ? "Stand upright, charging port down." : "Turn sideways, top edge left."
     }
+    if waitingForStereo { return "Hold the stand still for stereo calibration." }
     if zoneMode && heightFeet == nil {
       return "Enter the height from the mat to the center of the camera lens."
     }
@@ -1104,6 +1196,7 @@ struct PortraitStripPreview {
 
   func markFailure(_ message: String) {
     marks.removeAll()
+    stereo?.invalidate(message)
     clearLine()
     status = message
   }
@@ -1136,11 +1229,8 @@ struct PortraitStripPreview {
     guard quick ? canRecordVideo : canCollect, let info else { return nil }
     var clip = snapshot(info, quick: quick)
     clip.continuous = .init(zone: quick ? nil : (projectedZone ?? zone), lensFeet: quick ? nil : heightFeet)
-    if let stereoTrial {
-      clip.continuous?.stereoTrial = stereoTrial
-      if Date().timeIntervalSince(stereoTrial.date) > 120 {
-        clip.continuous?.stereoTrial?.invalidated = true
-      }
+    if let trial = clip.capture.stereo?.trial {
+      clip.continuous?.stereoTrial = trial
     }
     return clip
   }
@@ -1150,8 +1240,7 @@ struct PortraitStripPreview {
     if quick && markingLine { clearLine() }
     guard prepare(clip) else { return }
     rememberSetup()
-    // The diagnostic belongs to one take only. Require a fresh check on a new take.
-    stereoTrial = nil
+    // Keep a stationary mount across takes and validate its pose independently for each one.
     previousIdleSetting = UIApplication.shared.isIdleTimerDisabled
     UIApplication.shared.isIdleTimerDisabled = true
     continuous = RecordingTiming()
@@ -1318,6 +1407,7 @@ struct FullSwingView: View {
   #endif
   @State private var guide = false
   @State private var heightText = ""
+  @State private var editedHeight = false
   @State private var matRetry = false
   @State private var foamDetails = true
   @State private var library = false
@@ -1428,7 +1518,7 @@ struct FullSwingView: View {
         Spacer()
         ProgressView().tint(.white)
         Text(progress).font(.headline).multilineTextAlignment(.center).padding()
-        Text("Keep the phone still and the mat clear.").foregroundStyle(quiet)
+        Text("Keep the stand still until the main camera returns.").foregroundStyle(quiet)
         Spacer()
       } else if library {
         archive.padding(.horizontal, 14)
@@ -1617,6 +1707,12 @@ struct FullSwingView: View {
           .buttonStyle(GoButton(fill: live)).accessibilityIdentifier("stopCollection")
       } else if recorder.remaining > 0 {
         Button("Stop") { recorder.end() }.buttonStyle(GoButton(fill: live))
+      } else if recorder.waitingForStereo {
+        Text("Stereo calibration").font(.headline)
+        Text("Mount the phone behind the ball and hold it still. Dimple will check both rear cameras.")
+          .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(quiet)
+        Button("Use manual height") { recorder.selectManualSetup() }
+          .frame(minHeight: 44).accessibilityIdentifier("portraitManualSetup")
       } else if let shown = recorder.stripPreview {
         let angle = shown.strip.center.degrees
         Text(String(format: "Strip points %.1f° %@ of your marks. Use it only if both lines follow the mat toward your target.",
@@ -1679,6 +1775,12 @@ struct FullSwingView: View {
             }.frame(minHeight: 48).contentShape(Rectangle())
           }.buttonStyle(.plain).disabled(recorder.busy).accessibilityIdentifier("portraitEquipment")
           Spacer(minLength: 0)
+          if (!recorder.recordOnly || recorder.mount == .landscape) && !library {
+            Button(recorder.stereo?.heightMeters != nil ? "Recheck" : "Stereo check") {
+              confirmStereo = true
+            }.disabled(recorder.busy || recorder.info == nil).frame(minHeight: 44)
+              .accessibilityIdentifier("stereoCheck")
+          }
           if recorder.zoneMode && recorder.zone?.targetLine != nil {
             Button("Realign") { recorder.toggleLine() }
               .disabled(recorder.busy).accessibilityIdentifier("portraitQuickAim")
@@ -1728,6 +1830,8 @@ struct FullSwingView: View {
 
   private var lensSummary: String {
     if recorder.checkLensHeight { return "Check height · Tap to review" }
+    if let h = recorder.stereo?.heightMeters { return String(format: "Stereo · %.1f cm", h * 100) }
+    if recorder.stereo != nil { return recorder.heightDisplay.map { "Manual · \($0) ft" } ?? "Set height" }
     return recorder.heightDisplay.map { "Camera · \($0) ft" } ?? "Camera setup"
   }
 
@@ -1745,13 +1849,20 @@ struct FullSwingView: View {
         Text("Camera height").font(.title3.bold())
         Spacer(minLength: 0)
         HStack(spacing: 6) {
-          TextField("3.5", text: $heightText)
+          TextField("3.5", text: Binding(get: { heightText }, set: {
+            heightText = $0
+            editedHeight = true
+          }))
             .multilineTextAlignment(.trailing).keyboardType(.decimalPad)
             .font(.title2.bold().monospacedDigit()).frame(width: 88)
             .accessibilityLabel("Camera height in feet")
             .accessibilityIdentifier("portraitLensFeet")
           Text("ft").foregroundStyle(quiet)
         }.frame(minHeight: 46).overlay(alignment: .bottom) { Divider() }
+      }
+      if let h = recorder.stereo?.heightMeters {
+        Text(String(format: "Stereo measured %.1f cm. Editing the height switches to manual calibration.", h * 100))
+          .font(.footnote).foregroundStyle(quiet)
       }
       if !recorder.useFoam, let estimate = recorder.matCheckHeight {
         let feet = estimate.feet.formatted(.number.precision(.fractionLength(2)))
@@ -1909,10 +2020,15 @@ struct FullSwingView: View {
     }.tint(accent).preferredColorScheme(.dark)
       .onAppear {
         heightText = recorder.heightDisplay ?? ""
+        editedHeight = false
         matRetry = false
       }
+      .onChange(of: recorder.heightDisplay) { _, current in
+        // A setup check may finish while the equipment sheet is open.
+        if !editedHeight { heightText = current ?? "" }
+      }
       .onDisappear {
-        if recorder.zoneMode { recorder.enterHeight(heightText) }
+        if editedHeight && recorder.zoneMode { recorder.enterHeight(heightText) }
         recorder.rememberSetup()
       }
   }

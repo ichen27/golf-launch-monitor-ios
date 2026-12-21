@@ -26,9 +26,16 @@ import simd
 
   func run(camera: Camera, startMain: @escaping () -> Void,
     finish: @escaping (StereoTrial) -> Void) {
+    run(release: { ready in camera.releaseForScan { ready() } },
+      startMain: startMain, probe: camera.checkStereoHandoff, finish: finish)
+  }
+
+  func run(release: (@escaping () -> Void) -> Void, startMain: @escaping () -> Void,
+    probe: @escaping (@escaping (Result<StereoProbe.Sample, Error>) -> Void) -> Void,
+    finish: @escaping (StereoTrial) -> Void) {
     let id = UUID()
     token = id
-    camera.releaseForScan { [weak self] in
+    release { [weak self] in
       guard let self, self.token == id else { return }
       self.collecting = true
       self.capture.start { [weak self] result in
@@ -45,7 +52,7 @@ import simd
         startMain()
         // The recorder requests access asynchronously. Register now so a
         // missing or stalled stream also produces a bounded failure.
-        camera.checkStereoHandoff { [weak self] sample in
+        probe { [weak self] sample in
           let elapsed = ProcessInfo.processInfo.systemUptime - switchTime
           DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var trial = Self.analyze(result, sample)
@@ -110,31 +117,17 @@ import simd
 }
 
 extension StereoTrial {
-  var message: String {
+  func setupMessage(calibration: StereoCalibration?) -> String {
     let rate = deliveredFPS.map { String(format: "Main %.1f fps", $0) } ?? "Main unavailable"
-    var details = [rate]
-    if let failure = captureFailure ?? highSpeedFailure {
-      details.append(failure)
-    } else if cadence?.sustained240 != true {
-      details.append("Couldn’t confirm 240 fps.")
-    } else if invalidated {
-      details.append("Tilt changed during the check. Steady the stand and retry.")
-    } else if let stillness, !stillness.accepted {
-      details.append("Setup frames didn’t match. " + stillness.reason)
-    } else if let handoff, !handoff.accepted {
-      details.append(handoff.reason)
-    } else {
-      details.append(handoffPassed ? "Main view matched" : "Main view unverified")
+    if let h = calibration?.heightMeters {
+      return rate + String(format: " · Stereo height %.1f cm. Align the target before play.", h * 100)
     }
-    if let h = candidateMeters {
-      details.append(String(format: "Estimated lens height %.1f cm above the detected surface", h * 100))
-    } else if let floor, !floor.accepted {
-      details.append("No height estimate. " + floor.reason)
-    } else if floor?.accepted == true {
-      details.append("Floor fit passed. Height withheld until the views match.")
-    }
-    details.append("Your settings stay unchanged. The next continuous take includes this check.")
-    return details.joined(separator: "\n\n")
+    let mismatch = [stillness, handoff].compactMap { $0 }.first { !$0.accepted }
+    let issue = calibration?.invalidationReason ?? captureFailure ?? highSpeedFailure ?? mismatch?.reason
+    let reason = issue ?? (handoffPassed ? floor?.reason : nil)
+      ?? "Couldn’t verify the same Main view at 240 fps."
+    let status = handoffPassed ? rate + " · Main view matched" : rate
+    return status + "\n\n" + reason + "\n\nRetry Stereo check or use manual height."
   }
 
   func writeReport() throws {

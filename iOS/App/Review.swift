@@ -38,14 +38,27 @@ struct Heights: View {
 
   @ObservedObject var state: Session
   @Environment(\.dismiss) var dismiss
+  private var lensHeight: Binding<Double> {
+    Binding(get: { state.calibration.height }, set: applyManualHeight)
+  }
+  private func applyManualHeight(_ meters: Double) {
+    guard !state.demo, state.phase == .setup, !state.trailStereoBlocking else { return }
+    state.useTrailManualHeight(meters)
+    let feet = max(0.33, meters / PortraitLensHeight.metersPerFoot)
+    SideLensHeight(String(format: "%.3f", feet), position: .trail)?.save(.trail)
+  }
   var body: some View {
     NavigationStack {
       Form {
         Section("Measured from the mat") {
+          if state.trailStereoState == .verified {
+            Text("Stereo height is active. Changing the lens height switches to manual setup.")
+              .font(.footnote)
+          }
           Stepper(
             String(format: "Lens center   %.0f cm", state.calibration.height * 100),
-            value: $state.calibration.height, in: 0.1...1.6, step: 0.01)
-          Slider(value: $state.calibration.height, in: 0.1...1.6, step: 0.01)
+            value: lensHeight, in: 0.1...1.6, step: 0.01)
+          Slider(value: lensHeight, in: 0.1...1.6, step: 0.01)
           Stepper(
             String(format: "Under the ball   %.0f mm", state.calibration.tee * 1000),
             value: Binding(get: { Int((state.calibration.tee * 1000).rounded()) },
@@ -69,7 +82,7 @@ struct Heights: View {
                 Text("Set tee height first. Leave a white regulation ball still in the zone. Confirm the estimate against a ruler before use.").font(.footnote)
                 Button("Measure ball outline") {
                   if let height = state.estimateLensHeight(), (0.1...1.6).contains(height) {
-                    state.calibration.height = height
+                    applyManualHeight(height)
                     outlineStatus = String(format: "Applied %.1f cm from the ball outline.", height * 100)
                   } else {
                     outlineStatus = "No clear outline. Height unchanged."

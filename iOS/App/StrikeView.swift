@@ -263,8 +263,29 @@ struct StrikeView: View {
     enteringHeight = true
   }
 
+  private var manualTitle: String {
+    if monitor.close { return "Use fixed 3.94 ft" }
+    if let height = monitor.lensHeight { return "Use entered \(height.display) ft" }
+    return "Enter camera height"
+  }
+
+  private func useManualHeight() {
+    monitor.useManualHeight()
+    if !monitor.hasHeight { editHeight() }
+  }
+
+  private var lensDisplay: String {
+    if let meters = monitor.stereo?.heightMeters {
+      return String(format: "Stereo %.2f ft", meters / PortraitLensHeight.metersPerFoot)
+    }
+    return "Lens \(monitor.lensHeight?.display ?? "3.94") ft"
+  }
+
   @ViewBuilder private var setupAction: some View {
-    if !monitor.close && monitor.lensHeight == nil {
+    if monitor.needsStereo {
+      Button(manualTitle, action: useManualHeight)
+        .buttonStyle(GoButton()).accessibilityIdentifier("impactManualHeight")
+    } else if !monitor.hasHeight {
       Button("Enter camera height", action: editHeight)
         .buttonStyle(GoButton()).accessibilityIdentifier("impactLensHeight")
     } else if let issue = monitor.mountIssue, !monitor.marking {
@@ -421,8 +442,11 @@ struct StrikeView: View {
 
   private var setup: some View {
     VStack(alignment: .leading, spacing: 6) {
+      #if !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        if !monitor.marking { stereoControls }
+      #endif
       SetupBallPicker(useFoam: $monitor.useFoam)
-        .disabled(linked).accessibilityIdentifier("strikeBall")
+        .disabled(linked || monitor.checkingStereo).accessibilityIdentifier("strikeBall")
       if monitor.marking {
         if monitor.firstMark != nil {
           Button("Undo") { monitor.undoAim() }.frame(minHeight: 44)
@@ -431,13 +455,13 @@ struct StrikeView: View {
         HStack {
           if monitor.close {
             StrikeClubPicker(monitor: monitor)
-          } else if let height = monitor.lensHeight {
+          } else if !monitor.wantsStereo, let height = monitor.lensHeight {
             Button(action: editHeight) {
               Label(height.display + " ft", systemImage: "ruler")
             }.frame(minHeight: 44).accessibilityIdentifier("impactLensHeight")
           }
           Spacer()
-          if (monitor.target != nil || monitor.close) && monitor.mountIssue == nil {
+          if !monitor.needsStereo && (monitor.target != nil || monitor.close) && monitor.mountIssue == nil {
             Button(monitor.target == nil ? "Align target" : "Realign") {
               if monitor.target != nil { monitor.toggleAim() }
               monitor.toggleAim()
@@ -453,7 +477,7 @@ struct StrikeView: View {
         }.font(.subheadline.bold()).frame(minHeight: 36)
       }
       if equipment && !monitor.marking {
-        if monitor.close { Text("Fixed mount · Lens 3.94 ft").foregroundStyle(linen) }
+        if monitor.close { Text("Required mount · Lens 3.94 ft").foregroundStyle(linen) }
         Stepper("Tee \(monitor.teeMM) mm",
           value: Binding(get: { monitor.teeMM }, set: { _ = monitor.setTeeHeight($0) }),
           in: Calibration.teeRangeMM)
@@ -492,15 +516,51 @@ struct StrikeView: View {
     }
   }
 
+  private var stereoControls: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      if monitor.checkingStereo {
+        Label("Measuring the floor…", systemImage: "camera.metering.center.weighted")
+          .foregroundStyle(linen)
+        Text("Keep the stand still and the floor clear.")
+      } else {
+        if monitor.needsStereo {
+          if let issue = monitor.stereoIssue {
+            Text(issue).foregroundStyle(caution)
+          } else {
+            Text("Stereo starts when the phone is aligned. Keep the floor clear.")
+          }
+        } else if monitor.usesStereo {
+          Label(lensDisplay, systemImage: "checkmark.circle").foregroundStyle(accent)
+          if monitor.close {
+            Text("The impact model still requires the 3.94 ft mount.")
+          }
+        }
+        HStack {
+          Button(monitor.stereo == nil ? "Measure with stereo" : "Retry stereo") {
+            monitor.checkStereo()
+          }.frame(minHeight: 44).disabled(!monitor.canCheckStereo)
+            .accessibilityIdentifier("impactStereo")
+          if monitor.usesStereo {
+            Spacer()
+            Button("Manual", action: useManualHeight).frame(minHeight: 44)
+              .accessibilityLabel(manualTitle).accessibilityIdentifier("impactManualHeight")
+          }
+        }.font(.subheadline.bold())
+      }
+      if let warning = monitor.reportWarning { Text(warning).foregroundStyle(caution) }
+    }.font(.caption)
+  }
+
   @ViewBuilder private var cameraReadout: some View {
     if let state = monitor.update {
       if !equipment || monitor.watching {
-        if monitor.close || monitor.lensHeight != nil {
-          Text("Lens \(monitor.lensHeight?.display ?? "3.94") ft · Tee \(monitor.teeMM) mm").font(.caption)
+        if monitor.hasHeight && !monitor.needsStereo {
+          Text("\(lensDisplay) · Tee \(monitor.teeMM) mm").font(.caption)
         }
       }
-      if monitor.close || monitor.lensHeight != nil, let ball = state.detected, let estimate = monitor.ground?.lensEstimateCM(ball),
-        abs(estimate - Double(monitor.lensCM)) > Double(monitor.lensCM) * 0.18 {
+      if monitor.hasHeight, !monitor.needsStereo, let ball = state.detected,
+        let estimate = monitor.ground?.lensEstimateCM(ball),
+        abs(estimate - monitor.effectiveHeightCM) > monitor.effectiveHeightCM * 0.18 {
         Text("Ball size suggests a different height. Check the lens and tee.")
           .foregroundStyle(caution).font(.caption)
       }
