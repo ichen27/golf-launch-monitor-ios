@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# These UI tests end before gameplay. Never sign or distribute this test host.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The simulator uses a fallback. Check the actual ARKit branch against the device SDK.
+xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-ios17.0 \
+  -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+  iOS/Core/{Ball,Calibration,MatScan}.swift iOS/App/{Theme,MatScanView}.swift
+
+# Keep the app's mandatory Unity packaging step intact. Only the temporary
+# simulator test host omits the private course player. It cannot run a game.
+host="$(mktemp -d)"
+trap 'rm -rf "$host"' EXIT
+mkdir "$host/iOS"
+ln -s "$PWD/course" "$PWD/examples" "$host/"
+ln -s "$PWD"/iOS/{App,Core,Fixtures,Tests,UITests,Tools} "$host/iOS/"
+project="$host/iOS/SwingScope.xcodeproj"
+cp -R iOS/SwingScope.xcodeproj "$project"
+sed -i '' '/\/\* Embed golf player on iPhone \*\/,$/d' "$project/project.pbxproj"
+plutil -lint "$project/project.pbxproj"
+
+device=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+print(next(d["udid"] for runtime, phones in reversed(list(devices.items()))
+           if ".iOS-" in runtime for d in phones if d["name"].startswith("iPhone")))
+')
+xcodebuild test -project "$project" -scheme SwingScope -configuration Debug \
+  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$host/DerivedData" \
+  -parallel-testing-enabled NO -jobs 2 SWIFT_OPTIMIZATION_LEVEL=-Onone \
+  -only-testing:SwingScopeTests/MatScanTests -only-testing:SwingScopeUITests/MatScanUITests
