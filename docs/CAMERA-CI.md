@@ -37,13 +37,13 @@ outside all checkouts. Run the installer from a reviewed commit.
 
 ```sh
 python3.13 -I ci/install_camera_mini.py --state "$CAMERA_STATE" --mbq "$(command -v mbq)"
-launchctl print "gui/$(id -u)/com.chenagent.dimple-camera-ci"
 ```
 
 The installer pins the controller from HEAD outside the worktree, installs a
-shared Git pre-push hook and registers a login agent. An existing unrelated hook
-or launch definition stops installation. Repeat from a reviewed update when the
-queue is idle. No GitHub runner is registered on the workstation.
+shared Git pre-push hook and refuses to overwrite an unrelated hook. Each
+eligible push starts a worker in the pushing user's session. It exits when all
+requests finish. No login service or GitHub runner is needed. Repeat the
+installer from a reviewed update when the queue is idle.
 
 **Trust boundary.** Only commit and push code locally that you trust to run as
 your development user. Pushing a newly created local commit to a feature branch
@@ -60,7 +60,9 @@ this checkout to admit untrusted contributions. See
 ## Operation and recovery
 
 Use `mbq status` to check the build slot and the first 12 characters of the SHA.
-Inspect `~/Library/Logs/com.chenagent.dimple-camera-ci.log` and the private per-commit log in the state directory.
+Inspect `controller.log` and the private per-commit log in the state directory.
+After a restart, the next eligible push or
+`python3.13 -I "$CAMERA_STATE/camera_mini.py" drain` recovers interrupted jobs.
 A newer push supersedes an unfinished job. Cancel with `mbq cancel ID` when
 necessary. The controller requests cancellation after 35 minutes including wait
 time. The queue handles the job's process group. An interrupted controller
@@ -71,6 +73,5 @@ saved result. Check disk space and rotate old local logs periodically.
 A missing Mac before admission leaves hosted validation available. After a
 failure, inspect the evidence, correct the cause and push a new reviewed
 revision. Manual workflow dispatch runs the hosted suite independently.
-To retire the integration, let jobs finish, unload the launch agent with
-`launchctl bootout "gui/$(id -u)/com.chenagent.dimple-camera-ci"`, then remove
-only its matching plist and pre-push hook. Keep any other hooks and local logs.
+To retire the integration, let jobs finish and remove only its matching
+pre-push hook. Keep any other hooks and local logs.

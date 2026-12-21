@@ -1,3 +1,4 @@
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,42 @@ class AdmissionTests(unittest.TestCase):
         ):
             with self.subTest(code=code, log=log):
                 self.assertEqual(mini.result(code, log)[0], expected)
+
+
+class PushTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(mini, "STATE", self.root))
+        self.enterContext(patch.object(mini, "PENDING", self.root / "pending"))
+        self.enterContext(
+            patch.object(mini, "output", side_effect=[SHA, "commit: setup"])
+        )
+        self.enterContext(
+            patch.object(mini.sys, "stdin", io.StringIO(f"HEAD {SHA} {BRANCH} {OLD}"))
+        )
+        self.spawn = self.enterContext(patch.object(mini.subprocess, "Popen"))
+
+    def test_hook_starts_an_isolated_worker_and_releases_push_streams(self):
+        with patch.object(mini.subprocess, "run", return_value=Mock(returncode=0)):
+            mini.submit("origin", mini.ORIGIN)
+        self.assertEqual((mini.PENDING / f"{SHA}.request").read_text(), BRANCH)
+        self.spawn.assert_called_once()
+        args, options = self.spawn.call_args
+        self.assertEqual(
+            args[0][1:], ["-I", str(self.root / "camera_mini.py"), "drain"]
+        )
+        self.assertTrue(options["start_new_session"])
+        self.assertEqual(options["cwd"], self.root)
+        self.assertEqual(set(options["env"]), {"PATH", "HOME", "LANG"})
+        self.assertEqual(options["stdin"], mini.subprocess.DEVNULL)
+        self.assertEqual(options["stdout"].name, str(self.root / "controller.log"))
+        self.assertIs(options["stderr"], options["stdout"])
+
+    def test_older_branch_does_not_start_a_worker(self):
+        with patch.object(mini.subprocess, "run", return_value=Mock(returncode=1)):
+            mini.submit("origin", mini.ORIGIN)
+        self.spawn.assert_not_called()
+        self.assertFalse(mini.PENDING.exists())
 
 
 class ControllerTests(unittest.TestCase):

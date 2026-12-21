@@ -17,6 +17,7 @@ ORIGIN = f"https://github.com/{REPO}.git"
 STATE = Path(__file__).resolve().parent
 PENDING = STATE / "pending"
 CONTEXT = "Camera / Mini"
+COMMAND_PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 DEVELOPER = "/Applications/Xcode.app/Contents/Developer"
 MAX_SECONDS = 35 * 60
 # Leave room for a 25-second status request before the hosted 60-second fallback.
@@ -50,6 +51,21 @@ def admission(remote, url, lines, head, event):
     return None
 
 
+def start_controller():
+    # The push must finish before we can confirm the remote head. Drop Git's
+    # worktree-specific settings and pipes so the worker cannot hold up a push.
+    with (STATE / "controller.log").open("ab") as log:
+        subprocess.Popen(
+            [sys.executable, "-I", str(STATE / "camera_mini.py"), "drain"],
+            cwd=STATE,
+            env={"PATH": COMMAND_PATH, "HOME": str(Path.home()), "LANG": "en_US.UTF-8"},
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+        )
+
+
 def submit(remote, url):
     entry = admission(
         remote,
@@ -70,10 +86,12 @@ def submit(remote, url):
     PENDING.mkdir(mode=0o700, exist_ok=True)
     path = PENDING / (sha + ".request")
     if path.exists():
+        start_controller()
         return
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(ref)
     tmp.replace(path)
+    start_controller()
     print(f"Camera validation requested for {sha[:10]} after push.", file=sys.stderr)
 
 
@@ -140,7 +158,7 @@ def start(config, sha):
     for name in ("home", "tmp"):
         (folder / name).mkdir()
     env = {
-        "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        "PATH": COMMAND_PATH,
         "DEVELOPER_DIR": DEVELOPER,
         "HOME": str(folder / "home"),
         "TMPDIR": str(folder / "tmp") + "/",
@@ -263,7 +281,13 @@ def drain():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return
+            # A busy controller will pick up this ticket on its next pass.
+            # Retry once in case it was just exiting after an empty scan.
+            time.sleep(1)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
         config = json.loads((STATE / "config.json").read_text())
         while tickets := sorted(
             PENDING.glob("*.request"), key=lambda p: p.stat().st_mtime
@@ -294,4 +318,4 @@ if __name__ == "__main__":
     elif sys.argv[1:2] == ["pre-push"] and len(sys.argv) == 4:
         submit(*sys.argv[2:])
     else:
-        sys.exit("Use the installed pre-push hook or drain service")
+        sys.exit("Use the installed pre-push hook or drain command")

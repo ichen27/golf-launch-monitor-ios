@@ -4,7 +4,6 @@ import argparse
 import fcntl
 import json
 import os
-import plistlib
 import shlex
 import shutil
 import subprocess
@@ -12,7 +11,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-LABEL = "com.chenagent.dimple-camera-ci"
 PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,41 +62,8 @@ def main():
     command = [python, "-I", str(state / "camera_mini.py")]
     hook = common / "hooks/pre-push"
     script = f'#!/bin/sh\nexec {shlex.join(command)} pre-push "$@"\n'.encode()
-    agent = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
-    # macOS opens these paths before launching the process and may reject
-    # external volumes there. Keep build logs and all job data on the SSD.
-    logs = Path.home() / "Library/Logs"
-    logs.mkdir(parents=True, exist_ok=True)
-    log = str(logs / f"{LABEL}.log")
-    plist = plistlib.dumps(
-        {
-            "Label": LABEL,
-            "ProgramArguments": [*command, "drain"],
-            "EnvironmentVariables": {"PATH": PATH},
-            "RunAtLoad": True,
-            "StartInterval": 15,
-            "StandardOutPath": log,
-            "StandardErrorPath": log,
-        }
-    )
     check_owned(hook, script)
-    check_owned(agent, plist)
     check_owned(state / "config.json", config)
-    domain = f"gui/{os.getuid()}"
-    loaded = subprocess.run(
-        ["launchctl", "print", f"{domain}/{LABEL}"], capture_output=True, text=True
-    )
-    if loaded.returncode == 0:
-        paths = {
-            line.strip().removeprefix("path = ").strip('"')
-            for line in loaded.stdout.splitlines()
-            if line.strip().startswith("path = ")
-        }
-        if not agent.exists() or str(agent) not in paths:
-            parser.error("An unknown LaunchAgent already owns this label.")
-    elif loaded.returncode != 113:
-        raise SystemExit(loaded.stderr)
-
     os.umask(0o077)
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     if state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
@@ -115,14 +80,10 @@ def main():
         if any(pending.iterdir()):
             parser.error("Let pending camera checks finish before upgrading.")
         hook.parent.mkdir(parents=True, exist_ok=True)
-        agent.parent.mkdir(parents=True, exist_ok=True)
         install(state / "config.json", config, 0o600)
         install(state / "camera_mini.py", code, 0o700, replace=True)
-        install(agent, plist, 0o600)
-    if loaded.returncode:
-        subprocess.run(["launchctl", "bootstrap", domain, str(agent)], check=True)
-    install(hook, script, 0o700)
-    print(f"Installed {LABEL} for {common.parent}")
+        install(hook, script, 0o700)
+    print(f"Installed camera pre-push hook for {common.parent}")
 
 
 if __name__ == "__main__":
