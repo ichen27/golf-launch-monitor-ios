@@ -51,6 +51,7 @@ private struct CameraEntry: Identifiable {
   var options: GameOptions?
   var clips = false
   var position = PhonePosition.behind
+  var scanMat = false
 }
 
 // Keep the camera and the originating game in the same presentation item.
@@ -140,7 +141,8 @@ struct PlayHome: View {
       state.reloadLibrary()
     }) { entry in
       FullSwingView(map: entry.map, resume: entry.resume, options: entry.options,
-        showClips: entry.clips, golferID: state.golferID, position: entry.position)
+        showClips: entry.clips, golferID: state.golferID, position: entry.position,
+        scanMat: entry.scanMat)
     }
     .alert("Could not open session", isPresented: Binding(
       get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
@@ -212,10 +214,10 @@ struct PlayHome: View {
       }, openPilot: { pilot, options in
         advance { impact = ImpactEntry(map: map, pilot: pilot, options: options) }
       }) {
-        options, model in
+        options, model, scanMat in
         advance {
           switch model {
-          case .swing: camera = CameraEntry(map: map, options: options)
+          case .swing: camera = CameraEntry(map: map, options: options, scanMat: scanMat)
           case .horizontal: state.prepareHorizontal(map, options: options)
           case .lead, .closeTrail:
             impact = ImpactEntry(map: map, pilot: model == .lead ? .strike : .closeIron, options: options)

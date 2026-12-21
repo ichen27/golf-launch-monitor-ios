@@ -125,7 +125,8 @@ struct GameSetup: View {
   let backToCourses: () -> Void
   let openPilot: (ImpactPilot, GameOptions) -> Void
   @State private var position: PhonePosition
-  let proceed: (GameOptions, GameCamera) -> Void
+  let proceed: (GameOptions, GameCamera, Bool) -> Void
+  @State private var scanMat = false
   @State private var options: GameOptions
   @State private var conditions = false
   @State private var choosingPosition: Bool
@@ -135,7 +136,7 @@ struct GameSetup: View {
 
   init(map: GameMap, returningToPosition: Bool = false, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
        openPilot: @escaping (ImpactPilot, GameOptions) -> Void,
-       proceed: @escaping (GameOptions, GameCamera) -> Void) {
+       proceed: @escaping (GameOptions, GameCamera, Bool) -> Void) {
     self.map = map
     _choosingPosition = State(initialValue: returningToPosition)
     self.backToCourses = backToCourses
@@ -216,6 +217,18 @@ struct GameSetup: View {
               placement = true
             }.padding(.vertical, 12)
             Divider()
+            if position == .behind {
+              Toggle(isOn: $scanMat) {
+                VStack(alignment: .leading, spacing: 3) {
+                  Label("3D mat scan", systemImage: "viewfinder")
+                    .font(.subheadline.bold())
+                  Text("Experimental · Compare setup before play")
+                    .font(.caption).foregroundStyle(quiet)
+                }
+              }
+              .padding(.vertical, 12).accessibilityIdentifier("behindMatScan")
+              Divider()
+            }
             if position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
@@ -252,7 +265,7 @@ struct GameSetup: View {
         let camera = position.camera
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }
-        proceed(options, camera)
+        proceed(options, camera, position == .behind && scanMat)
       }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
         .padding(.horizontal, 22).padding(.vertical, 16)
     }

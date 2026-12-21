@@ -598,6 +598,19 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
+  /// Queue after stop(). AR can change the shared lens format, so the next
+  /// start must configure high-speed capture again, even if the lens is the same.
+  func releaseForScan(_ ready: @escaping @MainActor @Sendable () -> Void) {
+    queue.async {
+      self.session.beginConfiguration()
+      self.session.outputs.forEach { self.session.removeOutput($0) }
+      self.session.inputs.forEach { self.session.removeInput($0) }
+      self.device = nil
+      self.session.commitConfiguration()
+      DispatchQueue.main.async { ready() }
+    }
+  }
+
   private func configure() throws {
     guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     else { throw Issue("Rear wide camera unavailable. Try replay mode.") }
