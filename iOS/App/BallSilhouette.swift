@@ -274,17 +274,26 @@ struct PortraitHeightSamples {
   }
 }
 
-/// A second opinion for setup, conditional on a regulation ball resting
-/// directly on the mat. Never feed this value into the launch solver.
+/// A setup suggestion for a regulation ball directly on the mat. The player
+/// must confirm the measured height before it can replace a saved setting.
 struct PortraitMatCheck {
   private var drops: [Double] = []
+  private var last: TimeInterval?
   private(set) var meters: Double?
 
-  mutating func observe(_ drop: Double?) {
-    guard let drop, drop.isFinite, (0.30...1.60).contains(drop) else {
+  // Reject a stalled preview or a measurement that changed while tapping.
+  func current(_ displayed: Double, at now: TimeInterval) -> Bool {
+    guard let last, let meters, (0...0.5).contains(now - last) else { return false }
+    return abs(displayed - meters) <= 0.005
+  }
+
+  mutating func observe(_ drop: Double?, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    guard time.isFinite, let drop, drop.isFinite, (0.30...1.60).contains(drop) else {
       self = Self()
       return
     }
+    if let last, !(0...0.5).contains(time - last) { drops.removeAll() }
+    last = time
     drops.append(drop)
     if drops.count > 6 { drops.removeFirst() }
     let sorted = drops.sorted()

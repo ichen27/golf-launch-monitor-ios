@@ -301,6 +301,59 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertNil(tracker.locked)
   }
 
+  func testLeadRecoversOnlyAValidatedFlightWhenTheAddressBackgroundChanges() throws {
+    // The club hides turf near the ball while the tracker locks. On departure
+    // the turf reappears, so a simple difference from address never clears.
+    let flight = [
+      (364.02, 264.14, 17.53), (449.97, 253.81, 18.14), (543.01, 242.66, 18.93),
+      (644.03, 230.61, 19.96), (754.04, 217.52, 21.29), (874.25, 203.26, 22.97),
+    ]
+    let mat = Image()
+    var address = mat
+    address.cover(x: 320, y: 270, halfWidth: 23, halfHeight: 23)
+    address.ball(x: 319.5, y: 269.5, diameter: 17.26)
+    func replay(_ points: [(Double, Double, Double)], obstruction: Image? = nil,
+      returns: Bool = false, tilt: Double = 60) -> [StrikeCapture] {
+      let processor = StrikeProcessor()
+      let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1)
+      var captures = [StrikeCapture]()
+      for i in 0...56 {
+        var image = i <= 22 || (returns && i >= 43) ? address : (obstruction ?? mat)
+        if points.indices.contains(i - 23) {
+          let point = points[i - 23]
+          image.ball(x: point.0, y: point.1, diameter: point.2)
+        }
+        let update = image.data.withUnsafeBufferPointer { bytes in
+          processor.observe(luma: bytes.baseAddress!, width: Image.width, height: Image.height,
+            stride: Image.pitch, time: Double(i) / 240, fov: 360 * atan(480.0 / 750) / .pi,
+            tilt: tilt, roll: 0, aim: aim, revision: 0)
+        }
+        if let burst = update?.burst { captures.append(burst) }
+      }
+      return captures
+    }
+    let shots = replay(flight)
+    XCTAssertEqual(shots.count, 1)
+    let shot = try XCTUnwrap(shots.first)
+    XCTAssertEqual(try XCTUnwrap(shot.launch).speedMPS, 55, accuracy: 2)
+    XCTAssertEqual(shot.samples.first?.time, 22.0 / 240)
+    XCTAssertTrue(replay(flight, returns: true).isEmpty)
+    var club = mat
+    club.cover(x: 320, y: 270, halfWidth: 22, halfHeight: 22, luma: 70)
+    XCTAssertTrue(replay(flight, obstruction: club).isEmpty)
+    // A contrasting logo at the old ball center must not make the otherwise
+    // uniform club look like exposed turf, even with a plausible flight.
+    club.cover(x: 317, y: 270, halfWidth: 3, halfHeight: 6, luma: 82)
+    club.cover(x: 323, y: 270, halfWidth: 2, halfHeight: 6, luma: 58)
+    XCTAssertTrue(replay(flight, obstruction: club).isEmpty)
+    XCTAssertTrue(replay(Array(flight.prefix(3))).isEmpty)
+    XCTAssertTrue(replay(flight, tilt: 39).isEmpty)
+    // A reflection with real motion but incompatible flight geometry.
+    var glint = flight
+    glint[3].0 += 21
+    XCTAssertTrue(replay(glint).isEmpty)
+  }
+
   func testLeadPracticePassKeepsAddressThroughFullCoverAndGlint() throws {
     let mat = Image()
     var ball = mat

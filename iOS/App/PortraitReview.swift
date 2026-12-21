@@ -104,8 +104,11 @@ struct PortraitReview: View {
           if let result {
             if result.timingUncertain == true {
               if result.ballSizeMismatch(clip) {
-                Text("The tracked ball size differs from the setup. Check the ball, tee and mat-to-lens height before the next swing. Impact timing is uncertain, so this swing has no flight or score.")
+                Text("The ball size differs from the setup. Impact timing is uncertain, so the original swing has no flight or score.")
                   .font(.footnote).foregroundStyle(caution)
+                if !running && result.canRecheckScale(clip) {
+                  PortraitScaleReview(clip: clip, original: result)
+                }
               } else {
                 Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
                   .font(.footnote).foregroundStyle(quiet)
@@ -369,6 +372,73 @@ struct PortraitReview: View {
       let t = CMTime(seconds: times[index], preferredTimescale: 60000)
       let image = try? await generator.image(at: t)
       if !Task.isCancelled { preview = image?.image }
+    }
+  }
+}
+
+/// One-off review. No game, recording, stored analysis or camera preference
+/// consumes this temporary estimate.
+private struct PortraitScaleReview: View {
+  let clip: FullSwingClip
+  let original: PortraitAnalysis
+  @State private var height = ""
+  @State private var tee = ""
+  @State private var checking = false
+  @State private var flight: RegulationProjection?
+  @State private var error: String?
+
+  private var clearance: Int? {
+    guard let mm = Int(tee), PortraitGeometry.teeRange.contains(mm) else { return nil }
+    return mm
+  }
+
+  var body: some View {
+    DisclosureGroup("Recheck with measured heights") {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Use the measurements from this swing. Measure from the mat to the rear lens and from the mat to the bottom of the ball. The saved club and aim stay the same.")
+          .font(.footnote).foregroundStyle(quiet)
+        HStack {
+          TextField("Lens · ft", text: $height)
+            .keyboardType(.decimalPad).accessibilityLabel("Lens height in feet")
+            .accessibilityIdentifier("reviewLensFeet")
+          TextField("Tee · mm", text: $tee)
+            .keyboardType(.numberPad).accessibilityLabel("Tee clearance in millimeters")
+            .accessibilityIdentifier("reviewTeeMM")
+          Button("On mat") { tee = "0" }.buttonStyle(ToolButton())
+        }.textFieldStyle(.roundedBorder).disabled(checking)
+        Text("Lens 0.98–5.25 ft · Tee 0–102 mm").font(.caption).foregroundStyle(quiet)
+        Button(checking ? "Checking…" : "Recheck this clip") { checking = true }
+          .buttonStyle(GoButton())
+          .disabled(checking || PortraitLensHeight(height) == nil || clearance == nil)
+          .accessibilityIdentifier("recheckPortraitScale")
+        if let flight {
+          Text(String(format: "%.1f mph · %.1f° launch · %.1f° %@",
+            flight.launch.mph, flight.launch.elevation, abs(flight.launch.direction),
+            flight.launch.direction < 0 ? "left" : "right"))
+          Text(String(format: "Estimated carry %.1f yd · %.1f yd %@",
+            flight.carryYards, abs(flight.sideYards), flight.sideYards < 0 ? "left" : "right"))
+        }
+        if let error { Text(error).foregroundStyle(caution) }
+        Text("Temporary estimate only. Your camera settings, original analysis and score stay unchanged.")
+          .font(.footnote).foregroundStyle(quiet)
+      }.font(.subheadline).padding(.top, 8)
+    }
+    .padding(14).surface()
+    .onChange(of: height) { flight = nil; error = nil }
+    .onChange(of: tee) { flight = nil; error = nil }
+    .task(id: checking) {
+      guard checking else { return }
+      defer { checking = false }
+      flight = nil
+      error = nil
+      guard let lens = PortraitLensHeight(height), let clearance else { return }
+      do {
+        flight = try await original.reviewProjection(
+          clip, lensMeters: lens.meters, teeMM: clearance, rtx: RTXPack.directory != nil)
+        if flight == nil { error = "This setup still does not give a reliable flight." }
+      } catch {
+        if !Task.isCancelled { self.error = error.localizedDescription }
+      }
     }
   }
 }

@@ -54,7 +54,9 @@ Tap **Enter camera height**. Measure vertically from the hitting mat to the cent
 
 Tap **Frame hitting zone**. Move the box over the hitting area, or drag a corner to resize it. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. Use **Undo** if the first point is misplaced. You can start with an empty box. Repeat alignment after moving the phone.
 
-For an optional height check in **Behind** setup, place one white regulation ball **directly on the mat** in the box. Tap the ball settings below the preview. If six consecutive outline fits agree within 10 mm, you’ll see a second estimate. A tee, an incorrect ball size or a shadow can bias it. Measure the actual height and correct the entry as needed. The app never applies the estimate to the camera height. This check does not run in **Record only**.
+For an optional height check in **Behind** setup, place one white regulation ball **directly on the mat** in the box. Tap the ball settings below the preview. If six consecutive outline fits agree within 10 mm, you’ll see a second estimate. A tee, an incorrect ball size or a shadow can bias it. Check it with a tape measure. If the value matches, tap **I verified … · Use this height** while the ball is still locked. Otherwise enter the measured height yourself. Recheck the alignment after changing height. This check does not run in **Record only**.
+
+For eligible automatic regulation clips withheld because the ball size disagreed with setup, open **Clips → Review → Recheck with measured heights**. Enter the actual camera height in feet and the clearance below the ball in millimetres. Use **On mat** for zero clearance. **Recheck this clip** reruns the analysis for a temporary estimate. It leaves the saved setup, recording, analysis and score unchanged. A timing or tracking failure can still prevent a flight.
 
 If a locked regulation ball disappears behind an obstruction and the camera cannot confirm departure, Behind may save a video for review. The clip cannot advance the game. A ball that returns promptly to the same spot cancels the pending review.
 
@@ -114,6 +116,8 @@ If Start is unavailable, keep the measured height and follow the live instructio
 - **Trail** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
 - **Lead** shows both tilt and roll when the camera needs adjustment. Aim for about 58° down and 0° roll. Any tilt from 45° to 75° and roll within ±1.5° passes this check. Correcting the height entry cannot fix these angles.
 - If the phone moves enough to reset the box and aim, place the box again and mark the target. Check the height if the lens moved vertically. A slide or rotation about the vertical axis can change aim without triggering a warning.
+
+**Check mat edges** is optional in Trail and Behind setup after you mark a mat line. Place the box inside a darker hitting strip with both long edges visible against lighter turf. The app looks for two boundaries that point the same way on the floor. Check both yellow lines against the live image. Choose **Use strip aim** only if both follow the strip and the strip is parallel to your target. **Keep my marks** preserves your line. If the camera moves or the edges disagree, check placement and mark again. The app cannot tell where a simulator is aimed.
 
 For standard Trail play, the following options also apply.
 

@@ -368,14 +368,19 @@ final class StrikeProcessor {
         while frames.count > 52 || time - frames[0].time > 0.21 { frames.removeFirst() }
       }
       if let samples, let pose {
-        burst = StrikeCapture(
+        let candidate = StrikeCapture(
           frames: frames, samples: samples, width: width, height: height, fov: pose.fov,
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
           closeDriver: close && (aim.club.map { $0 == "Driver" } ?? closeDriver),
           foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
           placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue)
+        // A suspected departure under persistent cover must independently
+        // pass the complete trajectory fit. No cooldown on rejected motion.
+        if tracker?.recoveredCover != true || candidate.launch != nil {
+          burst = candidate
+          cooldown = time + 0.65
+        }
         clear()
-        cooldown = time + 0.65
       }
     } else {
       clear()

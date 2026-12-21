@@ -352,6 +352,15 @@ struct ShotEditor: View {
                   Text("Recovered from the ball streak after a missed read.").font(.footnote)
                 }
               }
+              if a.departureConfirmedAt != nil, a.launch != nil {
+                if let late = a.replacedTrailLaunch {
+                  Text(String(format: "Tracked the ball leaving the mat. Replaced a later %.1f mph reading.",
+                    late.mph)).font(.footnote)
+                } else {
+                  Text("Recovered the launch by matching the early ball track to motion in the video.")
+                    .font(.footnote)
+                }
+              }
               if let count = a.rotationWindows, let strong = a.strongRotationWindows {
                 Text("Rotation · \(strong) of \(count) windows had strong texture matches")
                   .font(.footnote)

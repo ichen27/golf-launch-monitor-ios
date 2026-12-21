@@ -435,9 +435,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
   // Use monotonic uptime on both ends of the UI handoff. The capture
   // trigger uses sensor timestamps on its own queue.
-  typealias PreviewScan = (points: [Pixel], began: TimeInterval)
+  typealias PreviewScan = (points: [Pixel]?, began: TimeInterval)
   private var previewCallback:
-    ((CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void)?
+    ((CGImage, V3, Double, PreviewScan, SurfaceMap.Samples?, CaptureInfo) -> Void)?
   private var failure: ((String) -> Void)?
   private var config: CaptureInfo? {
     guard let d = device else { return nil }
@@ -542,7 +542,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   func start(
     exposureLimit: ExposureLimit, scanPreview: Bool = true,
-    preview: @escaping (CGImage, V3, Double, PreviewScan?, SurfaceMap.Samples?, CaptureInfo) -> Void,
+    preview: @escaping (CGImage, V3, Double, PreviewScan, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
     queue.async {
@@ -748,7 +748,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
           DispatchQueue.main.async { self.failure?(error.localizedDescription) }
         }
       }
-      let marks: PreviewScan? = suggestions.map { ($0, began) }
+      let marks: PreviewScan = (suggestions, began)
       let samples = sampleMat ? SurfaceMap.Samples(pixel) : nil
       DispatchQueue.main.async {
         self.previewCallback?(frame, up, f, marks, samples, info)

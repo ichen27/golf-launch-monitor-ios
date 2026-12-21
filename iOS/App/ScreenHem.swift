@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import simd
 
 enum ScreenHem {
   static func fit(_ frame: CGImage, left: Pixel, right: Pixel) -> (Pixel, Pixel)? {
@@ -47,5 +48,139 @@ enum ScreenHem {
     guard residual[residual.count / 2] <= 1.5, abs(a - left.y) <= 10,
       abs(a + b - right.y) <= 10 else { return nil }
     return (Pixel(left.x, a), Pixel(right.x, a + b))
+  }
+}
+
+/// A darker hitting strip between two lighter surfaces. Search in ground
+/// headings. Parallel edges generally have different slopes in the image.
+struct MatStrip {
+  struct Edge {
+    let near, far: Pixel
+    let degrees: Double
+  }
+
+  let left, right, center: Edge
+  let original: Calibration
+
+  func agrees(with fresh: MatStrip) -> Bool {
+    // Gravity alone cannot catch a sideways slide or yaw change.
+    for (a, b) in [(left, fresh.left), (right, fresh.right)] {
+      guard a.near.distance(b.near) <= 5, a.far.distance(b.far) <= 5,
+        abs(a.degrees - b.degrees) <= 1 else { return false }
+    }
+    return true
+  }
+
+  static func fit(_ frame: CGImage, calibration: Calibration) -> MatStrip? {
+    guard let gray = pixels(frame) else { return nil }
+    return fit(calibration) { x, y in Int(gray[y * 960 + x]) }
+  }
+
+  // CGImage is always in raw sensor coordinates. Rotate only the samples
+  // and the vanishing point for Behind. All returned marks stay raw.
+  static func fitPortrait(_ frame: CGImage, calibration c: Calibration, forward: V3) -> MatStrip? {
+    guard c.up.x < -0.7, let gray = pixels(frame) else { return nil }
+    return search(c, forward: forward, portrait: true) { x, y in Int(gray[(539 - x) * 960 + y]) }
+  }
+
+  private static func pixels(_ frame: CGImage) -> [UInt8]? {
+    guard let context = CGContext(data: nil, width: 960, height: 540, bitsPerComponent: 8,
+      bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0),
+      let data = context.data else { return nil }
+    context.draw(frame, in: CGRect(x: 0, y: 0, width: 960, height: 540))
+    return withExtendedLifetime(context) {
+      Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 960 * 540))
+    }
+  }
+
+  static func fit(_ c: Calibration, level: (Int, Int) -> Int) -> MatStrip? {
+    guard let pose = try? c.solve(), pose.sensitivity <= 2,
+      let strip = search(c, forward: pose.forward, portrait: false, level: level)
+    else { return nil }
+    var candidate = c
+    candidate.matStart = strip.center.near
+    candidate.target = strip.center.far
+    guard let aligned = try? candidate.solve(), aligned.sensitivity <= 2 else { return nil }
+    return strip
+  }
+
+  private static func search(
+    _ c: Calibration, forward: V3, portrait: Bool, level: (Int, Int) -> Int
+  ) -> MatStrip? {
+    guard c.matStart != nil, c.screenEdge != true, c.k1 == 0,
+      (0...959).contains(c.ball.x), (0...539).contains(c.ball.y),
+      (100...4000).contains(c.focal), abs(simd_length(forward) - 1) < 0.01,
+      abs(simd_length(c.up) - 1) < 0.02 else { return nil }
+    func upright(_ p: Pixel) -> Pixel { portrait ? Pixel(539 - p.y, p.x) : p }
+    func raw(_ p: Pixel) -> Pixel { portrait ? Pixel(p.y, 539 - p.x) : p }
+    let anchor = upright(c.ball)
+    let across = simd_normalize(simd_cross(c.up, forward))
+    let width = portrait ? 540 : 960
+    let jump = portrait ? 2 : 3
+    let half = Double(30 * jump)
+    let top = min(portrait ? 839 : 359, max(0, Int(anchor.y) - (portrait ? 60 : 25)))
+    let middle = Double(top) + half
+    // The broad step tolerates textured turf. A narrower step localizes
+    // high-contrast edges that otherwise give several headings the same
+    // score. Cap each contribution so a shoe or club cannot dominate.
+    var contrast = [Int](repeating: 0, count: 61 * width)
+    var sum = [Int](repeating: 0, count: width + 1)
+    for row in 0...60 {
+      for x in 0..<width { sum[x + 1] = sum[x] + level(x, top + jump * row) }
+      for x in 10...(width - 10) {
+        let change = (sum[x + 10] - sum[x + 2]) - (sum[x - 2] - sum[x - 10])
+        let local = (sum[x + 3] - sum[x]) - (sum[x] - sum[x - 3])
+        contrast[width * row + x] = max(-240, min(240, change)) + max(-180, min(180, local))
+      }
+    }
+    func vanishingPoint(_ degrees: Double) -> Pixel? {
+      let axis = forward + across * tan(degrees * .pi / 180)
+      guard axis.z > 0.1 else { return nil }
+      let p = upright(c.project(axis))
+      return p.y < Double(top) - 10 ? p : nil
+    }
+    func edge(_ x: Double, _ slope: Double, _ degrees: Double) -> Edge {
+      Edge(near: Pixel(x + slope * half, middle + half),
+        far: Pixel(x - slope * half, middle - half), degrees: degrees)
+    }
+    var left: Edge?, right: Edge?
+    var bestLeft = 0, bestRight = 0
+    for halfDegrees in -24...24 {
+      let degrees = Double(halfDegrees) / 2
+      guard let vp = vanishingPoint(degrees) else { continue }
+      for x in stride(from: 12.0, through: Double(width - 12), by: 3.0) {
+        let slope = (x - vp.x) / (middle - vp.y)
+        guard x - abs(slope) * half >= 10, x + abs(slope) * half <= Double(width - 10) else { continue }
+        let offset = x + slope * (anchor.y - middle) - anchor.x
+        guard abs(offset) >= 15 else { continue }
+        let side = offset > 0 ? 1 : -1
+        var score = 0, support = 0
+        for row in 0...60 {
+          let column = Int((x + slope * Double((row - 30) * jump)).rounded())
+          let step = side * contrast[row * width + column]
+          score += step
+          if step >= 11 * 8 { support += 1 }
+        }
+        guard support >= 45, score > 61 * 11 * 11 else { continue }
+        if side < 0 && score > bestLeft {
+          bestLeft = score
+          left = edge(x, slope, degrees)
+        } else if side > 0 && score > bestRight {
+          bestRight = score
+          right = edge(x, slope, degrees)
+        }
+      }
+    }
+    guard let left, let right, abs(left.degrees - right.degrees) <= 2,
+      abs(left.degrees) < 12, abs(right.degrees) < 12,
+      right.far.x - left.far.x >= 60, right.near.x - left.near.x >= 60 else { return nil }
+    let degrees = (left.degrees + right.degrees) / 2
+    guard let vp = vanishingPoint(degrees) else { return nil }
+    let x = (left.near.x + left.far.x + right.near.x + right.far.x) / 4
+    let center = edge(x, (x - vp.x) / (middle - vp.y), degrees)
+    func sensor(_ e: Edge) -> Edge {
+      Edge(near: raw(e.near), far: raw(e.far), degrees: e.degrees)
+    }
+    return MatStrip(left: sensor(left), right: sensor(right), center: sensor(center), original: c)
   }
 }

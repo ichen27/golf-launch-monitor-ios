@@ -162,6 +162,32 @@ extension FullSwingViewpoint {
   }
 }
 
+/// A suggestion is tied to the measured setup. A second image at confirmation
+/// also catches yaw or a sideways shift that gravity alone cannot detect.
+struct PortraitStripPreview {
+  let strip: MatStrip
+  let sampleTime: TimeInterval
+  let zone: PortraitZone
+  let height: PortraitLensHeight
+  let club: String
+
+  func matches(_ area: PortraitZone?, calibration c: Calibration, up: V3,
+    height: PortraitLensHeight?, club: String) -> Bool
+  {
+    let original = strip.original
+    return area == zone && height == self.height && club == self.club
+      && original.height == c.height && original.tee == c.tee && original.foam == c.foam
+      && abs(original.focal - c.focal) < 1 && simd_distance(original.up, up) < 0.016
+      && simd_distance(original.up, c.up) < 0.016
+  }
+
+  func confirmedLine(_ fresh: MatStrip, at time: TimeInterval) -> PortraitTargetLine? {
+    guard time > sampleTime, strip.agrees(with: fresh) else { return nil }
+    // Apply exactly the line shown to the player.
+    return PortraitTargetLine(nearRaw: strip.center.near, farRaw: strip.center.far)
+  }
+}
+
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
@@ -176,7 +202,7 @@ extension FullSwingViewpoint {
   @Published private(set) var matCheckHeight: PortraitLensHeight?
   private var matCheck = PortraitMatCheck()
   private var fittingMat = false
-  private var matLock = 0
+  private(set) var matLock = 0
 
   private func resetMatCheck() {
     matLock += 1
@@ -191,6 +217,8 @@ extension FullSwingViewpoint {
       probe != nil, let point = detection.center,
       PortraitGeometry.trainedFocal.contains(focal) else { return }
     let lock = matLock
+    let time = previewTime
+    guard (0...0.5).contains(ProcessInfo.processInfo.systemUptime - time) else { return }
     fittingMat = true
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       let drop = BallSilhouette.portraitDrop(frame, at: point, up: up, focal: focal, foam: nil)
@@ -198,13 +226,25 @@ extension FullSwingViewpoint {
         guard let self else { return }
         self.fittingMat = false
         guard lock == self.matLock, !self.monitoring, !self.useFoam else { return }
-        self.matCheck.observe(drop)
+        self.matCheck.observe(drop, at: time)
         let estimate = self.matCheck.meters.flatMap {
           PortraitLensHeight(feet: $0 / PortraitLensHeight.metersPerFoot)
         }
         if self.matCheckHeight != estimate { self.matCheckHeight = estimate }
       }
     }
+  }
+
+  // The player confirmed the ball was directly on the mat. Do not treat
+  // the calibration ball as the tee setting for the next shot.
+  func confirmMatHeight(_ displayed: PortraitLensHeight, lock: Int) -> Bool {
+    guard lock == matLock, !monitoring, !busy, !recordOnly, !useFoam, !markingLine,
+      viewpoint == .trailArm, mounted, supportsAuto, probe != nil,
+      let point = detection.center, projectedZone?.contains(point) == true,
+      matCheck.current(displayed.meters, at: ProcessInfo.processInfo.systemUptime)
+    else { return false }
+    setLensHeight(displayed)
+    return true
   }
 
   var checkLensHeight: Bool { conflictsWithMatCheck(lensHeight) }
@@ -284,6 +324,57 @@ extension FullSwingViewpoint {
       ball: ball, length: mount == .landscape ? 2 : 6, wallHeight: 0.48)
   }
 
+  @Published private(set) var stripPreview: PortraitStripPreview?
+  private var previewTime = -Double.infinity
+
+  func keepFloorMarks() {
+    if stripPreview != nil { stripPreview = nil }
+  }
+
+  private func findStrip() -> MatStrip? {
+    guard !recordOnly, !monitoring, !markingLine, viewpoint == .trailArm, ready, supportsAuto,
+      (0...0.5).contains(ProcessInfo.processInfo.systemUptime - previewTime),
+      info?.demo == false, let preview, let zone, let line = zone.targetLine,
+      let forward = try? PortraitGeometry.zoneForward(
+        line, up: planeUp, focal: matCalibration.focal, lensCM: lensCM)
+    else { return nil }
+    var marked = matCalibration
+    marked.ball = zone.center
+    marked.matStart = line.nearRaw
+    marked.target = line.farRaw
+    return MatStrip.fitPortrait(preview, calibration: marked, forward: forward)
+  }
+
+  func checkStrip() {
+    guard let zone, let lensHeight, let strip = findStrip() else {
+      keepFloorMarks()
+      status = "Couldn’t verify both edges. Keep the box inside the strip with both sides visible. Aim unchanged."
+      return
+    }
+    status = ""
+    stripPreview = PortraitStripPreview(
+      strip: strip, sampleTime: previewTime, zone: zone, height: lensHeight, club: club)
+  }
+
+  func useStripAim() {
+    guard let shown = stripPreview else { return }
+    keepFloorMarks()
+    guard var area = zone, shown.matches(area, calibration: matCalibration, up: up, height: lensHeight, club: club),
+      let fresh = findStrip(), let line = shown.confirmedLine(fresh, at: previewTime),
+      (try? PortraitGeometry.zoneForward(line, up: up, focal: matCalibration.focal, lensCM: lensCM)) != nil
+    else { status = "Setup changed. Check both mat edges again."; return }
+    area.targetLine = line
+    guard ground(area, ball: nil) != nil else {
+      status = "Strip aim would move the box out of view. Aim unchanged."
+      return
+    }
+    // Preserve the original motion baseline and reacquire the ball.
+    zone = area
+    surface = SurfaceMap()
+    checkPlacement(search)
+    status = ""
+  }
+
   var projectedZone: PortraitZone? {
     guard var zone, let guide = ground(zone, ball: nil) else { return nil }
     zone.footprint = guide.footprint
@@ -332,13 +423,22 @@ extension FullSwingViewpoint {
   }
 
   func setLensHeight(_ height: PortraitLensHeight) {
-    guard viewpoint == .trailArm, !busy else { return }
+    guard viewpoint == .trailArm, !busy, !monitoring, lensHeight != height else { return }
+    keepFloorMarks()
     lensHeight = height
     lensCM = height.centimeters
     defaults.set(height.feet, forKey: PortraitLensHeight.key)
+    guard !recordOnly else { return }
+    // Floor marks may now be too close in metres. A valid line still
+    // defines the same direction, so only ask for new marks when needed.
+    if zone?.targetLine != nil && projectedZone == nil { clearLine() }
+    surface = SurfaceMap()
+    if probe != nil { checkPlacement(search) }
   }
 
-  @Published var useFoam = false
+  @Published var useFoam = false {
+    didSet { if useFoam != oldValue { keepFloorMarks() } }
+  }
   @Published private(set) var soundTiming = false
 
   func setSoundTiming(_ enabled: Bool) {
@@ -425,6 +525,7 @@ extension FullSwingViewpoint {
   var zoneMode: Bool { recordOnly || (viewpoint == .trailArm && PortraitAnalysis.available) }
   func setZone(_ box: PortraitZone?) {
     guard !busy else { return }
+    keepFloorMarks()
     status = ""
     let line = box?.targetLine ?? zone?.targetLine
     zone = box
@@ -445,6 +546,7 @@ extension FullSwingViewpoint {
     lineUp = nil
   }
   private func clearLine() {
+    keepFloorMarks()
     markingLine = false
     firstFloorMark = nil
     lineUp = nil
@@ -490,7 +592,7 @@ extension FullSwingViewpoint {
   }
 
   func canStart(_ mode: PortraitMode) -> Bool {
-    guard !recordOnly, ready, supportsAuto else { return false }
+    guard !recordOnly, ready, supportsAuto, stripPreview == nil else { return false }
     if zoneMode {
       return lensHeight != nil && !markingLine && zone?.targetLine != nil
         && (mode == .practice || PortraitGeometry.trainedFocal.contains(focal / 2))
@@ -727,9 +829,10 @@ extension FullSwingViewpoint {
         let preferred = ExposureLimit.saved()
         let limit: ExposureLimit = viewpoint == .trailArm && preferred == .auto ? .twoMS : preferred
         camera.start(exposureLimit: limit, scanPreview: false) {
-          [weak self] frame, up, f, _, samples, info in
+          [weak self] frame, up, f, scan, samples, info in
           guard let self, self.requested else { return }
           self.preview = frame
+          self.previewTime = scan.began
           self.checkMat(frame, up: up, focal: f)
           self.up = up
           if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
@@ -762,6 +865,11 @@ extension FullSwingViewpoint {
             self.readout = saved.flatMap { self.acceptsTiming($0, for: info) ? $0 : nil }
           }
           self.info = info
+          if let shown = self.stripPreview, self.busy || !shown.matches(self.zone,
+            calibration: self.matCalibration, up: up, height: self.lensHeight, club: self.club)
+          {
+            self.keepFloorMarks()
+          }
           if recording {
             if !self.mounted { self.active?.markMountChange(recording: recording, up: up) }
           } else if !self.mounted && !self.marks.isEmpty {
@@ -1134,6 +1242,7 @@ struct FullSwingView: View {
   #endif
   @State private var guide = false
   @State private var heightText = ""
+  @State private var matRetry = false
   @State private var foamDetails = true
   @State private var library = false
   @State private var clips: [FullSwingClip] = []
@@ -1220,6 +1329,7 @@ struct FullSwingView: View {
       recorder.checkPlacement(search)
     }
     .onDisappear { recorder.checkPlacement(nil) }
+    .onChange(of: guide) { if guide { recorder.keepFloorMarks() } }
     .sheet(isPresented: $guide, onDismiss: {
       if scene == .active && !library { recorder.start() }
     }) { equipment }
@@ -1364,6 +1474,13 @@ struct FullSwingView: View {
           .buttonStyle(GoButton(fill: live)).accessibilityIdentifier("stopCollection")
       } else if recorder.remaining > 0 {
         Button("Stop") { recorder.end() }.buttonStyle(GoButton(fill: live))
+      } else if let shown = recorder.stripPreview {
+        let angle = shown.strip.center.degrees
+        Text(String(format: "Strip points %.1f° %@ of your marks. Use it only if both lines follow the mat toward your target.",
+          abs(angle), angle >= 0 ? "right" : "left")).font(.subheadline)
+        Button("Keep my marks") { recorder.keepFloorMarks() }.frame(minHeight: 44)
+        Button("Use strip aim") { recorder.useStripAim() }
+          .buttonStyle(GoButton()).accessibilityIdentifier("portraitUseStrip")
       } else if recorder.markingLine {
         VStack(alignment: .leading, spacing: 5) {
           Text(recorder.firstFloorMark == nil ? "Tap the near point" : "Tap the far point")
@@ -1394,7 +1511,15 @@ struct FullSwingView: View {
               Text("Tap the mat to move the box. Drag a corner to resize it.")
                 .font(.subheadline).foregroundStyle(quiet)
             } else {
-              Label("Target aligned", systemImage: "checkmark.circle.fill").font(.headline)
+              HStack {
+                Label("Target aligned", systemImage: "checkmark.circle.fill").font(.headline)
+                if !recorder.recordOnly && recorder.viewpoint == .trailArm {
+                  Spacer()
+                  Button("Check mat edges") { recorder.checkStrip() }.font(.subheadline.bold())
+                    .frame(minHeight: 44).disabled(recorder.busy)
+                    .accessibilityIdentifier("portraitCheckMat")
+                }
+              }
             }
             Divider()
           }
@@ -1488,12 +1613,26 @@ struct FullSwingView: View {
       if !recorder.useFoam, let estimate = recorder.matCheckHeight {
         let feet = estimate.feet.formatted(.number.precision(.fractionLength(2)))
         let mismatch = recorder.conflictsWithMatCheck(PortraitLensHeight(heightText))
-        Text("With no tee, the ball suggests a lens height of about \(feet) ft. Verify with a tape measure.")
+        let lock = recorder.matLock
+        Text("Check this height with a tape measure. Use one white regulation ball directly on the mat, without a tee.")
           .font(.footnote.weight(.medium)).foregroundStyle(mismatch ? caution : quiet)
           .accessibilityIdentifier("portraitMatCheck")
+        Button("I verified \(feet) ft · Use this height") {
+          guard let value = PortraitLensHeight(feet),
+            recorder.confirmMatHeight(value, lock: lock)
+          else { matRetry = true; return }
+          matRetry = false
+          heightText = value.display
+          guide = false
+        }
+        .buttonStyle(ToolButton()).accessibilityIdentifier("portraitUseMatHeight")
       } else if recorder.viewpoint == .trailArm && !recorder.recordOnly && !recorder.useFoam {
         Text("For a second check, place one regulation ball directly on the mat in the box.")
           .font(.footnote).foregroundStyle(quiet)
+      }
+      if matRetry && !recorder.useFoam {
+        Text("The reading changed. Keep the ball still and confirm the new reading or enter the measured height.")
+          .font(.footnote).foregroundStyle(caution)
       }
       if !heightText.isEmpty && !recorder.validHeight(heightText) {
         Text("Enter \(heightRange) ft, with up to three decimal places.")
@@ -1625,7 +1764,10 @@ struct FullSwingView: View {
             .padding(.horizontal, 22).padding(.vertical, 10).background(ink)
         }
     }.tint(accent).preferredColorScheme(.dark)
-      .onAppear { heightText = recorder.heightDisplay ?? "" }
+      .onAppear {
+        heightText = recorder.heightDisplay ?? ""
+        matRetry = false
+      }
       .onDisappear {
         if recorder.zoneMode { recorder.enterHeight(heightText) }
         recorder.rememberSetup()
@@ -1925,7 +2067,19 @@ private struct PortraitZonePicker: View {
         let initial = recorder.projectedZone ?? recorder.zone ?? recorder.viewpoint.suggestedZone()
         return recorder.viewpoint.adjusting(initial, from: drag.startLocation, to: drag.location, in: geo.size)
       }
-      if recorder.preview != nil && recorder.mounted {
+      if let strip = recorder.stripPreview?.strip {
+        Path { path in
+          for edge in [strip.left, strip.right] {
+            path.move(to: display(edge.near, size: geo.size))
+            path.addLine(to: display(edge.far, size: geo.size))
+          }
+        }.stroke(.yellow, lineWidth: 3).shadow(color: .black, radius: 1)
+          .allowsHitTesting(false).accessibilityLabel("Detected mat edges")
+        Path { path in
+          path.move(to: display(strip.center.near, size: geo.size))
+          path.addLine(to: display(strip.center.far, size: geo.size))
+        }.stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [5, 3])).allowsHitTesting(false)
+      } else if recorder.preview != nil && recorder.mounted {
         PortraitZoneGuide(recorder: recorder, zone: drawing ?? recorder.zone, editing: true)
       }
       ZStack {

@@ -199,6 +199,143 @@ final class PortraitAnalysisTests: XCTestCase {
     }
   }
 
+  func testBehindStripUsesRawPixelsAndRequiresBothEdgesOnANewerFrame() throws {
+    let line = PortraitTargetLine(nearRaw: Pixel(839, 269.5), farRaw: Pixel(719, 255))
+    let area = PortraitZone(minX: 655, maxX: 904, minY: 145, maxY: 394, targetLine: line)
+    let height = try XCTUnwrap(PortraitLensHeight("2.95"))
+    var c = Calibration.initial
+    c.up = V3(-1, 0, 0)
+    c.focal = 680
+    c.ball = area.center
+    c.matStart = line.nearRaw
+    c.target = line.farRaw
+    let forward = try PortraitGeometry.zoneForward(line, up: c.up, focal: c.focal, lensCM: 90)
+    // Project a dark strip parallel to the camera on a level floor. In raw
+    // sensor space its edges converge toward decreasing x, not decreasing y.
+    func fit(shift: Double, both: Bool) throws -> MatStrip? {
+      let context = try XCTUnwrap(CGContext(data: nil, width: 960, height: 540, bitsPerComponent: 8,
+        bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+      let gray = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+      for x in 0..<960 {
+        let half = (Double(x) - 479.5) * 0.30
+        for y in 0..<540 {
+          let lateral = Double(y) - 269.5 - shift
+          gray[960 * y + x] = lateral < half && (!both || lateral > -half) ? 70 : 90
+        }
+      }
+      return MatStrip.fitPortrait(try XCTUnwrap(context.makeImage()), calibration: c, forward: forward)
+    }
+    let strip = try XCTUnwrap(fit(shift: 0, both: true))
+    XCTAssertNil(try fit(shift: 0, both: false))
+    XCTAssertGreaterThan(strip.center.near.x, strip.center.far.x)
+    XCTAssertLessThan(strip.center.degrees, -2)
+    let shown = PortraitStripPreview(strip: strip, sampleTime: 1, zone: area, height: height, club: "PW")
+    XCTAssertNil(shown.confirmedLine(strip, at: 1))
+    let fresh = try XCTUnwrap(fit(shift: 0, both: true))
+    let target = try XCTUnwrap(shown.confirmedLine(fresh, at: 1.1))
+    XCTAssertEqual(try PortraitGeometry.floorAimDegrees(target, up: c.up, focal: c.focal, lensCM: 90),
+      0, accuracy: 1.0)
+    XCTAssertEqual(area.targetLine, line)
+    let shifted = try XCTUnwrap(fit(shift: 15, both: true))
+    XCTAssertNil(shown.confirmedLine(shifted, at: 1.2), "Gravity cannot detect a sideways shift")
+
+    func valid(_ zone: PortraitZone, _ calibration: Calibration, _ up: V3, _ club: String = "PW") -> Bool {
+      shown.matches(zone, calibration: calibration, up: up, height: height, club: club)
+    }
+    XCTAssertTrue(valid(area, c, c.up))
+    XCTAssertFalse(valid(area, c, V3(-1, 0.02, 0)))
+    XCTAssertFalse(valid(area, c, c.up, "Driver"))
+    XCTAssertFalse(shown.matches(area, calibration: c, up: c.up, height: PortraitLensHeight("2.96"), club: "PW"))
+    let resized = PortraitZone(minX: 656, maxX: 903, minY: 146, maxY: 393, targetLine: line)
+    XCTAssertFalse(valid(resized, c, c.up), "A resize can keep the same center")
+    var changed = c
+    changed.focal += 2
+    XCTAssertFalse(valid(area, changed, c.up))
+    changed = c
+    changed.tee = 0.03
+    XCTAssertFalse(valid(area, changed, c.up))
+  }
+
+  func testMatConfirmationRequiresRecentConsistentFrames() {
+    var check = PortraitMatCheck()
+    for i in 0..<6 { check.observe(0.90, at: Double(i) * 0.10) }
+    XCTAssertTrue(check.current(2.95 * 0.3048, at: 0.65))
+    XCTAssertFalse(check.current(3.5 * 0.3048, at: 0.65))
+    XCTAssertFalse(check.current(0.90, at: 0.49))
+    XCTAssertFalse(check.current(0.90, at: 1.01))
+    check.observe(0.90, at: 1.1)
+    XCTAssertNil(check.meters, "A fresh frame after a stall cannot revive old samples")
+    for i in 1...5 { check.observe(0.90, at: 1.1 + Double(i) * 0.10) }
+    XCTAssertTrue(check.current(0.90, at: 1.7))
+    check.observe(nil, at: 1.8)
+    XCTAssertFalse(check.current(0.90, at: 1.9))
+  }
+
+  @MainActor func testMatConfirmationCannotChangeSavedHeightWithoutALiveBall() throws {
+    let suite = "mat-height-" + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let initial = try XCTUnwrap(PortraitLensHeight("3.5"))
+    let change = try XCTUnwrap(PortraitLensHeight("2.95"))
+    let camera = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
+    camera.setLensHeight(initial)
+    let token = camera.matLock
+    camera.checkPlacement(nil)
+    XCTAssertFalse(camera.confirmMatHeight(change, lock: token))
+    XCTAssertFalse(camera.confirmMatHeight(change, lock: camera.matLock))
+    XCTAssertEqual(camera.lensHeight, initial)
+    XCTAssertEqual(defaults.double(forKey: PortraitLensHeight.key), initial.feet)
+  }
+
+  func testScaleReviewReprojectsOnlyAnEligibleClipAndKeepsOriginalSetup() throws {
+    let up = V3(-1, 0, 0)
+    let line = PortraitTargetLine(nearRaw: Pixel(785.5, 269.5), farRaw: Pixel(650, 269.5))
+    let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+    let ball = Pixel(479.5 + 680 * (0.9 - radius) / 2.5, 269.5 - 680 * 0.2 / 2.5)
+    let alignment = try PortraitGeometry.zoneAlignment(
+      ballRaw: ball, up: up, focal: 680, lensCM: 107, teeMM: 101, targetLine: line)
+    let timing = try FullSwingClock(times: (0..<24).map { Double($0) / 240 }, requestedFPS: 240)
+    var take = FullSwingClip(
+      id: UUID(), requestedAt: Date(), club: "PW", mount: .portrait, capture: try clip().capture,
+      viewpoint: .trailArm, lensCM: 107, teeMM: 101, alignment: alignment,
+      focalPixels: 1360, upRaw: [-1, 0, 0], configuredReadoutSeconds: nil, clock: timing,
+      automatic: .init(session: UUID(), sequence: 8, detectedAt: Date(), offsetSeconds: 0.04,
+        estimatedTee: true, lensReferenceMeters: 1.0668, ballRaw: ball, zone: zone), golferID: UUID())
+    let original = PortraitAnalysis(
+      clipID: take.id, model: PortraitAnalysis.version, frame: 9, manual: false,
+      addressRefined: true, values: Array(repeating: 80, count: 12),
+      track: (7...9).map { [Double($0), 310, 114, 20, 0.8] },
+      optical: nil, flight: nil, timingUncertain: true)
+    XCTAssertTrue(original.canRecheckScale(take))
+    let copy = try original.reviewCopy(take, lensMeters: 0.90, teeMM: 0)
+    XCTAssertEqual(copy.movie, take.movie)
+    XCTAssertEqual(copy.automatic?.zone, zone)
+    XCTAssertEqual(copy.automatic?.offsetSeconds, 0.04)
+    XCTAssertEqual(copy.clock?.seconds, timing.seconds)
+    XCTAssertEqual(copy.lensCM, 90)
+    XCTAssertEqual(copy.teeMM, 0)
+    XCTAssertEqual(try PortraitGeometry(copy).eye[0], -2.5, accuracy: 1e-6)
+    XCTAssertEqual(take.lensCM, 107)
+    XCTAssertEqual(take.teeMM, 101)
+    XCTAssertEqual(take.automatic?.lensReferenceMeters, 1.0668)
+    XCTAssertEqual(take.automatic?.estimatedTee, true)
+    XCTAssertNil(original.projection)
+    for (lens, tee) in [(1.0668, 101), (0.01, 0), (0.9, 103), (0.9, -1), (Double.nan, 0)] {
+      XCTAssertThrowsError(try original.reviewCopy(take, lensMeters: lens, teeMM: tee))
+    }
+    take.automatic?.coverSeconds = 0.041
+    XCTAssertFalse(original.canRecheckScale(take))
+    take.automatic?.coverSeconds = nil
+    take.automatic?.reviewOnly = true
+    XCTAssertFalse(original.canRecheckScale(take))
+    take.automatic?.reviewOnly = nil
+    take.mountChanged = true
+    XCTAssertFalse(original.canRecheckScale(take))
+    take.mountChanged = false
+    take.automatic?.zone?.targetLine = nil
+    XCTAssertFalse(original.canRecheckScale(take))
+  }
+
   func testConfirmedTeeRequiresIndependentContradictionsToRevoke() {
     var samples = PortraitHeightSamples()
     func observe(_ drop: Double?, _ count: Int = 3) {

@@ -176,3 +176,80 @@ extension AccuracyTests {
     XCTAssertEqual(Session.liveSetup(defaults: defaults).opticalOnly, false)
   }
 }
+
+extension AccuracyTests {
+  func testConfirmShortDepartureAcrossBrightBackground() throws {
+    var c = Calibration.initial
+    c.up = V3(0, 1, 0)
+    c.focal = 540
+    c.height = 0.8
+    c.ball = Pixel(485, 495)
+    c.target = Pixel(670, 380)
+    let pose = try c.solve()
+    let velocity = pose.forward * 58 + pose.up * 14
+    var contrast = ContrastTrack()
+    var early = [Detection]()
+    for frame in -4...12 {
+      let t = (Double(frame) + 0.5) / 240
+      let time = 0.28 + t
+      contrast.times.append(time)
+      if t < 0 {
+        contrast.frames.append([])
+        continue
+      }
+      let position = pose.center + velocity * (t / (1 + 0.15 * t)) - pose.up * (4.903325 * t * t)
+      let pixel = c.project(position)
+      let diameter = c.focal * 2 * c.ballRadius / position.z
+      let hit = ContrastHit(pixel: pixel, diameter: diameter, major: diameter + 2,
+        contrast: frame < 6 ? 80 : -80, green: 180, threshold: 23)
+      contrast.frames.append([hit])
+      if frame < 4 {
+        early.append(.init(pixel: pixel, diameter: diameter, time: time, probability: 0.95))
+      }
+    }
+
+    let slow = Launch(mph: 20, elevation: 15, direction: 1, impactSeconds: 0.28, medianPixelError: 1)
+    var late = early
+    for i in late.indices { late[i].time += 0.04 }
+    XCTAssertTrue(ContrastTrack.needsConfirmation(departureEnd: early.last?.time, selected: late, launch: slow))
+    XCTAssertFalse(ContrastTrack.needsConfirmation(departureEnd: early.last?.time, selected: early, launch: slow))
+    XCTAssertFalse(ContrastTrack.needsConfirmation(departureEnd: nil, selected: late, launch: nil))
+    XCTAssertNil(Estimator.fit(early, c))
+    let recovered = try XCTUnwrap(
+      contrast.confirmedLaunch(departure: early, calibration: c, duration: 0.5))
+    XCTAssertGreaterThanOrEqual(recovered.path.count, 8)
+    let rescue = Analysis(times: [], track: recovered.path, launch: recovered.launch,
+      status: "Confirmed", departureConfirmedAt: early.last?.time)
+    var fallback = Analysis(times: [], track: early, launch: slow, status: "BallNet")
+    XCTAssertTrue(rescue.needsFallback)
+    XCTAssertEqual(rescue.choosingFallback(fallback).status, "BallNet")
+    // The second object starts after the detector lost the ball but
+    // before the independent contrast track ends.
+    XCTAssertLessThan(try XCTUnwrap(late.first).time, try XCTUnwrap(recovered.path.last).time)
+    fallback.track = late
+    let chosen = rescue.choosingFallback(fallback)
+    XCTAssertEqual(chosen.replacedTrailLaunch?.mph, slow.mph)
+    XCTAssertFalse(chosen.needsFallback)
+    fallback.launch = nil
+    XCTAssertEqual(rescue.choosingFallback(fallback).launch?.mph, recovered.launch.mph)
+    XCTAssertTrue(rescue.choosingFallback(fallback).needsFallback)
+    XCTAssertFalse(ContrastTrack.needsConfirmation(
+      departureEnd: early.last?.time, selected: late, launch: recovered.launch))
+    XCTAssertEqual(recovered.launch.mph, 133.47, accuracy: 2)
+    XCTAssertEqual(recovered.launch.direction, 0, accuracy: 1)
+    XCTAssertNil(contrast.confirmedLaunch(
+      departure: Array(early.dropLast()), calibration: c, duration: 0.5))
+    XCTAssertNil(contrast.confirmedLaunch(departure: early, calibration: c, duration: 0.6))
+    var conflict = early
+    conflict[1].pixel.x += 6
+    XCTAssertNil(contrast.confirmedLaunch(departure: conflict, calibration: c, duration: 0.5))
+    var gap = early
+    gap[2].time = gap[1].time
+    XCTAssertFalse(ContrastTrack.fastDeparture(gap, duration: 0.5))
+    var dark = contrast
+    dark.frames = dark.frames.map { _ in [] }
+    XCTAssertNil(dark.confirmedLaunch(departure: early, calibration: c, duration: 0.5))
+    c.foam = PracticeBall()
+    XCTAssertNil(contrast.confirmedLaunch(departure: early, calibration: c, duration: 0.5))
+  }
+}
