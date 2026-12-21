@@ -17,7 +17,7 @@ final class StereoProbe {
 
   init(done: @escaping (Result<Sample, Error>) -> Void) { self.done = done }
 
-  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, rate: Int, up: V3)
+  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, connection: AVCaptureConnection, rate: Int, up: V3)
     -> Result<Sample, Error>?
   {
     let seconds = sample.presentationTimeStamp.seconds
@@ -26,6 +26,14 @@ final class StereoProbe {
     guard seconds - (began ?? seconds) >= 0.4 else { return nil }
     cadence.append(seconds)
     guard cadence.duration >= 0.55 else { return nil }
+    guard device.deviceType == .builtInWideAngleCamera, device.position == .back,
+      abs(device.videoZoomFactor - 1) < 0.001, connection.videoRotationAngle == 0,
+      connection.activeVideoStabilizationMode == .off, !connection.isVideoMirrored
+    else { return .failure(Issue("Main framing changed during setup. Repeat the check.")) }
+    if device.isAdjustingFocus {
+      if cadence.duration < 1.5 { return nil }
+      return .failure(Issue("Main couldn’t settle focus. Check lighting and retry."))
+    }
     guard let buffer = sample.imageBuffer,
       CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
       CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess
@@ -49,17 +57,20 @@ final class StereoProbe {
     guard focal.isFinite, focal > 0 else { return .failure(Issue("Invalid camera angle.")) }
     var fx = focal, fy = focal, cx = Double(w) / 2, cy = Double(h) / 2
     var measured = false
-    if let data = CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix,
-      attachmentModeOut: nil) as? Data, data.count == MemoryLayout<simd_float3x3>.size {
-      let m = data.withUnsafeBytes { $0.loadUnaligned(as: simd_float3x3.self) }
-      if m[0].x.isFinite && m[1].y.isFinite && m[0].x > 0 && m[1].y > 0
-        && m[2].x.isFinite && m[2].y.isFinite {
-        fx = Double(m[0].x)
-        fy = Double(m[1].y)
-        cx = Double(m[2].x)
-        cy = Double(m[2].y)
-        measured = true
+    if let attachment = CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix,
+      attachmentModeOut: nil) {
+      guard let data = attachment as? Data, data.count == MemoryLayout<simd_float3x3>.size else {
+        return .failure(Issue("Invalid Main camera calibration."))
       }
+      let m = data.withUnsafeBytes { $0.loadUnaligned(as: simd_float3x3.self) }
+      guard m[0].x.isFinite, m[1].y.isFinite, m[0].x > 0, m[1].y > 0,
+        (0..<Float(w)).contains(m[2].x), (0..<Float(h)).contains(m[2].y)
+      else { return .failure(Issue("Invalid Main camera calibration.")) }
+      fx = Double(m[0].x)
+      fy = Double(m[1].y)
+      cx = Double(m[2].x)
+      cy = Double(m[2].y)
+      measured = true
     }
     let frame = StereoFrame(width: w, height: h, luma: luma, fx: fx, fy: fy, cx: cx, cy: cy, pts: seconds)
     return .success(Sample(frame: frame, measured: measured, cadence: cadence,

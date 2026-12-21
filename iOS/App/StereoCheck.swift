@@ -83,7 +83,17 @@ import simd
       trial.deliveredFPS = current.cadence.fps
       if let last = pairs.last {
         trial.checkGravity(current.up)
-        trial.handoff = StereoHandoff.verify(reference: last.main, current: current.frame)
+        let stable = pairs.count >= 3 && current.rate == 240 && current.cadence.sustained240
+          && !trial.invalidated && pairs.allSatisfy {
+            abs($0.main.fx / last.main.fx - 1) <= 0.005
+              && abs($0.main.fy / last.main.fy - 1) <= 0.005
+              && abs($0.main.cx - last.main.cx) <= 2 && abs($0.main.cy - last.main.cy) <= 2
+          }
+        trial.handoff = StereoHandoff.mainView(reference: last.main, current: current.frame,
+          measured: current.measured, stable: stable)
+        if !current.measured {
+          trial.nominalHandoff = StereoHandoff.verify(reference: last.main, current: current.frame)
+        }
       }
     case .failure(let error):
       trial.highSpeedFailure = error.localizedDescription
@@ -100,19 +110,29 @@ import simd
 extension StereoTrial {
   var message: String {
     let rate = deliveredFPS.map { String(format: "Main %.1f fps", $0) } ?? "Main unavailable"
-    let transfer = handoffPassed ? "View matched" : "View unverified"
-    let height = candidateMeters.map { String(format: "Lens height %.1f cm above mat", $0 * 100) }
-    var issue = captureFailure ?? highSpeedFailure
-    if issue == nil {
-      if cadence?.sustained240 != true { issue = "Couldn’t confirm 240 fps." }
-      else if invalidated { issue = "Phone moved. Check again." }
-      else if let stillness, !stillness.accepted { issue = stillness.reason }
-      else if let handoff, !handoff.accepted { issue = handoff.reason }
-      else if let floor, !floor.accepted { issue = floor.reason }
+    var details = [rate]
+    if let failure = captureFailure ?? highSpeedFailure {
+      details.append(failure)
+    } else if cadence?.sustained240 != true {
+      details.append("Couldn’t confirm 240 fps.")
+    } else if invalidated {
+      details.append("Tilt changed during the check. Steady the stand and retry.")
+    } else if let stillness, !stillness.accepted {
+      details.append("Setup frames didn’t match. " + stillness.reason)
+    } else if let handoff, !handoff.accepted {
+      details.append(handoff.reason)
+    } else {
+      details.append(handoffPassed ? "Main view matched" : "Main view unverified")
     }
-    return [rate + " · " + transfer, height ?? "No verified height", issue,
-      "Keep the stand still. The next recording includes this check. Your setup stays unchanged."]
-      .compactMap { $0 }.joined(separator: "\n\n")
+    if let h = candidateMeters {
+      details.append(String(format: "Estimated lens height %.1f cm above mat", h * 100))
+    } else if let floor, !floor.accepted {
+      details.append("No height estimate. " + floor.reason)
+    } else if floor?.accepted == true {
+      details.append("Floor fit passed. Height withheld until the views match.")
+    }
+    details.append("Your settings stay unchanged. The next continuous take includes this check.")
+    return details.joined(separator: "\n\n")
   }
 
   func writeReport() throws {

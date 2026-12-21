@@ -9,6 +9,10 @@ struct StereoHandoffResult: Codable {
   var medianDriftPixels: Double?
   var p90DriftPixels: Double?
   var quadrantSpreadPixels: Double?
+  var medianOffsetX: Double?
+  var medianOffsetY: Double?
+  var outerQuadrantCounts: [Int]?
+  var usedReferenceIntrinsics: Bool?
 }
 
 /// Verify the same physical Main lens before and after changing formats. Compare
@@ -17,6 +21,32 @@ struct StereoHandoffResult: Codable {
 enum StereoHandoff {
   private static let half = 5
   private static let side = 2 * half + 1
+
+  /// The format field of view is a nominal value. If the recording has no
+  /// intrinsic matrix, test the fixed hypothesis that both 1× Main images
+  /// share the same native pixel grid. Never estimate a warp from the matches.
+  static func mainView(
+    reference: StereoFrame, current: StereoFrame, measured: Bool, stable: Bool
+  ) -> StereoHandoffResult {
+    if measured { return verify(reference: reference, current: current) }
+    guard stable, valid(reference), valid(current),
+      reference.width == 1920, reference.height == 1080,
+      current.width == reference.width, current.height == reference.height,
+      abs(reference.fx / current.fx - 1) <= 0.02,
+      abs(reference.fy / current.fy - 1) <= 0.02,
+      abs(reference.cx - current.cx) <= 8, abs(reference.cy - current.cy) <= 8
+    else { return StereoHandoffResult(reason: "Couldn’t confirm the Main camera format. Retry the check.") }
+
+    let shared = StereoFrame(width: current.width, height: current.height, luma: current.luma,
+      fx: reference.fx, fy: reference.fy, cx: reference.cx, cy: reference.cy, pts: current.pts)
+    var result = verify(reference: reference, current: shared, maxDriftPixels: 2.5)
+    result.usedReferenceIntrinsics = true
+    if result.accepted, result.outerQuadrantCounts?.contains(0) != false {
+      result.accepted = false
+      result.reason = "Too few landmarks near the edges. Include the mat edges in view."
+    }
+    return result
+  }
 
   static func verify(
     reference: StereoFrame, current: StereoFrame, maxDriftPixels: Double = 4
@@ -33,6 +63,7 @@ enum StereoHandoff {
     let pitch = max(1, current.width / 900)
     let search = max(8, Int(ceil(maxDriftPixels)) + 5)
     let border = half * pitch + search
+    var outer = [0, 0, 0, 0]
     var groups = [[SIMD2<Double>]](repeating: [], count: 4)
     for row in 0..<6 {
       for col in 0..<8 {
@@ -59,7 +90,9 @@ enum StereoHandoff {
           if let delta = match(
             point.patch, current, x: point.x, y: point.y, pitch: pitch, radius: search)
           {
-            groups[(row / 3) * 2 + col / 4].append(delta)
+            let quadrant = (row / 3) * 2 + col / 4
+            groups[quadrant].append(delta)
+            if row == 0 || row == 5 || col == 0 || col == 7 { outer[quadrant] += 1 }
             break
           }
         }
@@ -68,6 +101,7 @@ enum StereoHandoff {
 
     let offsets = groups.flatMap { $0 }
     result.matchedTiles = offsets.count
+    result.outerQuadrantCounts = outer
     result.quadrantCounts = groups.map(\.count)
     guard offsets.count >= 16, offsets.count * 2 >= result.texturedTiles,
       groups.allSatisfy({ $0.count >= 3 })
@@ -76,6 +110,8 @@ enum StereoHandoff {
     let drift = offsets.map { hypot($0.x, $0.y) }.sorted()
     let median = drift[drift.count / 2]
     let p90 = drift[(drift.count * 9) / 10]
+    result.medianOffsetX = offsets.map(\.x).sorted()[offsets.count / 2]
+    result.medianOffsetY = offsets.map(\.y).sorted()[offsets.count / 2]
     result.medianDriftPixels = median
     result.p90DriftPixels = p90
     let centers = groups.map { group in
@@ -88,7 +124,7 @@ enum StereoHandoff {
     result.quadrantSpreadPixels = spread
     guard median <= maxDriftPixels, p90 <= maxDriftPixels + 1,
       spread <= maxDriftPixels
-    else { return reject("The view moved or the camera crop changed. Repeat setup.") }
+    else { return reject("The two views don’t line up. Keep the stand still and retry.") }
     result.accepted = true
     result.reason = "The Main camera view matches."
     return result

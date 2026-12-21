@@ -56,7 +56,7 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 1
+  var version = 2
   var id = UUID()
   var date = Date()
   var pairs: [Pair] = []
@@ -64,6 +64,7 @@ struct StereoTrial: Codable {
   var floor: StereoFloorResult?
   var stillness: StereoHandoffResult?
   var handoff: StereoHandoffResult?
+  var nominalHandoff: StereoHandoffResult?
   var highSpeed: Lens?
   var measuredIntrinsics = false
   var configuredFPS: Int?

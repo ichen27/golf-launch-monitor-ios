@@ -31,8 +31,8 @@ run_tests() {
 import json, sys
 summary = json.load(sys.stdin)
 passed = summary["passedTests"]
-if passed < 49 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 49 passes), got {passed} passes")
+if passed < 50 or passed != summary["totalTestCount"]:
+    sys.exit(f"Expected the full camera suite (at least 50 passes), got {passed} passes")
 print(f"Camera tests passed: {passed}")
 '
 }

@@ -729,7 +729,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
     if let probe = stereoProbe, let device,
-      let result = probe.read(sample, device: device, rate: rate, up: up) {
+      let result = probe.read(sample, device: device, connection: connection, rate: rate, up: up) {
       stereoProbe = nil
       probe.done(result)
     }
