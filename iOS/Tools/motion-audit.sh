@@ -9,6 +9,15 @@ trap 'rm -f "$scratch/CaptureInfo.swift"; rmdir "$scratch"' EXIT
 {
   echo 'import Foundation'
   sed -n '/^enum ExposureLimit:/,/^}/p; /^struct CaptureInfo:/,/^}/p; /^enum ClubBag {$/,/^}/p' iOS/App/Records.swift
+  # The continuous clip also resolves its owner directory and position label.
+  echo 'enum Store {'
+  sed -n '/^  static func library(for golferID:/,/^  }$/p' iOS/App/Records.swift
+  echo '}'
+  sed -n '/^enum PhonePosition: String {$/,/^  case behind, trail, lead$/p; /^  var label: String {$/,/^  }$/p' iOS/App/PositionPicker.swift
+  echo '}'
+  echo 'extension FullSwingViewpoint {'
+  sed -n '/^  var position: PhonePosition {$/,/^  }$/p' iOS/App/FullSwingView.swift
+  echo '}'
 } > "$scratch/CaptureInfo.swift"
 xcrun swiftc -whole-module-optimization \
   iOS/Core/{StereoFrame,StereoFloor,StereoHandoff,StereoTrial}.swift \
