@@ -32,12 +32,16 @@ struct MatScanView: View {
         unavailable("Use an iPhone with world tracking.")
       #else
         liveScan
-          .onChange(of: scene, initial: true) { _, phase in
-            if phase == .active { scan.start() } else { scan.stop() }
-          }
-          .onDisappear { scan.stop() }
       #endif
     }
+    // Keep ownership on the screen while the permission, preview and retry
+    // views replace one another. Only leaving the screen should release it.
+    #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
+      .onChange(of: scene, initial: true) { _, phase in
+        if phase == .active { scan.start() } else { scan.stop() }
+      }
+      .onDisappear { scan.stop() }
+    #endif
     .foregroundStyle(linen).tint(accent).background(ink.ignoresSafeArea())
     .interactiveDismissDisabled().statusBarHidden()
   }

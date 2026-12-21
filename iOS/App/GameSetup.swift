@@ -219,10 +219,12 @@ struct GameSetup: View {
             Divider()
             if position == .behind {
               Toggle(isOn: $scanMat) {
-                Label("3D mat scan", systemImage: "viewfinder")
-                  .font(.subheadline.bold())
-                Text("Experimental · Compare setup before play")
-                  .font(.caption).foregroundStyle(quiet)
+                VStack(alignment: .leading, spacing: 3) {
+                  Label("3D mat scan", systemImage: "viewfinder")
+                    .font(.subheadline.bold())
+                  Text("Experimental · Compare setup before play")
+                    .font(.caption).foregroundStyle(quiet)
+                }
               }
               .padding(.vertical, 12).accessibilityIdentifier("behindMatScan")
               Divider()

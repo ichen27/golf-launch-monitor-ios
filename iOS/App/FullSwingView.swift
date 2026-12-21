@@ -1296,12 +1296,17 @@ struct FullSwingView: View {
 
   private var camera: some View {
     Group {
-      if let scan = comparison {
-        MatScanComparison(scan: scan, recorder: recorder) { comparison = nil }
-      } else if play.active {
+      if play.active {
         PortraitPlayView(play: play, recorder: recorder) { dismiss() }
       } else {
-        controls
+        // Keep the high-speed session alive from comparison into normal setup.
+        ZStack {
+          if let scan = comparison {
+            MatScanComparison(scan: scan, recorder: recorder) { comparison = nil }
+          } else {
+            controls
+          }
+        }
       }
     }
     .onAppear {
