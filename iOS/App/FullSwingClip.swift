@@ -288,8 +288,23 @@ struct FullSwingClip: Codable, Identifiable {
     let lensFeet: Double?
     var timing: RecordingTiming?
     var stopReason: String?
+    // The writer reports progress roughly once a second. This is a
+    // review bookmark, never a frame-accurate change in calibration.
+    var lastProgressBeforeMountChange: Double?
   }
   var continuous: Continuous?
+
+  mutating func markMountChange(recording: Bool, up: V3) {
+    // Preview can continue while the writer finishes. A quick video
+    // can also start without any motion data.
+    guard recording, !mountChanged, continuous == nil || up != .zero else { return }
+    mountChanged = true
+    if continuous != nil {
+      let progress = continuous?.timing?.seconds ?? 0
+      continuous?.lastProgressBeforeMountChange = progress
+    }
+  }
+
   var automatic: Automatic?
   var foam: PracticeBall?
   enum ImpactPosition: String, Codable {
@@ -323,9 +338,12 @@ struct FullSwingClip: Codable, Identifiable {
   var summary: String {
     if let continuous {
       guard let timing = continuous.timing else { return "Continuous · Check unfinished video" }
-      let warning = interrupted || mountChanged ? " · Check video" : ""
       let gaps = timing.gaps > 0 ? " · \(timing.gaps) gaps" : ""
-      return "Continuous · \(timing.elapsed) · \(timing.frames) frames" + gaps + warning
+      let bookmark = continuous.lastProgressBeforeMountChange.map {
+        String(format: " · Check mount near %.0f s", $0)
+      }
+      let warning = interrupted || (mountChanged && bookmark == nil) ? " · Check video" : ""
+      return "Continuous · \(timing.elapsed) · \(timing.frames) frames" + gaps + warning + (bookmark ?? "")
     }
     guard let clock, let duration = clock.seconds.last else { return "Unverified recording" }
     let timing =

@@ -40,10 +40,43 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(copy.continuous?.stopReason, "Recording interrupted")
     XCTAssertTrue(copy.summary.contains("01:01:01"))
     XCTAssertTrue(copy.summary.contains("Check video"))
+    XCTAssertNil(copy.continuous?.lastProgressBeforeMountChange)
+    let movedUp = V3(-0.85, 0.52, 0)
+    clip.markMountChange(recording: false, up: movedUp)
+    clip.markMountChange(recording: true, up: .zero)
+    XCTAssertFalse(clip.mountChanged)
+    XCTAssertNil(clip.continuous?.lastProgressBeforeMountChange)
+    clip.markMountChange(recording: true, up: movedUp)
+    timing.append(at: 3663, fps: 240)
+    clip.continuous?.timing = timing
+    clip.markMountChange(recording: true, up: movedUp)
+    let moved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+    XCTAssertTrue(moved.mountChanged)
+    XCTAssertEqual(moved.continuous?.lastProgressBeforeMountChange, 3661.2)
+    XCTAssertTrue(moved.summary.contains("Check mount near 3661 s"))
+    XCTAssertTrue(moved.summary.contains("Check video"))
     XCTAssertTrue(copy.manuallyKept)
     XCTAssertNil(copy.clock)
     XCTAssertNil(copy.automatic)
     XCTAssertFalse(StudyReview.supported(copy))
+  }
+
+  func testRecordingHintsUseLiveAnglesWithoutRejectingVideo() {
+    func up(_ down: Double, _ roll: Double = 0) -> V3 {
+      let t = down * .pi / 180
+      let r = roll * .pi / 180
+      return V3(sin(r) * cos(t), cos(r) * cos(t), -sin(t))
+    }
+    let low = up(39, 5)
+    XCTAssertTrue(FullSwingMount.landscape.orientedForVideo(low))
+    XCTAssertEqual(FullSwingViewpoint.lead.scoringAngleHint(up: low),
+      StrikeProcessor.alignment(tilt: 39, roll: 5))
+    XCTAssertNotNil(FullSwingViewpoint.lead.scoringAngleHint(up: up(52, 5)))
+    XCTAssertNil(FullSwingViewpoint.lead.scoringAngleHint(up: up(52)))
+    XCTAssertNil(FullSwingViewpoint.rear.scoringAngleHint(up: up(24)))
+    XCTAssertNotNil(FullSwingViewpoint.rear.scoringAngleHint(up: up(52)))
+    XCTAssertNil(FullSwingViewpoint.lead.scoringAngleHint(up: .zero))
+    XCTAssertNil(FullSwingViewpoint.trailArm.scoringAngleHint(up: up(52)))
   }
 
   func testVideoMountAllowsHighLeadWithoutChangingGameCalibration() {
