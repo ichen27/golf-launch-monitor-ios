@@ -1969,3 +1969,82 @@ extension FlightTests {
     XCTAssertEqual(try detector.teeCandidates(frame), normal)
   }
 }
+
+extension FlightTests {
+  private var markedMat: Calibration {
+    var c = Calibration.initial
+    c.up = V3(0, 0.96, -0.28)
+    c.focal = 720
+    c.ball = PlacementZone().center
+    c.matStart = Pixel(480, 530)
+    c.target = Pixel(454, 350)
+    return c
+  }
+
+  private func matLevel(_ x: Int, _ y: Int) -> Int {
+    // A straight strip parallel to the camera, with a short occlusion.
+    if (406...420).contains(y) { return 40 }
+    return abs(Double(x) - 479.5) < 0.4 * (Double(y) - 59.5) ? 70 : 125
+  }
+
+  func testMatStripUsesIndependentConvergingEdges() throws {
+    let c = markedMat
+    let strip = try XCTUnwrap(MatStrip.fit(c, level: matLevel))
+    XCTAssertGreaterThan(strip.center.degrees, 2)
+    XCTAssertGreaterThan(strip.left.far.x, strip.left.near.x)
+    XCTAssertLessThan(strip.right.far.x, strip.right.near.x)
+    let session = Session()
+    session.demo = false
+    session.calibration = c
+    session.beginTrailAim(c.matStart)
+    let image = try XCTUnwrap(CGContext(data: nil, width: 960, height: 540, bitsPerComponent: 8,
+      bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+    let bytes = try XCTUnwrap(image.data).assumingMemoryBound(to: UInt8.self)
+    for y in 0..<540 {
+      for x in 0..<960 { bytes[y * 960 + x] = UInt8(matLevel(x, y)) }
+    }
+    session.receivePreview(try XCTUnwrap(image.makeImage()), at: ProcessInfo.processInfo.systemUptime - 1)
+    session.checkTrailStrip()
+    XCTAssertNil(session.stripPreview, "Delayed camera callback")
+    session.receivePreview(try XCTUnwrap(image.makeImage()), at: ProcessInfo.processInfo.systemUptime)
+    session.checkTrailStrip()
+    XCTAssertNotNil(session.stripPreview)
+    XCTAssertEqual(session.calibration.target, c.target)
+    session.useTrailStrip()
+    XCTAssertEqual(session.calibration.target, c.target, "No fresh preview")
+    session.receivePreview(try XCTUnwrap(image.makeImage()), at: ProcessInfo.processInfo.systemUptime)
+    session.checkTrailStrip()
+    session.receivePreview(try XCTUnwrap(image.makeImage()), at: ProcessInfo.processInfo.systemUptime)
+    session.useTrailStrip()
+    XCTAssertNil(session.stripPreview)
+    XCTAssertEqual(session.calibration.target, strip.center.far)
+    XCTAssertEqual(try session.calibration.solve().forward.x, 0, accuracy: 0.015)
+    XCTAssertEqual(session.calibration.height, c.height)
+    XCTAssertFalse(session.hasBall)
+  }
+
+  func testMatStripRejectsFlatSingleOrDivergentEdgesAndStalePreview() throws {
+    var c = markedMat
+    XCTAssertNil(MatStrip.fit(c) { _, _ in 80 })
+    XCTAssertNil(MatStrip.fit(c) { x, y in x < 480 ? self.matLevel(x, y) : 70 })
+    XCTAssertNil(MatStrip.fit(c) { x, y in x < 480 ? self.matLevel(x, y) : (x < 640 ? 70 : 125) })
+    let session = Session()
+    session.demo = false
+    session.calibration = c
+    session.beginTrailAim(c.matStart)
+    let strip = try XCTUnwrap(MatStrip.fit(c, level: matLevel))
+    session.stripPreview = strip
+    session.calibration.height += 0.1
+    session.useTrailStrip()
+    XCTAssertEqual(session.calibration.target, c.target)
+    session.stripPreview = strip
+    session.setZone(Pixel(520, 375))
+    XCTAssertNil(session.stripPreview)
+    session.stripPreview = strip
+    session.updateTrailPose(V3(0, 1, 0))
+    XCTAssertNil(session.stripPreview)
+    XCTAssertNil(session.calibration.matStart)
+    c.screenEdge = true
+    XCTAssertNil(MatStrip.fit(c, level: matLevel))
+  }
+}

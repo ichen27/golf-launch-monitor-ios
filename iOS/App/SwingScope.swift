@@ -443,6 +443,11 @@ struct RecorderView: View {
     if step == .aim { return aimIssue ?? "Drag either point to adjust." }
     if state.trailAimReset { return "Phone moved. Check the box and mark the aim again." }
     if aimStage != .aligned { return "Tap the hitting spot or drag the box. Leave the mat empty if needed." }
+    if let strip = state.stripPreview {
+      let degrees = strip.center.degrees
+      return String(format: "Strip points %.1f° %@ of your marks. Use it only if both lines follow the mat toward your target.",
+        abs(degrees), degrees >= 0 ? "right" : "left")
+    }
     if let issue { return issue }
     if state.slowScan || state.outsideBall != nil || (state.candidate != nil && !state.candidateUsable) {
       return state.placementHint
@@ -511,7 +516,9 @@ struct RecorderView: View {
         .accessibilityIdentifier("trailSetupHint")
       ScrollView {
         VStack(alignment: .leading, spacing: 6) {
-          if marking {
+          if state.stripPreview != nil {
+            Button("Keep my marks") { state.stripPreview = nil }.frame(minHeight: 44)
+          } else if marking {
             Picker("Alignment", selection: Binding(
               get: { state.calibration.screenEdge == true },
               set: { value in
@@ -539,12 +546,19 @@ struct RecorderView: View {
                 }
               }.font(.subheadline.bold()).foregroundStyle(accent)
             }
+            if aligned && state.calibration.screenEdge != true {
+              Button("Check mat edges") { state.checkTrailStrip() }
+                .frame(minHeight: 44).accessibilityIdentifier("trailCheckMat")
+            }
             trailEquipment
             if !lab { ShotDelayMenu() }
           }
         }
       }.scrollBounceBehavior(.basedOnSize)
-      if trailHeight == nil {
+      if state.stripPreview != nil {
+        Button("Use strip aim") { state.useTrailStrip() }
+          .buttonStyle(GoButton()).accessibilityIdentifier("trailUseStrip")
+      } else if trailHeight == nil {
         Button("Enter camera height", action: editTrailHeight)
           .buttonStyle(GoButton()).accessibilityIdentifier("trailLensHeight")
       } else if let issue = state.trailMountIssue, !marking {
@@ -848,6 +862,15 @@ struct AlignmentView: View {
               draggable: step != .aim, manualMark: step == nil
             )
             .allowsHitTesting(step != .aim)
+          }
+          if let strip = state.stripPreview, step == .zone {
+            Path { path in
+              for edge in [strip.left, strip.right] {
+                path.move(to: CGPoint(x: (edge.near.x + 0.5) * scale, y: (edge.near.y + 0.5) * scale))
+                path.addLine(to: CGPoint(x: (edge.far.x + 0.5) * scale, y: (edge.far.y + 0.5) * scale))
+              }
+            }.stroke(.yellow, style: StrokeStyle(lineWidth: 3, dash: [8, 4]))
+              .allowsHitTesting(false)
           }
           if step == .aim || (step == .zone && !state.demo),
             let start = state.calibration.matStart, aimStage != .first

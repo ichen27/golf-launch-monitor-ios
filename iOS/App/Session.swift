@@ -7,6 +7,12 @@ final class Session: ObservableObject {
   @Published var phase: Phase = .setup
   @Published var calibration = Calibration.initial
   @Published var preview: CGImage?
+  func receivePreview(_ frame: CGImage, at time: TimeInterval) {
+    previewTime = time
+    preview = frame
+  }
+  private var previewTime = -Double.infinity
+  private var stripSampleTime = -Double.infinity
   @Published var format: CaptureInfo?
   @Published var demo = true
   @Published var exposureLimit = ExposureLimit.saved() {
@@ -231,6 +237,50 @@ final class Session: ObservableObject {
     confirmedAt = -Double.infinity
   }
 
+  @Published var stripPreview: MatStrip?
+
+  private func findTrailStrip() -> MatStrip? {
+    guard phase == .setup, !demo, trailZoneCorrection == nil, let preview,
+      (0...0.5).contains(ProcessInfo.processInfo.systemUptime - previewTime) else { return nil }
+    var marked = calibration
+    marked.ball = zone.center
+    return MatStrip.fit(preview, calibration: marked)
+  }
+
+  func checkTrailStrip() {
+    stripSampleTime = previewTime
+    stripPreview = findTrailStrip()
+    if stripPreview == nil {
+      notice = "Couldn’t verify both edges. Keep the box inside a darker mat strip with both sides visible. Aim unchanged."
+    }
+  }
+
+  func useTrailStrip() {
+    guard let strip = stripPreview else { return }
+    stripPreview = nil
+    let original = strip.original
+    var proposed = calibration
+    proposed.matStart = strip.center.near
+    proposed.target = strip.center.far
+    proposed.ball = zone.center
+    guard phase == .setup, !demo, calibration.screenEdge != true,
+      calibration.matStart == original.matStart, calibration.target == original.target,
+      calibration.height == original.height, zone.center == original.ball,
+      calibration.tee == original.tee, calibration.foam == original.foam,
+      abs(calibration.focal - original.focal) < 1, simd_distance(calibration.up, original.up) < 0.016,
+      let pose = try? proposed.solve(), pose.sensitivity <= 2,
+      zone.correction(in: proposed) == nil, previewTime > stripSampleTime,
+      let fresh = findTrailStrip(), strip.agrees(with: fresh)
+    else {
+      notice = "Setup changed. Check both mat edges again."
+      return
+    }
+    // Keep the original motion baseline. Reacquire inside the new footprint.
+    beginTrailAim(strip.center.near)
+    calibration.target = strip.center.far
+    clearDetection()
+  }
+
   private var trailAimUp: V3?
 
   @Published private(set) var trailAimReset = false
@@ -290,6 +340,7 @@ final class Session: ObservableObject {
   }
 
   func beginTrailAim(_ point: Pixel?) {
+    stripPreview = nil
     guard point == nil || trailMountIssue == nil else { return }
     trailMarkIssue = nil
     if point != nil { trailAimReset = false }
@@ -309,6 +360,7 @@ final class Session: ObservableObject {
   }
 
   func findBall() {
+    stripPreview = nil
     trailAimReset = false
     zone = PlacementZone()
     clearDetection()
@@ -316,6 +368,7 @@ final class Session: ObservableObject {
   }
 
   func setZone(_ p: Pixel) {
+    stripPreview = nil
     trailAimReset = false
     zone = PlacementZone(p)
     surface = SurfaceMap()
@@ -706,7 +759,7 @@ final class Session: ObservableObject {
             let show = self.phase == .setup || self.showDetection
             // Shot Lab keeps the viewfinder live while the ball is locked and during analysis.
             if show || self.automaticResult == nil || self.round?.mode == .shotLab {
-              self.preview = frame
+              self.receivePreview(frame, at: marks.began)
               self.format = info
             }
             if self.phase == .setup {
@@ -724,8 +777,8 @@ final class Session: ObservableObject {
                 self.notice = "Phone tilt changed. Check both markers and lock alignment again."
               }
             }
-            if show, let marks {
-              self.updateBall(marks.points, age: ProcessInfo.processInfo.systemUptime - marks.began)
+            if show, let points = marks.points {
+              self.updateBall(points, age: ProcessInfo.processInfo.systemUptime - marks.began)
               if self.phase == .setup, info.width == 1920, info.height == 1080,
                 self.ballConfirmed, self.calibration.foam == nil
               {

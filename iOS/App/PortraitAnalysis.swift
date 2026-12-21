@@ -259,6 +259,46 @@ struct PortraitAnalysis: Codable {
     return (2...60).contains(diameter) && !PortraitContact.diameterRatio.contains(first[3] / diameter)
   }
 
+  // Recheck only automatic, marked-zone regulation clips that failed the
+  // size check. A correction cannot turn a review-only event into a shot.
+  func canRecheckScale(_ clip: FullSwingClip) -> Bool {
+    guard let auto = clip.automatic, auto.detectedAt != nil, auto.reviewOnly != true,
+      (auto.coverSeconds ?? 0) <= 0.040, auto.zone?.targetLine != nil, auto.ballRaw != nil, clip.continuous == nil,
+      clip.impactPosition == nil, flight == nil, clip.clock?.seconds.indices.contains(frame) == true
+    else { return false }
+    return ballSizeMismatch(clip)
+  }
+
+  func reviewCopy(_ clip: FullSwingClip, lensMeters: Double, teeMM: Int) throws -> FullSwingClip {
+    guard canRecheckScale(clip), var auto = clip.automatic, let ball = auto.ballRaw,
+      (0.98 * 0.3048...5.25 * 0.3048).contains(lensMeters), PortraitGeometry.teeRange.contains(teeMM)
+    else { throw Issue("Check the camera height and tee clearance for this recording.") }
+    let lensCM = Int((100 * lensMeters).rounded())
+    guard lensCM != clip.lensCM || teeMM != clip.teeMM else {
+      throw Issue("These measurements match the saved setup to the nearest centimetre and millimetre.")
+    }
+    let alignment = try PortraitGeometry.zoneAlignment(
+      ballRaw: ball, up: V3(clip.upRaw), focal: clip.focalPixels / 2, lensCM: lensCM,
+      teeMM: teeMM, targetLine: auto.zone?.targetLine)
+    auto.estimatedTee = nil
+    auto.lensReferenceMeters = lensMeters
+    return FullSwingClip(id: clip.id, requestedAt: clip.requestedAt, club: clip.club, mount: clip.mount,
+      capture: clip.capture, viewpoint: clip.viewpoint, lensCM: lensCM, teeMM: teeMM,
+      alignment: alignment, focalPixels: clip.focalPixels, upRaw: clip.upRaw,
+      configuredReadoutSeconds: clip.configuredReadoutSeconds, clock: clip.clock,
+      automatic: auto, golferID: clip.golferID)
+  }
+
+  // Deliberately bypass the library's save path. The returned projection is
+  // temporary and cannot replace an archived analysis or enter a round.
+  func reviewProjection(_ clip: FullSwingClip, lensMeters: Double, teeMM: Int, rtx: Bool)
+    async throws -> RegulationProjection?
+  {
+    let copy = try reviewCopy(clip, lensMeters: lensMeters, teeMM: teeMM)
+    let reading = try await Self.analyze(copy, rtx: rtx)
+    return reading.projection
+  }
+
   private static func lensDistance(_ geometry: PortraitGeometry) -> Double {
     let z = geometry.eye[2] - 0.021335 - Double(geometry.teeMM) / 1000
     return hypot(hypot(geometry.eye[0], geometry.eye[1]), z)
