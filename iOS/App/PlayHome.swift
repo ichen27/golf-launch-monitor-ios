@@ -237,7 +237,10 @@ struct PlayHome: View {
   ) {
     advance {
       if scan {
-        scanEntry = ScanEntry(position: position.scanPosition, closeTrail: closeTrail, open: open)
+        let entry = ScanEntry(position: position.scanPosition, closeTrail: closeTrail, open: open)
+        state.releaseTrailCameraForScan {
+          scanEntry = entry
+        }
       } else {
         open(nil)
       }

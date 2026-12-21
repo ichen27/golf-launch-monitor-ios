@@ -114,6 +114,17 @@ final class Session: ObservableObject {
   var pendingTrailScan: MatScanSnapshot?
   private var trailScan: MatScanSnapshot?
 
+  /// The home screen can reuse a stopped Trail camera. AR may change its
+  /// shared lens format even if the player skips or chooses another position.
+  func releaseTrailCameraForScan(_ ready: @escaping @MainActor @Sendable () -> Void) {
+    guard !busy else {
+      notice = "Finish the current capture before scanning."
+      return
+    }
+    camera.stop()
+    camera.releaseForScan(ready)
+  }
+
   func beginTrailCapture() {
     trailScan = pendingTrailScan
     pendingTrailScan = nil
