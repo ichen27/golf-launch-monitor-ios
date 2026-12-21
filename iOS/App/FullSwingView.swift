@@ -263,6 +263,15 @@ struct PortraitStripPreview {
     info?.fps == 240 && info?.width == 1920 && info?.height == 1080
   }
 
+  // The comparison reads the same format and coordinates as the monitor.
+  // A scan is never an input to lens height, the target line or scoring.
+  func matScanFrame(for scan: MatScanSnapshot) -> MatScanFrame? {
+    guard viewpoint == .trailArm, !recordOnly, !monitoring, !busy, supportsAuto,
+      mounted, let preview, (0...0.5).contains(ProcessInfo.processInfo.systemUptime - previewTime)
+    else { return nil }
+    return MatScanFrame(image: preview, projection: scan.projection(focal: focal / 2, up: up))
+  }
+
   var search: Search? {
     guard !recordOnly, viewpoint == .trailArm, mounted, !busy, !markingLine, preview != nil,
       supportsAuto, PortraitAnalysis.available
@@ -1232,6 +1241,8 @@ struct PortraitStripPreview {
 }
 
 struct FullSwingView: View {
+  @State private var scanning: Bool
+  @State private var comparison: MatScanSnapshot?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @StateObject private var recorder: FullSwingRecorder
@@ -1253,8 +1264,15 @@ struct FullSwingView: View {
   @ObservedObject private var analysis = PortraitLibrary.shared
   init(
     map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false,
-    golferID: UUID? = nil, position: PhonePosition = .behind
+    golferID: UUID? = nil, position: PhonePosition = .behind, scanMat: Bool = false
   ) {
+    let eligible = map != nil && position == .behind && !showClips && resume == nil
+    _scanning = State(initialValue: eligible && scanMat)
+    #if targetEnvironment(simulator)
+      if eligible && CommandLine.arguments.contains("-matScanComparisonFixture") {
+        _comparison = State(initialValue: .example)
+      }
+    #endif
     _play = StateObject(wrappedValue: PortraitPlay(map: map, resume: resume, options: options, golferID: golferID))
     _recorder = StateObject(
       wrappedValue: FullSwingRecorder(
@@ -1265,8 +1283,22 @@ struct FullSwingView: View {
   }
 
   var body: some View {
+    if scanning {
+      // Creating the AV capture session is deferred until ARKit releases the camera.
+      MatScanView(onFinish: { result in
+        comparison = result
+        scanning = false
+      }, onSkip: { scanning = false })
+    } else {
+      camera
+    }
+  }
+
+  private var camera: some View {
     Group {
-      if play.active {
+      if let scan = comparison {
+        MatScanComparison(scan: scan, recorder: recorder) { comparison = nil }
+      } else if play.active {
         PortraitPlayView(play: play, recorder: recorder) { dismiss() }
       } else {
         controls
@@ -1278,6 +1310,7 @@ struct FullSwingView: View {
     .onChange(of: scene, initial: true) { _, phase in
       if phase == .active && !library && review == nil && replay == nil { recorder.start() }
       if phase == .background {
+        comparison = nil
         play.pause(recorder)
         recorder.stop()
       }
