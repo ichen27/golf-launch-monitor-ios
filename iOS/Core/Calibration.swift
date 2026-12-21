@@ -24,6 +24,9 @@ struct StudyOptions: Codable, Equatable {
 }
 
 struct Calibration: Codable {
+  /// Accepted ground distance in metres from the lens projection to the ball.
+  static let trailRange = 0.8...5.0
+
   /// Vertical clearance from the local hitting surface to the ball bottom.
   /// A tee's buried length never enters camera projection.
   static let teeRangeMM = 0...102
@@ -91,8 +94,8 @@ struct Calibration: Codable {
     let center = try intersect(ball, height - tee - radius)
     let origin = center - normal * (tee + radius)
     let range = simd_length(origin + height * normal)
-    guard (0.8...5.0).contains(range) else {
-      throw Issue("Check the ball marker and lens height. Use a clear view from 1–5 m away.")
+    guard Self.trailRange.contains(range) else {
+      throw Issue("Place the ball 0.8–5 m from the phone on the mat.")
     }
     let start = try matStart.map { try intersect($0, height) } ?? origin
     let end = try intersect(target, height)

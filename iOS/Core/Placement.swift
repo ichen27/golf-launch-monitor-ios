@@ -55,6 +55,53 @@ struct PlacementZone: Equatable {
     return nearest
   }
 
+  struct Correction {
+    let message: String
+    var suggestedCenter: Pixel?
+  }
+
+  // A missing projection is not evidence that the measured lens height is wrong.
+  // Offer an in-range preview at the same horizontal position. Only the player
+  // can confirm which part of the image is the actual hitting surface.
+  func correction(in c: Calibration) -> Correction? {
+    guard c.focal > 100, c.focal < 4000, abs(simd_length(c.up) - 1) < 0.01 else {
+      return Correction(message: "Waiting for camera and motion data…")
+    }
+    guard c.height > c.tee + c.ballRadius + 0.02 else {
+      return Correction(message: "The lens is too low for this tee. Check the tee or raise the phone and remeasure.")
+    }
+    func usable(_ area: PlacementZone) -> Bool {
+      guard let guide = area.ground(c) else { return false }
+      var projected = area
+      projected.footprint = guide.footprint
+      return projected.previewPoint(in: c) != nil
+    }
+    if usable(self) { return nil }
+
+    let nearer = c.groundRange(at: center).map { $0 < Calibration.trailRange.lowerBound } ?? false
+    let rows = stride(from: 130.0, to: 430.0, by: 15.0)
+    let points = rows.map { Pixel(center.x, $0) } + [Pixel(center.x, 429)]
+    // Prefer a center away from the range boundary so small motion won't
+    // immediately put the entire preview out of reach again.
+    let candidates = points.filter { c.inRange($0) }
+    let preferred = candidates.filter { (1...4).contains(c.groundRange(at: $0) ?? 0) }
+    let best = (preferred.isEmpty ? candidates : preferred).min {
+      abs($0.y - center.y) < abs($1.y - center.y)
+    }
+    // Even when no center is in range, a strip at the edge of the
+    // allowed box can be usable. Test only the two vertical extremes.
+    let extremes = nearer ? [130.0, 429.0] : [429.0, 130.0]
+    let options = [best].compactMap { $0 } + extremes.map { Pixel(center.x, $0) }
+    if let point = options.first(where: { usable(PlacementZone($0)) }) {
+      let direction = point.y > center.y ? "lower" : "higher"
+      return Correction(message: "Move the box \(direction) in the picture, over the hitting spot.",
+        suggestedCenter: point)
+    }
+    return Correction(message: nearer
+      ? "Hitting area too close. Move the phone farther back and recheck the mat."
+      : "Aim the camera farther down until the mat is in view.")
+  }
+
   func candidate(_ points: [Pixel], near previous: Pixel? = nil) -> Pixel? {
     let focus = previous ?? center
     return points.filter(contains).min { $0.distance(focus) < $1.distance(focus) }
@@ -79,14 +126,18 @@ struct BallAlignment {
 
 extension Calibration {
   func inRange(_ point: Pixel) -> Bool {
+    guard let range = groundRange(at: point) else { return false }
+    return Self.trailRange.contains(range)
+  }
+
+  fileprivate func groundRange(at point: Pixel) -> Double? {
     guard focal > 100, up.y > 0.7, abs(simd_length(up) - 1) < 0.01, height > tee + ballRadius else {
-      return false
+      return nil
     }
     let line = ray(point)
     let slope = simd_dot(line, up)
-    guard slope < -0.005 else { return false }
-    let distance = simd_length(line / (-slope) + up) * (height - tee - ballRadius)
-    return (0.8...5).contains(distance)
+    guard slope < -0.005 else { return nil }
+    return simd_length(line / (-slope) + up) * (height - tee - ballRadius)
   }
 
   /// Keep both mat markers fixed. Only legacy aim uses a target relative to the ball.

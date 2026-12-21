@@ -1965,6 +1965,44 @@ extension RecorderTests {
 }
 
 extension RecorderTests {
+  func testTrailRecoversBoxAndRetriesSecondMarkWithoutReenteringHeight() throws {
+    #if targetEnvironment(simulator)
+      let app = XCUIApplication()
+      app.launchArguments += ["-testEmptyZone", "-Dimple.trailLensFeet", "3"]
+      app.launch()
+      openGame("course", in: app)
+      openGame("position.trail", in: app)
+      openGame("setUpCamera", in: app)
+      let frame = app.otherElements["setupFrame"]
+      XCTAssertTrue(frame.waitForExistence(timeout: 8))
+      let hint = app.staticTexts["trailSetupHint"]
+      if hint.label.contains("Ball detector missing") { throw XCTSkip("Camera model unavailable.") }
+      let start = app.buttons["primary"]
+      func mark(_ x: CGFloat, _ y: CGFloat) {
+        frame.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+      }
+      mark(0.50, 0.15)
+      let recover = app.buttons["trailMoveBox"]
+      guard recover.waitForExistence(timeout: 4) else {
+        XCTFail("A high box should be recoverable before aiming. Got " + hint.label)
+        return
+      }
+      XCTAssertFalse(start.exists)
+      XCTAssertTrue(hint.label.contains("lower"), hint.label)
+      recover.tap()
+      openGame("trailQuickAim", in: app)
+      mark(0.40, 0.945)
+      mark(0.61, 0.12)
+      XCTAssertFalse(start.exists)
+      XCTAssertTrue(hint.label.contains("horizon"), hint.label)
+      XCTAssertTrue(app.buttons["Undo"].exists)
+      mark(0.665, 0.715)
+      XCTAssertTrue(start.waitForExistence(timeout: 4), hint.label)
+      XCTAssertTrue(start.isEnabled && start.isHittable)
+      XCTAssertEqual(app.buttons["trailLensHeight"].label, "3 ft")
+    #endif
+  }
+
   func testStartWithEmptyZone() throws {
     #if targetEnvironment(simulator)
       let app = XCUIApplication()

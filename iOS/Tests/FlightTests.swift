@@ -301,6 +301,117 @@ final class FlightTests: XCTestCase {
     XCTAssertEqual(PlacementZone(Pixel(-50, 800)).center, Pixel(110, 429))
   }
 
+  func testTrailZoneAboveHorizonGivesAMoveInsteadOfChangingHeight() throws {
+    let state = Session()
+    state.loadReplay()
+    state.demo = false
+    state.calibration.height = 0.91
+    state.calibration.tee = 0
+    state.calibration.focal = 680
+    let pitch = 8.0 * Double.pi / 180
+    state.updateTrailPose(V3(0, cos(pitch), -sin(pitch)))
+    state.setZone(Pixel(480, 130))
+    state.beginTrailAim(Pixel(410, 486))
+    state.calibration.target = Pixel(575, 296)
+    state.lockForPlay()
+    XCTAssertEqual(state.phase, .setup)
+    XCTAssertTrue(state.notice?.contains("lower") == true, state.notice ?? "Missing guidance")
+    state.notice = nil
+    state.moveTrailBoxIntoRange()
+    XCTAssertGreaterThan(state.zone.center.y, 130)
+    XCTAssertEqual(state.zone.center.x, 480)
+    XCTAssertNil(state.trailZoneCorrection)
+    state.lockForPlay()
+    XCTAssertEqual(state.phase, .ready)
+    XCTAssertNil(state.notice)
+    XCTAssertEqual(state.calibration.height, 0.91)
+    XCTAssertFalse(state.readyToSwing)
+  }
+
+  func testTrailMountGivesDirectionalCorrection() throws {
+    let pitch = 53.0 * Double.pi / 180
+    let warning = try XCTUnwrap(Session.trailMountIssue(up: V3(0, cos(pitch), -sin(pitch))))
+    XCTAssertTrue(warning.contains("53°"), warning)
+    XCTAssertTrue(warning.contains("up"), warning)
+    XCTAssertNil(Session.trailMountIssue(up: V3(0, cos(0.43), -sin(0.43))))
+  }
+
+  func testTrailCanRecoverBoxBetweenAimTapsAndWarnsAfterLargerMovement() throws {
+    let state = Session()
+    state.loadReplay()
+    state.demo = false
+    state.calibration.height = 0.91
+    state.calibration.tee = 0
+    state.calibration.focal = 680
+    state.calibration.k1 = 0
+    func pose(_ down: Double) -> V3 {
+      let tilt = down * .pi / 180
+      return V3(0, cos(tilt), -sin(tilt))
+    }
+    let first = Pixel(410, 486)
+    state.updateTrailPose(pose(8))
+    state.setZone(Pixel(480, 240))
+    XCTAssertNil(state.trailZoneCorrection)
+    state.beginTrailAim(first)
+    state.updateTrailPose(pose(7))
+    XCTAssertNotNil(state.trailZoneCorrection?.suggestedCenter)
+    XCTAssertFalse(state.finishTrailAim(Pixel(575, 296)))
+    state.moveTrailBoxIntoRange()
+    XCTAssertNil(state.trailZoneCorrection)
+    XCTAssertEqual(state.calibration.matStart, first)
+    XCTAssertFalse(state.finishTrailAim(Pixel(575, 30)))
+    XCTAssertNotNil(state.trailMarkIssue)
+    XCTAssertTrue(state.finishTrailAim(Pixel(575, 296)))
+    XCTAssertNil(state.trailMarkIssue)
+    XCTAssertFalse(state.trailAimReset)
+    state.updateTrailPose(pose(12))
+    XCTAssertTrue(state.trailAimReset)
+    XCTAssertNil(state.calibration.matStart)
+    state.setZone(Pixel(480, 390))
+    XCTAssertFalse(state.trailAimReset)
+  }
+
+  func testTrailSeparatesTeeAndNearRangeProblemsFromMissingMotion() throws {
+    var setup = Calibration.initial
+    setup.height = 0.50
+    setup.focal = 680
+    let zone = PlacementZone(Pixel(480, 425))
+    XCTAssertNil(zone.correction(in: setup)?.suggestedCenter)
+    setup.up = V3(0, cos(0.65), -sin(0.65))
+    let correction = try XCTUnwrap(zone.correction(in: setup))
+    XCTAssertTrue(correction.message.contains("higher"), correction.message)
+    let repaired = PlacementZone(try XCTUnwrap(correction.suggestedCenter))
+    XCTAssertNil(repaired.correction(in: setup))
+    setup.height = 0.10
+    setup.tee = 0.08
+    let invalid = try XCTUnwrap(zone.correction(in: setup))
+    XCTAssertNil(invalid.suggestedCenter)
+    XCTAssertTrue(invalid.message.contains("tee"))
+  }
+
+  func testTrailSuggestionCanUseTheLowerPartOfTheBox() throws {
+    var setup = Calibration.initial
+    setup.focal = 680
+    setup.up = V3(0, 1, 0)
+    setup.height = 1.22
+    let high = PlacementZone(Pixel(480, 130))
+    let point = try XCTUnwrap(high.correction(in: setup)?.suggestedCenter)
+    XCTAssertFalse(setup.inRange(point))
+    XCTAssertNil(PlacementZone(point).correction(in: setup))
+  }
+
+  func testTrailMovingOneMarkerPreservesTheOtherMarkersPose() {
+    let state = Session()
+    state.demo = false
+    state.updateTrailPose(V3(0, 1, 0))
+    state.beginTrailAim(Pixel(300, 420))
+    state.updateTrailPose(V3(0, cos(0.025), -sin(0.025)))
+    state.beginTrailAim(Pixel(310, 435))
+    state.updateTrailPose(V3(0, cos(0.050), -sin(0.050)))
+    XCTAssertTrue(state.trailAimReset)
+    XCTAssertNil(state.calibration.matStart)
+  }
+
   func testEmptyZoneLocksMatButOnlyAPlacedBallArms() throws {
     let state = Session()
     state.loadReplay()
@@ -364,7 +475,7 @@ final class FlightTests: XCTestCase {
     XCTAssertNil(state.gameSetup)
     state.calibration.up = V3(0, 1, 0)
     state.lockForPlay()
-    XCTAssertEqual(state.notice, "Move the center of the box onto the mat and check lens height.")
+    XCTAssertTrue(state.notice?.contains("lower") == true, state.notice ?? "Missing box correction")
   }
 
   func testZoneReacquiresAndFreezesPlacementThroughImpact() throws {
