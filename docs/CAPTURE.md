@@ -8,11 +8,22 @@ Use the [capture controls](../iOS/README.md#capture-and-recovery) on a fixed iPh
 | --- | --- | --- |
 | An automatic trigger with a valid result | Shot video, measurements, source, timing and shot ID | First playable result ends the turn |
 | A trigger without a usable result | Shot video when the write succeeds, shot ID and analysis status or error | No score, monitoring can continue |
+| A likely swing with insufficient evidence for a measurement | A review-only clip if the camera has the event in its buffer and the write succeeds | No score or change of turn |
 | No trigger, but sudden motion, lost lock, a rejected impact or a returning ball | A possible-miss entry and a short silent video when encoded frames and storage permit | No shot or score |
 | No signal at all during live monitoring | A time-stamped grayscale view of the selected zone, including quiet periods | No shot or score |
 | A pause, alignment failure or unavailable camera | Watch boundaries and available reasons for stopping | No footage during the gap |
 
 A possible miss can be a waggle, pickup or shadow. The app cannot confirm a physical strike from an empty log, a dark frame or a camera gap. The separate evidence archive never enters the shot history. **Keep last 6s** optionally puts a longer video in the regular review library.
+
+## Review videos in history
+
+The camera can preserve evidence without assuming that a strike occurred. Count independently verified strikes, saved videos and usable measurements separately. An unconfirmed video could be a pickup or a practice swing.
+
+- **Trail** uses the existing motion signal from the zone timeline. Two recent scans must agree on one stationary candidate within the box or one grid cell beyond it. An isolated pulse must be followed by at least two clear scans. A return, replacement, normal recording or stale scan cancels the request. After 700 ms the recorder can copy compressed frames into the session as a review video. This check never changes the calibration or arms the launch tracker. A confirmed departure retires the old tee position so a follow-through cannot reuse it.
+- **Lead** can keep a landscape movie if the ball stays absent through the 120 ms return check, the mat is exposed and multiple outgoing sightings support motion away from the ball. A valid burst takes priority. The movie uses the last stationary ball time as a playback hint. The alignment requirements for live capture still apply.
+- **Behind** can keep a review video for a gap longer than 60 ms and at most 350 ms if the last confirmed ball disappears and the mat stays clear. A fresh lock is required for the next measurement. A gap in the video is still a gap in the evidence.
+
+These checks apply to live regulation capture. They use no extra microphone access. Review videos in session history are separate from the rotating diagnostics below.
 
 ## How the recorder works
 
