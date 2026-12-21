@@ -422,6 +422,25 @@ struct Analysis: Codable {
   var contrastCheck: Launch?
   var driverRecovery: Bool?
   var originalDriverLaunch: Launch?
+  var confirmedDeparture: Bool?
+  var replacedTrailLaunch: Launch?
+
+  // A recovery after a dense no-read must not suppress a plausible patch
+  // or original-pack fit. Prefer the confirmed track only for late motion.
+  var needsFallback: Bool {
+    launch == nil || (confirmedDeparture == true && replacedTrailLaunch == nil)
+  }
+
+  func choosingFallback(_ alternative: Analysis) -> Analysis {
+    guard confirmedDeparture == true, launch != nil else { return alternative }
+    guard let other = alternative.launch else { return self }
+    guard ContrastTrack.needsConfirmation(
+      departure: track, selected: alternative.track, launch: other) else { return alternative }
+    var retained = self
+    retained.replacedTrailLaunch = other
+    return retained
+  }
+
   var rotationWindows: Int?
   var strongRotationWindows: Int?
   var contrastAssessment: String {
@@ -469,16 +488,21 @@ enum Analyzer {
     let fps = try await track.load(.nominalFrameRate)
     // Retry with the original models only if the new pair and its patch detector
     // both failed to yield a fitted launch. Each attempt owns its complete track.
+    var recovered: Analysis?
     if rtx, calibration.foam == nil, (230...250).contains(fps), Assets.rtxNativeDirectory != nil {
       if let fitted = try? await attempt(
         asset, track, calibration, duration: duration, fps: fps, impactWindow: impactWindow,
         driver: driver, rtx: true), fitted.launch != nil
-      { return fitted }
+      {
+        if !fitted.needsFallback { return fitted }
+        recovered = fitted
+      }
       try Task.checkCancellation()
     }
-    return try await attempt(
+    let original = try await attempt(
       asset, track, calibration, duration: duration, fps: fps, impactWindow: impactWindow,
       driver: driver, rtx: false)
+    return recovered?.choosingFallback(original) ?? original
   }
 
   private static func attempt(
@@ -499,19 +523,45 @@ enum Analyzer {
         asset, track, calibration, start: window.start,
         end: window.end, trajectory: detector, duration: duration, driver: tryDriver, rtx: rtx)
       {
-        if reading.launch != nil { return reading }
+        if !reading.needsFallback { return reading }
         try Task.checkCancellation()
         var fallback = try await run(
           asset, track, calibration, start: duration - 0.42, end: .infinity, trajectory: nil,
           duration: tryDriver ? duration : nil, driver: tryDriver, rtx: rtx)
         if !tryDriver { fallback.contrastCheck = reading.contrastCheck }
-        return fallback
+        return reading.choosingFallback(fallback)
       }
       try Task.checkCancellation()
     }
     return try await run(
       asset, track, calibration, start: impactWindow ? duration - 0.42 : 0,
       end: .infinity, trajectory: nil, duration: tryDriver ? duration : nil, driver: tryDriver, rtx: rtx)
+  }
+
+  private static func departureContrast(
+    _ asset: AVURLAsset, _ track: AVAssetTrack, duration: Double
+  ) throws -> ContrastTrack {
+    var contrast = ContrastTrack()
+    guard let reader = try? AVAssetReader(asset: asset) else { return contrast }
+    let output = AVAssetReaderTrackOutput(
+      track: track,
+      outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { return contrast }
+    reader.add(output)
+    // ContrastTrack needs a background 64–66 frames before the end and
+    // outgoing observations 40–57 frames before the end.
+    reader.timeRange = CMTimeRange(
+      start: CMTime(seconds: max(0, duration - 0.29), preferredTimescale: 60000),
+      duration: CMTime(seconds: 0.14, preferredTimescale: 60000))
+    guard reader.startReading() else { return contrast }
+    while let sample = output.copyNextSampleBuffer() {
+      try Task.checkCancellation()
+      guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+      let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+      contrast.observe(buffer, time: time, duration: duration)
+    }
+    return reader.status == .completed ? contrast : ContrastTrack()
   }
 
   static func run(
@@ -534,6 +584,8 @@ enum Analyzer {
     var contrast = ContrastTrack()
     var tracker = Tracker(rest: calibration.ball)
     var motion = Tracker(rest: calibration.ball)
+    var departure = [Detection]()
+    let checkDeparture = trajectory is TrajectoryDetector && calibration.foam == nil
     var times = [Double]()
     var patches = [Double: BallPatch]()
     let models = SpinModels.current
@@ -561,6 +613,13 @@ enum Analyzer {
           return hits
         }
         tracker.observe(detections, at: time)
+        // The longest track can be a later reflection. Preserve the first
+        // short, fast track while the tracker still has its original lock.
+        if checkDeparture, let duration, departure.isEmpty,
+          ContrastTrack.fastDeparture(tracker.path, duration: duration)
+        {
+          departure = tracker.path
+        }
         if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
           patches[latest.time] == nil,
           detections.contains(where: { $0.time == latest.time && $0.pixel == latest.pixel }),
@@ -609,6 +668,27 @@ enum Analyzer {
     } else {
       comparison = contrast.estimate(calibration)
     }
+    var recoveredDeparture = false
+    if let duration, ContrastTrack.needsConfirmation(
+      departure: departure, selected: tracker.best, launch: result)
+    {
+      // Decode only the small confirmation window when the original
+      // detector lost a fast departure. Keep the usual path cost unchanged.
+      if !driver && calibration.screenEdge != true {
+        contrast = try departureContrast(asset, track, duration: duration)
+      }
+      if let recovery = contrast.confirmedLaunch(
+        departure: departure, calibration: calibration, duration: duration)
+      {
+        tracker.best = recovery.path
+        result = recovery.launch
+        recoveredDeparture = true
+        // The diagnostic fit may be this very path. Never count it twice.
+        comparison = nil
+        // Optical patches belong to the previous path.
+        patches.removeAll()
+      }
+    }
     let reason =
       !useNetwork
       ? "Collection only · no model"
@@ -630,13 +710,16 @@ enum Analyzer {
         status = String(format: "%.1f mph · saved without spin · unscored", result.mph)
       }
     }
-    let detectorName = trajectory != nil ? "DenseBall + PrecisionNet" : "BallNet"
+    let detectorName = recoveredDeparture ? "Confirmed fast departure"
+      : (trajectory != nil ? "DenseBall + PrecisionNet" : "BallNet")
     let source = rtx ? "RTX Trail · " + detectorName : detectorName
     return Analysis(
       times: times, track: tracker.best, launch: result, status: status, spin: spin,
       detectorName: recovered ? "Driver recovery" : (useNetwork ? source : nil),
       contrastCheck: comparison, driverRecovery: recovered ? true : nil,
       originalDriverLaunch: recovered ? firstFit : nil,
+      confirmedDeparture: recoveredDeparture ? true : nil,
+      replacedTrailLaunch: recoveredDeparture ? firstFit : nil,
       rotationWindows: result != nil && models != nil ? votes.count : nil,
       strongRotationWindows: votes.compactMap { $0 }.filter { $0.score >= 0.7 }.count)
   }

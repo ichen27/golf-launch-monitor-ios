@@ -2,8 +2,8 @@ import CoreVideo
 import Foundation
 import simd
 
-/// Independent track for regulation shots. Only a tightly timed driver
-/// recovery can use this path in place of a failed or implausibly slow fit.
+/// Independent track for regulation shots. A timed driver recovery or a
+/// corroborated fast departure may replace a failed or implausibly slow fit.
 struct ContrastTrack {
   private var background: ContrastFrame?
   private var references = [ContrastFrame]()
@@ -162,5 +162,57 @@ extension ContrastTrack {
     return primary.mph < alternative.mph * 0.5 && primary.medianPixelError > 1
       && primary.medianPixelError > alternative.medianPixelError * 2
       && abs(primary.impactSeconds - alternative.impactSeconds) <= 0.025
+  }
+}
+
+extension ContrastTrack {
+  /// Four consecutive classifier detections in the departure window. These
+  /// may request corroboration, but cannot satisfy the launch fit alone.
+  static func fastDeparture(_ points: [Detection], duration: Double) -> Bool {
+    guard points.count == 4, let first = points.first, let last = points.last,
+      abs(duration - first.time - 0.22) <= 0.025,
+      last.pixel.distance(first.pixel) >= 100,
+      points.allSatisfy({ $0.probability >= 0.7 })
+    else { return false }
+    return zip(points, points.dropFirst()).allSatisfy {
+      (0.7...1.3).contains(($1.time - $0.time) * 240)
+    }
+  }
+
+  /// A competing, slower motion can be the club follow-through. A fitted
+  /// track that overlaps the departure, or already reaches half the minimum
+  /// recovery speed, always retains priority.
+  static func needsConfirmation(
+    departure: [Detection], selected: [Detection], launch: Launch?
+  ) -> Bool {
+    guard let last = departure.last else { return false }
+    guard let launch else { return true }
+    guard let first = selected.first else { return false }
+    return first.time > last.time && launch.mph < 45
+  }
+
+  /// Independent foreground subtraction must continue the early trajectory
+  /// across the screen, even if the ball has changed contrast polarity.
+  func confirmedLaunch(
+    departure: [Detection], calibration: Calibration, duration: Double
+  ) -> (path: [Detection], launch: Launch)? {
+    guard calibration.foam == nil, Self.fastDeparture(departure, duration: duration) else {
+      return nil
+    }
+    let path = linked(rest: calibration.ball, readout: calibration.readout)
+    guard path.count >= 8, let first = path.first, let last = path.last,
+      last.pixel.distance(first.pixel) >= 150,
+      zip(path, path.dropFirst()).allSatisfy({ $1.time - $0.time <= 0.018 }),
+      departure.allSatisfy({ point in
+        path.contains { abs($0.time - point.time) < 0.001 && $0.pixel.distance(point.pixel) < 3 }
+      }),
+      let fit = Estimator.fitCenters(path, calibration), (90...205).contains(fit.mph),
+      fit.medianPixelError < 1, first.time > fit.impactSeconds,
+      abs(duration - fit.impactSeconds - 0.23) <= 0.025,
+      let check = Estimator.fit(path, calibration),
+      abs(check.mph - fit.mph) <= 3, abs(check.elevation - fit.elevation) <= 1.5,
+      abs(check.direction - fit.direction) <= 1.5
+    else { return nil }
+    return (path, fit)
   }
 }
