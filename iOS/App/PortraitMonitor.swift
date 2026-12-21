@@ -208,7 +208,7 @@ final class PortraitMonitor {
     let state = trigger.observe(pixel, at: time)
     // Publish the swing lock before scheduling any UI callbacks. If a tap
     // won the race with detection, discard this old frame and reset next.
-    let checking = state == .armed && trigger.checkingDeparture
+    let checking = (state == .armed && trigger.checkingDeparture) || trigger.gapBall != nil
     guard lock.withLock({
       guard !resetRequested else { return false }
       checkingClub = checking || state == .checking
@@ -311,7 +311,9 @@ final class PortraitMonitor {
     // the launch burst (nine post-impact frames at 240 fps) has cleared.
     guard time - lastImpact >= 0.060 else { return }
     let state = observeBall(pixel, at: time)
-    if state == .checking, pending == nil, let ball = trigger.center, let now = info() {
+    if state == .checking, pending == nil, let ball = trigger.center ?? trigger.gapBall,
+      let now = info()
+    {
       pending = Pending(time: time, ball: ball, up: up, info: now, date: Date())
     }
     if state == .departed, let ball = trigger.center, let now = pending?.info ?? info() {

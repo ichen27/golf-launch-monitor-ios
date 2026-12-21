@@ -23,7 +23,7 @@ final class PortraitTrigger {
     if state == .lowContrast { return .lowContrast }
     // Capture tolerates brief occlusions while a club passes the ball.
     // In setup, hide the cue and acquire any new position from scratch.
-    if state == .checking || state == .departed || missingSince != nil {
+    if state == .checking || state == .departed || missingSince != nil || gapCheck != nil {
       reset()
       return .searching
     }
@@ -40,6 +40,10 @@ final class PortraitTrigger {
   // A brief obstruction keeps the original lock. The recorder can retain
   // its first frame while we distinguish a return, replacement or timeout.
   var checkingDeparture: Bool { missingSince != nil }
+  // The pre-gap position is only for retaining video. Never restore it as
+  // the new lock or use it to time a departure across missing camera frames.
+  private var gapCheck: (point: Pixel, since: Double)?
+  var gapBall: Pixel? { gapCheck?.point }
   private(set) var coverExpired = false
   var maximumFrameGap: Double { foam == nil ? 0.060 : 0.100 }
 
@@ -183,6 +187,7 @@ final class PortraitTrigger {
     impactTime = nil
     coverDuration = 0
     coverExpired = false
+    gapCheck = nil
     center = nil
     anchor = nil
     last = nil
@@ -201,6 +206,23 @@ final class PortraitTrigger {
     replacement = nil
   }
 
+  private func missingAcrossGap(_ pixel: CVPixelBuffer, at seconds: Double) -> Pixel? {
+    guard let last, seconds - last > maximumFrameGap, seconds - last <= 0.35,
+      impactTime == nil, missingSince == nil, let center, let anchor, read(pixel),
+      measure(anchor.index).brightness < anchor.brightness - 15,
+      backgroundVisible(anchor.index), surfaceAtRest(), findBall() == nil
+    else { return nil }
+    return center
+  }
+
+  // Use the regular acquisition scans to veto a return or replacement.
+  // A gap can expire a pending review, but can never confirm a shot.
+  private func emptyScan(at seconds: Double) {
+    guard let gapCheck, seconds - gapCheck.since >= 0.12 else { return }
+    self.gapCheck = nil
+    coverExpired = true
+  }
+
   func observe(_ pixel: CVPixelBuffer, at seconds: Double) -> State {
     coverExpired = false
     if let foam {
@@ -210,7 +232,9 @@ final class PortraitTrigger {
       return state
     }
     if impactTime != nil || last.map({ seconds <= $0 || seconds - $0 > maximumFrameGap }) == true {
+      let missing = missingAcrossGap(pixel, at: seconds)
       reset()
+      if let missing { gapCheck = (missing, seconds) }
     }
     guard seconds.isFinite else {
       reset()
@@ -223,11 +247,13 @@ final class PortraitTrigger {
       if let zone {
         lastScan = seconds
         guard let disk = search(pixel, in: zone) else {
+          emptyScan(at: seconds)
           candidate = nil
           anchor = nil
           stableSince = nil
           return .searching
         }
+        gapCheck = nil
         let point = disk.point
         ring = Self.rings[disk.scale]
         // A new position must earn its own stable lock, even if it looks
@@ -315,10 +341,12 @@ final class PortraitTrigger {
   private func acquire(at time: Double) -> State {
     lastScan = time
     guard let sample = zone == nil ? findBall() : measure(Self.middle), sample.ball else {
+      emptyScan(at: time)
       stableSince = nil
       anchor = nil
       return .searching
     }
+    gapCheck = nil
     if let anchor, let stableSince,
       abs(sample.index % Self.side - anchor.index % Self.side) <= 2,
       abs(sample.index / Self.side - anchor.index / Self.side) <= 2,
