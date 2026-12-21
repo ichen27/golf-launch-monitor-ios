@@ -651,6 +651,40 @@ final class FullSwingTests: XCTestCase {
     XCTAssertEqual(recorder.teeMM, 12)
   }
 
+  #if targetEnvironment(simulator)
+    @MainActor func testGroundScanFollowsTheTakeWithoutChangingCalibration() throws {
+      let scan = MatScanSnapshot.example(position: .behind)
+      let camera = FullSwingRecorder(viewpoint: .trailArm, recordOnly: true, scan: scan)
+      camera.prepareRecordingFixture()
+      func snapshot() -> FullSwingClip {
+        camera.sessionSetup(portraitCapture, id: UUID(), mode: .range)
+      }
+      let setup = snapshot()
+      let values = try XCTUnwrap(setup.capture.groundScan)
+      XCTAssertEqual(try XCTUnwrap(values["scanHeightM"]), 0.9144, accuracy: 0.0001)
+      let demo = try XCTUnwrap(camera.info)
+      XCTAssertNil(camera.sessionSetup(demo, id: UUID(), mode: .range).capture.groundScan)
+      let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0,
+        zone: .suggested(low: false)) { _ in }
+      defer { monitor.stop() }
+      func take(_ up: V3) -> FullSwingClip {
+        monitor.makeClip(ball: nil, up: up, info: portraitCapture, date: Date())
+      }
+      let data = try JSONEncoder().encode(take(V3(-1, 0, 0)))
+      var saved = try JSONDecoder().decode(FullSwingClip.self, from: data)
+      XCTAssertEqual(saved.capture.groundScan, values)
+      XCTAssertEqual(saved.lensCM, setup.lensCM)
+      XCTAssertNil(take(V3(-0.8, 0, -0.6)).capture.groundScan)
+      saved.markMountChange(recording: true, up: V3(-0.8, 0, -0.6))
+      XCTAssertNil(saved.capture.groundScan)
+      camera.stop()
+      XCTAssertNil(snapshot().capture.groundScan)
+      XCTAssertEqual(snapshot().lensCM, setup.lensCM)
+      camera.acceptScan(.example(position: .lead))
+      XCTAssertNil(camera.groundScan)
+    }
+  #endif
+
   @MainActor func testKeptVideoHasNoImpactAndCannotConsumeAWatch() throws {
     let setup = FullSwingClip(
       id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,

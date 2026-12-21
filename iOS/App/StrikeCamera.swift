@@ -39,10 +39,23 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var rate = 0
   private var dimensions: (width: Int, height: Int)?
   private var historyFOV = 0.0
+  private var scan: MatScanSnapshot?
 
-  init(close: Bool = false) {
+  init(close: Bool = false, scan: MatScanSnapshot? = nil) {
     closeMode = close
+    self.scan = scan?.position == (close ? .trail : .lead) ? scan : nil
     super.init()
+  }
+
+  func discardScan() {
+    queue.async { self.scan = nil }
+  }
+
+  // Freeze each burst's evidence before its asynchronous analysis starts.
+  // The motion reading for a later frame must not replace the one at impact.
+  func scanFeatures(up: V3) -> [String: Double]? {
+    dispatchPrecondition(condition: .onQueue(queue))
+    return scan?.features(up: up)
   }
 
   /// Call start and stop on the main queue. Permission can return after the
@@ -143,10 +156,11 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       DispatchQueue.main.async { completion(.failure(Issue("No active video history."))) }
       return
     }
-    let info = CaptureInfo(
+    var info = CaptureInfo(
       fps: rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
       iso: Double(lens.iso), camera: lens.localizedName, demo: false)
     let up = motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
+    if up.count == 3 { info.groundScan = scanFeatures(up: V3(up)) }
     let clip = FullSwingClip(
       id: UUID(), requestedAt: review?.detectedAt ?? Date(), club: club, mount: .landscape,
       capture: info, viewpoint: nil, lensCM: nil, teeMM: nil, alignment: nil,
@@ -159,6 +173,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   }
 
   private func close() {
+    scan = nil
     stopHistory()
     rate = 0
     running = nil
@@ -380,6 +395,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       history.append(sample)
     }
     if let gravity = motion.deviceMotion?.gravity {
+      if let scan, time - lastPreview >= 0.08,
+        scan.features(up: V3(gravity.y, -gravity.x, gravity.z)) == nil {
+        self.scan = nil
+      }
       guard CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess else { return }
       defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
       guard downsample(pixel),

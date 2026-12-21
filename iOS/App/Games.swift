@@ -396,10 +396,12 @@ extension Session {
     if !startHorizontal() { round = nil }
   }
 
-  func prepareHorizontal(_ map: GameMap, options: GameOptions) {
+  func prepareHorizontal(_ map: GameMap, options: GameOptions, scan: MatScanSnapshot? = nil) {
     do {
       try options.validate(for: map)
-      open(RoundRecord(map, options: options, camera: .horizontal, golferID: golferID))
+      let item = RoundRecord(map, options: options, camera: .horizontal, golferID: golferID)
+      open(item)
+      if round?.id == item.id, scan?.position == .trail { pendingTrailScan = scan }
     } catch { notice = error.localizedDescription }
   }
 

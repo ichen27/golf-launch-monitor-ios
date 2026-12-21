@@ -1,5 +1,13 @@
 import Foundation
 
+extension StrikeCapture {
+  var sensorUp: V3 {
+    let bank = roll * .pi / 180
+    let pitch = tilt * .pi / 180
+    return V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
+  }
+}
+
 extension RoundRecord {
   func impactPilot(lastClub: String?) -> ImpactPilot? {
     switch camera {
@@ -35,11 +43,11 @@ extension StrikeAttempt {
     let fps = period >= 0.001 ? Int((1 / period).rounded()) : 0
     let capture = CaptureInfo(
       fps: fps, width: burst.width, height: burst.height,
-      exposure: burst.frames[burst.departure].exposure, iso: 0, camera: camera.label, demo: false)
+      exposure: burst.frames[burst.departure].exposure, iso: 0, camera: camera.label, demo: false,
+      groundScan: MatScanSnapshot.validatedFeatures(
+        burst.groundScan, position: burst.close ? .trail : .lead, up: burst.sensorUp))
     var config = Calibration.initial
-    let bank = burst.roll * .pi / 180
-    let pitch = burst.tilt * .pi / 180
-    config.up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
+    config.up = burst.sensorUp
     config.focal = Double(burst.width) / (2 * tan(burst.fov * .pi / 360))
     config.height = Double(burst.placement?.lensCM ?? (burst.close ? 120 : 160)) / 100
     config.tee = Double(burst.placement?.teeMM ?? 0) / 1000

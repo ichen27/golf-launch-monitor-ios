@@ -19,6 +19,7 @@ struct StrikeCapture {
   var club: String?
   var sessionID: UUID?
   var placement: StrikeProcessor.Placement?
+  var groundScan: [String: Double]?
 
   // Sensor time of a Lead model candidate, never a replacement for measured departure.
   var leadTriggerTime: Double?
@@ -90,6 +91,7 @@ struct StrikeCapture {
     ]
     if let leadTriggerTime { metadata["leadTriggerSeconds"] = leadTriggerTime }
     if let sessionID { metadata["sessionID"] = sessionID.uuidString }
+    if let groundScan { metadata["groundScan"] = groundScan }
     if let placement {
       metadata["lensCM"] = placement.lensCM
       metadata["teeMM"] = placement.teeMM

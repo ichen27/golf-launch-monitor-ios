@@ -13,6 +13,64 @@ final class ImpactSessionTests: XCTestCase {
       close: close, club: "7 iron", sessionID: session.id)
   }
 
+  #if targetEnvironment(simulator)
+    func testTrailGroundScanExpiresWithCameraAndRound() throws {
+      let state = Session(golferID: UUID())
+      let info = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
+        iso: 100, camera: "Test", demo: false)
+      let pitch = 25.0 * .pi / 180
+      let up = V3(0, cos(pitch), -sin(pitch))
+      func begin(_ position: MatScanPosition = .trail) {
+        state.prepareHorizontal(.range, options: GameOptions(), scan: .example(position: position))
+        state.beginTrailCapture()
+      }
+      func capture() -> CaptureInfo { state.trailCaptureInfo(info, up: up) }
+
+      begin()
+      XCTAssertNil(capture().groundScan)
+      state.demo = false
+      let measured = try XCTUnwrap(capture().groundScan)
+      XCTAssertEqual(try XCTUnwrap(measured["scanHeightM"]), 0.9144, accuracy: 0.0001)
+      let encoded = try JSONEncoder().encode(capture())
+      XCTAssertEqual(try JSONDecoder().decode(CaptureInfo.self, from: encoded).groundScan, measured)
+      XCTAssertNil(state.trailCaptureInfo(info, up: V3(0, 1, 0)).groundScan)
+      state.beginTrailCapture()
+      XCTAssertNil(capture().groundScan)
+      begin()
+      XCTAssertNotNil(capture().groundScan)
+      state.leave()
+      XCTAssertNil(capture().groundScan)
+      begin()
+      state.open(RoundRecord(.range, camera: .horizontal, golferID: state.golferID))
+      XCTAssertNil(capture().groundScan)
+      begin(.lead)
+      XCTAssertNil(capture().groundScan)
+    }
+
+    func testImpactGroundScanSurvivesArchiveWithoutAffectingShots() throws {
+      let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: root) }
+      let room = RoundRecord(.shotLab, camera: .lead)
+      var burst = fixture(room)
+      let scan = MatScanSnapshot.example(position: .lead)
+      let measured = try XCTUnwrap(scan.features(up: burst.sensorUp))
+      burst.groundScan = measured
+      let attempt = StrikeAttempt(burst)
+      try burst.save(in: root.appendingPathComponent("Strike"), readings: attempt.readings)
+      var shot = try attempt.sessionShot(in: room)
+      shot.roundID = room.id
+      shot.mapID = room.mapID
+      let archived = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(shot))
+      XCTAssertEqual(archived.capture.groundScan, measured)
+      XCTAssertEqual(archived.calibration.height, 1.6, accuracy: 0.0001)
+      XCTAssertNil(archived.launchForPlay)
+      let link = try SavedImpact.linked(to: archived, root: root)
+      XCTAssertEqual(try XCTUnwrap(link.metadata.groundScan?["scanHeightM"]), 0.9144, accuracy: 0.0001)
+      burst.groundScan?["scanPosition"] = 1
+      XCTAssertNil(try StrikeAttempt(burst).sessionShot(in: room).capture.groundScan)
+    }
+  #endif
+
   func testLeadRegistrationAcrossBagAndTeeRangeNeverInventsFlight() throws {
     let room = RoundRecord(.shotLab, camera: .lead)
     let sample = fixture(room)

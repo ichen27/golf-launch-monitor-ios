@@ -29,35 +29,161 @@ private struct MatScanPose {
   }
 }
 
-/// A single mounted reading for comparison only. Deliberately does not
-/// retain a world map, AR pixels, a capture calibration or any scoring state.
+/// Independent of the app's game and recorder types for offline analysis.
+enum MatScanPosition: String, CaseIterable {
+  case behind, trail, lead
+
+  fileprivate var code: Double {
+    switch self {
+    case .behind: return 0
+    case .trail: return 1
+    case .lead: return 2
+    }
+  }
+
+  /// Degrees down from horizontal. Roll is measured in the upright preview
+  /// after applying the Behind display rotation, or in raw landscape otherwise.
+  fileprivate func angles(_ up: V3) -> (tilt: Double, roll: Double) {
+    let tilt = atan2(-up.z, hypot(up.x, up.y))
+    let roll = self == .behind ? atan2(up.y, -up.x) : atan2(up.x, up.y)
+    return (tilt * 180 / .pi, roll * 180 / .pi)
+  }
+
+  func mountIssue(camera: simd_float4x4, a: SIMD3<Float>, closeTrail: Bool? = nil) -> String? {
+    guard let pose = MatScanPose(camera), simd_length(a).isFinite else {
+      return "Find the hitting surface again."
+    }
+    let up = simd_normalize(pose.sensorVector(SIMD3(0, 1, 0)))
+    if self == .trail, let closeTrail, up.y > 0 {
+      let (tilt, _) = angles(up)
+      if closeTrail && abs(tilt - 52.38) > 3 {
+        return String(format: "%.1f° down. Aim for 52° down on the close mount.", tilt)
+      }
+      if !closeTrail && up.y <= 0.7 {
+        return String(format: "%.1f° down. Level the long edge and aim below 45°.", tilt)
+      }
+    }
+    return issue(up: up, height: Double(pose.origin.y - a.y))
+  }
+
+  fileprivate func issue(up: V3, height: Double) -> String? {
+    let (tilt, roll) = angles(up)
+    // Allow Float roundoff at physical boundaries. These are plausibility
+    // checks only. Each camera retains its existing independent scoring gates.
+    let range: ClosedRange<Double>
+    switch self {
+    case .behind:
+      guard up.x < -0.7, abs(up.y) < 0.35 else { return "Hold the phone upright and level." }
+      range = 0.2987...1.6003
+    case .trail, .lead:
+      guard up.y > 0 else { return "Turn the phone sideways with the top edge left." }
+      if self == .lead {
+        if tilt < 44.9999 { return String(format: "%.1f° down. Tilt down to 45°–75°.", tilt) }
+        if tilt > 75.0001 { return String(format: "%.1f° down. Tilt up to 45°–75°.", tilt) }
+        range = 0.4998...2.5
+      } else {
+        // The fixed Close Trail placement shares the Trail position.
+        guard up.y > 0.7 || abs(tilt - 52.38) <= 3.0001 else {
+          return String(format: "%.1f° down. Aim below 45° or use 52° for Close.", tilt)
+        }
+        range = 0.1005...1.6003
+      }
+      if (self == .lead || up.y <= 0.7) && abs(roll) > 1.5001 {
+        return String(format: "Roll %+.1f°. Level the long edge to within ±1.5°.", roll)
+      }
+    }
+    guard range.contains(height) else {
+      return height < range.lowerBound
+        ? "Raise the phone or recheck the surface."
+        : "Lower the phone or recheck the surface."
+    }
+    return nil
+  }
+}
+
+/// Retain a mounted measurement, never a room map, AR pixels or a score.
 struct MatScanSnapshot: Equatable {
+  let position: MatScanPosition
   let heightMeters: Double
-  private let a, b, up: V3
+  private let up: V3
+  private let a, b: V3?
+  var hasPair: Bool { b != nil }
 
   static func validPair(a: SIMD3<Float>, b: SIMD3<Float>) -> Bool {
     abs(a.y - b.y) <= 0.025 && (0.4...12).contains(simd_distance(a, b))
   }
 
-  init?(camera: simd_float4x4, a: SIMD3<Float>, b: SIMD3<Float>) {
-    guard Self.validPair(a: a, b: b), let pose = MatScanPose(camera) else { return nil }
-    let height = pose.origin.y - (a.y + b.y) / 2
-    let gravityUp = pose.sensorVector(SIMD3(0, 1, 0))
-    let first = pose.sensorVector(a - pose.origin)
-    let second = pose.sensorVector(b - pose.origin)
-    guard (0.1...2.5).contains(height), first.z > 0.01, second.z > 0.01,
-      gravityUp.x < -0.7, abs(gravityUp.y) < 0.35
+  init?(
+    camera: simd_float4x4, a: SIMD3<Float>, b: SIMD3<Float>? = nil,
+    position: MatScanPosition = .behind
+  ) {
+    guard let pose = MatScanPose(camera), simd_length(a).isFinite else { return nil }
+    self.position = position
+    up = simd_normalize(pose.sensorVector(SIMD3(0, 1, 0)))
+    heightMeters = Double(pose.origin.y - (a.y + (b?.y ?? a.y)) / 2)
+    guard position.issue(up: up, height: heightMeters) == nil else { return nil }
+    if let b {
+      guard position == .behind, Self.validPair(a: a, b: b) else { return nil }
+      let first = pose.sensorVector(a - pose.origin)
+      let second = pose.sensorVector(b - pose.origin)
+      guard first.z > 0.01, second.z > 0.01 else { return nil }
+      self.a = first
+      self.b = second
+    } else {
+      // A single point supplies plane height. It can move out of frame
+      // during mounting, and its horizontal coordinates are not retained.
+      self.a = nil
+      self.b = nil
+    }
+  }
+
+  /// Raw Dimple sensor axes. Gravity alone cannot verify yaw or translation.
+  func features(up current: V3) -> [String: Double]? {
+    let angles = position.angles(up)
+    return Self.validatedFeatures(
+      [
+        "scanVersion": 1, "scanPosition": position.code, "scanHeightM": heightMeters,
+        "scanUpX": up.x, "scanUpY": up.y, "scanUpZ": up.z, "scanTiltDeg": angles.tilt,
+        "scanRollDeg": angles.roll, "scanHasPair": hasPair ? 1 : 0, "scanGravityErrorDeg": 0,
+      ], position: position, up: current)
+  }
+
+  /// Recheck the stored scan against the capture frame. Do not replace the
+  /// original up vector, or repeated small adjustments can hide large drift.
+  static func validatedFeatures(
+    _ features: [String: Double]?, position: MatScanPosition,
+    up: V3
+  ) -> [String: Double]? {
+    guard var values = features, values.count == 10,
+      values["scanVersion"] == 1, values["scanPosition"] == position.code,
+      let flag = values["scanHasPair"], flag == 0 || (flag == 1 && position == .behind),
+      let previous = values["scanGravityErrorDeg"], (0..<2).contains(previous),
+      let height = values["scanHeightM"], let x = values["scanUpX"],
+      let y = values["scanUpY"], let z = values["scanUpZ"],
+      let tilt = values["scanTiltDeg"], let roll = values["scanRollDeg"],
+      abs(simd_length(up) - 1) < 0.02
     else { return nil }
-    heightMeters = Double(height)
-    self.a = first
-    self.b = second
-    up = simd_normalize(gravityUp)
+    let original = V3(x, y, z)
+    let current = simd_normalize(up)
+    let angles = position.angles(original)
+    guard abs(simd_length(original) - 1) < 0.0001,
+      abs(tilt - angles.tilt) < 0.0001, abs(roll - angles.roll) < 0.0001,
+      position.issue(up: original, height: height) == nil,
+      position.issue(up: current, height: height) == nil
+    else { return nil }
+    let cosine = simd_dot(simd_normalize(original), current)
+    let drift = acos(max(-1, min(cosine, 1))) * 180 / .pi
+    guard drift < 2 else { return nil }
+    values["scanGravityErrorDeg"] = drift
+    return values
   }
 
   /// Reproject in the new format, never by scaling an AR preview tap.
   /// Gravity catches tilt and roll. A pan or shift requires fresh landmarks.
   func projection(focal: Double, up: V3) -> MatScanProjection? {
-    guard (100...4000).contains(focal), abs(simd_length(up) - 1) < 0.02 else { return nil }
+    guard let a, let b, (100...4000).contains(focal), abs(simd_length(up) - 1) < 0.02 else {
+      return nil
+    }
     var lens = Calibration.initial
     lens.focal = focal
     let first = lens.project(a)
@@ -77,6 +203,18 @@ struct MatScanSnapshot: Equatable {
           SIMD4(0, -1, 0, 0), SIMD4(1, 0, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(0, 0.9144, 0, 1)
         )),
       a: SIMD3(-0.23379545, 0, -2.8142045), b: SIMD3(0.20574, 0, -6.19125))!
+
+    static func example(position: MatScanPosition) -> MatScanSnapshot {
+      let origin = SIMD4<Float>(0, 0.9144, 0, 1)
+      let pitch: Float = (position == .behind ? 0 : position == .trail ? 25 : 58) * .pi / 180
+      let side = SIMD4<Float>(1, 0, 0, 0)
+      let top = SIMD4<Float>(0, cos(pitch), -sin(pitch), 0)
+      let back = SIMD4<Float>(0, sin(pitch), cos(pitch), 0)
+      let basis = position == .behind ? (-top, side, back, origin) : (side, top, back, origin)
+      return MatScanSnapshot(
+        camera: simd_float4x4(columns: basis),
+        a: SIMD3(0, 0, -2), position: position)!
+    }
   #endif
 }
 
@@ -103,21 +241,25 @@ struct MatScanProjection: Equatable {
 struct MatScanTracker {
   private struct Hold {
     let pose: MatScanPose
-    let a, b: SIMD3<Float>
+    let a: SIMD3<Float>
+    let b: SIMD3<Float>?
     let start: Double
     var frames = 1
 
-    func matches(_ next: MatScanPose, _ first: SIMD3<Float>, _ second: SIMD3<Float>) -> Bool {
-      simd_distance(pose.origin, next.origin) < 0.012
-        && simd_distance(a, first) < 0.012 && simd_distance(b, second) < 0.012
-        && (0..<3).allSatisfy { simd_distance(pose.rotation[$0], next.rotation[$0]) < 0.009 }
+    func matches(_ next: MatScanPose, _ first: SIMD3<Float>, _ second: SIMD3<Float>?) -> Bool {
+      guard simd_distance(pose.origin, next.origin) < 0.012,
+        (0..<3).allSatisfy({ simd_distance(pose.rotation[$0], next.rotation[$0]) < 0.009 })
+      else { return false }
+      if let b, let second {
+        return simd_distance(a, first) < 0.012 && simd_distance(b, second) < 0.012
+      }
+      return b == nil && second == nil && abs(a.y - first.y) < 0.012
     }
   }
 
   private var previousTime: Double?
-  private var sweepAxis: SIMD3<Float>?
-  private var low: Float = .infinity
-  private var high: Float = -.infinity
+  private var activePosition: MatScanPosition?
+  private var baseline: (a: SIMD2<Float>, b: SIMD2<Float>)?
   private var hold: Hold?
   private var latest: MatScanSnapshot?
   private(set) var sweepProgress = 0.0
@@ -126,33 +268,37 @@ struct MatScanTracker {
   /// False discards this tracking epoch, including any previously tapped points.
   @discardableResult
   mutating func observe(
-    camera: simd_float4x4, time: Double, normal: Bool, a: SIMD3<Float>?, b: SIMD3<Float>?
+    camera: simd_float4x4, time: Double, normal: Bool, a: SIMD3<Float>?, b: SIMD3<Float>? = nil,
+    position: MatScanPosition = .behind
   ) -> Bool {
     guard normal, time.isFinite, time >= 0, let pose = MatScanPose(camera),
+      activePosition == nil || activePosition == position,
       previousTime.map({ time > $0 && time - $0 <= 0.35 }) ?? true
     else {
       self = Self()
       return false
     }
     previousTime = time
-    // In portrait the sensor Y axis points to the golfer's screen right.
-    // Freeze this direction so turning in place cannot generate parallax.
-    if sweepAxis == nil {
-      var right = pose.rotation.columns.1
-      right.y = 0
-      if simd_length(right) > 0.8 { sweepAxis = simd_normalize(right) }
-    }
-    if let sweepAxis {
-      let offset = simd_dot(sweepAxis, pose.origin)
-      low = min(low, offset)
-      high = max(high, offset)
-      sweepProgress = min(1, Double(high - low) / 0.25)
+    activePosition = position
+    // Grow a baseline between two real camera positions in the horizontal
+    // plane. Turning, lifting or accumulating small jitters cannot fill it.
+    if sweepProgress < 1 {
+      let point = SIMD2(pose.origin.x, pose.origin.z)
+      var ends = baseline ?? (a: point, b: point)
+      let fromA = simd_distance(point, ends.a)
+      let fromB = simd_distance(point, ends.b)
+      let span = max(fromA, fromB)
+      if span > simd_distance(ends.a, ends.b) {
+        if fromA > fromB { ends.b = point } else { ends.a = point }
+        sweepProgress = min(1, Double(span) / 0.25)
+      }
+      baseline = ends
     }
 
     latest = nil
     stillProgress = 0
-    guard sweepProgress == 1, let a, let b,
-      let sample = MatScanSnapshot(camera: camera, a: a, b: b)
+    guard sweepProgress == 1, let a,
+      let sample = MatScanSnapshot(camera: camera, a: a, b: b, position: position)
     else {
       hold = nil
       return true

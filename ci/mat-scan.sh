@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 # stay outside the hosted test bundle.
 camera_tests=(
   -only-testing:SwingScopeTests/MatScanTests
+  -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
+  -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
   -only-testing:SwingScopeUITests/MatScanUITests
   -only-testing:SwingScopeTests/BehindContactTests
   -only-testing:SwingScopeTests/BehindSwingMotionTests

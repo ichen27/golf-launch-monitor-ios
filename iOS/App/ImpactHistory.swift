@@ -25,6 +25,7 @@ struct SavedImpact: Identifiable {
     let recordedAt: Date
     let horizontalFOVDegrees, downTiltDegrees, rollDegrees, direction: Double?
     let sessionID: UUID?
+    let groundScan: [String: Double]?
     let close: Bool?
     let club: String?
     let practiceBall: PracticeBall?

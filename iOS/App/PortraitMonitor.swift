@@ -47,6 +47,7 @@ final class PortraitMonitor {
   }
 
   private let setup: FullSwingClip
+  private var scanUp: V3?
   private let session: UUID
   private let zone: PortraitZone?
   private let emit: (Event) -> Void
@@ -150,6 +151,10 @@ final class PortraitMonitor {
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
     else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
     self.setup = setup
+    if let scan = setup.capture.groundScan, let x = scan["scanUpX"],
+      let y = scan["scanUpY"], let z = scan["scanUpZ"] {
+      scanUp = V3(x, y, z)
+    }
     self.lensReference = lensReference
     self.session = session
     self.sequence = sequence
@@ -290,6 +295,11 @@ final class PortraitMonitor {
     _ sample: CMSampleBuffer, pixel: CVPixelBuffer, up: V3, info: @autoclosure () -> CaptureInfo?
   ) {
     guard !stopped else { return }
+    // A free zone can keep running through a tilt change. Retire its scan
+    // even if the phone returns to the original angle before the next shot.
+    if let scanUp, simd_dot(scanUp, simd_normalize(up)) < cos(2.0 * .pi / 180) {
+      self.scanUp = nil
+    }
     guard FullSwingMount(up: up) == .portrait, setup.upRaw.count == 3,
       (zone != nil && zone?.targetLine == nil && zone?.footprint == nil)
         || simd_distance(up, V3(setup.upRaw)) < 0.035
@@ -406,6 +416,11 @@ final class PortraitMonitor {
     } else {
       aligned = nil
     }
+    // The camera supplies fresh exposure and format for every swing. Attach
+    // setup geometry only if the capture-time pose still matches the scan.
+    var info = info
+    info.groundScan = info.demo || scanUp == nil ? nil : MatScanSnapshot.validatedFeatures(
+      setup.capture.groundScan, position: .behind, up: up)
     return FullSwingClip(
       id: UUID(), requestedAt: date, club: equipment.name, mount: .portrait,
       capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: tee,

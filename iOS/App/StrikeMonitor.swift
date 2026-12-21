@@ -145,6 +145,8 @@ final class StrikeConfig {
 
   func setSessionID(_ id: UUID?) {
     guard sessionID != id, !watching, !captureLocked else { return }
+    // Assigning the first game ID finishes setup. A later game needs its own scan.
+    if sessionID != nil { camera.discardScan() }
     sessionID = id
     onSavedImpact = nil
     attempt = nil
@@ -215,7 +217,7 @@ final class StrikeConfig {
 
   init(
     close: Bool = false, closeDriver: Bool = false, regulation: Bool = false, leadClub: String? = nil,
-    golferID: UUID? = nil, defaults: UserDefaults = .standard
+    golferID: UUID? = nil, defaults: UserDefaults = .standard, scan: MatScanSnapshot? = nil
   ) {
     self.golferID = golferID
     self.defaults = defaults
@@ -230,7 +232,7 @@ final class StrikeConfig {
     teeMM = close ? (initialClub == "Driver" ? 35 : 0)
       : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
-    camera = StrikeCamera(close: close)
+    camera = StrikeCamera(close: close, scan: scan)
     let trigger = close ? nil : RTXPack.directory.flatMap { try? RTXTrigger(directory: $0, view: "lead") }
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver,
       leadTrigger: trigger.map { net in
@@ -268,6 +270,7 @@ final class StrikeConfig {
       let samples = SurfaceMap.Samples(luma: luma, width: w, height: h, stride: stride)
       // As soon as the processor commits an attempt the frames are owned.
       // Never run the launch and club networks on the 240 fps capture queue.
+      let scanFeatures = update.burst.flatMap { camera?.scanFeatures(up: $0.sensorUp) }
       DispatchQueue.main.async {
         guard let self else { return }
         if self.active, config.snapshot().1 == revision, !self.reviewing {
@@ -280,7 +283,8 @@ final class StrikeConfig {
           self.update = update
           self.observePose(tilt: tilt, roll: roll)
         }
-        if let burst = update.burst {
+        if var burst = update.burst {
+          burst.groundScan = scanFeatures
           self.receive(burst, marked: marked)
           config.received()
         }
