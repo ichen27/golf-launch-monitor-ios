@@ -41,19 +41,18 @@ import XCTest
 
       let behind = app.buttons["position.behind"]
       XCTAssertTrue(behind.waitForExistence(timeout: 6))
-      let scan = app.switches.matching(identifier: "behindMatScan").firstMatch
+      let scan = app.buttons["scanGround"]
       for position in ["position.trail", "position.lead"] {
         app.buttons[position].tap()
         XCTAssertTrue(app.buttons[position].isSelected)
-        XCTAssertFalse(scan.exists)
+        XCTAssertTrue(scan.isHittable)
+        XCTAssertTrue(app.buttons["setUpCamera"].isHittable)
       }
       behind.tap()
       XCTAssertTrue(scan.waitForExistence(timeout: 4))
-      XCTAssertEqual(scan.value as? String, "0")
-      scan.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-      XCTAssertEqual(scan.value as? String, "1")
+      XCTAssertTrue(scan.isHittable)
       capture("Optional Behind mat scan")
-      app.buttons["setUpCamera"].tap()
+      scan.tap()
       XCTAssertTrue(app.staticTexts["matScanUnavailable"].waitForExistence(timeout: 8))
       XCTAssertFalse(app.buttons["cameraGuide"].exists)
       capture("Scan unavailable on simulator")
@@ -63,6 +62,42 @@ import XCTest
       XCTAssertTrue(app.buttons["sessions"].waitForExistence(timeout: 8))
       XCTAssertEqual(
         openSessions(app), sessions, "Skipping a scan must leave session scores unchanged.")
+    }
+
+    func testOneSurfaceOpensTheSelectedCameraWithoutASecondMark() {
+      continueAfterFailure = false
+      let app = XCUIApplication()
+      app.launchArguments += [
+        "-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-matScanGuideFixture",
+        "-testImpactSetup",
+      ]
+      for position in ["behind", "lead", "trail"] {
+        app.launch()
+        XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 12))
+        app.buttons["range"].tap()
+        let option = app.buttons["position.\(position)"]
+        XCTAssertTrue(option.waitForExistence(timeout: 6))
+        option.tap()
+        app.buttons["scanGround"].tap()
+        let mark = app.buttons["matScanSurface"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 8))
+        capture("\(position) ground guide")
+        mark.tap()
+        let next = app.buttons["matScanCompare"]
+        XCTAssertTrue(next.waitForExistence(timeout: 4))
+        XCTAssertEqual(next.label, "Continue to camera")
+        XCTAssertEqual(app.buttons["matScanAddMark"].exists, position == "behind")
+        XCTAssertTrue(next.isHittable && next.isEnabled)
+        next.tap()
+        if position == "behind" {
+          assertUncalibratedRange(app)
+          XCTAssertFalse(app.buttons["matScanAgain"].exists)
+        } else {
+          let camera = app.buttons[position == "lead" ? "returnToSwing" : "primary"]
+          XCTAssertTrue(camera.waitForExistence(timeout: 15))
+        }
+        app.terminate()
+      }
     }
 
     func testRescanFromComparisonCanStillSkipIntoSetup() {

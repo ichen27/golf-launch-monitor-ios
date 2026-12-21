@@ -4,6 +4,14 @@ import SwiftUI
 enum PhonePosition: String {
   case behind, trail, lead
 
+  var scanPosition: MatScanPosition {
+    switch self {
+    case .behind: .behind
+    case .trail: .trail
+    case .lead: .lead
+    }
+  }
+
   init(_ camera: GameCamera) {
     switch camera {
     case .swing: self = .behind

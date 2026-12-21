@@ -191,6 +191,12 @@ struct PortraitStripPreview {
 /// Both the manual take and the automatic portrait monitor share this camera.
 @MainActor final class FullSwingRecorder: ObservableObject {
   private let camera = Camera()
+  // One setup only. Keep this out of the calibration and scoring paths.
+  private(set) var groundScan: MatScanSnapshot?
+
+  func acceptScan(_ scan: MatScanSnapshot?) {
+    groundScan = scan?.position == viewpoint.position.scanPosition ? scan : nil
+  }
   let recordOnly: Bool
   @Published private(set) var continuous: RecordingTiming?
   private var preserveResult = false
@@ -266,7 +272,7 @@ struct PortraitStripPreview {
   // The comparison reads the same format and coordinates as the monitor.
   // A scan is never an input to lens height, the target line or scoring.
   func matScanFrame(for scan: MatScanSnapshot) -> MatScanFrame? {
-    guard viewpoint == .trailArm, !recordOnly, !monitoring, !busy, supportsAuto,
+    guard viewpoint == .trailArm, !monitoring, !busy, supportsAuto,
       mounted, let preview, (0...0.5).contains(ProcessInfo.processInfo.systemUptime - previewTime)
     else { return nil }
     return MatScanFrame(image: preview, projection: scan.projection(focal: focal / 2, up: up))
@@ -679,7 +685,7 @@ struct PortraitStripPreview {
 
   init(
     viewpoint: FullSwingViewpoint, golferID: UUID? = nil, resume: RoundRecord? = nil, defaults: UserDefaults = .standard,
-    preset: URL = PortraitSetup.preset, recordOnly: Bool = false
+    preset: URL = PortraitSetup.preset, recordOnly: Bool = false, scan: MatScanSnapshot? = nil
   ) {
     self.recordOnly = recordOnly
     self.golferID = golferID
@@ -733,6 +739,7 @@ struct PortraitStripPreview {
       lensCM = saved.centimeters
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
+    if resume == nil { acceptScan(scan) }
   }
 
   var ballLabel: String {
@@ -848,6 +855,11 @@ struct PortraitStripPreview {
             self.planeUp = up
           }
           let recording = self.remaining > 0 || self.continuous != nil
+          if let scan = self.groundScan, up != .zero, scan.features(up: up) == nil {
+            // Moving back to the original tilt does not recover a lost registration.
+            self.groundScan = nil
+            self.active?.capture.groundScan = nil
+          }
           if let lineUp = self.lineUp, simd_distance(up, lineUp) >= 0.035 {
             self.active?.markMountChange(recording: recording, up: up)
             self.clearLine()
@@ -898,6 +910,7 @@ struct PortraitStripPreview {
   }
 
   func stop() {
+    groundScan = nil
     guard requested else { return }
     requested = false
     checkPlacement(nil)
@@ -934,7 +947,9 @@ struct PortraitStripPreview {
     _ info: CaptureInfo, id: UUID = UUID(), quick: Bool = false,
     equipment: PortraitClubSelection? = nil
   ) -> FullSwingClip {
-    FullSwingClip(
+    var info = info
+    info.groundScan = info.demo ? nil : groundScan?.features(up: up)
+    return FullSwingClip(
       id: id, requestedAt: Date(), club: equipment?.name ?? club, mount: mount, capture: info,
       viewpoint: viewpoint, lensCM: quick || (recordOnly && heightFeet == nil) ? nil : lensCM,
       teeMM: quick ? nil : (equipment?.teeMM ?? teeMM), alignment: quick ? nil : alignment,
@@ -1246,7 +1261,7 @@ struct PortraitStripPreview {
 }
 
 struct FullSwingView: View {
-  @State private var scanning: Bool
+  @State private var scanning = false
   @State private var comparison: MatScanSnapshot?
   @State private var restartingScan = false
   @Environment(\.dismiss) private var dismiss
@@ -1270,10 +1285,11 @@ struct FullSwingView: View {
   @ObservedObject private var analysis = PortraitLibrary.shared
   init(
     map: GameMap?, resume: RoundRecord? = nil, options: GameOptions? = nil, showClips: Bool = false,
-    golferID: UUID? = nil, position: PhonePosition = .behind, scanMat: Bool = false
+    golferID: UUID? = nil, position: PhonePosition = .behind, scan: MatScanSnapshot? = nil
   ) {
-    let eligible = map != nil && position == .behind && !showClips && resume == nil
-    _scanning = State(initialValue: eligible && scanMat)
+    let current = !showClips && resume == nil && scan?.position == position.scanPosition ? scan : nil
+    let eligible = position == .behind && !showClips && resume == nil
+    _comparison = State(initialValue: eligible && current?.hasPair == true ? current : nil)
     #if targetEnvironment(simulator)
       if eligible && CommandLine.arguments.contains("-matScanComparisonFixture") {
         _comparison = State(initialValue: .example)
@@ -1283,18 +1299,22 @@ struct FullSwingView: View {
     _recorder = StateObject(
       wrappedValue: FullSwingRecorder(
         viewpoint: map == nil ? FullSwingViewpoint(position: position) : .trailArm,
-        golferID: golferID, resume: resume, recordOnly: map == nil))
+        golferID: golferID, resume: resume, recordOnly: map == nil, scan: current))
     _library = State(initialValue: showClips)
     if showClips { _clips = State(initialValue: FullSwingClip.recent(for: golferID)) }
   }
 
   var body: some View {
     if scanning {
-      // Creating the AV capture session is deferred until ARKit releases the camera.
-      MatScanView(onFinish: { result in
-        comparison = result
+      // Only a repeat of the optional Behind comparison comes back through here.
+      MatScanView(position: .behind, onFinish: { result in
+        recorder.acceptScan(result)
+        comparison = result.hasPair ? result : nil
         scanning = false
-      }, onSkip: { scanning = false })
+      }, onSkip: {
+        recorder.acceptScan(nil)
+        scanning = false
+      })
     } else {
       camera
     }

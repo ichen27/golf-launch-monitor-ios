@@ -120,13 +120,34 @@ extension GameOptions {
   }
 }
 
+/// Both paths stay visible when the placement diagram, model options or
+/// accessibility text push the lower part of the position sheet offscreen.
+struct CameraSetupActions: View {
+  let title: String
+  let open: (Bool) -> Void
+
+  var body: some View {
+    VStack(spacing: 10) {
+      Button { open(true) } label: {
+        Label("Scan mat in 3D", systemImage: "viewfinder")
+          .frame(maxWidth: .infinity, minHeight: 46)
+      }
+      .font(.subheadline.bold()).foregroundStyle(accent)
+      .background(accent.opacity(0.12), in: Capsule())
+      .buttonStyle(.plain).accessibilityIdentifier("scanGround")
+      Button(title) { open(false) }
+        .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
+    }
+    .padding(.horizontal, 22).padding(.vertical, 12)
+  }
+}
+
 struct GameSetup: View {
   let map: GameMap
   let backToCourses: () -> Void
-  let openPilot: (ImpactPilot, GameOptions) -> Void
+  let openPilot: (ImpactPilot, GameOptions, Bool) -> Void
   @State private var position: PhonePosition
   let proceed: (GameOptions, GameCamera, Bool) -> Void
-  @State private var scanMat = false
   @State private var options: GameOptions
   @State private var conditions = false
   @State private var choosingPosition: Bool
@@ -135,7 +156,7 @@ struct GameSetup: View {
   @State private var closeSetup = false
 
   init(map: GameMap, returningToPosition: Bool = false, initialCamera: GameCamera = .preferred(), backToCourses: @escaping () -> Void,
-       openPilot: @escaping (ImpactPilot, GameOptions) -> Void,
+       openPilot: @escaping (ImpactPilot, GameOptions, Bool) -> Void,
        proceed: @escaping (GameOptions, GameCamera, Bool) -> Void) {
     self.map = map
     _choosingPosition = State(initialValue: returningToPosition)
@@ -149,9 +170,9 @@ struct GameSetup: View {
   var body: some View {
     Group {
       if closeSetup {
-        HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }) { pilot in
+        HorizontalCloseSetup(destination: map.name, back: { closeSetup = false }) { pilot, scan in
           options.remember(for: map)
-          openPilot(pilot, options)
+          openPilot(pilot, options, scan)
         }
       } else if map.mode == .course && !choosingPosition {
         roundSettings
@@ -217,18 +238,6 @@ struct GameSetup: View {
               placement = true
             }.padding(.vertical, 12)
             Divider()
-            if position == .behind {
-              Toggle(isOn: $scanMat) {
-                VStack(alignment: .leading, spacing: 3) {
-                  Label("3D mat scan", systemImage: "viewfinder")
-                    .font(.subheadline.bold())
-                  Text("Experimental · Compare setup before play")
-                    .font(.caption).foregroundStyle(quiet)
-                }
-              }
-              .padding(.vertical, 12).accessibilityIdentifier("behindMatScan")
-              Divider()
-            }
             if position == .trail {
               Button { closeSetup = true } label: {
                 HStack {
@@ -261,13 +270,12 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
-      Button(position == .trail ? "Set up standard Trail camera" : "Set up camera") {
+      CameraSetupActions(title: position == .trail ? "Set up standard Trail camera" : "Set up camera") { scan in
         let camera = position.camera
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }
-        proceed(options, camera, position == .behind && scanMat)
-      }.buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
-        .padding(.horizontal, 22).padding(.vertical, 16)
+        proceed(options, camera, scan)
+      }
     }
   }
 
@@ -337,7 +345,7 @@ struct GameSetup: View {
 private struct HorizontalCloseSetup: View {
   let destination: String
   let back: () -> Void
-  let open: (ImpactPilot) -> Void
+  let open: (ImpactPilot, Bool) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -358,10 +366,18 @@ private struct HorizontalCloseSetup: View {
             .fontWeight(.semibold).foregroundStyle(linen)
         }.font(.subheadline).foregroundStyle(quiet).padding(.bottom, 12)
       }.scrollBounceBehavior(.basedOnSize)
+      Menu {
+        Button("Driver") { open(.closeDriver, true) }
+        Button("7 iron") { open(.closeIron, true) }
+      } label: {
+        Label("Scan mat in 3D", systemImage: "viewfinder")
+          .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 46)
+          .background(accent.opacity(0.12), in: Capsule())
+      }.accessibilityIdentifier("scanGround")
       Text("Choose your club to open the camera").font(.footnote.weight(.medium))
       HStack {
-        Button("Driver") { open(.closeDriver) }.accessibilityIdentifier("closeDriver")
-        Button("7 iron") { open(.closeIron) }.accessibilityIdentifier("closeIron")
+        Button("Driver") { open(.closeDriver, false) }.accessibilityIdentifier("closeDriver")
+        Button("7 iron") { open(.closeIron, false) }.accessibilityIdentifier("closeIron")
       }.buttonStyle(GoButton())
     }.padding(.horizontal, 22).padding(.vertical, 16)
   }

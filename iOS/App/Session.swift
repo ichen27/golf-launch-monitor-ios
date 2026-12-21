@@ -101,7 +101,44 @@ final class Session: ObservableObject {
     rounds = RoundRecord.list(for: golferID)
     saved = Store.list(for: golferID)
   }
-  @Published var round: RoundRecord?
+  @Published var round: RoundRecord? {
+    didSet {
+      if oldValue?.id != round?.id {
+        pendingTrailScan = nil
+        trailScan = nil
+      }
+    }
+  }
+  // A new session may briefly show the example preview before requesting the
+  // live camera. Consume its scan once, only when starting that live camera.
+  var pendingTrailScan: MatScanSnapshot?
+  private var trailScan: MatScanSnapshot?
+
+  /// The home screen can reuse a stopped Trail camera. AR may change its
+  /// shared lens format even if the player skips or chooses another position.
+  func releaseTrailCameraForScan(_ ready: @escaping @MainActor @Sendable () -> Void) {
+    guard !busy else {
+      notice = "Finish the current capture before scanning."
+      return
+    }
+    camera.stop()
+    camera.releaseForScan(ready)
+  }
+
+  func beginTrailCapture() {
+    trailScan = pendingTrailScan
+    pendingTrailScan = nil
+  }
+
+  func trailCaptureInfo(_ info: CaptureInfo, up: V3) -> CaptureInfo {
+    var result = info
+    result.groundScan = nil
+    guard !demo, !info.demo, !movement, round?.camera == .horizontal,
+      round?.ended == nil, trailScan?.position == .trail else { return result }
+    result.groundScan = trailScan?.features(up: up)
+    return result
+  }
+
   @Published var selected: Shot?
   @Published private(set) var newRecordingID: UUID?
   @Published var notice: String?
@@ -554,8 +591,8 @@ final class Session: ObservableObject {
     }
     var atImpact = reference
     atImpact.club = club
-    var shot = Shot(
-      calibration: placement, capture: capture ?? format ?? fallback, reference: atImpact)
+    let info = trailCaptureInfo(capture ?? format ?? fallback, up: placement.up)
+    var shot = Shot(calibration: placement, capture: info, reference: atImpact)
     shot.sourceSignal = review && !source.reviewOnly ? .overflow : source
     try link(&shot)
     shot.error = "Recording incomplete"
@@ -689,6 +726,7 @@ final class Session: ObservableObject {
 
   func loadReplay() {
     guard !busy else { return }
+    trailScan = nil
     request += 1
     camera.stop()
     demo = true
@@ -722,6 +760,8 @@ final class Session: ObservableObject {
     if demo { if preview == nil { loadReplay() } } else { startLive() }
   }
   func leave() {
+    pendingTrailScan = nil
+    trailScan = nil
     disarm("left camera")
     active = false
     request += 1
@@ -737,6 +777,7 @@ final class Session: ObservableObject {
   }
   func startLive() {
     guard !busy else { return }
+    beginTrailCapture()
     request += 1
     let current = request
     AVCaptureDevice.requestAccess(for: .video) { [weak self] ok in
@@ -758,6 +799,10 @@ final class Session: ObservableObject {
           exposureLimit: self.exposureLimit,
           preview: { [weak self] frame, up, f, marks, samples, info in
             guard let self, self.request == current, !self.demo else { return }
+            // A move invalidates the scan even if the phone is tilted back later.
+            if let scan = self.trailScan, up != .zero, scan.features(up: up) == nil {
+              self.trailScan = nil
+            }
             if self.format?.timingKey != info.timingKey && self.phase == .setup {
               self.calibration.readout = info.savedReadout()
             }
@@ -773,6 +818,7 @@ final class Session: ObservableObject {
             } else if let locked = self.lockUp,
               simd_distance(up, locked) > 0.016 && self.phase != .processing
             {
+              self.trailScan = nil
               self.movement = true
               if self.phase == .ready {
                 self.disarm("alignment changed")
@@ -847,7 +893,8 @@ final class Session: ObservableObject {
 
   func capture() {
     guard phase == .ready, let info = format else { return }
-    var shot = Shot(calibration: calibration, capture: info, reference: reference)
+    var shot = Shot(calibration: calibration,
+      capture: trailCaptureInfo(info, up: calibration.up), reference: reference)
     do {
       if !demo { try CaptureReadiness.live() }
       try link(&shot)
@@ -912,6 +959,7 @@ final class Session: ObservableObject {
         if self.pendingImpacts == 0 { self.analysisTail = nil }
       }
       var shot = item
+      if moved { shot.capture.groundScan = nil }
       do {
         if let error { throw Issue(error) }
         try await writer?.value

@@ -51,7 +51,7 @@ private struct CameraEntry: Identifiable {
   var options: GameOptions?
   var clips = false
   var position = PhonePosition.behind
-  var scanMat = false
+  var scan: MatScanSnapshot?
 }
 
 // Keep the camera and the originating game in the same presentation item.
@@ -62,6 +62,14 @@ private struct ImpactEntry: Identifiable {
   let pilot: ImpactPilot
   var options: GameOptions?
   var resume: RoundRecord?
+  var scan: MatScanSnapshot?
+}
+
+private struct ScanEntry: Identifiable {
+  let id = UUID()
+  let position: MatScanPosition
+  let closeTrail: Bool
+  let open: (MatScanSnapshot?) -> Void
 }
 
 private enum HomeSheet: Identifiable {
@@ -90,6 +98,8 @@ struct PlayHome: View {
     CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
   @State private var sheet: HomeSheet?
   @State private var impact: ImpactEntry?
+  @State private var scanEntry: ScanEntry?
+  @State private var afterScan: (() -> Void)?
   @State private var returnAfterImpact: HomeSheet?
   // Present exactly one controller at a time, even on a slow sheet dismissal.
   @State private var afterSheet: (() -> Void)?
@@ -122,6 +132,21 @@ struct PlayHome: View {
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
     .fullScreenCover(isPresented: $lab) { ShotBuilder() }
+    .fullScreenCover(item: $scanEntry, onDismiss: {
+      // Wait for AR to release the camera and the cover to finish dismissing
+      // before starting any of the three high-speed capture paths.
+      let open = afterScan
+      afterScan = nil
+      open?()
+    }) { entry in
+      MatScanView(position: entry.position, closeTrail: entry.closeTrail, onFinish: { result in
+        afterScan = { entry.open(result) }
+        scanEntry = nil
+      }, onSkip: {
+        afterScan = { entry.open(nil) }
+        scanEntry = nil
+      })
+    }
     .fullScreenCover(item: $impact, onDismiss: {
       if let destination = returnAfterImpact {
         returnAfterImpact = nil
@@ -129,7 +154,7 @@ struct PlayHome: View {
       }
     }) { entry in
       StrikeView(pilot: entry.pilot, state: state, map: entry.map,
-        options: entry.options, resume: entry.resume) {
+        options: entry.options, resume: entry.resume, scan: entry.scan) {
         if entry.resume == nil {
           returnAfterImpact = .game(entry.map, entry.pilot == .strike ? .lead : .horizontal, returning: true)
         }
@@ -142,7 +167,7 @@ struct PlayHome: View {
     }) { entry in
       FullSwingView(map: entry.map, resume: entry.resume, options: entry.options,
         showClips: entry.clips, golferID: state.golferID, position: entry.position,
-        scanMat: entry.scanMat)
+        scan: entry.scan)
     }
     .alert("Could not open session", isPresented: Binding(
       get: { state.notice != nil }, set: { if !$0 { state.notice = nil } }
@@ -206,21 +231,39 @@ struct PlayHome: View {
     sheet = nil
   }
 
+  private func setup(
+    _ position: PhonePosition, scan: Bool, closeTrail: Bool = false,
+    open: @escaping (MatScanSnapshot?) -> Void
+  ) {
+    advance {
+      if scan {
+        let entry = ScanEntry(position: position.scanPosition, closeTrail: closeTrail, open: open)
+        state.releaseTrailCameraForScan {
+          scanEntry = entry
+        }
+      } else {
+        open(nil)
+      }
+    }
+  }
+
   @ViewBuilder private func sheetContent(_ item: HomeSheet) -> some View {
     switch item {
     case .game(let map, let initialCamera, let returning):
       GameSetup(map: map, returningToPosition: returning, initialCamera: initialCamera, backToCourses: {
         advance { sheet = .catalog }
-      }, openPilot: { pilot, options in
-        advance { impact = ImpactEntry(map: map, pilot: pilot, options: options) }
+      }, openPilot: { pilot, options, scanMat in
+        setup(.trail, scan: scanMat, closeTrail: true) { scan in
+          impact = ImpactEntry(map: map, pilot: pilot, options: options, scan: scan)
+        }
       }) {
         options, model, scanMat in
-        advance {
+        setup(PhonePosition(model), scan: scanMat, closeTrail: model == .closeTrail) { scan in
           switch model {
-          case .swing: camera = CameraEntry(map: map, options: options, scanMat: scanMat)
-          case .horizontal: state.prepareHorizontal(map, options: options)
+          case .swing: camera = CameraEntry(map: map, options: options, scan: scan)
+          case .horizontal: state.prepareHorizontal(map, options: options, scan: scan)
           case .lead, .closeTrail:
-            impact = ImpactEntry(map: map, pilot: model == .lead ? .strike : .closeIron, options: options)
+            impact = ImpactEntry(map: map, pilot: model == .lead ? .strike : .closeIron, options: options, scan: scan)
           }
         }
       }
@@ -268,8 +311,10 @@ struct PlayHome: View {
         }.padding(24)
       }.scrollBounceBehavior(.basedOnSize).presentationDetents([.medium, .large])
     case .recording:
-      RecordingSetup { position in
-        advance { camera = CameraEntry(position: position) }
+      RecordingSetup { position, scanMat in
+        setup(position, scan: scanMat) { scan in
+          camera = CameraEntry(position: position, scan: scan)
+        }
       }
     case .settings:
       PlaySettings()
@@ -327,7 +372,7 @@ struct PlayHome: View {
 private struct RecordingSetup: View {
   @State private var position = PhonePosition.behind
   @State private var placement = false
-  let proceed: (PhonePosition) -> Void
+  let proceed: (PhonePosition, Bool) -> Void
 
   var body: some View {
     VStack(spacing: 0) {
@@ -339,9 +384,7 @@ private struct RecordingSetup: View {
             .font(.subheadline).foregroundStyle(quiet)
         }.padding(22)
       }.scrollBounceBehavior(.basedOnSize)
-      Button("Set up camera") { proceed(position) }
-        .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
-        .padding(.horizontal, 22).padding(.vertical, 16)
+      CameraSetupActions(title: "Set up camera") { proceed(position, $0) }
     }
     .presentationDetents([.large]).presentationDragIndicator(.visible)
     .sheet(isPresented: $placement) { HorizontalGuide() }

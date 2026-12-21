@@ -32,7 +32,8 @@ struct StrikeView: View {
 
   init(
     pilot: ImpactPilot, state: Session, map: GameMap, options: GameOptions? = nil,
-    resume: RoundRecord? = nil, back: @escaping () -> Void, done: @escaping () -> Void
+    resume: RoundRecord? = nil, scan: MatScanSnapshot? = nil,
+    back: @escaping () -> Void, done: @escaping () -> Void
   ) {
     self.state = state
     self.map = map
@@ -42,7 +43,8 @@ struct StrikeView: View {
     self.done = done
     _monitor = StateObject(wrappedValue: StrikeMonitor(
       close: pilot != .strike, closeDriver: pilot == .closeDriver, regulation: resume != nil,
-      leadClub: Self.restoredLeadClub(resume, in: state), golferID: state.golferID))
+      leadClub: Self.restoredLeadClub(resume, in: state), golferID: state.golferID,
+      scan: resume == nil ? scan : nil))
   }
 
   private static func restoredLeadClub(_ round: RoundRecord?, in state: Session) -> String? {

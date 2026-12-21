@@ -73,6 +73,8 @@ struct CaptureInfo: Codable {
   let demo: Bool
   var exposureLimit: ExposureLimit?
   var exposureOffset: Double?
+  // Optional measurements from this mount only. Never used to set the shot calibration.
+  var groundScan: [String: Double]?
   var lightWarning: Bool { (exposureOffset ?? 0) < -0.7 }
   var exposureSummary: String {
     String(format: "%d fps · %.3f ms · ISO %.0f", fps, exposure * 1000, iso)
@@ -90,7 +92,7 @@ struct Shot: Identifiable, Codable {
   var id = UUID()
   var date = Date()
   let calibration: Calibration
-  let capture: CaptureInfo
+  var capture: CaptureInfo
   var reference: Reference
   var sourceSignal: CaptureSource?
   var analysis: Analysis?

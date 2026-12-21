@@ -24,10 +24,39 @@ jobs:
       - name: Validate project
         shell: bash
         run: bash ci/run.sh
+  camera-route:
+    name: Camera validation source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      hosted: ${{ steps.route.outputs.hosted || 'true' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      # Remote submissions never instruct the Mini to execute a command.
+      # Manual runs and forks always use the hosted macOS runner.
+      - name: Verify a locally admitted result
+        id: route
+        if: >-
+          github.repository == 'ichen27/golf-launch-monitor-ios' &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAMERA_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -I ci/camera_status.py
   mat-scan:
-    name: Behind camera setup
+    name: Camera setup (hosted)
+    needs: camera-route
+    if: needs.camera-route.outputs.hosted == 'true'
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,8 +64,8 @@ jobs:
       - name: Check device scanner and build simulator tests
         run: bash ci/mat-scan.sh build
       - name: Boot selected iPhone
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: xcrun simctl bootstatus "$SCAN_PHONE" -b
       - name: Run geometry and setup tests
-        timeout-minutes: 6
+        timeout-minutes: 13
         run: bash ci/mat-scan.sh test

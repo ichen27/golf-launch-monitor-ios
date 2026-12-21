@@ -294,7 +294,7 @@ struct FullSwingClip: Codable, Identifiable {
   var requestedAt: Date
   let club: String
   let mount: FullSwingMount
-  let capture: CaptureInfo
+  var capture: CaptureInfo
   let viewpoint: FullSwingViewpoint?
   let lensCM: Int?
   let teeMM: Int?
@@ -344,6 +344,7 @@ struct FullSwingClip: Codable, Identifiable {
     // can also start without any motion data.
     guard recording, !mountChanged, continuous == nil || up != .zero else { return }
     mountChanged = true
+    capture.groundScan = nil
     if continuous != nil {
       let progress = continuous?.timing?.seconds ?? 0
       continuous?.lastProgressBeforeMountChange = progress

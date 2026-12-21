@@ -130,6 +130,142 @@ final class MatScanTests: XCTestCase {
     }
   }
 
+  func testCloseAndStandardTrailPromptForTheirOwnMount() {
+    let trail = MatScanPosition.trail
+    XCTAssertNil(trail.mountIssue(camera: landscape(25), a: a, closeTrail: false))
+    XCTAssertNotNil(trail.mountIssue(camera: landscape(25), a: a, closeTrail: true))
+    XCTAssertNil(trail.mountIssue(camera: landscape(52.38), a: a, closeTrail: true))
+    XCTAssertNotNil(trail.mountIssue(camera: landscape(52.38), a: a, closeTrail: false))
+  }
+
+  private func landscape(_ degrees: Float, roll: Float = 0) -> simd_float4x4 {
+    let angle = degrees * .pi / 180
+    let lean = roll * .pi / 180
+    let back = SIMD4<Float>(0, sin(angle), cos(angle), 0)
+    let right = SIMD4<Float>(1, 0, 0, 0)
+    let top = SIMD4<Float>(0, cos(angle), -sin(angle), 0)
+    return simd_float4x4(
+      columns: (
+        right * cos(lean) + top * sin(lean), top * cos(lean) - right * sin(lean),
+        back, SIMD4(0, 1, 0, 1)
+      ))
+  }
+
+  private func tilted(_ degrees: Double) -> V3 {
+    let angle = degrees * .pi / 180
+    return V3(0, cos(angle), -sin(angle))
+  }
+
+  func testPlaneOnlyCanLeaveTheViewAndCannotFurnishAnAimLine() throws {
+    let offscreen = SIMD3<Float>(5, 0.1, 5)
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: offscreen))
+    XCTAssertEqual(scan.position, .behind)
+    XCTAssertFalse(scan.hasPair)
+    XCTAssertEqual(scan.heightMeters, 0.9, accuracy: 1e-6)
+    XCTAssertNil(scan.projection(focal: 680, up: up))
+    XCTAssertEqual(scan.features(up: up)?["scanHasPair"], 0)
+    let pair = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: a, b: b))
+    XCTAssertTrue(pair.hasPair)
+    XCTAssertEqual(pair.features(up: up)?["scanHasPair"], 1)
+    XCTAssertNil(MatScanSnapshot(camera: landscape(25), a: a, b: b, position: .trail))
+    XCTAssertNil(MatScanSnapshot(camera: camera(), a: SIMD3(.nan, 0, 1)))
+    XCTAssertNil(MatScanSnapshot(camera: camera(), a: SIMD3(0, 0.9, 1)))
+  }
+
+  func testAllMountsAcceptFrontToBackSweepAndSteadyPlane() throws {
+    let cases: [(MatScanPosition, simd_float4x4, V3)] = [
+      (.behind, camera(), up), (.trail, landscape(25), tilted(25)),
+      (.trail, landscape(52.38), tilted(52.38)), (.lead, landscape(45), tilted(45)),
+      (.lead, landscape(75), tilted(75)),
+    ]
+    for (position, mounted, current) in cases {
+      var tracker = MatScanTracker()
+      for frame in 0...16 {
+        var moving = mounted
+        moving.columns.3.z = Float(max(0, 6 - frame)) * 0.05
+        let ground = SIMD3<Float>(0, 0, frame.isMultiple(of: 2) ? -2 : 5)
+        XCTAssertTrue(
+          tracker.observe(
+            camera: moving, time: Double(frame) / 10,
+            normal: true, a: ground, position: position))
+      }
+      let result = try XCTUnwrap(tracker.snapshot(now: 1.65), position.rawValue)
+      XCTAssertEqual(result.position, position)
+      XCTAssertFalse(result.hasPair)
+      XCTAssertNotNil(result.features(up: current))
+      XCTAssertNil(position.mountIssue(camera: mounted, a: a))
+    }
+  }
+
+  func testWrongOrientationHeightAndLeadAngleDoNotAuthorizeMount() throws {
+    for (position, pose) in [
+      (MatScanPosition.behind, landscape(25)), (.trail, camera()), (.trail, landscape(70)),
+      (.lead, camera()), (.lead, landscape(44)), (.lead, landscape(76)),
+      (.lead, landscape(58, roll: 1.6)), (.lead, landscape(58, roll: 180)),
+      (.trail, landscape(52.38, roll: 3)),
+    ] {
+      XCTAssertNotNil(position.mountIssue(camera: pose, a: a))
+      XCTAssertNil(MatScanSnapshot(camera: pose, a: a, position: position))
+    }
+    let pose = landscape(58, roll: -1.4)
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: pose, a: a, position: .lead))
+    let current = V3(Double(pose.columns.0.y), Double(pose.columns.1.y), -Double(pose.columns.2.y))
+    let values = try XCTUnwrap(scan.features(up: current))
+    XCTAssertEqual(try XCTUnwrap(values["scanRollDeg"]), -1.4, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(values["scanTiltDeg"]), 58, accuracy: 0.001)
+    XCTAssertNil(scan.features(up: -current))
+    XCTAssertNil(scan.features(up: .zero))
+    XCTAssertNil(scan.features(up: V3(0, .nan, 0)))
+    XCTAssertNil(MatScanSnapshot(camera: pose, a: SIMD3(0, 0.6, 0), position: .lead))
+  }
+
+  func testYawAndVerticalMotionDoNotCountAsTravel() {
+    var tracker = MatScanTracker()
+    for i in 0...30 {
+      let yaw = simd_quatf(angle: Float(i) / 10, axis: SIMD3(0, 1, 0))
+      var pose = simd_float4x4(yaw) * camera()
+      pose.columns.3 = SIMD4(2, 1 + Float(i) / 50, -1, 1)
+      tracker.observe(camera: pose, time: Double(i) / 10, normal: true, a: a)
+    }
+    XCTAssertEqual(tracker.sweepProgress, 0)
+    XCTAssertNil(tracker.snapshot(now: 3))
+    var pair = settled()
+    pair.observe(camera: camera(), time: 2, normal: true, a: a)
+    XCTAssertNil(pair.snapshot(now: 2))
+    XCTAssertFalse(
+      pair.observe(camera: landscape(25), time: 2.1, normal: true, a: a, position: .trail))
+    XCTAssertEqual(pair.sweepProgress, 0)
+  }
+
+  func testFeaturesRecheckOriginalGravityAndExcludeWorldCoordinates() throws {
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: landscape(25), a: a, position: .trail))
+    let values = try XCTUnwrap(scan.features(up: tilted(26.5)))
+    XCTAssertEqual(
+      Set(values.keys),
+      [
+        "scanVersion", "scanHeightM", "scanPosition", "scanUpX", "scanUpY", "scanUpZ",
+        "scanTiltDeg", "scanRollDeg", "scanGravityErrorDeg", "scanHasPair",
+      ])
+    XCTAssertEqual(values["scanVersion"], 1)
+    XCTAssertEqual(values["scanPosition"], 1)
+    XCTAssertEqual(values["scanHeightM"], 1)
+    XCTAssertEqual(try XCTUnwrap(values["scanGravityErrorDeg"]), 1.5, accuracy: 0.001)
+    let updated = try XCTUnwrap(
+      MatScanSnapshot.validatedFeatures(values, position: .trail, up: tilted(26.9)))
+    XCTAssertEqual(try XCTUnwrap(updated["scanGravityErrorDeg"]), 1.9, accuracy: 0.001)
+    XCTAssertEqual(updated["scanUpZ"], values["scanUpZ"])
+    XCTAssertNil(MatScanSnapshot.validatedFeatures(updated, position: .trail, up: tilted(27.1)))
+    XCTAssertNil(MatScanSnapshot.validatedFeatures(values, position: .lead, up: tilted(25)))
+    for (key, invalid) in [
+      ("scanVersion", 2.0), ("scanUpY", Double.nan), ("scanHasPair", 1),
+      ("scanTiltDeg", 0), ("scanHeightM", 2.5), ("worldX", 0), ("scanGravityErrorDeg", 100),
+    ] {
+      var corrupted = values
+      corrupted[key] = invalid
+      XCTAssertNil(MatScanSnapshot.validatedFeatures(corrupted, position: .trail, up: tilted(25)))
+    }
+  }
+
   #if targetEnvironment(simulator)
     func testComparisonFixtureUsesSameClockwiseSensorTransformAsBehind() throws {
       let scan = MatScanSnapshot.example
