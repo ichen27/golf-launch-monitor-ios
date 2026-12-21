@@ -23,8 +23,11 @@ plutil -lint "$project/project.pbxproj"
 device=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
-print(next(d["udid"] for runtime, phones in reversed(list(devices.items()))
-           if ".iOS-" in runtime for d in phones if d["name"].startswith("iPhone")))
+phones = [d for runtime, items in devices.items() if ".iOS-" in runtime
+          for d in items if d["name"].startswith("iPhone")]
+if not phones:
+    sys.exit("Install an iOS simulator runtime with an iPhone device.")
+print(next((d for d in phones if d["name"] == "iPhone 17"), phones[0])["udid"])
 ')
 xcodebuild test -project "$project" -scheme SwingScope -configuration Debug \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$host/DerivedData" \
