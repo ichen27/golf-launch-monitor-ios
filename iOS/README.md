@@ -109,6 +109,12 @@ For **Trail** and **Lead**, turn the top edge left. Both let you start on an emp
 2. **Hitting zone** — Choose the ball type. Tap the mat to move the box, leaving room for early flight. Trail also allows dragging the box. Keep the ball away from the striped edges. For a scored Lead round use a regulation ball.
 3. **Align target** — Tap the near end of a mat edge parallel to play, then a second point farther along it toward the target. Use **Undo** for a misplaced first point. Trail also supports **Screen edge**. Tap the ends of the physical bottom edge from left to right, below the horizon. If setup needs a correction, follow the instruction above the button. Tap **Start round** on a course or the corresponding start button in another mode. Wait for Ready before swinging.
 
+If Start is unavailable, keep the measured height and follow the live instructions for the selected position.
+
+- **Trail** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
+- **Lead** shows both tilt and roll when the camera needs adjustment. Aim for about 58° down and 0° roll. Any tilt from 45° to 75° and roll within ±1.5° passes this check. Correcting the height entry cannot fix these angles.
+- If the phone moves enough to reset the box and aim, place the box again and mark the target. Check the height if the lens moved vertically. A slide or rotation about the vertical axis can change aim without triggering a warning.
+
 For standard Trail play, the following options also apply.
 
 1. **Shot delay** — During setup or in the round menu (…), choose Instant (default), 3, 5, 10, 15 or 20 seconds. The app remembers the choice across games. Time starts once the automatic shot and game state are saved. Tap **Play now** to skip this wait once. A no-read, manual preview, saved replay or Shot Lab shot has no countdown.

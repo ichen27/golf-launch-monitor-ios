@@ -233,20 +233,69 @@ final class Session: ObservableObject {
 
   private var trailAimUp: V3?
 
+  @Published private(set) var trailAimReset = false
+  @Published private(set) var trailMarkIssue: String?
+
+  var trailZoneCorrection: PlacementZone.Correction? {
+    guard !demo, trailMountIssue == nil else { return nil }
+    return zone.correction(in: calibration)
+  }
+
+  func moveTrailBoxIntoRange() {
+    guard phase == .setup, let center = trailZoneCorrection?.suggestedCenter else { return }
+    setZone(center)
+  }
+
+  // Test the proposed line with the same empty-zone projection used at Start.
+  // Until it passes, keep point one and let the next tap replace point two.
+  func finishTrailAim(_ point: Pixel) -> Bool {
+    guard phase == .setup, !demo, trailMountIssue == nil, calibration.matStart != nil,
+      trailZoneCorrection == nil else { return false }
+    var proposed = calibration
+    proposed.target = point
+    guard let anchor = zone.projected(in: proposed).previewPoint(in: proposed) else {
+      trailMarkIssue = "Check the box and tap the second point again."
+      return false
+    }
+    proposed.ball = anchor
+    do {
+      guard try proposed.solve().sensitivity <= 2 else {
+        trailMarkIssue = "Tap farther from the first point for a more precise line."
+        return false
+      }
+    } catch {
+      trailMarkIssue = error.localizedDescription
+      return false
+    }
+    calibration.target = point
+    trailMarkIssue = nil
+    return true
+  }
+
   var trailMountIssue: String? {
     demo ? nil : Self.trailMountIssue(up: calibration.up)
   }
 
   nonisolated static func trailMountIssue(up: V3) -> String? {
-    guard up.y.isFinite, up != .zero else { return "Waiting for camera and motion data…" }
+    guard simd_length(up).isFinite, up != .zero else { return "Waiting for camera and motion data…" }
     if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
-    if up.y <= 0.7 { return "Level the long edge and tilt down less than 45°." }
+    if up.y <= 0.7 {
+      let down = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
+      let roll = atan2(up.x, up.y) * 180 / .pi
+      if down >= 45 { return String(format: "Tilt up from %.0f° down. Aim below 45° with the phone level.", down) }
+      if down <= -45 { return "Tilt down toward the mat. Keep the long edge level." }
+      return String(format: "Level the long edge. Roll is %+.1f°. Aim for 0°.", roll)
+    }
     return nil
   }
 
   func beginTrailAim(_ point: Pixel?) {
     guard point == nil || trailMountIssue == nil else { return }
-    trailAimUp = point == nil || demo ? nil : calibration.up
+    trailMarkIssue = nil
+    if point != nil { trailAimReset = false }
+    // Dragging one mark must not renew the other mark's motion baseline.
+    if point == nil || demo { trailAimUp = nil }
+    else if trailAimUp == nil { trailAimUp = calibration.up }
     calibration.matStart = point
   }
 
@@ -256,15 +305,18 @@ final class Session: ObservableObject {
       simd_distance(up, trailAimUp) >= 0.035 else { return }
     beginTrailAim(nil)
     findBall()
+    trailAimReset = true
   }
 
   func findBall() {
+    trailAimReset = false
     zone = PlacementZone()
     clearDetection()
     surface = SurfaceMap()
   }
 
   func setZone(_ p: Pixel) {
+    trailAimReset = false
     zone = PlacementZone(p)
     surface = SurfaceMap()
     clearDetection()
@@ -704,9 +756,8 @@ final class Session: ObservableObject {
         if let issue = trailMountIssue { throw Issue(issue) }
         if let issue = trailScoringIssue { throw Issue(issue) }
       }
-      guard demo || zone.ground(calibration) != nil else {
-        throw Issue("Move the center of the box onto the mat and check lens height.")
-      }
+      if let correction = trailZoneCorrection { throw Issue(correction.message) }
+      if !demo, let trailMarkIssue { throw Issue(trailMarkIssue) }
       guard let setup = gameSetup, format != nil, demo || setup.matStart != nil else {
         throw Issue("Check the ball zone and mark both aim points.")
       }

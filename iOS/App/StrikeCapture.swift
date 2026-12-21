@@ -209,12 +209,16 @@ final class StrikeProcessor {
     return rest.time < lastTime
   }
 
+  static let leadTilt = 45.0...75.0
+  static let rollLimit = 1.5
+
   static func alignment(tilt: Double, roll: Double, close: Bool = false) -> String? {
     guard tilt.isFinite, roll.isFinite else { return "Waiting for motion sensors" }
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
     if close, abs(tilt - StrikeCapture.closeTilt) > 3 { return "Tilt the camera down to 52°" }
-    if !(45...75).contains(tilt) { return "Tilt the camera down 45°–75°" }
-    if abs(roll) > 1.5 { return "Level the long edge to within ±1.5°" }
+    if tilt < leadTilt.lowerBound { return "Tilt the camera down 45°–75°" }
+    if tilt > leadTilt.upperBound { return "Reduce downward tilt to 45°–75°" }
+    if abs(roll) > rollLimit { return "Level the long edge to within ±1.5°" }
     return nil
   }
 

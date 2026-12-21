@@ -79,8 +79,21 @@ struct StrikeView: View {
     return !monitor.opticalEnabled && StrikeFit.current == nil && SpinModels.current == nil
   }
 
-  private var canBegin: Bool {
-    monitor.canStart && !busy && (map.mode == .shotLab || !missingSpinModel)
+  static func scoringIssue(missingSpinModel: Bool, shotLab: Bool, close: Bool) -> String? {
+    guard missingSpinModel, !shotLab else { return nil }
+    return close ? "Close Trail calibration missing. Use Shot Lab."
+      : "Spin model missing. Choose Shot Lab\nor use Asymmetric dots with a marked ball."
+  }
+
+  private var scoringIssue: String? {
+    Self.scoringIssue(missingSpinModel: missingSpinModel, shotLab: map.mode == .shotLab, close: monitor.close)
+  }
+
+  private var startIssue: String? {
+    if let issue = monitor.setupIssue { return issue }
+    if busy { return "Wait for the current capture to finish." }
+    if monitor.unsaved { return "Save the previous burst before starting." }
+    return scoringIssue
   }
 
   private var startTitle: String {
@@ -198,7 +211,8 @@ struct StrikeView: View {
         if monitor.reviewing, let burst = monitor.attempt?.burst {
           scrubber(burst)
         } else {
-          Text(monitor.guidance).font(.subheadline.bold())
+          Text(monitor.watching ? monitor.guidance : (startIssue ?? monitor.guidance))
+            .font(.subheadline.bold()).monospacedDigit()
             .foregroundStyle(monitor.ready ? accent : linen)
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             .accessibilityIdentifier("strikeGuidance")
@@ -220,11 +234,10 @@ struct StrikeView: View {
           Button("Back to live") { if scene == .active { monitor.resume() } }
             .buttonStyle(GoButton()).disabled(monitor.processing)
         } else {
-          if missingSpinModel {
-            Text(map.mode == .shotLab ? "Spin model missing. Launch and replay only."
-              : (monitor.close ? "Close Trail calibration missing. Use Shot Lab for launch and replay."
-                : "Spin model missing. Use a marked ball with Asymmetric dots or choose Shot Lab."))
-              .font(.caption).foregroundStyle(caution)
+          if missingSpinModel, map.mode == .shotLab {
+            Text("Spin model missing. Launch and replay only.").font(.caption).foregroundStyle(caution)
+          } else if let scoringIssue, monitor.setupIssue != nil {
+            Text(scoringIssue).font(.caption).foregroundStyle(caution)
           }
           if monitor.status != nil {
             Button("Retry camera") { monitor.start() }.buttonStyle(GoButton())
@@ -253,22 +266,31 @@ struct StrikeView: View {
       Button("Enter camera height", action: editHeight)
         .buttonStyle(GoButton()).accessibilityIdentifier("impactLensHeight")
     } else if let issue = monitor.mountIssue, !monitor.marking {
-      Button("Check setup") { failure = issue }
-        .buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
+      if monitor.close {
+        Button("Check setup") { failure = issue }
+          .buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
+      } else {
+        VStack(spacing: 4) {
+          Label("Adjust camera", systemImage: "level").font(.subheadline.bold())
+          Text("45°–75° down · ±1.5° roll").font(.caption)
+        }
+        .foregroundStyle(caution).frame(minHeight: 44)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
+      }
     } else if monitor.marking || (!monitor.close && monitor.target == nil) {
       Button(monitor.marking ? "Cancel alignment" : "Align target") { monitor.toggleAim() }
         .buttonStyle(GoButton()).accessibilityIdentifier("strikeAim")
-    } else if canBegin {
-      Button(startTitle, action: start).buttonStyle(GoButton()).accessibilityIdentifier("startImpact")
+    } else if let issue = startIssue, monitor.close {
+      Button("Check setup") { failure = issue }
+        .buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
     } else {
-      Button("Check setup") {
-        failure = monitor.setupIssue ?? "Check the spin model or use Shot Lab for launch and replay."
-      }.buttonStyle(GoButton()).accessibilityIdentifier("impactSetupIssue")
+      Button(startTitle, action: start).buttonStyle(GoButton()).disabled(startIssue != nil)
+        .accessibilityIdentifier("startImpact")
     }
   }
 
   private func start() {
-    guard cameraActive, canBegin, !monitor.unsaved else { return }
+    guard cameraActive, startIssue == nil else { return }
     do { try CaptureReadiness.live() }
     catch { failure = error.localizedDescription; return }
     equipment = false
@@ -480,7 +502,8 @@ struct StrikeView: View {
         Text("Ball size suggests a different height. Check the lens and tee.")
           .foregroundStyle(caution).font(.caption)
       }
-      Text(String(format: "%d fps · %.0f° down · %+.1f° roll", monitor.rate, state.tilt, state.roll))
+      let angles = StrikeMonitor.angleReadout(tilt: state.tilt, roll: state.roll)
+      Text("\(monitor.rate) fps · \(angles.tilt) down · \(angles.roll) roll")
         .font(.caption.monospacedDigit()).minimumScaleFactor(0.75).lineLimit(1)
       if state.exposure > 0 {
         Text(String(format: "Shutter 1/%.0f s", 1 / state.exposure))
