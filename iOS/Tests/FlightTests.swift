@@ -1694,12 +1694,15 @@ extension FlightTests {
     XCTAssertNil(recovery.take(at: 2.04, primary: nil, checking: true))
     let primary = ImpactCandidate(time: 1.825, placement: setup, source: .departure)
     XCTAssertEqual(recovery.take(at: 2.05, primary: primary, checking: false)?.source, .departure)
+    XCTAssertNil(recovery.position(at: 2.18))
     recovery.propose(candidate)
     XCTAssertNil(recovery.take(at: 2.2, primary: nil, checking: false))
+    recovery.confirm(setup, at: 2.36)
+    XCTAssertEqual(recovery.position(at: 2.4)?.ball, setup.ball)
     recovery.propose(.init(time: 2.4, placement: setup, source: .motion))
-    XCTAssertNil(recovery.position(at: 2.6))
     XCTAssertEqual(recovery.take(at: 2.65, primary: nil, checking: false)?.time, 2.4)
     XCTAssertNil(recovery.take(at: 2.7, primary: nil, checking: false))
+    XCTAssertNil(recovery.position(at: 3.9))
   }
 
   func testRecoveryHistoryAndLateEventWindow() async throws {
@@ -1897,6 +1900,49 @@ extension FlightTests {
 }
 
 extension FlightTests {
+  func testTrailReviewRequiresStableBallNearBoxThenMotionAndAbsence() {
+    let zone = PlacementZone()
+    let edge = Pixel(zone.center.x - PlacementZone.half - 7, zone.center.y)
+    XCTAssertFalse(zone.contains(edge))
+    func watch(_ points: [Pixel]) -> TrailReview {
+      var review = TrailReview()
+      review.scan(points, in: zone, at: 0.8)
+      review.scan(points, in: zone, at: 0.92)
+      review.motion(at: 1)
+      review.scan([], in: zone, at: 1.2)
+      return review
+    }
+    var review = watch([edge])
+    review.scan([], in: zone, at: 1.6)
+    XCTAssertNil(review.take(at: 1.61))
+    XCTAssertEqual(review.take(at: 1.71), 1)
+    XCTAssertNil(review.take(at: 1.72))
+
+    for points in [[], [edge, zone.center], [Pixel(edge.x - 25, edge.y)]] {
+      var rejected = watch(points)
+      rejected.scan([], in: zone, at: 1.6)
+      XCTAssertNil(rejected.take(at: 1.71))
+    }
+    for ball in [edge, zone.center] {
+      var returned = watch([edge])
+      returned.scan([ball], in: zone, at: 1.3)
+      returned.scan([], in: zone, at: 1.6)
+      XCTAssertNil(returned.take(at: 1.71))
+    }
+    var stale = watch([edge])
+    XCTAssertNil(stale.take(at: 1.71))
+    var regular = watch([zone.center])
+    regular.captured(at: 1.01)
+    regular.scan([], in: zone, at: 1.6)
+    XCTAssertNil(regular.take(at: 1.71))
+    regular.scan([edge], in: zone, at: 1.8)
+    regular.scan([edge], in: zone, at: 1.9)
+    regular.motion(at: 1.95)
+    regular.scan([], in: zone, at: 2.2)
+    regular.scan([], in: zone, at: 2.6)
+    XCTAssertNil(regular.take(at: 2.7))
+  }
+
   func testDriverOcclusionKeepsTeeForDownswing() {
     var recovery = ImpactRecovery()
     let setup = Calibration.initial

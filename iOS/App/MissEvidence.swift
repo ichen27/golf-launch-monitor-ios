@@ -133,12 +133,13 @@ final class MissEvidence {
     self.store = store
   }
 
-  func observe(_ image: CVPixelBuffer, at time: Double) {
-    guard !stopped, time.isFinite else { return }
+  @discardableResult func observe(_ image: CVPixelBuffer, at time: Double) -> Double? {
+    guard !stopped, time.isFinite else { return nil }
     // A small allowance avoids missing every other sample due to timestamp rounding.
-    if let lastSample, time - lastSample < 0.016 { return }
+    if let lastSample, time - lastSample < 0.016 { return nil }
     guard let changed = sheet.append(image, centeredAt: center, time: time, previous: &previous)
-    else { return }
+    else { return nil }
+    var motion: Double?
     if let lastSample, time - lastSample < 0.06 {
       // Keep a searchable marker even for slower motion. Reserve full-size
       // video for isolated bursts and tracker failures.
@@ -148,6 +149,7 @@ final class MissEvidence {
       }
       baseline += 0.18 * (Double(changed) - baseline)
       if let peak = pulse.push(changed, at: time) {
+        motion = peak
         window.suspect("zone motion", at: peak)
       }
     } else {
@@ -156,6 +158,7 @@ final class MissEvidence {
     }
     lastSample = time
     if sheet.full { flushSheet() }
+    return motion
   }
 
   func transition(from old: SwingTrigger.Event, to event: SwingTrigger.Event, at time: Double) {

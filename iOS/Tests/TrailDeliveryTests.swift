@@ -200,8 +200,11 @@ final class TrailDeliveryTests: XCTestCase {
     XCTAssertEqual(game.spin, shot.analysis?.spin?.rpm)
     XCTAssertEqual(game.axis, shot.analysis?.spin?.axisDegrees)
     XCTAssertEqual(game.speed, launch.mph)
-    shot.sourceSignal = .manual
-    XCTAssertNil(shot.launchForPlay)
+    for signal in [CaptureSource.manual, .uncertain, .overflow] {
+      shot.sourceSignal = signal
+      XCTAssertNil(shot.launchForPlay)
+      XCTAssertEqual(signal.countsAsAttempt, signal == .overflow)
+    }
     shot.sourceSignal = .departure
     shot.impactCamera = .lead
     XCTAssertNil(shot.launchForPlay)
