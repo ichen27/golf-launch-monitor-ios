@@ -209,7 +209,32 @@ enum BallSilhouette {
 /// Three agreeing preview frames reject transient occlusion and noisy edges.
 /// Consistency cannot rule out a biased contour or an incorrect ball size.
 struct PortraitHeightSamples {
+  enum Status: Equatable {
+    case assumed, checkHeight, estimated(Int)
+
+    var teeMM: Int? {
+      if case .estimated(let mm) = self { return mm }
+      return nil
+    }
+  }
+
+  private(set) var status = Status.assumed
   private var values: [Double] = []
+
+  // Only a valid measurement can replace the fallback tee. A stable
+  // discrepancy well beyond any supported tee is a setup hint, never
+  // enough evidence to infer or change the user's lens height.
+  mutating func observe(lens: Double, drop: Double?) {
+    guard status.teeMM == nil, lens.isFinite, let stable = add(drop) else { return }
+    if let mm = Self.clearance(lens: lens, drop: stable) {
+      status = .estimated(mm)
+    } else {
+      let mm = (lens - stable) * 1000
+      if mm < -30 || mm > Double(Calibration.teeRangeMM.upperBound) + 30 {
+        status = .checkHeight
+      }
+    }
+  }
 
   mutating func add(_ drop: Double?) -> Double? {
     guard let drop, drop.isFinite, (0.1...1.7).contains(drop) else {

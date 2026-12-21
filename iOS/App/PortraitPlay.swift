@@ -38,7 +38,8 @@ enum PortraitMode: String, CaseIterable {
   @Published var mode = PortraitMode.range
   @Published private(set) var zone: PortraitZone?
   @Published private(set) var restingBall: Pixel?
-  @Published private(set) var estimatedTee: Int?
+  @Published private(set) var heightStatus = PortraitHeightSamples.Status.assumed
+  var estimatedTee: Int? { heightStatus.teeMM }
   @Published private(set) var active = false
   @Published private(set) var armed = false
   @Published private(set) var pending = false
@@ -279,7 +280,7 @@ enum PortraitMode: String, CaseIterable {
     }
     captureFailure = nil
     self.zone = zone
-    estimatedTee = nil
+    heightStatus = .assumed
     restingBall = nil
     monitor = source
     active = true
@@ -322,7 +323,7 @@ enum PortraitMode: String, CaseIterable {
       guard recorder.selectClub(next.name, practice: mode == .practice) else { return false }
     }
     recorder.rememberSetup()
-    estimatedTee = nil
+    heightStatus = .assumed
     missedID = nil
     captureFailure = nil
     // A pending analysis still belongs in Clips, never under the next club.
@@ -353,8 +354,8 @@ enum PortraitMode: String, CaseIterable {
 
   func receive(_ event: PortraitMonitor.Event) {
     switch event {
-    case .clearance(let mm):
-      estimatedTee = mm
+    case .clearance(let status):
+      heightStatus = status
     case .located(let point):
       restingBall = point
     case .armed, .searching, .lowContrast:
@@ -467,7 +468,9 @@ enum PortraitMode: String, CaseIterable {
       if result.timingUncertain == true {
         if last == clip.id {
           missedID = clip.id
-          feedback = "Ball tracked · Timing uncertain · No score"
+          feedback = result.ballSizeMismatch(clip)
+            ? "Unexpected ball size · Check lens and tee heights · No score"
+            : "Ball tracked · Timing uncertain · No score"
         }
         return
       }
@@ -602,6 +605,7 @@ enum PortraitMode: String, CaseIterable {
     active = false
     token = UUID()
     monitor = nil
+    heightStatus = .assumed
     restingBall = nil
     recorder.monitor(nil)
     countdown.finish(play: false)

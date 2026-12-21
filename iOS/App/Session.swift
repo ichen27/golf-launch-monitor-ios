@@ -234,8 +234,10 @@ final class Session: ObservableObject {
   private var trailAimUp: V3?
 
   var trailMountIssue: String? {
-    guard !demo else { return nil }
-    let up = calibration.up
+    demo ? nil : Self.trailMountIssue(up: calibration.up)
+  }
+
+  nonisolated static func trailMountIssue(up: V3) -> String? {
     guard up.y.isFinite, up != .zero else { return "Waiting for camera and motion data…" }
     if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
     if up.y <= 0.7 { return "Level the long edge and tilt down less than 45°." }

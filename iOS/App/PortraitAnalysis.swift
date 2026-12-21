@@ -247,6 +247,18 @@ struct PortraitAnalysis: Codable {
       frame: span.lowerBound + center, address: reference, rows: Array(outgoing[(center - 6)...(center + 9)]))
   }
 
+  // Use the same first observation and geometry as the v7 contact fit.
+  // Report a mismatch, without assuming the source of the scale error.
+  func ballSizeMismatch(_ clip: FullSwingClip) -> Bool {
+    guard timingUncertain == true, contact == nil, !manual, clipID == clip.id,
+      model == Self.version, clip.foam == nil, track.count >= 3,
+      let first = track.first, first.count >= 5, first.prefix(5).allSatisfy(\.isFinite),
+      first[3] > 0, let geometry = try? PortraitGeometry(clip)
+    else { return false }
+    let diameter = 0.04267 * geometry.focal / Self.lensDistance(geometry)
+    return (2...60).contains(diameter) && !PortraitContact.diameterRatio.contains(first[3] / diameter)
+  }
+
   private static func lensDistance(_ geometry: PortraitGeometry) -> Double {
     let z = geometry.eye[2] - 0.021335 - Double(geometry.teeMM) / 1000
     return hypot(hypot(geometry.eye[0], geometry.eye[1]), z)

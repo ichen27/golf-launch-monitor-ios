@@ -105,6 +105,22 @@ extension FullSwingViewpoint {
     }
   }
 
+  // Record only accepts a wider range of poses than live scoring. Offer
+  // the corresponding live setup guidance without disabling the camera.
+  func scoringAngleHint(up: V3) -> String? {
+    guard up != .zero else { return nil }
+    switch self {
+    case .lead:
+      let tilt = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
+      let roll = atan2(up.x, up.y) * 180 / .pi
+      return StrikeProcessor.alignment(tilt: tilt, roll: roll)
+    case .rear:
+      return Session.trailMountIssue(up: up)
+    case .trailArm:
+      return nil
+    }
+  }
+
   func suggestedZone() -> PortraitZone {
     if self == .trailArm { return .suggested(low: true) }
     let center = self == .lead ? Pixel(320, 270) : Pixel(480, 385)
@@ -676,8 +692,9 @@ extension FullSwingViewpoint {
           if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
             self.planeUp = up
           }
+          let recording = self.remaining > 0 || self.continuous != nil
           if let lineUp = self.lineUp, simd_distance(up, lineUp) >= 0.035 {
-            self.active?.mountChanged = true
+            self.active?.markMountChange(recording: recording, up: up)
             self.clearLine()
             self.zone = self.zoneMode && self.mounted ? self.viewpoint.suggestedZone() : nil
             self.status = "Phone moved. Check the zone and mark the line again."
@@ -702,8 +719,8 @@ extension FullSwingViewpoint {
             self.readout = saved.flatMap { self.acceptsTiming($0, for: info) ? $0 : nil }
           }
           self.info = info
-          if self.remaining > 0 || self.continuous != nil {
-            if !self.mounted { self.active?.mountChanged = true }
+          if recording {
+            if !self.mounted { self.active?.markMountChange(recording: recording, up: up) }
           } else if !self.mounted && !self.marks.isEmpty {
             self.marks = []
           }
@@ -818,6 +835,9 @@ extension FullSwingViewpoint {
     }
     if recordOnly {
       if zone?.targetLine == nil { return "Move the box onto the mat, then tap Align target." }
+      if let hint = viewpoint.scoringAngleHint(up: up) {
+        return "Video ready · For " + viewpoint.position.label + " scoring, " + hint.lowercased()
+      }
       return "Continuous video · No ball detection needed"
     }
     if viewpoint == .trailArm, PortraitAnalysis.available, !supportsAuto {

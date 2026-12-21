@@ -31,6 +31,7 @@ struct PortraitContact: Codable {
       || abs(seconds - burstTime) * Self.hz > 1.5
   }
 
+  static let diameterRatio = 0.4...1.3
   private static let hz = 240.0
 
   private static func median(_ values: [Double]) -> Double {
@@ -63,7 +64,7 @@ struct PortraitContact: Codable {
       guard row.count >= 5, row.prefix(5).allSatisfy(\.isFinite),
         let index = Int(exactly: row[0]), times.indices.contains(index),
         (0..<464).contains(row[1]), (0..<192).contains(row[2]),
-        (0.4...1.3).contains(row[3] / diameter), row[4] >= 0.18
+        diameterRatio.contains(row[3] / diameter), row[4] >= 0.18
       else { return nil }
       let t = time(times[index], x: row[1], offset: offset, scan: scan)
       let xy = SIMD2(row[1] - address.x, row[2] - address.y)

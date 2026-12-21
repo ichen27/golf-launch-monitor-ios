@@ -37,7 +37,7 @@ final class PortraitMonitor {
   enum Event {
     case searching, armed, lowContrast, checking
     case located(Pixel)
-    case clearance(Int?)
+    case clearance(PortraitHeightSamples.Status)
     case departure(UUID)
     case review(UUID)
     case saved(FullSwingClip)
@@ -65,7 +65,7 @@ final class PortraitMonitor {
   private var heightSamples = PortraitHeightSamples()
   private var lockID = 0
   private var heightAnchor: Pixel?
-  private var measuredTee: Int?
+  private var measuredTee: Int? { heightSamples.status.teeMM }
 
   // Capture the lock identity on the sample queue. The contour fit runs
   // on the throttled preview queue, never in the 240 fps trigger path.
@@ -79,19 +79,17 @@ final class PortraitMonitor {
 
   func acceptDrop(_ drop: Double?, lockID id: Int) {
     guard !stopped, id == lockID, heightAnchor != nil, measuredTee == nil, pending == nil,
-      let lensReference, let stable = heightSamples.add(drop),
-      let mm = PortraitHeightSamples.clearance(lens: lensReference, drop: stable)
-    else { return }
-    measuredTee = mm
-    emit(.clearance(mm))
+      let lensReference else { return }
+    let previous = heightSamples.status
+    heightSamples.observe(lens: lensReference, drop: drop)
+    if previous != heightSamples.status { emit(.clearance(heightSamples.status)) }
   }
 
   private func resetHeight(_ point: Pixel? = nil) {
     lockID += 1
     heightAnchor = point
+    if heightSamples.status != .assumed { emit(.clearance(.assumed)) }
     heightSamples = PortraitHeightSamples()
-    if measuredTee != nil { emit(.clearance(nil)) }
-    measuredTee = nil
   }
   private var stopped = false
   private var sequence: Int

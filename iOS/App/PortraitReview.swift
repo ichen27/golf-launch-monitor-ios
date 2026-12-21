@@ -103,8 +103,13 @@ struct PortraitReview: View {
           }
           if let result {
             if result.timingUncertain == true {
-              Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
-                .font(.footnote).foregroundStyle(quiet)
+              if result.ballSizeMismatch(clip) {
+                Text("The tracked ball size differs from the setup. Check the ball, tee and mat-to-lens height before the next swing. Impact timing is uncertain, so this swing has no flight or score.")
+                  .font(.footnote).foregroundStyle(caution)
+              } else {
+                Text("Ball track saved. Impact timing is uncertain, so flight and scoring are unavailable.")
+                  .font(.footnote).foregroundStyle(quiet)
+              }
             } else {
               readings(result)
             }
