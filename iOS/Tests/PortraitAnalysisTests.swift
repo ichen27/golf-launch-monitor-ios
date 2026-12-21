@@ -1110,10 +1110,13 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertNil(play.missedID)
     let flight = try XCTUnwrap(RegulationFlight.flight(
       .init(mph: 107, elevation: 18, direction: 2, rpm: 5800, axis: -3), optical: false))
-    let result = PortraitAnalysis(
+    var result = PortraitAnalysis(
       clipID: first.id, model: PortraitAnalysis.version, frame: 29, manual: false,
       addressRefined: false, values: [107, 18, 2, 78, 24, 1, 1.5, -2, 0, 0, 5800, -3],
-      track: [[7, 220, 120, 10, 1]], optical: nil, flight: flight)
+      track: [[7, 220, 120, 10, 1], [8, 221, 90, 10, 1], [9, 222, 63, 10, 1]],
+      optical: nil, flight: flight)
+    result.strike = BehindStrike(motion: .swing,
+      contact: .init(atMarker: 0.94, nextFrame: 0.93, threshold: 0.9), outgoing: true)
     play.analyzed(first, .success(result))
     let saved = try XCTUnwrap(play.displayedLabShot)
     folders.append(saved.folder)
@@ -1152,6 +1155,63 @@ final class PortraitAnalysisTests: XCTestCase {
     XCTAssertEqual(resumed.latest?.id, missed.id)
     XCTAssertNil(resumed.displayedLabShot)
     XCTAssertTrue(resumed.canPlay)
+  }
+
+  @MainActor func testBehindStrikeVetoKeepsGameWatchAndReview() throws {
+    guard PortraitAnalysis.available else { throw XCTSkip("Optional portrait weights absent.") }
+    let recorder = FullSwingRecorder(viewpoint: .trailArm)
+    recorder.club = "7 iron"
+    let play = PortraitPlay()
+    var take = try clip()
+    try play.start(take, recorder: recorder)
+    let round = try XCTUnwrap(play.session.round)
+    defer {
+      play.pause(recorder)
+      try? FileManager.default.removeItem(
+        at: RoundRecord.directory.appendingPathComponent(round.id.uuidString + ".json"))
+    }
+    let impact = 30.0 / 240
+    take.automatic = .init(session: round.id, sequence: 1, detectedAt: Date(),
+      offsetSeconds: impact, ballRaw: take.alignment?.ballRaw)
+    take.clock = try FullSwingClock(times: (0..<60).map { Double($0) / 240 }, requestedFPS: 240)
+    XCTAssertTrue(BehindStrike.applies(to: take))
+    let flight = try XCTUnwrap(RegulationFlight.flight(
+      .init(mph: 107, elevation: 18, direction: 2, rpm: 5800, axis: -3), optical: false))
+    var result = PortraitAnalysis(clipID: take.id, model: PortraitAnalysis.version, frame: 30,
+      manual: false, addressRefined: false, values: [107, 18, 2, 78, 24, 1, 1.5, -2, 0, 0, 5800, -3],
+      track: [[7, 216, 122, 10, 1], [8, 217, 91, 10, 1], [9, 218, 64, 10, 1]],
+      optical: nil, flight: flight)
+    let archived = try JSONDecoder().decode(PortraitAnalysis.self, from: JSONEncoder().encode(result))
+    XCTAssertNil(archived.strike)
+    XCTAssertNotNil(archived.projection)
+    let pass = BehindContact.Evidence(atMarker: 0.99, nextFrame: 0.99, threshold: 0.9)
+    result.strike = BehindStrike(motion: .unknown, contact: pass, outgoing: true)
+    let pending = try JSONDecoder().decode(PortraitAnalysis.self, from: JSONEncoder().encode(result))
+    XCTAssertEqual(pending.strike, result.strike)
+    XCTAssertNil(pending.projection)
+    XCTAssertNil(ImpactReading.portrait(pending, club: take.club))
+    XCTAssertThrowsError(try PortraitPlay.saveShot(take, pending, in: play.session))
+    var calls = 0
+    play.watch { _, _ in calls += 1 }
+    play.receive(.armed)
+    play.receive(.departure(take.id))
+    play.receive(.saved(take))
+    XCTAssertEqual(play.reservation, take.id)
+    play.analyzed(take, .success(pending))
+    XCTAssertNil(play.reservation)
+    XCTAssertEqual(play.missedID, take.id)
+    XCTAssertEqual(play.reads, 0)
+    XCTAssertTrue(play.canPlay)
+    XCTAssertTrue(play.feedback.contains("No score"))
+    XCTAssertEqual(calls, 0)
+    XCTAssertTrue(play.session.currentShots.isEmpty)
+    result.strike = BehindStrike(motion: .swing, contact: pass, outgoing: true)
+    XCTAssertNotNil(result.projection)
+    result.timingUncertain = true
+    XCTAssertNil(result.projection)
+    XCTAssertNil(ImpactReading.portrait(result, club: take.club))
+    take.automatic = nil
+    XCTAssertFalse(BehindStrike.applies(to: take))
   }
 
   @MainActor func testAutoGameReservesOnlyAnAwaitedSwingAndRetriesNoReads() throws {
@@ -1322,14 +1382,17 @@ final class PortraitAnalysisTests: XCTestCase {
         let expected: Outcome
         let contactSeconds: Double?
         let sizeMismatch: Bool?
+        let confirmedStrike: Bool?
       }
       let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: manifest))
       XCTAssertFalse(examples.isEmpty)
       let clips = FullSwingClip.recent()
       for (index, example) in examples.enumerated() {
         let clip = try XCTUnwrap(clips.first { $0.id == example.id })
+        var fit: PortraitAnalysis?
         do {
           let result = try await PortraitAnalysis.analyze(clip, rtx: true)
+          fit = result
           print("Behind replay", index + 1, "frame", result.frame, "observations", result.track.count)
           XCTAssertFalse(result.manual)
           switch example.expected {
@@ -1356,6 +1419,17 @@ final class PortraitAnalysisTests: XCTestCase {
         } catch let error as Issue where example.expected == .absent {
           XCTAssertTrue(error.message.hasPrefix("No clear flight"), error.message)
           print("Behind replay", index + 1, "no flight")
+        }
+        if let expected = example.confirmedStrike {
+          XCTAssertTrue(BehindStrike.applies(to: clip))
+          let directory = try XCTUnwrap(RTXPack.directory)
+          let strike = await BehindStrike.check(clip, fit: fit, directory: directory)
+          XCTAssertEqual(strike.supported, expected, "Clip \(index + 1) · \(strike.summary)")
+          if var fit {
+            fit.strike = strike
+            XCTAssertEqual(fit.permitsStrike(for: clip), expected)
+            if !expected || fit.timingUncertain == true { XCTAssertNil(fit.projection) }
+          }
         }
       }
     }

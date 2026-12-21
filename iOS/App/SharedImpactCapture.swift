@@ -105,7 +105,7 @@ enum SharedImpactCapture {
 
   static func behind(_ result: PortraitAnalysis, club: String) -> SharedImpact? {
     let v = result.values
-    guard result.foam == nil, !result.manual, result.timingUncertain != true,
+    guard result.foam == nil, !result.manual, !result.measurementWithheld,
       result.model == PortraitAnalysis.version,
       v.count == 12, v.allSatisfy(\.isFinite)
     else { return nil }

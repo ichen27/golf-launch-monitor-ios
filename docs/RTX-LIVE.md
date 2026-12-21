@@ -13,6 +13,18 @@ The private iPhone build enables the new camera models by default. In **Position
 
 The feature uses the existing camera geometry, contact and flight solvers. It does not rebuild a golfer's body or infer a full six-degree-of-freedom club pose. The shared image model and chronological trigger run separately. The control classifier trained on a single frame is included for diagnostics.
 
+## Automatic Behind strike confirmation
+
+For automatic upright 240 fps regulation clips with the experimental pack enabled, Dimple checks three signals after capture. This also applies if the launch fit falls back to the original detector.
+
+1. Apple Vision estimates body joints at 11 times from 600 ms before the camera marker through 540 ms after. Rules check for a stable stance and a high–low–high grip path relative to the hips. A practice swing can pass this check.
+2. The Behind registration model evaluates two consecutive 16-frame crops centered at the camera marker and one frame later. Either can support contact at the pack threshold. Both windows need regular timestamps. This never moves the fitted impact. A shoe can produce a high response.
+3. The portrait solver must supply a linked outgoing track for the same event. The check requires at least three ordered positions, visible displacement and a fit within 1.5 frames of the marker.
+
+Missing evidence withholds the automatic reading. Review shows each signal, including on a clip that could not produce a fit. An old estimate is unchanged by opening Review. Only a current automatic fit can confirm the outgoing track there. Passing all three checks leaves timing, launch, club support and scoring requirements in force. Manual review, foam, continuous recording and other positions retain their existing behavior. Switching off the experimental pack restores the original path for new recordings.
+
+Run BehindSwingMotionTests, BehindContactTests, BehindStrikeTests and PortraitAnalysisTests with the camera assets staged. In a separate field session, include practice swings over a stationary ball, walking across the tee, waggles, short chips, drives and partially hidden hands. Count saved clips, confirmed strikes and valid launches separately. Include missed recordings when measuring live coverage. No new weights are required.
+
 ## Private build
 
 Start with the [iPhone build prerequisites](../iOS/README.md), including the correct Unity player and original models. Use a frozen [three-position refit archive](RTX-REFIT.md) and the project Python environment with PyTorch, OpenCV and coremltools on macOS. Set ARCHIVE to the archive root, WORK to an empty private output directory and PACK to a new directory outside the checkout. Keep exports and camera recordings private.

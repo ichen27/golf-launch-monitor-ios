@@ -14,6 +14,8 @@ struct PortraitAnalysis: Codable {
   let flight: RegulationProjection?
   var clubFromLaunch: Bool?
   #if os(iOS)
+    // Absent on older estimates, manual analysis and non-RTX camera paths.
+    var strike: BehindStrike?
     var rtx: RTXReading?
     var rtxDetector: Bool?
     // Capture-only practice has no game Shot. Freeze its validated estimate
@@ -21,7 +23,7 @@ struct PortraitAnalysis: Codable {
     var rtxPracticeFlight: RegulationProjection?
 
     var hasLaunchFit: Bool {
-      launchOnly && !manual && timingUncertain != true && !track.isEmpty
+      launchOnly && !manual && !measurementWithheld && !track.isEmpty
         && values.count == 3 && values.allSatisfy(\.isFinite)
         && (1...230).contains(values[0]) && values[1] > 0 && values[1] < 90
         && abs(values[2]) < 45
@@ -67,8 +69,15 @@ struct PortraitAnalysis: Codable {
   var foam: Analysis?
   var refinedFoamBall: Pixel?
   var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v2" || model == "trail-arm-ball-v1" }
+  var measurementWithheld: Bool {
+    #if os(iOS)
+      if strike?.supported == false { return true }
+    #endif
+    return timingUncertain == true
+  }
+
   var projection: RegulationProjection? {
-    if launchOnly || timingUncertain == true { return nil }
+    if launchOnly || measurementWithheld { return nil }
     if let foam { return foam.regulationProjection }
     return flight
   }
@@ -561,12 +570,19 @@ struct PortraitAnalysis: Codable {
   ) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
     errors[clip.id] = nil
+    #if os(iOS)
+      // Keep the selected camera path stable across the asynchronous fit.
+      let strikePack = frame == nil && BehindStrike.applies(to: clip) ? RTXPack.directory : nil
+    #endif
     Task {
       defer { running.remove(clip.id) }
       do {
         let result = try await Task.detached(priority: .utility) {
           var result = try await PortraitAnalysis.analyze(clip, at: frame, rtx: rtx)
           #if os(iOS)
+            if let pack = strikePack {
+              result.strike = await BehindStrike.check(clip, fit: result, directory: pack)
+            }
             if practice { result.freezePracticeFlight(clip) }
           #endif
           try JSONEncoder().encode(result).write(to: PortraitAnalysis.url(clip), options: .atomic)

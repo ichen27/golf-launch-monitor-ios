@@ -53,7 +53,7 @@ struct ImpactReading {
 
   static func portrait(_ result: PortraitAnalysis, club: String) -> Self? {
     let v = result.values
-    guard result.timingUncertain != true, v.allSatisfy(\.isFinite) else { return nil }
+    guard !result.measurementWithheld, v.allSatisfy(\.isFinite) else { return nil }
     if let foam = result.foam {
       guard let launch = foam.launch else { return nil }
       return camera(launch, club: club, delivery: foam.clubDelivery, spin: foam.spin, foam: true)

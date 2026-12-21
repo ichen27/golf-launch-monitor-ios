@@ -489,6 +489,13 @@ enum PortraitMode: String, CaseIterable {
         }
         return
       }
+      if !result.permitsStrike(for: clip) {
+        if last == clip.id {
+          missedID = clip.id
+          feedback = (result.strike?.summary ?? "Strike unconfirmed") + " · No score"
+        }
+        return
+      }
       if result.launchOnly {
         guard result.values.count == 3, result.values[0] > 0, !result.track.isEmpty else {
           throw Issue("No usable ball track.")
@@ -574,6 +581,7 @@ enum PortraitMode: String, CaseIterable {
       round.portraitFoam == clip.foam, (result.foam != nil) == (clip.foam != nil),
       !clip.mountChanged, !clip.interrupted, clip.clock != nil,
       !session.saved.contains(where: { $0.id == clip.id }), result.projection != nil,
+      result.permitsStrike(for: clip),
       !result.track.isEmpty
     else { throw Issue("This swing cannot be scored in the current round.") }
     let calibration: Calibration

@@ -219,7 +219,7 @@ struct SwingMotionDetails: View {
           } else {
             Text("The ball and club tracks could not confirm a contact time.").font(.footnote)
           }
-          if let result, result.timingUncertain != true, result.foam == nil, result.values.count == 12 {
+          if let result, !result.measurementWithheld, result.foam == nil, result.values.count == 12 {
             LabeledContent("Estimated face", value: value(data?.face))
             LabeledContent("Estimated strike across", value: value(result.values[8], "%+.1f mm"))
             LabeledContent("Estimated strike height", value: value(result.values[9], "%+.1f mm"))
