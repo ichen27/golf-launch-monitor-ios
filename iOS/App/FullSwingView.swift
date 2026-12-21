@@ -173,6 +173,46 @@ extension FullSwingViewpoint {
   private var requested = false
   private var probe: PortraitTrigger?
   @Published private(set) var detection = PortraitTrigger.Preview.searching
+  @Published private(set) var matCheckHeight: PortraitLensHeight?
+  private var matCheck = PortraitMatCheck()
+  private var fittingMat = false
+  private var matLock = 0
+
+  private func resetMatCheck() {
+    matLock += 1
+    matCheck = PortraitMatCheck()
+    if matCheckHeight != nil { matCheckHeight = nil }
+  }
+
+  // Use only the throttled setup preview, with at most one fit in flight.
+  // A delayed fit cannot supply evidence for a different ball or zone.
+  private func checkMat(_ frame: CGImage, up: V3, focal: Double) {
+    guard !fittingMat, !monitoring, !busy, !useFoam, !recordOnly,
+      probe != nil, let point = detection.center,
+      PortraitGeometry.trainedFocal.contains(focal) else { return }
+    let lock = matLock
+    fittingMat = true
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let drop = BallSilhouette.portraitDrop(frame, at: point, up: up, focal: focal, foam: nil)
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        self.fittingMat = false
+        guard lock == self.matLock, !self.monitoring, !self.useFoam else { return }
+        self.matCheck.observe(drop)
+        let estimate = self.matCheck.meters.flatMap {
+          PortraitLensHeight(feet: $0 / PortraitLensHeight.metersPerFoot)
+        }
+        if self.matCheckHeight != estimate { self.matCheckHeight = estimate }
+      }
+    }
+  }
+
+  var checkLensHeight: Bool { conflictsWithMatCheck(lensHeight) }
+
+  func conflictsWithMatCheck(_ height: PortraitLensHeight?) -> Bool {
+    guard !useFoam, let height, let estimate = matCheckHeight else { return false }
+    return PortraitHeightSamples.incompatible(lens: height.meters, drop: estimate.meters)
+  }
 
   enum Search: Equatable {
     case zone(PortraitZone, foam: Bool)
@@ -196,6 +236,7 @@ extension FullSwingViewpoint {
   }
 
   func checkPlacement(_ search: Search?) {
+    resetMatCheck()
     if detection != .searching { detection = .searching }
     switch search {
     case .zone(let area, let foam): probe = try? PortraitTrigger(zone: area, foam: foam)
@@ -205,6 +246,7 @@ extension FullSwingViewpoint {
     camera.setPortraitPreview(probe) { [weak self, weak probe] result in
       // A queued callback for the previous square or material is obsolete.
       guard let self, let probe, self.probe === probe else { return }
+      if self.detection.center != result.center { self.resetMatCheck() }
       self.detection = result
     }
   }
@@ -688,6 +730,7 @@ extension FullSwingViewpoint {
           [weak self] frame, up, f, _, samples, info in
           guard let self, self.requested else { return }
           self.preview = frame
+          self.checkMat(frame, up: up, focal: f)
           self.up = up
           if !self.monitoring && simd_distance(self.planeUp, up) > 0.006 {
             self.planeUp = up
@@ -858,7 +901,9 @@ extension FullSwingViewpoint {
         return "Foam scoring unavailable. Use Record only."
       }
       switch detection {
-      case .found: return "Ball found. Start before swinging."
+      case .found:
+        if checkLensHeight { return "Check camera height and ball size before swinging." }
+        return "Ball found. Start before swinging."
       case .lowContrast: return "Low contrast · Try brighter light or a different mat."
       case .searching:
         return surface.visible
@@ -877,6 +922,7 @@ extension FullSwingViewpoint {
   }
 
   func monitor(_ source: PortraitMonitor?) {
+    resetMatCheck()
     monitoring = source != nil
     camera.setPortraitMonitor(source, sound: soundTiming && !useFoam) { [weak self] in
       self?.soundUnavailable()
@@ -1359,7 +1405,7 @@ struct FullSwingView: View {
               ballIcon(foam: recorder.useFoam, size: 26)
               VStack(alignment: .leading, spacing: 2) {
                 Text(recorder.ballLabel).font(.headline)
-                Text(lensSummary).font(.caption).foregroundStyle(quiet)
+                Text(lensSummary).font(.caption).foregroundStyle(recorder.checkLensHeight ? caution : quiet)
               }
               Image(systemName: "slider.horizontal.3").font(.footnote).foregroundStyle(quiet)
             }.frame(minHeight: 48).contentShape(Rectangle())
@@ -1413,7 +1459,8 @@ struct FullSwingView: View {
   }
 
   private var lensSummary: String {
-    recorder.heightDisplay.map { "Camera · \($0) ft" } ?? "Camera setup"
+    if recorder.checkLensHeight { return "Check height · Tap to review" }
+    return recorder.heightDisplay.map { "Camera · \($0) ft" } ?? "Camera setup"
   }
 
   private var heightRange: String {
@@ -1437,6 +1484,16 @@ struct FullSwingView: View {
             .accessibilityIdentifier("portraitLensFeet")
           Text("ft").foregroundStyle(quiet)
         }.frame(minHeight: 46).overlay(alignment: .bottom) { Divider() }
+      }
+      if !recorder.useFoam, let estimate = recorder.matCheckHeight {
+        let feet = estimate.feet.formatted(.number.precision(.fractionLength(2)))
+        let mismatch = recorder.conflictsWithMatCheck(PortraitLensHeight(heightText))
+        Text("With no tee, the ball suggests a lens height of about \(feet) ft. Verify with a tape measure.")
+          .font(.footnote.weight(.medium)).foregroundStyle(mismatch ? caution : quiet)
+          .accessibilityIdentifier("portraitMatCheck")
+      } else if recorder.viewpoint == .trailArm && !recorder.recordOnly && !recorder.useFoam {
+        Text("For a second check, place one regulation ball directly on the mat in the box.")
+          .font(.footnote).foregroundStyle(quiet)
       }
       if !heightText.isEmpty && !recorder.validHeight(heightText) {
         Text("Enter \(heightRange) ft, with up to three decimal places.")

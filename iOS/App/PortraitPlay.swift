@@ -150,6 +150,19 @@ enum PortraitMode: String, CaseIterable {
       && session.round?.ended == nil && session.round?.checkpoint?.pending == nil
   }
 
+  // A setup warning changes guidance only. Keep capturing video and let
+  // the normal analysis gates decide whether a shot can be scored.
+  var checkHeight: Bool { armed && heightStatus == .checkHeight }
+  var waitingForHeight: Bool { armed && heightStatus == .sampling }
+  var readyToSwing: Bool { armed && !checkHeight && !waitingForHeight && canPlay }
+
+  func reviewHeight(_ recorder: FullSwingRecorder) {
+    // Claim the same frame boundary as a club change. A cover may have
+    // started on the camera queue before the UI received its event.
+    guard checkHeight, canChangeClub, monitor?.setClub(recorder.selection) == true else { return }
+    pause(recorder)
+  }
+
   var message: String {
     if let problem { return problem }
     if paused { return "Paused" }
@@ -160,6 +173,8 @@ enum PortraitMode: String, CaseIterable {
     if saving > 0 && !armed { return "Saving video…" }
     if lowContrast { return "Low ball contrast · Try a different mat" }
     if candidateEligible != nil { return "Checking ball…" }
+    if waitingForHeight { return "Checking camera height…" }
+    if checkHeight { return "Check camera height" }
     if armed { return "Ready to swing" }
     return zone == nil ? "Place ball on the mark" : "Place one ball"
   }

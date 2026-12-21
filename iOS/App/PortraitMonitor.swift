@@ -64,31 +64,48 @@ final class PortraitMonitor {
   private let lensReference: Double?
   private var heightSamples = PortraitHeightSamples()
   private var lockID = 0
+  private var recheckDelay = 0
+  private var guidanceDeadline: Double?
   private var heightAnchor: Pixel?
   private var measuredTee: Int? { heightSamples.status.teeMM }
 
   // Capture the lock identity on the sample queue. The contour fit runs
   // on the throttled preview queue, never in the 240 fps trigger path.
   func heightProbe(up: V3) -> ((CGImage) -> Double?, Int)? {
-    guard !stopped, let point = heightAnchor, measuredTee == nil,
+    guard !stopped, let point = heightAnchor,
       zone != nil, lensReference != nil, pending == nil else { return nil }
+    // Recheck an accepted tee at half the preview rate. Keep the actual
+    // contour fit off the sensor queue and freeze it during a departure.
+    if measuredTee != nil {
+      guard setup.foam == nil else { return nil }
+      if recheckDelay > 0 {
+        recheckDelay -= 1
+        return nil
+      }
+      recheckDelay = 1
+    }
     let focal = setup.focalPixels / 2
     let foam = setup.foam
     return ({ BallSilhouette.portraitDrop($0, at: point, up: up, focal: focal, foam: foam) }, lockID)
   }
 
   func acceptDrop(_ drop: Double?, lockID id: Int) {
-    guard !stopped, id == lockID, heightAnchor != nil, measuredTee == nil, pending == nil,
+    guard !stopped, id == lockID, heightAnchor != nil, pending == nil,
       let lensReference else { return }
     let previous = heightSamples.status
     heightSamples.observe(lens: lensReference, drop: drop)
-    if previous != heightSamples.status { emit(.clearance(heightSamples.status)) }
+    if previous != heightSamples.status {
+      guidanceDeadline = nil
+      emit(.clearance(heightSamples.status))
+    }
   }
 
   private func resetHeight(_ point: Pixel? = nil) {
     lockID += 1
+    recheckDelay = 0
     heightAnchor = point
-    if heightSamples.status != .assumed { emit(.clearance(.assumed)) }
+    if heightSamples.status != .assumed || guidanceDeadline != nil { emit(.clearance(.assumed)) }
+    guidanceDeadline = nil
     heightSamples = PortraitHeightSamples()
   }
   private var stopped = false
@@ -211,7 +228,18 @@ final class PortraitMonitor {
     if checking { return .checking }
     if trigger.coverExpired { flushPending() }
     if state == .armed, let center = trigger.center {
-      if heightAnchor.map({ $0.distance(center) > 1 }) ?? true { resetHeight(center) }
+      if heightAnchor.map({ $0.distance(center) > 1 }) ?? true {
+        resetHeight(center)
+        // Give the first three preview observations time to arrive before
+        // announcing Ready. An unreadable contour must never stall capture.
+        if setup.foam == nil, zone != nil, lensReference != nil {
+          guidanceDeadline = time + 0.45
+          emit(.clearance(.sampling))
+        }
+      } else if let deadline = guidanceDeadline, time >= deadline {
+        guidanceDeadline = nil
+        emit(.clearance(.assumed))
+      }
     } else if state == .searching || state == .lowContrast {
       if heightAnchor != nil { resetHeight() }
     }

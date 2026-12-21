@@ -10,6 +10,47 @@ final class FullSwingTests: XCTestCase {
       camera: "Test camera", demo: false)
   }
 
+  func testContinuousPoseHistoryMarksUnavailableAndStaleGravity() throws {
+    let legacy = Data(#"{"frames":12,"seconds":0.55,"gaps":1}"#.utf8)
+    var timing = try JSONDecoder().decode(RecordingTiming.self, from: legacy)
+    XCTAssertNil(timing.poseSamples)
+    var poses = RecordingPoses()
+    XCTAssertNil(poses.samples)
+    let up = V3(0, 0.8, -0.6)
+    poses.observe(at: 0, up: up, motionTimestamp: 12345)
+    poses.observe(at: 0.25, up: up, motionTimestamp: 12345)
+    poses.observe(at: 0.5, up: up, motionTimestamp: 12345)
+    poses.observe(at: 1, up: .zero, motionTimestamp: nil)
+    poses.observe(at: 1.5, up: V3(.nan, 0, 0), motionTimestamp: 12346)
+    poses.observe(at: 2.1, up: up, motionTimestamp: 12347)
+    poses.observe(at: 2.1, up: .zero, motionTimestamp: nil)
+    poses.observe(at: 1, up: .zero, motionTimestamp: nil)
+    poses.observe(at: .infinity, up: .zero, motionTimestamp: nil)
+    timing.poseSamples = poses.samples
+    let json = try JSONEncoder().encode(timing)
+    let decoded = try JSONDecoder().decode(RecordingTiming.self, from: json)
+    let samples = try XCTUnwrap(decoded.poseSamples)
+    XCTAssertEqual(samples.map(\.seconds), [0, 0.5, 1, 1.5, 2.1])
+    XCTAssertEqual(samples.map(\.upRaw), [up, nil, nil, nil, up])
+  }
+
+  func testContinuousPoseHistoryStaysBoundedAcrossLongTakes() throws {
+    var poses = RecordingPoses()
+    let count = RecordingPoses.limit * 4
+    for i in 0...count {
+      let t = Double(i) * 0.5
+      poses.observe(at: t, up: V3(-1, 0, 0), motionTimestamp: t)
+    }
+    let end = Double(count) * 0.5 + 0.125
+    poses.observe(at: end, up: V3(0, 1, 0), motionTimestamp: end)
+    let samples = try XCTUnwrap(poses.samples)
+    XCTAssertLessThanOrEqual(samples.count, RecordingPoses.limit)
+    XCTAssertEqual(samples.first?.seconds, 0)
+    XCTAssertEqual(samples.last?.seconds, end)
+    XCTAssertEqual(samples.last?.upRaw, V3(0, 1, 0))
+    XCTAssertTrue(zip(samples, samples.dropFirst()).allSatisfy { $0.seconds < $1.seconds })
+  }
+
   @MainActor func testContinuousArchiveKeepsCalibrationWithoutInventingAShot() throws {
     var clip = FullSwingClip(
       id: UUID(), requestedAt: Date(), club: "7 iron", mount: .portrait,
@@ -551,12 +592,24 @@ final class FullSwingTests: XCTestCase {
     XCTAssertTrue(play.changeClub("7 iron", recorder: recorder))
     play.rendererFailed = false
     XCTAssertEqual(recorder.club, "7 iron")
+    play.receive(.clearance(.sampling))
     play.receive(.armed)
+    XCTAssertFalse(play.readyToSwing)
+    XCTAssertEqual(play.message, "Checking camera height…")
+    XCTAssertTrue(play.canPlay)
+    play.receive(.clearance(.assumed))
+    XCTAssertTrue(play.readyToSwing)
     play.receive(.clearance(.checkHeight))
+    XCTAssertFalse(play.readyToSwing)
     XCTAssertTrue(play.armed)
     XCTAssertEqual(play.heightStatus, .checkHeight)
+    XCTAssertTrue(play.checkHeight)
+    XCTAssertEqual(play.message, "Check camera height")
+    XCTAssertTrue(play.canPlay)
     XCTAssertNil(play.estimatedTee)
     play.receive(.clearance(.estimated(14)))
+    XCTAssertFalse(play.checkHeight)
+    XCTAssertEqual(play.message, "Ready to swing")
     XCTAssertEqual(play.estimatedTee, 14)
     XCTAssertTrue(play.changeClub("Driver", recorder: recorder))
     XCTAssertNil(play.estimatedTee)
@@ -795,11 +848,12 @@ final class FullSwingTests: XCTestCase {
           do { try clip.write() } catch { XCTFail(error.localizedDescription) }
           completed.fulfill()
         }
+        let up = position == .behind ? V3(-1, 0, 0) : V3(0, 0.8, -0.6)
         for sample in try syntheticSamples(clip.capture, start: 24000) {
           for _ in 0..<200 where !recording.input.isReadyForMoreMediaData {
             try await Task.sleep(for: .milliseconds(5))
           }
-          XCTAssertTrue(recording.append(sample))
+          XCTAssertTrue(recording.append(sample, up: up, motionTimestamp: 500))
         }
         recording.input.markAsFinished()
         await recording.writer.finishWriting()
@@ -822,6 +876,9 @@ final class FullSwingTests: XCTestCase {
         XCTAssertEqual(timing.gaps, 1)
         XCTAssertEqual(timing.gaps, clock.gapCount)
         XCTAssertEqual(timing.seconds, try XCTUnwrap(clock.seconds.last), accuracy: 0.0001)
+        let poses = try XCTUnwrap(timing.poseSamples)
+        XCTAssertEqual(poses.map(\.upRaw), [up, up])
+        XCTAssertEqual(poses.map(\.seconds), [0, timing.seconds])
 
         let asset = AVURLAsset(url: saved.movie)
         let playable = try await asset.load(.isPlayable)

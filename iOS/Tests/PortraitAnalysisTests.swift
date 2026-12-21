@@ -179,6 +179,47 @@ final class PortraitAnalysisTests: XCTestCase {
     }
   }
 
+  func testMatCheckRequiresSixConsistentFramesAndResetsOnLostEdges() {
+    var check = PortraitMatCheck()
+    for drop in [0.89, 0.900, 0.899, 0.903, 0.902, 0.897] {
+      check.observe(drop)
+      XCTAssertNil(check.meters)
+    }
+    check.observe(0.901)
+    XCTAssertEqual(check.meters ?? 0, 0.9005, accuracy: 0.00001)
+    XCTAssertTrue(PortraitHeightSamples.incompatible(lens: 1.0668, drop: 0.90))
+    XCTAssertFalse(PortraitHeightSamples.incompatible(lens: 0.9144, drop: 0.90))
+    for missing in [nil, Double.nan, 0.29, 1.61] {
+      check.observe(missing)
+      XCTAssertNil(check.meters)
+      for _ in 0..<5 { check.observe(0.90) }
+      XCTAssertNil(check.meters)
+      check.observe(0.90)
+      XCTAssertEqual(check.meters, 0.9)
+    }
+  }
+
+  func testConfirmedTeeRequiresIndependentContradictionsToRevoke() {
+    var samples = PortraitHeightSamples()
+    func observe(_ drop: Double?, _ count: Int = 3) {
+      for _ in 0..<count { samples.observe(lens: 1.0668, drop: drop) }
+    }
+    observe(0.9658)
+    XCTAssertEqual(samples.status, .estimated(101))
+    observe(0.90)
+    observe(nil, 1)
+    observe(0.90)
+    observe(1.12)
+    observe(0.9658)
+    observe(0.90, 5)
+    XCTAssertEqual(samples.status, .estimated(101))
+    observe(0.90, 1)
+    XCTAssertEqual(samples.status, .checkHeight)
+    XCTAssertNil(samples.status.teeMM)
+    observe(1.0668)
+    XCTAssertEqual(samples.status, .estimated(0))
+  }
+
   func testSizeWarningRequiresStableIncompatibleDropAndAllowsRecovery() {
     for drop in [0.90, 1.12] {
       var samples = PortraitHeightSamples()

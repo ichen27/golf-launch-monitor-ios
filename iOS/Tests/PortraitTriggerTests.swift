@@ -242,8 +242,11 @@ final class PortraitTriggerTests: XCTestCase {
         camera: "Synthetic test", demo: false),
       viewpoint: .trailArm, lensCM: 90, teeMM: 0, alignment: nil,
       focalPixels: 1360, upRaw: [-1,0,0], configuredReadoutSeconds: nil)
+    var guidance = [PortraitHeightSamples.Status]()
     let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0, zone: zone,
-      lensReference: 0.9) { _ in }
+      lensReference: 0.9) { event in
+        if case .clearance(let status) = event { guidance.append(status) }
+      }
     defer { monitor.stop() }
     let ball = try frame(ball: mark)
     var n = 0
@@ -254,13 +257,31 @@ final class PortraitTriggerTests: XCTestCase {
     for _ in 0..<90 { XCTAssertEqual(observe(), .searching) }
     monitor.setClub(PortraitClubSelection("7 iron"))
     for _ in 0..<90 { _ = observe() }
+    XCTAssertEqual(guidance, [.sampling])
     let (_, id) = try XCTUnwrap(monitor.heightProbe(up: up))
     for _ in 0..<3 { monitor.acceptDrop(0.875, lockID: id) }
+    XCTAssertEqual(guidance.last, .estimated(25))
     let shot = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
     XCTAssertEqual(shot.club, "7 iron")
     XCTAssertEqual(shot.teeMM, 25)
     XCTAssertEqual(shot.automatic?.estimatedTee, true)
     XCTAssertEqual(try PortraitGeometry(shot).teeMM, 25)
+    var accepted = 0
+    for _ in 0..<11 {
+      if let (_, newID) = monitor.heightProbe(up: up) {
+        XCTAssertEqual(newID, id)
+        monitor.acceptDrop(0.73, lockID: newID)
+        accepted += 1
+      }
+    }
+    XCTAssertEqual(accepted, 6)
+    XCTAssertNotNil(monitor.heightProbe(up: up))
+    XCTAssertEqual(guidance.last, .checkHeight)
+    let rechecked = monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date())
+    XCTAssertEqual(rechecked.teeMM, 0)
+    XCTAssertEqual(rechecked.automatic?.estimatedTee, false)
+    XCTAssertEqual(rechecked.lensCM, 90)
+    XCTAssertEqual(shot.teeMM, 25)
     monitor.setClub(PortraitClubSelection("Driver"))
     for _ in 0..<90 { _ = observe() }
     for _ in 0..<3 { monitor.acceptDrop(0.875, lockID: id) }
@@ -269,7 +290,12 @@ final class PortraitTriggerTests: XCTestCase {
     XCTAssertEqual(fallback.teeMM, 35)
     XCTAssertEqual(fallback.automatic?.estimatedTee, false)
     let (_, next) = try XCTUnwrap(monitor.heightProbe(up: up))
+    XCTAssertEqual(guidance.last, .sampling)
+    monitor.acceptDrop(nil, lockID: next)
+    for _ in 0..<120 { XCTAssertEqual(observe(), .armed) }
+    XCTAssertEqual(guidance.last, .assumed)
     for _ in 0..<3 { monitor.acceptDrop(0.9, lockID: next) }
+    XCTAssertEqual(guidance.last, .estimated(0))
     XCTAssertEqual(monitor.makeClip(ball: mark, up: up, info: setup.capture, date: Date()).teeMM, 0)
   }
 

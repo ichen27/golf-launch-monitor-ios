@@ -210,7 +210,7 @@ enum BallSilhouette {
 /// Consistency cannot rule out a biased contour or an incorrect ball size.
 struct PortraitHeightSamples {
   enum Status: Equatable {
-    case assumed, checkHeight, estimated(Int)
+    case assumed, sampling, checkHeight, estimated(Int)
 
     var teeMM: Int? {
       if case .estimated(let mm) = self { return mm }
@@ -220,18 +220,32 @@ struct PortraitHeightSamples {
 
   private(set) var status = Status.assumed
   private var values: [Double] = []
+  private var contradiction: Double?
 
   // Only a valid measurement can replace the fallback tee. A stable
   // discrepancy well beyond any supported tee is a setup hint, never
   // enough evidence to infer or change the user's lens height.
   mutating func observe(lens: Double, drop: Double?) {
-    guard status.teeMM == nil, lens.isFinite, let stable = add(drop) else { return }
-    if let mm = Self.clearance(lens: lens, drop: stable) {
-      status = .estimated(mm)
+    guard lens.isFinite, let stable = add(drop) else {
+      if values.isEmpty { contradiction = nil }
+      return
+    }
+    if Self.incompatible(lens: lens, drop: stable) {
+      // A bad early contour can look like a plausible high tee. Require
+      // two disjoint, mutually consistent triples before revoking a lock.
+      if status.teeMM != nil {
+        values.removeAll()
+        guard let prior = contradiction, abs(prior - stable) <= 0.010 else {
+          contradiction = stable
+          return
+        }
+      }
+      contradiction = nil
+      status = .checkHeight
     } else {
-      let mm = (lens - stable) * 1000
-      if mm < -30 || mm > Double(Calibration.teeRangeMM.upperBound) + 30 {
-        status = .checkHeight
+      contradiction = nil
+      if status.teeMM == nil, let estimate = Self.clearance(lens: lens, drop: stable) {
+        status = .estimated(estimate)
       }
     }
   }
@@ -248,9 +262,36 @@ struct PortraitHeightSamples {
     return sorted[1]
   }
 
+  static func incompatible(lens: Double, drop: Double) -> Bool {
+    let mm = (lens - drop) * 1000
+    return mm < -30 || mm > Double(Calibration.teeRangeMM.upperBound) + 30
+  }
+
   static func clearance(lens: Double, drop: Double) -> Int? {
     let mm = (lens - drop) * 1000
     guard mm.isFinite, mm >= -8, mm.rounded() <= Double(Calibration.teeRangeMM.upperBound) else { return nil }
     return mm < 8 ? 0 : Int(mm.rounded())
+  }
+}
+
+/// A second opinion for setup, conditional on a regulation ball resting
+/// directly on the mat. Never feed this value into the launch solver.
+struct PortraitMatCheck {
+  private var drops: [Double] = []
+  private(set) var meters: Double?
+
+  mutating func observe(_ drop: Double?) {
+    guard let drop, drop.isFinite, (0.30...1.60).contains(drop) else {
+      self = Self()
+      return
+    }
+    drops.append(drop)
+    if drops.count > 6 { drops.removeFirst() }
+    let sorted = drops.sorted()
+    guard sorted.count == 6, sorted[5] - sorted[0] <= 0.010 else {
+      meters = nil
+      return
+    }
+    meters = (sorted[2] + sorted[3]) / 2
   }
 }

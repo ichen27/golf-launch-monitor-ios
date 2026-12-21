@@ -68,7 +68,7 @@ struct PortraitPlayView: View {
   private var inFlight: Bool { play.flightID != nil || countdown.remaining > 0 }
   private var finishing: Bool { play.finishingSwing || play.checking || inFlight }
   private var ready: Bool {
-    play.armed && play.canPlay && play.captureFailure == nil && !finished && !rendererError
+    play.readyToSwing && play.captureFailure == nil && !finished && !rendererError
       && (!play.mode.rendersGame || !loading)
       && !awaitingChoice && !inFlight
   }
@@ -101,6 +101,7 @@ struct PortraitPlayView: View {
     if awaitingChoice { return gameVisible ? "Review shot" : "Open Game to review shot" }
     if let failure = play.captureFailure { return "Save failed · " + failure }
     if recorder.club.isEmpty { return "Choose your first club" }
+    if (play.checkHeight || play.waitingForHeight) && play.canPlay { return play.message }
     if ready { return "Ready to swing" }
     if play.checking || play.reservation != nil || play.saving > 0 { return play.message }
     if play.mode.rendersGame && (loading || !play.pending) { return "Getting ready…" }
@@ -485,7 +486,7 @@ struct PortraitPlayView: View {
       }
     }
     .overlay(alignment: .topLeading) {
-      if !ready && !finishing && !awaitingChoice && !rendererError && !play.paused
+      if !ready && !play.armed && !finishing && !awaitingChoice && !rendererError && !play.paused
         && play.displayedLabShot == nil
       {
         Text(play.zone == nil ? "Place the ball on the mark" : "Place one ball in the box")
@@ -503,7 +504,7 @@ struct PortraitPlayView: View {
     VStack(spacing: 4) {
       Divider()
       HStack(spacing: 7) {
-        Circle().fill(ready ? accent : (play.captureFailure == nil ? quiet : caution))
+        Circle().fill(ready ? accent : (play.captureFailure == nil && !play.checkHeight ? quiet : caution))
           .frame(width: 8, height: 8)
         Text(prompt).font(.subheadline.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.8)
           .accessibilityIdentifier("portraitWatchStatus")
@@ -511,13 +512,21 @@ struct PortraitPlayView: View {
         Spacer(minLength: 0)
         if !finished { clubMenu }
       }.frame(minHeight: 44)
-      if play.armed, play.zone != nil {
+      if play.armed, !play.waitingForHeight, play.zone != nil {
         let mm = play.estimatedTee ?? recorder.teeMM
         let position = mm == 0 ? "On mat" : "Tee · ~\(mm) mm"
-        if play.heightStatus == .checkHeight {
-          Text("Check the ball size and measure from the mat to the rear lens. " + position + " assumed.")
-            .font(.caption).foregroundStyle(caution)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        if play.checkHeight {
+          Button {
+            play.reviewHeight(recorder)
+          } label: {
+            HStack {
+              Text("Check ball size and measure from mat to rear lens. " + position + " assumed.")
+                .font(.caption).multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+              Text("Setup").font(.subheadline.bold())
+              Image(systemName: "chevron.right").font(.caption)
+            }.frame(minHeight: 44).foregroundStyle(caution)
+          }.buttonStyle(.plain).disabled(!play.canChangeClub)
             .accessibilityIdentifier("portraitHeightWarning")
         } else {
           Text(position + (play.estimatedTee == nil ? " (assumed)" : " (estimated)"))
