@@ -29,7 +29,8 @@ if not phones:
     sys.exit("Install an iOS simulator runtime with an iPhone device.")
 print(next((d for d in phones if d["name"] == "iPhone 17"), phones[0])["udid"])
 ')
+# GolfRuntime references the executable header. Link the app directly, as in a device build.
 xcodebuild test -project "$project" -scheme SwingScope -configuration Debug \
   -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$host/DerivedData" \
-  -parallel-testing-enabled NO -jobs 2 SWIFT_OPTIMIZATION_LEVEL=-Onone \
+  -parallel-testing-enabled NO -jobs 2 SWIFT_OPTIMIZATION_LEVEL=-Onone ENABLE_DEBUG_DYLIB=NO \
   -only-testing:SwingScopeTests/MatScanTests -only-testing:SwingScopeUITests/MatScanUITests
