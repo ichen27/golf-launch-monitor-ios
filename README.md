@@ -127,6 +127,8 @@ The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits,
 
 Run `bash ci/run.sh` in the active virtual environment. This installs the test dependencies, runs Ruff and executes the tests. Node.js 22 or newer is required for the course tests and enables the browser-math parity test. Use a focused branch and pull request. Include test results and a synthetic reproducer when reporting a problem. Never attach private shot files to an issue.
 
+The [camera CI guide](docs/CAMERA-CI.md) explains how to read the iPhone simulator checks, when a hosted Mac is used, and how the maintainer can queue local validation.
+
 ## Research and third-party sources
 
 ### Ball flight, impact and calibration
