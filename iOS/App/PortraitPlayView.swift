@@ -514,9 +514,16 @@ struct PortraitPlayView: View {
       if play.armed, play.zone != nil {
         let mm = play.estimatedTee ?? recorder.teeMM
         let position = mm == 0 ? "On mat" : "Tee · ~\(mm) mm"
-        Text(position + (play.estimatedTee == nil ? " (assumed)" : " (estimated)"))
-          .font(.caption).foregroundStyle(quiet)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        if play.heightStatus == .checkHeight {
+          Text("Check the ball size and measure from the mat to the rear lens. " + position + " assumed.")
+            .font(.caption).foregroundStyle(caution)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("portraitHeightWarning")
+        } else {
+          Text(position + (play.estimatedTee == nil ? " (assumed)" : " (estimated)"))
+            .font(.caption).foregroundStyle(quiet)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
       }
       if recorder.useFoam {
         Text(recorder.ballLabel + " · Simulated regulation flight").font(.caption).foregroundStyle(quiet)

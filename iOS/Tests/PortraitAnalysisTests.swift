@@ -179,6 +179,49 @@ final class PortraitAnalysisTests: XCTestCase {
     }
   }
 
+  func testSizeWarningRequiresStableIncompatibleDropAndAllowsRecovery() {
+    for drop in [0.90, 1.12] {
+      var samples = PortraitHeightSamples()
+      for d in [drop, drop, .nan, drop, drop + 0.02, drop, drop] {
+        samples.observe(lens: 1.07, drop: d)
+        XCTAssertEqual(samples.status, .assumed)
+      }
+      samples.observe(lens: 1.07, drop: drop)
+      XCTAssertEqual(samples.status, .checkHeight)
+      XCTAssertNil(samples.status.teeMM)
+      for _ in 0..<3 { samples.observe(lens: 1.07, drop: 1.035) }
+      XCTAssertEqual(samples.status, .estimated(35))
+    }
+    for drop in [0.95, 1.09] {
+      var samples = PortraitHeightSamples()
+      for _ in 0..<3 { samples.observe(lens: 1.07, drop: drop) }
+      XCTAssertEqual(samples.status, .assumed)
+    }
+  }
+
+  func testUncertainTrackExplainsSizeMismatchWithoutEnablingFlight() throws {
+    let take = try clip()
+    let g = try PortraitGeometry(take)
+    let distance = hypot(hypot(g.eye[0], g.eye[1]), g.eye[2] - 0.021335)
+    let expected = 0.04267 * g.focal / distance
+    func result(_ ratio: Double, version: String = PortraitAnalysis.version) -> PortraitAnalysis {
+      PortraitAnalysis(
+        clipID: take.id, model: version, frame: 9, manual: false,
+        addressRefined: true, values: Array(repeating: 80, count: 12),
+        track: (7...9).map { [Double($0), 310, 114, expected * ratio, 0.8] },
+        optical: nil, flight: nil, timingUncertain: true)
+    }
+    let large = result(1.31)
+    XCTAssertTrue(large.ballSizeMismatch(take))
+    XCTAssertNil(large.projection)
+    XCTAssertNil(ImpactReading.portrait(large, club: take.club))
+    XCTAssertTrue(result(0.39).ballSizeMismatch(take))
+    XCTAssertFalse(result(1.29).ballSizeMismatch(take))
+    XCTAssertFalse(result(.nan).ballSizeMismatch(take))
+    XCTAssertFalse(result(1.5, version: "trail-arm-v6").ballSizeMismatch(take))
+    XCTAssertFalse(large.ballSizeMismatch(try clip()))
+  }
+
   func testPortraitReplayUsesUprightCropAndMovieTimes() throws {
     let take = try clip()
     let setup = try PortraitGeometry(take)
@@ -1095,11 +1138,12 @@ final class PortraitAnalysisTests: XCTestCase {
       guard FileManager.default.fileExists(atPath: manifest.path) else {
         throw XCTSkip("No optional Behind replay manifest.")
       }
-      enum Outcome: String, Decodable { case flight, review, absent }
+      enum Outcome: String, Decodable { case flight, review, absent, frameGap }
       struct Example: Decodable {
         let id: UUID
         let expected: Outcome
         let contactSeconds: Double?
+        let sizeMismatch: Bool?
       }
       let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: manifest))
       XCTAssertFalse(examples.isEmpty)
@@ -1111,7 +1155,7 @@ final class PortraitAnalysisTests: XCTestCase {
           print("Behind replay", index + 1, "frame", result.frame, "observations", result.track.count)
           XCTAssertFalse(result.manual)
           switch example.expected {
-          case .absent: XCTFail("Unexpected reading for clip \(index + 1)")
+          case .absent, .frameGap: XCTFail("Unexpected reading for clip \(index + 1)")
           case .flight: XCTAssertNotNil(result.projection)
           case .review:
             XCTAssertTrue(result.timingUncertain == true)
@@ -1120,11 +1164,17 @@ final class PortraitAnalysisTests: XCTestCase {
             XCTAssertFalse(result.hasLaunchFit)
             XCTAssertNil(result.rtx)
           }
+          if let expected = example.sizeMismatch {
+            XCTAssertEqual(result.ballSizeMismatch(clip), expected, "Clip \(index + 1)")
+          }
           if let seconds = example.contactSeconds {
             let fit = try XCTUnwrap(result.contact)
             XCTAssertGreaterThanOrEqual(fit.ball.observations, 4)
             XCTAssertEqual(try XCTUnwrap(fit.seconds), seconds, accuracy: 1.5 / 240)
           }
+        } catch let error as Issue where example.expected == .frameGap {
+          XCTAssertTrue(error.message.hasPrefix("Missing or irregular frames near impact"), error.message)
+          print("Behind replay", index + 1, "frame gap")
         } catch let error as Issue where example.expected == .absent {
           XCTAssertTrue(error.message.hasPrefix("No clear flight"), error.message)
           print("Behind replay", index + 1, "no flight")
