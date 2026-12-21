@@ -19,16 +19,12 @@ enum BehindContact {
     var supported: Bool { firstSupportingFrameOffset != nil }
   }
 
-  /// Only for automatic Behind captures. Impact is measured from the first
-  /// recorded frame, anchor in unrotated 960 × 540 sensor coordinates.
+  /// Use the same decoded frames for registration and the review classifier.
   static func assess(
-    movie: URL, anchor: Pixel, impact: Double, directory: URL? = RTXPack.directory
-  ) async -> Evidence? {
-    guard !Task.isCancelled, let directory,
-      let model = try? RTXRegistration(directory: directory, view: "behind"),
-      let frames = await RTXInference.shared.burst(
-        movie, view: "behind", anchor: anchor, impact: impact),
-      !Task.isCancelled
+    frames: [RTXInference.Frame], impact: Double, directory: URL?
+  ) -> Evidence? {
+    guard let directory,
+      let model = try? RTXRegistration(directory: directory, view: "behind")
     else { return nil }
     return evidence(
       frames: frames, impact: impact, threshold: model.threshold, probability: model.probability)

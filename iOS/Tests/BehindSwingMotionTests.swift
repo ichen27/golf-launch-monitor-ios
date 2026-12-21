@@ -61,6 +61,8 @@ final class BehindSwingMotionTests: XCTestCase {
   func testMissingMovieOrInvalidMarkerGivesUnknown() async {
     let movie = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     for marker in [Double.nan, -1, 0.1, 2] {
+      let samples = await BehindSwingMotion.samples(movie: movie, impact: marker)
+      XCTAssertTrue(samples.isEmpty)
       let evidence = await BehindSwingMotion.assess(movie: movie, impact: marker)
       XCTAssertEqual(evidence, .unknown)
     }

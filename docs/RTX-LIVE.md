@@ -25,6 +25,23 @@ Missing evidence withholds the automatic reading. Review shows each signal, incl
 
 Run BehindSwingMotionTests, BehindContactTests, BehindStrikeTests and PortraitAnalysisTests with the camera assets staged. In a separate field session, include practice swings over a stationary ball, walking across the tee, waggles, short chips, drives and partially hidden hands. Count saved clips, confirmed strikes and valid launches separately. Include missed recordings when measuring live coverage. No new weights are required.
 
+## Experimental video model in Review
+
+In a private build, place the two trained classifiers together in `BehindVideo.json` directly under `PORTRAIT_MODEL_DIR`. Keep the sealed RTX pack unchanged. The staging script checks both classifiers and strips stale copies on the next build if the file is removed. Without the optional file, the original three checks still run. No video is uploaded.
+
+**Review → Video model** shows an additional estimate for automatic Behind clips. Both stages use regularized logistic regression. The first looks for persistent changes to the ball relative to the background in 16 consecutive RGB crops. The second combines this result, two local changes, the grip arc, stance drift and hand visibility from the 11 native poses. It has no access to a launch fit, accepted track, game score, club or reference labels. The trigger supplies the marker and crop location. All three checks for automatic scoring remain independent of this prediction.
+
+The output is **Likely hit** at a score of 0.70 or higher, **Unlikely hit** at 0.30 or lower, and **Unclear** in between or when inputs are insufficient. These are uncalibrated thresholds. There is no separate identification of practice swings, whiffs or types of setup movement. New automatic estimates store the verdict. Opening an older eligible clip can compute it locally without rewriting the saved result.
+
+### Reproduce a private fit
+
+Preflight the combined [source inventories](MEASUREMENT-SPLITS.md) with whole families, recording days and sessions kept together. Keep review data separate from training and all private artifacts outside the checkout. Use the project Python environment and a Mac with Xcode. Set `WORK` to a new private directory.
+
+1. Run `bash iOS/Tools/behind-video-features.sh "$WORK/features"`. With no arguments, the executable reads consecutive passes on standard input. Each pass contains 16 frames of tightly packed 192 × 192 RGB bytes in chronological order, starting seven frames before the marker. Use the Behind orientation and crop from RTXCrop. Each output line is an eight-number vector or null. Match labels by verified manifest order.
+2. Each training line must contain exactly `id` (unique string), `day` (the string `rendered` for simulation, or a single ISO recording date for phone data), `features` (the vector or null) and `strike` (Boolean). Use paired hit, practice and whiff simulations to fit the local change model with `python -m vision.behind_video "$WORK/train-crop.jsonl" "$WORK/crop.json"`.
+3. Run `"$WORK/features" "$WORK/train-inputs.json" "$WORK/crop.json" > "$WORK/train-features.jsonl"`. The camera manifest is an array of objects with a string `id`, local `movie` path, `anchor` containing unrotated 960 × 540 pixel coordinates `x` and `y`, and `marker` in seconds after the first frame. Join the independent labels by ID after extraction, keeping absent features as null. Include all attempted clips in coverage. Fit the second model with `python -m vision.behind_video "$WORK/train-joined.jsonl" "$WORK/fusion.json"`.
+4. Combine the two unmodified JSON objects under keys `crop` and `fusion` in `BehindVideo.json`. Freeze this export before evaluation. Supplying it instead of `crop.json` in step 3 returns a verdict for each clip. Report unavailable and unclear outcomes separately from incorrect predictions. Do not treat a pass on simulated misses as field verification.
+
 ## Private build
 
 Start with the [iPhone build prerequisites](../iOS/README.md), including the correct Unity player and original models. Use a frozen [three-position refit archive](RTX-REFIT.md) and the project Python environment with PyTorch, OpenCV and coremltools on macOS. Set ARCHIVE to the archive root, WORK to an empty private output directory and PACK to a new directory outside the checkout. Keep exports and camera recordings private.

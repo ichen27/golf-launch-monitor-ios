@@ -60,6 +60,8 @@ For eligible automatic regulation clips withheld because the ball size disagreed
 
 With **Omniverse camera · Experimental** enabled, automatic **Behind** recordings at 240 fps also check for a swing, likely contact and a departing regulation ball. Keep your hands, shoulders, hips and feet in view through the finish. Open **Review** to see each check. A short chip or a hidden wrist can leave the swing unclear. The video remains available and the game waits for another swing. A detected strike can still have no score if the timing or launch is uncertain.
 
+On private builds with the [Behind video classifier](../docs/RTX-LIVE.md#experimental-video-model-in-review), open **Review → Video model** to see **Likely hit**, **Unlikely hit** or **Unclear**. This experimental second opinion uses the video alone. It cannot add or remove a score. It groups non-strikes together, including practice swings and missed balls.
+
 If a locked regulation ball disappears behind an obstruction and the camera cannot confirm departure, Behind may save a video for review. The clip cannot advance the game. A ball that returns promptly to the same spot cancels the pending review.
 
 A saved automatic swing can also have a late trigger. If a 240 fps regulation clip loses sight of the ball for over 40 ms, the analyzer can check the start of that interval for a short outward track. It needs at least four observations and a contact estimate consistent with the video. **Timing uncertain** keeps the track available in **Replay swing** and leaves carry and score blank. To recheck an earlier clip, open **Clips → Review → Analyze swing**. This does not change a saved score.

@@ -157,7 +157,8 @@ struct PortraitReview: View {
       videoCheck = nil
       guard !running else { return }
       library.load(clip)
-      guard result?.strike == nil, result?.manual != true,
+      let needsPrediction = result?.strike?.video == nil && BehindVideoModel.bundled != nil
+      guard result?.strike == nil || needsPrediction, result?.manual != true,
         BehindStrike.applies(to: clip),
         let pack = RTXPack.directory else { return }
       let check = await BehindStrike.check(clip, fit: result, directory: pack)
@@ -173,6 +174,14 @@ struct PortraitReview: View {
       LabeledContent("Contact", value: strike.contact.map { $0.supported ? "Likely" : "Unconfirmed" }
         ?? "Unavailable")
       LabeledContent("Outgoing ball", value: strike.outgoing ? "Tracked" : "Unconfirmed")
+      if let video = strike.video ?? videoCheck?.video {
+        Divider()
+        LabeledContent("Video model", value: video == .likelyHit ? "Likely hit"
+          : video == .unlikelyHit ? "Unlikely hit" : "Unclear")
+          .accessibilityIdentifier("behindVideoPrediction")
+        Text("Experimental prediction. Your score stays the same.")
+          .font(.footnote).foregroundStyle(quiet)
+      }
       if !strike.supported {
         Text("Video saved for review. No score from this check.")
           .foregroundStyle(quiet)

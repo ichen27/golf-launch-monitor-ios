@@ -7,6 +7,9 @@ struct BehindStrike: Codable, Equatable, Sendable {
   let contact: BehindContact.Evidence?
   let outgoing: Bool
 
+  // Keep the development prediction out of the launch and scoring gates.
+  var video: BehindVideoModel.Verdict?
+
   var supported: Bool { motion == .swing && contact?.supported == true && outgoing }
 
   var summary: String {
@@ -45,11 +48,14 @@ struct BehindStrike: Codable, Equatable, Sendable {
     movie: URL, anchor: Pixel, marker: Double, directory: URL,
     track: [[Double]], trackCenter: Double?
   ) async -> Self {
-    let motion = await BehindSwingMotion.assess(movie: movie, impact: marker)
-    let contact = await BehindContact.assess(
-      movie: movie, anchor: anchor, impact: marker, directory: directory)
-    return Self(motion: motion, contact: contact,
-      outgoing: outgoingTrack(track, center: trackCenter, marker: marker))
+    let poses = await BehindSwingMotion.samples(movie: movie, impact: marker)
+    let frames = await RTXInference.shared.burst(
+      movie, view: "behind", anchor: anchor, impact: marker) ?? []
+    let contact = BehindContact.assess(frames: frames, impact: marker, directory: directory)
+    let video = BehindVideoModel.bundled?.predict(
+      poses: poses, frames: BehindVideoModel.pass(frames, impact: marker))
+    return Self(motion: BehindSwingMotion.classify(poses), contact: contact,
+      outgoing: outgoingTrack(track, center: trackCenter, marker: marker), video: video)
   }
 }
 

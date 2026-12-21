@@ -11,25 +11,32 @@ enum BehindSwingMotion {
   static let offsets = [-0.60, -0.45, -0.32, -0.22, -0.085, -0.025, 0.035, 0.15, 0.27, 0.40, 0.54]
 
   static func assess(movie: URL, impact: Double) async -> Evidence {
+    classify(await samples(movie: movie, impact: impact))
+  }
+
+  /// Preserve missing poses at their scheduled slots. An empty sequence
+  /// means the movie, marker or sample window was unusable.
+  static func samples(movie: URL, impact: Double) async -> [SwingBody?] {
     guard !Task.isCancelled, movie.isFileURL, impact.isFinite, impact >= 0.60 else {
-      return .unknown
+      return []
     }
     do {
       let asset = AVURLAsset(url: movie)
       guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-        return .unknown
+        return []
       }
       let turn = try await track.load(.preferredTransform)
-      guard turn.a == 0, turn.b == 1, turn.c == -1, turn.d == 0 else { return .unknown }
+      guard turn.a == 0, turn.b == 1, turn.c == -1, turn.d == 0 else { return [] }
       let range = try await track.load(.timeRange)
       guard range.start.seconds.isFinite, range.duration.seconds >= impact + 0.54 else {
-        return .unknown
+        return []
       }
       let start = range.start.seconds
       let poses = try await worker.read(asset, track, at: start + impact)
-      return Task.isCancelled ? .unknown : classify(poses)
+      guard !Task.isCancelled, poses.count == offsets.count else { return [] }
+      return poses
     } catch {
-      return .unknown
+      return []
     }
   }
 
@@ -67,7 +74,7 @@ enum BehindSwingMotion {
     }
   }
 
-  private struct Pose {
+  struct Pose {
     let hip: Pixel
     let stature: Double
     let lift: Double?

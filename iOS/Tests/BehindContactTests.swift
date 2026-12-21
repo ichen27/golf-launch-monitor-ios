@@ -62,11 +62,8 @@ final class BehindContactTests: XCTestCase {
     }
   }
 
-  func testUnknownIsDistinctFromBelowThreshold() async {
-    let missing = await BehindContact.assess(
-      movie: URL(fileURLWithPath: "/missing.mov"), anchor: Pixel(700, 200),
-      impact: impact, directory: nil)
-    XCTAssertNil(missing)
+  func testUnknownIsDistinctFromBelowThreshold() {
+    XCTAssertNil(BehindContact.assess(frames: frames(), impact: impact, directory: nil))
     for bad: Double? in [nil, .nan, -.infinity, 1.1, -0.1] {
       XCTAssertNil(BehindContact.evidence(
         frames: frames(), impact: impact, threshold: 0.9
