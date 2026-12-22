@@ -6,6 +6,20 @@ import XCTest
 @testable import SwingScope
 
 final class StrikeCaptureTests: XCTestCase {
+  func testImpactPositionsCompareMainWithBehindExposureThenRestoreShotLimits() {
+    for preference in [ExposureLimit.auto, .twoMS, .oneMS] {
+      let behind = preference.setupLimit.duration(minimum: CMTime(value: 1, timescale: 12000),
+        maximum: CMTime(value: 1, timescale: 30), frame: CMTime(value: 1, timescale: 240))
+      XCTAssertEqual(behind.seconds, preference == .oneMS ? 0.001 : 0.002, accuracy: 1e-9)
+      for foam in [false, true] {
+        XCTAssertEqual(StrikeCamera.exposureLimit(foam: foam, setup: preference).seconds,
+          behind.seconds, accuracy: 1e-9)
+        XCTAssertEqual(StrikeCamera.exposureLimit(foam: foam, setup: nil).seconds,
+          foam ? 0.001 : 1.0 / 6000, accuracy: 1e-9)
+      }
+    }
+  }
+
   func testOnlyFoamAllowsLongerExposureForIndoorPractice() {
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: true).seconds, 1.0 / 1000, accuracy: 1e-9)
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)

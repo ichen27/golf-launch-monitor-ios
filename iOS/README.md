@@ -73,6 +73,10 @@ For regression checks run `bash ci/mat-scan.sh` on a Mac with Xcode and an iPhon
 
 If Main supplies its 240 fps intrinsic matrix, the check uses that measurement. With only a nominal field of view, it tests whether the pixels agree with the fixed 1× Main view measured at setup. This requires stable setup optics and matched 1080p framing, with tighter motion limits and landmarks near the edges. No image shift or zoom is fitted. Reports from version 2 onward keep the nominal comparison in `nominalHandoff` for diagnosis. The `measuredIntrinsics` flag stays false in this case.
 
+Version 8 uses the same Main camera exposure policy as Behind when checking the 240 fps view in all positions. The default setup limit is 2 ms. A selected 1 ms limit stays in effect. After the comparison, the camera restores the shot exposure, including the short shutter used for impact tracking. The report includes measured shutter duration and ISO for the comparison frame when available.
+
+If Main starts at 240 fps but its initial timing window misses the required rate, the check can measure one more complete window. The first window remains in the report as `startupCadence`. A slow second window, a 120 fps format or corrupt timestamps still fail. The floor estimate is applied only when the view and timing checks pass.
+
 Version 7 resets the exposure limit during horizontal 30 fps setup. If automatic exposure keeps reporting an adjustment, both lenses must show stable shutter duration and ISO over ten readings spanning at least 290 ms. The `stableExposurePairs` counter shows how many pairs required that check. The 240 fps camera reapplies its own exposure limit.
 
 For a downward Standard Trail view with a dense grid, the fit can correct up to 0.4% relative horizontal image scale. It also checks for abrupt disparity changes across adjacent bands, since a step can look like a change in camera height. The sparse control retains the original fit. A smooth or untextured change in floor height can still be hard to distinguish from optics. The selected surface and physical accuracy require separate verification.

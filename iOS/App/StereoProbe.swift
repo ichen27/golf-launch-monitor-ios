@@ -9,10 +9,13 @@ final class StereoProbe {
     let cadence: StereoCadence
     let up: SIMD3<Double>
     let rate: Int
+    var startupCadence: StereoCadence?
+    var exposureSeconds: Double?
+    var iso: Double?
   }
 
   let done: (Result<Sample, Error>) -> Void
-  private var cadence = StereoCadence()
+  private var timing = StereoHandoffTiming()
   private var began: Double?
 
   init(done: @escaping (Result<Sample, Error>) -> Void) { self.done = done }
@@ -24,8 +27,8 @@ final class StereoProbe {
     guard seconds.isFinite else { return .failure(Issue("Missing Main frame times.")) }
     if began == nil { began = seconds }
     guard seconds - (began ?? seconds) >= 0.4 else { return nil }
-    cadence.append(seconds)
-    guard cadence.duration >= 0.55 else { return nil }
+    guard timing.ready(at: seconds, rate: rate) else { return nil }
+    let cadence = timing.cadence
     guard device.deviceType == .builtInWideAngleCamera, device.position == .back,
       abs(device.videoZoomFactor - 1) < 0.001, connection.videoRotationAngle == 0,
       connection.activeVideoStabilizationMode == .off, !connection.isVideoMirrored
@@ -87,7 +90,10 @@ final class StereoProbe {
       measured = true
     }
     let frame = StereoFrame(width: w, height: h, luma: luma, fx: fx, fy: fy, cx: cx, cy: cy, pts: seconds)
+    let exposure = device.exposureDuration.seconds, iso = Double(device.iso)
     return .success(Sample(frame: frame, measured: measured, cadence: cadence,
-      up: V3(up.x, -up.y, up.z), rate: rate))
+      up: V3(up.x, -up.y, up.z), rate: rate, startupCadence: timing.startup,
+      exposureSeconds: exposure.isFinite && exposure > 0 ? exposure : nil,
+      iso: iso.isFinite && iso > 0 ? iso : nil))
   }
 }

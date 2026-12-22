@@ -27,6 +27,24 @@ struct StereoCadence: Codable {
   }
 }
 
+/// Allow one additional, independent window for startup drops. Never splice
+/// good intervals together or discard non-monotonic timestamps.
+struct StereoHandoffTiming {
+  private(set) var cadence = StereoCadence()
+  private(set) var startup: StereoCadence?
+
+  mutating func ready(at seconds: Double, rate: Int) -> Bool {
+    cadence.append(seconds)
+    guard cadence.duration >= 0.55 else { return false }
+    if rate == 240, !cadence.sustained240, !cadence.invalid, startup == nil {
+      startup = cadence
+      cadence = StereoCadence()
+      return false
+    }
+    return true
+  }
+}
+
 /// No camera images in either the clip metadata or the diagnostic report.
 struct StereoTrial: Codable {
   struct Lens: Codable {
@@ -56,7 +74,7 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 7
+  var version = 8
   // Older reports did not identify the selected view or capture purpose.
   // Gravity alone cannot distinguish Lead from Close Trail.
   var position: StereoCalibration.Position?
@@ -75,6 +93,9 @@ struct StereoTrial: Codable {
   var measuredIntrinsics = false
   var configuredFPS: Int?
   var cadence: StereoCadence?
+  var startupCadence: StereoCadence?
+  var handoffExposureSeconds: Double?
+  var handoffISO: Double?
   var deliveredFPS: Double?
   var gravityDriftDegrees: Double?
   var switchSeconds: Double?

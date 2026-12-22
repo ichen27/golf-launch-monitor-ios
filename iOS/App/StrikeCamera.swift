@@ -67,12 +67,31 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       guard let self else { return }
       let probe = StereoProbe(done: done)
       self.stereoProbe = probe
+      // Permission may resolve before or after this block. Both paths
+      // configure the same setup shutter before processing probe frames.
+      if let device = self.lens, let id = self.running {
+        do { try self.limitExposure(device) }
+        catch { self.fail(error.localizedDescription, id: id); return }
+      }
       self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
         guard let self, let probe, self.stereoProbe === probe else { return }
-        self.stereoProbe = nil
-        probe.done(.failure(Issue("Main camera timed out. Retry the check.")))
+        self.finishHandoff(probe, .failure(Issue("Main camera timed out. Retry the check.")))
       }
     }
+  }
+
+  private func finishHandoff(_ probe: StereoProbe, _ result: Result<StereoProbe.Sample, Error>) {
+    guard stereoProbe === probe else { return }
+    stereoProbe = nil
+    if let lens, let running {
+      do { try limitExposure(lens) }
+      catch {
+        fail(error.localizedDescription, id: running)
+        probe.done(.failure(error))
+        return
+      }
+    }
+    probe.done(result)
   }
 
   func setStereo(_ value: StereoCalibration?) {
@@ -304,8 +323,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   // Foam review can trade motion detail for a brighter stationary ball.
   // Regulation measurements depend on the original short exposure.
-  static func exposureLimit(foam: Bool) -> CMTime {
-    CMTime(value: 1, timescale: foam ? 1000 : 6000)
+  static func exposureLimit(foam: Bool, setup: ExposureLimit? = nil) -> CMTime {
+    if let ms = setup?.setupLimit.milliseconds { return CMTime(value: Int64(ms), timescale: 1000) }
+    return CMTime(value: 1, timescale: foam ? 1000 : 6000)
   }
 
   func setFoamExposure(_ foam: Bool) {
@@ -329,7 +349,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     try device.lockForConfiguration()
     defer { device.unlockForConfiguration() }
     device.exposureMode = .continuousAutoExposure
-    device.activeMaxExposureDuration = min(upper, max(Self.exposureLimit(foam: foamExposure), lower))
+    let setup: ExposureLimit? = stereoProbe == nil ? nil : .saved()
+    let limit = Self.exposureLimit(foam: foamExposure, setup: setup)
+    device.activeMaxExposureDuration = min(upper, max(limit, lower))
   }
 
   private func configure(_ session: AVCaptureSession) throws -> (AVCaptureDevice, Int) {
@@ -451,10 +473,12 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let fov = fieldOfView(sample, width: width)
     let gravity = motion.deviceMotion?.gravity
     let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
-    if let probe = stereoProbe, let lens,
-      let result = probe.read(sample, device: lens, connection: connection, rate: rate, up: up) {
-      stereoProbe = nil
-      probe.done(result)
+    if let probe = stereoProbe, let lens {
+      if let result = probe.read(sample, device: lens, connection: connection, rate: rate, up: up) {
+        finishHandoff(probe, result)
+      }
+      // Never feed stationary comparison frames into shot history or tracking.
+      return
     }
     validateStereo(up: up, width: width, height: CVPixelBufferGetHeight(pixel), id: id)
     if let history {

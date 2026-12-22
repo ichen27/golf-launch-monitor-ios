@@ -4,6 +4,10 @@ import UIKit
 import simd
 
 extension ExposureLimit {
+  // The stationary Main comparison uses Behind's exposure policy in every
+  // position, including when the impact tracker needs a much faster shutter.
+  var setupLimit: Self { self == .auto ? .twoMS : self }
+
   // Invalid resets the camera default. Never ask AVFoundation for an unsupported duration.
   func duration(minimum: CMTime, maximum: CMTime, frame: CMTime) -> CMTime {
     guard let milliseconds, minimum.isNumeric, maximum.isNumeric, frame.isNumeric,
@@ -26,6 +30,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
+  private var recordingExposure = ExposureLimit.auto
   private var rate = 0
   private var previewing = false
   private var lastPreview = -1.0
@@ -39,9 +44,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       guard let self else { return }
       let probe = StereoProbe(done: done)
       self.stereoProbe = probe
+      self.applyExposureLimit()
       self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
         guard let self, let probe, self.stereoProbe === probe else { return }
         self.stereoProbe = nil
+        self.applyExposureLimit()
         done(.failure(Issue("Main camera timed out. Retry the check.")))
       }
     }
@@ -558,11 +565,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func setExposureLimit(_ limit: ExposureLimit) {
     queue.async {
       guard self.watch == nil, self.recording == nil else { return }
-      self.applyExposureLimit(limit)
+      self.recordingExposure = limit
+      self.applyExposureLimit()
     }
   }
 
-  private func applyExposureLimit(_ limit: ExposureLimit) {
+  private func applyExposureLimit() {
+    let limit = stereoProbe == nil ? recordingExposure : recordingExposure.setupLimit
     guard let d = device, d.isExposureModeSupported(.continuousAutoExposure) else { return }
     do { try d.lockForConfiguration() } catch { return }
     defer { d.unlockForConfiguration() }
@@ -586,7 +595,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       do {
         if self.device == nil { try self.configure(stereoCheck: stereoCheck) }
         // Format and preset changes reset the auto-exposure ceiling.
-        self.applyExposureLimit(exposureLimit)
+        self.recordingExposure = exposureLimit
+        self.applyExposureLimit()
         guard self.motion.isDeviceMotionAvailable else {
           throw Issue("Motion sensors unavailable.")
         }
@@ -731,6 +741,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     if let probe = stereoProbe, let device,
       let result = probe.read(sample, device: device, connection: connection, rate: rate, up: up) {
       stereoProbe = nil
+      applyExposureLimit()
       probe.done(result)
     }
     if let r = recording, !r.append(sample, up: up, motionTimestamp: deviceMotion?.timestamp) {

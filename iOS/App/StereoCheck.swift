@@ -88,6 +88,9 @@ import simd
       trial.measuredIntrinsics = current.measured
       trial.configuredFPS = current.rate
       trial.cadence = current.cadence
+      trial.startupCadence = current.startupCadence
+      trial.handoffExposureSeconds = current.exposureSeconds
+      trial.handoffISO = current.iso
       trial.deliveredFPS = current.cadence.fps
       if let last = pairs.last {
         trial.checkGravity(current.up)

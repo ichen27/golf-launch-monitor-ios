@@ -35,6 +35,65 @@ final class StereoTrialTests: XCTestCase {
     XCTAssertTrue(stats.timeoutMessage.contains("Missing camera frames"))
   }
 
+  func testLeadStartupDropsGetOneCompleteFreshWindow() throws {
+    // 130 delivered frames over 132 intervals reproduced the 234 fps report.
+    var timing = StereoHandoffTiming()
+    for i in 0...132 where ![32, 76, 101].contains(i) {
+      XCTAssertFalse(timing.ready(at: Double(i) / 239.49, rate: 240))
+    }
+    let startup = try XCTUnwrap(timing.startup)
+    XCTAssertEqual(startup.frames, 130)
+    XCTAssertEqual(startup.fps, 234.05, accuracy: 0.02)
+    XCTAssertFalse(startup.sustained240)
+    XCTAssertEqual(timing.cadence.frames, 0)
+    for i in 133...265 {
+      XCTAssertEqual(timing.ready(at: Double(i) / 239.49, rate: 240), i == 265)
+    }
+    XCTAssertEqual(timing.cadence.frames, 133)
+    XCTAssertTrue(timing.cadence.sustained240)
+    XCTAssertEqual(timing.cadence.fps, 239.49, accuracy: 0.001)
+  }
+
+  func testMainTimingNeverAcceptsPersistentlySlowOrCorruptStreams() {
+    for (configured, delivered, tries) in [(240, 240, 1), (240, 210, 2), (120, 120, 1)] {
+      var timing = StereoHandoffTiming()
+      var finished = false
+      for i in 0...500 {
+        if timing.ready(at: Double(i) / Double(delivered), rate: configured) {
+          finished = true
+          break
+        }
+      }
+      XCTAssertTrue(finished)
+      XCTAssertEqual(timing.startup != nil, tries == 2)
+      XCTAssertEqual(timing.cadence.sustained240, delivered == 240)
+    }
+    var corrupted = StereoHandoffTiming()
+    for i in 0...140 { _ = corrupted.ready(at: Double(i / 2 * 2) / 240, rate: 240) }
+    XCTAssertNil(corrupted.startup)
+    XCTAssertFalse(corrupted.cadence.sustained240)
+  }
+
+  func testStartupAndExposureEvidenceIsOptionalAndCannotReplaceFailedTiming() throws {
+    var trial = verified()
+    trial.cadence = cadence(fps: 210)
+    trial.startupCadence = cadence()
+    trial.handoffExposureSeconds = 0.002
+    trial.handoffISO = 640
+    let data = try JSONEncoder().encode(trial)
+    let report = try JSONDecoder().decode(StereoTrial.self, from: data)
+    XCTAssertNil(report.candidateMeters)
+    XCTAssertEqual(report.handoffExposureSeconds, 0.002)
+    XCTAssertEqual(report.handoffISO, 640)
+    XCTAssertEqual(report.startupCadence?.frames, trial.startupCadence?.frames)
+    var prior = verified()
+    prior.version = 7
+    let old = try JSONDecoder().decode(StereoTrial.self, from: JSONEncoder().encode(prior))
+    XCTAssertNil(old.startupCadence)
+    XCTAssertNil(old.handoffExposureSeconds)
+    XCTAssertEqual(old.candidateMeters, prior.candidateMeters)
+  }
+
   func testObservedRateRejectsFallbackAndBadTimestamps() {
     XCTAssertTrue(cadence().sustained240)
     XCTAssertFalse(cadence(fps: 120).sustained240)
@@ -171,7 +230,7 @@ final class StereoTrialTests: XCTestCase {
       XCTAssertTrue(lead.setupFailure.contains("45–75°"))
       let data = try JSONEncoder().encode(lead.trial)
       let report = try JSONDecoder().decode(StereoTrial.self, from: data)
-      XCTAssertEqual(report.version, 7)
+      XCTAssertEqual(report.version, 8)
       XCTAssertEqual(report.position, .lead)
       XCTAssertEqual(report.recordOnly, recording)
       XCTAssertTrue(report.invalidated)

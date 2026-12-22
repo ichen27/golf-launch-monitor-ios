@@ -956,7 +956,7 @@ struct PortraitStripPreview {
         }
         // Automatic exposure at 240 fps can exceed the portrait model's 2.6 ms ceiling.
         let preferred = ExposureLimit.saved()
-        let limit: ExposureLimit = viewpoint == .trailArm && preferred == .auto ? .twoMS : preferred
+        let limit = viewpoint == .trailArm ? preferred.setupLimit : preferred
         camera.start(exposureLimit: limit, scanPreview: false, stereoCheck: stereoProgress != nil) {
           [weak self] frame, up, f, scan, samples, info in
           guard let self, self.requested else { return }
