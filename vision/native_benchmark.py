@@ -107,7 +107,7 @@ def launch(fit):
     return [fit["mph"], fit["elevation"], fit["direction"]]
 
 
-def compare(directory, split, detector, solver, models, output):
+def compare(directory, split, detector, solver, models, output, *, temporal=None):
     import cv2
 
     from .trajectory_detect import read_frames
@@ -122,6 +122,7 @@ def compare(directory, split, detector, solver, models, output):
         return dict(
             detector=digest(detector),
             solver=digest(solver),
+            **({"temporal_detector": digest(temporal)} if temporal is not None else {}),
             adapter=digest(Path(__file__)),
             models={k: digest(v) for k, v in models.items()},
             anchor=ANCHOR,
@@ -133,7 +134,13 @@ def compare(directory, split, detector, solver, models, output):
     requests = {name: [] for name in models}
     with ExitStack() as stack:
         predictors = {
-            k: stack.enter_context(bridge(detector, v)) for k, v in models.items()
+            k: stack.enter_context(
+                bridge(
+                    temporal if k == "selected" and temporal is not None else detector,
+                    v,
+                )
+            )
+            for k, v in models.items()
         }
         for index, (uid, info, stream) in enumerate(
             archived_inputs(directory, lock), 1
@@ -149,7 +156,13 @@ def compare(directory, split, detector, solver, models, output):
                 raise ValueError("Unexpected image dimensions")
             times = (np.arange(len(images)) - ANCHOR) / info["fps"]
             for key, predict in predictors.items():
-                (rows,) = predict(images, times, raw, camera.readout)
+                # The second output is a club track. The four v1 panels
+                # only evaluate launch, including abstention on controls.
+                output_rows = predict(images, times, raw, camera.readout)
+                if temporal is not None and key == "selected":
+                    rows, _ = output_rows
+                else:
+                    (rows,) = output_rows
                 requests[key].append(dict(mount, observations=pinhole(camera, rows)))
             if index % 100 == 0:
                 print(index, "clips", flush=True)
@@ -159,7 +172,9 @@ def compare(directory, split, detector, solver, models, output):
         outputs[key] = dict(
             inputs_sha256=lock["inputs_sha256"],
             weights=[run["models"][key]],
-            model="Native regulation detector and AirborneTrack",
+            model="Lead temporal transfer and AirborneTrack"
+            if temporal is not None and key == "selected"
+            else "Native regulation detector and AirborneTrack",
             predictions={fit["id"]: launch(fit) for fit in fits},
         )
     if provenance() != run:
@@ -177,6 +192,11 @@ if __name__ == "__main__":
     parser.add_argument("split", choices=("dev", "test"))
     for key in ("directory", "detector", "solver", "baseline", "selected", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument(
+        "--temporal",
+        type=Path,
+        help="Run the selected temporal bridge off-position on all four panels",
+    )
     args = parser.parse_args()
     compare(
         args.directory,
@@ -185,4 +205,5 @@ if __name__ == "__main__":
         args.solver,
         {"baseline": args.baseline, "selected": args.selected},
         args.output,
+        temporal=args.temporal,
     )
