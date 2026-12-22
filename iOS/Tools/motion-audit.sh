@@ -20,7 +20,7 @@ trap 'rm -f "$scratch/CaptureInfo.swift"; rmdir "$scratch"' EXIT
   echo '}'
 } > "$scratch/CaptureInfo.swift"
 xcrun swiftc -whole-module-optimization \
-  iOS/Core/{StereoFrame,StereoFloor,StereoHandoff,StereoTrial}.swift \
+  iOS/Core/{StereoFrame,StereoFloor,StereoHandoff,StereoTrial,LeadOptics}.swift \
   iOS/Core/{Calibration,Launch,Ball,Spin,HorizontalDelivery,FoamFlight,Placement,Rotation}.swift \
   iOS/App/{Analysis,TrajectoryDetector,ContrastTrack,ContrastCandidates}.swift \
   iOS/App/Experimental/{ClubLab,ClubTrack}.swift \

@@ -15,27 +15,35 @@ enum BallSilhouette {
 
   /// Seed and focal length are on the half sensor. Measure the unteed
   /// regulation ball against the native image at the capture focal length.
-  static func landscapeFit(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double)
+  static func landscapeFit(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
+    leadOptics: LeadOptics? = nil)
     -> (drop: Double, center: Pixel)?
   {
-    guard up.y > 0.20, up.z < 0, abs(simd_length(up) - 1) < 0.01,
-      (550...900).contains(focal), (20...939).contains(ball.x), (20...519).contains(ball.y)
+    let validLens = leadOptics.map { $0.validForUltraWide && focal == $0.fx }
+      ?? (550...900).contains(focal)
+    guard validLens, up.y > 0.20, up.z < 0, abs(simd_length(up) - 1) < 0.01,
+      (20...939).contains(ball.x), (20...519).contains(ball.y)
     else { return nil }
     let x = Int((2 * ball.x + 0.5).rounded(.toNearestOrEven))
     let y = Int((2 * ball.y + 0.5).rounded(.toNearestOrEven))
     let half = min(90, x, y, 1919 - x, 1079 - y)
     let width = 2 * half + 1
     let rect = CGRect(x: x - half, y: y - half, width: width, height: width)
-    guard let patch = average([frame], rect, color: false),
-      let seed = diskSeed(patch, width: width) else { return nil }
     var setup = Calibration.initial
     setup.up = up
     setup.focal = focal
     setup.ball = ball
     let offset = Point(Double(x) - 0.5, Double(y) - 0.5)
-    guard let fit = fit(patch, offset, setup, upper: false, disk: seed, width: width),
-      fit.ball.distance(ball) <= 6 else { return nil }
-    return (fit.height, fit.ball)
+    // White normally separates well from turf in blue. A coloured regulation
+    // ball may need the center-to-mat colour axis, with the same sphere checks.
+    for color in leadOptics == nil ? [false] : [false, true] {
+      guard let patch = average([frame], rect, color: color),
+        let seed = diskSeed(patch, width: width),
+        let fit = fit(patch, offset, setup, upper: false, disk: seed, width: width,
+          leadOptics: leadOptics), fit.ball.distance(ball) <= 6 else { continue }
+      return (fit.height, fit.ball)
+    }
+    return nil
   }
 
   // A tap can miss the center by 12 native pixels. A bright component
@@ -197,7 +205,8 @@ enum BallSilhouette {
   }
 
   // Robust least squares in center x, center y and apparent radius.
-  private static func refine(_ seed: V3, landscape: Bool, _ errors: (V3) -> [Double]) -> V3? {
+  private static func refine(_ seed: V3, landscape: Bool, minimum: Double = 8,
+    _ errors: (V3) -> [Double]) -> V3? {
     var q = seed
     for _ in 0..<12 {
       let r = errors(q)
@@ -214,14 +223,14 @@ enum BallSilhouette {
       let step = a.inverse * b
       q -= step
       guard hypot(q.x, q.y) <= (landscape ? 16 : 8),
-        (8...(landscape ? 80 : 20)).contains(q.z) else { return nil }
+        (minimum...(landscape ? 80 : 20)).contains(q.z) else { return nil }
       if simd_length(step) < 0.001 { break }
     }
     return q
   }
 
   private static func fit(_ patch: [Double], _ offset: Point, _ setup: Calibration, upper: Bool,
-    disk: V3? = nil, width: Int = side)
+    disk: V3? = nil, width: Int = side, leadOptics: LeadOptics? = nil)
     -> Calibration?
   {
     let angles = upper ? 165..<375 : 0..<360
@@ -234,7 +243,8 @@ enum BallSilhouette {
       return Pixel(xy.x, xy.y)
     }
     let focal = setup.focal * 2
-    func ray(_ p: Point) -> V3 { simd_normalize(setup.ray(pixel(p))) }
+    func unnormalized(_ p: Point) -> V3 { leadOptics?.ray(pixel(p)) ?? setup.ray(pixel(p)) }
+    func ray(_ p: Point) -> V3 { simd_normalize(unnormalized(p)) }
     var contour = [Point](), rays = [V3]()
     // Tangent rays lie on a cone with sin(half-angle) = radius / range.
     // Fit the cone in full-resolution focal units, allowing lens distortion.
@@ -247,10 +257,11 @@ enum BallSilhouette {
     if let disk {
       // The local image of a small angular disk at ray length g has
       // magnifications g and g². Convert its area to angular radius.
-      let g = simd_length(setup.ray(pixel(Point(disk.x, disk.y))))
+      let g = simd_length(unnormalized(Point(disk.x, disk.y)))
       q.z /= g * sqrt(g)
+      if let k = leadOptics { q.z *= sqrt(k.fx / k.fy) }
     }
-    for span in [6, 3, 2] {
+    for span in [leadOptics == nil ? 6 : 4, 3, 2] {
       contour.removeAll(keepingCapacity: true)
       let center = Point(q.x, q.y)
       let axis = ray(center)
@@ -260,9 +271,11 @@ enum BallSilhouette {
         if disk != nil {
           // Close side mounts show an ellipse off-axis. Predict each
           // tangent distance from the same sphere, even at the first pass.
-          let along = direction.x * axis.x - direction.y * axis.y
+          let slope = Point(direction.x, direction.y * (leadOptics.map { $0.fx / $0.fy } ?? 1))
+          let scale = simd_length(slope)
+          let along = (slope.x * axis.x - slope.y * axis.y) / scale
           let denominator = sqrt((1 - along * along) * (1 - sine * sine)) - along * sine
-          expected /= axis.z * denominator
+          expected /= axis.z * denominator * scale
         }
         // Leave two pixels beyond the last sample for bicubic interpolation.
         guard expected > Double(span),
@@ -291,7 +304,8 @@ enum BallSilhouette {
       guard contour.count * 5 >= directions.count * 3 else { return nil }
       if disk != nil {
         rays = contour.map(ray)
-        guard let fitted = refine(q, landscape: true, errors) else { return nil }
+        guard let fitted = refine(q, landscape: true, minimum: leadOptics == nil ? 8 : 5, errors)
+        else { return nil }
         q = fitted
       } else {
         guard let fitted = refine(q, landscape: false, { candidate in
@@ -316,7 +330,7 @@ enum BallSilhouette {
     let down = -simd_dot(ray(center), simd_normalize(setup.up))
     let height = setup.tee + radius + down * distance
     let horizontal = distance * sqrt(max(0, 1 - down * down))
-    let steep = disk != nil && setup.up.z < -0.7
+    let steep = disk != nil && (setup.up.z < -0.7 || leadOptics != nil)
     guard down > 0, height >= 0.1, height <= (steep ? 2.5 : 2),
       horizontal >= (steep ? 0.18 : 0.8), horizontal <= 5
     else { return nil }

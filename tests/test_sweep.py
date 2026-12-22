@@ -15,6 +15,37 @@ from vision import (
 
 
 class CameraSweep(unittest.TestCase):
+    def test_driver_posture_preserves_bag_and_split_heights(self):
+        solved = [
+            sweep_plan.strike_heights("Driver", i, lead_driver_tees=True)
+            for i in range(4)
+        ]
+        self.assertEqual(
+            solved, [(0.035, 0.020), (0.040, 0.024), (0.040, 0.024), (0.035, 0.020)]
+        )
+        for club in expansion_plan.CLUB_NAMES:
+            for i in range(4):
+                original = sweep_plan.strike_heights(club, i)
+                self.assertEqual(original, (sweep_plan.TEE.get(club, 0), 0.003))
+                if club != "Driver":
+                    self.assertEqual(
+                        sweep_plan.strike_heights(club, i, lead_driver_tees=True),
+                        original,
+                    )
+                for high in (False, True):
+                    self.assertEqual(
+                        sweep_plan.strike_heights(
+                            club, i, lead_tees=not high, lead_high_tees=high
+                        ),
+                        (sweep_plan.lead_tee(club, i, high=high), 0.003),
+                    )
+        with self.assertRaisesRegex(ValueError, "one tee"):
+            sweep_plan.strike_heights(
+                "Driver", 0, lead_high_tees=True, lead_driver_tees=True
+            )
+        with self.assertRaisesRegex(ValueError, "Unknown delivery"):
+            sweep_plan.strike_heights("Driver", -1, lead_driver_tees=True)
+
     @staticmethod
     def motions():
         return [

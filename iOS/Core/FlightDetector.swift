@@ -104,20 +104,37 @@ struct FlightDetector {
       return output
     }
 
-    func candidates(_ frame: [UInt8]) -> [Candidate] {
+    func candidates(_ frame: [UInt8], temporal: Bool = false) -> [Candidate] {
       guard frame.count == smooth.count else { return [] }
       let image = Self.blur(frame, width: width)
       var active = [UInt8](repeating: 0, count: frame.count)
       var seeds = [Int]()
       let count = frame.count
+      // Lead's temporal model also sees small dark heads next to a shaft
+      // and faint streaks. Disable the faint mask on high-noise frames.
+      let faint: UInt8
+      if temporal {
+        var noise = 0
+        for i in stride(from: width, to: count - width, by: 211) {
+          if abs(Int(image[i]) - Int(smooth[i])) >= 5 { noise += 1 }
+        }
+        faint = noise * 211 * 8 < count ? 128 : 0
+      } else { faint = 0 }
       for i in width..<(count - width) {
         let change = Int(image[i]) - Int(smooth[i])
         if change >= 9 {
           var level: UInt8 = change >= 60 ? 7 : (change >= 28 ? 3 : 1)
           if image[i] >= 201 { level |= 16 }
-          active[i] = level
+          active[i] = level | faint
         } else if change <= -11 {
-          active[i] = 8
+          var level: UInt8 = 8
+          if temporal {
+            if change <= -28 { level |= 32 }
+            if change <= -60 { level |= 64 }
+          }
+          active[i] = level | faint
+        } else if faint != 0 && abs(change) >= 5 {
+          active[i] = faint
         } else { continue }
         seeds.append(i)
       }
@@ -276,7 +293,7 @@ struct FlightDetector {
 
   /// Exposure stretches the image along the flight direction. When several
   /// opposed edges agree, measure across motion to remove that length bias.
-  private static func perpendicular(_ image: [UInt8], hit: SwingObservation, rest: Pixel)
+  static func perpendicular(_ image: [UInt8], hit: SwingObservation, rest: Pixel)
     -> SwingObservation {
     let p = hit.pixel
     guard let d = hit.diameter, d >= 8, p.distance(rest) >= 1.5 * d, inside(image, p, d)

@@ -170,6 +170,7 @@ def delivery(stage, folder, venue, row, state):
 
 def render(rep, app, products, settle):
     rep.orchestrator.step(rt_subframes=1, delta_time=0.0)
+    failures = []
     for attempt in range(8):
         rep.orchestrator.step(
             rt_subframes=8 if settle or attempt else 1, delta_time=0.0
@@ -177,20 +178,32 @@ def render(rep, app, products, settle):
         result = {}
         for view, (_, reader) in products.items():
             image = np.asarray(reader.get_data())
-            if (
+            if image.size == 0 or (image.ndim == 0 and image.item() is None):
+                reason = "missing frame"
+            elif (
                 image.ndim != 3
                 or image.shape[:2] != (540, 960)
                 or image.shape[2] < 3
                 or image.dtype != np.uint8
-                or image[::16, ::16, :3].std() < 2
             ):
+                reason = f"format {image.shape} {image.dtype}"
+            else:
+                sample = image[::16, ::16, :3]
+                spread = sample.std()
+                reason = (
+                    f"uniform mean={sample.mean():.2f} std={spread:.2f}"
+                    if spread < 2
+                    else None
+                )
+            if reason:
+                failures.append(f"{attempt + 1} {view} {reason}")
                 break
             result[view] = image[:, :, :3].copy()
         if len(result) == len(products):
             return result
         for _ in range(4):
             app.update()
-    raise RuntimeError("Invalid RTX buffer")
+    raise RuntimeError("Invalid RTX buffer. " + " | ".join(failures))
 
 
 def capture(rep, app, stage, folder, out, venue, views, rows, probe):

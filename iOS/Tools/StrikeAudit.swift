@@ -22,6 +22,10 @@ enum Assets {
 
 @main enum StrikeAudit {
   static func main() throws {
+    if CommandLine.arguments.dropFirst().first == "--lead-trigger" {
+      try LeadTriggerAudit.run(Array(CommandLine.arguments.dropFirst(2)))
+      return
+    }
     // Binary records. Each fixed-size header is little-endian doubles, followed
     // by 960 × 540 luma frames in sensor order. A fresh monitor per trial
     // prevents carrying a lock, previous club or learned background across clips.

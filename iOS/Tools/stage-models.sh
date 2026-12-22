@@ -31,6 +31,28 @@ PYTHON
 elif [[ "${PLATFORM_NAME:-}" == "iphoneos" ]]; then
   echo "warning: Missing DIMPLE_FLIGHT_DETECTOR. Live regulation shots will have no 3D reading."
 fi
+rm -f "$resources/LeadTemporal.json"
+if [[ -n "${DIMPLE_LEAD_TEMPORAL:-}" ]]; then
+  python3 - "$DIMPLE_LEAD_TEMPORAL" <<'PYTHON'
+import json, sys, math
+with open(sys.argv[1]) as stream:
+    data = json.load(stream)
+if data.get("schema") != "dimple-lead-temporal-1":
+    raise ValueError("Expected a Lead temporal model")
+for layer, width, count in (("temporal",45,12),("first",64,48),("second",48,32),("output",32,8)):
+    for key, size in (("weights",width*count),("bias",count)):
+        v = data[layer][key]
+        if len(v) != size or not all(math.isfinite(x) and abs(x) <= 100 for x in v):
+            raise ValueError(f"Invalid Lead {layer} {key}")
+if not all(len(data[k]) == 103 for k in ("mean", "scale")) or not all(
+    abs(x) < 1e5 for x in data["mean"]
+) or not all(0 < x < 1e6 for x in data["scale"]) or not all(
+    0.05 <= data[k] <= 0.99 for k in ("ballThreshold","clubThreshold")
+):
+    raise ValueError("Invalid Lead normalization or threshold")
+PYTHON
+  cp "$DIMPLE_LEAD_TEMPORAL" "$resources/LeadTemporal.json"
+fi
 voice="$resources/DimpleVoice"
 rm -rf "${voice:?}"
 if [[ -n "${DIMPLE_VOICE_DIR:-}" ]]; then

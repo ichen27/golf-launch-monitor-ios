@@ -6,6 +6,9 @@ struct StrikeCapture {
     let time: Double
     let pixels: Data
     var exposure = 0.0
+    var iso = 0.0
+    var exposureOffset: Double?
+    var optics: LeadOptics?
   }
 
   let id = UUID()
@@ -20,7 +23,9 @@ struct StrikeCapture {
   var sessionID: UUID?
   var placement: StrikeProcessor.Placement?
   var groundScan: [String: Double]?
-  var stereo: StereoCalibration?
+  #if os(iOS)
+    var stereo: StereoCalibration?
+  #endif
   // Raw frames stay untouched. Native detection normalizes only its copy.
   var videoRangeLuma: Bool?
   #if os(iOS)
@@ -29,6 +34,9 @@ struct StrikeCapture {
 
   // Sensor time of a Lead model candidate, never a replacement for measured departure.
   var leadTriggerTime: Double?
+  var leadOptics: LeadOptics?
+  var requestedLeadVideo = false
+  var isUltraWideLead: Bool { !close && foam == nil && leadOptics?.isUltraWide == true }
 
   // Horizontal Close uses one fixed, right-moving setup. Gravity measures
   // tilt and roll only. Yaw depends on following the placement instructions.
@@ -52,7 +60,9 @@ struct StrikeCapture {
   }
 
   var launch: StrikeLaunch? {
-    guard foam == nil, !close || closeGeometryIsValid else { return nil }
+    // Wide detections trigger the temporal window only. A legacy optical fit
+    // must never supply the launch when that model abstains or is missing.
+    guard foam == nil, !isUltraWideLead, !close || closeGeometryIsValid else { return nil }
     // Keep original PTS and pixel coordinates for optical matching and replay.
     // Only the fit uses row time and a level camera basis.
     let midX = Double(width - 1) / 2
@@ -101,21 +111,36 @@ struct StrikeCapture {
       }
     #endif
     if let videoRangeLuma { metadata["videoRangeLuma"] = videoRangeLuma }
+    if let leadOptics {
+      let encoder = JSONEncoder()
+      metadata["leadOptics"] = try JSONSerialization.jsonObject(with: encoder.encode(leadOptics))
+      metadata["frameOptics"] = try JSONSerialization.jsonObject(with: encoder.encode(frames.map(\.optics)))
+      metadata["deviceISO"] = frames.map(\.iso)
+      metadata["exposureOffsetEV"] = try JSONSerialization.jsonObject(
+        with: encoder.encode(frames.map(\.exposureOffset)))
+      metadata["readoutSource"] = assumedReadoutSeconds == 0 ? "unavailable" : "estimated"
+      if requestedLeadVideo { metadata["requestedClipID"] = id.uuidString }
+    }
     if let leadTriggerTime { metadata["leadTriggerSeconds"] = leadTriggerTime }
     if let sessionID { metadata["sessionID"] = sessionID.uuidString }
     if let groundScan { metadata["groundScan"] = groundScan }
-    if let stereo {
-      let encoder = JSONEncoder()
-      encoder.dateEncodingStrategy = .iso8601
-      metadata["stereo"] = try JSONSerialization.jsonObject(with: encoder.encode(stereo))
-    }
     if let placement {
-      metadata["lensCM"] = stereo?.heightMeters.map { Int(($0 * 100).rounded()) } ?? placement.lensCM
+      metadata["lensCM"] = placement.lensCM
       metadata["teeMM"] = placement.teeMM
       if let a = placement.first, let b = placement.second {
         metadata["matAimPixels"] = [[a.x, a.y], [b.x, b.y]]
       }
     }
+    #if os(iOS)
+      if let stereo {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        metadata["stereo"] = try JSONSerialization.jsonObject(with: encoder.encode(stereo))
+        if placement != nil, let height = stereo.heightMeters {
+          metadata["lensCM"] = Int((height * 100).rounded())
+        }
+      }
+    #endif
     if let club, !club.isEmpty { metadata["club"] = club }
     if let foam {
       metadata["practiceBall"] = [
@@ -167,6 +192,7 @@ final class StrikeProcessor {
     // Never arm with a measurement from a different camera session.
     var stereoID: UUID?
     var nativeFlight = false
+    var archiveVideo = false
   }
 
   /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
@@ -189,6 +215,48 @@ final class StrikeProcessor {
         }
       }
     }
+
+    /// Bring warm and sky-blue balls out of similarly bright turf. Keep the
+    /// neutral band around 128 to avoid amplifying chroma noise on white.
+    /// The temporal fit still receives the original luma.
+    func leadAddress(luma: UnsafePointer<UInt8>, stride: Int, aim: Aim, gain: Int,
+      into output: UnsafeMutablePointer<UInt8>) {
+      if stride == 960 { output.update(from: luma, count: 960 * 540) }
+      else {
+        for y in 0..<540 { (output + y * 960).update(from: luma + y * stride, count: 960) }
+      }
+      guard (0..<960).contains(aim.x), (0..<540).contains(aim.y) else { return }
+      let reach = min(270, max(1, aim.zoneRadius)) + 32
+      let left = max(0, Int(aim.x) - reach), right = min(959, Int(aim.x) + reach)
+      for y in max(0, Int(aim.y) - reach)...min(539, Int(aim.y) + reach) {
+        let row = bytes + y * pitch
+        let dest = output + y * 960
+        for x in left...right {
+          var cr = Int(row[2 * x + 1])
+          var cb = Int(row[2 * x])
+          var shade = Int(dest[x])
+          if gain > 1, x > 0, x < 959, y > 0, y < 539 {
+            // Smooth before lifting shadows. This symmetric filter leaves
+            // the center on the sensor grid and avoids amplifying ISO noise.
+            func smooth(_ p: UnsafePointer<UInt8>, step: Int, row: Int) -> Int {
+              let a = Int(p[-step]) + Int(p[step]), b = Int(p[-row]) + Int(p[row])
+              return (4 * Int(p[0]) + a + b + 4) / 8
+            }
+            let c = row + 2 * x
+            cr = smooth(c + 1, step: 2, row: pitch)
+            cb = smooth(c, step: 2, row: pitch)
+            shade = smooth(luma + y * stride + x, step: 1, row: stride)
+          }
+          let color: Int
+          if cb < 80 && cr >= 120 { color = max(80 - cb, cr - 136) }
+          else if cr >= 132 { color = max(0, cr - 136) }
+          else { color = min(24, max(-22, cb - 126)) }
+          // Keep chroma gain bounded in low light. Amplifying color noise
+          // along with luma can make a fixed mat look as though it moved.
+          dest[x] = UInt8(clamping: shade * gain + (gain == 1 ? 2 : 3) * color)
+        }
+      }
+    }
   }
   struct Update {
     let tilt, roll: Double
@@ -200,6 +268,7 @@ final class StrikeProcessor {
     let exposure: Double
     var reviewTime: Double?
     var reviewBall: StrikeSample?
+    var exposureOffset: Double?
   }
   // Keep the camera processor and its portable optical audit independent of model loading.
   struct LeadTrigger {
@@ -211,6 +280,7 @@ final class StrikeProcessor {
   private let leadTrigger: LeadTrigger?
   private var leadFrames = 0
   private var tracker: StrikeTracker?
+  private var addressGain = 1
   private var projection = [UInt8]()
   private var wasAligned = false
   private var frames: [StrikeCapture.Frame] = []
@@ -235,12 +305,17 @@ final class StrikeProcessor {
   }
 
   static let leadTilt = 45.0...75.0
+  static let ultraWideTilt = 33.0...75.0
   static let rollLimit = 1.5
 
-  static func alignment(tilt: Double, roll: Double, close: Bool = false) -> String? {
+  static func alignment(tilt: Double, roll: Double, close: Bool = false, ultraWide: Bool = false) -> String? {
     guard tilt.isFinite, roll.isFinite else { return "Waiting for motion sensors" }
     if abs(roll) > 90 { return "Turn the phone so the top edge points left" }
     if close, abs(tilt - StrikeCapture.closeTilt) > 3 { return "Tilt the camera down to 52°" }
+    if ultraWide && !close {
+      if !ultraWideTilt.contains(tilt) { return "Aim 33°–75° down" }
+      return abs(roll) > rollLimit ? "Level the long edge to within ±1.5°" : nil
+    }
     if tilt < leadTilt.lowerBound { return "Tilt the camera down 45°–75°" }
     if tilt > leadTilt.upperBound { return "Reduce downward tilt to 45°–75°" }
     if abs(roll) > rollLimit { return "Level the long edge to within ±1.5°" }
@@ -312,7 +387,8 @@ final class StrikeProcessor {
   func observe(
     luma: UnsafePointer<UInt8>, width: Int, height: Int, stride: Int, time: Double,
     fov: Double, tilt: Double, roll: Double, aim: Aim?, revision: Int, exposure: Double = 0,
-    chroma: Chroma? = nil, inZone: ((StrikeSample) -> Bool)? = nil
+    chroma: Chroma? = nil, leadOptics: LeadOptics? = nil, iso: Double = 0, exposureOffset: Double? = nil,
+    inZone: ((StrikeSample) -> Bool)? = nil
   ) -> Update? {
     guard width == 960, height == 540, stride >= width, time.isFinite else { return nil }
     if self.revision != revision || time <= lastTime || time - lastTime > 0.025 {
@@ -338,15 +414,29 @@ final class StrikeProcessor {
     var clubEdge: StrikeSample?
     // Show stable detections even during alignment. Never carry a lock or
     // pre-impact frames across a change in capture eligibility.
-    let aligned = Self.alignment(tilt: tilt, roll: roll, close: close) == nil
+    let wide = !close && leadOptics?.validForUltraWide == true
+    let aligned = Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil
       && aim?.editing == false
     if aligned != wasAligned { clear() }
     wasAligned = aligned
-    if let aim, time >= cooldown, !close || aim.direction == 1, (30...110).contains(fov) {
+    if let aim, time >= cooldown, !close || aim.direction == 1, (30...(wide ? 120.0 : 110.0)).contains(fov) {
       if let locked = tracker?.locked, inZone?(locked) == false { clear() }
       if tracker == nil {
         tracker = StrikeTracker(seedX: aim.x, seedY: aim.y, direction: aim.direction,
-          zoneRadius: aim.zoneRadius, foam: aim.foam != nil)
+          zoneRadius: aim.zoneRadius, foam: aim.foam != nil, ultraWide: wide)
+      }
+      if wide, tracker?.locked == nil, (0..<960).contains(aim.x), (0..<540).contains(aim.y) {
+        // Freeze gain at lock. Exposure shifts during a swing must never
+        // create a false foreground against the resting reference.
+        var sum = 0
+        for dy in -3...3 {
+          let y = min(539, max(0, Int(aim.y) + dy * 13))
+          for dx in -3...3 {
+            let x = min(959, max(0, Int(aim.x) + dx * 13))
+            sum += Int(luma[y * stride + x])
+          }
+        }
+        addressGain = sum < 49 * 30 ? 3 : (sum < 49 * 54 ? 2 : 1)
       }
       let samples: [StrikeSample]?
       // Preview a current leading edge only on display frames. Older edges
@@ -354,20 +444,21 @@ final class StrikeProcessor {
       func preview(_ image: UnsafePointer<UInt8>, pitch: Int) -> StrikeSample? {
         guard inZone != nil, time - lastUpdate >= 0.08, pitch == width,
           let tracker, let rest = tracker.locked, rest.time == time,
-          Self.alignment(tilt: tilt, roll: roll, close: close) == nil else { return nil }
+          Self.alignment(tilt: tilt, roll: roll, close: close, ultraWide: wide) == nil else { return nil }
         let plane = StrikeClub.Plane(width: width, height: height, fov: fov, tilt: tilt,
           roll: roll, direction: aim.direction, rest: rest,
           ballMeters: (aim.foam?.diameterMM ?? 42.67) / 1000)
         return StrikeClub.preview(reference: tracker.restingLuma,
           current: UnsafeBufferPointer(start: image, count: width * height), rest: rest, plane: plane)
       }
-      if aim.foam != nil, let chroma, [640, 960].contains(chroma.width),
+      if let chroma, (aim.foam != nil || (wide && chroma.width == 960)), [640, 960].contains(chroma.width),
         chroma.height * 16 == chroma.width * 9, chroma.pitch >= chroma.width * 2
       {
         if projection.isEmpty { projection = [UInt8](repeating: 0, count: width * height) }
         samples = projection.withUnsafeMutableBufferPointer { pixels in
           guard let base = pixels.baseAddress else { return nil }
-          chroma.project(luma: luma, stride: stride, into: base)
+          if aim.foam != nil { chroma.project(luma: luma, stride: stride, into: base) }
+          else { chroma.leadAddress(luma: luma, stride: stride, aim: aim, gain: addressGain, into: base) }
           let result = tracker?.process(luma: base, width: width, height: height, stride: width,
             time: time, closeFOV: close ? fov : nil, inZone: inZone)
           clubEdge = preview(UnsafePointer(base), pitch: width)
@@ -375,7 +466,7 @@ final class StrikeProcessor {
         }
       } else {
         let cue = leadCandidate(luma, stride: stride, direction: aim.direction, elapsed: elapsed,
-          eligible: aligned && aim.foam == nil)
+          eligible: aligned && aim.foam == nil && !wide)
         samples = tracker?.process(luma: luma, width: width, height: height, stride: stride,
           time: time, closeFOV: close ? fov : nil, inZone: inZone, leadCue: cue)
         clubEdge = preview(luma, pitch: stride)
@@ -401,7 +492,9 @@ final class StrikeProcessor {
         } else {
           for row in 0..<height { pixels.append(luma.advanced(by: row * stride), count: width) }
         }
-        frames.append(.init(time: time, pixels: pixels, exposure: exposure.isFinite ? exposure : 0))
+        frames.append(.init(time: time, pixels: pixels, exposure: exposure.isFinite ? exposure : 0,
+          iso: iso.isFinite ? iso : 0, exposureOffset: exposureOffset?.isFinite == true ? exposureOffset : nil,
+          optics: leadOptics))
         while frames.count > 52 || time - frames[0].time > 0.21 { frames.removeFirst() }
       }
       if let samples, let pose {
@@ -410,7 +503,9 @@ final class StrikeProcessor {
           tilt: pose.tilt, roll: pose.roll, direction: aim.direction, close: close,
           closeDriver: close && (aim.club.map { $0 == "Driver" } ?? closeDriver),
           foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
-          placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue)
+          placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue,
+          leadOptics: frames.last(where: { $0.time <= (samples.first?.time ?? time) })?.optics ?? leadOptics,
+          requestedLeadVideo: wide && aim.foam == nil && aim.archiveVideo && aim.sessionID != nil)
         // Preserve covered departures for the native 3D fit and no-read
         // archive. Legacy review still needs its independent qualification.
         if aim.nativeFlight || tracker?.recoveredCover != true || candidate.launch != nil {
@@ -430,6 +525,7 @@ final class StrikeProcessor {
     return Update(
       tilt: tilt, roll: roll, ball: aligned ? tracker?.locked : nil, detected: tracker?.detected,
       clubEdge: clubEdge, placementError: tracker?.placementError,
-      burst: burst, exposure: exposure, reviewTime: reviewTime, reviewBall: reviewBall)
+      burst: burst, exposure: exposure, reviewTime: reviewTime, reviewBall: reviewBall,
+      exposureOffset: exposureOffset)
   }
 }

@@ -153,6 +153,18 @@ def _resolve_pose(view, up, focal, height, tee, configured, ball, line, setup=No
 
 def measure(view, record, probe, expected_times=None):
     """Check decoded metadata against Dimple. Keep the integer packet clock."""
+    if view not in ("behind", "trail"):
+        raise ValueError("Use the Lead burst for impact geometry")
+    timing = video_clock(view, record, probe, expected_times)
+    pose = _pose(view, record)
+    readout = pose["configured_readout_s"]
+    if readout is not None and not abs(readout) <= 1 / timing["fps"]:
+        raise ValueError("Invalid configured sensor readout")
+    return dict(**timing, **pose)
+
+
+def video_clock(view, record, probe, expected_times=None):
+    """Check the encoded packet clock independently of camera pose."""
     if len(probe["streams"]) != 1:
         raise ValueError("Expected exactly one silent video stream")
     s = probe["streams"][0]
@@ -162,7 +174,7 @@ def measure(view, record, probe, expected_times=None):
     )
     fps = c["fps"]
     if (
-        view not in ("behind", "trail")
+        view not in ("behind", "trail", "lead")
         or s["codec_type"] != "video"
         or s["codec_name"] != "h264"
         or s["has_b_frames"] != 0
@@ -176,10 +188,6 @@ def measure(view, record, probe, expected_times=None):
         or not 0 < c["iso"] < math.inf
     ):
         raise ValueError("MOV or setup does not match Dimple capture")
-    pose = _pose(view, record)
-    readout = pose["configured_readout_s"]
-    if readout is not None and not abs(readout) <= 1 / fps:
-        raise ValueError("Invalid configured sensor readout")
     base = Fraction(s["time_base"])
     if base.numerator != 1:
         raise ValueError("Expected ticks per second")
@@ -207,7 +215,6 @@ def measure(view, record, probe, expected_times=None):
         raise ValueError("Missing initial keyframe or bitrate")
     return dict(
         view=view,
-        **pose,
         **{key: s.get(key) for key in FORMAT},
         rotation_deg=rotation,
         fps=fps,
@@ -226,6 +233,11 @@ def measure(view, record, probe, expected_times=None):
 
 def extract(view, movie, record, expected_times=None):
     """Read packet headers only. Camera values describe the saved snapshot."""
+    return measure(view, record, probe_movie(movie), expected_times)
+
+
+def probe_movie(movie):
+    """Read packet headers only, leaving image data on the original device."""
     fields = ",".join((*FORMAT, "codec_type", "time_base", "bit_rate", "nb_frames"))
     entries = f"stream={fields}:stream_side_data=rotation:packet=pts,flags"
     data = subprocess.check_output(
@@ -240,7 +252,7 @@ def extract(view, movie, record, expected_times=None):
             str(Path(movie).resolve()),
         ]
     )
-    return measure(view, record, json.loads(data), expected_times)
+    return json.loads(data)
 
 
 def summarize(clips):

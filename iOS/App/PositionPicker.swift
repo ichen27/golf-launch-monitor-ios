@@ -58,7 +58,7 @@ enum PhonePosition: String {
     case .trail:
       return "Facing the target, place the phone behind the ball and to the right. Turn the top edge left to frame the clubhead and early flight."
     case .lead:
-      return "Mount the phone high across from you, just ahead of the ball and clear of the shot. Turn the top edge left. Tilt down 45°–75° and keep the long edge level."
+      return "Mount across from you, slightly ahead of the ball and clear of the swing. Turn the top edge left, level the long edge and aim about 45° down. Leave room for flight."
     }
   }
 }
@@ -80,7 +80,7 @@ struct PositionPicker: View {
         Label(selection.title, systemImage: selection == .behind ? "iphone" : "iphone.landscape")
           .font(.title3.bold()).accessibilityIdentifier("positionTitle")
         if selection == .lead && !recordOnly {
-          Text("Regulation for play · Foam for replay only")
+          Text("Regulation · 0.5× at 240 fps when available. Foam uses 1× for replay.")
             .font(.footnote.weight(.semibold)).foregroundStyle(caution)
             .accessibilityIdentifier("leadNotice")
         }

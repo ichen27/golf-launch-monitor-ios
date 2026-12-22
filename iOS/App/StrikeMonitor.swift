@@ -1,6 +1,10 @@
 import SwiftUI
 import simd
 
+private extension LeadOptics {
+  var previewIntrinsics: (fx: Double, fy: Double, cx: Double, cy: Double) { (fx, fy, cx, cy) }
+}
+
 /// The impact camera uses the unrotated 960 × 540 sensor. Work in the same
 /// right, up, optical-forward basis as Calibration. A tapped aim is a line
 /// on the mat, not an image-space slope through the center of the box.
@@ -8,23 +12,31 @@ struct StrikeGround {
   let calibration: Calibration
   let forward: V3
   let guide: GroundGuide
+  let optics: LeadOptics?
   private let half: Double
   private let run: Double
 
   init?(aim: StrikeProcessor.Aim, fov: Double, tilt: Double, roll: Double, close: Bool,
-    stereo: StereoCalibration? = nil) {
-    guard let placement = aim.placement, (30...110).contains(fov), (10...85).contains(tilt),
+    stereo: StereoCalibration? = nil, leadOptics: LeadOptics? = nil) {
+    let wide = !close && leadOptics?.validForUltraWide == true
+    guard let placement = aim.placement, (30...(wide ? 120.0 : 110.0)).contains(fov), (10...85).contains(tilt),
       roll.isFinite, (50...250).contains(placement.lensCM), Calibration.teeRangeMM.contains(placement.teeMM)
     else { return nil }
     if let id = aim.stereoID {
       guard let stereo, stereo.trial.id == id, stereo.heightMeters != nil,
         stereo.position == (close ? .closeTrail : .lead) else { return nil }
     } else if stereo?.heightMeters != nil { return nil }
+    let k = wide ? (stereo?.heightMeters != nil ? stereo?.trial.ballSetup?.leadOptics : leadOptics) : nil
+    if stereo?.heightMeters != nil {
+      guard wide == (stereo?.trial.ballSetup?.leadOptics != nil) else { return nil }
+      if let k, let leadOptics, !k.sameMount(as: leadOptics) { return nil }
+    }
+    self.optics = k
     let pitch = tilt * .pi / 180
     let bank = roll * .pi / 180
     var c = Calibration.initial
     c.up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
-    c.focal = stereo?.focalPixels.map { $0 / 2 } ?? 480 / tan(fov * .pi / 360)
+    c.focal = k?.fx ?? stereo?.focalPixels.map { $0 / 2 } ?? 480 / tan(fov * .pi / 360)
     c.height = stereo?.heightMeters ?? Double(placement.lensCM) / 100
     c.tee = Double(placement.teeMM) / 1000
     c.ball = Pixel(aim.x, aim.y)
@@ -34,7 +46,7 @@ struct StrikeGround {
     let heading: V3
     if let first = placement.first, let second = placement.second {
       func onMat(_ pixel: Pixel) -> V3? {
-        let ray = c.ray(pixel)
+        let ray = k?.ray(pixel) ?? c.ray(pixel)
         let down = -simd_dot(ray, c.up)
         guard down > 0.01 else { return nil }
         return ray * (c.height / down)
@@ -48,7 +60,7 @@ struct StrikeGround {
     let half = Double(aim.zoneRadius)
     let run = close ? 1.4 : 1.9
     guard let guide = GroundGuide(calibration: c, center: c.ball, half: half, forward: heading,
-      ball: nil, length: run, wallHeight: 0.18) else { return nil }
+      ball: nil, length: run, wallHeight: 0.18, intrinsics: k?.previewIntrinsics) else { return nil }
     self.calibration = c
     self.forward = heading
     self.guide = guide
@@ -63,15 +75,22 @@ struct StrikeGround {
     guard let value, let placement = burst.placement, value.heightMeters != nil else { return value }
     // StrikeCamera has already verified the live format. Use the pose at
     // lock, rather than the pose when a later callback delivers the burst.
-    let captured = value.snapshot(up: burst.sensorUp, fps: value.trial.configuredFPS ?? 0,
+    var captured = value.snapshot(up: burst.sensorUp, fps: value.trial.configuredFPS ?? 0,
       width: value.trial.highSpeed?.width ?? 0, height: value.trial.highSpeed?.height ?? 0)
+    let setup = value.trial.ballSetup?.leadOptics
+    if burst.isUltraWideLead || setup != nil {
+      guard let setup, let actual = burst.leadOptics, actual.validForUltraWide, setup.sameMount(as: actual) else {
+        captured.invalidate("Camera changed. Repeat ball setup.")
+        return captured
+      }
+    }
     guard let rest = burst.samples.first else { return captured }
     var forward: V3?
     if placement.first != nil, placement.second != nil {
       let aim = StrikeProcessor.Aim(x: rest.x, y: rest.y, direction: burst.direction,
         foam: burst.foam, placement: placement, stereoID: captured.trial.id)
       forward = StrikeGround(aim: aim, fov: burst.fov, tilt: burst.tilt, roll: burst.roll,
-        close: burst.close, stereo: captured)?.forward
+        close: burst.close, stereo: captured, leadOptics: burst.leadOptics)?.forward
     }
     return captured.withBall(pixel: Pixel(rest.x, rest.y), teeMeters: Double(placement.teeMM) / 1000,
       radiusMeters: (burst.foam?.diameterMM ?? 42.67) / 2000, forward: forward)
@@ -80,16 +99,19 @@ struct StrikeGround {
   func following(_ ball: StrikeSample?) -> GroundGuide {
     guard let ball else { return guide }
     return GroundGuide(calibration: calibration, center: calibration.ball, half: half,
-      forward: forward, ball: Pixel(ball.x, ball.y), length: run, wallHeight: 0.18) ?? guide
+      forward: forward, ball: Pixel(ball.x, ball.y), length: run, wallHeight: 0.18,
+      intrinsics: optics?.previewIntrinsics) ?? guide
   }
 
   /// Cross-check the entered height against the observed ball size, correcting
   /// off-axis enlargement like StrikeClub.Plane. This is advisory only.
   func lensEstimateCM(_ ball: StrikeSample) -> Double? {
-    guard contains(ball), (9...84).contains(ball.diameter) else { return nil }
+    guard contains(ball), ((optics == nil ? 9.0 : 7.0)...84).contains(ball.diameter) else { return nil }
     let c = calibration
-    let ray = c.ray(Pixel(ball.x, ball.y))
-    let depth = 2 * c.ballRadius * c.focal * sqrt(simd_length(ray)) / ball.diameter
+    let pixel = Pixel(ball.x, ball.y)
+    let ray = optics?.ray(pixel) ?? c.ray(pixel)
+    let focal = optics.map { sqrt($0.fx * $0.fy) } ?? c.focal
+    let depth = 2 * c.ballRadius * focal * sqrt(simd_length(ray)) / ball.diameter
     let estimate = c.tee + c.ballRadius - depth * simd_dot(ray, c.up)
     return estimate.isFinite && estimate > 0 ? 100 * estimate : nil
   }
@@ -203,11 +225,15 @@ final class StrikeConfig {
 
   func markSetupBall(_ pixel: Pixel) {
     guard ballSetupActive, (20...939).contains(pixel.x), (20...519).contains(pixel.y) else { return }
+    centerZone(on: pixel)
+    refresh()
+    probeSetupBall(pixel)
+  }
+
+  private func centerZone(on pixel: Pixel) {
     placedZone = true
     let r = Double(Self.zoneRadius)
     zoneCenter = CGPoint(x: min(959 - r, max(r, pixel.x)), y: min(539 - r, max(r, pixel.y)))
-    refresh()
-    probeSetupBall(pixel)
   }
 
   private func probeSetupBall(_ seed: Pixel) {
@@ -274,18 +300,56 @@ final class StrikeConfig {
   @Published private(set) var stripNote: String?
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
+  @Published private(set) var prefersUltraWide = true
+  @Published private(set) var ultraWide = false
+  var leadAngleRange: String { ultraWide ? "33°–75°" : "45°–75°" }
+  var leadBallRange: ClosedRange<Double> { ultraWide ? 7.0...22.0 : 13.0...26.0 }
+  var requestedUltraWide: Bool { !close && !useFoam && prefersUltraWide }
+  var canChangeLens: Bool {
+    !close && !useFoam && !watching && !keeping && !checkingStereo && !marking
+      && !reviewing && !captureLocked && !saveFailed && !unsaved
+  }
+
+  func selectLeadLens(ultraWide: Bool) {
+    guard canChangeLens, ultraWide != prefersUltraWide, config.beginEdit() else { return }
+    prefersUltraWide = ultraWide
+    restartLens()
+  }
+
+  private func restartLens() {
+    let restart = active || status != nil
+    stop()
+    clearAim()
+    stereo = nil
+    wantsStereo = true
+    reportWarning = nil
+    if restart { start() }
+  }
   @Published private(set) var update: StrikeProcessor.Update?
   private(set) var ground: StrikeGround?
   private(set) var surface = SurfaceMap()
   @Published private(set) var lensCM: Int
   @Published private(set) var lensHeight: SideLensHeight?
 
+  // Load a manual entry only after the physical camera is known. A device
+  // can supply Main even when the requested 240 fps Ultra Wide is missing.
+  func openedCamera(rate: Int, ultraWide: Bool) {
+    self.rate = rate
+    self.ultraWide = ultraWide
+    guard !close else { return }
+    let measured = SideLensHeight.load(.lead, defaults: defaults, ultraWide: ultraWide)
+    let changed = lensHeight != measured
+    lensHeight = measured
+    lensCM = measured?.centimeters ?? 160
+    if changed { refresh() }
+  }
+
   func setLensHeight(_ value: SideLensHeight) {
     guard !close, !watching, !captureLocked, !reviewing, !checkingStereo else { return }
     useManualHeight()
     lensHeight = value
     lensCM = value.centimeters
-    value.save(.lead, defaults: defaults)
+    value.save(.lead, defaults: defaults, ultraWide: ultraWide)
     refresh()
   }
 
@@ -296,7 +360,7 @@ final class StrikeConfig {
   private var placedZone = false
   private var pose: SIMD2<Double>?
 
-  var mountLevel: MountLevel? { MountLevel(pose: pose, close: close) }
+  var mountLevel: MountLevel? { MountLevel(pose: pose, close: close, ultraWide: ultraWide) }
   var showMountGuide: Bool {
     guard !watching, !reviewing, !marking, status == nil else { return false }
     return needsStereo || (pose != nil && mountIssue != nil)
@@ -310,6 +374,10 @@ final class StrikeConfig {
   @Published var useFoam: Bool {
     didSet {
       SetupBallPreference.save(useFoam ? SetupBallPreference.foamProfile() : nil)
+      if !close, prefersUltraWide, useFoam != oldValue, active {
+        restartLens()
+        return
+      }
       camera.setFoamExposure(useFoam)
       if useFoam && (ballSetupActive || ballCalibrated) {
         cancelBallSetup()
@@ -349,7 +417,12 @@ final class StrikeConfig {
     self.close = close
     let selected = scan?.position == (close ? .trail : .lead) ? scan : nil
     pendingScan = selected
+    _prefersUltraWide = Published(initialValue: !close && selected == nil)
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
+      // The existing camera-free setup fixture supplies a Main-lens preview.
+      if CommandLine.arguments.contains("-testImpactSetup") {
+        _prefersUltraWide = Published(initialValue: false)
+      }
       wantsStereo = selected?.hasReference == true || CommandLine.arguments.contains("-ballGuideFixture")
     #else
       wantsStereo = selected == nil || selected?.hasReference == true
@@ -370,29 +443,38 @@ final class StrikeConfig {
       luma, w, h, stride, time, fov, tilt, roll, exposure, chroma, limited in
       let (aim, revision, marked) = config.snapshot()
       let stereo = camera?.currentStereo
+      let optics = camera?.leadOptics
       let ground = aim.flatMap {
-        StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close, stereo: stereo)
+        StrikeGround(aim: $0, fov: fov, tilt: tilt, roll: roll, close: close, stereo: stereo,
+          leadOptics: optics)
       }
       let update = processor.observe(
         luma: luma, width: w, height: h, stride: stride, time: time, fov: fov,
         tilt: tilt, roll: roll, aim: ground == nil ? nil : aim, revision: revision,
-        exposure: exposure, chroma: chroma, inZone: ground?.contains)
+        exposure: exposure, chroma: chroma, leadOptics: optics, iso: camera?.deviceISO ?? 0,
+        exposureOffset: camera?.exposureOffset, inZone: ground?.contains)
       guard config.noteFrame(revision: revision, collecting: processor.collectingFlight,
         committed: update?.burst != nil), let update else { return }
-      if let lastSeen = update.reviewTime, let aim, let session = aim.sessionID {
+      // Reuse the already-running compressed ring. The review-only movie shares
+      // the burst UUID and never gets a second analysis, score, or trigger.
+      let companion = update.burst?.requestedLeadVideo == true ? update.burst : nil
+      let companionID = companion?.id
+      if let lastSeen = companion?.samples.first?.time ?? update.reviewTime,
+        let aim, let session = aim.sessionID {
         camera?.keepReview(club: aim.club ?? "", golferID: golferID, session: session,
-          lastSeen: lastSeen, now: time, placement: aim.placement, ball: update.reviewBall,
-          forward: aim.placement?.second == nil ? nil : ground?.forward) { [weak self] result in
+          lastSeen: lastSeen, now: time, placement: aim.placement, ball: companion?.samples.first ?? update.reviewBall,
+          forward: aim.placement?.second == nil ? nil : ground?.forward, burstID: companionID) { [weak self] result in
           guard let self, self.watching, !self.keeping,
             (self.sessionID ?? self.standaloneID) == session else { return }
           switch result {
           case .success:
-            let message = "Possible swing saved in Clips · review only"
+            let message = companionID == nil ? "Possible swing saved in Clips · review only"
+              : "0.5× video saved in Clips"
             self.historyStatus = message
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
               if self?.historyStatus == message { self?.historyStatus = "" }
             }
-          case .failure(let error): self.historyStatus = error.localizedDescription
+          case .failure(let error): self.historyStatus = "Video unavailable. " + error.localizedDescription
           }
         }
       }
@@ -442,7 +524,9 @@ final class StrikeConfig {
       self?.previewTime = time
       self?.preview = frame
     }
-    camera.onRate = { [weak self] in self?.rate = $0 }
+    camera.onRate = { [weak self] rate, wide in
+      self?.openedCamera(rate: rate, ultraWide: wide)
+    }
     camera.onStatus = { [weak self] error in
       guard let self else { return }
       // Let the failed Main probe finish and save the stereo report first.
@@ -483,7 +567,7 @@ final class StrikeConfig {
       }
       pendingScan = nil
     }
-    camera.start()
+    camera.start(preferUltraWide: requestedUltraWide)
     camera.setHistoryEnabled(watching)
     camera.setStereo(stereo)
   }
@@ -503,14 +587,19 @@ final class StrikeConfig {
     checkingAR = false
     checkingStereo = false
     steadySince = nil
-    if usesStereo {
+    if usesStereo || ultraWide {
       stereo = nil
+      if ultraWide {
+        watching = false
+        wantsStereo = true
+      }
       clearAim()
     }
     config.set(nil)
     camera.setHistoryEnabled(false)
     preview = nil
     rate = 0
+    ultraWide = false
     ground = nil
     update = nil
     pose = nil
@@ -536,6 +625,7 @@ final class StrikeConfig {
   func acceptMatScan(_ scan: MatScanSnapshot) {
     guard !active, scan.position == (close ? .trail : .lead) else { return }
     pendingScan = scan
+    prefersUltraWide = false
     stereo = nil
     wantsStereo = scan.hasReference
     reportWarning = nil
@@ -549,6 +639,7 @@ final class StrikeConfig {
 
   func checkStereo() {
     guard canCheckStereo, config.beginEdit() else { return }
+    prefersUltraWide = false
     beginCheck(ar: false)
     stereoCheck.run(horizontal: true, release: camera.releaseForScan, startMain: { [weak self] in
       self?.camera.start()
@@ -601,6 +692,12 @@ final class StrikeConfig {
       }
     }
     pendingScan = nil
+    if calibration.heightMeters != nil, trial.ballSetup?.leadOptics?.isUltraWide == true,
+      let ball = trial.ballSetup?.centers.last {
+      // A fresh automatic lock can be offset from the initial search box.
+      // Prefer the measured ball over unrelated bright circles when arming.
+      centerZone(on: ball)
+    }
     stereo = calibration
     camera.setStereo(calibration)
     refresh()
@@ -659,7 +756,7 @@ final class StrikeConfig {
         }
       }
     }
-    if wantsStereo, stereo == nil, canCheckStereo {
+    if wantsStereo, stereo == nil, canCheckStereo, !ultraWide {
       let now = ProcessInfo.processInfo.systemUptime
       if let anchor = steadyPose, simd_distance(anchor, SIMD2(tilt, roll)) > 0.4 { steadySince = nil }
       if let steadySince, now - steadySince >= 0.5 {
@@ -677,8 +774,8 @@ final class StrikeConfig {
   }
 
   // Never round a reading back into the accepted range while setup is blocked.
-  static func angleReadout(tilt: Double, roll: Double) -> (tilt: String, roll: String) {
-    let limits = StrikeProcessor.leadTilt
+  static func angleReadout(tilt: Double, roll: Double, ultraWide: Bool = false) -> (tilt: String, roll: String) {
+    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : StrikeProcessor.leadTilt
     var down = String(format: "%.1f°", tilt)
     var bank = String(format: "%+.1f°", roll)
     if !limits.contains(tilt), limits.contains((tilt * 10).rounded() / 10) {
@@ -692,20 +789,21 @@ final class StrikeConfig {
 
   var mountIssue: String? {
     guard let pose, pose.x.isFinite, pose.y.isFinite else { return "Waiting for camera and motion data…" }
-    guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close)
+    guard let adjustment = StrikeProcessor.alignment(tilt: pose.x, roll: pose.y, close: close, ultraWide: ultraWide)
     else { return nil }
     if close || abs(pose.y) > 90 {
       return adjustment + String(format: " · %.1f° down · %+.1f° roll", pose.x, pose.y)
     }
     // Keep the live readout off the capture queue. The targets are suggestions,
     // and alignment above still accepts the full calibrated range.
-    let angles = Self.angleReadout(tilt: pose.x, roll: pose.y)
+    let angles = Self.angleReadout(tilt: pose.x, roll: pose.y, ultraWide: ultraWide)
     let tilt: String
-    if StrikeProcessor.leadTilt.contains(pose.x) {
+    let limits = ultraWide ? StrikeProcessor.ultraWideTilt : StrikeProcessor.leadTilt
+    if limits.contains(pose.x) {
       tilt = "Tilt \(angles.tilt) in range"
     } else {
-      let action = pose.x < StrikeProcessor.leadTilt.lowerBound ? "Tilt down" : "Reduce tilt"
-      tilt = "\(action) to 58° · now \(angles.tilt)"
+      let action = pose.x < limits.lowerBound ? "Tilt down" : "Reduce tilt"
+      tilt = "\(action) to \(ultraWide ? 45 : 58)° · now \(angles.tilt)"
     }
     // With the phone's top edge left, positive roll puts the left end lower.
     let end = pose.y > 0 ? "left" : "right"
@@ -723,6 +821,7 @@ final class StrikeConfig {
     if needsStereo {
       if let mountIssue { return mountIssue }
       if ballSetupActive { return ballSetupNote }
+      if ultraWide { return "Recheck the ball on 0.5× or enter the lens height." }
       if stereo != nil { return "Retry stereo, scan the mat with AR or use manual height." }
       return "Hold still with the floor in view for stereo setup."
     }
@@ -732,7 +831,10 @@ final class StrikeConfig {
       ? "Tap the near end of a mat edge parallel to play."
       : "Tap farther along the same edge toward the target.") }
     if resetAfterMotion { return "Phone moved. Box and aim reset.\nPlace the box, then tap Align target." }
-    if !close && target == nil { return "Move the box onto the mat, then tap Align target." }
+    if !close && target == nil {
+      return ultraWide ? "Keep the ball near the first third of the view. Tap Align target."
+        : "Move the box onto the mat, then tap Align target."
+    }
     guard let update else { return "Waiting for camera and motion data…" }
     guard ground != nil else { return "Move the box onto the mat and realign the target." }
     return update.placementError
@@ -799,7 +901,7 @@ final class StrikeConfig {
     guard watching, canStart, !reviewing, !config.clubLocked,
       let update, let ball = update.ball else { return false }
     if useFoam { return true }
-    return close ? TrailImpact.usableExposure(update.exposure) : (13...26).contains(ball.diameter)
+    return close ? TrailImpact.usableExposure(update.exposure) : leadBallRange.contains(ball.diameter)
   }
 
   func keepHistory() {
@@ -855,8 +957,9 @@ final class StrikeConfig {
       editing: !watching || marking, club: club, sessionID: sessionID ?? standaloneID,
       placement: .init(lensCM: lensCM, teeMM: teeMM,
         first: firstMark.map { Pixel($0.x, $0.y) }, second: target.map { Pixel($0.x, $0.y) }),
-      stereoID: usesStereo ? stereo?.trial.id : nil, nativeFlight: !close && !useFoam)
-    config.set(aim, marked: !close && !useFoam && opticalEnabled)
+      stereoID: usesStereo ? stereo?.trial.id : nil, nativeFlight: !close && !useFoam,
+      archiveVideo: autoSave || sessionID != nil)
+    config.set(aim, marked: !close && !useFoam && !ultraWide && opticalEnabled)
     #if targetEnvironment(simulator)
       // Exercise the standard geometry and readiness gates without injecting a ball or a shot.
       if active, CommandLine.arguments.contains("-testImpactSetup") {
@@ -915,7 +1018,7 @@ final class StrikeConfig {
       abs(original.focal - fresh.original.focal) < 1,
       simd_distance(original.up, fresh.original.up) < 0.016, strip.agrees(with: fresh),
       (far.x - near.x) * direction >= 90, abs(far.y - near.y) <= abs(far.x - near.x) * 0.6,
-      (try? LiveBall3D.checkAim(proposed, mount: stereo)) != nil, config.beginEdit()
+      (try? LiveBall3D.checkAim(proposed, mount: stereo, leadOptics: ground?.optics)) != nil, config.beginEdit()
     else {
       cancelStrip()
       stripNote = "Check both mat edges again. Aim unchanged."
@@ -970,7 +1073,7 @@ final class StrikeConfig {
       if !close, !useFoam, var c = ground?.calibration {
         c.matStart = Pixel(firstMark.x, firstMark.y)
         c.target = Pixel(point.x, point.y)
-        do { try LiveBall3D.checkAim(c, mount: stereo) }
+        do { try LiveBall3D.checkAim(c, mount: stereo, leadOptics: ground?.optics) }
         catch { markError = error.localizedDescription; return }
       }
       let newDirection = dx > 0 ? 1.0 : -1.0
@@ -1080,11 +1183,13 @@ final class StrikeConfig {
         }
         return "Ball locked · Ready"
       }
-      if ball.diameter > 26 { return "Ball locked · Move back for more flight" }
-      if ball.diameter < 13 { return "Ball locked · Move closer for detail" }
+      if ball.diameter > leadBallRange.upperBound { return "Ball locked · Move back for more flight" }
+      if ball.diameter < leadBallRange.lowerBound { return "Ball locked · Move closer for detail" }
+      if ultraWide, (update.exposureOffset ?? 0) < -0.7 { return "Ready · Add light for clearer motion" }
       return "Ball locked · Ready"
     }
     return useFoam ? "Place the foam ball in the box · Keep the club clear"
+      : ultraWide ? "Place a bright ball in the box · Keep the club clear"
       : "Place a white ball in the box · Keep the club clear"
   }
 }

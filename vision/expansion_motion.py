@@ -97,7 +97,9 @@ def _rotate(matrices):
     return Rotation.from_matrix(r.reshape(-1, 3, 3)).as_matrix().reshape(r.shape)
 
 
-def _pose(stage, club, rate, aim, ball, vertices):
+def _pose(stage, club, rate, aim, ball, vertices, *, sole_at_impact_m=0.003):
+    if not 0 <= sole_at_impact_m <= 0.025:
+        raise ValueError("Invalid target sole height")
     joints, gear = _sample(stage, _clock(rate))
     rotations, axes = _rotate(joints), _rotate(gear)
     body = joints[:, :, 3, :3].copy()
@@ -105,7 +107,7 @@ def _pose(stage, club, rate, aim, ball, vertices):
     # Shorter club needs a slightly deeper crouch. Keep the original planted
     # feet, heel lift and leg lengths by solving both knees again.
     sole = grip[_HIT, 1] + (vertices @ axes[_HIT, 1]).min()
-    dy = 0.003 - sole
+    dy = sole_at_impact_m - sole
     if dy > 0.001:
         # Straighten the upper body to fit a longer shaft. Keep the original
         # spine anchor above the pelvis, both wrist sockets and planted feet.
@@ -122,7 +124,7 @@ def _pose(stage, club, rate, aim, ball, vertices):
                 spine[_HIT, 1]
                 + row @ (grip[_HIT] - spine[_HIT])
                 + (vertices @ (row @ axes[_HIT])).min()
-            ) - 0.003
+            ) - sole_at_impact_m
 
         bend = brentq(clearance, -26, 0)
         # Keep the fitted posture at address and through the follow-through.

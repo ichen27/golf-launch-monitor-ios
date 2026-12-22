@@ -130,7 +130,13 @@ def setup(root, item):
 
 
 def frames(video, marker, pts):
+    return window(video, marker, pts, before=2)[0]
+
+
+def window(video, marker, pts, *, before):
     """One short bounded decode. Check every displayed timestamp against packets."""
+    if before not in (2, 12):
+        raise ValueError("Expected native or temporal pre-roll")
     cmd = [
         "ffmpeg",
         "-nostdin",
@@ -146,7 +152,7 @@ def frames(video, marker, pts):
         "-filter_threads",
         "1",
         "-ss",
-        str(max(0, marker - 0.028)),
+        str(max(0, marker - (0.028 if before == 2 else 0.070))),
         "-i",
         str(video),
         "-map",
@@ -154,7 +160,7 @@ def frames(video, marker, pts):
         "-vf",
         "scale=960:540:flags=area,format=gray,showinfo=checksum=0",
         "-frames:v",
-        "35",
+        str(35 if before == 2 else 48),
         "-fps_mode",
         "passthrough",
         "-threads",
@@ -177,12 +183,14 @@ def frames(video, marker, pts):
         raise ValueError("Unexpected decoded clock")
     index = int(np.argmin(abs(clock - TIMEBASE * marker)))
     if (
-        not 2 <= index < len(images) - 24
+        not before <= index < len(images) - 24
         or abs(clock[index] - TIMEBASE * marker) > 1
         or not np.array_equal(clock[index + TICKS] - clock[index], pts)
     ):
         raise ValueError("Packet and decode clocks disagree")
-    return images[index - 2 : index + 25]
+    return images[index - before : index + 25], clock[
+        index - before : index + 25
+    ] - clock[index]
 
 
 def observe(camera, tee_mm, pts, images, models, token):

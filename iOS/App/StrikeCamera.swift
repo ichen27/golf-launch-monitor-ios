@@ -13,7 +13,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma, Bool) -> Void)?
   var onPreview: ((CGImage, Double) -> Void)?
   var onStatus: ((String) -> Void)?
-  var onRate: ((Int) -> Void)?
+  var onRate: ((Int, Bool) -> Void)?
   var onHistoryError: ((String) -> Void)?
   var onStereoExpired: ((StereoCalibration) -> Void)?
 
@@ -31,6 +31,11 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var observers: [NSObjectProtocol] = []
   private var foamExposure = false
   private var formatOptics: MainCameraOptics?
+  private var ultraWide = false
+  private var corrected = false
+  private(set) var leadOptics: LeadOptics?
+  private(set) var deviceISO = 0.0
+  private(set) var exposureOffset = 0.0
   private var lastPreview = -Double.infinity
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
   private var scratch = [UInt8]()
@@ -124,7 +129,14 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   /// Reject a moved mount on the sensor queue before the next lock or save.
   private func validateStereo(up: V3, width: Int, height: Int, id: UUID) {
     guard let active = stereo, active.heightMeters != nil else { return }
-    let current = active.snapshot(up: up, fps: rate, width: width, height: height)
+    var current = active.snapshot(up: up, fps: rate, width: width, height: height)
+    if let setup = active.trial.ballSetup?.leadOptics {
+      if leadOptics.map({ setup.sameMount(as: $0) }) != true {
+        current.invalidate("Ultra Wide framing changed. Repeat ball setup.")
+      }
+    } else if ultraWide {
+      current.invalidate("Camera changed. Repeat ball setup on 0.5×.")
+    }
     stereo = current
     guard current.heightMeters == nil else { return }
     DispatchQueue.main.async {
@@ -141,7 +153,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   /// Call start and stop on the main queue. Permission can return after the
   /// player has left the view or chosen a different camera mode.
-  func start() {
+  func start(preferUltraWide: Bool = false) {
     guard requested == nil else { return }
     let id = UUID()
     requested = id
@@ -153,7 +165,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
           self.onStatus?("Allow camera access in Settings to use this position.")
           return
         }
-        self.queue.async { self.open(id) }
+        self.queue.async { self.open(id, preferUltraWide: preferUltraWide) }
       }
     }
   }
@@ -168,6 +180,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   func setHistoryEnabled(_ enabled: Bool) {
     queue.async {
       self.historyEnabled = enabled
+      if self.ultraWide, let device = self.lens, let id = self.running {
+        do { try self.limitExposure(device) }
+        catch { self.fail(error.localizedDescription, id: id); return }
+      }
       if enabled {
         self.startHistoryIfNeeded()
       } else {
@@ -221,18 +237,20 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   func keepReview(
     club: String, golferID: UUID?, session: UUID, lastSeen: Double, now: Double,
     placement: StrikeProcessor.Placement?, ball: StrikeSample?, forward: V3?,
+    burstID: UUID? = nil,
     completion: @escaping (Result<Double, Error>) -> Void
   ) {
     dispatchPrecondition(condition: .onQueue(queue))
     reviewSequence += 1
     let review = FullSwingClip.Automatic(session: session, sequence: reviewSequence,
       detectedAt: Date().addingTimeInterval(lastSeen - now), reviewOnly: true)
-    storeHistory(club: club, foam: nil, golferID: golferID, review: review,
+    storeHistory(club: club, foam: nil, golferID: golferID, review: review, burstID: burstID,
       placement: placement, ball: ball, forward: forward, impact: lastSeen, completion: completion)
   }
 
   private func storeHistory(
     club: String, foam: PracticeBall?, golferID: UUID?, review: FullSwingClip.Automatic?,
+    burstID: UUID? = nil,
     placement: StrikeProcessor.Placement?, ball: StrikeSample? = nil, forward: V3? = nil,
     impact: Double? = nil, completion: @escaping (Result<Double, Error>) -> Void
   ) {
@@ -243,6 +261,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     var info = CaptureInfo(
       fps: rate, width: size.width, height: size.height, exposure: lens.exposureDuration.seconds,
       iso: Double(lens.iso), camera: lens.localizedName, demo: false)
+    info.leadOptics = leadOptics
+    info.exposureOffset = exposureOffset
     let up = motion.deviceMotion.map { [$0.gravity.y, -$0.gravity.x, $0.gravity.z] } ?? []
     if up.count == 3 { info.groundScan = scanFeatures(up: V3(up)) }
     info.stereo = stereo?.snapshot(up: up.count == 3 ? V3(up) : .zero, fps: rate,
@@ -253,7 +273,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
     let lensCM = info.stereo?.heightMeters.map { Int(($0 * 100).rounded()) } ?? placement?.lensCM
     let clip = FullSwingClip(
-      id: UUID(), requestedAt: review?.detectedAt ?? Date(), club: club, mount: .landscape,
+      id: burstID ?? UUID(), requestedAt: review?.detectedAt ?? Date(), club: club, mount: .landscape,
       capture: info, viewpoint: nil, lensCM: lensCM, teeMM: placement?.teeMM, alignment: nil,
       focalPixels: info.stereo?.focalPixels ?? Double(size.width) / (2 * tan(historyFOV * .pi / 360)),
       upRaw: up, configuredReadoutSeconds: nil, automatic: review, foam: foam,
@@ -270,6 +290,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     ballProbe = nil
     stopHistory()
     rate = 0
+    ultraWide = false
+    corrected = false
+    formatOptics = nil
+    leadOptics = nil
     running = nil
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
     observers.removeAll()
@@ -293,14 +317,14 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
   }
 
-  private func open(_ id: UUID) {
+  private func open(_ id: UUID, preferUltraWide: Bool) {
     running = id
     lastPreview = -.infinity
     do {
       guard motion.isDeviceMotionAvailable else { throw Issue("Motion sensors unavailable.") }
       let session = AVCaptureSession()
       self.session = session
-      let (device, rate) = try configure(session)
+      let (device, rate) = try configure(session, preferUltraWide: preferUltraWide)
       lens = device
       try limitExposure(device)
       for name in [
@@ -321,9 +345,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         throw Issue("Camera did not start. Check device availability.")
       }
       self.rate = rate
+      let wide = ultraWide
       startHistoryIfNeeded()
       DispatchQueue.main.async {
-        if self.requested == id { self.onRate?(rate) }
+        if self.requested == id { self.onRate?(rate, wide) }
       }
       queue.asyncAfter(deadline: .now() + 3) { [weak self] in
         guard let self, self.running == id else { return }
@@ -340,8 +365,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   // Foam review can trade motion detail for a brighter stationary ball.
   // Regulation measurements depend on the original short exposure.
-  static func exposureLimit(foam: Bool, setup: ExposureLimit? = nil) -> CMTime {
+  static func exposureLimit(foam: Bool, setup: ExposureLimit? = nil, ultraWide: Bool = false) -> CMTime {
     if let ms = setup?.setupLimit.milliseconds { return CMTime(value: Int64(ms), timescale: 1000) }
+    if ultraWide && !foam { return CMTime(value: 1, timescale: 2000) }
     return CMTime(value: 1, timescale: foam ? 1000 : 6000)
   }
 
@@ -366,18 +392,36 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     try device.lockForConfiguration()
     defer { device.unlockForConfiguration() }
     device.exposureMode = .continuousAutoExposure
-    let setup: ExposureLimit? = stereoProbe == nil ? nil : .saved()
-    let limit = Self.exposureLimit(foam: foamExposure, setup: setup)
+    let setup: ExposureLimit? = stereoProbe != nil || (ultraWide && !historyEnabled) ? .saved() : nil
+    let limit = Self.exposureLimit(foam: foamExposure, setup: setup, ultraWide: ultraWide)
     device.activeMaxExposureDuration = min(upper, max(limit, lower))
   }
 
-  private func configure(_ session: AVCaptureSession) throws -> (AVCaptureDevice, Int) {
-    guard
-      let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
-    else { throw Issue("Rear wide camera unavailable.") }
+  // A physical lens at its own 1× zoom. Never request 0.5 digital zoom,
+  // use a virtual device, or reduce the frame rate to get the wider view.
+  static func supportedUltraWide(width: Int, height: Int, minimum: Double, maximum: Double,
+    fov: Double) -> Bool {
+    width == 1920 && height == 1080 && minimum <= 240 && maximum >= 240 && (90...120).contains(fov)
+  }
+
+  private func configure(_ session: AVCaptureSession, preferUltraWide: Bool) throws -> (AVCaptureDevice, Int) {
+    let wide = preferUltraWide && !closeMode && !foamExposure
+      ? AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) : nil
+    let supported = wide?.formats.contains { format in
+      let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+      return format.videoSupportedFrameRateRanges.contains {
+        Self.supportedUltraWide(width: Int(size.width), height: Int(size.height),
+          minimum: $0.minFrameRate, maximum: $0.maxFrameRate, fov: Double(format.videoFieldOfView))
+      }
+    } ?? false
+    guard let device = supported ? wide
+      : AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+    else { throw Issue("Rear camera unavailable.") }
+    ultraWide = device.deviceType == .builtInUltraWideCamera
     let supportedRates = closeMode ? [240] : [240, 120]
     let formats = device.formats.compactMap { format -> (AVCaptureDevice.Format, Int, Int32)? in
       let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+      if ultraWide && (size.width != 1920 || !(90...120).contains(format.videoFieldOfView)) { return nil }
       guard size.width * 9 == size.height * 16, (1280...1920).contains(size.width),
         let fps = supportedRates.first(where: { fps in
           format.videoSupportedFrameRateRanges.contains {
@@ -406,6 +450,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     defer { device.unlockForConfiguration() }
     device.activeFormat = format
     device.videoZoomFactor = 1
+    if ultraWide && device.isGeometricDistortionCorrectionSupported {
+      device.isGeometricDistortionCorrectionEnabled = true
+    }
+    corrected = device.isGeometricDistortionCorrectionEnabled
     let interval = CMTime(value: 1, timescale: CMTimeScale(rate))
     device.activeVideoMinFrameDuration = interval
     device.activeVideoMaxFrameDuration = interval
@@ -473,8 +521,19 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
     guard time.isFinite else { return }
     let width = CVPixelBufferGetWidth(pixel)
-    guard let optics = formatOptics?.reading(sample, width: width) else { return }
-    let fov = optics.fieldOfView
+    guard let formatOptics else { return }
+    let optics = formatOptics.reading(sample, width: width)
+    let height = CVPixelBufferGetHeight(pixel)
+    leadOptics = closeMode ? nil : optics.lead(format: formatOptics, ultraWide: ultraWide,
+      width: width, height: height, fps: rate, corrected: corrected)
+    if ultraWide, leadOptics?.validForUltraWide != true {
+      fail("0.5× format changed. Retry the camera or switch to 1×.", id: id)
+      return
+    }
+    let wideOptics = ultraWide ? leadOptics : nil
+    let fov = wideOptics?.fieldOfView ?? optics.fieldOfView
+    deviceISO = Double(lens?.iso ?? 0)
+    exposureOffset = Double(lens?.exposureTargetOffset ?? 0)
     let deviceMotion = motion.deviceMotion
     let gravity = deviceMotion?.gravity
     let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
@@ -532,8 +591,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       if let seed = probe?.seed, let cadence {
         let full = fresh ? self.context.createCGImage(native, from: native.extent) : nil
         var reading = BallProbeReading.landscape(full, at: seed, time: time, up: up,
-          focal: 2 * optics.focal, cadence: cadence)
-        reading.focalSource = optics.source
+          focal: 2 * (wideOptics?.fx ?? optics.focal), cadence: cadence, leadOptics: wideOptics)
+        reading.focalSource = wideOptics?.focalSource ?? optics.source
         DispatchQueue.main.async { [weak probe, reading] in
           if self.requested == id { probe?.report(reading) }
         }
