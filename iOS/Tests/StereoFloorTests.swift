@@ -16,7 +16,8 @@ final class StereoFloorTests: XCTestCase {
   private func render(_ height: Double, time: Double, seed: UInt32, clear: Bool = false,
     step: Double = 0, nearLevel: Bool = false, noisyHD: Bool = false,
     pitchDegrees: Double = 43, clutter: Bool = false, landscape: Bool = false,
-    lateralDistortion: Double = 0, fullFloor: Bool = false) -> [StereoPair] {
+    lateralDistortion: Double = 0, fullFloor: Bool = false,
+    xScaleError: Double = 0, crosswiseStep: Bool = false) -> [StereoPair] {
     let w = noisyHD ? 1920 : 960, h = noisyHD ? 1080 : 540
     let ratio = Double(w) / 960
     let pitch = pitchDegrees * Double.pi / 180
@@ -52,7 +53,8 @@ final class StereoFloorTests: XCTestCase {
       for y in startY..<h {
         for x in (landscape ? 0 : w / 2)..<w {
           let a = SIMD3<Double>((Double(x) / ratio - 480) / 684, (Double(y) / ratio - 270) / 685, 1)
-          var floor = height + ((landscape ? x < w / 2 : y < h / 2) ? step : 0)
+          let otherSide = crosswiseStep ? y < h * 2 / 3 : (landscape ? x < w / 2 : y < h / 2)
+          var floor = height + (otherSide ? step : 0)
           if clutter {
             // A narrow upright face to the right, a thin strip on the
             // surface and a chair leg on the left. Only the renderer
@@ -71,7 +73,7 @@ final class StereoFloorTests: XCTestCase {
           let point = a * (floor / simd_dot(a, down)) + t
           let u = point.x / point.z, v = point.y / point.z
           let scale = 0.985 - 0.018 * (u * u + v * v)
-          let px = ratio * (359 * u * scale + 480 - 0.65) - 0.5 + lateralDistortion * u * v
+          let px = ratio * (359 * u * (scale + xScaleError) + 480 - 0.65) - 0.5 + lateralDistortion * u * v
           let py = ratio * (360 * v * scale + 270 - 0.35) - 0.5
           let dx = px - Double(Int(px)), dy = py - Double(Int(py))
           let k = Int(py) * w + Int(px)
@@ -125,6 +127,23 @@ final class StereoFloorTests: XCTestCase {
       noisyHD: true, pitchDegrees: 23.6, landscape: true, fullFloor: true))
     XCTAssertFalse(step.accepted)
     XCTAssertNil(step.heightMeters)
+  }
+
+  func testTrailFitsUnequalImageScalesAndRejectsDepthDiscontinuities() throws {
+    let flat = StereoFloor.estimate(render(0.82, time: 1, seed: 431, noisyHD: true,
+      pitchDegrees: 31.6, landscape: true, fullFloor: true, xScaleError: 0.0025))
+    XCTAssertTrue(flat.accepted, flat.reason)
+    XCTAssertEqual(try XCTUnwrap(flat.heightMeters), 0.82, accuracy: 0.02)
+    let fit = try XCTUnwrap(flat.fits?.first)
+    XCTAssertEqual(try XCTUnwrap(fit.horizontalScaleCorrection), 0.0025, accuracy: 0.001)
+    XCTAssertNotNil(fit.rowJumpPixels)
+    XCTAssertNotNil(fit.columnJumpPixels)
+    for crosswise in [true, false] {
+      let step = StereoFloor.estimate(render(0.82, time: 1, seed: 431, step: 0.075, noisyHD: true,
+        pitchDegrees: 31.6, landscape: true, fullFloor: true, crosswiseStep: crosswise))
+      XCTAssertFalse(step.accepted)
+      XCTAssertNil(step.heightMeters)
+    }
   }
 
   func testRejectsIncorrectLandscapeOrientationAndTilt() {

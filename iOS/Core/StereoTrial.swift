@@ -56,7 +56,7 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 6
+  var version = 7
   // Older reports did not identify the selected view or capture purpose.
   // Gravity alone cannot distinguish Lead from Close Trail.
   var position: StereoCalibration.Position?

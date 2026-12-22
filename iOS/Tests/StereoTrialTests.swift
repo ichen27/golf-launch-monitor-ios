@@ -171,7 +171,7 @@ final class StereoTrialTests: XCTestCase {
       XCTAssertTrue(lead.setupFailure.contains("45–75°"))
       let data = try JSONEncoder().encode(lead.trial)
       let report = try JSONDecoder().decode(StereoTrial.self, from: data)
-      XCTAssertEqual(report.version, 6)
+      XCTAssertEqual(report.version, 7)
       XCTAssertEqual(report.position, .lead)
       XCTAssertEqual(report.recordOnly, recording)
       XCTAssertTrue(report.invalidated)
