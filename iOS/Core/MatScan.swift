@@ -3,7 +3,7 @@ import simd
 
 /// An AR camera-to-world pose. Reject invalid transforms before using the
 /// transpose as the inverse rotation. Units are metres in a gravity-aligned world.
-private struct MatScanPose {
+struct MatScanPose {
   let origin: SIMD3<Float>
   let rotation: simd_float3x3
 
@@ -13,7 +13,11 @@ private struct MatScanPose {
     let x = xyz(a)
     let y = xyz(b)
     let z = xyz(c)
-    guard a.w == 0, b.w == 0, c.w == 0, t.w == 1, simd_length(xyz(t)).isFinite,
+    // Inverting a Float camera matrix can leave a few ULPs of error in
+    // the affine row. Retain tight bounds on all four entries.
+    let epsilon: Float = 1e-5
+    guard abs(a.w) <= epsilon, abs(b.w) <= epsilon, abs(c.w) <= epsilon,
+      abs(t.w - 1) <= epsilon, simd_length(xyz(t)).isFinite,
       abs(simd_length(x) - 1) < 0.001, abs(simd_length(y) - 1) < 0.001,
       abs(simd_dot(x, y)) < 0.001, simd_distance(simd_cross(x, y), z) < 0.001
     else { return nil }
@@ -101,13 +105,94 @@ enum MatScanPosition: String, CaseIterable {
   }
 }
 
-/// Retain a mounted measurement, never a room map, AR pixels or a score.
+/// Sample Core Motion during the AR hold so the switch can compare gravity
+/// from the same sensor on both sides. Neither images nor AR frames live here.
+struct MatScanMotion {
+  typealias Reading = (up: V3, time: Double)
+  private var samples = [Reading]()
+
+  mutating func observe(gravity: V3, time: Double) {
+    guard time.isFinite, time >= 0, abs(simd_length(gravity) - 1) < 0.02 else {
+      samples.removeAll()
+      return
+    }
+    if let last = samples.last {
+      if time == last.time { return }  // Two AR callbacks can read the same motion sample.
+      if time < last.time || time - last.time > 0.1 { samples.removeAll() }
+    }
+    // Match the Main camera's raw sensor axes (+Y up) before StereoProbe flips Y.
+    let up = simd_normalize(V3(gravity.y, -gravity.x, gravity.z))
+    samples.append((up, time))
+    if samples.count > 16 { samples.removeFirst() }
+  }
+
+  func reference(at frameTime: Double) -> Reading? {
+    // Both timestamps are seconds since boot. The latest motion reading can
+    // postdate the exposure by the camera delivery delay.
+    let recent = samples.filter { (-0.15...0.05).contains($0.time - frameTime) }
+    guard recent.count >= 3, let first = recent.first, let last = recent.last,
+      last.time - first.time >= 0.04,
+      let nearest = recent.min(by: { abs($0.time - frameTime) < abs($1.time - frameTime) }),
+      abs(nearest.time - frameTime) <= 0.05,
+      recent.allSatisfy({ simd_dot($0.up, nearest.up) >= cos(0.35 * Double.pi / 180) })
+    else { return nil }
+    return nearest
+  }
+}
+
+/// A single native, unrotated view for the transfer to Main. Copies of a
+/// snapshot share the one-use buffer so setup screens cannot retain pixels
+/// after the comparison. Only numeric geometry can enter a recording.
+struct MatScanImage {
+  let width, height: Int
+  let luma: [UInt8]
+  let intrinsics: simd_float3x3
+  let time: Double
+  var motionUp: V3? = nil
+  var motionTime: Double? = nil
+
+  var alignedMotionUp: V3? {
+    guard let motionUp, let motionTime, time >= 0, motionTime >= 0,
+      abs(motionTime - time) <= 0.05, abs(simd_length(motionUp) - 1) < 0.001
+    else { return nil }
+    return motionUp
+  }
+}
+
+private final class ScanReference: Equatable {
+  @MainActor var pending = true
+  @MainActor var image: MatScanImage?
+  @MainActor init(_ image: MatScanImage) { self.image = image }
+  static func == (lhs: ScanReference, rhs: ScanReference) -> Bool { lhs === rhs }
+}
+
 struct MatScanSnapshot: Equatable {
   let position: MatScanPosition
   let heightMeters: Double
   private let up: V3
   private let a, b: V3?
   var hasPair: Bool { b != nil }
+  var sensorUp: V3 { up }
+  private(set) var motionUp: V3?
+  private var reference: ScanReference?
+
+  @MainActor var hasReference: Bool { reference?.pending == true }
+
+  @MainActor func withReference(_ image: MatScanImage) -> Self {
+    var result = self
+    // Motion remains available to the recorder after the one-use image is consumed.
+    result.motionUp = image.alignedMotionUp
+    let buffer = ScanReference(image)
+    result.reference = buffer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak buffer] in buffer?.image = nil }
+    return result
+  }
+
+  @MainActor func takeReference() -> MatScanImage? {
+    reference?.pending = false
+    defer { reference?.image = nil }
+    return reference?.image
+  }
 
   static func validPair(a: SIMD3<Float>, b: SIMD3<Float>) -> Bool {
     abs(a.y - b.y) <= 0.025 && (0.4...12).contains(simd_distance(a, b))
@@ -236,6 +321,73 @@ struct MatScanProjection: Equatable {
   }
 }
 
+/// The caller supplies valid frames only while the same surface is tracked.
+/// A pause keeps the selection but invalidates the mounted measurement.
+struct MatScanContinuity {
+  enum Action { case accept, pause, reset }
+  fileprivate static let frameGap = 0.35
+  private var lastFrame: Double?
+  private var lastValid: Double?
+  private var didReset = false
+
+  /// A bad camera sample must invalidate the hold before it reaches the
+  /// tracker, without destroying a sweep measured in the same AR session.
+  mutating func step(time: Double, camera: simd_float4x4, tracking: Bool, hardLoss: Bool = false)
+    -> Action
+  {
+    step(time: time, valid: tracking && MatScanPose(camera) != nil, hardLoss: hardLoss)
+  }
+
+  mutating func step(time: Double, valid: Bool, hardLoss: Bool = false) -> Action {
+    let previous = lastFrame
+    lastFrame = time.isFinite && time >= 0 ? time : nil
+    let reference = lastValid ?? time
+    if hardLoss || lastFrame == nil || time < (previous ?? time) || time > reference + 1.5 {
+      lastValid = nil
+      defer { didReset = true }
+      return didReset ? .pause : .reset
+    }
+    guard valid, time != previous else { return .pause }
+    // A good frame after a callback gap starts a new clock. Require one
+    // more contiguous frame before using the measurements again.
+    lastValid = time
+    didReset = false
+    return time > reference + Self.frameGap ? .pause : .accept
+  }
+}
+
+/// Stabilize the orientation of the controls while sweeping a side camera.
+/// Ignore ambiguous gravity when looking almost straight down.
+struct MatScanRotation {
+  private var landscape = false
+  private var candidateSince: Double?
+  private var lastFrame: Double?
+
+  mutating func sideways(upX: Double, upY: Double, time: Double) -> Bool {
+    guard time.isFinite, time >= 0, upX.isFinite, upY.isFinite, hypot(upX, upY) > 0.14 else {
+      candidateSince = nil
+      return landscape
+    }
+    if let lastFrame, time < lastFrame || time > lastFrame + MatScanContinuity.frameGap {
+      candidateSince = nil
+    }
+    lastFrame = time
+    // Use different boundaries entering and leaving landscape near 45°.
+    let change = landscape ? upY < abs(upX) * 0.8 : upY > abs(upX) * 1.2
+    if !change {
+      candidateSince = nil
+    } else if let start = candidateSince {
+      if time >= start + 0.2 {
+        landscape.toggle()
+        candidateSince = nil
+      }
+    } else {
+      candidateSince = time
+    }
+    return landscape
+  }
+}
+
 /// Short-lived coaching thresholds, not evidence of absolute accuracy.
 /// A qualifying sweep is followed by a steady phone and stable landmarks.
 struct MatScanTracker {
@@ -265,6 +417,14 @@ struct MatScanTracker {
   private(set) var sweepProgress = 0.0
   private(set) var stillProgress = 0.0
 
+  /// Only resume within the same tracking epoch, as checked by MatScanContinuity.
+  mutating func pause() {
+    previousTime = nil
+    hold = nil
+    latest = nil
+    stillProgress = 0
+  }
+
   /// False discards this tracking epoch, including any previously tapped points.
   @discardableResult
   mutating func observe(
@@ -273,7 +433,7 @@ struct MatScanTracker {
   ) -> Bool {
     guard normal, time.isFinite, time >= 0, let pose = MatScanPose(camera),
       activePosition == nil || activePosition == position,
-      previousTime.map({ time > $0 && time - $0 <= 0.35 }) ?? true
+      previousTime.map({ time > $0 && time <= $0 + MatScanContinuity.frameGap }) ?? true
     else {
       self = Self()
       return false

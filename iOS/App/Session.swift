@@ -103,7 +103,8 @@ final class Session: ObservableObject {
   }
   @Published var round: RoundRecord? {
     didSet {
-      if oldValue?.id != round?.id {
+      if oldValue?.id != round?.id && !publishingTrailSetup {
+        discardTrailStereo()
         pendingTrailScan = nil
         trailScan = nil
       }
@@ -113,6 +114,242 @@ final class Session: ObservableObject {
   // live camera. Consume its scan once, only when starting that live camera.
   var pendingTrailScan: MatScanSnapshot?
   private var trailScan: MatScanSnapshot?
+  private var publishingTrailSetup = false
+
+  /// Switching a saved preview to a fresh live round keeps this same running
+  /// camera. All other session changes must forget the previous mount.
+  func publishTrailSetup(_ item: RoundRecord) {
+    publishingTrailSetup = !demo && phase == .ready && round?.previewSession == true
+      && item.previewSession == false && round?.mapID == item.mapID
+    defer { publishingTrailSetup = false }
+    round = item
+  }
+
+  enum TrailStereoState {
+    case inactive, waiting, checking, unavailable, verified, manual
+  }
+  @Published private(set) var trailStereoState = TrailStereoState.inactive
+  @Published private(set) var trailStereoNote = ""
+  @Published private(set) var showingTrailScan = false
+  var trailCheckingAR: Bool {
+    trailStereoState == .checking ? trailScan != nil : trailStereo?.trial.isAR == true
+  }
+  var trailSourceName: String { trailStereo?.trial.sourceName ?? "Stereo" }
+  private(set) var trailStereo: StereoCalibration?
+  private var trailCheck: StereoCheck?
+  private var steadyPose: (up: V3, began: Double)?
+  private var nominalFocal: Double?
+  private var manualHeight: Double?
+  var trailStereoBlocking: Bool {
+    trailStereoState == .waiting || trailStereoState == .checking || trailStereoState == .unavailable
+  }
+  private func discardTrailStereo() {
+    if let check = trailCheck, trailStereoState == .checking {
+      DispatchQueue.main.async { check.cancel() }
+    }
+    if trailStereoState == .verified {
+      calibration.height = manualHeight ?? Calibration.initial.height
+      if let nominalFocal { calibration.focal = nominalFocal }
+    }
+    showingTrailScan = false
+    steadyPose = nil
+    nominalFocal = nil
+    trailStereo = nil
+    trailStereoNote = ""
+    trailStereoState = .inactive
+  }
+
+  func pauseTrailStereo() {
+    guard trailStereoState == .waiting else { return }
+    var skipped = StereoTrial()
+    skipped.captureFailure = "Manual height selected before stereo setup."
+    trailStereo = StereoCalibration(trial: skipped, position: .trail, manualHeightMeters: manualHeight)
+    trailStereoState = .unavailable
+    trailStereoNote = "Stereo paused. Retry or enter the camera height."
+  }
+
+  func useTrailManualHeight(_ meters: Double) {
+    guard !demo, phase == .setup, trailStereoState != .checking,
+      (0.1...1.6).contains(meters) else { return }
+    pauseTrailStereo()
+    if trailStereoState == .verified {
+      trailStereo?.invalidate("Manual height selected.")
+    }
+    if trailStereo != nil || trailStereoState == .unavailable {
+      trailStereoState = .manual
+      trailStereoNote = ""
+      if let nominalFocal { calibration.focal = nominalFocal }
+    }
+    manualHeight = meters
+    calibration.height = meters
+    stripPreview = nil
+    clearDetection()
+  }
+
+  func retryTrailStereo() {
+    guard phase == .setup, !demo, round?.camera == .horizontal,
+      trailStereoState != .checking, !sweeping else { return }
+    trailScan = nil
+    beginTrailAim(nil)
+    clearDetection()
+    steadyPose = nil
+    trailStereo = nil
+    trailStereoNote = ""
+    trailStereoState = .waiting
+    calibration.height = manualHeight ?? Calibration.initial.height
+    if let nominalFocal { calibration.focal = nominalFocal }
+  }
+
+  // Keep the current round and equipment. A scan involves moving the phone,
+  // so neither the aim marks nor the old lens calibration can be reused.
+  @MainActor func rescanTrail() {
+    guard phase == .setup, !demo, round?.camera == .horizontal, round?.ended == nil,
+      !sweeping, trailStereoState != .checking else { return }
+    request += 1
+    let token = request
+    discardTrailStereo()
+    trailScan = nil
+    beginTrailAim(nil)
+    findBall()
+    format = nil
+    preview = nil
+    trailStereoState = .checking
+    trailStereoNote = "Opening AR mat scan…"
+    releaseTrailCameraForScan { [weak self] in
+      guard let self, self.request == token, self.trailStereoState == .checking else { return }
+      self.showingTrailScan = true
+    }
+  }
+
+  @MainActor func finishTrailScan(_ scan: MatScanSnapshot?) {
+    guard showingTrailScan, phase == .setup, !demo, round?.camera == .horizontal else { return }
+    showingTrailScan = false
+    trailScan = scan?.position == .trail ? scan : nil
+    if trailScan == nil {
+      trailStereoState = .unavailable
+      trailStereoNote = "Scan skipped. Retry stereo or use manual height."
+    }
+    startTrailPreview(request)
+  }
+
+  // Wait until the phone can actually be used for Trail. A rejected attempt
+  // waits for the golfer's choice, never a repeated camera restart loop.
+  private func checkTrailPose(_ up: V3, at time: Double) {
+    guard trailStereoState == .waiting, phase == .setup, !sweeping else { return }
+    guard Self.trailMountIssue(up: up, stereo: true) == nil else { steadyPose = nil; return }
+    guard let pose = steadyPose, simd_distance(pose.up, up) < 0.006 else {
+      steadyPose = (up, time)
+      return
+    }
+    guard time - pose.began >= 0.55 else { return }
+    steadyPose = nil
+    let token = request
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.request == token, self.trailStereoState == .waiting,
+        !self.demo, self.phase == .setup, self.trailMountIssue == nil else { return }
+      self.runTrailStereo()
+    }
+  }
+
+  @MainActor private func runTrailStereo() {
+    let check = trailCheck ?? StereoCheck()
+    trailCheck = check
+    request += 1
+    let token = request
+    trailStereoState = .checking
+    trailStereoNote = "Keep the mat clear and the phone still."
+    camera.stop()
+    format = nil
+    check.run(camera: camera, horizontal: true, startMain: { [weak self] in
+      guard let self, self.request == token, self.trailStereoState == .checking else { return }
+      self.trailStereoNote = "Checking the high-speed camera view…"
+      self.openTrailCamera(token, probing: true)
+    }, finish: { [weak self] trial in
+      self?.finishTrailCheck(trial, token: token)
+    })
+  }
+
+  @MainActor private func startTrailPreview(_ token: Int) {
+    guard request == token, !demo else { return }
+    guard let scan = trailScan, round?.camera == .horizontal else {
+      openTrailCamera(token, probing: false)
+      return
+    }
+    guard scan.hasReference else {
+      trailStereoState = .unavailable
+      trailStereoNote = "AR view expired. Scan the mat again or use manual height."
+      openTrailCamera(token, probing: false)
+      return
+    }
+    let check = trailCheck ?? StereoCheck()
+    trailCheck = check
+    trailStereoState = .checking
+    trailStereoNote = "Checking the AR mat scan against Main at 240 fps. Keep the stand still."
+    openTrailCamera(token, probing: true)
+    check.runAR(scan: scan, probe: camera.checkARHandoff) { [weak self] trial in
+      self?.finishTrailCheck(trial, token: token)
+    }
+  }
+
+  @MainActor private func finishTrailCheck(_ trial: StereoTrial, token: Int) {
+    guard request == token, trailStereoState == .checking else { return }
+    applyTrailStereo(trial)
+    guard let mount = trailStereo, mount.trial.id == trial.id else { return }
+    do { try mount.trial.writeReport() }
+    catch { notice = "Couldn’t save the separate setup report." }
+  }
+
+  func applyTrailStereo(_ trial: StereoTrial) {
+    guard !demo, phase == .setup, round?.camera == .horizontal,
+      trial.isAR || trailScan == nil else { return }
+    var mount = StereoCalibration(trial: trial, position: .trail, manualHeightMeters: manualHeight)
+    if let format {
+      mount = mount.snapshot(up: calibration.up, fps: format.fps, width: format.width, height: format.height)
+    } else {
+      mount.invalidate("Main camera unavailable. Retry setup.")
+    }
+    // An expired reference stays expired even if the player tilts back
+    // before the asynchronous Main comparison finishes.
+    if trial.isAR, let h = trial.candidateMeters,
+      abs((trailScan?.heightMeters ?? 0) - h) > 1e-6 || trailScan?.features(up: calibration.up) == nil {
+      mount.invalidate("AR scan expired. Scan the mat again.")
+    }
+    trailStereo = mount
+    guard let height = mount.heightMeters else {
+      trailStereoState = .unavailable
+      trailStereoNote = mount.setupFailure
+      return
+    }
+    if nominalFocal == nil { nominalFocal = calibration.focal }
+    calibration.height = height
+    if let focal = mount.focalPixels { calibration.focal = focal / 2 }
+    trailStereoState = .verified
+    trailStereoNote = ""
+    clearDetection()
+    stripPreview = nil
+  }
+
+  func observeTrailStereo(up: V3, info: CaptureInfo) {
+    guard trailStereoState == .verified, let saved = trailStereo else { return }
+    let current = saved.snapshot(up: up, fps: info.fps, width: info.width, height: info.height)
+    trailStereo = current
+    guard current.heightMeters == nil else { return }
+    trailScan = nil
+    trailStereoState = .unavailable
+    trailStereoNote = "The mount or camera format changed. Check height again."
+    calibration.height = manualHeight ?? Calibration.initial.height
+    if let nominalFocal { calibration.focal = nominalFocal }
+    beginTrailAim(nil)
+    clearDetection()
+    if phase != .setup {
+      movement = true
+      if automatic || phase == .ready {
+        disarm("stereo mount changed")
+        phase = .setup
+        alignmentLost = true
+      }
+    }
+  }
 
   /// The home screen can reuse a stopped Trail camera. AR may change its
   /// shared lens format even if the player skips or chooses another position.
@@ -126,16 +363,29 @@ final class Session: ObservableObject {
   }
 
   func beginTrailCapture() {
+    discardTrailStereo()
     trailScan = pendingTrailScan
     pendingTrailScan = nil
   }
 
-  func trailCaptureInfo(_ info: CaptureInfo, up: V3) -> CaptureInfo {
+  func trailCaptureInfo(
+    _ info: CaptureInfo, up: V3, placement: Calibration? = nil
+  ) -> CaptureInfo {
     var result = info
     result.groundScan = nil
-    guard !demo, !info.demo, !movement, round?.camera == .horizontal,
-      round?.ended == nil, trailScan?.position == .trail else { return result }
-    result.groundScan = trailScan?.features(up: up)
+    result.stereo = nil
+    guard !demo, !info.demo, round?.camera == .horizontal, round?.ended == nil else { return result }
+    if var mount = trailStereo?.snapshot(up: up, fps: info.fps, width: info.width, height: info.height) {
+      if movement { mount.invalidate("Phone moved during capture.") }
+      if let placement, mount.heightMeters != nil {
+        mount = mount.withBall(pixel: placement.ball, teeMeters: placement.tee,
+          radiusMeters: placement.ballRadius, forward: (try? placement.solve())?.forward)
+      }
+      result.stereo = mount
+    }
+    if !movement, trailScan?.position == .trail {
+      result.groundScan = trailScan?.features(up: up)
+    }
     return result
   }
 
@@ -360,13 +610,15 @@ final class Session: ObservableObject {
   }
 
   var trailMountIssue: String? {
-    demo ? nil : Self.trailMountIssue(up: calibration.up)
+    demo ? nil : Self.trailMountIssue(up: calibration.up, stereo: trailStereoState == .waiting)
   }
 
-  nonisolated static func trailMountIssue(up: V3) -> String? {
+  nonisolated static func trailMountIssue(up: V3, stereo: Bool = false) -> String? {
     guard simd_length(up).isFinite, up != .zero else { return "Waiting for camera and motion data…" }
     if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
-    if up.y <= 0.7 {
+    // The stereo floor grid also limits lateral tilt. Keep the independent
+    // manual and AR setup rules when there is no automatic check pending.
+    if up.y <= 0.7 || (stereo && abs(up.x) >= 0.25) {
       let down = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
       let roll = atan2(up.x, up.y) * 180 / .pi
       if down >= 45 { return String(format: "Tilt up from %.0f° down. Aim below 45° with the phone level.", down) }
@@ -591,7 +843,8 @@ final class Session: ObservableObject {
     }
     var atImpact = reference
     atImpact.club = club
-    let info = trailCaptureInfo(capture ?? format ?? fallback, up: placement.up)
+    let info = trailCaptureInfo(capture ?? format ?? fallback, up: placement.up,
+      placement: source.reviewOnly ? nil : placement)
     var shot = Shot(calibration: placement, capture: info, reference: atImpact)
     shot.sourceSignal = review && !source.reviewOnly ? .overflow : source
     try link(&shot)
@@ -726,6 +979,7 @@ final class Session: ObservableObject {
 
   func loadReplay() {
     guard !busy else { return }
+    discardTrailStereo()
     trailScan = nil
     request += 1
     camera.stop()
@@ -760,6 +1014,7 @@ final class Session: ObservableObject {
     if demo { if preview == nil { loadReplay() } } else { startLive() }
   }
   func leave() {
+    discardTrailStereo()
     pendingTrailScan = nil
     trailScan = nil
     disarm("left camera")
@@ -795,68 +1050,85 @@ final class Session: ObservableObject {
         self.findBall()
         self.format = nil
         self.movement = false
-        self.camera.start(
-          exposureLimit: self.exposureLimit,
-          preview: { [weak self] frame, up, f, marks, samples, info in
-            guard let self, self.request == current, !self.demo else { return }
-            // A move invalidates the scan even if the phone is tilted back later.
-            if let scan = self.trailScan, up != .zero, scan.features(up: up) == nil {
-              self.trailScan = nil
-            }
-            if self.format?.timingKey != info.timingKey && self.phase == .setup {
-              self.calibration.readout = info.savedReadout()
-            }
-            let show = self.phase == .setup || self.showDetection
-            // Shot Lab keeps the viewfinder live while the ball is locked and during analysis.
-            if show || self.automaticResult == nil || self.round?.mode == .shotLab {
-              self.receivePreview(frame, at: marks.began)
-              self.format = info
-            }
-            if self.phase == .setup {
-              self.updateTrailPose(up)
-              self.calibration.focal = f
-            } else if let locked = self.lockUp,
-              simd_distance(up, locked) > 0.016 && self.phase != .processing
-            {
-              self.trailScan = nil
-              self.movement = true
-              if self.phase == .ready {
-                self.disarm("alignment changed")
-                self.alignmentLost = true
-                self.phase = .setup
-                self.findBall()
-                self.notice = "Phone tilt changed. Check both markers and lock alignment again."
-              }
-            }
-            if show, let points = marks.points {
-              self.updateBall(points, age: ProcessInfo.processInfo.systemUptime - marks.began)
-              if self.phase == .setup, info.width == 1920, info.height == 1080,
-                self.ballConfirmed, self.calibration.foam == nil
-              {
-                self.restingViews.append((self.calibration.ball, frame))
-                if self.restingViews.count > 3 { self.restingViews.removeFirst() }
-              } else {
-                self.restingViews.removeAll()
-              }
-              if let samples {
-                self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
-              }
-            }
-          },
-          failed: { [weak self] message in
-            guard let self, self.request == current else { return }
-            self.disarm("camera interrupted")
-            self.alignmentLost = true
-            self.loadReplay()
-            self.notice = message
-          })
+        self.manualHeight = SideLensHeight.load(.trail).map { Double($0.centimeters) / 100 }
+        #if !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+          if self.trailScan == nil && self.round?.camera == .horizontal {
+            self.trailStereoState = .waiting
+          }
+        #endif
+        if self.trailCheck?.waitForRelease({ [weak self] in
+          self?.startTrailPreview(current)
+        }) != true { self.startTrailPreview(current) }
       }
     }
+  }
+
+  @MainActor private func openTrailCamera(_ current: Int, probing: Bool) {
+    guard request == current, !demo else { return }
+    camera.start(
+      exposureLimit: exposureLimit, stereoCheck: probing,
+      preview: { [weak self] frame, up, f, marks, samples, info in
+        guard let self, self.request == current, !self.demo else { return }
+        // A move invalidates the scan even if the phone is tilted back later.
+        if let scan = self.trailScan, up != .zero, scan.features(up: up) == nil {
+          self.trailScan = nil
+        }
+        if self.format?.timingKey != info.timingKey && self.phase == .setup {
+          self.calibration.readout = info.savedReadout()
+        }
+        let show = self.phase == .setup || self.showDetection
+        // Shot Lab keeps the viewfinder live while the ball is locked and during analysis.
+        if show || self.automaticResult == nil || self.round?.mode == .shotLab {
+          self.receivePreview(frame, at: marks.began)
+          self.format = info
+        }
+        self.nominalFocal = f
+        self.observeTrailStereo(up: up, info: info)
+        if self.phase == .setup {
+          self.updateTrailPose(up)
+          self.calibration.focal = self.trailStereo?.focalPixels.map { $0 / 2 } ?? f
+          self.checkTrailPose(up, at: marks.began)
+        } else if let locked = self.lockUp,
+          simd_distance(up, locked) > 0.016 && self.phase != .processing
+        {
+          self.trailScan = nil
+          self.movement = true
+          if self.phase == .ready {
+            self.disarm("alignment changed")
+            self.alignmentLost = true
+            self.phase = .setup
+            self.findBall()
+            self.notice = "Phone tilt changed. Check both markers and lock alignment again."
+          }
+        }
+        if show, let points = marks.points {
+          self.updateBall(points, age: ProcessInfo.processInfo.systemUptime - marks.began)
+          if self.phase == .setup, info.width == 1920, info.height == 1080,
+            self.ballConfirmed, self.calibration.foam == nil
+          {
+            self.restingViews.append((self.calibration.ball, frame))
+            if self.restingViews.count > 3 { self.restingViews.removeFirst() }
+          } else {
+            self.restingViews.removeAll()
+          }
+          if let samples {
+            self.surface = SurfaceMap(samples, zone: self.zone, calibration: self.calibration)
+          }
+        }
+      },
+      failed: { [weak self] message in
+        guard let self, self.request == current else { return }
+        self.disarm("camera interrupted")
+        self.alignmentLost = true
+        self.loadReplay()
+        self.notice = message
+      })
   }
   func lockForPlay() {
     do {
       if !demo {
         try CaptureReadiness.live()
+        guard !trailStereoBlocking else { throw Issue("Check camera height before starting.") }
         if let issue = trailMountIssue { throw Issue(issue) }
         if let issue = trailScoringIssue { throw Issue(issue) }
       }
@@ -883,6 +1155,7 @@ final class Session: ObservableObject {
 
   func lock() {
     do {
+      guard demo || !trailStereoBlocking else { throw Issue("Check camera height before starting.") }
       guard hasBall, format != nil else {
         throw Issue("Place the box over the resting ball.")
       }
@@ -894,7 +1167,8 @@ final class Session: ObservableObject {
   func capture() {
     guard phase == .ready, let info = format else { return }
     var shot = Shot(calibration: calibration,
-      capture: trailCaptureInfo(info, up: calibration.up), reference: reference)
+      capture: trailCaptureInfo(info, up: calibration.up,
+        placement: ballConfirmed ? calibration : nil), reference: reference)
     do {
       if !demo { try CaptureReadiness.live() }
       try link(&shot)
@@ -959,7 +1233,10 @@ final class Session: ObservableObject {
         if self.pendingImpacts == 0 { self.analysisTail = nil }
       }
       var shot = item
-      if moved { shot.capture.groundScan = nil }
+      if moved {
+        shot.capture.groundScan = nil
+        shot.capture.stereo?.invalidate("Phone moved during capture.")
+      }
       do {
         if let error { throw Issue(error) }
         try await writer?.value
@@ -1035,6 +1312,8 @@ final class Session: ObservableObject {
       do {
         try shot.save()
         replace(shot)
+        let archived = shot
+        Task { @MainActor in SwingArchive.shared.enqueue(.trail(archived)) }
         let outcome: String
         if shot.error != nil { outcome = "analysis error" }
         else if shot.launchForPlay?.valid == true { outcome = "playable" }

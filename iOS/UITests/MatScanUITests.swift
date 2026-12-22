@@ -28,6 +28,36 @@ import XCTest
       capture("Behind setup without a scan height")
     }
 
+    func testGuidedBallHeightOpensTargetAlignment() {
+      continueAfterFailure = false
+      let app = XCUIApplication()
+      app.launchArguments += ["-Dimple.gameCamera", "swing", "-Dimple.behindLensFeet", "0", "-ballGuideFixture"]
+      app.launch()
+      XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 12))
+      app.buttons["range"].tap()
+      XCTAssertTrue(app.buttons["position.behind"].waitForExistence(timeout: 6))
+      app.buttons["position.behind"].tap()
+      app.buttons["setUpCamera"].tap()
+      let start = app.buttons["calibrateBall"]
+      XCTAssertTrue(start.waitForExistence(timeout: 10))
+      capture("Ball setup entry")
+      start.tap()
+      let cancel = app.buttons["cancelBallCalibration"]
+      XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+      capture("Ball placement")
+      cancel.tap()
+      XCTAssertTrue(start.waitForExistence(timeout: 6))
+      start.tap()
+      XCTAssertTrue(app.staticTexts["ballEstimatedHeight"].waitForExistence(timeout: 8))
+      let confirm = app.buttons["confirmBallCalibration"]
+      XCTAssertTrue(confirm.isEnabled && confirm.isHittable)
+      capture("Ball height ready")
+      confirm.tap()
+      XCTAssertTrue(app.buttons["markPortraitAim"].waitForExistence(timeout: 6))
+      XCTAssertFalse(app.buttons["startPortraitAuto"].exists)
+      capture("Ball setup alignment")
+    }
+
     func testOptionalBehindScanCanBeSkippedWithoutStartingRange() {
       continueAfterFailure = false
       let app = XCUIApplication()

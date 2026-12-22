@@ -599,6 +599,15 @@ enum PortraitMode: String, CaseIterable {
     } else {
       var config = Calibration.initial
       config.tee = Double(clip.teeMM ?? 0) / 1000
+      if let mount = clip.capture.stereo, let height = mount.heightMeters,
+        let up = mount.groundUp, let focal = mount.focalPixels, let alignment = clip.alignment {
+        config.height = height
+        config.up = up
+        config.focal = focal / 2
+        config.ball = alignment.ballRaw
+        config.target = alignment.targetRaw
+        config.readout = clip.configuredReadoutSeconds ?? 0
+      }
       calibration = config
     }
     var shot = Shot(

@@ -336,6 +336,8 @@ struct FullSwingClip: Codable, Identifiable {
     // The writer reports progress roughly once a second. This is a
     // review bookmark, never a frame-accurate change in calibration.
     var lastProgressBeforeMountChange: Double?
+    // Also retained here for readers of the original continuous-take schema.
+    var stereoTrial: StereoTrial?
   }
   var continuous: Continuous?
 
@@ -345,7 +347,9 @@ struct FullSwingClip: Codable, Identifiable {
     guard recording, !mountChanged, continuous == nil || up != .zero else { return }
     mountChanged = true
     capture.groundScan = nil
+    capture.stereo?.invalidate("Mount changed during capture.")
     if continuous != nil {
+      continuous?.stereoTrial?.invalidated = true
       let progress = continuous?.timing?.seconds ?? 0
       continuous?.lastProgressBeforeMountChange = progress
     }

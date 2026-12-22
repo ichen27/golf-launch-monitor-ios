@@ -26,10 +26,14 @@ struct SavedImpact: Identifiable {
     let horizontalFOVDegrees, downTiltDegrees, rollDegrees, direction: Double?
     let sessionID: UUID?
     let groundScan: [String: Double]?
+    let stereo: StereoCalibration?
+    let lensCM, teeMM: Int?
+    let matAimPixels: [[Double]]?
     let close: Bool?
     let club: String?
     let practiceBall: PracticeBall?
     let timesSeconds: [Double]
+    let assumedReadoutSeconds: Double?
     let detections: [Point]
     let estimates: Estimates
   }
@@ -95,7 +99,7 @@ struct SavedImpact: Identifiable {
     return item
   }
 
-  private static func load(_ dir: URL, name: String) throws -> SavedImpact {
+  static func load(_ dir: URL, name: String) throws -> SavedImpact {
     let props = try dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     guard props.isDirectory == true, props.isSymbolicLink != true else { throw Issue("Invalid impact directory.") }
     let data = try read(dir.appendingPathComponent("capture.json"), limit: 256 * 1024)
@@ -378,6 +382,16 @@ private struct ImpactPlayback: View {
       Text(item.reading).font(.title.bold())
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
+      if let calibration = item.metadata.stereo {
+        SwingReviewButton(mount: calibration) { .burst(item) }
+        if let height = calibration.heightMeters {
+          Text(calibration.trial.sourceName + String(format: " lens height %.1f cm", height * 100))
+            .font(.footnote).foregroundStyle(quiet)
+        } else {
+          let fallback = item.metadata.close == true ? "Fixed mount" : "Entered height"
+          Text(fallback + " · " + calibration.setupFailure).font(.footnote).foregroundStyle(quiet)
+        }
+      }
       if let ball = item.metadata.practiceBall {
         Text(ball.summary).font(.footnote)
       } else {

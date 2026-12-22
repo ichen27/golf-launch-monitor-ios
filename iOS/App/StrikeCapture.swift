@@ -20,6 +20,7 @@ struct StrikeCapture {
   var sessionID: UUID?
   var placement: StrikeProcessor.Placement?
   var groundScan: [String: Double]?
+  var stereo: StereoCalibration?
 
   // Sensor time of a Lead model candidate, never a replacement for measured departure.
   var leadTriggerTime: Double?
@@ -92,8 +93,13 @@ struct StrikeCapture {
     if let leadTriggerTime { metadata["leadTriggerSeconds"] = leadTriggerTime }
     if let sessionID { metadata["sessionID"] = sessionID.uuidString }
     if let groundScan { metadata["groundScan"] = groundScan }
+    if let stereo {
+      let encoder = JSONEncoder()
+      encoder.dateEncodingStrategy = .iso8601
+      metadata["stereo"] = try JSONSerialization.jsonObject(with: encoder.encode(stereo))
+    }
     if let placement {
-      metadata["lensCM"] = placement.lensCM
+      metadata["lensCM"] = stereo?.heightMeters.map { Int(($0 * 100).rounded()) } ?? placement.lensCM
       metadata["teeMM"] = placement.teeMM
       if let a = placement.first, let b = placement.second {
         metadata["matAimPixels"] = [[a.x, a.y], [b.x, b.y]]
@@ -147,6 +153,8 @@ final class StrikeProcessor {
     var club: String?
     var sessionID: UUID?
     var placement: Placement?
+    // Never arm with a measurement from a different camera session.
+    var stereoID: UUID?
   }
 
   /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
@@ -179,6 +187,7 @@ final class StrikeProcessor {
     let burst: StrikeCapture?
     let exposure: Double
     var reviewTime: Double?
+    var reviewBall: StrikeSample?
   }
   // Keep the camera processor and its portable optical audit independent of model loading.
   struct LeadTrigger {
@@ -313,6 +322,7 @@ final class StrikeProcessor {
     }
     var burst: StrikeCapture?
     var reviewTime: Double?
+    var reviewBall: StrikeSample?
     var clubEdge: StrikeSample?
     // Show stable detections even during alignment. Never carry a lock or
     // pre-impact frames across a change in capture eligibility.
@@ -363,6 +373,7 @@ final class StrikeProcessor {
       if aligned, !close, aim.foam == nil, pose != nil, let rest = tracker?.reviewRest,
         rest.time - lastReview > 1.3 {
         reviewTime = rest.time
+        reviewBall = rest
       }
       if pose != nil && tracker?.locked == nil && samples == nil {
         // A rejected obstruction ends this address without a saved attempt.
@@ -393,6 +404,7 @@ final class StrikeProcessor {
         if tracker?.recoveredCover != true || candidate.launch != nil {
           burst = candidate
           reviewTime = nil
+          reviewBall = nil
           cooldown = time + 0.65
         }
         clear()
@@ -406,6 +418,6 @@ final class StrikeProcessor {
     return Update(
       tilt: tilt, roll: roll, ball: aligned ? tracker?.locked : nil, detected: tracker?.detected,
       clubEdge: clubEdge, placementError: tracker?.placementError,
-      burst: burst, exposure: exposure, reviewTime: reviewTime)
+      burst: burst, exposure: exposure, reviewTime: reviewTime, reviewBall: reviewBall)
   }
 }

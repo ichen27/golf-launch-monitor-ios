@@ -48,6 +48,7 @@ final class PortraitMonitor {
 
   private let setup: FullSwingClip
   private var scanUp: V3?
+  private var stereo: StereoCalibration?
   private let session: UUID
   private let zone: PortraitZone?
   private let emit: (Event) -> Void
@@ -151,6 +152,9 @@ final class PortraitMonitor {
       setup.capture.fps == 240, setup.capture.width == 1920, setup.capture.height == 1080
     else { throw Issue("For Auto, use 1080p at 240 fps with the phone upright.") }
     self.setup = setup
+    if !setup.capture.demo, let mount = setup.capture.stereo, mount.position == .behind {
+      stereo = mount
+    }
     if let scan = setup.capture.groundScan, let x = scan["scanUpX"],
       let y = scan["scanUpY"], let z = scan["scanUpZ"] {
       scanUp = V3(x, y, z)
@@ -295,6 +299,14 @@ final class PortraitMonitor {
     _ sample: CMSampleBuffer, pixel: CVPixelBuffer, up: V3, info: @autoclosure () -> CaptureInfo?
   ) {
     guard !stopped else { return }
+    if stereo?.heightMeters != nil {
+      stereo?.observe(up: up)
+      if stereo?.heightMeters == nil {
+        stop()
+        emit(.stopped("Camera setup expired. Check the stand and calibrate again."))
+        return
+      }
+    }
     // A free zone can keep running through a tilt change. Retire its scan
     // even if the phone returns to the original angle before the next shot.
     if let scanUp, simd_dot(scanUp, simd_normalize(up)) < cos(2.0 * .pi / 180) {
@@ -421,12 +433,22 @@ final class PortraitMonitor {
     var info = info
     info.groundScan = info.demo || scanUp == nil ? nil : MatScanSnapshot.validatedFeatures(
       setup.capture.groundScan, position: .behind, up: up)
+    info.stereo = info.demo ? nil : stereo?.snapshot(
+      up: up, fps: info.fps, width: info.width, height: info.height)
+    if let ball, let mount = info.stereo, let h = setup.lensCM {
+      let heading = zone?.targetLine.flatMap {
+        try? PortraitGeometry.zoneForward($0, up: up, focal: setup.focalPixels / 2, lensCM: h)
+      }
+      info.stereo = mount.withBall(pixel: ball, teeMeters: Double(tee) / 1000,
+        radiusMeters: setup.foam.map { $0.diameterMM / 2000 } ?? radius, forward: heading)
+    }
+    let stale = setup.capture.stereo?.heightMeters != nil && info.stereo?.heightMeters == nil
     return FullSwingClip(
       id: UUID(), requestedAt: date, club: equipment.name, mount: .portrait,
-      capture: info, viewpoint: .trailArm, lensCM: setup.lensCM, teeMM: tee,
-      alignment: aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
+      capture: info, viewpoint: .trailArm, lensCM: stale ? nil : setup.lensCM, teeMM: tee,
+      alignment: stale ? nil : aligned, focalPixels: setup.focalPixels, upRaw: [up.x, up.y, up.z],
       configuredReadoutSeconds: setup.configuredReadoutSeconds,
-      automatic: .init(
+      mountChanged: stale, automatic: .init(
         session: session, sequence: sequence, detectedAt: ball == nil ? nil : date,
         estimatedTee: ball == nil ? nil : estimate != nil, lensReferenceMeters: lensReference,
         reviewOnly: ball == nil ? true : nil, ballRaw: ball, zone: zone),

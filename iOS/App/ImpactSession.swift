@@ -41,15 +41,18 @@ extension StrikeAttempt {
     }
     let period = intervals.isEmpty ? 0 : intervals[intervals.count / 2]
     let fps = period >= 0.001 ? Int((1 / period).rounded()) : 0
-    let capture = CaptureInfo(
+    var capture = CaptureInfo(
       fps: fps, width: burst.width, height: burst.height,
       exposure: burst.frames[burst.departure].exposure, iso: 0, camera: camera.label, demo: false,
       groundScan: MatScanSnapshot.validatedFeatures(
         burst.groundScan, position: burst.close ? .trail : .lead, up: burst.sensorUp))
+    capture.stereo = burst.stereo
     var config = Calibration.initial
     config.up = burst.sensorUp
-    config.focal = Double(burst.width) / (2 * tan(burst.fov * .pi / 360))
-    config.height = Double(burst.placement?.lensCM ?? (burst.close ? 120 : 160)) / 100
+    config.focal = burst.stereo?.focalPixels.map { $0 * Double(burst.width) / 1920 }
+      ?? Double(burst.width) / (2 * tan(burst.fov * .pi / 360))
+    config.height = burst.stereo?.heightMeters
+      ?? Double(burst.placement?.lensCM ?? (burst.close ? 120 : 160)) / 100
     config.tee = Double(burst.placement?.teeMM ?? 0) / 1000
     config.readout = burst.assumedReadoutSeconds
     config.matStart = burst.placement?.first

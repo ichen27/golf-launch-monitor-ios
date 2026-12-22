@@ -17,13 +17,20 @@ enum BallSilhouette {
   /// The same observation gives lens height only for a ball on the mat.
   static func portraitDrop(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
     foam: PracticeBall?) -> Double? {
+    portraitFit(frame, at: ball, up: up, focal: focal, foam: foam)?.height
+  }
+
+  /// The image is native 1080p. The projection, seed and fitted center use
+  /// 960 × 540 pixel centers throughout, including the half-pixel offset.
+  static func portraitFit(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
+    foam: PracticeBall?) -> Calibration? {
     guard up.x < -0.7, foam?.isValid != false else { return nil }
     var setup = Calibration.initial
     setup.up = up
     setup.focal = focal
     setup.foam = foam
     setup.ball = ball
-    return measure([frame], setup: setup, portrait: true)?.height
+    return measure([frame], setup: setup, portrait: true)
   }
 
   private static func measure(_ images: [CGImage], setup: Calibration, portrait: Bool) -> Calibration? {
