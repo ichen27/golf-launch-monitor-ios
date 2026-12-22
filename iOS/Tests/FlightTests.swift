@@ -804,11 +804,8 @@ final class FlightTests: XCTestCase {
 
 extension FlightTests {
   func testSpinReplays() async throws {
-    for (prefix, source, rpm, axis, speed) in [
-      ("Marked/", SpinReading.Source.optical, 3708.6, -24.22, 153.65),
-      ("Foam/", .unavailable, 0, 0, 70.88),
-      ("FoamDots/", .optical, 3770.7, 2.79, 70.88),
-      ("", .estimated, 0, 0, 81.19),
+    for (prefix, speed) in [
+      ("Marked/", 153.65), ("Foam/", 70.88), ("FoamDots/", 70.88), ("", 81.19),
     ] {
       let c = try Assets.replay(prefix)
       let a = try await Analyzer.analyze(Assets.file(prefix + "Replay.mov"), calibration: c)
@@ -819,16 +816,44 @@ extension FlightTests {
         let launch = try XCTUnwrap(a.launch)
         XCTAssertEqual(launch.mph, speed, accuracy: 3)
       }
-      if Assets.hasDetector && SpinModels.current != nil {
-        XCTAssertEqual(reading.source, source, prefix)
-        if source == .optical {
-          XCTAssertEqual(reading.rpm ?? -1, rpm, accuracy: 300)
-          XCTAssertEqual(reading.axisDegrees ?? -100, axis, accuracy: 5)
-        }
-      } else {
-        XCTAssertEqual(reading.source, .unavailable)
-      }
+      XCTAssertNil(a.rotationWindows)
+      XCTAssertNil(a.strongRotationWindows)
+      let expected = AutomaticSpin.resolve(
+        launch: a.launch, foam: c.foam, windows: [], models: SpinModels.current,
+        opticalOnly: c.opticalOnly == true)
+      XCTAssertEqual(reading, expected, prefix)
+      XCTAssertNotEqual(reading.source, .optical)
     }
+  }
+
+  func testRealOnlySpinPriorRejectsDeprecatedModels() throws {
+    let leaf: [String: Any] = [
+      "feature": -2, "left": -1, "right": -1, "threshold": -2, "back": 3000, "side": 4000,
+    ]
+    var model: [String: Any] = [
+      "version": 2, "training_source": "trackman-real-only-v1",
+      "trees": Array(repeating: [leaf], count: 120),
+      "lower": [40, 0, -10], "upper": [140, 40, 10],
+    ]
+    func decode() throws -> SpinModels {
+      try JSONDecoder().decode(SpinModels.self, from: JSONSerialization.data(withJSONObject: model))
+    }
+    let launch = Launch(mph: 100, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)
+    let prior = try decode()
+    let value = try XCTUnwrap(prior.estimate(launch))
+    XCTAssertEqual(value.source, .estimated)
+    XCTAssertEqual(value.rpm ?? 0, 5000, accuracy: 0.01)
+    XCTAssertEqual(value.axisDegrees ?? 0, 53.1301, accuracy: 0.01)
+    XCTAssertEqual(AutomaticSpin.resolve(
+      launch: launch, foam: nil, windows: [], models: prior, opticalOnly: true).source, .unavailable)
+    model["version"] = 1
+    XCTAssertThrowsError(try decode())
+    model["version"] = 2
+    model["optical"] = [String: String]()
+    XCTAssertThrowsError(try decode())
+    model["optical"] = nil
+    model["training_source"] = "unknown"
+    XCTAssertThrowsError(try decode())
   }
 
   func testSpinRouting() throws {
@@ -851,9 +876,7 @@ extension FlightTests {
       AutomaticSpin.resolve(launch: launch, foam: PracticeBall(), windows: [], models: models)
         .source, .unavailable)
     if let models {
-      let value = try XCTUnwrap(models.estimate(launch))
-      XCTAssertEqual(value.rpm ?? 0, 3845.55, accuracy: 0.1)
-      XCTAssertEqual(value.axisDegrees ?? 0, 8.70, accuracy: 0.01)
+      XCTAssertEqual(models.version, 2)
       XCTAssertNil(
         models.estimate(
           Launch(mph: 190, elevation: 15, direction: 0, impactSeconds: 0, medianPixelError: 0)))

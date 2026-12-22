@@ -448,47 +448,6 @@ extension LiveBall3D {
     return true
   }
 
-  /// Marked-ball mode uses only measured textures at the accepted 3D
-  /// inliers. Undo row timing to find the corresponding source frames.
-  private func markedSpin(_ shot: Shot) async throws -> SpinReading? {
-    guard let launch, let space, let models = SpinModels.current else { return nil }
-    let hits = detections.filter { $0.time >= launch.impactSeconds && (4...45).contains($0.diameter) }
-      .prefix(16)
-    guard hits.count >= 8, let first = hits.first, let last = hits.last else { return nil }
-    let asset = AVURLAsset(url: shot.movie)
-    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
-    let reader = try AVAssetReader(asset: asset)
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-    ])
-    output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { return nil }
-    reader.add(output)
-    let from = max(0, first.time - 0.006)
-    reader.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 60000),
-      duration: CMTime(seconds: last.time + 0.006 - from, preferredTimescale: 60000))
-    guard reader.startReading() else { return nil }
-    defer { if reader.status == .reading { reader.cancelReading() } }
-    var patches = [BallPatch]()
-    while let sample = output.copyNextSampleBuffer() {
-      try Task.checkCancellation()
-      let time = sample.presentationTimeStamp.seconds
-      if let hit = hits.first(where: {
-        abs($0.time - readout * (($0.pixel.y + 0.5) / 540 - 0.5) - time) < 0.0002
-      }), let image = sample.imageBuffer, let patch = BallPatch(image, hit) {
-        patches.append(patch)
-      }
-    }
-    guard reader.status == .completed else { return nil }
-    var setup = shot.calibration
-    setup.up = space.up
-    setup.focal = space.fx
-    setup.height = space.height
-    setup.ball = space.project(space.rest) ?? setup.ball
-    let votes = RotationFit.votes(patches, launch: launch, setup: setup, ranker: models.optical)
-    return AutomaticSpin.optical(votes)
-  }
-
   static func trail(_ shot: Shot, offset: Double, manual: Bool, moved: Bool) async throws -> Analysis {
     let setup = Setup(position: .trail, measured: shot.capture.stereo, manual: manual,
       camera: shot.calibration, hasAim: shot.calibration.matStart != nil)
@@ -500,8 +459,7 @@ extension LiveBall3D {
     let (result, times) = try await movie(shot.movie, id: shot.id, setup: setup, offset: offset, portrait: false)
     let spin: SpinReading
     if shot.calibration.opticalOnly == true, result.launch != nil {
-      spin = (try? await result.markedSpin(shot))
-        ?? .none("Marked ball · rotation unclear. Launch saved without scoring.")
+      spin = .none("Marked ball · optical spin unavailable. Launch saved without scoring.")
     } else { spin = result.estimatedSpin }
     return result.analysis(times: times, spin: spin)
   }
