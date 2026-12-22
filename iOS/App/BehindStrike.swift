@@ -73,12 +73,16 @@ struct BehindStrike: Codable, Equatable, Sendable {
       else { return Self(motion: .unknown, contact: nil, outgoing: false) }
       let usable = fit.flatMap { reading -> PortraitAnalysis? in
         guard clip.automatic?.reviewOnly != true, !reading.manual, clip.id == reading.clipID,
-          reading.model == PortraitAnalysis.version(for: clip), times.indices.contains(reading.frame)
+          reading.matches(clip), times.indices.contains(reading.frame)
         else { return nil }
         return reading
       }
-      return await assess(movie: clip.movie, anchor: anchor, marker: marker, directory: directory,
+      let evidence = await assess(movie: clip.movie, anchor: anchor, marker: marker, directory: directory,
         track: usable?.track ?? [], trackCenter: usable.map { times[$0.frame] })
+      guard let flight = usable?.live3D else { return evidence }
+      let outgoing = flight.launch.map { abs($0.impactSeconds - marker) <= 2.5 / 240 } == true
+        && (flight.airborne?.points.count ?? 0) >= 4
+      return Self(motion: evidence.motion, contact: evidence.contact, outgoing: outgoing, video: evidence.video)
     }
   }
 
@@ -87,6 +91,7 @@ struct BehindStrike: Codable, Equatable, Sendable {
     // model or pose during a check must not promote a candidate into a shot.
     func permitsStrike(for clip: FullSwingClip) -> Bool {
       if let strike { return strike.supported }
+      if live3D != nil { return false }
       return !BehindStrike.applies(to: clip) || RTXPack.directory == nil
     }
   }

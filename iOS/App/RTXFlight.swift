@@ -40,6 +40,9 @@ extension Shot {
   /// The original camera readings remain available for comparison. Commit
   /// projection, model identity and selected metrics together, before scoring.
   mutating func applyRTX(_ evidence: RTXReading?, model: SharedImpact.Model? = RTXPack.impact) {
+    #if os(iOS)
+      guard analysis?.live3D == nil else { return }
+    #endif
     guard var evidence, let model, rtx == nil, evidence.method == nil,
       let view = SharedImpact.View(rawValue: evidence.view), view != .close,
       !capture.demo, !capture.slowShutter, calibration.foam == nil,

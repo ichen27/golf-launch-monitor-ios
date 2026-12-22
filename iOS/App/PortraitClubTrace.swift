@@ -319,6 +319,18 @@ extension ClubReplay {
   static func portrait(_ clip: FullSwingClip, result: PortraitAnalysis, geometry: PortraitGeometry)
     async -> Self?
   {
+    #if os(iOS)
+      if let live = result.live3D {
+        guard let space = live.verifiedSpace(for: clip.id, at: .behind, mount: clip.capture.stereo),
+          let address = space.project(space.rest),
+          let approach = try? await ClubTrack.decode(clip.movie, ball: address,
+            impact: live.launch?.impactSeconds ?? live.event, portrait: true) else { return nil }
+        let samples = approach.delivery.filter { !$0.interpolated }.map {
+          ClubTrack.Sample(point: Pixel(539 - $0.point.y, $0.point.x), time: $0.time)
+        }
+        return Self(samples: samples, reading: nil, failure: nil)
+      }
+    #endif
     guard let times = clip.clock?.seconds,
       let window = try? PortraitMovie.window(at: result.frame, times: times, foam: result.foam != nil),
       let first = result.track.first, first.count >= 4

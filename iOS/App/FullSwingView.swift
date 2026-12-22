@@ -246,7 +246,7 @@ struct BallHeightWindow {
   private var settled: (up: V3, time: Double)?
   @Published private var autoStereo = true
   var waitingForStereo: Bool {
-    !recordOnly && requested && autoStereo && (viewpoint != .trailArm || useFoam || !PortraitAnalysis.available)
+    !recordOnly && requested && autoStereo && (viewpoint != .trailArm || useFoam || !PortraitAnalysis.nativeAvailable)
       && groundScan == nil && stereo == nil && info?.demo == false
   }
 
@@ -389,7 +389,7 @@ struct BallHeightWindow {
     #if targetEnvironment(simulator)
       if zoneFixtureID != nil { return info?.camera == "Ball guide fixture" || info?.demo == false }
     #endif
-    return info?.demo == false && PortraitAnalysis.available
+    return info?.demo == false && PortraitAnalysis.nativeAvailable
   }
 
   var ballHint: String {
@@ -404,6 +404,17 @@ struct BallHeightWindow {
     if detection == .lowContrast { return "Add light so the ball stands out." }
     if ballSeed == nil { return "Place one white ball in the box, off the tee." }
     return ballWindow.hint ?? "Ball found. Hold still while the ring fills."
+  }
+
+  private func startDefaultSetup(at time: Double) {
+    // A user-chosen calibration or a dismissed guide takes precedence
+    // over subsequent frames and pre-existing manual preferences.
+    if autoStereo, canCalibrateBall, groundScan == nil, stereo == nil,
+      stereoProgress == nil, marks.isEmpty, zone?.targetLine == nil {
+      beginBallCalibration()
+    } else {
+      beginStereoIfReady(at: time)
+    }
   }
 
   func beginBallCalibration() {
@@ -832,7 +843,7 @@ struct BallHeightWindow {
     #if targetEnvironment(simulator)
       if info?.camera == "Ball guide fixture" { return true }
     #endif
-    return recordOnly || (viewpoint == .trailArm && PortraitAnalysis.available)
+    return recordOnly || (viewpoint == .trailArm && PortraitAnalysis.liveAvailable(foam: useFoam))
   }
   func setZone(_ box: PortraitZone?) {
     guard !busy else { return }
@@ -878,6 +889,12 @@ struct BallHeightWindow {
         _ = try viewpoint.videoHeading(line, camera: matCalibration)
       } else {
         _ = try PortraitGeometry.zoneForward(line, up: up, focal: matCalibration.focal, lensCM: lensCM)
+      }
+      if !recordOnly, !useFoam, viewpoint == .trailArm {
+        var aligned = matCalibration
+        aligned.matStart = start
+        aligned.target = raw
+        try LiveBall3D.checkAim(aligned, mount: stereo)
       }
       zone?.targetLine = line
       markingLine = false
@@ -941,6 +958,7 @@ struct BallHeightWindow {
       prepareCameraFixture(info: CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
         iso: 200, camera: "Ball guide fixture", demo: true), up: V3(-1, 0, 0))
       setZone(viewpoint.suggestedZone())
+      startDefaultSetup(at: ProcessInfo.processInfo.systemUptime)
     }
 
     func feedBallFixture(_ point: Pixel, time: Double) {
@@ -1229,7 +1247,7 @@ struct BallHeightWindow {
             self.readout = saved.flatMap { self.acceptsTiming($0, for: info) ? $0 : nil }
           }
           self.info = info
-          self.beginStereoIfReady(at: scan.began)
+          if !recording { self.startDefaultSetup(at: scan.began) }
           if let shown = self.stripPreview, self.busy || !shown.matches(self.zone,
             calibration: self.matCalibration, up: up, height: self.lensHeight, club: self.club)
           {
@@ -1378,8 +1396,8 @@ struct BallHeightWindow {
         return firstFloorMark == nil ? "Tap the start of a mat edge." : "Tap farther along the edge toward the target."
       }
       return firstFloorMark == nil
-        ? "Tap the near end of a floor line parallel to your target."
-        : "Tap 1–2 m farther along that line, toward the target."
+        ? "Tap the near end of a long mat edge parallel to the shot."
+        : "Tap the far end of that same edge toward the target."
     }
     if recordOnly {
       if zone?.targetLine == nil { return "Move the box onto the mat, then tap Align target." }
@@ -1388,7 +1406,7 @@ struct BallHeightWindow {
       }
       return "Continuous video · No ball detection needed"
     }
-    if viewpoint == .trailArm, PortraitAnalysis.available, !supportsAuto {
+    if viewpoint == .trailArm, PortraitAnalysis.liveAvailable(foam: useFoam), !supportsAuto {
       return "Auto needs 1080p at 240 fps. Use Record 10 s for video."
     }
     if zoneMode && zone?.targetLine == nil {
@@ -1416,7 +1434,7 @@ struct BallHeightWindow {
           : "Move the box onto the mat. Place one ball inside to check."
       }
     }
-    if viewpoint == .trailArm && mode != .practice && !PortraitAnalysis.available {
+    if viewpoint == .trailArm && mode != .practice && !PortraitAnalysis.liveAvailable(foam: useFoam) {
       return "Game tracking unavailable. Record video only."
     }
     if marks.count == 1 { return "Tap a ground mark toward the target." }
@@ -2058,7 +2076,7 @@ struct FullSwingView: View {
           Text(recorder.firstFloorMark == nil ? "Tap the near point" : "Tap the far point")
             .font(.title2.bold())
           Text(recorder.firstFloorMark == nil
-            ? "Choose a mat edge parallel to your target."
+            ? "Choose a long, straight mat edge parallel to the shot."
             : recorder.viewpoint == .lead ? "Follow the same edge toward your target."
             : "Follow the same edge 1–2 m toward your target.")
             .font(.subheadline).foregroundStyle(quiet)
@@ -2144,7 +2162,7 @@ struct FullSwingView: View {
           Button("Start recording") { recorder.startCollection() }
             .buttonStyle(GoButton()).disabled(!recorder.canCollect)
             .accessibilityIdentifier("startCollection")
-        } else if PortraitAnalysis.available {
+        } else if PortraitAnalysis.liveAvailable(foam: recorder.useFoam) {
           Button(startLabel) { recorder.startAuto(play) }
             .buttonStyle(GoButton())
             .disabled(!recorder.canStart(play.mode) || (recorder.useFoam
@@ -2320,7 +2338,7 @@ struct FullSwingView: View {
                 }.frame(minHeight: 44).accessibilityIdentifier("clearPortraitZone")
               }
               if let aim = recorder.floorAimSummary { Text(aim) }
-              if !recorder.recordOnly && !recorder.useFoam && PortraitAnalysis.available {
+              if !recorder.recordOnly && !recorder.useFoam && PortraitAnalysis.nativeAvailable {
                 Toggle("Impact sound timing", isOn: Binding(
                   get: { recorder.soundTiming }, set: recorder.setSoundTiming))
                   .accessibilityIdentifier("portraitSoundTiming")

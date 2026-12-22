@@ -15,6 +15,22 @@ while IFS= read -r -d '' path; do
   esac
 done < <(find "$SRCROOT/Fixtures" -type f -print0)
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+# Native 3D is the only live regulation launch engine. Keep the weights
+# private. A camera test host may omit them and must report a no-read.
+rm -f "$resources/FlightDetector.json"
+if [[ -n "${DIMPLE_FLIGHT_DETECTOR:-}" ]]; then
+  test -s "$DIMPLE_FLIGHT_DETECTOR" || { echo "error: Missing 3D detector file."; exit 1; }
+  python3 - "$DIMPLE_FLIGHT_DETECTOR" <<'PYTHON'
+import json, sys
+with open(sys.argv[1]) as stream:
+    data = json.load(stream)
+if data.get("schema") != "dimple-flight-detector-1" or not all(data.get(k) for k in ("detector", "refinement")):
+    raise ValueError("Expected a native 3D detector")
+PYTHON
+  cp "$DIMPLE_FLIGHT_DETECTOR" "$resources/FlightDetector.json"
+elif [[ "${PLATFORM_NAME:-}" == "iphoneos" ]]; then
+  echo "warning: Missing DIMPLE_FLIGHT_DETECTOR. Live regulation shots will have no 3D reading."
+fi
 voice="$resources/DimpleVoice"
 rm -rf "${voice:?}"
 if [[ -n "${DIMPLE_VOICE_DIR:-}" ]]; then

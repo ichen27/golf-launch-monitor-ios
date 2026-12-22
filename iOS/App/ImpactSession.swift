@@ -66,7 +66,8 @@ extension StrikeAttempt {
     else if flight == nil { status = "Launch saved · flight unavailable" }
     else { status = spin.source == .optical ? "Optical spin" : "Estimated spin" }
     var analysis = Analysis(times: times, track: [], launch: launch, status: status, spin: spin)
-    analysis.detectorName = camera.label
+    if let native = burst.live3D { analysis = native.analysis(times: times, spin: spin) }
+    else { analysis.detectorName = camera.label }
     analysis.horizontalDelivery = horizontalDelivery
     if spin.source == .optical, calculated.source == .estimated { analysis.priorSpin = calculated }
     var shot = Shot(id: burst.id, date: burst.recordedAt, calibration: config, capture: capture,
@@ -75,6 +76,7 @@ extension StrikeAttempt {
     shot.rangeFlight = flight
     shot.impactCamera = camera
     shot.impactClub = clubName
+    if burst.live3D != nil { return shot }
     let motion = burst.close
       ? TrailFit.current.map { burst.closeDriver ? $0.driver.use : $0.iron.use } : nil
     shot.sharedImpact = SharedImpactCapture.horizontal(shot, closeMotion: motion, attempt: self)

@@ -29,6 +29,13 @@ struct BallProbeReading {
   let focal: Double
   let cadence: StereoCadence
 
+  static func landscape(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
+    cadence: StereoCadence) -> Self {
+    let fit = image.flatMap { BallSilhouette.landscapeFit($0, at: seed, up: up, focal: focal / 2) }
+    return Self(height: fit?.drop, center: fit?.center ?? seed, time: time,
+      up: up, focal: focal, cadence: cadence)
+  }
+
   static func measure(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
     cadence: StereoCadence) -> Self {
     let fit = image.flatMap {
@@ -36,6 +43,56 @@ struct BallProbeReading {
     }
     return Self(height: fit?.height, center: fit?.ball ?? seed, time: time,
       up: up, focal: focal, cadence: cadence)
+  }
+}
+
+/// Side setups use the same six stable contours. The two mount envelopes
+/// and cadence requirements are enforced again in the persisted trial.
+struct SideBallWindow {
+  static let prompt = "Place one regulation ball flat on the mat, without a tee. Tap its center if needed."
+  private var readings = [BallProbeReading]()
+  private var misses = 0
+
+  func shouldProbe(_ candidate: Pixel, current: Pixel?) -> Bool {
+    guard let current else { return true }
+    return misses >= 4 && current.distance(candidate) > 4
+  }
+  private(set) var hint = prompt
+
+  mutating func observe(_ sample: BallProbeReading, at seed: Pixel, position: StereoCalibration.Position,
+    now: Double = ProcessInfo.processInfo.systemUptime) -> StereoTrial? {
+    guard let height = sample.height, height.isFinite, sample.center.distance(seed) <= 6,
+      (0...0.5).contains(now - sample.time), abs(simd_length(sample.up) - 1) < 0.02,
+      sample.cadence.last == sample.time, !sample.cadence.invalid
+    else {
+      readings.removeAll()
+      misses += 1
+      hint = "Tap the center of the ball. Keep its outline clear and well lit."
+      return nil
+    }
+    misses = 0
+    if let last = readings.last, !(0.03...0.50).contains(sample.time - last.time) {
+      readings.removeAll()
+    }
+    if readings.count == 6 { readings.removeFirst() }
+    while !readings.allSatisfy({ previous in
+      guard let drop = previous.height else { return false }
+      return previous.cadence.first == sample.cadence.first
+        && abs(height - drop) <= max(0.015, 0.015 * min(drop, height))
+        && sample.center.distance(previous.center) <= 3 && abs(sample.focal - previous.focal) < 0.5
+        && simd_distance(previous.up, sample.up) <= 0.006
+    }) { readings.removeFirst() }
+    readings.append(sample)
+    hint = "Hold still · \(readings.count) of 6 readings"
+    guard readings.count == 6 else { return nil }
+    guard sample.cadence.sustained240 else {
+      hint = "Waiting for steady 240 fps video."
+      return nil
+    }
+    hint = "Check the camera angle and height. Keep the whole ball in view."
+    return StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
+      centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
+      focal: sample.focal, cadence: sample.cadence, position: position)
   }
 }
 
@@ -93,7 +150,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
   /// A replacement lock has its own evidence window. Only the capture queue
   /// mutates cadence. A gap starts a new window, never a splice of two runs.
-  private final class BallProbe {
+  final class BallProbe {
     let seed: Pixel
     let report: (BallProbeReading) -> Void
     var cadence = StereoCadence()
@@ -287,7 +344,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     ) {
       self.club = club
       self.edits = edits
-      self.temporal = setup.foam == nil && setup.study?.enabled != true ? RTXPack.directory.flatMap { directory in
+      self.temporal = setup.foam == nil ? RTXPack.temporalDirectory.flatMap { directory in
         try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "trail"))
       } : nil
       self.tracker = PlacementTracker(zone: zone, setup: setup)
@@ -818,7 +875,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     if setupPreview {
       portraitPreview?(pixel, pts.seconds)
     }
-    let probe = setupPreview && stereoProbe == nil && rate == 240 ? ballProbe : nil
+    let sideSetup = scanPreview && watch == nil && recording == nil && sweep == nil
+    let probe = (setupPreview || sideSetup) && stereoProbe == nil && rate == 240 ? ballProbe : nil
     probe?.append(pts.seconds)
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
@@ -857,8 +915,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       // Never fit a silhouette on the 240 fps callback queue.
       if let seed = probe?.seed, let cadence {
         let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
-        let reading = BallProbeReading.measure(fresh ? native : nil, at: seed, time: pts.seconds,
-          up: up, focal: f * 2, cadence: cadence)
+        let fit = portraitFrame ? BallProbeReading.measure : BallProbeReading.landscape
+        let reading = fit(fresh ? native : nil, seed, pts.seconds, up, f * 2, cadence)
         DispatchQueue.main.async { [weak probe] in probe?.report(reading) }
       }
       guard let frame = native else { return }

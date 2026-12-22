@@ -190,7 +190,7 @@ enum PortraitMode: String, CaseIterable {
         throw Issue("Foam scoring needs the club model. Choose Capture only to record.")
       }
     }
-    guard PortraitAnalysis.available else { throw Issue("Missing portrait models.") }
+    if setup.foam != nil, !PortraitAnalysis.available { throw Issue("Missing foam models.") }
     if mode != .practice, !(zone != nil && setup.club.isEmpty),
       let issue = PortraitClubSelection(setup.club, teeMM: setup.teeMM).problem(foam: setup.foam != nil)
     {
@@ -232,7 +232,7 @@ enum PortraitMode: String, CaseIterable {
         if case .saved(let clip) = event, clip.alignment != nil, clip.automatic?.reviewOnly != true
         {
           // A completed take is always analyzed and archived, even after leaving the game.
-          PortraitLibrary.shared.run(clip, rtx: RTXPack.directory != nil, practice: practice) {
+          PortraitLibrary.shared.run(clip, practice: practice) {
             [weak self] result in
             guard let self, self.active, self.token == key else { return }
             self.analyzed(clip, result)
@@ -477,9 +477,12 @@ enum PortraitMode: String, CaseIterable {
     do {
       let result = try outcome.get()
       guard result.clipID == clip.id, !result.manual,
-        result.model == PortraitAnalysis.version(for: clip),
+        result.matches(clip),
         (clip.foam != nil) == (result.foam != nil)
       else { throw Issue("No matching automatic reading.") }
+      if let native = result.live3D, native.launch == nil {
+        throw Issue(native.issue ?? "3D launch uncertain. No score.")
+      }
       if result.timingUncertain == true {
         if last == clip.id {
           missedID = clip.id
@@ -519,7 +522,7 @@ enum PortraitMode: String, CaseIterable {
           // Leave carry blank and the game watch open for the next shot.
           return
         }
-        throw Issue(result.foam?.status ?? "No usable trajectory.")
+        throw Issue(result.live3D?.estimatedSpin.reason ?? result.foam?.status ?? "No usable trajectory.")
       }
       var payload: [String: Any]?
       if mode == .shotLab {
@@ -559,7 +562,7 @@ enum PortraitMode: String, CaseIterable {
   static func saveShot(_ clip: FullSwingClip, _ result: PortraitAnalysis, in session: Session)
     throws -> [String: Any]
   {
-    let coefficients = clip.foam == nil
+    let coefficients = clip.foam == nil && result.live3D == nil
       ? try PortraitAnalysis.flightCoefficients() : RegulationFlight.flightProfile
     let launch = try saveReading(clip, result, in: session).launch
     return [
@@ -576,13 +579,13 @@ enum PortraitMode: String, CaseIterable {
     guard let round = session.round, round.camera == .swing, round.ended == nil,
       clip.golferID == session.golferID, clip.automatic?.session == round.id, clip.automatic?.reviewOnly != true,
       clip.id == result.clipID, !result.manual, !result.launchOnly,
-      PortraitGeometry.clubKey(clip.club) != nil,
-      result.model == PortraitAnalysis.version(for: clip), clip.viewpoint == .trailArm,
+      (result.live3D != nil || PortraitGeometry.clubKey(clip.club) != nil),
+      result.matches(clip), clip.viewpoint == .trailArm,
       round.portraitFoam == clip.foam, (result.foam != nil) == (clip.foam != nil),
       !clip.mountChanged, !clip.interrupted, clip.clock != nil,
       !session.saved.contains(where: { $0.id == clip.id }), result.projection != nil,
       result.permitsStrike(for: clip),
-      !result.track.isEmpty
+      (result.live3D?.launch != nil || !result.track.isEmpty)
     else { throw Issue("This swing cannot be scored in the current round.") }
     let calibration: Calibration
     if clip.foam != nil {
@@ -599,7 +602,15 @@ enum PortraitMode: String, CaseIterable {
     } else {
       var config = Calibration.initial
       config.tee = Double(clip.teeMM ?? 0) / 1000
-      if let mount = clip.capture.stereo, let height = mount.heightMeters,
+      if let native = result.live3D, let space = native.space, let alignment = clip.alignment {
+        config.height = space.height
+        config.up = space.up
+        config.focal = space.fx
+        config.ball = space.project(space.rest) ?? alignment.ballRaw
+        config.matStart = clip.automatic?.zone?.targetLine?.nearRaw
+        config.target = clip.automatic?.zone?.targetLine?.farRaw ?? alignment.targetRaw
+        config.readout = native.readout
+      } else if let mount = clip.capture.stereo, let height = mount.heightMeters,
         let up = mount.groundUp, let focal = mount.focalPixels, let alignment = clip.alignment {
         config.height = height
         config.up = up
@@ -614,14 +625,21 @@ enum PortraitMode: String, CaseIterable {
       id: clip.id, date: clip.automatic?.detectedAt ?? clip.requestedAt,
       calibration: calibration, capture: clip.capture, reference: Reference(club: clip.club),
       analysis: result.foam, rangeFlight: result.flight, portraitClipID: clip.id, golferID: clip.golferID)
+    if let native = result.live3D, let flight = result.flight, let clock = clip.clock {
+      let spin = SpinReading(source: .estimated, rpm: flight.launch.rpm, axisDegrees: flight.launch.axis,
+        reason: "Spin estimated from the 3D launch.")
+      shot.analysis = native.analysis(times: clock.seconds, spin: spin)
+    }
     guard let saved = shot.loadPortraitClip(), saved.automatic?.session == round.id,
       saved.foam == clip.foam, saved.club == clip.club, let launch = shot.launchForPlay,
       launch.valid
     else {
       throw Issue("Incomplete portrait reading.")
     }
-    shot.freezePortraitImpact(result, clip: clip)
-    if result.rtxDetector == true { shot.applyRTX(result.rtx) }
+    if result.live3D == nil {
+      shot.freezePortraitImpact(result, clip: clip)
+      if result.rtxDetector == true { shot.applyRTX(result.rtx) }
+    }
     try session.link(&shot)
     do {
       try shot.save()

@@ -271,7 +271,7 @@ struct RecorderView: View {
         }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.72)
         HStack(alignment: .center, spacing: 12) {
           AlignmentView(step: startGame == nil ? nil : step, aimStage: $aimStage, state: state)
-            .allowsHitTesting(!state.trailStereoBlocking)
+            .allowsHitTesting(state.ballSetupActive || !state.trailStereoBlocking)
           Group {
             if !state.demo && state.trailStereoBlocking {
               stereoSetup
@@ -427,15 +427,36 @@ struct RecorderView: View {
     let checking = state.trailStereoState == .checking
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        Label("Camera height", systemImage: "camera.metering.center.weighted").font(.headline)
-        if waiting {
+        if state.ballSetupActive {
+          Label("Automatic ball setup", systemImage: "scope").font(.headline)
+          Text(state.trailMountIssue ?? state.ballSetupNote).fixedSize(horizontal: false, vertical: true)
+          Menu("Other ways to set height") {
+            Button("Use stereo") { state.retryTrailStereo() }
+            trailARButton
+            if let trailHeight {
+              Button("Use saved " + trailHeight.display + " ft") {
+                state.useTrailManualHeight(Double(trailHeight.centimeters) / 100)
+              }
+            }
+            Button("Enter camera height", action: editTrailHeight)
+          }.frame(minHeight: 44).accessibilityIdentifier("trailHeightOptions")
+        } else {
+          Label("Camera height", systemImage: "camera.metering.center.weighted").font(.headline)
+        }
+        if state.ballSetupActive {
+          Text("Keep the phone still. Align the target after height locks.")
+            .font(.caption).foregroundStyle(quiet)
+        } else if waiting {
           Text(state.trailMountIssue ?? "Leave the mat clear and steady the stand. Height is checked automatically.")
         } else {
           Text(state.trailStereoNote)
         }
         if checking {
           ProgressView().tint(accent)
-        } else {
+        } else if !state.ballSetupActive {
+          if state.calibration.foam == nil {
+            Button("Calibrate with ball", action: state.checkBallSetup).frame(minHeight: 44)
+          }
           trailARButton
           if !waiting {
             Button("Retry stereo") {
@@ -467,13 +488,13 @@ struct RecorderView: View {
       if state.calibration.screenEdge == true {
         return "Tap the left end of the screen’s level bottom edge."
       }
-      return "Tap the near end of a mat edge parallel to play."
+      return "Tap the near end of a long mat edge parallel to the shot."
     }
     if aimStage == .second {
       if let issue = state.trailMarkIssue { return issue }
       return state.calibration.screenEdge == true
         ? "Tap the right end of the same physical edge below the horizon."
-        : "Tap the far end toward the target."
+        : "Tap the far end of that same edge toward the target."
     }
     guard let setup = state.gameSetup else { return "Move the box over the hitting spot." }
     do {
@@ -540,6 +561,13 @@ struct RecorderView: View {
         .accessibilityIdentifier("ballProfile")
       Button("Lens / tee") { height = true }
       if state.trailStereoState == .verified || state.trailStereoState == .manual {
+        if state.calibration.foam == nil {
+          Button(state.ballCalibrated ? "Recheck ball" : "Calibrate with ball") {
+            clearAim()
+            step = .zone
+            state.checkBallSetup()
+          }
+        }
         trailARButton
         Button("Check stereo height again") {
           clearAim()
@@ -912,7 +940,10 @@ struct AlignmentView: View {
         } else {
           ProgressView()
         }
-        if !state.demo && state.trailStereoBlocking {
+        if state.ballSetupActive {
+          SideBallGuide(level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
+            zone: state.zone.center, ball: state.ballSetupPoint, mark: state.markSetupBall)
+        } else if !state.demo && state.trailStereoBlocking {
           StereoMountGuide(
             level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
             checking: state.trailStereoState == .checking, retry: state.trailStereoState == .unavailable,

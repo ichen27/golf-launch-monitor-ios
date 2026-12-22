@@ -21,6 +21,11 @@ struct StrikeCapture {
   var placement: StrikeProcessor.Placement?
   var groundScan: [String: Double]?
   var stereo: StereoCalibration?
+  // Raw frames stay untouched. Native detection normalizes only its copy.
+  var videoRangeLuma: Bool?
+  #if os(iOS)
+    var live3D: LiveBall3D?
+  #endif
 
   // Sensor time of a Lead model candidate, never a replacement for measured departure.
   var leadTriggerTime: Double?
@@ -90,6 +95,12 @@ struct StrikeCapture {
         ["x": $0.x, "y": $0.y, "diameter": $0.diameter, "time": $0.time]
       },
     ]
+    #if os(iOS)
+      if let live3D {
+        metadata["live3D"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(live3D))
+      }
+    #endif
+    if let videoRangeLuma { metadata["videoRangeLuma"] = videoRangeLuma }
     if let leadTriggerTime { metadata["leadTriggerSeconds"] = leadTriggerTime }
     if let sessionID { metadata["sessionID"] = sessionID.uuidString }
     if let groundScan { metadata["groundScan"] = groundScan }
@@ -155,6 +166,7 @@ final class StrikeProcessor {
     var placement: Placement?
     // Never arm with a measurement from a different camera session.
     var stereoID: UUID?
+    var nativeFlight = false
   }
 
   /// Borrowed bi-planar 4:2:0 CbCr. The 1080p camera has one chroma pair
@@ -399,9 +411,9 @@ final class StrikeProcessor {
           closeDriver: close && (aim.club.map { $0 == "Driver" } ?? closeDriver),
           foam: aim.foam, club: aim.club, sessionID: aim.sessionID,
           placement: aim.placement, leadTriggerTime: tracker?.confirmedLeadCue)
-        // A suspected departure under persistent cover must independently
-        // pass the complete trajectory fit. No cooldown on rejected motion.
-        if tracker?.recoveredCover != true || candidate.launch != nil {
+        // Preserve covered departures for the native 3D fit and no-read
+        // archive. Legacy review still needs its independent qualification.
+        if aim.nativeFlight || tracker?.recoveredCover != true || candidate.launch != nil {
           burst = candidate
           reviewTime = nil
           reviewBall = nil

@@ -190,6 +190,7 @@
 		E8B14695C85CD2CF29781AAA /* PortraitDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A608367AF823A4D5A7F349 /* PortraitDisplay.swift */; };
 		E8F8B65039B34DD18C69A578 /* StrikeGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CDEB5DFEDC3288F1EFD3AFE /* StrikeGame.swift */; };
 		EBD2B24A20F1F9E2747BA0F3 /* StrikeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46DAE0808F2303442DCD572A /* StrikeView.swift */; };
+		7B69A9935F41E54079F16288 /* LiveBall3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004A68AA6BE14C8B34816A56 /* LiveBall3D.swift */; };
 		EBE6100CC8867C922B75A240 /* RTXJointEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF37B1B401D58A4023AE379 /* RTXJointEncoder.swift */; };
 		ECC4801CA32B5B89961A811B /* Review.swift in Sources */ = {isa = PBXBuildFile; fileRef = D739B51758B1FB214AFC5AC3 /* Review.swift */; };
 		EE8CCD5E453C90C325E2C38E /* PortraitDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD661F38B16AA366C7FA1C39 /* PortraitDisplayTests.swift */; };
@@ -224,9 +225,12 @@
 		4D5C3C75A35F462391964C0C /* ClubTrack3DTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */; };
 		EBE8EEC8432E4F8BB6E6E3A4 /* GolferTrackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */; };
 		DF60FBD7CC8D4A618C5795B1 /* AirborneTrackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */; };
+		44AB5F087DB6D1980B277450 /* LiveBall3DTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */; };
+		1A1E62779292AB7E18A013A3 /* FlightDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D397B3C2D0599C8E95123AD /* FlightDetectorTests.swift */; };
 		C0A032948D32FA990C5C859D /* StereoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF99E7BBAE137B178DF24B7 /* StereoCapture.swift */; };
 		C51089C522CD26A1C783095D /* StereoTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04649F9F70C6696757B9A312 /* StereoTrial.swift */; };
 		8B57D2EAF66447A5B9CF46A0 /* AirborneTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D87296DCA0940F6A6714435 /* AirborneTrack.swift */; };
+		25A4AE01FF2819BF9CEABD74 /* FlightDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49C340263C7FC33CC7EB3390 /* FlightDetector.swift */; };
 		646B5926DF744D84AF62EA0B /* SwingSpace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8C8E448440418DB8331C36 /* SwingSpace.swift */; };
 		E3A5F99C023758AA0FEDE2F4 /* StereoFloorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F661F7F03005DFD9B4D69C3C /* StereoFloorTests.swift */; };
 		E55E31096AE686B4979F15B4 /* StereoHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F212A04A1A60D31B5245BAC /* StereoHandoffTests.swift */; };
@@ -300,6 +304,7 @@
 		439C9AA9EDF6889A961D4D72 /* ClubTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubTests.swift; sourceTree = "<group>"; };
 		45954574783DA0FD93D28744 /* PlacementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacementView.swift; sourceTree = "<group>"; };
 		46DAE0808F2303442DCD572A /* StrikeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeView.swift; sourceTree = "<group>"; };
+		004A68AA6BE14C8B34816A56 /* LiveBall3D.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBall3D.swift; sourceTree = "<group>"; };
 		30A1E7CF4004F7B0EC59E504 /* BehindStrike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindStrike.swift; sourceTree = "<group>"; };
 		543C9E35242B46BA1E2F1228 /* BehindSwingMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindSwingMotion.swift; sourceTree = "<group>"; };
 		97618E4193238DC3211990D1 /* BehindVideoModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindVideoModel.swift; sourceTree = "<group>"; };
@@ -462,6 +467,7 @@
 		75893832F76B467BA7DAB465 /* ProgressSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressSummary.swift; sourceTree = "<group>"; };
 		04649F9F70C6696757B9A312 /* StereoTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StereoTrial.swift; sourceTree = "<group>"; };
 		7D87296DCA0940F6A6714435 /* AirborneTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirborneTrack.swift; sourceTree = "<group>"; };
+		49C340263C7FC33CC7EB3390 /* FlightDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightDetector.swift; sourceTree = "<group>"; };
 		6F8C8E448440418DB8331C36 /* SwingSpace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingSpace.swift; sourceTree = "<group>"; };
 		0DF6F8EBFC6F2C61E5CB879E /* StereoProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StereoProbe.swift; sourceTree = "<group>"; };
 		18F26E381D9970F0D32AF0B5 /* StereoHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StereoHandoff.swift; sourceTree = "<group>"; };
@@ -476,6 +482,8 @@
 		DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubTrack3DTests.swift; sourceTree = "<group>"; };
 		9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolferTrackTests.swift; sourceTree = "<group>"; };
 		DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirborneTrackTests.swift; sourceTree = "<group>"; };
+		94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBall3DTests.swift; sourceTree = "<group>"; };
+		9D397B3C2D0599C8E95123AD /* FlightDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightDetectorTests.swift; sourceTree = "<group>"; };
 		F661F7F03005DFD9B4D69C3C /* StereoFloorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StereoFloorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -621,6 +629,7 @@
 				24179865F2B8B54D6C99AD18 /* StrikeRotation.swift */,
 				620501A38696B7A56990A544 /* StrikeTracker.swift */,
 				46DAE0808F2303442DCD572A /* StrikeView.swift */,
+				004A68AA6BE14C8B34816A56 /* LiveBall3D.swift */,
 				DEB307AE39D278ADB640C497 /* StudyDetector.swift */,
 				E55587788495A1D61038A8A0 /* StudyPipeline.swift */,
 				85606A5A8C02F13F343D43C7 /* StudyReview.swift */,
@@ -678,6 +687,7 @@
 				18F26E381D9970F0D32AF0B5 /* StereoHandoff.swift */,
 				04649F9F70C6696757B9A312 /* StereoTrial.swift */,
 				7D87296DCA0940F6A6714435 /* AirborneTrack.swift */,
+				49C340263C7FC33CC7EB3390 /* FlightDetector.swift */,
 				6F8C8E448440418DB8331C36 /* SwingSpace.swift */,
 				AF65966A1CCCB9186CC5C5DC /* StudyFlight.swift */,
 				86FE22658B9B926002FC98D4 /* StudySpin.swift */,
@@ -742,6 +752,8 @@
 				DF91FC65B0CE4BFE8151159B /* ClubTrack3DTests.swift */,
 				9D5652ACD69946998FC885E7 /* GolferTrackTests.swift */,
 				DD17D78AC3A74C8F94A178C5 /* AirborneTrackTests.swift */,
+				94B595DAB27BBBFF488375F1 /* LiveBall3DTests.swift */,
+				9D397B3C2D0599C8E95123AD /* FlightDetectorTests.swift */,
 				D7810844109471CCBF03E0F9 /* StrikeBallMLTests.swift */,
 				CAEE49C03A551D07CDD23B9E /* StrikeCaptureTests.swift */,
 				F5E291E87CD91DD1974E2AA4 /* StrikeClubTests.swift */,
@@ -1090,6 +1102,7 @@
 				2A55093C3A0FD4D9D8524400 /* StereoProbe.swift in Sources */,
 				C51089C522CD26A1C783095D /* StereoTrial.swift in Sources */,
 				8B57D2EAF66447A5B9CF46A0 /* AirborneTrack.swift in Sources */,
+				25A4AE01FF2819BF9CEABD74 /* FlightDetector.swift in Sources */,
 				646B5926DF744D84AF62EA0B /* SwingSpace.swift in Sources */,
 				0665DC6EDB0E795AD4909325 /* StrikeAnalysis.swift in Sources */,
 				DD252DE242F2DE485259FD09 /* StrikeApproach.swift in Sources */,
@@ -1106,6 +1119,7 @@
 				161AB3AE1508B724F128ED3B /* StrikeRotation.swift in Sources */,
 				DD97A6E1B14D9AB29EC14751 /* StrikeTracker.swift in Sources */,
 				EBD2B24A20F1F9E2747BA0F3 /* StrikeView.swift in Sources */,
+				7B69A9935F41E54079F16288 /* LiveBall3D.swift in Sources */,
 				DC444C370A8927DED8A4B907 /* StudyDetector.swift in Sources */,
 				F05D32C257E79256DEDEC9C8 /* StudyFlight.swift in Sources */,
 				2DE08F94F1C4A83C543E9A32 /* StudyPipeline.swift in Sources */,
@@ -1185,6 +1199,8 @@
 				4D5C3C75A35F462391964C0C /* ClubTrack3DTests.swift in Sources */,
 				EBE8EEC8432E4F8BB6E6E3A4 /* GolferTrackTests.swift in Sources */,
 				DF60FBD7CC8D4A618C5795B1 /* AirborneTrackTests.swift in Sources */,
+				44AB5F087DB6D1980B277450 /* LiveBall3DTests.swift in Sources */,
+				1A1E62779292AB7E18A013A3 /* FlightDetectorTests.swift in Sources */,
 				E6E946BE0AAD2FD4608E4F00 /* StrikeBallMLTests.swift in Sources */,
 				11256BEC345C59CDD2A3FD14 /* StrikeCaptureTests.swift in Sources */,
 				92BB513FFD58D85961C4FDD6 /* StrikeClubTests.swift in Sources */,

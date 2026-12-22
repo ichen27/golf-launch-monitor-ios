@@ -16,6 +16,7 @@ struct PortraitAnalysis: Codable {
   #if os(iOS)
     // Absent on older estimates, manual analysis and non-RTX camera paths.
     var strike: BehindStrike?
+    var live3D: LiveBall3D?
     var rtx: RTXReading?
     var rtxDetector: Bool?
     // Capture-only practice has no game Shot. Freeze its validated estimate
@@ -71,7 +72,7 @@ struct PortraitAnalysis: Codable {
   var launchOnly: Bool { model == Self.launchVersion || model == "trail-arm-ball-v2" || model == "trail-arm-ball-v1" }
   var measurementWithheld: Bool {
     #if os(iOS)
-      if strike?.supported == false { return true }
+      if strike?.supported == false || live3D?.issue != nil { return true }
     #endif
     return timingUncertain == true
   }
@@ -113,17 +114,43 @@ struct PortraitAnalysis: Codable {
   static var directory: URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Portrait")
   }
+  // Legacy solver availability is only for manual studies, demos and foam.
   static var available: Bool {
     FileManager.default.fileExists(atPath: directory.appending(path: "PortraitSolver.bin").path)
   }
+
+  #if os(iOS)
+    static var nativeAvailable: Bool {
+      FlightDetector.installed != nil && RTXPack.temporalDirectory != nil
+    }
+    static func liveAvailable(foam: Bool) -> Bool { foam ? available : nativeAvailable }
+  #endif
 
   static func url(_ clip: FullSwingClip) -> URL {
     clip.folder.appending(path: version(for: clip) + ".json")
   }
 
+  #if os(iOS)
+    func matches(_ clip: FullSwingClip) -> Bool {
+      if let live3D {
+        return clip.id == clipID && model == LiveBall3D.version && live3D.model == model
+          && live3D.position == .behind && live3D.shotID == clip.id && clip.foam == nil
+      }
+      return model == Self.version(for: clip)
+    }
+
+    static func nativeURL(_ clip: FullSwingClip) -> URL {
+      clip.folder.appending(path: LiveBall3D.version + ".json")
+    }
+  #endif
+
   static func savedURL(_ clip: FullSwingClip) -> URL {
     // Keep archived estimates readable. Never rewrite the old sidecar.
-    archived(clip)?.0 ?? url(clip)
+    #if os(iOS)
+      let native = nativeURL(clip)
+      if FileManager.default.fileExists(atPath: native.path) { return native }
+    #endif
+    return archived(clip)?.0 ?? url(clip)
   }
 
   static func saved(_ clip: FullSwingClip) -> Self? {
@@ -131,6 +158,23 @@ struct PortraitAnalysis: Codable {
   }
 
   private static func archived(_ clip: FullSwingClip) -> (URL, Self)? {
+    #if os(iOS)
+      let native = nativeURL(clip)
+      if FileManager.default.fileExists(atPath: native.path) {
+        // Corruption or a mismatched measurement must not silently select
+        // an earlier regressor from the same clip folder.
+        guard let bytes = try? Data(contentsOf: native),
+          let reading = try? JSONDecoder().decode(Self.self, from: bytes),
+          let live = reading.live3D, reading.matches(clip),
+          let clock = clip.clock, clock.seconds.indices.contains(reading.frame),
+          abs(clock.seconds[reading.frame] - live.event) < 0.0001
+        else { return nil }
+        let expected = live.launch.map { [$0.mph, $0.elevation, $0.direction] } ?? []
+        guard reading.values.count == expected.count,
+          zip(reading.values, expected).allSatisfy({ abs($0 - $1) < 1e-7 }) else { return nil }
+        return (native, reading)
+      }
+    #endif
     var files = [url(clip)]
     if version(for: clip) == version {
       files += (2...6).reversed().map { clip.folder.appending(path: "trail-arm-v\($0).json") }
@@ -326,6 +370,13 @@ struct PortraitAnalysis: Codable {
   static func analyze(
     _ clip: FullSwingClip, at manual: Int? = nil, rtx: Bool = false
   ) async throws -> Self {
+    #if os(iOS)
+      if clip.foam == nil, clip.viewpoint == .trailArm, clip.mount == .portrait,
+        clip.impactPosition == nil, !clip.capture.demo, clip.automatic?.detectedAt != nil {
+        guard clip.capture.fps == 240 else { throw Issue("3D launch requires 240 fps. Video saved.") }
+        return try await LiveBall3D.behind(clip, frame: manual)
+      }
+    #endif
     let geometry = try PortraitGeometry(clip)
     guard available else { throw Issue("Portrait weights are absent from this build.") }
     guard let times = clip.clock?.seconds else { throw Issue("Missing movie clock.") }
@@ -572,7 +623,7 @@ struct PortraitAnalysis: Codable {
     errors[clip.id] = nil
     #if os(iOS)
       // Keep the selected camera path stable across the asynchronous fit.
-      let strikePack = frame == nil && BehindStrike.applies(to: clip) ? RTXPack.directory : nil
+      let strikePack = frame == nil && BehindStrike.applies(to: clip) ? RTXPack.temporalDirectory : nil
     #endif
     Task {
       defer { running.remove(clip.id) }
@@ -585,7 +636,12 @@ struct PortraitAnalysis: Codable {
             }
             if practice { result.freezePracticeFlight(clip) }
           #endif
-          try JSONEncoder().encode(result).write(to: PortraitAnalysis.url(clip), options: .atomic)
+          #if os(iOS)
+            let path = result.live3D != nil ? PortraitAnalysis.nativeURL(clip) : PortraitAnalysis.url(clip)
+          #else
+            let path = PortraitAnalysis.url(clip)
+          #endif
+          try JSONEncoder().encode(result).write(to: path, options: .atomic)
           return result
         }.value
         results[clip.id] = result

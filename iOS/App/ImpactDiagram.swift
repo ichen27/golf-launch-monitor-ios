@@ -58,6 +58,13 @@ struct ImpactReading {
       guard let launch = foam.launch else { return nil }
       return camera(launch, club: club, delivery: foam.clubDelivery, spin: foam.spin, foam: true)
     }
+    if let native = result.live3D, let launch = native.launch {
+      let spin = result.flight.map {
+        SpinReading(source: .estimated, rpm: $0.launch.rpm, axisDegrees: $0.launch.axis,
+          reason: "Estimated from 3D launch")
+      }
+      return camera(launch, club: club, delivery: nil, spin: spin, foam: false)
+    }
     guard v.count == 12, v[0] > 0 else { return nil }
     let inferred = result.clubFromLaunch == true
     var data = Self(

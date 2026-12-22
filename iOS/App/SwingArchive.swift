@@ -39,6 +39,38 @@ enum SwingSource {
     }
   }
 
+  private var view: StereoCalibration.Position {
+    switch self {
+    case .clip: return .behind
+    case .trail: return .trail
+    case .burst(let item): return item.metadata.close == true ? .closeTrail : .lead
+    }
+  }
+
+  private var live3D: LiveBall3D? {
+    switch self {
+    case .clip(let c): return PortraitAnalysis.saved(c)?.live3D
+    case .trail(let s): return s.analysis?.live3D
+    case .burst(let b): return b.metadata.live3D
+    }
+  }
+
+  fileprivate var hasSpace: Bool { space(for: live3D) != nil }
+
+  // Do not fall through to the setup-only estimate on a rejected native result.
+  private func space(for live: LiveBall3D?) -> SwingSpace? {
+    guard let id else { return nil }
+    if let live {
+      if case .trail(let shot) = self {
+        return live.verifiedSpace(for: id, at: view, mount: mount, camera: shot.calibration)
+      }
+      return live.verifiedSpace(for: id, at: view, mount: mount)
+    }
+    if case .clip(let clip) = self,
+      FileManager.default.fileExists(atPath: PortraitAnalysis.nativeURL(clip).path) { return nil }
+    return effectiveMount.flatMap(SwingSpace.verified)
+  }
+
   private var club: String {
     switch self {
     case .clip(let c): return c.club
@@ -90,7 +122,8 @@ enum SwingSource {
   }
 
   func read() -> SwingReconstruction? {
-    guard let mount = effectiveMount, let space = SwingSpace.verified(mount),
+    let live = live3D
+    guard let space = space(for: live),
       let attrs = try? output.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey,
         .isSymbolicLinkKey, .contentModificationDateKey]),
       attrs.isRegularFile == true, attrs.isSymbolicLink != true, let date = attrs.contentModificationDate,
@@ -98,8 +131,11 @@ enum SwingSource {
       let times = try? revision(), times.allSatisfy({ $0 <= date }),
       let data = try? Data(contentsOf: output),
       let r = try? JSONDecoder().decode(SwingReconstruction.self, from: data),
-      r.version == SwingReconstruction.current, r.shotID == id, r.trialID == mount.trial.id,
-      r.position == mount.position, r.space == space, r.club == club,
+      r.version == SwingReconstruction.current, r.shotID == id,
+      r.trialID == (live == nil ? mount?.trial.id : live?.trialID),
+      r.flightModel == live?.model, r.weightsSHA256 == live?.weightsSHA256,
+      r.flightIssue == live?.issue, live == nil || r.eventSeconds == live?.event,
+      r.position == view, r.space == space, r.club == club,
       r.skeleton.count <= 48, (r.shaft?.heads.count ?? 0) == (r.shaft?.grips.count ?? 0)
     else { return nil }
     return r
@@ -134,9 +170,11 @@ enum SwingSource {
   }
 
   private func reconstruct(_ stamp: [Date]) async throws -> SwingReconstruction {
-    guard let id, let mount = effectiveMount, let space = SwingSpace.verified(mount) else {
-      throw Issue("Requires a verified AR or stereo setup and a detected resting ball.")
+    let live = live3D
+    guard let id, let space = space(for: live) else {
+      throw Issue(live?.issue ?? "3D review requires a matching camera setup and resting ball.")
     }
+    let mount = effectiveMount
     let frames = SwingFrames()
     let input: SwingInputs
     switch self {
@@ -154,6 +192,8 @@ enum SwingSource {
       try frames.impact(data, times: b.metadata.timesSeconds, event: input.event, space: space)
     }
     try Task.checkCancellation()
+    guard input.live3D?.model == live?.model, input.live3D?.space == live?.space,
+      input.position == view else { throw Issue("The 3D reading changed. Reopen the shot.") }
     let result = SwingReconstruction.combine(input, frames: frames, space: space)
     try Task.checkCancellation()
     guard result.shotID == id, try revision() == stamp else {
@@ -205,7 +245,7 @@ enum SwingSource {
   @objc private func resume() { paused = false; drain() }
 
   func enqueue(_ source: SwingSource) {
-    guard let id = source.id, let mount = source.mount, SwingSpace.verified(mount) != nil else { return }
+    guard let id = source.id, source.hasSpace else { return }
     pending.removeAll { $0.id == id }
     pending.append(source)
     drain()

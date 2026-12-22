@@ -36,6 +36,13 @@ struct StrikeAttempt {
     var values = [String: Any]()
     values["ballRefinements"] = ballRefinements
     if leadRefined { values["ballRefinementSource"] = "Lead RTX" }
+    #if os(iOS)
+      if let live = burst.live3D {
+        values["ballModel"] = live.model
+        values["ballIssue"] = live.issue
+        if live.addressCheck != nil { values["ballRefinementSource"] = "Pre-impact silhouette" }
+      }
+    #endif
     values["woodProbability"] = club?.woodProbability
     values["clubImageConfidence"] = club?.imageConfidence
     values["ballMPH"] = launch?.mph
@@ -112,6 +119,43 @@ struct StrikeAttempt {
   init(_ burst: StrikeCapture, opticalEnabled: Bool = false,
     leadEvidence: StrikeBallML.LeadEvidence? = nil) {
     self.burst = burst  // Persist original positions and sensor times for independent replay.
+    #if os(iOS)
+      if let native = burst.live3D, burst.foam == nil, !burst.close {
+        let solved = native.launch
+        launch = solved
+        ballRefinements = native.addressCheck == nil ? 0 : 1
+        let impact = solved.map {
+          StrikeLaunch(speedMPS: $0.mph * 0.44704, elevationDeg: $0.elevation,
+            azimuthDeg: $0.direction, impactSeconds: $0.impactSeconds,
+            medianPixelError: $0.medianPixelError)
+        }
+        // The independently observed edge is useful in 3D review. Never
+        // substitute a projected edge or an old speed fit for ball motion.
+        var observed = burst
+        if let rest = burst.samples.first {
+          let samples = native.detections.compactMap { hit -> StrikeSample? in
+            let pts = hit.time - native.readout * ((hit.pixel.y + 0.5) / 540 - 0.5)
+            guard let frame = burst.frames.first(where: { abs($0.time - pts) < 0.0002 }),
+              frame.time > rest.time else { return nil }
+            return StrikeSample(x: hit.pixel.x, y: hit.pixel.y, diameter: hit.diameter, time: frame.time)
+          }
+          observed.samples = [rest] + samples
+        }
+        replayHead = StrikeClub.replayPoints(observed, launch: impact)
+        club = nil
+        horizontalDelivery = nil
+        calculated = native.estimatedSpin
+        optical = opticalEnabled ? impact.flatMap { StrikeRotation.measure(observed, launch: $0) } : nil
+        if let optical {
+          spin = SpinReading(source: .optical, rpm: optical.rpm, axisDegrees: optical.axisDeg,
+            reason: "Optical markers")
+        } else {
+          spin = calculated
+        }
+        flight = native.projection(spin: spin)
+        return
+      }
+    #endif
     if burst.foam != nil {
       // The impact fits assume regulation equipment. Keep foam as an
       // unscored detection and replay check, even with a long track.

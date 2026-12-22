@@ -323,6 +323,10 @@ struct StrikeView: View {
         }
         .foregroundStyle(caution).frame(minHeight: 44)
         .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
+      } else if monitor.ballSetupActive {
+        Label(monitor.ballSetupPoint == nil ? "Finding the ball" : "Checking ball height",
+          systemImage: "scope").font(.headline).foregroundStyle(accent).frame(minHeight: 44)
+          .accessibilityIdentifier("impactBallWaiting")
       } else if monitor.stereo != nil {
         Button("Retry stereo") { monitor.checkStereo() }
           .buttonStyle(GoButton()).disabled(!monitor.canCheckStereo)
@@ -347,6 +351,9 @@ struct StrikeView: View {
         .foregroundStyle(caution).frame(minHeight: 44)
         .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
       }
+    } else if monitor.stripPreview != nil {
+      Button("Use mat edges", action: monitor.useStrip)
+        .buttonStyle(GoButton()).accessibilityIdentifier("impactUseStrip")
     } else if monitor.marking || (!monitor.close && monitor.target == nil) {
       Button(monitor.marking ? "Cancel alignment" : "Align target") { monitor.toggleAim() }
         .buttonStyle(GoButton()).accessibilityIdentifier("strikeAim")
@@ -489,12 +496,24 @@ struct StrikeView: View {
 
   private var setup: some View {
     VStack(alignment: .leading, spacing: 6) {
-      #if !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+      #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
+        if monitor.ballSetupActive { stereoControls }
+      #else
         if !monitor.marking { stereoControls }
       #endif
       SetupBallPicker(useFoam: $monitor.useFoam)
         .disabled(linked || monitor.checkingStereo).accessibilityIdentifier("strikeBall")
-      if monitor.marking {
+      if let strip = monitor.stripPreview {
+        Text(String(format: "Mat edges point %.1f° %@ of your line.",
+          abs(strip.center.degrees), strip.center.degrees >= 0 ? "right" : "left"))
+          .font(.headline)
+        Text("Check both yellow lines follow the long edges toward the target.")
+        Button("Keep my marks", action: monitor.cancelStrip)
+          .frame(minHeight: 44).accessibilityIdentifier("impactKeepMarks")
+      } else if monitor.marking {
+        Text(monitor.firstMark == nil
+          ? "Choose a long, straight mat edge parallel to the shot."
+          : "Follow the same edge all the way toward the target.")
         if monitor.firstMark != nil {
           Button("Undo") { monitor.undoAim() }.frame(minHeight: 44)
         }
@@ -502,7 +521,7 @@ struct StrikeView: View {
         HStack {
           if monitor.close {
             StrikeClubPicker(monitor: monitor)
-          } else if !monitor.wantsStereo, let height = monitor.lensHeight {
+          } else if !monitor.needsStereo, !monitor.usesStereo, let height = monitor.lensHeight {
             Button(action: editHeight) {
               Label(height.display + " ft", systemImage: "ruler")
             }.frame(minHeight: 44).accessibilityIdentifier("impactLensHeight")
@@ -515,6 +534,11 @@ struct StrikeView: View {
             }.frame(minHeight: 44).accessibilityIdentifier("strikeAim")
           }
         }.font(.subheadline.bold()).foregroundStyle(accent)
+        if monitor.canCheckStrip {
+          Button("Check mat edges", action: monitor.checkStrip)
+            .frame(minHeight: 44).accessibilityIdentifier("impactCheckStrip")
+        }
+        if let note = monitor.stripNote { Text(note).font(.caption).foregroundStyle(quiet) }
         HStack {
           if !monitor.close { StrikeClubPicker(monitor: monitor) }
           Spacer()
@@ -544,7 +568,7 @@ struct StrikeView: View {
       }
       if equipment {
         Divider()
-        Text("Drag the box onto the mat. Mark two floor points toward the target. You can start on an empty mat.")
+        Text("Place the box between the mat edges. Mark the ends of one long edge, starting at the end away from the target.")
         if monitor.close {
           Text("Target right. Lens 10 cm back, 75 cm right and 1.20 m high. Turn the top edge left.")
           Text("Aim 16 cm past the ball and 17 cm up. Set 19.12° forward from square and 52.38° down.")
@@ -567,7 +591,18 @@ struct StrikeView: View {
     VStack(alignment: .leading, spacing: 4) {
       if monitor.checkingStereo {
         Text("Keep the stand still and the floor clear.")
+      } else if monitor.ballSetupActive {
+        Text("Automatic ball setup").font(.headline)
+        Text(monitor.ballSetupNote).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        Menu("Other ways to set height") {
+          Button("Use stereo", action: monitor.checkStereo).disabled(!monitor.canCheckStereo)
+          Button("Scan mat with AR", action: scanMat).disabled(!monitor.canScanMat)
+          Button(manualTitle, action: useManualHeight)
+        }.frame(minHeight: 44).accessibilityIdentifier("impactHeightOptions")
       } else if monitor.needsStereo {
+        if !monitor.close && !monitor.useFoam {
+          Button("Calibrate with ball", action: monitor.checkBallSetup).frame(minHeight: 44)
+        }
         if let issue = monitor.stereoIssue {
           Text(issue).foregroundStyle(caution)
           Button(action: scanMat) {
@@ -589,10 +624,16 @@ struct StrikeView: View {
           }
         }
         HStack {
-          Button(monitor.stereo == nil ? "Measure with stereo" : "Retry stereo") {
-            monitor.checkStereo()
-          }.frame(minHeight: 44).disabled(!monitor.canCheckStereo)
-            .accessibilityIdentifier("impactStereo")
+          if !monitor.close && !monitor.useFoam {
+            Button(monitor.ballCalibrated ? "Recheck ball" : "Calibrate with ball",
+              action: monitor.checkBallSetup).frame(minHeight: 44).disabled(!monitor.canScanMat)
+              .accessibilityIdentifier("impactBallSetup")
+          } else {
+            Button(monitor.stereo == nil ? "Measure with stereo" : "Retry stereo") {
+              monitor.checkStereo()
+            }.frame(minHeight: 44).disabled(!monitor.canCheckStereo)
+              .accessibilityIdentifier("impactStereo")
+          }
           if monitor.usesStereo {
             Spacer()
             Button("Manual", action: useManualHeight).frame(minHeight: 44)
@@ -872,6 +913,45 @@ struct MountLevel {
   }
 }
 
+/// Both side cameras report the center of a pixel in a 960 × 540 view.
+/// The dashed outline shows where to place the ball. The smaller solid
+/// ring marks the search point while the camera measures its actual size.
+struct SideBallGuide: View {
+  let level: MountLevel?
+  let zone: Pixel
+  let ball: Pixel?
+  let mark: (Pixel) -> Void
+
+  var body: some View {
+    GeometryReader { box in
+      if level?.correction != .steady {
+        StereoMountGuide(level: level, checking: false, retry: false)
+      } else {
+        let point = ball ?? zone
+        let w = box.size.width, h = box.size.height
+        let x = (point.x + 0.5) * w / 960, y = (point.y + 0.5) * h / 540
+        let radius = ball == nil ? min(58, h * 0.16) : max(18, h * 0.068)
+        ZStack {
+          Circle().stroke(.black.opacity(0.55), lineWidth: 4)
+          Circle().stroke(ball == nil ? Color.white : accent,
+            style: StrokeStyle(lineWidth: 2, dash: ball == nil ? [6, 5] : []))
+        }.frame(width: radius * 2, height: radius * 2).position(x: x, y: y)
+        Label(ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust",
+          systemImage: "scope")
+          .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
+          .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8)
+          .background(.black.opacity(0.76), in: Capsule())
+          .position(x: w / 2, y: y > h / 2 ? 26 : h - 26)
+        Color.clear.contentShape(Rectangle()).onTapGesture { location in
+          guard w > 0, h > 0 else { return }
+          mark(Pixel(location.x * 960 / w - 0.5, location.y * 540 / h - 0.5))
+        }.accessibilityElement().accessibilityLabel("Tap the center of the ball")
+          .accessibilityIdentifier("sideBallTarget")
+      }
+    }
+  }
+}
+
 struct StereoMountGuide: View {
   let level: MountLevel?
   let checking: Bool
@@ -974,7 +1054,11 @@ struct StrikePreview: View {
           } else if monitor.status == nil && !monitor.needsStereo {
             ProgressView().frame(width: w, height: h)
           }
-          if monitor.showMountGuide {
+          if monitor.ballSetupActive {
+            SideBallGuide(level: monitor.mountLevel,
+              zone: Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y), ball: monitor.ballSetupPoint,
+              mark: monitor.markSetupBall)
+          } else if monitor.showMountGuide {
             StereoMountGuide(
               level: monitor.mountLevel,
               checking: monitor.checkingStereo, retry: monitor.stereo != nil,
@@ -1022,6 +1106,14 @@ struct StrikePreview: View {
         }
         Text("1").font(.caption.bold()).foregroundStyle(ink)
           .frame(width: 22, height: 22).background(accent, in: Circle()).position(start)
+      }
+      if let strip = monitor.stripPreview {
+        Path { path in
+          for edge in [strip.left, strip.right] {
+            path.move(to: project(CGPoint(x: edge.near.x, y: edge.near.y)))
+            path.addLine(to: project(CGPoint(x: edge.far.x, y: edge.far.y)))
+          }
+        }.stroke(.yellow, style: StrokeStyle(lineWidth: 3, dash: [8, 4]))
       }
       if let ball = detected { ring(ball, in: size) }
       if let head = monitor.update?.clubEdge {

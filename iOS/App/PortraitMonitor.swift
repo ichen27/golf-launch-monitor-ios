@@ -168,7 +168,7 @@ final class PortraitMonitor {
     self.emit = emit
     self.zone = zone
     #if os(iOS)
-      self.temporal = setup.foam == nil ? RTXPack.directory.flatMap { directory in
+      self.temporal = setup.foam == nil ? RTXPack.temporalDirectory.flatMap { directory in
         try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "behind"))
       } : nil
     #endif

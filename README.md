@@ -20,7 +20,7 @@ For this offline experiment, Omniverse RTX rendered **126,360 views of the impac
 
 A 48-tree classifier learned to recognize departure from changes in color, contrast and motion over 17 camera ticks. On the original held-out simulation, it detected **463 of 468 strike views** with no false alarms across 234 control views. Those are three views of 156 strikes and 78 controls. On previously recorded iPhone footage it detected only **4 of 62 strikes**. The [camera breakdown](examples/omniverse/README.md#what-transferred-to-phone-video) explains why this model remains offline. These numbers measure the experimental trigger, separate from the app’s launch estimates.
 
-Dimple’s newer [three-position camera pipeline](docs/RTX-LIVE.md) combines image tracking with the [Omniverse refit](docs/RTX-REFIT.md). It runs by default when the private model pack is present. The 4-of-62 result above describes the earlier offline trigger.
+**[Live 3D tracking](docs/LIVE-3D.md)** is the default for regulation play in Behind, Trail and Lead. The phone measures a stationary ball on the mat at 240 fps, then uses the target line and timed [ball observations](docs/NATIVE-DETECTOR.md) to estimate launch. Missing evidence produces a no-read. The [historical field replay](docs/SIDE-CALIBRATION.md) shows why a clean track alone cannot establish accuracy. The earlier [camera launch regressors](docs/RTX-LIVE.md) are deprecated for live regulation play.
 
 The [full-shot scene review](docs/OMNI-FULL-SCENE.md) follows one seven-iron swing from Behind, Trail and Lead in four venues. It includes indoor rebounds, outdoor landings and a local check for mismatched scene versions. The replay is for visual review only.
 

@@ -88,8 +88,8 @@ struct ShotInspection: View {
               }
             case .data:
               InspectionData(shot: shot, reading: review)
+              SwingReviewButton(mount: shot.capture.stereo, live3D: shot.analysis?.live3D) { try .saved(shot) }
               if let mount = shot.capture.stereo {
-                SwingReviewButton(mount: mount) { try .saved(shot) }
                 StereoDetails(mount: mount)
               }
             }

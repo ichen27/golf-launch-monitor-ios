@@ -140,10 +140,72 @@ final class Session: ObservableObject {
   private var steadyPose: (up: V3, began: Double)?
   private var nominalFocal: Double?
   private var manualHeight: Double?
+  @Published private(set) var ballSetupActive = false
+  @Published private(set) var ballSetupPoint: Pixel?
+  @Published private(set) var ballSetupNote = SideBallWindow.prompt
+  private var setupWindow = SideBallWindow()
+  var ballCalibrated: Bool { trailStereo?.trial.isBall == true && trailStereo?.heightMeters != nil }
+
+  func checkBallSetup() {
+    guard !demo, phase == .setup, round?.camera == .horizontal, calibration.foam == nil,
+      !sweeping, trailStereoState != .checking else { return }
+    retryTrailStereo()
+    ballSetupActive = true
+    ballSetupNote = SideBallWindow.prompt
+  }
+
+  func cancelBallSetup() {
+    guard ballSetupActive else { return }
+    ballSetupActive = false
+    ballSetupPoint = nil
+    setupWindow = SideBallWindow()
+    camera.setBallProbe(at: nil) { _ in }
+    if trailStereoState == .waiting {
+      trailStereoState = .unavailable
+      trailStereoNote = "Choose a camera height method."
+    }
+  }
+
+  // Tapping supplies a search center only. All six heights and centers
+  // must be measured independently in the native high-speed image.
+  func markSetupBall(_ pixel: Pixel) {
+    guard ballSetupActive, (20...939).contains(pixel.x), (20...519).contains(pixel.y) else { return }
+    setZone(pixel)
+    probeSetupBall(pixel)
+  }
+
+  private func probeSetupBall(_ seed: Pixel) {
+    guard ballSetupActive, phase == .setup, calibration.foam == nil else { return }
+    ballSetupPoint = seed
+    setupWindow = SideBallWindow()
+    let token = request
+    camera.setBallProbe(at: seed) { [weak self] sample in
+      guard let self, self.request == token, self.ballSetupActive, self.ballSetupPoint == seed,
+        self.phase == .setup, self.trailStereoState == .waiting, self.calibration.foam == nil
+      else { return }
+      guard self.trailMountIssue == nil, simd_distance(self.calibration.up, sample.up) < 0.01 else {
+        self.setupWindow = SideBallWindow()
+        self.ballSetupNote = self.trailMountIssue ?? "Hold the camera steady."
+        return
+      }
+      guard let trial = self.setupWindow.observe(sample, at: seed, position: .trail) else {
+        self.ballSetupNote = self.setupWindow.hint
+        return
+      }
+      self.cancelBallSetup()
+      self.applyTrailStereo(trial)
+      if let mount = self.trailStereo, mount.trial.id == trial.id {
+        do { try mount.trial.writeReport() }
+        catch { self.notice = "Couldn’t save the separate setup report." }
+      }
+    }
+  }
+
   var trailStereoBlocking: Bool {
     trailStereoState == .waiting || trailStereoState == .checking || trailStereoState == .unavailable
   }
   private func discardTrailStereo() {
+    cancelBallSetup()
     if let check = trailCheck, trailStereoState == .checking {
       DispatchQueue.main.async { check.cancel() }
     }
@@ -161,6 +223,7 @@ final class Session: ObservableObject {
 
   func pauseTrailStereo() {
     guard trailStereoState == .waiting else { return }
+    cancelBallSetup()
     var skipped = StereoTrial()
     skipped.captureFailure = "Manual height selected before stereo setup."
     trailStereo = StereoCalibration(trial: skipped, position: .trail, manualHeightMeters: manualHeight)
@@ -189,6 +252,7 @@ final class Session: ObservableObject {
   func retryTrailStereo() {
     guard phase == .setup, !demo, round?.camera == .horizontal,
       trailStereoState != .checking, !sweeping else { return }
+    cancelBallSetup()
     trailScan = nil
     beginTrailAim(nil)
     clearDetection()
@@ -235,7 +299,7 @@ final class Session: ObservableObject {
   // Wait until the phone can actually be used for Trail. A rejected attempt
   // waits for the golfer's choice, never a repeated camera restart loop.
   private func checkTrailPose(_ up: V3, at time: Double) {
-    guard trailStereoState == .waiting, phase == .setup, !sweeping else { return }
+    guard !ballSetupActive, trailStereoState == .waiting, phase == .setup, !sweeping else { return }
     guard Self.trailMountIssue(up: up, stereo: true) == nil else { steadyPose = nil; return }
     guard let pose = steadyPose, simd_distance(pose.up, up) < 0.006 else {
       steadyPose = (up, time)
@@ -245,7 +309,7 @@ final class Session: ObservableObject {
     steadyPose = nil
     let token = request
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.request == token, self.trailStereoState == .waiting,
+      guard let self, self.request == token, !self.ballSetupActive, self.trailStereoState == .waiting,
         !self.demo, self.phase == .setup, self.trailMountIssue == nil else { return }
       self.runTrailStereo()
     }
@@ -490,6 +554,8 @@ final class Session: ObservableObject {
       calibration.opticalOnly = saved.opticalOnly
       calibration.study = saved.study
       calibration.foam = foam
+      if foam != nil, ballSetupActive || ballCalibrated { retryTrailStereo() }
+      if foam == nil, round?.camera == .horizontal { checkBallSetup() }
       clearDetection()
       reference.ballType = ""
     }
@@ -556,6 +622,7 @@ final class Session: ObservableObject {
       calibration.tee == original.tee, calibration.foam == original.foam,
       abs(calibration.focal - original.focal) < 1, simd_distance(calibration.up, original.up) < 0.016,
       let pose = try? proposed.solve(), pose.sensitivity <= 2,
+      proposed.foam != nil || (try? LiveBall3D.checkAim(proposed, mount: trailStereo)) != nil,
       zone.correction(in: proposed) == nil, previewTime > stripSampleTime,
       let fresh = findTrailStrip(), strip.agrees(with: fresh)
     else {
@@ -596,6 +663,9 @@ final class Session: ObservableObject {
     }
     proposed.ball = anchor
     do {
+      if round?.camera == .horizontal, proposed.foam == nil {
+        try LiveBall3D.checkAim(proposed, mount: trailStereo)
+      }
       guard try proposed.solve().sensitivity <= 2 else {
         trailMarkIssue = "Tap farther from the first point for a more precise line."
         return false
@@ -867,7 +937,10 @@ final class Session: ObservableObject {
       log?.record("video saved", shot: item.id)
     }
     if !review {
-      finish(shot, error: nil, writer: writer)
+      let offset = triggerTime.flatMap { event in
+        frames.first.map { event - $0.presentationTimeStamp.seconds }
+      }
+      finish(shot, error: nil, writer: writer, impactOffset: offset)
       return
     }
     reviewWrites += 1
@@ -1002,6 +1075,15 @@ final class Session: ObservableObject {
     guard !active else { return }
     active = true
     #if targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-ballGuideFixture"), round?.camera == .horizontal {
+        loadReplay()
+        demo = false
+        calibration.foam = nil
+        calibration.up = V3(0, 0.96, -0.28)
+        findBall()
+        beginTrailSetup()
+        return
+      }
       // Supply camera geometry but no detections for the live setup UI test.
       if CommandLine.arguments.contains("-testEmptyZone") {
         loadReplay()
@@ -1030,6 +1112,12 @@ final class Session: ObservableObject {
       if phase == .ready { phase = .setup }
     }
   }
+  private func beginTrailSetup() {
+    guard trailScan == nil, round?.camera == .horizontal else { return }
+    if calibration.foam == nil { checkBallSetup() }
+    else { trailStereoState = .waiting }
+  }
+
   func startLive() {
     guard !busy else { return }
     beginTrailCapture()
@@ -1052,9 +1140,7 @@ final class Session: ObservableObject {
         self.movement = false
         self.manualHeight = SideLensHeight.load(.trail).map { Double($0.centimeters) / 100 }
         #if !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
-          if self.trailScan == nil && self.round?.camera == .horizontal {
-            self.trailStereoState = .waiting
-          }
+          self.beginTrailSetup()
         #endif
         if self.trailCheck?.waitForRelease({ [weak self] in
           self?.startTrailPreview(current)
@@ -1103,6 +1189,16 @@ final class Session: ObservableObject {
         }
         if show, let points = marks.points {
           self.updateBall(points, age: ProcessInfo.processInfo.systemUptime - marks.began)
+          if self.ballSetupActive {
+            if info.fps != 240 || info.width != 1920 || info.height != 1080 {
+              self.ballSetupNote = "Ball height needs 1080p at 240 fps. Choose manual height."
+            } else if !self.slowScan, self.trailMountIssue == nil,
+              let point = points.min(by: { $0.distance(self.zone.center) < $1.distance(self.zone.center) }),
+              point.distance(self.zone.center) <= 140,
+              self.setupWindow.shouldProbe(point, current: self.ballSetupPoint) {
+              self.probeSetupBall(point)
+            }
+          }
           if self.phase == .setup, info.width == 1920, info.height == 1080,
             self.ballConfirmed, self.calibration.foam == nil
           {
@@ -1217,7 +1313,9 @@ final class Session: ObservableObject {
     phase = .processing
     camera.end()
   }
-  private func finish(_ item: Shot, error: String?, writer: Task<Void, Error>? = nil) {
+  private func finish(_ item: Shot, error: String?, writer: Task<Void, Error>? = nil,
+    impactOffset: Double? = nil) {
+    let manualHeight = trailStereoState == .manual
     timer?.invalidate()
     phase = .processing
     let moved = movement
@@ -1241,72 +1339,84 @@ final class Session: ObservableObject {
         if let error { throw Issue(error) }
         try await writer?.value
         log?.record("analysis started", shot: item.id)
-        let impactWindow = writer != nil
-        let study = StudyPipeline.options(
-          item.calibration, fps: item.capture.fps, automatic: impactWindow)
-        let useRTX = !item.capture.demo && item.capture.width == 1920
-          && item.capture.height == 1080 && !study.enabled && RTXPack.directory != nil
-          && StudyPipeline.supportsRTX(item.calibration, fps: item.capture.fps)
-        var analysis = try await StudyPipeline.detect(
-          item.movie, setup: item.calibration, fps: item.capture.fps, automatic: impactWindow,
-          driver: item.reference.club == "Driver", rtx: useRTX)
-        // Backup windows can include another motion. Only play a fit at the
-        // proposed event, never a stray trajectory from the surrounding history.
-        if item.sourceSignal == .motion || item.sourceSignal == .assisted,
-          let launch = analysis.launch, let end = analysis.times.last,
-          abs(end - launch.impactSeconds - 0.23) > 0.055
-        {
-          analysis.launch = nil
-          analysis.contrastCheck = nil
-          analysis.spin = .none("Impact timing uncertain.")
-          analysis.status = "Uncertain impact · review only"
-        }
-        if moved {
-          analysis.launch = nil
-          analysis.contrastCheck = nil
-          analysis.regulationProjection = nil
-          analysis.spin = .none("Camera moved during the shot.")
-          analysis.status = "Phone moved · capture only"
-        } else if item.calibration.foam != nil {
-          analysis = await ClubLab.projectFoam(
-            analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
-            fps: item.capture.fps)
-        } else if analysis.launch != nil {
-          // Use the selection frozen with this recording, even if the player
-          // has changed clubs while a previous shot is in the analysis queue.
-          if !item.capture.demo && !study.enabled {
-            if analysis.spin?.source != .unavailable {
-              analysis.status = "Launch from video"
-            } else if item.calibration.opticalOnly != true {
-              analysis.status = "Launch saved without spin · unscored"
-            }
+        if !item.capture.demo, item.calibration.foam == nil, writer != nil {
+          guard let impactOffset else { throw Issue("Missing the 3D impact marker. Video saved.") }
+          let reading = try await LiveBall3D.trail(item, offset: impactOffset,
+            manual: manualHeight, moved: moved)
+          shot.analysis = reading
+          if let native = reading.live3D, let spin = reading.spin {
+            shot.rangeFlight = native.projection(spin: spin)
           }
-          do {
-            analysis = try await StudyPipeline.refine(
+        } else {
+          // Legacy study, demo, foam and manual videos have different clocks
+          // or ball physics. None can replace a failed live regulation fit.
+          let impactWindow = writer != nil
+          let study = StudyPipeline.options(
+            item.calibration, fps: item.capture.fps, automatic: impactWindow)
+          let useRTX = !item.capture.demo && item.capture.width == 1920
+            && item.capture.height == 1080 && !study.enabled && RTXPack.directory != nil
+            && StudyPipeline.supportsRTX(item.calibration, fps: item.capture.fps)
+          var analysis = try await StudyPipeline.detect(
+            item.movie, setup: item.calibration, fps: item.capture.fps, automatic: impactWindow,
+            driver: item.reference.club == "Driver", rtx: useRTX)
+          // Backup windows can include another motion. Only play a fit at the
+          // proposed event, never a stray trajectory from the surrounding history.
+          if item.sourceSignal == .motion || item.sourceSignal == .assisted,
+            let launch = analysis.launch, let end = analysis.times.last,
+            abs(end - launch.impactSeconds - 0.23) > 0.055
+          {
+            analysis.launch = nil
+            analysis.contrastCheck = nil
+            analysis.spin = .none("Impact timing uncertain.")
+            analysis.status = "Uncertain impact · review only"
+          }
+          if moved {
+            analysis.launch = nil
+            analysis.contrastCheck = nil
+            analysis.regulationProjection = nil
+            analysis.spin = .none("Camera moved during the shot.")
+            analysis.status = "Phone moved · capture only"
+          } else if item.calibration.foam != nil {
+            analysis = await ClubLab.projectFoam(
               analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
-              fps: item.capture.fps, automatic: impactWindow, demo: item.capture.demo,
-              slowShutter: item.capture.slowShutter,
-              includeDelivery: item.mapID == GameMap.shotLab.id)
-            if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
-              log?.record("driver club speed", value: delivery.speed, shot: item.id)
+              fps: item.capture.fps)
+          } else if analysis.launch != nil {
+            // Use the selection frozen with this recording, even if the player
+            // has changed clubs while a previous shot is in the analysis queue.
+            if !item.capture.demo && !study.enabled {
+              if analysis.spin?.source != .unavailable {
+                analysis.status = "Launch from video"
+              } else if item.calibration.opticalOnly != true {
+                analysis.status = "Launch saved without spin · unscored"
+              }
             }
-          } catch {
-            // Losing the club never invalidates a measured ball launch.
-            log?.record(item.reference.club == "Driver" ? "driver club unavailable" : "club unavailable",
-              shot: item.id, reason: error.localizedDescription)
+            do {
+              analysis = try await StudyPipeline.refine(
+                analysis, url: item.movie, setup: item.calibration, club: item.reference.club,
+                fps: item.capture.fps, automatic: impactWindow, demo: item.capture.demo,
+                slowShutter: item.capture.slowShutter,
+                includeDelivery: item.mapID == GameMap.shotLab.id)
+              if item.reference.club == "Driver", let delivery = analysis.clubDelivery {
+                log?.record("driver club speed", value: delivery.speed, shot: item.id)
+              }
+            } catch {
+              // Losing the club never invalidates a measured ball launch.
+              log?.record(item.reference.club == "Driver" ? "driver club unavailable" : "club unavailable",
+                shot: item.id, reason: error.localizedDescription)
+            }
           }
-        }
-        if analysis.driverRecovery == true, let launch = analysis.launch {
-          log?.record("driver launch recovered", value: launch.mph, shot: item.id,
-            reason: analysis.spin?.reason)
-        }
-        shot.analysis = analysis
-        shot.freezeTrailImpact(study: study)
-        if useRTX, !moved, let launch = analysis.launch, shot.launchForPlay?.valid == true {
-          let evidence = await RTXInference.shared.movie(item.movie, view: "trail",
-            anchor: item.calibration.ball, impact: launch.impactSeconds,
-            club: item.reference.club, teeMM: item.calibration.tee * 1000)
-          shot.applyRTX(evidence)
+          if analysis.driverRecovery == true, let launch = analysis.launch {
+            log?.record("driver launch recovered", value: launch.mph, shot: item.id,
+              reason: analysis.spin?.reason)
+          }
+          shot.analysis = analysis
+          shot.freezeTrailImpact(study: study)
+          if useRTX, !moved, let launch = analysis.launch, shot.launchForPlay?.valid == true {
+            let evidence = await RTXInference.shared.movie(item.movie, view: "trail",
+              anchor: item.calibration.ball, impact: launch.impactSeconds,
+              club: item.reference.club, teeMM: item.calibration.tee * 1000)
+            shot.applyRTX(evidence)
+          }
         }
       } catch { shot.error = error.localizedDescription }
       do {

@@ -27,6 +27,7 @@ struct SavedImpact: Identifiable {
     let sessionID: UUID?
     let groundScan: [String: Double]?
     let stereo: StereoCalibration?
+    var live3D: LiveBall3D?
     let lensCM, teeMM: Int?
     let matAimPixels: [[Double]]?
     let close: Bool?
@@ -382,8 +383,8 @@ private struct ImpactPlayback: View {
       Text(item.reading).font(.title.bold())
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
+      SwingReviewButton(mount: item.metadata.stereo, live3D: item.metadata.live3D) { .burst(item) }
       if let calibration = item.metadata.stereo {
-        SwingReviewButton(mount: calibration) { .burst(item) }
         if let height = calibration.heightMeters {
           Text(calibration.trial.sourceName + String(format: " lens height %.1f cm", height * 100))
             .font(.footnote).foregroundStyle(quiet)

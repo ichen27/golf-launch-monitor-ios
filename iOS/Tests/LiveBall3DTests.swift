@@ -1,0 +1,257 @@
+import CoreVideo
+import XCTest
+import simd
+
+@testable import SwingScope
+
+final class LiveBall3DTests: XCTestCase {
+  private func camera(_ position: StereoCalibration.Position) -> Calibration {
+    var c = Calibration.initial
+    c.height = 1.05
+    c.focal = 680
+    c.tee = 0.035
+    c.readout = 0.003
+    if position == .behind {
+      c.up = V3(-1, 0, 0)
+      c.ball = Pixel(740, 269)
+      c.matStart = Pixel(750, 360)
+      c.target = Pixel(620, 360)
+    } else {
+      let tilt = (position == .lead ? 58.0 : 25.0) * .pi / 180
+      c.up = V3(0, cos(tilt), -sin(tilt))
+      c.ball = Pixel(350, 325)
+      c.matStart = Pixel(200, 320)
+      c.target = Pixel(820, 320)
+    }
+    return c
+  }
+
+  private func trial(_ position: StereoCalibration.Position) throws -> StereoTrial {
+    let c = camera(position)
+    var cadence = StereoCadence()
+    for n in 0...144 { cadence.append(10 + Double(n) / 240) }
+    return try XCTUnwrap(StereoTrial.ballCalibration(heights: Array(repeating: c.height, count: 6),
+      centers: Array(repeating: c.ball, count: 6), times: (1...6).map { 10 + Double($0) / 10 },
+      up: c.up, focal: c.focal * 2, cadence: cadence, position: position))
+  }
+
+  func testOnlyVideoRangeLumaIsExpandedForFlight() throws {
+    let full = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+    let video = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    let values: [UInt8] = [0, 16, 128, 201, 235, 255]
+    for format in [video, full] {
+      var pixel: CVPixelBuffer?
+      XCTAssertEqual(CVPixelBufferCreate(nil, 1920, 1080, format, nil, &pixel), kCVReturnSuccess)
+      let source = try XCTUnwrap(pixel)
+      XCTAssertEqual(CVPixelBufferLockBaseAddress(source, []), kCVReturnSuccess)
+      let bytes = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(source, 0))
+      let stride = CVPixelBufferGetBytesPerRowOfPlane(source, 0)
+      for y in 0..<1080 {
+        memset(bytes.advanced(by: y * stride), Int32(values[y / 180]), 1920)
+      }
+      CVPixelBufferUnlockBaseAddress(source, [])
+      let luma = try XCTUnwrap(LiveBall3D.luma(source))
+      var bands: [UInt8] = []
+      for band in 0..<6 {
+        let row = 90 * band + 45
+        bands.append(luma[row * 960 + 480])
+      }
+      XCTAssertEqual(bands, format == full ? values : [0, 0, 130, 215, 255, 255])
+    }
+    var invalid = [UInt8](repeating: 16, count: 16)
+    XCTAssertFalse(LiveBall3D.expandVideoRange(&invalid))
+  }
+
+  @MainActor func testFailedLeadEdgeCheckPreservesBothMarks() {
+    let monitor = StrikeMonitor(regulation: true)
+    monitor.observePose(tilt: 58, roll: 0)
+    monitor.toggleAim()
+    let first = CGPoint(x: 600, y: 320)
+    let second = CGPoint(x: 250, y: 305)
+    monitor.mark(first)
+    monitor.mark(second)
+    XCTAssertFalse(monitor.canCheckStrip)
+    monitor.checkStrip()
+    monitor.useStrip()
+    XCTAssertNil(monitor.stripPreview)
+    XCTAssertNotNil(monitor.stripNote)
+    XCTAssertEqual(monitor.firstMark, first)
+    XCTAssertEqual(monitor.target, second)
+    XCTAssertEqual(monitor.direction, -1)
+    monitor.cancelStrip()
+    XCTAssertNil(monitor.stripNote)
+  }
+
+  func testSetupChecksTheSameAimAsLiveMeasurement() throws {
+    for position in [StereoCalibration.Position.behind, .trail, .lead] {
+      var c = camera(position)
+      XCTAssertNoThrow(try LiveBall3D.checkAim(c))
+      c.target = try XCTUnwrap(c.matStart)
+      XCTAssertThrowsError(try LiveBall3D.checkAim(c))
+    }
+  }
+
+  func testAllPositionsResolveMeasuredAndExplicitManualInSameBasis() throws {
+    for position in [StereoCalibration.Position.behind, .trail, .lead] {
+      let c = camera(position)
+      var mount = StereoCalibration(trial: try trial(position), position: position, manualHeightMeters: nil)
+        .snapshot(up: c.up, fps: 240, width: 1920, height: 1080)
+        .withBall(pixel: c.ball, teeMeters: c.tee, radiusMeters: radius, forward: nil)
+      let measured = LiveBall3D.Setup(position: position, measured: mount, manual: false, camera: c, hasAim: true)
+      let manual = LiveBall3D.Setup(position: position, measured: nil, manual: true, camera: c, hasAim: true)
+      let a = try measured.resolve(), b = try manual.resolve()
+      XCTAssertEqual(simd_distance(a.rest, b.rest), 0, accuracy: 1e-8)
+      XCTAssertEqual(simd_distance(try XCTUnwrap(a.forward), try XCTUnwrap(b.forward)), 0, accuracy: 1e-8)
+      XCTAssertEqual(try XCTUnwrap(a.world(a.rest)).z, radius + c.tee, accuracy: 1e-8)
+      let updated = Pixel(c.ball.x + 0.5, c.ball.y - 0.75)
+      let refined = try measured.resolve(refined: updated)
+      XCTAssertEqual(try XCTUnwrap(refined.project(refined.rest)).distance(updated), 0, accuracy: 1e-8)
+      XCTAssertEqual(simd_dot(refined.origin, refined.up), -c.height, accuracy: 1e-8)
+      XCTAssertEqual(try XCTUnwrap(a.project(a.rest)).distance(c.ball), 0, accuracy: 1e-8)
+      mount.invalidate("Camera moved.")
+      let stale = LiveBall3D.Setup(position: position, measured: mount, manual: false, camera: c, hasAim: true)
+      XCTAssertThrowsError(try stale.resolve())
+    }
+  }
+
+  func testNoSyntheticAimAndNoImplicitManualHeight() throws {
+    let c = camera(.trail)
+    for (manual, aim) in [(false, true), (true, false)] {
+      let setup = LiveBall3D.Setup(position: .trail, measured: nil, manual: manual, camera: c, hasAim: aim)
+      XCTAssertThrowsError(try setup.resolve())
+    }
+    var short = c
+    short.target = Pixel(202, 320)
+    let setup = LiveBall3D.Setup(position: .trail, measured: nil, manual: true, camera: short, hasAim: true)
+    XCTAssertThrowsError(try setup.resolve())
+  }
+
+  func testBallTapUsesGroundDirectlyUnderElevatedCenter() throws {
+    var c = camera(.trail)
+    c.matStart = c.ball
+    let space = try LiveBall3D.Setup(position: .trail, measured: nil, manual: true,
+      camera: c, hasAim: true).resolve()
+    let ray = space.ray(c.target)
+    let target = ray * (-space.height / simd_dot(ray, space.up))
+    XCTAssertEqual(try XCTUnwrap(space.world(target)).y, 0, accuracy: 1e-8)
+  }
+
+  func testNoReadRetainsCameraAndCannotAcquireSpinOrProjection() throws {
+    let setup = LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: camera(.lead), hasAim: true)
+    let reading = LiveBall3D.measure(setup, event: 1, frames: [])
+    let data = try JSONEncoder().encode(reading.analysis(times: [1], spin: reading.estimatedSpin))
+    let restored = try XCTUnwrap(JSONDecoder().decode(Analysis.self, from: data).live3D)
+    XCTAssertEqual(restored.calibration, "Manual")
+    XCTAssertNotNil(restored.space)
+    XCTAssertNotNil(restored.issue)
+    XCTAssertNil(restored.launch)
+    XCTAssertNil(restored.estimatedSpin.rpm)
+    XCTAssertNil(restored.projection(spin: .init(source: .estimated, rpm: 2300, axisDegrees: 0, reason: "")))
+  }
+
+  func testBothSideWindowsRequireContinuousStableFreshSamples() throws {
+    for position in [StereoCalibration.Position.trail, .lead] {
+      let c = camera(position)
+      var window = SideBallWindow()
+      var cadence = StereoCadence()
+      var result: StereoTrial?
+      for n in 0...240 {
+        let time = Double(n) / 240
+        cadence.append(time)
+        guard n % 24 == 0 else { continue }
+        let reading = BallProbeReading(height: n < 120 ? 1.25 : c.height,
+          center: c.ball, time: time, up: c.up, focal: c.focal * 2, cadence: cadence)
+        result = window.observe(reading, at: c.ball, position: position, now: time + 0.02)
+        if n < 240 { XCTAssertNil(result) }
+        if n == 240 {
+          XCTAssertNil(window.observe(reading, at: c.ball, position: position, now: time + 1))
+        }
+      }
+      let verified = try XCTUnwrap(result)
+      XCTAssertEqual(verified.position, position)
+      XCTAssertEqual(try XCTUnwrap(verified.candidateMeters), c.height, accuracy: 1e-8)
+    }
+  }
+}
+
+extension LiveBall3DTests {
+  // A geometrically valid flight is deliberately attached to a saved no-read.
+  // Review must retain the original decision even when a new fit would work.
+  private func example() throws -> (Calibration, SwingSpace, [SwingObservation], AirborneTrack) {
+    let c = camera(.trail)
+    let space = try LiveBall3D.Setup(position: .trail, measured: nil, manual: true,
+      camera: c, hasAim: true).resolve()
+    let forward = try XCTUnwrap(space.forward)
+    let v = 21 * forward + 6 * space.up
+    var observations = [SwingObservation]()
+    for i in 1...15 {
+      let t = Double(i) / 240
+      let p = space.rest + v * t - (4.903325 * t * t) * space.up
+      let measured = try XCTUnwrap(space.project(p))
+      observations.append(.init(time: t, pixel: measured, confidence: 0.95,
+        diameter: 2 * radius * space.fx / p.z))
+    }
+    let fit = try XCTUnwrap(AirborneTrack.fit(observations, in: space))
+    return (c, space, observations, fit)
+  }
+
+  func testManualReplayHasNoInventedTrialOrSecondFit() throws {
+    let (_, space, observations, _) = try example()
+    let id = UUID()
+    let reading = LiveBall3D(model: LiveBall3D.version, position: .trail, calibration: "Manual",
+      trialID: nil, event: 0.92, readout: 0.003, space: space, observations: observations,
+      airborne: nil, issue: "Time uncertain", weightsSHA256: "example", shotID: id)
+    XCTAssertNil(reading.verifiedSpace(for: UUID(), at: .trail, mount: nil))
+    XCTAssertNil(reading.verifiedSpace(for: id, at: .behind, mount: nil))
+    let valid = try XCTUnwrap(reading.verifiedSpace(for: id, at: .trail, mount: nil))
+    let input = SwingInputs(id: id, club: "7 iron", live: reading, heads: [])
+    let original = SwingReconstruction.combine(input, frames: SwingFrames(), space: valid)
+    let report = try JSONDecoder().decode(SwingReconstruction.self, from: JSONEncoder().encode(original))
+    XCTAssertEqual(report.shotID, id)
+    XCTAssertNil(report.trialID)
+    XCTAssertEqual(report.conventions["calibrationSource"], "manual")
+    XCTAssertEqual(report.eventSeconds, reading.event)
+    XCTAssertEqual(report.rowReadoutSeconds, reading.readout)
+    XCTAssertEqual(report.weightsSHA256, "example")
+    XCTAssertEqual(report.flightIssue, reading.issue)
+    XCTAssertEqual(report.ballObservations.count, observations.count)
+    XCTAssertNil(report.airborne)
+    XCTAssertNil(report.launchMPH)
+    XCTAssertTrue(report.notes.contains("Time uncertain"))
+  }
+
+  func testOnlyMatchingNativeMeasurementCanScore() throws {
+    let (c, space, observations, fit) = try example()
+    let id = UUID()
+    let reading = LiveBall3D(model: LiveBall3D.version, position: .trail, calibration: "Manual",
+      trialID: nil, event: 0.92, readout: c.readout, space: space, observations: observations,
+      airborne: fit, issue: nil, shotID: id)
+    let spin = SpinReading(source: .estimated, rpm: 4100, axisDegrees: -1, reason: "Test spin")
+    let flight = try XCTUnwrap(reading.projection(spin: spin))
+    let capture = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.0002,
+      iso: 250, camera: "Main", demo: false)
+    var shot = Shot(id: id, calibration: c, capture: capture, reference: Reference(club: "7 iron"),
+      analysis: reading.analysis(times: observations.map { $0.time + reading.event }, spin: spin),
+      rangeFlight: flight)
+    let restored = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(shot))
+    XCTAssertEqual(try XCTUnwrap(restored.launchForPlay).speed, hypot(21, 6) / 0.44704, accuracy: 0.05)
+    var changed = c
+    changed.height += 0.05
+    XCTAssertNil(Shot(id: id, calibration: changed, capture: capture, reference: shot.reference,
+      analysis: shot.analysis, rangeFlight: flight).launchForPlay)
+    changed = c
+    changed.target = Pixel(780, 420)
+    XCTAssertNil(Shot(id: id, calibration: changed, capture: capture, reference: shot.reference,
+      analysis: shot.analysis, rangeFlight: flight).launchForPlay)
+    shot.id = UUID()
+    XCTAssertNil(shot.launchForPlay)
+    shot.id = id
+    shot.impactCamera = .lead
+    XCTAssertNil(shot.launchForPlay)
+    shot.impactCamera = nil
+    shot.analysis?.live3D = LiveBall3D.measure(.init(position: .trail, measured: nil,
+      manual: true, camera: c, hasAim: true), event: reading.event, frames: [], shotID: id)
+    XCTAssertNil(shot.launchForPlay, "The stale launch and projection cannot override a no-read")
+  }
+}

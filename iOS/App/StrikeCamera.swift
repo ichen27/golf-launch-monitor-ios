@@ -10,8 +10,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   /// call only. Geometry follows PTS in seconds, then horizontal FOV, downward
   /// tilt from horizontal and signed roll, all in degrees.
   var onFrame:
-    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma) -> Void)?
-  var onPreview: ((CGImage) -> Void)?
+    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma, Bool) -> Void)?
+  var onPreview: ((CGImage, Double) -> Void)?
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
   var onHistoryError: ((String) -> Void)?
@@ -43,6 +43,13 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var scan: MatScanSnapshot?
   private var stereoProbe: StereoProbe?
   private var stereo: StereoCalibration?
+  private var ballProbe: Camera.BallProbe?
+
+  func setBallProbe(at center: Pixel?, report: @escaping (BallProbeReading) -> Void) {
+    queue.async {
+      self.ballProbe = center.map { Camera.BallProbe($0, report: report) }
+    }
+  }
 
   init(close: Bool = false) {
     closeMode = close
@@ -260,6 +267,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     scan = nil
     stereo = nil
     stereoProbe = nil
+    ballProbe = nil
     stopHistory()
     rate = 0
     running = nil
@@ -492,6 +500,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       return
     }
     validateStereo(up: up, width: width, height: CVPixelBufferGetHeight(pixel), id: id)
+    let probe = rate == 240 && width == 1920 && CVPixelBufferGetHeight(pixel) == 1080 ? ballProbe : nil
+    probe?.append(time)
     if let history {
       dimensions = (width, CVPixelBufferGetHeight(pixel))
       historyFOV = fov
@@ -515,7 +525,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       let roll = atan2(gravity.y, -gravity.x) * 180 / .pi
       luma.withUnsafeBufferPointer { bytes in
         if let base = bytes.baseAddress {
-          onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0, chroma)
+          let limited = CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+          onFrame?(base, 960, 540, 960, time, fov, tilt, roll,
+            lens?.exposureDuration.seconds ?? 0, chroma, limited)
         }
       }
     }
@@ -524,9 +536,20 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     guard time - lastPreview >= 0.08, previewSlot.wait(timeout: .now()) == .success else { return }
     lastPreview = time
     let began = ProcessInfo.processInfo.systemUptime
-    render.async {
+    let cadence = probe?.cadence
+    let fresh = deviceMotion.map { abs($0.timestamp - time) <= 0.12 } ?? false
+    render.async { [weak probe] in
       let scale = 960 / CGFloat(CVPixelBufferGetWidth(pixel))
-      let image = CIImage(cvPixelBuffer: pixel).transformed(by: .init(scaleX: scale, y: scale))
+      let native = CIImage(cvPixelBuffer: pixel)
+      let image = native.transformed(by: .init(scaleX: scale, y: scale))
+      if let seed = probe?.seed, let cadence {
+        let full = fresh ? self.context.createCGImage(native, from: native.extent) : nil
+        let reading = BallProbeReading.landscape(full, at: seed, time: time, up: up,
+          focal: 960 / tan(fov * .pi / 360), cadence: cadence)
+        DispatchQueue.main.async { [weak probe] in
+          if self.requested == id { probe?.report(reading) }
+        }
+      }
       let frame = self.context.createCGImage(
         image, from: CGRect(x: 0, y: 0, width: 960, height: 540))
       DispatchQueue.main.async {
@@ -536,7 +559,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
           self.queue.async { self.fail("Camera preview unavailable. Reopen the camera.", id: id) }
           return
         }
-        self.onPreview?(frame)
+        self.onPreview?(frame, began)
         ClubScanner.shared.offer(frame, orientation: .up, capturedAt: began)
       }
     }
