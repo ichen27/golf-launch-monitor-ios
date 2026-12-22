@@ -2094,3 +2094,50 @@ extension FlightTests {
     XCTAssertNil(MatStrip.fit(c, level: matLevel))
   }
 }
+
+extension FlightTests {
+  func testLeadMatEdgesAtInfiniteVanishingPointPreserveTappedDirection() throws {
+    // The true downrange direction is perpendicular to the optical axis.
+    // Both long seams are horizontal, with a brief occlusion in the middle.
+    func image(shift: Int = 0, single: Bool = false) throws -> CGImage {
+      let ctx = try XCTUnwrap(CGContext(data: nil, width: 960, height: 540, bitsPerComponent: 8,
+        bytesPerRow: 960, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+      let pixels = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+      for y in 0..<540 {
+        for x in 0..<960 {
+          let inside = y - shift >= 210 && (single || y - shift < 375)
+          pixels[y * 960 + x] = (390...414).contains(x) ? 55 : (inside ? 70 : 130)
+        }
+      }
+      return try XCTUnwrap(ctx.makeImage())
+    }
+    var c = Calibration.initial
+    c.up = V3(0, 0.6, -0.8)
+    c.focal = 700
+    c.ball = Pixel(455, 300)
+    func ground(_ p: Pixel) -> V3 {
+      let ray = c.ray(p)
+      return -ray * (c.height / simd_dot(ray, c.up))
+    }
+    for right in [true, false] {
+      let a = Pixel(278, 293), b = Pixel(560, 307)
+      let start = right ? a : b
+      c.matStart = start
+      c.target = right ? b : a
+      let forward = simd_normalize(ground(c.target) - ground(start))
+      func fit(_ frame: CGImage) -> MatStrip? {
+        MatStrip.fitLead(frame, calibration: c, forward: forward)
+      }
+      let strip = try XCTUnwrap(fit(image()))
+      let direction = simd_normalize(ground(strip.center.far) - ground(strip.center.near))
+      XCTAssertEqual(strip.center.far.x > strip.center.near.x, right)
+      XCTAssertEqual(abs(direction.z), 0, accuracy: 0.015)
+      XCTAssertGreaterThan(abs(strip.center.degrees), 1)
+      XCTAssertTrue(strip.agrees(with: try XCTUnwrap(fit(image()))))
+      XCTAssertFalse(strip.agrees(with: try XCTUnwrap(fit(image(shift: 18)))))
+      XCTAssertNil(try fit(image(single: true)))
+      c.matStart = nil
+      XCTAssertNil(try fit(image()))
+    }
+  }
+}

@@ -219,7 +219,7 @@ struct StereoTrial: Codable {
     let up: V3
 
     var heightMeters: Double? {
-      guard heights.count == 6, heights.allSatisfy({ (0.30...1.60).contains($0) }) else { return nil }
+      guard heights.count == 6, heights.allSatisfy({ (0.10...2.50).contains($0) }) else { return nil }
       let ordered = heights.sorted()
       return (ordered[2] + ordered[3]) / 2
     }
@@ -229,12 +229,28 @@ struct StereoTrial: Codable {
       return high - low
     }
 
-    func matches(_ lens: Lens, cadence: StereoCadence) -> Bool {
-      guard let spreadMeters, spreadMeters <= 0.010, heightMeters != nil,
-        abs(simd_length(up) - 1) < 0.001, up.x < -0.65, abs(up.y) < 0.25,
+    func matches(_ lens: Lens, cadence: StereoCadence, position: StereoCalibration.Position) -> Bool {
+      guard let spreadMeters, let heightMeters, abs(simd_length(up) - 1) < 0.001 else { return false }
+      switch position {
+      case .behind:
+        guard up.x < -0.65, abs(up.y) < 0.25, spreadMeters <= 0.010,
+          heights.allSatisfy({ (0.30...1.60).contains($0) }),
+          (1310...1400).contains(lens.fx) else { return false }
+      case .trail, .lead:
+        let angle = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
+        let roll = atan2(up.x, -up.y) * 180 / .pi
+        let bounds = position == .lead ? 0.4998...2.50 : 0.1005...1.6003
+        guard heights.allSatisfy({ bounds.contains($0) }), (1100...1800).contains(lens.fx),
+          spreadMeters <= max(0.015, 0.015 * heightMeters), up.z < 0 else { return false }
+        if position == .lead {
+          guard (44.9999...75.0001).contains(angle), abs(roll) <= 1.5001 else { return false }
+        } else if up.y >= -0.7 || abs(up.x) >= 0.25 { return false }
+      case .closeTrail: return false
+      }
+      guard
         centers.count == 6, times.count == 6, let first = times.first, first >= 0,
         let last = times.last, last == lens.pts, let end = cadence.last, abs(end - last) <= 0.1,
-        (1310...1400).contains(lens.fx), lens.fx == lens.fy, lens.cx == 959.5, lens.cy == 539.5,
+        lens.fx == lens.fy, lens.cx == 959.5, lens.cy == 539.5,
         zip(times, times.dropFirst()).allSatisfy({ (0.03...0.50).contains($1 - $0) })
       else { return false }
       for (i, point) in centers.enumerated() {
@@ -248,11 +264,11 @@ struct StereoTrial: Codable {
   /// The fitted ball uses the nominal field of view and a centered lens.
   /// Never label this a measured intrinsic matrix or a successful stereo pair.
   static func ballCalibration(heights: [Double], centers: [Pixel], times: [Double], up: V3,
-    focal: Double, cadence: StereoCadence) -> Self? {
+    focal: Double, cadence: StereoCadence, position: StereoCalibration.Position = .behind) -> Self? {
     guard let last = times.last, abs(simd_length(up) - 1) < 0.02 else { return nil }
     var trial = Self()
-    trial.version = 12
-    trial.position = .behind
+    trial.version = position == .behind ? 12 : 13
+    trial.position = position
     trial.recordOnly = false
     trial.configuredFPS = 240
     trial.cadence = cadence
@@ -312,13 +328,14 @@ struct StereoTrial: Codable {
       highSpeed.width == 1920, highSpeed.height == 1080,
       (0...0.75).contains(gravityDriftDegrees) else { return false }
     if let ballSetup {
-      return version == 12 && position == .behind && recordOnly == false
+      guard let position, version == (position == .behind ? 12 : 13) else { return false }
+      return recordOnly == false
         && ar == nil && arMapping == nil && arMotion == nil && pairs.isEmpty && pairing == nil
         && floor == nil && sparseFloor == nil && stillness == nil && handoff == nil
         && nominalHandoff == nil && switchSeconds == nil && !measuredIntrinsics
-        && ballSetup.matches(highSpeed, cadence: cadence)
+        && ballSetup.matches(highSpeed, cadence: cadence, position: position)
     }
-    guard version != 12, handoff?.accepted == true else { return false }
+    guard version != 12, version != 13, handoff?.accepted == true else { return false }
     if let ar {
       guard pairs.isEmpty, floor == nil, ar.croppedLens != nil,
         let elapsed = switchSeconds, (0...12).contains(elapsed),

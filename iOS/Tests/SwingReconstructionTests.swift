@@ -52,11 +52,38 @@ final class SwingReconstructionTests: XCTestCase {
   private func ballTrial(heights: [Double] = [0.901, 0.897, 0.900, 0.904, 0.899, 0.900],
     centers: [Pixel] = Array(repeating: Pixel(715, 275), count: 6),
     times: [Double] = [10.1, 10.2, 10.3, 10.4, 10.5, 10.6],
-    up: V3 = V3(-1, 0, 0), focal: Double = 1360, rate: Int = 240) -> StereoTrial? {
+    up: V3 = V3(-1, 0, 0), focal: Double = 1360, rate: Int = 240,
+    position: StereoCalibration.Position = .behind) -> StereoTrial? {
     var cadence = StereoCadence()
     for i in 0...144 { cadence.append(10 + Double(i) / Double(rate)) }
     return StereoTrial.ballCalibration(heights: heights, centers: centers, times: times,
-      up: up, focal: focal, cadence: cadence)
+      up: up, focal: focal, cadence: cadence, position: position)
+  }
+
+  func testSideBallSetupIsPositionSpecificAndNeverClaimsStereo() throws {
+    let lead = V3(0, 0.6, -0.8)
+    let trail = V3(0, 0.96, -0.28)
+    for (position, up) in [(StereoCalibration.Position.lead, lead), (.trail, trail)] {
+      let trial = try XCTUnwrap(ballTrial(up: up, position: position))
+      XCTAssertEqual(trial.version, 13)
+      XCTAssertEqual(trial.sourceName, "Ball")
+      XCTAssertTrue(trial.pairs.isEmpty)
+      XCTAssertFalse(trial.measuredIntrinsics)
+      let camera = StereoCalibration(trial: trial, position: position, manualHeightMeters: 1.07)
+      let mount = camera.snapshot(up: up, fps: 240, width: 1920, height: 1080)
+      let saved = try JSONDecoder().decode(StereoCalibration.self, from: JSONEncoder().encode(mount))
+      XCTAssertEqual(try XCTUnwrap(saved.heightMeters), 0.9, accuracy: 1e-6)
+      XCTAssertNil(camera.snapshot(up: up, fps: 120, width: 1920, height: 1080).heightMeters)
+      XCTAssertNil(ballTrial(centers: Array(repeating: Pixel(715, 275), count: 5) + [Pixel(720, 275)],
+        up: up, position: position))
+      XCTAssertNil(ballTrial(heights: [0.9, 0.9, 0.9, 0.92, 0.9, 0.9], up: up, position: position))
+      XCTAssertNil(ballTrial(up: up, rate: 120, position: position))
+      XCTAssertNil(ballTrial(up: up, position: .closeTrail))
+    }
+    XCTAssertNil(ballTrial(up: lead, position: .trail))
+    XCTAssertNil(ballTrial(up: trail, position: .lead))
+    XCTAssertNil(ballTrial(up: V3(0, 0.96, 0.28), position: .trail))
+    XCTAssertNil(ballTrial(up: V3(0.1, 0.59, -0.8), position: .lead))
   }
 
   func testBallSetupSurvivesBehindShotAndSuppliesReviewGeometry() throws {

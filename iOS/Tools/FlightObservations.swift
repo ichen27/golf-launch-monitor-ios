@@ -7,6 +7,9 @@ private struct Input: Decodable {
   let id: String
   let up, forward, rest: [Double]  // Camera coordinates, right, up, optical forward.
   let height, focal: Double       // Metres and pixels on the unrotated 960 × 540 frame.
+  // Optional 960 x 540 intrinsics [fx, fy, cx, cy] from a measured handoff.
+  let intrinsics: [Double]?
+  let diagnostics: Bool?
   let observations: [[Double]]    // Seconds from event (row corrected), x, y, diameter, confidence.
 }
 
@@ -15,6 +18,9 @@ private struct Output: Encodable {
   var result = "noFit"
   var count = 0
   var mph, elevation, direction, rms, impact: Double?
+  var issue: String?
+  var sigma: AirborneTrack.LaunchSigma?
+  var impactSigma: Double?
   var velocity: V3?
   var points = [[Double]]()
 }
@@ -30,7 +36,10 @@ private func estimate(_ input: Input) throws -> Output {
   guard abs(simd_length(up) - 1) < 1e-5, abs(simd_length(heading) - 1) < 1e-5,
     abs(simd_dot(up, heading)) < 1e-5, rest.z > 2 * radius, simd_length(rest) < 15,
     (radius - 1e-4...radius + 0.1021).contains(offset) else { throw Invalid.mount }
-  let space = SwingSpace(fx: input.focal, fy: input.focal, cx: 479.5, cy: 269.5,
+  let k = input.intrinsics ?? [input.focal, input.focal, 479.5, 269.5]
+  guard k.count == 4, (50...6000).contains(k[0]), (50...6000).contains(k[1]),
+    (-0.5...959.5).contains(k[2]), (-0.5...539.5).contains(k[3]) else { throw Invalid.mount }
+  let space = SwingSpace(fx: k[0], fy: k[1], cx: k[2], cy: k[3],
     up: up, height: input.height, origin: rest - offset * up, radius: radius,
     forward: heading, rest: rest)
   var observations = [SwingObservation]()
@@ -44,7 +53,17 @@ private func estimate(_ input: Input) throws -> Output {
       confidence: row[4], diameter: row[3] > 0 ? row[3] : nil))
   }
   var result = Output(id: input.id)
-  guard let fit = AirborneTrack.fit(observations, in: space) else { return result }
+  #if LEGACY_122140
+    guard let fit = AirborneTrack.fit(observations, in: space) else { return result }
+  #else
+    let assessment = AirborneTrack.assess(observations, in: space)
+    if input.diagnostics == true {
+      result.issue = assessment.issue?.rawValue
+      result.sigma = assessment.track?.launchSigma
+      result.impactSigma = assessment.track?.impactSigmaSeconds
+    }
+    guard let fit = assessment.track else { return result }
+  #endif
   let velocity = space.coordinates(space.origin + fit.velocity, toward: heading)
   result.result = fit.lowConfidence ? "tentative" : "resolved"
   result.mph = simd_length(velocity) / 0.44704
