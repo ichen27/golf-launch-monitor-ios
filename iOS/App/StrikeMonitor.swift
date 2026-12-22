@@ -174,6 +174,7 @@ final class StrikeConfig {
   @Published private(set) var ballSetupPoint: Pixel?
   @Published private(set) var ballSetupNote = SideBallWindow.prompt
   private var setupWindow = SideBallWindow()
+  var ballSetupCount: Int { setupWindow.stableCount }
   var ballCalibrated: Bool { usesStereo && stereo?.trial.isBall == true }
 
   func checkBallSetup() {

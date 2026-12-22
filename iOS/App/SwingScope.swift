@@ -439,7 +439,7 @@ struct RecorderView: View {
               }
             }
             Button("Enter camera height", action: editTrailHeight)
-          }.frame(minHeight: 44).accessibilityIdentifier("trailHeightOptions")
+          }.frame(minHeight: 44).foregroundStyle(accent).accessibilityIdentifier("trailHeightOptions")
         } else {
           Label("Camera height", systemImage: "camera.metering.center.weighted").font(.headline)
         }
@@ -942,7 +942,8 @@ struct AlignmentView: View {
         }
         if state.ballSetupActive {
           SideBallGuide(level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
-            zone: state.zone.center, ball: state.ballSetupPoint, mark: state.markSetupBall)
+            zone: state.zone.center, ball: state.ballSetupPoint,
+            stableCount: state.ballSetupCount, mark: state.markSetupBall)
         } else if !state.demo && state.trailStereoBlocking {
           StereoMountGuide(
             level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
@@ -1014,25 +1015,27 @@ struct AlignmentView: View {
             marker(b, ball: false, scale: scale)
           }
         }
-        VStack {
-          HStack {
-            HStack(spacing: 6) {
-              Circle().fill(state.phase == .recording ? live : accent).frame(width: 7, height: 7)
-              Text(
-                state.demo
-                  ? "Synthetic replay" : state.phase == .recording ? "Recording" : "Live")
-            }.padding(.horizontal, 11).frame(height: 28).frost()
-            Spacer()
-            if !state.demo && step != .camera {
-              SurfaceLabel(found: state.surface.visible)
+        if !state.ballSetupActive {
+          VStack {
+            HStack {
+              HStack(spacing: 6) {
+                Circle().fill(state.phase == .recording ? live : accent).frame(width: 7, height: 7)
+                Text(
+                  state.demo
+                    ? "Synthetic replay" : state.phase == .recording ? "Recording" : "Live")
+              }.padding(.horizontal, 11).frame(height: 28).frost()
               Spacer()
-            }
-            if let info = state.format {
-              Text("\(info.fps) fps").padding(.horizontal, 11).frame(height: 28).frost()
-            }
-          }.font(.caption.weight(.semibold).monospacedDigit()).padding(10)
-          Spacer()
-        }.allowsHitTesting(false)
+              if !state.demo && step != .camera {
+                SurfaceLabel(found: state.surface.visible)
+                Spacer()
+              }
+              if let info = state.format {
+                Text("\(info.fps) fps").padding(.horizontal, 11).frame(height: 28).frost()
+              }
+            }.font(.caption.weight(.semibold).monospacedDigit()).padding(10)
+            Spacer()
+          }.allowsHitTesting(false)
+        }
       }.frame(width: w, height: h).coordinateSpace(name: "viewfinder")
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(

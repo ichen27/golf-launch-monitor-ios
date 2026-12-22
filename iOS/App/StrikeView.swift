@@ -233,6 +233,10 @@ struct StrikeView: View {
           Text("Match the orange bar to the dashed line.")
             .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
             .accessibilityIdentifier("strikeGuidance")
+        } else if monitor.ballSetupActive {
+          Text("Keep the phone still. Align the target after height locks.")
+            .font(.subheadline.bold()).multilineTextAlignment(.center)
+            .lineLimit(2).minimumScaleFactor(0.8).accessibilityIdentifier("strikeGuidance")
         } else {
           Text(monitor.watching ? monitor.guidance : (startIssue ?? monitor.guidance))
             .font(.subheadline.bold()).monospacedDigit()
@@ -598,7 +602,8 @@ struct StrikeView: View {
           Button("Use stereo", action: monitor.checkStereo).disabled(!monitor.canCheckStereo)
           Button("Scan mat with AR", action: scanMat).disabled(!monitor.canScanMat)
           Button(manualTitle, action: useManualHeight)
-        }.frame(minHeight: 44).accessibilityIdentifier("impactHeightOptions")
+        }.font(.subheadline.bold()).foregroundStyle(accent).frame(minHeight: 44)
+          .accessibilityIdentifier("impactHeightOptions")
       } else if monitor.needsStereo {
         if !monitor.close && !monitor.useFoam {
           Button("Calibrate with ball", action: monitor.checkBallSetup).frame(minHeight: 44)
@@ -920,6 +925,7 @@ struct SideBallGuide: View {
   let level: MountLevel?
   let zone: Pixel
   let ball: Pixel?
+  let stableCount: Int
   let mark: (Pixel) -> Void
 
   var body: some View {
@@ -935,6 +941,11 @@ struct SideBallGuide: View {
           Circle().stroke(.black.opacity(0.55), lineWidth: 4)
           Circle().stroke(ball == nil ? Color.white : accent,
             style: StrokeStyle(lineWidth: 2, dash: ball == nil ? [6, 5] : []))
+          if ball != nil && stableCount > 0 {
+            Circle().trim(from: 0, to: CGFloat(stableCount) / 6)
+              .stroke(.mint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+          }
         }.frame(width: radius * 2, height: radius * 2).position(x: x, y: y)
         Label(ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust",
           systemImage: "scope")
@@ -1057,7 +1068,7 @@ struct StrikePreview: View {
           if monitor.ballSetupActive {
             SideBallGuide(level: monitor.mountLevel,
               zone: Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y), ball: monitor.ballSetupPoint,
-              mark: monitor.markSetupBall)
+              stableCount: monitor.ballSetupCount, mark: monitor.markSetupBall)
           } else if monitor.showMountGuide {
             StereoMountGuide(
               level: monitor.mountLevel,

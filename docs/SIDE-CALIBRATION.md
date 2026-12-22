@@ -6,6 +6,23 @@ Mount the phone first. Place one white regulation ball directly on the hitting s
 
 Mark two widely spaced points along the same straight mat edge, in the direction of play. If the hitting strip is darker than its surroundings, check both edges and confirm the preview only if the strip actually points downrange. The app checks the two sides independently and requires agreement on a fresh image. Realign after moving the stand. A long, precisely tapped line can still point the wrong way.
 
+### Lens and motion records
+
+All three positions read the Main camera’s horizontal focal length from the
+frame attachment when available. Otherwise they use the active format’s
+corrected field of view if correction is enabled and valid, then nominal
+field of view. The six readings must agree on the source. Each new ball
+report stores `ballSetup.focalSource` and the focal length at 1920 px width.
+Earlier recordings may lack the source field. The ball fit assumes a
+centered principal point and square pixels, so a frame focal length alone
+never sets the full stereo intrinsics flag.
+
+Trail associates motion samples with the impact timestamp. It takes the
+nearest valid reading within 50 ms, falling back to placement gravity if
+none is available. A camera stall clears the short history. The stationary
+ball calibration supplies the ground plane. Capture gravity checks for
+movement. A swing cannot replace the original setup elevation.
+
 ## Offline field replay
 
 The December 20 recordings contained 74 paired attempts. One Behind window had a timestamp gap, leaving 73 usable windows. The numbers below measure the image algorithms on saved frames. The recordings contain mount changes and the original Lead setup was outside the live angle limits. The replay did not exercise the live angle check, stream handoff or automatic acquisition.

@@ -11,6 +11,51 @@ final class FullSwingTests: XCTestCase {
       camera: "Test camera", demo: false)
   }
 
+  func testFrameFocalScalesOnceAndFallsBackToTheActiveFormat() {
+    let base = MainCameraOptics.format(nominal: 72, corrected: 66)
+    XCTAssertEqual(base.source, .correctedFormat)
+    XCTAssertEqual(base.fieldOfView, 66, accuracy: 1e-8)
+    let nominal = MainCameraOptics.format(nominal: 72, corrected: .nan)
+    XCTAssertEqual(nominal.source, .format)
+    XCTAssertEqual(nominal.fieldOfView, 72, accuracy: 1e-8)
+    func matrix(_ focal: Float) -> Data {
+      var m = matrix_identity_float3x3
+      m[0].x = focal
+      m[1].y = focal
+      return withUnsafeBytes(of: m) { Data($0) }
+    }
+    let first = base.reading(matrix: matrix(1360), width: 1920)
+    XCTAssertEqual(first.source, .frame)
+    XCTAssertEqual(first.focal, 680)
+    XCTAssertEqual(base.reading(matrix: matrix(684), width: 960).focal, 684)
+    XCTAssertEqual(base.reading(matrix: matrix(1352), width: 1920).focal, 676)
+    for bytes in [nil, Data(count: 4), matrix(.nan), matrix(-1), matrix(.infinity)] {
+      XCTAssertEqual(base.reading(matrix: bytes, width: 1920).source, .correctedFormat)
+    }
+  }
+
+  func testMixedFocalSourcesCannotMakeOneBallLock() throws {
+    var window = SideBallWindow()
+    var cadence = StereoCadence()
+    let center = Pixel(456, 351)
+    var trial: StereoTrial?
+    for n in 0...240 {
+      let time = Double(n) / 240
+      cadence.append(time)
+      guard n % 24 == 0 else { continue }
+      let reading = BallProbeReading(height: 0.8, center: center, time: time,
+        up: simd_normalize(V3(0, 1, -0.35)), focal: 1360, cadence: cadence,
+        focalSource: n < 120 ? .format : .frame)
+      trial = window.observe(reading, at: center, position: .trail, now: time + 0.02)
+      if n < 240 { XCTAssertNil(trial) }
+    }
+    let encoded = try JSONEncoder().encode(XCTUnwrap(trial))
+    let decoded = try JSONDecoder().decode(StereoTrial.self, from: encoded)
+    XCTAssertEqual(decoded.ballSetup?.focalSource, .frame)
+    XCTAssertTrue(decoded.handoffPassed)
+    XCTAssertFalse(decoded.measuredIntrinsics)
+  }
+
   func testNativeBallProbeUsesSensorFocalAndRefinesCenter() throws {
     let ctx = try XCTUnwrap(CGContext(
       data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,

@@ -30,7 +30,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var videoOutput: AVCaptureVideoDataOutput?
   private var observers: [NSObjectProtocol] = []
   private var foamExposure = false
-  private var formatFOV = 0.0
+  private var formatOptics: MainCameraOptics?
   private var lastPreview = -Double.infinity
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
   private var scratch = [UInt8]()
@@ -412,10 +412,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     if device.isFocusModeSupported(.continuousAutoFocus) {
       device.focusMode = .continuousAutoFocus
     }
-    formatFOV = Double(
-      device.isGeometricDistortionCorrectionEnabled
-        ? format.geometricDistortionCorrectedVideoFieldOfView : format.videoFieldOfView)
-    guard formatFOV > 0 else { throw Issue("Missing camera field of view.") }
+    let optics = MainCameraOptics.format(device)
+    guard optics.focal.isFinite, optics.focal > 0 else { throw Issue("Missing camera field of view.") }
+    formatOptics = optics
 
     // Avoid BGRA conversion on the 240 fps path. Only preview frames need color.
     let full = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
@@ -440,19 +439,6 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       connection.isCameraIntrinsicMatrixDeliveryEnabled = true
     }
     return (device, rate)
-  }
-
-  private func fieldOfView(_ sample: CMSampleBuffer, width: Int) -> Double {
-    // The matrix is column-major. Its first Float is the focal length in
-    // source pixels, including any change as the lens focuses.
-    guard
-      let matrix = CMGetAttachment(
-        sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix, attachmentModeOut: nil)
-        as? Data, matrix.count >= MemoryLayout<Float>.size
-    else { return formatFOV }
-    let focal = Double(matrix.withUnsafeBytes { $0.loadUnaligned(as: Float.self) })
-    guard focal.isFinite, focal > 0 else { return formatFOV }
-    return 360 / .pi * atan(Double(width) / (2 * focal))
   }
 
   private func downsample(_ pixel: CVPixelBuffer) -> Bool {
@@ -487,7 +473,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
     guard time.isFinite else { return }
     let width = CVPixelBufferGetWidth(pixel)
-    let fov = fieldOfView(sample, width: width)
+    guard let optics = formatOptics?.reading(sample, width: width) else { return }
+    let fov = optics.fieldOfView
     let deviceMotion = motion.deviceMotion
     let gravity = deviceMotion?.gravity
     let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
@@ -544,9 +531,10 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       let image = native.transformed(by: .init(scaleX: scale, y: scale))
       if let seed = probe?.seed, let cadence {
         let full = fresh ? self.context.createCGImage(native, from: native.extent) : nil
-        let reading = BallProbeReading.landscape(full, at: seed, time: time, up: up,
-          focal: 960 / tan(fov * .pi / 360), cadence: cadence)
-        DispatchQueue.main.async { [weak probe] in
+        var reading = BallProbeReading.landscape(full, at: seed, time: time, up: up,
+          focal: 2 * optics.focal, cadence: cadence)
+        reading.focalSource = optics.source
+        DispatchQueue.main.async { [weak probe, reading] in
           if self.requested == id { probe?.report(reading) }
         }
       }

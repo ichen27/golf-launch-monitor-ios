@@ -35,6 +35,60 @@ final class LiveBall3DTests: XCTestCase {
       up: c.up, focal: c.focal * 2, cadence: cadence, position: position))
   }
 
+  func testTrailUsesGravityAtContactWithoutChangingBallSetup() throws {
+    let setup = camera(.trail)
+    let tilt = 25.4 * Double.pi / 180
+    let up = V3(0, cos(tilt), -sin(tilt))
+    let capture = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 100,
+      camera: "Main", demo: false)
+    let impact = ImpactCandidate(time: 12, placement: setup, source: .departure)
+    var history = Camera.TrailGravity()
+    history.observe(frame: 11.98, motion: 11.955, up: setup.up)
+    history.observe(frame: 12.03, motion: 12.005, up: up)
+    // Repeated readings must neither replace the actual sample nor evict it.
+    for i in 1...25 {
+      history.observe(frame: 12.03 + Double(i) / 240, motion: 12.005, up: setup.up)
+    }
+    history.observe(frame: 12.23, motion: 12.205, up: setup.up)
+    let shot = history.placement(for: impact, capture: capture)
+    XCTAssertEqual(simd_distance(shot.up, up), 0, accuracy: 1e-10)
+    XCTAssertEqual(impact.placement.up, setup.up)
+    let mount = StereoCalibration(trial: try trial(.trail), position: .trail, manualHeightMeters: nil)
+      .snapshot(up: shot.up, fps: 240, width: 1920, height: 1080)
+      .withBall(pixel: shot.ball, teeMeters: shot.tee, radiusMeters: radius, forward: nil)
+    XCTAssertEqual(try XCTUnwrap(mount.trial.gravityDriftDegrees), 0.4, accuracy: 1e-6)
+    let resolved = try LiveBall3D.Setup(position: .trail, measured: mount, manual: false,
+      camera: shot, hasAim: true).resolve()
+    XCTAssertEqual(simd_distance(resolved.up, setup.up), 0, accuracy: 1e-10)
+  }
+
+  func testTrailRejectsStaleMotionAndPreservesOtherModes() {
+    let setup = camera(.trail)
+    let up = simd_normalize(setup.up + V3(0.004, 0, 0))
+    var history = Camera.TrailGravity()
+    func result(_ calibration: Calibration, fps: Int = 240) -> V3 {
+      let event = ImpactCandidate(time: 12, placement: calibration, source: .motion)
+      let capture = CaptureInfo(fps: fps, width: 1920, height: 1080, exposure: 0.001, iso: 100,
+        camera: "Main", demo: false)
+      return history.placement(for: event, capture: capture).up
+    }
+    history.observe(frame: 11.95, motion: 11.93, up: up)
+    history.observe(frame: 12, motion: nil, up: up)
+    history.observe(frame: 12, motion: .nan, up: up)
+    history.observe(frame: 12, motion: 12, up: .zero)
+    history.observe(frame: 12.4, motion: 12, up: up)
+    XCTAssertEqual(result(setup), setup.up)
+    history.observe(frame: 12.02, motion: 12, up: up)
+    XCTAssertNotEqual(result(setup), setup.up)
+    XCTAssertEqual(result(setup, fps: 120), setup.up)
+    var study = setup
+    study.study = StudyOptions(detector: true)
+    XCTAssertEqual(result(study), setup.up)
+    var foam = setup
+    foam.foam = PracticeBall()
+    XCTAssertEqual(result(foam), setup.up)
+  }
+
   func testOnlyVideoRangeLumaIsExpandedForFlight() throws {
     let full = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
     let video = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange

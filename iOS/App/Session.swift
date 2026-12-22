@@ -144,6 +144,7 @@ final class Session: ObservableObject {
   @Published private(set) var ballSetupPoint: Pixel?
   @Published private(set) var ballSetupNote = SideBallWindow.prompt
   private var setupWindow = SideBallWindow()
+  var ballSetupCount: Int { setupWindow.stableCount }
   var ballCalibrated: Bool { trailStereo?.trial.isBall == true && trailStereo?.heightMeters != nil }
 
   func checkBallSetup() {

@@ -216,14 +216,15 @@ struct BallHeightWindow {
     if readings.count == 6 { readings.removeFirst() }
     while !readings.allSatisfy({ previous in
       guard let drop = previous.height else { return false }
-      return previous.cadence.first == sample.cadence.first && abs(height - drop) <= 0.010
+      return previous.cadence.first == sample.cadence.first && previous.focalSource == sample.focalSource
+        && abs(height - drop) <= 0.010
         && sample.center.distance(previous.center) <= 3 && abs(sample.focal - previous.focal) < 0.5
         && simd_distance(previous.up, sample.up) <= 0.006
     }) { readings.removeFirst() }
     readings.append(sample)
     trial = StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
       centers: readings.map(\.center), times: readings.map(\.time),
-      up: sample.up, focal: sample.focal, cadence: sample.cadence)
+      up: sample.up, focal: sample.focal, cadence: sample.cadence, focalSource: sample.focalSource)
     hint = !sample.cadence.sustained240 && sample.cadence.duration >= 0.5
       ? "Waiting for steady 240 fps video." : nil
   }

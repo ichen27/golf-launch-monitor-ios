@@ -212,11 +212,14 @@ struct StereoTrial: Codable {
   /// Main never changes modes for a ball setup. Each sample is the inferred
   /// vertical drop to the bottom of the same unteed regulation ball. Centers
   /// use the 960 × 540 sensor grid, time is Main PTS, and up is Y-down here.
+  enum FocalSource: String, Codable { case frame, correctedFormat, format }
+
   struct BallSetup: Codable {
     let heights: [Double]
     let centers: [Pixel]
     let times: [Double]
     let up: V3
+    var focalSource: FocalSource?
 
     var heightMeters: Double? {
       guard heights.count == 6, heights.allSatisfy({ (0.10...2.50).contains($0) }) else { return nil }
@@ -261,10 +264,11 @@ struct StereoTrial: Codable {
     }
   }
 
-  /// The fitted ball uses the nominal field of view and a centered lens.
+  /// The fitted ball uses one horizontal focal length and a centered lens.
   /// Never label this a measured intrinsic matrix or a successful stereo pair.
   static func ballCalibration(heights: [Double], centers: [Pixel], times: [Double], up: V3,
-    focal: Double, cadence: StereoCadence, position: StereoCalibration.Position = .behind) -> Self? {
+    focal: Double, cadence: StereoCadence, position: StereoCalibration.Position = .behind,
+    focalSource: FocalSource? = nil) -> Self? {
     guard let last = times.last, abs(simd_length(up) - 1) < 0.02 else { return nil }
     var trial = Self()
     trial.version = position == .behind ? 12 : 13
@@ -276,7 +280,7 @@ struct StereoTrial: Codable {
     trial.highSpeed = Lens(StereoFrame(width: 1920, height: 1080, luma: [], fx: focal, fy: focal,
       cx: 959.5, cy: 539.5, pts: last))
     trial.ballSetup = BallSetup(heights: heights, centers: centers, times: times,
-      up: simd_normalize(V3(up.x, -up.y, up.z)))
+      up: simd_normalize(V3(up.x, -up.y, up.z)), focalSource: focalSource)
     trial.gravityDriftDegrees = 0
     return trial.handoffPassed ? trial : nil
   }

@@ -19,6 +19,44 @@ extension ExposureLimit {
   }
 }
 
+/// Horizontal focal length in the 960-wide analysis image. Ball setup
+/// still assumes square pixels and a centered principal point. A single
+/// frame focal value does not constitute a measured stereo calibration.
+struct MainCameraOptics {
+  let focal: Double
+  let source: StereoTrial.FocalSource
+
+  var fieldOfView: Double { 360 / .pi * atan(480 / focal) }
+
+  static func format(_ device: AVCaptureDevice) -> Self {
+    let active = device.activeFormat
+    let corrected = device.isGeometricDistortionCorrectionEnabled
+      ? Double(active.geometricDistortionCorrectedVideoFieldOfView) : nil
+    return format(nominal: Double(active.videoFieldOfView), corrected: corrected)
+  }
+
+  static func format(nominal: Double, corrected: Double?) -> Self {
+    if let corrected, corrected > 0, corrected < 180 {
+      return Self(focal: 480 / tan(corrected * .pi / 360), source: .correctedFormat)
+    }
+    return Self(focal: 480 / tan(nominal * .pi / 360), source: .format)
+  }
+
+  func reading(_ sample: CMSampleBuffer, width: Int) -> Self {
+    let data = CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix,
+      attachmentModeOut: nil) as? Data
+    return reading(matrix: data, width: width)
+  }
+
+  func reading(matrix: Data?, width: Int) -> Self {
+    guard width > 0, let matrix, matrix.count == MemoryLayout<simd_float3x3>.size else { return self }
+    let k = matrix.withUnsafeBytes { $0.loadUnaligned(as: simd_float3x3.self) }
+    let scaled = Double(k[0].x) * 960 / Double(width)
+    guard (100...4000).contains(scaled), k[1].y.isFinite, k[1].y > 0 else { return self }
+    return Self(focal: scaled, source: .frame)
+  }
+}
+
 /// Sensor-time evidence for one stationary regulation ball. No image bytes
 /// leave the existing preview pass. Focal length is in 1920-wide pixels.
 struct BallProbeReading {
@@ -28,6 +66,7 @@ struct BallProbeReading {
   let up: V3
   let focal: Double
   let cadence: StereoCadence
+  var focalSource: StereoTrial.FocalSource?
 
   static func landscape(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
     cadence: StereoCadence) -> Self {
@@ -52,6 +91,7 @@ struct SideBallWindow {
   static let prompt = "Place one regulation ball flat on the mat, without a tee. Tap its center if needed."
   private var readings = [BallProbeReading]()
   private var misses = 0
+  var stableCount: Int { readings.count }
 
   func shouldProbe(_ candidate: Pixel, current: Pixel?) -> Bool {
     guard let current else { return true }
@@ -77,7 +117,7 @@ struct SideBallWindow {
     if readings.count == 6 { readings.removeFirst() }
     while !readings.allSatisfy({ previous in
       guard let drop = previous.height else { return false }
-      return previous.cadence.first == sample.cadence.first
+      return previous.cadence.first == sample.cadence.first && previous.focalSource == sample.focalSource
         && abs(height - drop) <= max(0.015, 0.015 * min(drop, height))
         && sample.center.distance(previous.center) <= 3 && abs(sample.focal - previous.focal) < 0.5
         && simd_distance(previous.up, sample.up) <= 0.006
@@ -92,7 +132,7 @@ struct SideBallWindow {
     hint = "Check the camera angle and height. Keep the whole ball in view."
     return StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
       centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
-      focal: sample.focal, cadence: sample.cadence, position: position)
+      focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource)
   }
 }
 
@@ -266,9 +306,36 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
+  // The trigger waits for video after contact. Match the event to the motion
+  // clock, not to the frame that finally releases the clip. At 20 Hz the
+  // same sensor reading typically appears on a dozen camera callbacks.
+  struct TrailGravity {
+    private var samples = [(time: Double, up: V3)]()
+
+    mutating func observe(frame: Double, motion: Double?, up: V3) {
+      guard let motion, motion.isFinite, motion >= 0, abs(motion - frame) <= 0.12,
+        motion > (samples.last?.time ?? -.infinity), abs(simd_length(up) - 1) < 0.025
+      else { return }
+      if samples.count == 24 { samples.removeFirst() }
+      samples.append((motion, simd_normalize(up)))
+    }
+
+    func placement(for event: ImpactCandidate, capture: CaptureInfo?) -> Calibration {
+      var placement = event.placement
+      guard let capture, !capture.demo, capture.fps == 240, !event.source.reviewOnly,
+        placement.foam == nil, placement.study?.enabled != true,
+        let nearest = samples.min(by: { abs($0.time - event.time) < abs($1.time - event.time) }),
+        abs(nearest.time - event.time) <= 0.05
+      else { return placement }
+      placement.up = nearest.up
+      return placement
+    }
+  }
+
   private final class Watch {
     var club: String
     let edits: ClubEdits
+    var gravity = TrailGravity()
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
@@ -454,7 +521,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     watch?.late += 1
   }
 
-  private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3) {
+  private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3, motionTime: Double?) {
     guard let watch else { return }
     applyClubEdit(watch)
     do {
@@ -471,8 +538,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.review = TrailReview()
         watch.temporal?.reset()
         watch.impactInfo = nil
+        watch.gravity = TrailGravity()
         watch.lastReset = time
       }
+      watch.gravity.observe(frame: time, motion: motionTime, up: up)
       watch.recordTiming(time, rate: rate)
       if let peak = watch.evidence.observe(pixel, at: time),
         watch.tracker.setup.foam == nil, watch.tracker.setup.study?.enabled != true {
@@ -544,10 +613,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.log.record(
           selected.source.rawValue, frame: selected.time, value: Double(frames.count))
         let capture = watch.impactInfo ?? config
+        let placement = watch.gravity.placement(for: selected, capture: capture)
         let club = watch.club
         DispatchQueue.main.async {
           watch.done(
-            .success((frames, selected.placement, capture, selected.source, selected.time, club)))
+            .success((frames, placement, capture, selected.source, selected.time, club)))
         }
       }
       // Reuse compressed frames without draining the encoder. An uncalibrated
@@ -804,7 +874,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if connection.isVideoStabilizationSupported {
           connection.preferredVideoStabilizationMode = .off
         }
-        if stereoCheck && connection.isCameraIntrinsicMatrixDeliverySupported {
+        if (rate == 240 || stereoCheck) && connection.isCameraIntrinsicMatrixDeliverySupported {
           connection.isCameraIntrinsicMatrixDeliveryEnabled = true
         }
         if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
@@ -880,7 +950,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     probe?.append(pts.seconds)
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
-    monitorFrame(pixel, pts, up)
+    monitorFrame(pixel, pts, up, motionTime: deviceMotion?.timestamp)
     guard !previewing, pts.seconds - lastPreview > 0.078,
       let d = device, let info = config
     else { return }
@@ -889,7 +959,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let driver = activeWatch?.club == "Driver" && regulation == true
     let compatible = !info.demo && info.fps == 240 && info.width == 1920 && info.height == 1080
       && activeWatch?.tracker.setup.study?.enabled != true
-    let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
+    let optics = MainCameraOptics.format(d).reading(sample, width: CVPixelBufferGetWidth(pixel))
+    let f = optics.focal
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
     let interval = watch?.event == .waiting ? 0.078 : 0.15
@@ -916,8 +987,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let seed = probe?.seed, let cadence {
         let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
         let fit = portraitFrame ? BallProbeReading.measure : BallProbeReading.landscape
-        let reading = fit(fresh ? native : nil, seed, pts.seconds, up, f * 2, cadence)
-        DispatchQueue.main.async { [weak probe] in probe?.report(reading) }
+        var reading = fit(fresh ? native : nil, seed, pts.seconds, up, f * 2, cadence)
+        reading.focalSource = optics.source
+        DispatchQueue.main.async { [weak probe, reading] in probe?.report(reading) }
       }
       guard let frame = native else { return }
       if let (measure, id) = heightProbe, let monitor {
