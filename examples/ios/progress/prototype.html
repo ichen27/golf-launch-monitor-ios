@@ -1,0 +1,1697 @@
+<!doctype html>
+<html lang="en">
+  <!-- Dimple Progress design study. Compare consistency, flight paths and practice using ?variant=A, B or C. -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" href="data:," />
+  <title>Dimple • Progress design study</title>
+  <style>
+    :root {
+      --orange: #ff8015;
+      --muted: #a5a5aa;
+      --rule: #27272a;
+      --white: #fafafa;
+      --s: 1;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #1e1e20;
+      color: var(--white);
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.18px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button {
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: inherit;
+      touch-action: manipulation;
+    }
+    button:active {
+      opacity: 0.72;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--orange);
+      outline-offset: -2px;
+    }
+    button svg {
+      flex: none;
+    }
+    h1,
+    h2,
+    h3,
+    p,
+    figure {
+      margin: 0;
+    }
+    svg,
+    img {
+      display: block;
+    }
+    h1 {
+      font-size: 36px;
+      font-weight: 710;
+      letter-spacing: -1.5px;
+    }
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.7px;
+      font-weight: 670;
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 620;
+      letter-spacing: -0.4px;
+    }
+    b,
+    strong {
+      font-weight: 650;
+    }
+    small {
+      font-size: 14px;
+    }
+    .muted,
+    small {
+      color: var(--muted);
+    }
+    .orange {
+      color: var(--orange);
+    }
+    .flex,
+    .between,
+    .inline,
+    .middle {
+      display: flex;
+      align-items: center;
+    }
+    .between {
+      justify-content: space-between;
+    }
+    .inline {
+      gap: 6px;
+    }
+    .middle {
+      justify-content: center;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    .full {
+      width: 100%;
+    }
+    .line {
+      border-top: 1px solid var(--rule);
+    }
+    body {
+      min-height: 100svh;
+      background: radial-gradient(ellipse at 50% 25%, #323236 0%, #222225 60%, #19191b 100%);
+    }
+    #board {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(28px, 4.9vw, 94px);
+      min-height: 100dvh;
+      padding: 12px 0 84px;
+    }
+    .study {
+      width: calc(402px * var(--s));
+    }
+    .caption {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 16px;
+      letter-spacing: -0.35px;
+      font-weight: 560;
+      height: 36px;
+      margin: 0 auto 10px;
+      color: #f4f4f5;
+    }
+    .caption .letter {
+      display: grid;
+      place-items: center;
+      background: #414145;
+      font-size: 12px;
+      color: #f3f3f4;
+      border-radius: 6px;
+      width: 21px;
+      height: 21px;
+      font-weight: 650;
+    }
+    .scaled {
+      width: 100%;
+      height: calc(874px * var(--s));
+    }
+    .phone {
+      transform-origin: 0 0;
+      transform: scale(var(--s));
+      width: 402px;
+      height: 874px;
+      border-radius: 53px;
+      background: #000;
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        0 0 0 4px #0a0a0a,
+        0 0 0 5px #626264,
+        0 0 0 7px #373739,
+        0 26px 54px -17px #000b;
+      isolation: isolate;
+    }
+    .original {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #toolbox {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px max(env(safe-area-inset-bottom), 14px);
+      pointer-events: none;
+    }
+    .controls {
+      pointer-events: auto;
+      background: rgba(248, 248, 248, 0.97);
+      color: #181819;
+      box-shadow: 0 4px 18px #0003;
+      border: 1px solid #fff8;
+      border-radius: 32px;
+      padding: 3px 6px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      position: relative;
+    }
+    .controls > button {
+      font-size: 14px;
+      font-weight: 570;
+      min-height: 39px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      border-radius: 24px;
+      gap: 6px;
+    }
+    .controls > button:hover {
+      background: #dededf;
+    }
+    .controls .arrow {
+      width: 38px;
+      padding: 0;
+    }
+    .controls .selected {
+      background: #e2e2e3;
+    }
+    .controls .divider {
+      height: 20px;
+      width: 1px;
+      background: #c9c9ca;
+      margin: 0 4px;
+    }
+    #switch {
+      min-width: 114px;
+    }
+    .popover {
+      position: absolute;
+      bottom: 55px;
+      left: 0;
+      width: 202px;
+      background: #f5f5f6;
+      color: #171719;
+      border-radius: 19px;
+      box-shadow: 0 6px 30px #0005;
+      padding: 6px;
+      display: grid;
+      gap: 2px;
+    }
+    .popover button {
+      padding: 11px 13px;
+      font-size: 15px;
+      font-weight: 540;
+      border-radius: 12px;
+    }
+    .popover button:hover {
+      background: #ddd;
+    }
+    .detail {
+      font-size: 13px;
+      letter-spacing: -0.12px;
+      color: #c5c5c9;
+      position: absolute;
+      left: 28px;
+      bottom: 30px;
+    }
+    #tip {
+      right: 28px;
+      left: auto;
+    }
+    .status {
+      height: 56px;
+      padding: 0 32px 0 46px;
+      font-size: 17px;
+      font-weight: 620;
+      letter-spacing: -0.3px;
+    }
+    .header {
+      height: 45px;
+    }
+    .brand {
+      gap: 5px;
+    }
+    .brand svg:first-child {
+      height: 22px;
+      width: auto;
+    }
+    .brand svg:last-child {
+      height: 19px;
+      width: auto;
+      fill: var(--white);
+    }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      font-size: 15px;
+      font-weight: 610;
+      border-radius: 50%;
+      background: #29292b;
+    }
+    .more {
+      margin-right: 21px;
+    }
+    .page {
+      position: absolute;
+      inset: 56px 0 79px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      padding: 0 23px 24px;
+    }
+    .page::-webkit-scrollbar,
+    .sheet::-webkit-scrollbar {
+      display: none;
+    }
+    .title {
+      height: 64px;
+      padding-bottom: 8px;
+    }
+    .filter {
+      height: 44px;
+      color: #d0d0d2;
+      font-size: 15px;
+      font-weight: 470;
+      gap: 6px;
+    }
+    .filter svg,
+    .clubMenu svg {
+      color: var(--muted);
+    }
+    .nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 79px;
+      border-top: 1px solid #242426;
+      background: #060606;
+      color: #b5b5b9;
+      font-size: 15px;
+      font-weight: 500;
+      justify-content: space-around;
+      padding: 0 3px 24px;
+    }
+    .nav > span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav .primary {
+      color: #fff;
+      font-weight: 670;
+      gap: 6px;
+    }
+    .primary i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--orange);
+    }
+    .home {
+      width: 128px;
+      height: 5px;
+      background: #f8f8f8;
+      position: absolute;
+      bottom: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 4px;
+    }
+    .clubMenu {
+      font-size: 19px;
+      font-weight: 640;
+      min-height: 44px;
+      gap: 7px;
+      letter-spacing: -0.4px;
+    }
+    .clubMenu svg {
+      color: var(--orange);
+    }
+    .huge {
+      font-size: 67px;
+      letter-spacing: -3.4px;
+      line-height: 1.03;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .unit {
+      font-size: 24px;
+      font-weight: 540;
+      letter-spacing: -0.8px;
+      color: #d5d5d7;
+      margin-left: 5px;
+    }
+    .hero {
+      align-items: end;
+      padding-top: 3px;
+    }
+    .hero .label {
+      font-size: 15px;
+      font-weight: 490;
+      color: #b8b8bd;
+      margin-top: 5px;
+    }
+    .hero .aside {
+      text-align: right;
+      padding-bottom: 2px;
+    }
+    .hero .value {
+      font-size: 33px;
+      letter-spacing: -1.25px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .hero .value span {
+      color: #9b9ba0;
+      font-size: 22px;
+      margin-left: 3px;
+      font-weight: 480;
+    }
+    .chart {
+      display: block;
+      margin: 16px 0 0;
+      width: 100%;
+    }
+    .chart svg {
+      width: 100%;
+      overflow: visible;
+    }
+    .topic {
+      padding: 9px 0 0;
+    }
+    .rangePair {
+      align-items: center;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      margin-top: 2px;
+      width: 89.6%;
+    }
+    .pair {
+      height: 41px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      font-size: 14px;
+      color: #c4c4c7;
+    }
+    .pair strong {
+      font-size: 17px;
+      letter-spacing: -0.4px;
+      color: #eee;
+    }
+    .pair:last-child strong {
+      color: var(--orange);
+    }
+    .pair:first-child {
+      border-right: 1px solid #333;
+      height: 22px;
+    }
+    .card {
+      position: relative;
+      background: linear-gradient(105deg, #1c1c1e, #121214);
+      border-radius: 20px;
+      overflow: hidden;
+      padding: 20px;
+      text-align: left;
+      display: block;
+      border: 1px solid #2a2a2c;
+    }
+    .card h2 {
+      font-size: 20px;
+      letter-spacing: -0.5px;
+      position: relative;
+    }
+    .card p {
+      color: #c2c2c7;
+      font-size: 15px;
+      line-height: 1.38;
+      margin: 6px 0 14px;
+      position: relative;
+      max-width: 222px;
+    }
+    .card .action {
+      position: relative;
+      width: fit-content;
+      color: var(--orange);
+      font-size: 15px;
+      font-weight: 620;
+    }
+    .scenery {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 166px;
+      pointer-events: none;
+    }
+    .miniWeek {
+      padding: 20px 0 18px;
+    }
+    .weektext {
+      font-weight: 610;
+      font-size: 16px;
+    }
+    .short {
+      font-size: 15px;
+      color: #b7b7bc;
+    }
+    .weekMap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-top: 14px;
+    }
+    .weekMap span {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 31px;
+      height: 31px;
+      background: #19191b;
+      border-radius: 50%;
+      font-size: 13px;
+      font-weight: 560;
+      color: #a6a6ab;
+    }
+    .weekMap .active {
+      background: var(--orange);
+      color: #15110d;
+      font-weight: 650;
+    }
+    .weekMap .today {
+      box-shadow:
+        0 0 0 2.5px #000,
+        0 0 0 4px #c0c0c2;
+      color: #fff;
+    }
+    .weekMap .future {
+      background: #0c0c0e;
+      color: #777;
+    }
+    .foot {
+      font-size: 13px;
+      color: #97979e;
+      line-height: 1.45;
+      letter-spacing: -0.08px;
+      padding: 16px 0 0;
+    }
+    .sectionTitle {
+      margin: 0 0 7px;
+    }
+    .subhead {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 440;
+    }
+    .clubList {
+      padding: 20px 0 0;
+    }
+    .clubRow {
+      height: 49px;
+      display: grid;
+      grid-template-columns: 84px 1fr 80px;
+      gap: 12px;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 540;
+      color: #ededee;
+    }
+    .clubRow .carry {
+      font-size: 17px;
+      font-weight: 610;
+      text-align: right;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .clubRow .carry span {
+      font-size: 14px;
+      color: #a9a9af;
+      font-weight: 460;
+      letter-spacing: -0.2px;
+    }
+    .clubRow.active,
+    .clubRow.active .carry span {
+      color: var(--orange);
+    }
+    .clubRow .plot {
+      height: 28px;
+      display: block;
+      width: 100%;
+    }
+    .clubRow .stem {
+      width: 100%;
+      background: #29292c;
+      border-radius: 1px;
+      height: 2px;
+      position: relative;
+    }
+    .clubRow .stem .part {
+      height: 2px;
+      position: absolute;
+      background: currentColor;
+    }
+    .clubRow .stem .dot {
+      border-radius: 50%;
+      width: 9px;
+      height: 9px;
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: currentColor;
+      box-shadow: 0 0 0 2px black;
+    }
+    .clubRow .stem .spread {
+      height: 8px;
+      top: -3px;
+      position: absolute;
+      background: currentColor;
+      opacity: 0.45;
+      border-radius: 1px;
+    }
+    .variant-A .card {
+      margin: 13px 0 4px;
+      padding: 18px 19px;
+    }
+    .variant-A .miniWeek {
+      padding: 18px 0 23px;
+    }
+    .variant-A .chart {
+      margin-top: 16px;
+    }
+    .variant-B .topic {
+      position: relative;
+    }
+    .variant-B .hero {
+      padding-top: 3px;
+    }
+    .variant-B .value small {
+      font-size: 18px;
+      color: #d5d5d7;
+    }
+    .variant-B .aside .label {
+      justify-content: end;
+    }
+    .flight {
+      position: relative;
+      display: block;
+      margin: 20px 0 12px;
+      width: 100%;
+    }
+    .flight svg {
+      width: 100%;
+      overflow: visible;
+    }
+    .variant-B .clubList {
+      margin-top: 22px;
+      padding-top: 20px;
+    }
+    .variant-B .miniWeek {
+      border-top: 1px solid var(--rule);
+      margin-top: 32px;
+    }
+    .variant-A .clubList {
+      margin-top: 15px;
+    }
+    .variant-B .card {
+      margin-top: 20px;
+    }
+    .flightCaption {
+      height: 37px;
+      font-size: 15px;
+      color: #cdcdcf;
+      margin-bottom: 13px;
+    }
+    .flightCaption b {
+      color: white;
+    }
+    .goal {
+      margin: 15px 0;
+      gap: 23px;
+    }
+    .ring {
+      position: relative;
+      width: 146px;
+      height: 146px;
+      flex: none;
+    }
+    .ring .middle {
+      position: absolute;
+      inset: 0;
+      flex-direction: column;
+    }
+    .ring .digits {
+      font-weight: 630;
+      font-size: 42px;
+      letter-spacing: -2px;
+      line-height: 1.05;
+    }
+    .ring .digits span {
+      font-size: 26px;
+      color: #98989f;
+      letter-spacing: -1px;
+      font-weight: 520;
+    }
+    .ring small {
+      font-size: 14px;
+      margin-top: 2px;
+    }
+    .goal h2 {
+      font-size: 25px;
+      letter-spacing: -1px;
+    }
+    .goal p {
+      font-size: 15px;
+      color: #b8b8bd;
+      line-height: 1.45;
+      margin: 5px 0 11px;
+    }
+    .streak {
+      font-size: 15px;
+      font-weight: 570;
+      gap: 5px;
+    }
+    .calendar {
+      margin-top: 18px;
+      padding-top: 18px;
+      width: 100%;
+    }
+    .calendarGrid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      justify-items: center;
+      align-items: center;
+      row-gap: 8px;
+      font-variant-numeric: tabular-nums;
+      margin: 14px -6px 0;
+    }
+    .date,
+    .dow {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      border-radius: 50%;
+      font-weight: 490;
+      color: #d1d1d4;
+    }
+    .date.active {
+      color: black;
+      background: var(--orange);
+      font-weight: 650;
+    }
+    .date.today {
+      box-shadow: inset 0 0 0 1.5px #d5d5d9;
+      color: #fff;
+    }
+    .date.future {
+      color: #5f5f65;
+    }
+    .dow {
+      color: #9e9ea4;
+      font-size: 13px;
+      height: 20px;
+      font-weight: 500;
+    }
+    .calendar .subhead {
+      font-size: 15px;
+    }
+    .variant-C .card {
+      margin: 24px 0 34px;
+    }
+    .next {
+      padding: 19px 0 12px;
+    }
+    .overlay {
+      position: absolute;
+      z-index: 4;
+      inset: 0;
+      background: #0009;
+      display: flex;
+      align-items: end;
+    }
+    .sheet {
+      background: #1b1b1d;
+      border-radius: 29px 29px 0 0;
+      padding: 10px 23px 44px;
+      width: 100%;
+      max-height: 87%;
+      overflow: auto;
+      scrollbar-width: none;
+      box-shadow: 0 -1px #ffffff20;
+    }
+    .grab {
+      width: 34px;
+      height: 4px;
+      border-radius: 4px;
+      background: #535357;
+      margin: 0 auto 18px;
+    }
+    .sheet > p {
+      color: #c1c1c5;
+      font-size: 16px;
+      line-height: 1.44;
+      margin: 15px 0;
+    }
+    .choice {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 56px;
+      border-bottom: 1px solid #353538;
+    }
+    .choice.active {
+      color: var(--orange);
+      font-weight: 650;
+    }
+    .choice small {
+      margin-left: 10px;
+    }
+    .go {
+      background: #f6f6f7;
+      color: #101010;
+      text-align: center;
+      border-radius: 28px;
+      display: block;
+      width: 100%;
+      padding: 15px;
+      font-weight: 630;
+      margin: 23px 0 5px;
+    }
+    .close {
+      background: #353538;
+      border-radius: 50%;
+      width: 31px;
+      height: 31px;
+    }
+    .sheet h2 {
+      margin-right: 10px;
+    }
+    .sheet .calendarGrid {
+      margin: 14px 0;
+    }
+    .sheet .card {
+      background: black;
+    }
+    .sampleRow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 8px 0 0;
+    }
+    .sampleCell {
+      padding: 12px;
+      border-radius: 12px;
+      background: #29292c;
+    }
+    .sampleCell b {
+      display: block;
+      margin: 4px 0;
+      font-size: 23px;
+      letter-spacing: -0.85px;
+    }
+    @media (max-width: 940px) {
+      .detail {
+        display: none;
+      }
+    }
+    @media (max-width: 560px) {
+      body {
+        background: #000;
+      }
+      #board {
+        display: block;
+        padding: 0 0 106px;
+        min-height: 0;
+      }
+      .study,
+      .scaled,
+      .phone {
+        width: 100%;
+        height: auto;
+      }
+      .phone {
+        min-height: calc(100dvh - 106px);
+        transform: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .status,
+      .home,
+      .caption {
+        display: none;
+      }
+      .page {
+        position: relative;
+        inset: unset;
+        padding: 12px clamp(16px, 5vw, 24px) 12px;
+        overflow: visible;
+      }
+      .nav {
+        height: 53px;
+        position: relative;
+        padding: 0;
+      }
+      .original {
+        max-height: calc(100dvh - 106px);
+        margin: auto;
+        object-fit: contain;
+      }
+      .overlay {
+        position: fixed;
+      }
+      body:has(.overlay) #toolbox {
+        display: none;
+      }
+      body:has(.overlay) {
+        overflow: hidden;
+      }
+      .controls:has([data-first]) [data-view='original'] {
+        display: none;
+      }
+      .controls > button {
+        padding: 0 9px;
+        font-size: 13px;
+      }
+      .controls .arrow {
+        width: 32px;
+      }
+      #switch {
+        min-width: 108px;
+      }
+      #toolbox {
+        padding-top: 21px;
+        background: linear-gradient(transparent, #000d 32%);
+      }
+      .scenery {
+        width: 43%;
+      }
+      .pair {
+        gap: 7px;
+      }
+      .pair strong {
+        font-size: 15px;
+      }
+      .goal {
+        gap: 14px;
+      }
+      .ring {
+        width: 38%;
+        height: auto;
+        aspect-ratio: 1;
+      }
+      .ring svg {
+        width: 100%;
+      }
+      .ring .digits {
+        font-size: 36px;
+      }
+      .ring small {
+        font-size: 12px;
+      }
+      .goal h2 {
+        font-size: 23px;
+      }
+      .calendarGrid {
+        margin-left: 0;
+        margin-right: 0;
+      }
+      .clubRow {
+        grid-template-columns: 68px 1fr 67px;
+      }
+      .card {
+        padding: 16px;
+      }
+      .card p {
+        max-width: 68%;
+      }
+      .card h2 {
+        font-size: 18px;
+      }
+      .detail:not(#tip) {
+        display: block;
+        position: static;
+        order: 3;
+        font-size: 11px;
+        color: #bbb;
+      }
+      #toolbox {
+        flex-direction: column;
+        gap: 6px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      #toolbox .divider + button {
+        padding: 0 7px;
+      }
+    }
+    @media (max-width: 359px) {
+      .huge {
+        font-size: 53px;
+      }
+      .pair {
+        font-size: 13px;
+      }
+      .pair strong {
+        font-size: 15px;
+      }
+      .ring .digits {
+        font-size: 30px;
+      }
+      .goal {
+        gap: 10px;
+      }
+      .goal p {
+        font-size: 14px;
+      }
+      .goal h2 {
+        font-size: 20px;
+      }
+      .scenery {
+        width: 39%;
+      }
+    }
+
+    .variant-first .topic {
+      padding-top: 22px;
+    }
+    .variant-first .hero {
+      margin-top: 14px;
+    }
+    .previewFlight {
+      margin-top: 20px;
+    }
+    .previewFlight svg {
+      width: 100%;
+      height: auto;
+    }
+    .shotSummary {
+      display: flex;
+      margin: 20px 0 25px;
+    }
+    .shotSummary > div {
+      flex: 1;
+      border-right: 1px solid var(--rule);
+      text-align: center;
+    }
+    .shotSummary > div:first-child {
+      text-align: left;
+    }
+    .shotSummary > div:last-child {
+      border: none;
+      text-align: right;
+      color: var(--orange);
+    }
+    .shotSummary h2 {
+      margin-top: 5px;
+    }
+    .early p {
+      max-width: 295px;
+    }
+    .marks {
+      display: flex;
+      gap: 6px;
+      margin: 20px 0 4px;
+    }
+    .marks i {
+      flex: 1;
+      background: #434346;
+      height: 5px;
+      border-radius: 4px;
+    }
+    .marks .done {
+      background: var(--orange);
+    }
+    .empty {
+      text-align: center;
+    }
+    .scene {
+      height: 272px;
+      position: relative;
+      overflow: hidden;
+      mask-image: linear-gradient(transparent, #000 8%, #000 70%, transparent);
+    }
+    .scene .scenery {
+      mask-image: linear-gradient(90deg, transparent, #000 28%, #000 71%, transparent);
+      width: 360px;
+      height: auto;
+      right: 50%;
+      transform: translateX(37%);
+      bottom: -40px;
+    }
+    .empty h2 {
+      font-size: 30px;
+      letter-spacing: -1px;
+    }
+    .empty p {
+      margin: 14px 20px;
+      color: #b5b5ba;
+      font-size: 17px;
+      line-height: 1.45;
+    }
+    .empty .go {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 32px;
+    }
+    .learn {
+      margin: 12px auto;
+      color: #b5b5ba;
+      font-size: 15px;
+      min-height: 44px;
+    }
+    @media (max-width: 560px) {
+      .variant-first .topic {
+        padding-top: 16px;
+      }
+      .empty .scene {
+        height: 212px;
+      }
+      .scene .scenery {
+        width: 320px;
+      }
+      .variant-first .early p {
+        max-width: 100%;
+      }
+    }
+
+    .single .caption {
+      display: none;
+    }
+    @media (min-width: 561px) {
+      .single {
+        padding-top: 20px;
+      }
+    }
+    @media (max-width: 560px) {
+      .phone {
+        display: flex;
+        flex-direction: column;
+      }
+      .page {
+        flex: 1;
+      }
+      .scenery {
+        height: auto;
+      }
+      .sheet {
+        padding-bottom: max(env(safe-area-inset-bottom), 30px);
+      }
+    }
+    @media (max-width: 360px) {
+      .weektext,
+      .short {
+        font-size: 13px;
+      }
+      .hero .label {
+        font-size: 13px;
+      }
+      .pair {
+        gap: 5px;
+      }
+      .card p {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <main id="board"></main>
+  <aside id="toolbox" aria-label="Design study controls"></aside>
+  <template id="brand"
+    ><div class="brand inline" aria-label="Dimple">
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="30" fill="#FF8A1F" />
+        <g fill="#0F0C0A" fill-opacity=".82">
+          <circle cx="32" cy="32" r="4.6" />
+          <circle cx="45" cy="32" r="4.6" />
+          <circle cx="38.5" cy="43.3" r="4.6" />
+          <circle cx="25.5" cy="43.3" r="4.6" />
+          <circle cx="19" cy="32" r="4.6" />
+          <circle cx="25.5" cy="20.7" r="4.6" />
+          <circle cx="38.5" cy="20.7" r="4.6" />
+        </g>
+      </svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="311.1" height="91.4" viewBox="32 182 3111 914">
+        <path
+          d="M249.7 944Q185.4 944 136.3 911Q87.1 878 59.4 815.4Q31.7 752.8 31.7 664Q31.7 582 55.7 520.2Q79.7 458.5 126.5 424.1Q173.4 389.6 242.1 389.6Q291.3 389.6 326 407.8Q360.7 426 383.7 463Q406.7 499.9 419.8 556.2H441.7Q435.1 523 429.3 492Q423.5 461 420.2 433.7Q416.9 406.3 416.9 385V213.8H578.9V684.1V930H445.1L443.5 772.7H424.4Q413.4 832.3 390.1 870.2Q366.8 908 331.6 926Q296.5 944 249.7 944ZM307.5 814.2Q336.2 814.2 357.1 801.6Q377.9 789.1 391.1 768.7Q404.3 748.2 410.8 723.7Q417.2 699.1 417.2 675V656.7Q417.2 635.6 412 615.8Q406.9 595.9 397.3 578.2Q387.7 560.5 373.9 547.1Q360 533.8 342.3 526.4Q324.6 519 304.1 519Q271.5 519 248.5 537.5Q225.4 556.1 213 589.2Q200.6 622.3 200.6 666.1Q200.6 710 213.6 743.4Q226.6 776.8 250.9 795.5Q275.1 814.2 307.5 814.2ZM659.9 930V402H821V930ZM740.7 334Q694.7 334 670.2 314.7Q645.7 295.3 645.7 258.6Q645.7 220.9 670.2 201.4Q694.7 181.9 740.7 181.9Q787.7 181.9 812.2 201.5Q836.7 221 836.7 258.5Q836.7 294.9 812.2 314.5Q787.7 334 740.7 334ZM901.9 930V597.3V402H1030L1031.6 567.6H1050.1Q1062.8 505.5 1085.3 466Q1107.8 426.5 1141.1 407.3Q1174.4 388 1219.1 388Q1265.9 388 1296.5 408.5Q1327.1 428.9 1344.5 468.5Q1362 508 1366.6 567.6H1381.9Q1396.2 504 1421.8 464.6Q1447.5 425.1 1483.5 406.5Q1519.5 388 1562.8 388Q1607 388 1639.9 405Q1672.7 422 1694.8 455.7Q1717 489.3 1727.8 540.1Q1738.6 590.9 1738.6 657.5V930H1576.6V676.4Q1576.6 626.2 1568.5 592.6Q1560.3 559 1543.3 542.5Q1526.2 526 1499 526Q1468.1 526 1445.7 547.4Q1423.3 568.9 1411 607.8Q1398.7 646.7 1398.7 698.5V930H1240.7V678Q1240.7 626.3 1231.8 593Q1222.9 559.7 1205.3 542.8Q1187.8 526 1161.3 526Q1130.6 526 1108.7 546.9Q1086.8 567.8 1074.9 606.7Q1063 645.6 1063 698.5V930ZM1811.9 1095.8V658V402H1945L1946.6 554.5L1963.3 556.1Q1972.7 499.5 1995.5 462Q2018.3 424.6 2054.4 406.3Q2090.5 388 2137.9 388Q2206.4 388 2255.5 421.5Q2304.7 455 2331.3 517.8Q2357.8 580.5 2357.8 668.9Q2357.8 750.5 2333.9 812.5Q2310 874.5 2262.8 909.2Q2215.6 944 2145.8 944Q2097.6 944 2063.5 926.2Q2029.4 908.4 2006.1 873.4Q1982.8 838.3 1968.1 786.4H1950.2Q1956 813.8 1961.2 842.1Q1966.4 870.3 1969.7 897.2Q1973 924 1973 948.8V1095.8ZM2086.4 815.9Q2119.2 815.9 2142.2 797.5Q2165.1 779.1 2177.4 746.2Q2189.8 713.3 2189.8 670.8Q2189.8 625.1 2176.8 591.8Q2163.9 558.5 2139.8 539.8Q2115.6 521.1 2083.2 521.1Q2054.5 521.1 2033.6 533.7Q2012.8 546.2 1999.2 567Q1985.6 587.7 1979.1 612.3Q1972.7 636.9 1972.7 661.1V680Q1972.7 701.1 1977.9 720.7Q1983 740.3 1993 757.5Q2003 774.7 2016.9 788Q2030.7 801.2 2048.3 808.5Q2066 815.9 2086.4 815.9ZM2412.9 930V213.8H2571.6V930ZM2902.9 944Q2835.1 944 2783.4 925.7Q2731.7 907.5 2696.3 872.8Q2660.8 838.1 2642.5 788.5Q2624.1 738.9 2624.1 676.2Q2624.1 614.3 2641.8 561.5Q2659.6 508.7 2693.7 469.8Q2727.9 431 2778 409.5Q2828.1 388 2892 388Q2956 388 3004.5 409.1Q3053 430.1 3084.4 470.5Q3115.9 510.9 3129.6 567.9Q3143.4 625 3137.2 697L2729.1 700.6V615.9L3040 612.5L2989 653.8Q2995.8 604.5 2983.9 573Q2971.9 541.5 2947.9 526.6Q2923.8 511.8 2893.7 511.8Q2858.3 511.8 2832.2 530.8Q2806.2 549.8 2792.3 585.5Q2778.5 621.2 2778.5 672.2Q2778.5 754 2812.8 791Q2847 828 2902.2 828Q2928.7 828 2946.3 820.8Q2963.9 813.6 2975.1 802.1Q2986.3 790.6 2992.4 776.1Q2998.4 761.7 3001.4 747.1L3143 773.8Q3137 810 3120.7 841Q3104.3 871.9 3075.5 895Q3046.6 918.1 3004.2 931.1Q2961.7 944 2902.9 944Z"
+        />
+      </svg> </div
+  ></template>
+  <script>
+    // Same four clubs and generated shots as iOS/App/PracticeFixture.swift.
+    // Freeze the review on the Saturday of the reference simulator capture.
+    const clubs = { Driver: 246, '5-iron': 181, '7-iron': 158, PW: 119 }
+    const days = [0, 2, -7, -5, -2, -13, -11, -21, -19]
+    const samples = [0, -3, 8, -2, 4, -9, 0, 1, -7, 3, 2, -1, 9, -4, -2, 7, 1, -8, 3, -2]
+      .map((delta, i) => ({ delta, day: days[i % 9], i, height: 20 + ((i * 7) % 11) }))
+      .sort((a, b) => a.day - b.day || b.i - a.i)
+    const dates = new Set(samples.map((s) => s.day))
+    const average = (xs) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)
+    const hits = (xs) => xs.filter((s) => Math.abs(s.delta) <= 5).length
+    const first = samples.slice(0, 10),
+      latest = samples.slice(10)
+    const stamp = (n) => new Date(Date.UTC(2026, 11, 14 + n))
+    const fmt = (n) =>
+      stamp(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    let started = true
+    let club = '7-iron',
+      weeks = 4,
+      challenge = null,
+      openPicker = false
+    const configurations = {
+      all: 'Compare',
+      A: 'Consistency',
+      B: 'Flight paths',
+      C: 'Practice',
+      first: 'First session',
+      original: 'Original',
+    }
+    const mobile = () => matchMedia('(max-width:560px)').matches
+    const multi = () => innerWidth >= 970
+    const urlVariant = new URL(location.href).searchParams.get('variant')
+    let view = Object.hasOwn(configurations, urlVariant) ? urlVariant : multi() ? 'all' : 'A'
+    if (!multi() && view === 'all') view = 'A'
+    const board = document.querySelector('#board'),
+      tools = document.querySelector('#toolbox')
+    const svg = (w, h, body, more = '') =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" aria-hidden="true" ${more}>${body}</svg>`
+    const stroke = (path, color = 'currentColor', width = 1.7, extra = '') =>
+      `<path d="${path}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`
+    const dot = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`
+    const txt = (x, y, label, fill = '#a5a5aa', anchor = 'start', size = 12) =>
+      `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" font-weight="480" text-anchor="${anchor}">${label}</text>`
+    const chevron = svg(14, 12, stroke('M2 4l5 5 5-5'))
+    const right = svg(14, 14, stroke('M5 2l5 5-5 5'))
+    const arrow = svg(16, 16, stroke('M3 13L13 3M4 3h9v9', 'currentColor', 1.9))
+    const info = svg(
+      18,
+      18,
+      dot(9, 9, 7.7, 'none', 'stroke="currentColor" stroke-width="1.4"') +
+        stroke('M9 8.7v4', 'currentColor', 1.6) +
+        dot(9, 5.6, 1, 'currentColor'),
+    )
+    const flagColor = '#ff8015',
+      white = '#f9f9fa'
+    const phoneStatus = `<div class="status between" aria-hidden="true"><span>9:41</span>
+${svg(
+  79,
+  16,
+  `<g fill="white"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="4.8" y="6.5" width="3.4" height="7.5" rx="1"/><rect x="9.6" y="4" width="3.4" height="10" rx="1"/><rect x="14.4" y="1.5" width="3.4" height="12.5" rx="1"/></g>
+${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
+<path d="M30 11Q33.3 8 36.5 11L33.3 14.7Z" fill="white"/>
+<rect x="49.5" y="1.8" width="25" height="12.4" stroke="#999" rx="3.4"/><rect x="51" y="3.3" width="22" height="9.4" rx="2.2" fill="white"/>${stroke('M76.5 6.6v2.8', '#999', 1.6)}`,
+)}
+</div>`
+    const header = () => `<div class="header between">${document.getElementById('brand').innerHTML}
+<div class="flex"><div class="more">${svg(19, 8, [3, 9.5, 16].map((x) => dot(x, 4, 1.65, white)).join(''))}</div><button class="avatar middle" data-open="profile" aria-label="Sample golfer">AC</button></div></div>
+<div class="title between"><h1>Progress</h1><button data-open="window" class="inline filter">Last ${weeks} weeks ${chevron}</button></div>`
+    const nav = `<div class="nav flex"><span>Play</span><span class="primary">Progress <i></i></span><span>Sessions</span></div><div class="home"></div>`
+    const clubPicker = () => `<button class="clubMenu inline" data-open="clubs">${club} ${chevron}</button>`
+    const foot = `<p class="foot line">Carry is estimated. Foam projections are tracked separately. A practice day includes at least one qualifying shot.</p>`
+    function consistencyChart() {
+      const w = 356,
+        h = 150,
+        base = clubs[club],
+        x = (i) => 8 + i * 15.9,
+        y = (d) => 73 - d * 6.6
+      let plot = `<defs><linearGradient id="band"><stop stop-color="#ff8015" stop-opacity=".065"/><stop offset="1" stop-color="#ff8015" stop-opacity=".155"/></linearGradient></defs>
+  <rect x="0" y="${y(5)}" width="319" height="66" fill="url(#band)"/>`
+      for (const n of [10, 5, 0, -5, -10]) {
+        plot += stroke(
+          'M0 ' + y(n) + 'h319',
+          n === 0 ? '#ad622d' : Math.abs(n) === 5 ? '#663d20' : '#29292c',
+          0.85,
+          n === 0 ? 'stroke-dasharray="3 4"' : '',
+        )
+        plot += txt(355, y(n) + 4, base + n, n === 0 ? flagColor : '#9e9ea4', 'end', 13)
+      }
+      plot += stroke('M159.05 8V139', '#515153', 1, 'stroke-dasharray="2 4"')
+      for (const [i, s] of samples.entries()) {
+        const good = Math.abs(s.delta) <= 5
+        plot += dot(
+          x(i),
+          y(s.delta),
+          good ? 4.7 : 4.1,
+          good ? flagColor : '#060606',
+          good ? 'stroke="#1f1106" stroke-width="1"' : 'stroke="#c8c8cc" stroke-width="1.6"',
+        )
+      }
+      return `<button class="chart" data-open="carry" aria-label="Shot by shot, ${base} yard average. Show details">${svg(w, h, plot, 'style="height:auto"')}</button>
+    <button class="rangePair full" data-open="carry" aria-label="Compare the first and latest ten carries"><span class="pair">First 10 <strong>${hits(first)} hits</strong></span><span class="pair">Latest 10 <strong>${hits(latest)} hits</strong></span></button>`
+    }
+    function flightChart(flights = samples, mean = clubs[club]) {
+      const last = flights.at(-1),
+        max = mean + 14
+      const x = (d) => 4 + (344 * d) / max,
+        base = 136
+      let plot = `<defs><pattern id="mesh" width="11" height="11" patternUnits="userSpaceOnUse" x="3" y="3">${dot(1, 1, 0.85, '#444448')}</pattern>
+  <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff8015" stop-opacity=".16"/><stop offset="1" stop-color="#ff8015" stop-opacity="0"/></linearGradient></defs>
+  <rect width="356" height="137" fill="url(#mesh)"/>`
+      const path = (s) =>
+        Array.from({ length: 65 }, (_, j) => {
+          const t = j / 64,
+            v = s.height * 4 * t * (1 - t) * (0.6 + 0.8 * t)
+          return (j ? 'L' : 'M') + x((mean + s.delta) * t).toFixed(2) + ' ' + (base - 4.14 * v).toFixed(2)
+        }).join('')
+      plot += `<path d="${path(last)}Z" fill="url(#wash)"/>`
+      plot += stroke('M4 136H354', '#68686d', 0.85)
+      const step = mean > 210 ? 75 : mean > 140 ? 50 : 40
+      for (let d = 0; d < max - 5; d += step) {
+        plot +=
+          stroke('M' + x(d) + ' 136v4', '#77777c', 0.9) +
+          txt(
+            x(d) + (d === 0 ? 0 : -1),
+            157,
+            d + (d + step >= max - 5 ? ' yd' : ''),
+            '#9e9ea4',
+            d === 0 ? 'start' : 'middle',
+            12,
+          )
+      }
+      for (const s of flights.slice(0, -1)) plot += stroke(path(s), '#dadadc', 0.85, 'opacity=".34"')
+      plot +=
+        stroke(path(last), flagColor, 2.9) +
+        dot(x(last.delta + mean), 136, 5.3, white, 'stroke="black" stroke-width="1.5"') +
+        dot(x(0), 136, 3.3, white)
+      const drawing = svg(356, 162, plot, 'style="height:auto"')
+      if (flights.length < 5) return drawing
+      return `<button class="flight" data-open="flight" aria-label="View the latest flight and carry details">${drawing}</button>`
+    }
+    function green(key) {
+      // Contour lines on an illustrated green. No landing positions are inferred.
+      let lines = ''
+      for (let i = 0; i < 18; i++) {
+        const r = 12 + 6 * i
+        let line = ''
+        for (let j = 0; j <= 92; j++) {
+          let a = (j / 92) * Math.PI * 2
+          const k =
+            r *
+            (1 +
+              0.1 * Math.sin(3 * a + 0.3 + i * 0.07) +
+              0.08 * Math.cos(2 * a + 0.8) +
+              0.04 * Math.cos(5 * a - 1))
+          const x = 105 + Math.cos(a) * k - 0.7 * i,
+            y = 94 + Math.sin(a) * k * 0.52 - 0.23 * (x - 105) - 0.022 * i * i
+          line += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)
+        }
+        lines += stroke(
+          line + 'Z',
+          i === 4 ? '#8d8e8e' : '#67696c',
+          i === 4 ? 1.2 : 0.7,
+          'opacity="' + Math.max(0.25, 0.94 - i * 0.035) + '"',
+        )
+      }
+      return svg(
+        166,
+        148,
+        `<defs><linearGradient id="edge-${key}"><stop stop-color="black"/><stop offset=".52" stop-color="white"/></linearGradient><mask id="contour-${key}"><rect width="166" height="148" fill="url(#edge-${key})"/></mask></defs><g mask="url(#contour-${key})">${lines}</g>
+  <ellipse cx="105" cy="94" rx="6.7" ry="2.7" fill="#09090a" stroke="#969699"/>
+  ${stroke('M105 94l27 -6', '#87878a', 1, 'opacity=".6"')}${stroke('M105 94V31', '#f0f0ef', 1.65)}
+  <path d="M105 29C115 27 122 38 137 36C127 43 115 38 105 45Z" fill="#ff8015"/>`,
+        'class="scenery"',
+      )
+    }
+    const terrain = { A: green('A'), B: green('B'), C: green('C'), first: green('first') }
+    function drill(key) {
+      const c = challenge || club,
+        m = clubs[c]
+      return `<button class="card full" aria-label="${c} challenge, ${challenge ? 'View challenge' : 'Start challenge'}" data-open="challenge">${terrain[key]}
+  <h2>${c} challenge</h2><p>Carry 8 of 10 shots between<br>${m - 5} and ${m + 5} yd.</p>
+  <div class="action inline">${challenge ? 'View challenge' : 'Start challenge'} ${arrow}</div></button>`
+    }
+    function weekStrip() {
+      return `<button class="miniWeek full" data-open="activity"><div class="between"><span class="weektext">2 of 3 days this week</span><span class="short inline">4-week streak ${right}</span></div>
+  <div class="weekMap">${Array.from('MTWTFSS', (name, i) => `<span class="${dates.has(i) ? 'active' : i === 5 ? 'today' : i > 5 ? 'future' : ''}">${name}</span>`).join('')}</div></button>`
+    }
+    function clubTable() {
+      return `<section class="clubList line"><div class="sectionTitle between"><h2>Club distances</h2><span class="subhead">Avg. carry</span></div>
+  ${Object.entries(clubs)
+    .map(([name, mean]) => {
+      const p = (x) => (x / 260) * 100 + '%'
+      return `<button class="clubRow full ${name === club ? 'active' : ''}" data-club="${name}" aria-pressed="${club === name}"><span>${name}</span>
+    <span class="stem"><i class="part" style="width:${p(mean)}"></i><i class="spread" style="left:${p(mean - 9)};width:${p(18)}"></i><i class="dot" style="left:${p(mean)}"></i></span>
+    <span class="carry">${mean} <span>yd</span></span></button>`
+    })
+    .join('')}</section>`
+    }
+    function calendar() {
+      const datesText = fmt(7 - weeks * 7) + ' – ' + fmt(5)
+      return `<button class="calendar line" data-open="activity"><div class="between"><h2>9 days played</h2><span class="subhead inline">${datesText} ${right}</span></div>
+  <div class="calendarGrid">${Array.from('MTWTFSS', (n) => `<span class="dow">${n}</span>`).join('')}
+  ${Array.from({ length: weeks * 7 }, (_, i) => {
+    let d = 7 - weeks * 7 + i
+    return `<span class="date ${dates.has(d) ? 'active' : d === 5 ? 'today' : d > 5 ? 'future' : ''}" aria-label="${fmt(d)}${dates.has(d) ? ', played' : ''}">${stamp(d).getUTCDate()}</span>`
+  }).join('')}</div></button>`
+    }
+    function dial() {
+      const arc = (a, r) => [73 + Math.sin((a * Math.PI) / 180) * r, 73 - Math.cos((a * Math.PI) / 180) * r]
+      let shapes = ''
+      for (let i = 0; i < 3; i++) {
+        const start = arc(i * 120 + 8, 64),
+          end = arc(i * 120 + 112, 64)
+        shapes += stroke(
+          'M' + start.join(' ') + 'A64 64 0 0 1 ' + end.join(' '),
+          i < 2 ? flagColor : '#303033',
+          11,
+        )
+      }
+      for (let i = 0; i < 60; i++) {
+        shapes += stroke(
+          'M' + arc(i * 6, 51).join(' ') + 'L' + arc(i * 6, i % 5 ? 49 : 46).join(' '),
+          i % 5 ? '#575759' : '#949499',
+          i % 5 ? 0.7 : 1.1,
+        )
+      }
+      return `<div class="ring">${svg(146, 146, shapes, 'style="height:auto"')}<div class="middle"><div class="digits">2<span> / 3</span></div><small>days</small></div></div>`
+    }
+    function firstSession() {
+      // A single early state across designs. Only three qualifying 7-iron shots.
+      const recent = samples.slice(-3)
+      const values = recent.map((s) => clubs['7-iron'] + s.delta)
+      const marks = Array.from(
+        { length: 5 },
+        (_, i) => `<i class="${i < recent.length ? 'done' : ''}"></i>`,
+      ).join('')
+      if (!started)
+        return `<div class="empty line">
+    <div class="scene">${terrain.first}</div>
+    <h2>Find your carry</h2>
+    <p>Start with a few swings in Range. Your first estimated carry will appear here.</p>
+    <button class="go" data-open="begin">Open Range ${arrow}</button>
+    <button class="learn inline" data-open="eligible">${info} Which shots count?</button></div>`
+      return `<div class="topic line">
+    <div class="between"><h3>7-iron</h3><button class="inline muted" data-open="eligible"><small>3 shots</small>${info}</button></div>
+    <div class="hero"><div class="huge">${average(values)}<span class="unit">yd</span></div><div class="label">Average carry so far</div></div>
+    <div class="previewFlight">${flightChart(recent, clubs['7-iron'])}</div>
+    <div class="shotSummary">${values.map((v, i) => `<div><small>${i === 2 ? 'Latest shot' : 'Shot ' + (i + 1)}</small><h2>${v} yd</h2></div>`).join('')}</div>
+    <div class="card early"><h2>2 more swings</h2><p>Record two more 7-iron carries to unlock your first challenge.</p>
+    <div class="marks">${marks}</div></div>
+    <div class="next between"><h3>1 of 3 days this week</h3><small>Dec 16</small></div>
+    <p class="foot line">Carry is estimated. You’ll see a comparison once you have two groups of ten shots.</p>
+  </div>`
+    }
+
+    function variantA() {
+      return `<div class="topic line"><div class="between">${clubPicker()}<button class="inline muted" data-open="carry"><small>20 shots</small>${info}</button></div>
+  <button class="hero between full" data-open="carry"><div><div class="huge">${clubs[club]}<span class="unit">yd</span></div><div class="label">Average carry</div></div>
+  <div class="aside"><div class="value">${hits(samples)}<span> / 20</span></div><div class="label">Within 5 yd of avg.</div></div></button>
+  ${consistencyChart()}</div>${drill('A')}${weekStrip()}${clubTable()}${foot}`
+    }
+    function variantB() {
+      return `<div class="topic line"><div class="between">${clubPicker()}<button class="inline muted" data-open="flight"><small>20 flights</small>${info}</button></div>
+  <button class="hero between full" data-open="flight"><div><div class="huge">${clubs[club]}<span class="unit">yd</span></div><div class="label">Average carry</div></div>
+  <div class="aside"><div class="value">${clubs[club] + samples.at(-1).delta}<small> yd</small></div>
+  <div class="label inline">${svg(21, 12, stroke('M1 6H19', flagColor, 2.4) + dot(18, 6, 3, flagColor))} Latest shot</div></div></button>
+  ${flightChart()}</div>
+  ${clubTable()}${weekStrip()}${drill('B')}${foot}`
+    }
+    function variantC() {
+      return `<div class="line"></div><button class="full flex goal" data-open="activity">${dial()}
+    <div><h2>This week</h2><p>One more practice day<br>to reach your goal.</p>
+    <span class="streak inline">${svg(16, 18, stroke('M2 16V2m0 1C6 -1 11 7 15 3v8C9 14 7 7 2 11', flagColor, 1.6))}4-week streak</span></div></button>
+    ${calendar()}${drill('C')}${clubTable()}${foot}`
+    }
+    const iconClose = svg(18, 18, stroke('M4 4l10 10M14 4L4 14', '#d7d7da', 1.7))
+    function details(kind) {
+      const mean = clubs[club],
+        checks = (arr, sel, key) =>
+          arr
+            .map(
+              ([id, text, extra]) =>
+                `<button class="choice ${sel === id ? 'active' : ''}" data-${key}="${id}"><span>${text}<small>${extra || ''}</small></span>${sel === id ? '✓' : ''}</button>`,
+            )
+            .join('')
+      const c = challenge || club,
+        t = clubs[c]
+      switch (kind) {
+        case 'begin':
+          return [
+            'First swings',
+            '<p>This is a design preview. Try the same page after three sample shots.</p><button class="go" data-first>Preview three shots</button>',
+          ]
+        case 'eligible':
+          return [
+            'Which shots count?',
+            '<p>Progress includes captured shots with a known club and a valid carry estimate. Practice examples, mulligans and review-only recordings stay out of your averages.</p><p>Foam and regulation balls have separate averages.</p>',
+          ]
+        case 'window':
+          return [
+            'Date range',
+            checks(
+              [4, 8, 12].map((n) => [n, 'Last ' + n + ' weeks', fmt(7 - n * 7) + ' – ' + fmt(5)]),
+              weeks,
+              'weeks',
+            ) +
+              (view === 'first'
+                ? ''
+                : '<p>The example has four weeks of practice. Longer windows include earlier weeks with no shots.</p>'),
+          ]
+        case 'clubs':
+          return [
+            'Choose a club',
+            checks(
+              Object.entries(clubs).map(([n, m]) => [n, n, m + ' yd · 20 shots']),
+              club,
+              'club',
+            ),
+          ]
+        case 'profile':
+          return [
+            'Alex Chen',
+            '<p>Sample golfer · 12.4 handicap, self-reported</p><p>These examples use the same generated shots as Dimple’s Progress preview. No saved sessions are connected.</p>',
+          ]
+        case 'activity':
+          return [
+            'Practice history',
+            `<p>2 of 3 days this week. One day of practice in a week keeps your streak going. The weekly goal is three days.</p>
+    <div class="sampleRow"><div class="sampleCell"><small>Days played</small><b>9</b></div><div class="sampleCell"><small>Current streak</small><b>4 weeks</b></div></div>
+    <p>Last ${weeks} weeks · All clubs</p>${Array.from(dates)
+      .sort((a, b) => b - a)
+      .map(
+        (n) =>
+          `<div class="choice"><span>${fmt(n)}</span><small>${4 * samples.filter((s) => s.day === n).length} shots</small></div>`,
+      )
+      .join('')}`,
+          ]
+        case 'challenge':
+          return [
+            c + ' challenge',
+            `<p>Carry 8 of your next 10 shots between ${t - 5} and ${t + 5} yd. The target stays at ${t} yd across sessions.</p>
+    <p>Only qualifying ${c} shots in Range with a regulation ball count. Carry distances are estimates.</p>
+    <button class="go" data-drill>${challenge ? 'End sample challenge' : 'Start sample challenge'}</button><p>Preview only. Your practice history stays unchanged.</p>`,
+          ]
+        case 'flight':
+          return [
+            club + ' flights',
+            `<p>Side view of 20 estimated flights. The orange line is your latest shot. The horizontal scale is in yards.</p>
+    <div class="sampleRow"><div class="sampleCell"><small>Latest carry</small><b>${mean + samples.at(-1).delta} yd</b></div><div class="sampleCell"><small>Average carry</small><b>${mean} yd</b></div></div><p>14 of 20 shots finished within 5 yd of your average carry.</p>`,
+          ]
+        case 'carry':
+          return [
+            club + ' consistency',
+            `<p>Each dot is a shot in order, oldest first. Orange dots are within 5 yd of your ${mean} yd average. The shaded band runs from ${mean - 5} to ${mean + 5} yd.</p>
+    <div class="sampleRow">${[first, latest].map((set, i) => `<div class="sampleCell"><small>${i ? 'Latest' : 'First'} 10 shots</small><b>${hits(set)} in range</b><small>${average(set.map((s) => mean + s.delta))} yd average</small></div>`).join('')}</div>
+    <p>Both groups use the same band. A ten-shot comparison can change quickly. Carry is estimated.</p>
+    ${[...samples]
+      .reverse()
+      .map(
+        (s, i) =>
+          `<div class="choice"><span>Shot ${20 - i} <small>${fmt(s.day)}</small></span><b class="${Math.abs(s.delta) <= 5 ? 'orange' : ''}">${mean + s.delta} yd</b></div>`,
+      )
+      .join('')}`,
+          ]
+      }
+    }
+    const visible = () => (view === 'all' ? ['A', 'B', 'C'] : [view])
+    const options = () => Object.keys(configurations).filter((v) => v !== 'all' || multi())
+    function size() {
+      const count = visible().length
+      board.classList.toggle('single', count === 1)
+      const gap = Math.min(94, Math.max(28, innerWidth * 0.049))
+      const s = Math.min(
+        (innerHeight - (count === 1 ? 107 : 157)) / 874,
+        (innerWidth - 54 - (count - 1) * gap) / (402 * count),
+        count > 1 ? 1.23 : 1.42,
+      )
+      document.documentElement.style.setProperty('--s', Math.max(0.51, s))
+    }
+    function drawTools() {
+      tools.innerHTML = `<span class="detail">Dimple Progress &nbsp;·&nbsp; Sample data</span>
+  <div class="controls"><button class="arrow" aria-label="Previous design" data-cycle="-1">${svg(16, 16, stroke('M10 3L5 8l5 5'))}</button>
+  <button id="switch" data-picker aria-expanded="${openPicker}">${view === 'all' ? 'All designs' : view.length > 1 ? configurations[view] : view + ' · ' + configurations[view]} ${chevron}</button>
+  <button class="arrow" aria-label="Next design" data-cycle="1">${right}</button><span class="divider"></span>
+  ${view === 'first' ? `<button data-first>${started ? 'Empty' : '3 shots'}</button>` : ''}
+  <button data-view="${view === 'original' ? (multi() ? 'all' : 'A') : 'original'}">${view === 'original' ? 'Redesigns' : 'Original'}</button>
+  ${
+    openPicker
+      ? `<div class="popover">${options()
+          .map(
+            (v) =>
+              `<button class="${v === view ? 'selected' : ''}" data-view="${v}">${v.length === 1 ? v + ' · ' : ''}${configurations[v]}</button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }</div>
+  <span class="detail" id="tip">${view === 'original' ? 'iOS simulator · a82a673' : view === 'all' ? 'Select a title to focus' : 'Use ← and → to compare'}</span>`
+    }
+    function draw(preserve = false) {
+      const scrolls = {}
+      if (preserve) document.querySelectorAll('.page').forEach((p) => (scrolls[p.dataset.page] = p.scrollTop))
+      size()
+      board.innerHTML = visible()
+        .map((key) => {
+          const compare = key === 'original',
+            heading = compare ? 'Original' : configurations[key]
+          const label = `${compare || key === 'first' ? '' : `<span class="letter">${key}</span>`}${heading}`
+          const title = multi()
+            ? `<button class="caption" data-view="${view === 'all' ? key : 'all'}" aria-label="${view === 'all' ? 'Focus on ' + heading : 'Compare all designs'}">${label}</button>`
+            : `<div class="caption">${label}</div>`
+          const content = compare
+            ? '<img class="original" alt="Original Progress simulator screen with 9 days played, a 4-week streak and the average carry for four clubs" src="progress.png">'
+            : phoneStatus +
+              `<div class="page" data-page="${key}">${header()}${{ A: variantA, B: variantB, C: variantC, first: firstSession }[key]()}</div>` +
+              nav
+          return `<article class="study">${title}<div class="scaled"><div class="phone variant-${key}">${content}</div></div></article>`
+        })
+        .join('')
+      document.querySelectorAll('.page').forEach((p) => (p.scrollTop = scrolls[p.dataset.page] || 0))
+      drawTools()
+    }
+    function select(key) {
+      const u = new URL(location.href)
+      u.searchParams.set('variant', key)
+      history.replaceState({}, '', u)
+      openPicker = false
+      view = key
+      draw()
+      window.scrollTo(0, 0)
+    }
+    function cycle(direction) {
+      let keys = options()
+      select(keys[(keys.indexOf(view) + keys.length + direction) % keys.length])
+    }
+    function dismiss() {
+      document.querySelectorAll('.overlay').forEach((el) => el.remove())
+      document.querySelectorAll('[inert]').forEach((el) => (el.inert = false))
+    }
+    function show(target) {
+      dismiss()
+      const [title, contents] = details(target.dataset.open)
+      const layer = document.createElement('div')
+      layer.className = 'overlay'
+      layer.innerHTML = `<section class="sheet" role="dialog" aria-label="${title}"><div class="grab"></div><div class="between"><h2>${title}</h2><button class="close middle" data-close aria-label="Close">${iconClose}</button></div>${contents}</section>`
+      const phone = target.closest('.phone')
+      phone.querySelector('.page').inert = true
+      phone.appendChild(layer)
+      layer.querySelector('.close').focus({ preventScroll: true })
+    }
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('button')
+      if (openPicker && !e.target.closest('.controls')) {
+        openPicker = false
+        drawTools()
+      }
+      if (e.target.classList.contains('overlay')) dismiss()
+      if (!el) return
+      const d = el.dataset
+      if ('first' in d) {
+        started = !started
+        draw()
+        window.scrollTo(0, 0)
+      } else if (d.view) select(d.view)
+      else if (d.cycle) cycle(Number(d.cycle))
+      else if ('picker' in d) {
+        openPicker = !openPicker
+        drawTools()
+      } else if ('close' in d) dismiss()
+      else if (d.open) show(el)
+      else if (d.club || d.weeks || 'drill' in d) {
+        if (d.club) club = d.club
+        if (d.weeks) weeks = Number(d.weeks)
+        if ('drill' in d) challenge = challenge ? null : club
+        draw(true)
+        if (d.club && el.classList.contains('clubRow')) {
+          const id = el.closest('.page').dataset.page
+          const page = document.querySelector('[data-page="' + id + '"]')
+          if (id !== 'C') {
+            page.scrollTo({ top: 0, behavior: 'smooth' })
+            if (mobile()) window.scrollTo({ top: 0, behavior: 'smooth' })
+          } else page.querySelector('.card').scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+      }
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest('input,textarea,select,[contenteditable]')) return
+      if (e.key === 'Escape') {
+        dismiss()
+        openPicker = false
+        drawTools()
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        cycle(e.key === 'ArrowRight' ? 1 : -1)
+      }
+    })
+    let wide = multi()
+    window.addEventListener('resize', () => {
+      const changed = wide !== multi()
+      wide = multi()
+      if (view === 'all' && !wide) select('A')
+      else if (changed) draw(true)
+      else size()
+    })
+    draw()
+  </script>
+</html>
