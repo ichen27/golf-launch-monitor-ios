@@ -1,5 +1,7 @@
 # Comparing two Dimple camera setups
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Use **Full swing** on Dimple's home screen. Pick **Side · Portrait** for a profile view from beside the trail arm looking toward the target or **Angled · Landscape** for the existing angled position. The game retains its landscape layout. The [capture guide](WHOLE-SWING-IOS.md) covers recording and review. The camera comparison uses manual clips with an approximate impact time. This paired study runs on a computer after export. The separate [portrait training and iPhone analysis](PORTRAIT-TRAINING.md) can analyze a take on the phone. Gameplay continues to use the installed release models.
 
 ## Reproduce the experiment

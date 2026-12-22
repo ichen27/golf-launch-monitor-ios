@@ -1,5 +1,8 @@
 """Generate repeatable 240 fps impact videos with a fixed crop of the full sensor."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import os

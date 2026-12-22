@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import lead_rtx_audit, model_source
 from .flight_observations import mount
 from .flight_optics import project
 from .flight_study import digest, geometry, write
@@ -168,15 +169,16 @@ def run(
 ):
     if assume_readout_ms is not None and not abs(assume_readout_ms) <= 1000 / 240:
         raise ValueError("Assumed readout must fit one frame at 240 Hz")
-    data, _, audit = inventory(root, home=home_challenge)
-    if not baseline:
-        frozen = json.loads((weights.parent / "fit.json").read_bytes())
-        if (
-            frozen["model"] != digest(weights)
-            or frozen["detector"] != digest(tool)
-            or (not home_challenge and frozen["audit"] != audit)
-        ):
-            raise ValueError("Training run, model, inventory, or bridge mismatch")
+    schema = model_source.NATIVE if baseline else model_source.LEAD
+    frozen = model_source.verify_model(weights, schema)
+    checked = inventory(root, home=home_challenge)
+    lead_rtx_audit.check_entries(checked, verify_video=False, home=home_challenge)
+    data, _, audit = checked
+    if not baseline and (
+        frozen["detector"] != digest(tool)
+        or (not home_challenge and frozen["audit"] != audit)
+    ):
+        raise ValueError("Training run, model, inventory, or bridge mismatch")
     if home_challenge:
         group = "Home"
         clips = data
@@ -189,6 +191,7 @@ def run(
         output / "freeze.json",
         dict(
             group=group,
+            **model_source.provenance(audit["plans"]),
             baseline=baseline,
             assume_readout_ms=assume_readout_ms,
             audit=audit,

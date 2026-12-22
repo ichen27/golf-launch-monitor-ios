@@ -5,6 +5,9 @@ One camera session informed model selection and the cue and blend constants.
 No method here observes actual ball rotation or changes live scoring.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 

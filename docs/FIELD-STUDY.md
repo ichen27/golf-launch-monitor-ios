@@ -1,5 +1,7 @@
 # Testing the camera and flight models
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 **Status** · Development experiments. Independent iPhone accuracy remains unknown. The app retains its original detector and foam conversion weights. New captured swings use the same aerodynamic coefficients in the native chart and in the game. Course wind, terrain and rollout can still change the result. Saved game trajectories keep their original samples.

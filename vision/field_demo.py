@@ -1,5 +1,8 @@
 """Compare two exposures on one synthetic shot using the same frame times."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import subprocess
 import tempfile
 from pathlib import Path

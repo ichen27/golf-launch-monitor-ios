@@ -3,6 +3,9 @@
 python -m vision.range_labels Study plan.json answers [--clip baseline/clip.mp4]
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import json

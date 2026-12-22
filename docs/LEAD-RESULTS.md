@@ -4,6 +4,8 @@ This evaluation covers early launch in Dimple builds 122143 and 122144. Both use
 
 **The largest gain came on tees.** In the calibrated simulation the new model passed 24 of 28 teed strikes, up from 18. On the mat it passed 9 of 13, down from 10. The additional reads improved coverage. The model was less precise on the shots both systems read. In a replay of real 1× shots it passed 8 of 32, compared with 9 for the previous system. Use the Ultra Wide build for field testing. Keep the Main detector for 1×.
 
+The earlier Main comparator is **deprecated**. Use [verified exports](ENVIRONMENTS.md) for both cameras in any new comparison.
+
 ## Training coverage
 
 Omniverse rendered 334 impact clips (12,358 frames) from one right-handed base swing. The exposure model approximates the iPhone’s 960 × 540 tracker input. Each 37-frame clip contains 50 ms before and 100 ms after contact. The [render protocol](LEAD-RTX.md) covers 13 clubs, six ball colors, five lighting levels and four venues. The videos have no tracers. Both evaluation arms use the same compressed images.

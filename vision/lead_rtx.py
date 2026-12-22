@@ -35,16 +35,8 @@ COLORS = {
 }
 VENUES = r.omni_eval.VENUES
 FACE_TABLE = Path(__file__).with_name("lead-faces.json")
-FACE_HASH = "26f4b21fce783d10f6b16d49ee580546fce2ff671f650a06e35869a48fb1d7d7"
-
-
-# Disjoint camera seeds across the original and supplemental tee solves.
-BAG_OFFSETS = {
-    "1baf571c1da177bde83b3a702658c52c7acfa12136bc01278bd72dd191826a71": 0,
-    "2a074dd3864b46d23ea988eea179a9de63e2c712d9e089dc494d2ff819144454": 10000,
-    "91dd1d32213417039c3ae2cd35aeaf5f9a6ee2a41005d8b97a8f32c0e19ad51f": 20000,
-    "91c4b97503b1a5c3ff0c26cbb7ac8bbcec4d11822513abd3fe6a82c4d76c8a04": 30000,
-}
+FACE_HASH = r.omni_eval.LEAD_FACE_HASH
+BAG_OFFSETS = r.omni_eval.BAG_OFFSETS
 
 
 def batches(signature, indices=None, start=0, size=None, groups=1):
@@ -368,7 +360,7 @@ def main():
     if r.digest(FACE_TABLE) != FACE_HASH:
         raise ValueError("Unexpected club face reference")
     args.folder = args.folder.resolve()
-    package = sweep.checked(args.folder)
+    package = sweep.checked(args.folder, lead=True)
     try:
         args.batches = batches(
             package[1], args.indices, args.start, args.size, args.groups

@@ -56,10 +56,18 @@ class VenueTests(unittest.TestCase):
                     self.assertIn("Motion.usda", files)
                     s = Usd.Stage.CreateInMemory()
                     calls = []
-                    with patch.object(
-                        capture, "prepare", return_value=(None, calls.append, 593)
+                    # Exercise stage composition with a tiny fixture. Live paths
+                    # require the reviewed release and a venue-specific swing.
+                    override = root / name / "Swing.usdc"
+                    override.touch()
+                    with (
+                        patch.object(capture, "preflight"),
+                        patch.object(
+                            capture, "prepare", return_value=(None, calls.append, 593)
+                        ) as prepare,
                     ):
                         _, pose = capture.load_scene(s, root, name)
+                        self.assertEqual(prepare.call_args.kwargs["override"], override)
                     self.assertFalse(s.GetPrimAtPath("/World/Actor").IsActive())
                     for view in capture.VIEWS:
                         cam = UsdGeom.Camera.Get(s, "/World/" + view)

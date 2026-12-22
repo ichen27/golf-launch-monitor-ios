@@ -1,4 +1,4 @@
-"""Score a frozen portrait station correction on paired synthetic impact windows.
+"""Deprecated archive. Score a frozen portrait station correction on paired synthetic impact windows.
 
 Use --prediction for native JSONL, --answers for the matching answer directory,
 --flight for the app's Flight.json and --output for a new report. Repeat

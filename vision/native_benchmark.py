@@ -5,6 +5,9 @@ after freezing both reports. The supplied calibration is an input to this
 system test. Impact, flight and the presence of a strike are unknown.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import io
 import json
@@ -108,6 +111,14 @@ def launch(fit):
 
 
 def compare(directory, split, detector, solver, models, output, *, temporal=None):
+    from vision.scene_policy import deprecated
+
+    deprecated("native benchmark on launch-v1 inputs")
+
+
+def _compare_archived(
+    directory, split, detector, solver, models, output, *, temporal=None
+):
     import cv2
 
     from .trajectory_detect import read_frames

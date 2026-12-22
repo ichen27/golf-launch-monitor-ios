@@ -1,5 +1,8 @@
 """Learn five visible clubhead centers directly from a pre-contact portrait burst."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -90,6 +93,12 @@ class ClubHead(nn.Module):
 
 
 def train(root, output, device, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_club.train")
+
+
+def _train_archived(root, output, device, epochs):
     import cv2
 
     cv2.setNumThreads(1)

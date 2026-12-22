@@ -1,5 +1,8 @@
 """Export the frozen Behind and Trail networks for Dimple's native image sizes."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import tempfile
 from pathlib import Path

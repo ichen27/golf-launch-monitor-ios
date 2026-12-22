@@ -1,4 +1,4 @@
-"""Score frozen ball locations, optical timing, joint outcomes and controls."""
+"""Deprecated archive. Score frozen ball locations, optical timing, joint outcomes and controls."""
 
 import argparse
 from collections import Counter, defaultdict

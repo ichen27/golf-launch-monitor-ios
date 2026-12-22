@@ -1,5 +1,8 @@
 """SpinNet ranks texture matches and rejects ambiguous rotations."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 
@@ -14,6 +17,12 @@ from vision.spin import evidence, extract
 
 
 def train(folder, out):
+    from vision.scene_policy import deprecated
+
+    deprecated("spinnet.train")
+
+
+def _train_archived(folder, out):
     torch.set_num_threads(2)
     torch.manual_seed(101)
     rows = []

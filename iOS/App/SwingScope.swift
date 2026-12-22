@@ -525,8 +525,14 @@ struct RecorderView: View {
     }
   }
 
+  // The address scan uses contrast and disk geometry. Live regulation
+  // scoring depends on the verified Main detector, never the old BallNet pack.
+  private var missingTrailModel: Bool {
+    state.calibration.foam == nil && FlightDetector.installed == nil
+  }
+
   private func trailIssue(correction: PlacementZone.Correction?) -> String? {
-    if !Assets.hasDetector { return "Ball detector missing. Use Record only for video." }
+    if missingTrailModel { return "3D ball detector missing. Use Record only for video." }
     if state.preview == nil || state.format == nil { return "Starting camera…" }
     if state.busy { return "Finishing the previous capture…" }
     if let issue = state.trailScoringIssue { return issue }
@@ -535,7 +541,7 @@ struct RecorderView: View {
   }
 
   private func trailHint(issue: String?, correction: PlacementZone.Correction?) -> String {
-    if !Assets.hasDetector, let issue { return issue }
+    if missingTrailModel, let issue { return issue }
     if displayedTrailHeight == nil { return "Measure from the mat to the rear lens in feet." }
     if let issue = state.trailMountIssue { return issue }
     if let correction { return correction.message }
@@ -770,7 +776,7 @@ struct RecorderView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
       if !Assets.hasDetector {
-        Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
+        Text("Capture only · Example scoring retired").font(.caption).foregroundStyle(caution)
       }
       if step == .aim && !lab { ShotDelayMenu() }
       Button {
@@ -884,8 +890,10 @@ struct RecorderView: View {
               nudge("down", 0, 1)
             }.buttonStyle(.plain)
           }
-          if !Assets.hasDetector {
-            Text("Capture only · BallNet unavailable").font(.caption).foregroundStyle(caution)
+          if state.demo {
+            Text("Capture only · Example scoring retired").font(.caption).foregroundStyle(caution)
+          } else if missingTrailModel {
+            Text("Capture only · 3D detector unavailable").font(.caption).foregroundStyle(caution)
           }
           if !state.demo && !locked {
             Button("Reset ball zone") { state.findBall() }.font(.caption).foregroundStyle(

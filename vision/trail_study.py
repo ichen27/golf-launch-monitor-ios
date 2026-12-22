@@ -1,5 +1,8 @@
 """Train matched mixtures, replay unlabelled high-speed videos, seal responses."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import io
@@ -53,6 +56,12 @@ def verify(manifest, training, movies):
 
 
 def fit(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("trail_study.fit")
+
+
+def _fit_archived(root):
     base = root / "base"
     aug = root / "aug"
     inventory = list(read_rows([base / "inventory.jsonl", aug / "inventory.jsonl"]))

@@ -1,8 +1,7 @@
-"""Pool audited, tracer-free RTX strike windows with the optical training set.
+"""Checked four-motion RTX capture utilities.
 
-Pass hashes recorded at transfer, independently of the working render folders.
-The rendered actor's entire motion family belongs to training in this study.
-Neither the old Fairway footage nor any phone pixels are read by this trainer.
+The former mixed optical fitting experiment is deprecated. Train from the
+verified captures with native_detector or native_detector_sweep.
 """
 
 import argparse
@@ -14,9 +13,8 @@ from pathlib import Path
 import numpy as np
 
 from . import flight_observations as detector
-from . import flight_reference, flight_score, flight_study, omni_eval
+from . import flight_study, omni_eval
 from .flight_optics import REST, TICKS, VIEWS, project
-from .flight_study import write
 from .measurement_splits import check
 
 CLUB = dict(iron_a="7i", iron_b="7i", wedge_a="PW", wedge_b="PW")
@@ -93,7 +91,7 @@ def _validate(clip):
 
 def verify_plan(path):
     path = path.absolute()
-    plan = json.loads(path.read_bytes())
+    plan = json.loads(_bytes(path, omni_eval.EXPANSION_PLAN))
     omni_eval.require_receipt(plan["scene"])
     assets = [f for f in path.parent.iterdir() if f != path and f.name != ".DS_Store"]
     if (
@@ -166,7 +164,7 @@ def _seed(clip):
 
 
 def inventory(clips, field):
-    rows = [r for r in flight_study.inventory() if r["dataset"] != "divot"]
+    rows = []
     for _, clip in clips:
         rows.append(
             dict(
@@ -226,77 +224,9 @@ def examples(clip, frames):
 
 
 def run(scenes, binary, field, out, render, plan, replay=False):
-    import cv2
+    from .scene_policy import deprecated
 
-    cv2.setNumThreads(1)
-    receipt = omni_eval.preflight(scenes)
-    raw = json.loads((scenes / "venues.json").read_bytes())["cameras"]
-    cameras = {v: flight_reference._native(v.title(), raw[v]) for v in VIEWS}
-    clips = load_renders(render, plan, cameras)
-    rows, audit = inventory(clips, field)
-    out.mkdir(exist_ok=False, parents=True)
-    write(out / "split.json", audit)
-    write(out / "release.json", receipt)
-    with (out / "inventory.jsonl").open("x") as f:
-        for row in rows:
-            print(json.dumps(row, sort_keys=True), file=f)
-    # Decode only bytes that match the pinned manifests. No fit is started
-    # until even the last batch has passed the frame and split checks.
-    extra = {"day": [], "mixed": []}
-    stats = []
-    for folder, clip in clips:
-        arm, items = examples(clip, _frames(folder, clip))
-        extra[arm].extend(items)
-        stats.append(
-            dict(
-                file=clip["file"],
-                light=clip["light"],
-                arm=arm,
-                candidates=len(items),
-                disks=sum(t is not None for _, t in items),
-            )
-        )
-    if not any(s["disks"] for s in stats):
-        raise ValueError("No moving disk proposals matched the renderer")
-    write(
-        out / "renders.json",
-        dict(
-            plan=flight_study.digest(plan),
-            manifests=sorted(sha for _, sha in render),
-            clips=stats,
-        ),
-    )
-    print(
-        "RTX windows",
-        len(stats),
-        "matched disks",
-        sum(s["disks"] for s in stats),
-        flush=True,
-    )
-    groups = detector.optical_groups(flight_study.DETECTOR)
-    for arm in groups:
-        groups[arm].extend(extra[arm])
-    models, correction = flight_study.freeze(
-        out,
-        binary,
-        detector.fit_groups(groups),
-        extra_sources=(
-            "expansion_fit",
-            "expansion_rtx",
-            "measurement_splits",
-            "omni_eval",
-            "flight_score",
-        ),
-        extra_artifacts=("renders.json", "split.json", "release.json"),
-    )
-    if replay:
-        print("Frozen. Replaying independent optical families", flush=True)
-        dev = [
-            r for r in rows if r["dataset"] == "sensor" and r["modality"] == "rendered"
-        ]
-        results = flight_study.measured(binary, dev, {}, models)
-        flight_study.write_predictions(out, results, correction)
-        write(out / "score.json", flight_score.report(out, sensor_only=True))
+    deprecated("mixed optical and RTX expansion training")
 
 
 if __name__ == "__main__":
@@ -314,6 +244,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--replay",
         action="store_true",
-        help="Replay paired optical development shots after fitting",
+        help="Deprecated optical replay. Disabled.",
     )
     run(**vars(parser.parse_args()))

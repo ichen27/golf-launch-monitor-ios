@@ -13,6 +13,20 @@ else:
 VENUES = ("Fairway", "Range", "Home", "Bay")
 RELEASE = "coupled-7i-1"
 RIG_ID = "8f37e108c64502a3a7b2257b759304e6a1f930b2b9ba7742aa4eed592002a92b"
+# Each reviewed plan pins the actual motion, equipment, flight and indoor
+# contact files via its "files" digest. An internally consistent, rehashed
+# folder alone is not enough to establish that those derivatives were approved.
+EXPANSION_PLAN = "b55931bb24fc6ef9c3e26e07db3161f679e4eff9ea5a8a2e866884cc207be01e"
+SWEEP_PLAN = "1baf571c1da177bde83b3a702658c52c7acfa12136bc01278bd72dd191826a71"
+LEAD_FACE_HASH = "26f4b21fce783d10f6b16d49ee580546fce2ff671f650a06e35869a48fb1d7d7"
+# Lead uses disjoint camera seeds for base, raised, high, and driver tees.
+BAG_OFFSETS = {
+    SWEEP_PLAN: 0,
+    "2a074dd3864b46d23ea988eea179a9de63e2c712d9e089dc494d2ff819144454": 10000,
+    "91dd1d32213417039c3ae2cd35aeaf5f9a6ee2a41005d8b97a8f32c0e19ad51f": 20000,
+    "91c4b97503b1a5c3ff0c26cbb7ac8bbcec4d11822513abd3fe6a82c4d76c8a04": 30000,
+}
+
 # Each digest covers relative paths and bytes, including every venue's override
 # and textures. The shared golfer and venues.json alone also match other solves.
 PINNED = {
@@ -81,6 +95,26 @@ def preflight(root):
 def require_receipt(receipt):
     if receipt != dict(release=RELEASE, rig=RIG_ID, components=PINNED):
         raise ValueError("Expected the coupled seven-iron scene receipt")
+
+
+def checked_plan(folder, approved):
+    """Verify the scene, the exact reviewed plan and all derived files."""
+    folder = Path(folder).resolve()
+    variants = folder / "Variants"
+    manifest = variants / "plan.json"
+    if manifest.resolve() != manifest or (folder / "Release").is_symlink():
+        raise ValueError("Expected local scene and motion assets")
+    scene = preflight(folder / "Release")
+    raw = manifest.read_bytes()
+    signature = hashlib.sha256(raw).hexdigest()
+    if signature not in approved:
+        raise ValueError(f"Unapproved or deprecated {RELEASE} motion plan")
+    plan = json.loads(raw)
+    if plan["scene"] != scene or plan["files"] != fingerprint(
+        variants, [p for p in variants.iterdir() if p != manifest]
+    ):
+        raise ValueError("Mixed scene, motion or physics assets")
+    return scene, signature, plan["shots"]
 
 
 def main():

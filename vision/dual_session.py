@@ -1,5 +1,8 @@
 """Blind field replay and separate scoring against a fresh virtual-range session."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import json

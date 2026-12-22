@@ -1,4 +1,4 @@
-"""Compare frozen portrait replay estimates on the same TrackMan attempts.
+"""Deprecated archive. Compare frozen portrait replay estimates on the same TrackMan attempts.
 
 Each native JSONL row has an id, optional base and optional prediction. Motion
 falls back to base. The range alternative falls back to motion. The optional

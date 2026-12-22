@@ -1,5 +1,8 @@
 """Fit and evaluate a club-only delivery model on frozen pre-impact tracks."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -122,6 +125,12 @@ def predict(net, x):
 
 
 def fit(root, destination):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_club_delivery.fit")
+
+
+def _fit_archived(root, destination):
     seen = set()
     x, y = examples(root, "train", seen)
     dx, dy = examples(root, "dev", seen)

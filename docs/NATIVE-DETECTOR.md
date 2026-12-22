@@ -1,6 +1,6 @@
 # Native ball observations for 3D flight
 
-See [the training sweep](NATIVE-SWEEP.md) for model selection, limitations and the standard launch benchmark.
+Follow the [current environment policy](ENVIRONMENTS.md). The [mixed training sweep](NATIVE-SWEEP.md) and its optical benchmark are deprecated.
 
 [FlightDetector.swift](../iOS/Core/FlightDetector.swift) runs on unmarked,
 unrotated 960 × 540 luma from the main camera. Supply increasing timestamps
@@ -39,8 +39,7 @@ To train, set `base` to the approved four-venue expansion. It contains
 `batch/<venue>/complete.json`, the corresponding 27-frame NPZ clips and
 `manifest-digests.txt` with one `DONE <venue> <sha256>` line per venue.
 A SHA-256 digest covers the exact manifest bytes. Each manifest binds
-the pixel files to the pinned scene and the motion plan. The baseline also
-uses optical patch families 24501000–24501239.
+the pixel files to the pinned scene and the motion plan. Only approved coupled bursts enter the fit.
 
 ```bash
 renders=()
@@ -54,7 +53,7 @@ python -m vision.native_detector "$run/detector" "$run/base" "${renders[@]}"
 ## Add an RTX sweep
 
 For each complete [camera batch](../vision/sweep_rtx.py), run the portable
-packer on the render host. It requires NumPy and OpenCV. The example uses
+packer on the render host. Copy `omni_eval.py` and `shared_rig.py` alongside `native_detector_pack.py`. It requires NumPy and OpenCV. The example uses
 one group of contiguous scenarios starting at index zero. A transfer only
 needs the resulting rows, the exact manifest bytes and both digests. Retain
 selected raw bursts separately to check the rendered images. Packed features
@@ -94,7 +93,7 @@ The default sample keeps the fit small. To include every eligible component
 from a larger sweep, use the same command with `--all-components` and a new
 output directory. The fit gives each nonempty training burst equal total
 weight. Together the new bursts carry half the total weight. The remaining
-half belongs to the original optical examples and initial renders. Center
+half belongs to the initial checked renders. Center
 and size refinement use only the weights of matched disks. The model input,
 architecture and evaluation procedure stay the same.
 
@@ -108,48 +107,9 @@ The full fit refuses over 1.5 million eligible components in one run. Check
 phase-three motions from fitting in both variants. Keep the stationary and
 low-light checks in the development panel.
 
-### Fast side-view candidates
+## Freeze before field replay
 
-Use the same verified receipt snapshot as the standard checkpoint. The
-additional examples vary shutter duration and address distance for fast
-Lead and Trail launches, including no-ball patches. They are procedural
-training examples. No camera recordings or launch monitor labels enter the
-fit. The fitted detector has the same native model format as the baseline.
-
-```bash
-python -m vision.native_fast "$run/detector" "$base" "$package" "$data" \
-  "$run/expanded" "$run/fast"
-python -m vision.native_detector_eval "$run/fast/FlightDetector.json" \
-  "$run/detector" "$run/geometry" "$run/dev-fast" --sensor 60
-```
-
-To compare this variant, include its model and development directory as
-another `--candidate` pair in the selection command below. Check all three
-positions. A gain in side-view center detections can still cost resolved
-launches elsewhere.
-
-## Freeze a choice before field scoring
-
-```bash
-for tag in base expanded; do
-  python -m vision.native_detector_eval "$run/$tag/FlightDetector.json" \
-    "$run/detector" "$run/geometry" "$run/dev-$tag" --sensor 60
-done
-python -m vision.native_detector_sweep select "$run/selected" \
-  --candidate "$run/base/FlightDetector.json" "$run/dev-base" \
-  --candidate "$run/expanded/FlightDetector.json" "$run/dev-expanded"
-python -m vision.native_detector_sweep test "$run/selected" \
-  "$run/detector" "$run/geometry" "$run/test"
-```
-
-Selection compares all 576 synthetic launches plus 144 stationary controls
-from the same optical development families and the same native executables.
-A candidate must reject every control. Rank the remaining candidates by
-launches within 3 mph and 1.5° on **each** launch angle, then their weakest
-camera position, then centers within three pixels. Tentative readings and
-misses stay in the denominator. The separate test uses optical families
-24668000–24668049 after selection. These share the renderer and geometry
-assumptions of the simulation. They cannot establish real-world accuracy.
+The older optical development panel, fast augmentation, selection and test commands are **deprecated and disabled**. Keep the model and its adjacent `flight-detector-receipt.json` together. Freeze the exact candidate before field evaluation. The example below uses the balanced run.
 
 With authorized phone footage, supply the corresponding recording directory
 and confirmed event markers. The field command saves native predictions
@@ -161,7 +121,7 @@ the recorded mount and no additional rolling-shutter correction. It does
 not test the live trigger, automatic setup or complete capture workflow.
 
 ```bash
-python -m vision.native_detector_eval "$run/selected/FlightDetector.json" \
+python -m vision.native_detector_eval "$run/balanced/FlightDetector.json" \
   "$run/detector" "$run/geometry" "$run/field" --phone "$recordings" "$markers"
 ```
 

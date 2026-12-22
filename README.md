@@ -10,6 +10,10 @@ The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project
 
 ## Training a shot detector with NVIDIA Omniverse
 
+**[Current model environment](docs/ENVIRONMENTS.md)** · Only verified `coupled-7i-1` footage and its approved motion variants can supply synthetic camera examples. See the [four-venue reference](docs/OMNI-FULL-SCENE.md), [Main detector](docs/NATIVE-DETECTOR.md) and [Ultra Wide Lead model](docs/LEAD-TEMPORAL.md).
+
+### Deprecated impact-only training experiment
+
 **Did the golfer hit the ball, or did the club just hide it?** Watch the yellow ball in the middle panel. On the first pass it reappears on the tee. On the second it leaves the frame. The three synchronized views show the same two attempts from **Behind**, **Trail** and **Lead**, left to right.
 
 [![Two slow-motion pitching-wedge passes from three synchronized Omniverse training cameras](examples/omniverse/training/address.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4)
@@ -25,6 +29,8 @@ A 48-tree classifier learned to recognize departure from changes in color, contr
 The [full-shot scene review](docs/OMNI-FULL-SCENE.md) follows one seven-iron swing from Behind, Trail and Lead in four venues. It includes indoor rebounds, outdoor landings and a local check for mismatched scene versions. The replay is for visual review only.
 
 ### From a full swing to a camera frame
+
+**Deprecated for model input.** The following gallery documents earlier rendering work.
 
 [![A rendered seven-iron swing on the fairway with the impact interval slowed down](examples/omniverse/rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4)
 
@@ -43,7 +49,7 @@ The full-body renders below test lighting, club geometry and contact. The detect
 
 ## Play and review a shot
 
-- **Set up the camera.** In [Full swing](docs/WHOLE-SWING-IOS.md), choose Side for portrait or Angled for landscape. With the optional [portrait models](docs/PORTRAIT-TRAINING.md), choose **Frame swing**, draw a hitting zone on the empty mat, mark aim, choose a mode and select **Start Auto**. Put a white regulation ball anywhere inside the zone and wait for **Ready to swing**. [Compare both views](docs/WHOLE-SWING.md).
+- **Set up the camera.** Follow [Live 3D](docs/LIVE-3D.md) for Behind, Trail and Lead. Select the phone position, mark the target line and verify the ball lock. [Ultra Wide Lead](docs/LEAD-TEMPORAL.md) needs its own model. Record only remains available without weights.
 - **Watch the flight.** Practice on the five greens at Cypress Cove, aim for first landing in **Closest to the Pin**, or play all 18 holes at Pebble Beach with automatic putting. In the landscape game, set a [shot delay](examples/ios/unity/shot-delay.jpg) to give yourself time to watch the flight. The tracer and overhead map show the same shot. [Range video](examples/ios/swing-range.mp4) · [Course video](examples/ios/swing-first.mp4). Both earlier demos use synthetic footage and shorten loading time.
 - **Review a session.** Open [Sessions](docs/GAME-SESSIONS.md) to resume a round or replay a shot. Inspect the [tracked ball](examples/ios/track.png), [launch estimate](examples/ios/estimate.png) and [dispersion by club](examples/range/club-dots.png). **Clips** keeps full-swing video for review even when a saved swing has no usable launch. Manual takes and Capture only stay unscored.
 - **Build a shot.** In [Shot Lab](docs/RANGE.md#shot-lab), move impact toward the heel or toe and change clubhead speed, path, face angle, dynamic loft or attack angle. Watch the result in 3D without adding a shot to your history.
@@ -62,9 +68,9 @@ The full-body renders below test lighting, club geometry and contact. The detect
 
 Learned detectors locate the ball. A tracker connects observations across frames and a [geometric solver](iOS/Core/Launch.swift) estimates initial speed, elevation and heading. Dimple reports optical spin when it can track rotation. Otherwise it labels spin as estimated or unavailable. Carry and rollout come from the simulator. A plausible trajectory alone cannot verify any of the inputs.
 
-[Foam scoring](docs/FOAM-PHYSICS.md) is experimental. It requires a supported club, a reliable pre-impact club estimate and two launch angles. Uncertain shots stay unscored. The [earlier translation models](docs/FOAM.md) are retired. [Historical example](examples/ios/foam-flight.png).
+The earlier [foam scoring](docs/FOAM-PHYSICS.md) experiment depends on a deprecated club model. Current builds keep those shots unscored. It requires a supported club, a reliable pre-impact club estimate and two launch angles. Uncertain shots stay unscored. The [earlier translation models](docs/FOAM.md) are retired. [Historical example](examples/ios/foam-flight.png).
 
-The [synthetic launch benchmark](docs/LAUNCH-BENCHMARK.md) uses 400 development clips and 2,000 held-out clips. In the [standard detector comparison](docs/IOS-STUDY.md#synthetic-launch-check), a strike passed only if speed was within 3 mph and both angles within 1.5°. Missed readings count against the strike totals.
+**Deprecated benchmark.** The [synthetic launch benchmark](docs/LAUNCH-BENCHMARK.md) uses 400 development clips and 2,000 held-out clips. In the [standard detector comparison](docs/IOS-STUDY.md#synthetic-launch-check), a strike passed only if speed was within 3 mph and both angles within 1.5°. Missed readings count against the strike totals.
 
 | Held-out panel | Standard detector result |
 | --- | --- |
@@ -87,8 +93,8 @@ The [December development guide](docs/DEVELOPMENT.md) separates the features abo
 | Calibration | [Screen alignment and sensor timing](docs/SCREEN-CHECK.md), [delivery and spin](docs/DELIVERY-CALIBRATION.md), [flight profiles](docs/FLIGHT-CALIBRATION.md), [field study](docs/FIELD-STUDY.md) |
 | Spin and club motion | [Frame-by-frame impact report](examples/motion/index.html), [simulation and training](docs/MOTION.md), [strike location](docs/SPIN-EVIDENCE.md), [balanced pilot](docs/SPIN-PILOT.md), [unmarked balls](docs/IMPACT-VIEWS.md) |
 | Camera placement | [36 placements](docs/PLACEMENT.md), [interactive report](examples/placement.html), [four-view video](examples/placement.mp4), [tracking replay](examples/tracking.mp4), [alignment example](examples/ios/setup.png) |
-| Training | [BallNet weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0), [asset index](docs/BALLNET.md), [vision pipeline](docs/VISION.md), [coverage](docs/TRAINING-COVERAGE.md), [shot library](docs/SHOTS.md), [foam colors and lighting](docs/COLOR.md) |
-| Model comparisons | [Model design](docs/MODELS.md), [two-stage estimator](docs/TRAJECTORY.md), [scaling study](docs/SCALING.md), [22 temporal checkpoints](docs/TEMPORAL.md), [weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) |
+| Deprecated training | [BallNet weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0), [asset index](docs/BALLNET.md), [vision pipeline](docs/VISION.md), [coverage](docs/TRAINING-COVERAGE.md), [shot library](docs/SHOTS.md), [foam colors and lighting](docs/COLOR.md) |
+| Deprecated model comparisons | [Model design](docs/MODELS.md), [two-stage estimator](docs/TRAJECTORY.md), [scaling study](docs/SCALING.md), [22 temporal checkpoints](docs/TEMPORAL.md), [weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) |
 | Courses | [Unity project](Unity/README.md), [downloads](Unity/README.md#downloads), [inspect a green](Unity/README.md#inspect-a-green), [Tour Range for Mac](docs/TOUR-RANGE.md), [reusable golf assets](examples/kit/README.md) |
 | Browser demos | [Driving range](examples/range/range.html) and [controls](docs/RANGE.md), [tracer](examples/range/live-tracer.png), [Pebble Beach](examples/pebble/index.html) and [course data](docs/PEBBLE.md), [offline flight chart](examples/flight.html) |
 
@@ -119,8 +125,6 @@ mkdir -p private
 python evaluate.py private/shots.csv private/model.json
 python flight.py 125 15 0 3200 8 --model private/model.json
 python preview.py private/model.json private/flight.html
-python camera.py private/shots.csv private/base
-python camera.py private/shots.csv private/wide --broaden
 ```
 
 The [experiment guide](docs/RESEARCH.md) explains the schema, confidence limits, methods and evaluation. Keep exports, reports and trained weights under the ignored private directory. No personal records or fitted parameters are bundled here. The [planning document](docs/PLAN.md) covers longer-term aims.
@@ -142,7 +146,7 @@ The [camera CI guide](docs/CAMERA-CI.md) explains how to read the iPhone simulat
 
 ### Camera tracking and synthetic training
 
-The published BallNet detector was trained on project-rendered images. SwingScope uses calibrated geometry to estimate launch from timed ball positions and apparent diameters. Independent paired iPhone accuracy remains unknown. [Detector and training data](docs/BALLNET.md) · [Launch model](docs/MODELS.md) · [Field validation protocol](docs/FIELD-STUDY.md)
+The deprecated BallNet detector was trained on project-rendered images. SwingScope uses calibrated geometry to estimate launch from timed ball positions and apparent diameters. Independent paired iPhone accuracy remains unknown. [Detector and training data](docs/BALLNET.md) · [Launch model](docs/MODELS.md) · [Field validation protocol](docs/FIELD-STUDY.md)
 
 - **Torralba, Isola and Freeman, Foundations of Computer Vision.** The camera modeling chapter was consulted when reviewing perspective, calibration and the depth ambiguity of a single camera. [Camera Modeling and Calibration](https://visionbook.mit.edu/imaging_geometry.html)
 - **Tremblay et al. (CVPR Workshops 2018).** Domain randomization was a precedent for varying pose, lighting and appearance in synthetic training, then testing real-footage fine-tuning. SwingScope's renderer varies those conditions. Real-footage fine-tuning remains a proposed experiment for the published detector. [Training Deep Networks with Synthetic Data: Bridging the Reality Gap by Domain Randomization](https://arxiv.org/abs/1804.06516) · [SwingScope placement study](docs/PLACEMENT.md)

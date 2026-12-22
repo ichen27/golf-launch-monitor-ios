@@ -1,4 +1,4 @@
-"""Audit paired launches and camera schedules. Optionally verify rendered datasets."""
+"""Deprecated archive. Audit paired launches and camera schedules. Optionally verify rendered datasets."""
 
 import argparse
 import csv
@@ -144,6 +144,12 @@ def scene_rows(split):
 
 
 def report(out):
+    from vision.scene_policy import deprecated
+
+    deprecated("coverage_report.report")
+
+
+def _report_archived(out):
     out.mkdir(exist_ok=True, parents=True)
     numeric = {}
     for split, (n, seed, extended) in PAIRS.items():
@@ -226,6 +232,12 @@ def rendered(field=None, trajectory=None, motion=None):
 
 
 def compare_transfer(paths):
+    from vision.scene_policy import deprecated
+
+    deprecated("coverage_report.compare_transfer")
+
+
+def _compare_transfer_archived(paths):
     """Use one unseen delivery panel, one flight model and no optical spin."""
     from flight import INITIAL, simulate
     from vision.models.deprecated.foam import estimate
@@ -301,13 +313,15 @@ if __name__ == "__main__":
         p.add_argument("--" + key, type=Path)
     p.add_argument("--compare-transfer", type=Path, nargs="+")
     args = p.parse_args()
-    data = report(args.out)
-    if args.compare_transfer:
-        comparison = compare_transfer(args.compare_transfer)
-        (args.out / "transfer.json").write_text(
-            json.dumps(comparison, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        )
-    data["verified_files"] = rendered(args.field, args.trajectory, args.motion)
+    if args.compare_transfer or not any((args.field, args.trajectory, args.motion)):
+        from vision.scene_policy import deprecated
+
+        deprecated("paired example generation and foam transfer")
+    data = dict(
+        status="deprecated archive",
+        verified_files=rendered(args.field, args.trajectory, args.motion),
+    )
+    args.out.mkdir(exist_ok=True, parents=True)
     (args.out / "coverage.json").write_text(
         json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     )

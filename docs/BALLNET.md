@@ -1,5 +1,7 @@
 # BallNet shot training v0.1.0
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 The [GitHub release](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0) preserves the detector, the exact input tensors for the seven-epoch shot training run and an independent evaluation set. It uses [source revision 85149b0](https://github.com/ichen27/golf-launch-monitor-ios/tree/85149b054b5b5273542ed1d0c4c021d59952a322). No model download is required to inspect the [shot breakdown](SHOTS.md) or [interactive report](../examples/shots/trials.html).

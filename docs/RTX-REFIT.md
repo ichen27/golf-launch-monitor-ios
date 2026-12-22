@@ -1,5 +1,7 @@
 # Dimple · three-position Omniverse refit
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 This offline experiment asks whether fitting a separate camera model for each physical position helps on a new group of swings and on previously reviewed recordings. The follow-up [iPhone integration](RTX-LIVE.md) describes the live model pack, scoring checks and rollback.
 
 ## Data and independence

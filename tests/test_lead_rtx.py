@@ -189,7 +189,7 @@ class LeadCamera(unittest.TestCase):
         from pxr import Usd
 
         folder = Path(os.environ["LEAD_SCENE_PACKAGE"]).resolve()
-        rows = u.sweep.checked(folder)[2]
+        rows = u.sweep.checked(folder, lead=True)[2]
         for venue in u.VENUES:
             stage = Usd.Stage.CreateInMemory()
             state = u.r.setup(

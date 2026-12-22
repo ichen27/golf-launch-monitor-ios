@@ -1,5 +1,7 @@
 # Match a recorded camera mode and check the output
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [vision/omni_lens.py](../vision/omni_lens.py) uses the rear-camera settings observed in 14 private development recordings. It compares the decoded output of the [phone renderer](OMNI-PHONE.md) against image statistics from those recordings. Agreement on these summaries cannot establish physical lens calibration or swing measurement accuracy.
 
 ## Use

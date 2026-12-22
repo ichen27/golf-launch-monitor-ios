@@ -6,6 +6,9 @@ spin enters the inference features. Velocities are mph, angles degrees, and
 strike coordinates mm. Compare the same input perturbations within a split.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

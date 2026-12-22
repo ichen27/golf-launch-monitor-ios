@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from . import model_source, omni_eval
 from .flight_optics import MID, REST, project
 from .flight_study import digest, write
 from .lead_rtx import FACE_HASH
@@ -23,15 +24,17 @@ from .measurement_splits import check
 from .native_detector import bridge
 from .omni_eval import require_receipt
 
-SCHEMA = "dimple-lead-temporal-1"
+SCHEMA = model_source.LEAD
 SOURCE = "dimple-lead-ultrawide-v1"
 TICKS = np.arange(-12, 25)
 N_FEATURES = 103
 SPLITS = ("train", "train", "dev", "test")
-BAG = "1baf571c1da177bde83b3a702658c52c7acfa12136bc01278bd72dd191826a71"
-DRIVER_BAG = "91c4b97503b1a5c3ff0c26cbb7ac8bbcec4d11822513abd3fe6a82c4d76c8a04"
-HIGH_BAG = "91dd1d32213417039c3ae2cd35aeaf5f9a6ee2a41005d8b97a8f32c0e19ad51f"
-RAISED_BAG = "2a074dd3864b46d23ea988eea179a9de63e2c712d9e089dc494d2ff819144454"
+BAG = omni_eval.SWEEP_PLAN
+# The seed partitions belong to the same motion registry used by the renderer.
+RAISED_BAG, HIGH_BAG, DRIVER_BAG = (
+    next(k for k, start in omni_eval.BAG_OFFSETS.items() if start == offset)
+    for offset in (10000, 20000, 30000)
+)
 
 
 def split(clip):
@@ -49,11 +52,12 @@ def inventory(root, home=False):
     clips = []
     rows = []
     manifest = hashlib.sha256()
+    plans = set()
     for path in sorted(root.rglob("manifest.json")):
         batch = json.loads(path.read_bytes())
         if batch.get("schema") != SOURCE:
-            continue
-        require_receipt(batch["scene"])
+            raise ValueError("Unexpected Lead capture source in training root")
+        require_receipt(batch.get("scene"))
         if (
             batch["probe"]
             or batch["renderer"] != "PathTracing"
@@ -70,6 +74,7 @@ def inventory(root, home=False):
             raise ValueError("A render batch must have one known venue")
         if ("Home" in venues) != home:
             continue
+        plans.add(batch["expansion_sha256"])
         manifest.update(json.dumps(batch, sort_keys=True, allow_nan=False).encode())
         if batch["clock_hz"] != 240 or not batch["clips"]:
             raise ValueError("Wrong frame clock or empty render batch")
@@ -98,6 +103,7 @@ def inventory(root, home=False):
             )
             clips.append((token, path.parent / name, clip))
     audit = check(rows, require_hashes=True)
+    audit["plans"] = sorted(plans)
     audit["render_sha256"] = manifest.hexdigest()
     return clips, rows, audit
 
@@ -220,8 +226,40 @@ def cache_key(clip, tool_sha):
     ).hexdigest()
 
 
+def training_inventory(root):
+    # The inventory alone checks the identities. Audit source bytes, transport,
+    # lens, timing, tee and launch geometry even when using a warm feature cache.
+    from . import lead_rtx_audit
+
+    items = inventory(root)
+    lead_rtx_audit.check_entries(items, verify_video=False, home=False)
+    return items
+
+
+def checked_cache(path):
+    """Read a single snapshot. A renamed archive cannot masquerade as this clip."""
+    if path.is_symlink():
+        raise ValueError("Indirect Lead feature cache")
+    with np.load(path, allow_pickle=False) as data:
+        if (
+            set(data.files) != {"x", "y", "coverage", "key"}
+            or data["key"].item() != path.stem
+        ):
+            raise ValueError(
+                "Changed or deprecated Lead feature archive. Extract again."
+            )
+        x, y, coverage = data["x"], data["y"], data["coverage"]
+        if (
+            x.shape != (len(y), N_FEATURES)
+            or y.shape != (len(x), 6)
+            or coverage.shape != (4,)
+        ):
+            raise ValueError("Invalid Lead feature layout")
+        return x, y, coverage
+
+
 def extract(root, tool, cache):
-    clips, _, summary = inventory(root)
+    clips, _, summary = training_inventory(root)
     cache.mkdir(parents=True, exist_ok=True)
     print(summary, flush=True)
     binary = digest(tool)
@@ -231,6 +269,7 @@ def extract(root, tool, cache):
                 continue
             target = cache / (cache_key(clip, binary) + ".npz")
             if target.is_file():
+                checked_cache(target)
                 continue
             rest = project(clip["camera"], address(clip)).tolist()
             samples = measure(read(path, clip), TICKS / 240, rest, clip["readout_s"])
@@ -240,7 +279,9 @@ def extract(root, tool, cache):
             y = np.asarray([b for _, b in data], np.float32).reshape(-1, 6)
             partial = target.with_suffix(".tmp")
             with partial.open("wb") as stream:
-                np.savez_compressed(stream, x=x, y=y, coverage=coverage)
+                np.savez_compressed(
+                    stream, x=x, y=y, coverage=coverage, key=target.stem
+                )
             partial.replace(target)
             if i % 10 == 0:
                 print("Extracted", i + 1, "of", len(clips), flush=True)
@@ -329,13 +370,15 @@ def examples(clips, tool_sha, cache, group, weights=None):
     counts_px = np.zeros(4, dtype=np.int64)
     for token, _, clip in clips:
         if split(clip) == group:
-            with np.load(cache / (cache_key(clip, tool_sha) + ".npz")) as batch:
-                x.append(batch["x"])
-                y.append(batch["y"])
-                counts_px += batch["coverage"]
-                importance.append(
-                    np.full(len(x[-1]), (weights or {}).get(token, 1.0), np.float32)
-                )
+            features, targets_for_clip, coverage = checked_cache(
+                cache / (cache_key(clip, tool_sha) + ".npz")
+            )
+            x.append(features)
+            y.append(targets_for_clip)
+            counts_px += coverage
+            importance.append(
+                np.full(len(features), (weights or {}).get(token, 1.0), np.float32)
+            )
     if not x:
         raise ValueError(f"No {group} clips")
     x, y = np.concatenate(x), np.concatenate(y)
@@ -430,7 +473,7 @@ def objective(prediction, y, weights, importance):
 def fit(root, tool, cache, output, seed, epochs, monitor=None, scale_jitter=False):
     import torch
 
-    clips, rows, audit = inventory(root)
+    clips, rows, audit = training_inventory(root)
     tool_sha = digest(tool)
     factors = {}
     ref = None
@@ -495,6 +538,7 @@ def fit(root, tool, cache, output, seed, epochs, monitor=None, scale_jitter=Fals
     write(path, best.pop("model"))
     receipt = dict(
         **best,
+        **model_source.provenance(audit["plans"]),
         seed=seed,
         dev_loss=history,
         audit=audit,

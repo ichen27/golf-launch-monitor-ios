@@ -1,5 +1,8 @@
 """Dense ball heatmap and subpixel localization, using only two RGB images."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import time
 from pathlib import Path
@@ -56,6 +59,12 @@ def samples(root):
 
 
 def train(root, device, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("trajectory_net.train")
+
+
+def _train_archived(root, device, epochs):
     torch.manual_seed(617)
     x, y = samples(root)
     net = DenseBall().to(device)

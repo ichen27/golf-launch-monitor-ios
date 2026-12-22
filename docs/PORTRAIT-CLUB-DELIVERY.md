@@ -1,5 +1,7 @@
 # Can five clubhead positions predict delivery?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The full seven-output regressor remains an offline diagnostic. [Motion estimates](PORTRAIT-MOTION-PREDICTION.md) test a bounded contribution to attack and horizontal strike in replay. On archived phone video, the club-only estimate reduced attack angle error and increased errors in club speed, dynamic loft and path. A successful track tells us where the head appeared in the image. It cannot establish impact, face orientation or the full three-dimensional velocity.
 
 ## What the model sees

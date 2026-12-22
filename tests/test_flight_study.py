@@ -34,7 +34,7 @@ class StudyTests(unittest.TestCase):
                 patch.object(obs, "fit") as fitting,
                 self.assertRaisesRegex(ValueError, "inventory"),
             ):
-                study.train(None, [bad] + train[1:], None)
+                study._train_archived(None, [bad] + train[1:], None)
             fitting.assert_not_called()
         with self.assertRaisesRegex(ValueError, "shared family_id"):
             study.check(

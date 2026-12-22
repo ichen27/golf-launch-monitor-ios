@@ -16,6 +16,8 @@ The model runs on the two-dimensional camera images. The same [Swift bridge](../
 
 ## Private run
 
+Follow the [environment policy](ENVIRONMENTS.md). Start with a new feature directory. Each cache must match the verified videos, detector and trainer. Keep the chosen export beside its original `fit.json`.
+
 Use Python 3.13, the dependencies in [requirements-vision.txt](../requirements-vision.txt), FFmpeg and Xcode on macOS. Follow the [render instructions](LEAD-RTX.md). Set `data` to a fixed set of complete batch folders, each with its own manifest and unmarked video or NPZ images. Do not mix raw and encoded copies of one shot. Keep the training data, model and field files private.
 
 ```bash
@@ -32,7 +34,7 @@ python -m vision.lead_temporal_score "$data" "$run/original" \
   "$original_weights" "$run/geometry" "$run/baseline-dev" --baseline --assume-readout-ms 3
 ```
 
-`original_weights` points to the previous private FlightDetector.json. The trainer groups by simulated motion. Suffixes 0 and 1 train, 2 selects the checkpoint and 3 stays out of fitting and selection. Repeated venue, tee, camera and lighting variations keep the source's split. The golfer rig and motion family are shared, so this is a related-motion evaluation. The Home sofa can occlude projected landmarks. The trainer excludes that entire venue, including all its development rows, before fitting. Each complete source inventory passes the [split audit](MEASUREMENT-SPLITS.md) before fitting. Each replay checks the model, bridge and inventory hashes against the training receipt.
+`original_weights` points to a current coupled-only FlightDetector.json with its adjacent flight-detector-receipt.json. The trainer groups by simulated motion. Suffixes 0 and 1 train, 2 selects the checkpoint and 3 stays out of fitting and selection. Repeated venue, tee, camera and lighting variations keep the source's split. The golfer rig and motion family are shared, so this is a related-motion evaluation. The Home sofa can occlude projected landmarks. The trainer excludes that entire venue, including all its development rows, before fitting. Each complete source inventory passes the [split audit](MEASUREMENT-SPLITS.md) before fitting. Each replay checks the model, bridge and inventory hashes against the training receipt.
 
 ### Optional TrackMan weighting
 
@@ -59,4 +61,4 @@ For the primary replay, `--assume-readout-ms 3` applies the same nominal timing 
 
 The renderer supplies a calibrated mount, rest and nominal event window. This replay does not test live detection, exposure stability or mount accuracy. Separate measurements on native 0.5× phone videos paired with a launch monitor are required. Preserve no-reads and failed setup attempts using the [field protocol](FIELD-LIVE-3D.md).
 
-Set `DIMPLE_LEAD_TEMPORAL` to the selected private LeadTemporal.json during app staging. Leave the existing Main model configured for the other camera paths. Check the resulting bundle and detector fingerprint before a device run.
+Set `DIMPLE_LEAD_TEMPORAL` to the selected private LeadTemporal.json during app staging. Keep a verified Main model configured for the other camera paths. Check the resulting bundle and detector fingerprint before a device run.

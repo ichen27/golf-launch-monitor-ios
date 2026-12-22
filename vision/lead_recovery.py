@@ -1,5 +1,8 @@
 """Recover absent Lead launches from motion streaks in a calibrated, fixed burst."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import math

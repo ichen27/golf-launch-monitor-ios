@@ -1,6 +1,54 @@
 import CryptoKit
 import Foundation
 
+/// The build verifies the full private receipt and ships only its scene
+/// identity and weight digest. Also check these when a CLI opens a file.
+enum CameraSource {
+  // Keep these in sync with vision/omni_eval.py. Offline readers have no
+  // Python interpreter, so validate the same scene and plans in Swift.
+  private static let rig = "8f37e108c64502a3a7b2257b759304e6a1f930b2b9ba7742aa4eed592002a92b"
+  private static let components = [
+    "flight and motion": "3da0d2d614897febd98a78e30dfe2e3c102c88a02d4f124ae294f1546b756d7c",
+    "Fairway": "56540c8c50d148e16acf78296fd97f1c5ee7b38168e2ffa206de5e36f8c9cdb7",
+    "Range": "76701c3118b2f4d200353f4e7b9dbb3b2eb8211277ceed1aff9441c1d76051d8",
+    "Home": "551c52e6c4231bb4f02ebdbd754ce75795792848bdda91f0635d379a6f326deb",
+    "Bay": "39d91e9fffa05b284cf1d2b18b80e94986ccce3a59ebb840958085be942a559d",
+  ]
+  private static let expansion = "b55931bb24fc6ef9c3e26e07db3161f679e4eff9ea5a8a2e866884cc207be01e"
+  private static let sweep = "1baf571c1da177bde83b3a702658c52c7acfa12136bc01278bd72dd191826a71"
+  private static let bag: Set<String> = [
+    sweep,
+    "2a074dd3864b46d23ea988eea179a9de63e2c712d9e089dc494d2ff819144454",
+    "91dd1d32213417039c3ae2cd35aeaf5f9a6ee2a41005d8b97a8f32c0e19ad51f",
+    "91c4b97503b1a5c3ff0c26cbb7ac8bbcec4d11822513abd3fe6a82c4d76c8a04",
+  ]
+
+  private static func approved(_ plans: [String], lead: Bool) -> Bool {
+    guard !plans.isEmpty, plans == Set(plans).sorted() else { return false }
+    if lead { return Set(plans).isSubset(of: bag) }
+    return plans == [expansion] || plans == [expansion, sweep].sorted()
+  }
+
+  static func checked(_ url: URL, lead: Bool) throws -> Data? {
+    let receipt = url.deletingLastPathComponent().appendingPathComponent(
+      lead ? "fit.json" : "flight-detector-receipt.json")
+    let raw = try Data(contentsOf: url)
+    guard let info = try JSONSerialization.jsonObject(with: Data(contentsOf: receipt))
+      as? [String: Any],
+      info["training_source"] as? String == "coupled-rtx-only-v1",
+      let scene = info["scene"] as? [String: Any],
+      scene["release"] as? String == "coupled-7i-1",
+      scene["rig"] as? String == rig,
+      scene["components"] as? [String: String] == components,
+      let plans = info["plans"] as? [String], approved(plans, lead: lead),
+      info["optical_seeds"] == nil, info["augmentation_components"] == nil,
+      info[lead ? "model" : "detector"] as? String ==
+        SHA256.hash(data: raw).map({ String(format: "%02x", $0) }).joined()
+    else { return nil }
+    return raw
+  }
+}
+
 /// Learn on the exact same features that run on the phone. All images are
 /// unrotated sensor luma. No club, target heading or launch prior is an input.
 struct FlightDetector {
@@ -10,7 +58,7 @@ struct FlightDetector {
 
   static let installed: FlightDetector? = {
     guard let path = Bundle.main.url(forResource: "FlightDetector", withExtension: "json"),
-      let bytes = try? Data(contentsOf: path) else { return nil }
+      let bytes = try? CameraSource.checked(path, lead: false) else { return nil }
     return FlightDetector(data: bytes)
   }()
 

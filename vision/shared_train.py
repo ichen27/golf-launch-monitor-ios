@@ -1,5 +1,8 @@
 """Fit a common reconstruction and spin residual. Separate fit and held-out scoring commands."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -84,6 +87,12 @@ def fit_network(x, y, epochs, seed):
 
 
 def train(count, epochs, recipe):
+    from vision.scene_policy import deprecated
+
+    deprecated("shared_train.train")
+
+
+def _train_archived(count, epochs, recipe):
     if not 928 <= count <= 100_000 or epochs < 1:
         raise ValueError("Use 928 to 100000 independent events and positive epochs")
     splits = {

@@ -6,6 +6,9 @@ the native 464 by 192 portrait crop or a real user's placement. Only the two
 designated stationary and empty poses are evaluated, with no acquisition task.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -179,6 +182,12 @@ def evaluate(records, predictions, views):
 
 
 def train(root, device):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_setup.train")
+
+
+def _train_archived(root, device):
     import torch
 
     from vision.detect import optimize

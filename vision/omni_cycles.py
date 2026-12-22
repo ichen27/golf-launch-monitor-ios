@@ -1,5 +1,8 @@
 """Blender 5.2 camera review for Dimple OpenUSD. Execute in background mode."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import json
 import math
 import sys

@@ -1,5 +1,8 @@
 """Replay one clip once across frozen arms. Nothing in this step reads a key."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 

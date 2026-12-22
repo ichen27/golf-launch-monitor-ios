@@ -390,6 +390,7 @@ final class PortraitMonitor {
     var take = makeClip(ball: candidate.ball, up: candidate.up, info: candidate.info, date: date)
     if cover > 0 { take.automatic?.coverSeconds = cover }
     if !reviewOnly && setup.foam == nil {
+      if !take.capture.demo { take.automatic?.observedDeparture = true }
       take.automatic?.soundDeltaSeconds = Self.soundDelta(peaks, hint: impact, cover: cover)
     }
     peaks.removeAll()

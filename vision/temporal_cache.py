@@ -1,5 +1,8 @@
 """Freeze the full-frame detector, native-resolution measurements and track IDs."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

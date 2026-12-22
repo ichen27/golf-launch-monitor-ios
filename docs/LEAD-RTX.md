@@ -48,10 +48,10 @@ The camera-profile check uses the [historical Lead recording clock](DIMPLE-CAPTU
 
 ## Render and transfer
 
-Copy the authorized synthetic Release and Variants to each remote package. Put these files together beside the package directories on the Isaac Sim 6.0.1 worker.
+For standalone video packaging keep `omni_eval.py` and `shared_rig.py` beside `lead_video.py`. Copy the authorized synthetic Release and Variants to each remote package. Put these files together beside the package directories on the Isaac Sim 6.0.1 worker.
 
 ```sh
-cp vision/{lead_rtx.py,lead-faces.json,sweep_rtx.py,expansion_rtx.py,flight_optics.py,app_rtx.py,app_shutter.py,omni_eval.py,omni_exposure.py,omni_swing_capture.py,shared_rig.py,venue_contact.py,video_club_render.py} "$RUNNER/"
+cp vision/{lead_rtx.py,lead_video.py,lead-faces.json,sweep_rtx.py,expansion_rtx.py,flight_optics.py,app_rtx.py,app_shutter.py,omni_eval.py,omni_exposure.py,omni_swing_capture.py,shared_rig.py,venue_contact.py,video_club_render.py} "$RUNNER/"
 ```
 
 Use Isaac Sim's Python launcher. Point each process at one visible GPU and one venue. Inspect the sparse, unmarked PNGs for camera orientation, club approach, contact, ball motion, lighting and barriers before running a full batch. Probes are excluded from the training inventory.

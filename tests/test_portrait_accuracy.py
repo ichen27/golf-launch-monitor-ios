@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from vision.portrait_history import COLUMNS, FIELDS, history, session
-from vision.portrait_residual import choose, dataset, fit, residual
+from vision.portrait_residual import _fit_archived as fit
+from vision.portrait_residual import choose, dataset, residual
 from vision.portrait_stations import frame_pose, pose
 
 

@@ -6,6 +6,9 @@ Their error distribution is assumed. A later day of high-speed video paired
 with actual shot measurements is needed before enabling any scoring change.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import hashlib
@@ -139,6 +142,12 @@ def proxies(rows, models, seed):
 
 
 def fit(train, dev, folder, destination):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_history.fit")
+
+
+def _fit_archived(train, dev, folder, destination):
     models, _, _ = load(folder, "portrait")
     x, y = proxies(train, models, 2111)
     a, b = proxies(dev, models, 2112)

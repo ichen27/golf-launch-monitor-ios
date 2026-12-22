@@ -1,12 +1,8 @@
 import Foundation
 
 extension RTXPack {
-  static let impact: SharedImpact.Model? = {
-    guard let dir = installed,
-      let data = try? Data(contentsOf: dir.appendingPathComponent("SharedImpact.json"))
-    else { return nil }
-    return SharedImpact.Model.load(data)
-  }()
+  // Archived RTX readings can still decode without loading a legacy predictor.
+  static let impact: SharedImpact.Model? = nil
 }
 
 extension RTXReading {

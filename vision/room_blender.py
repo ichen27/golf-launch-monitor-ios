@@ -8,6 +8,9 @@ The room is a visual approximation of the development set. Its geometry is
 estimated, and all meshes and shaders are built without reading source frames.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import math

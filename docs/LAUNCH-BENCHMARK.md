@@ -1,5 +1,7 @@
 # SwingScope launch benchmark v1
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [Download the clips and calibration files](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/launch-benchmark-v1) · [File hashes](../examples/benchmark/SHA256SUMS) · [Development results](../examples/benchmark/dev-scores.json) · [Held-out coverage](../examples/benchmark/test-lock.json)
 
 Use these exact clips for every new post-shot launch comparison. A model sees a calibrated 240 fps burst from a single fixed camera. Its job is to return initial ball speed, elevation and signed horizontal direction, or abstain. A missed reading costs a strike. Giving a reading on a practice swing counts as a false launch.

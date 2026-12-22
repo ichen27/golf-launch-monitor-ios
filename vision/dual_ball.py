@@ -1,5 +1,8 @@
 """Fine-tune and apply the paired grayscale detector and precision refiner."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -237,6 +240,12 @@ def update(net, data, device, is_dense):
 
 
 def train(pilot, root, mode, weights, count, device):
+    from vision.scene_policy import deprecated
+
+    deprecated("dual_ball.train")
+
+
+def _train_archived(pilot, root, mode, weights, count, device):
     import torch
 
     if mode not in ("portrait", "horizontal"):

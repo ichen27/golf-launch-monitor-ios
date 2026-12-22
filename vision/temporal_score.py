@@ -1,4 +1,4 @@
-"""Join immutable predictions to the independent roster only after inference."""
+"""Deprecated archive. Join immutable predictions to the independent roster only after inference."""
 
 import argparse
 from pathlib import Path

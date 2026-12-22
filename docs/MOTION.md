@@ -1,5 +1,7 @@
 # Measuring club delivery and spin from a rear camera
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 [Open the offline report](../examples/motion/index.html) by downloading it and opening it in a browser. Pick a swing, change the camera and step through the frames. Blue points follow the head before impact. Green points follow the ball after launch. The replay uses compressed previews. The magnified details use crops from the original 1080p frames.

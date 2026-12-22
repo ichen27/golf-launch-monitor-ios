@@ -1,4 +1,4 @@
-"""Score displayed-frame body landmarks against a separate synthetic answer key."""
+"""Deprecated archive. Score displayed-frame body landmarks against a separate synthetic answer key."""
 
 import argparse
 import json

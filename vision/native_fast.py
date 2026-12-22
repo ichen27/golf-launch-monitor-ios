@@ -1,9 +1,7 @@
-"""Optional experiment for early, high-speed side-view observations.
+"""Deprecated procedural augmentation experiment.
 
-Reuses an audited RTX checkpoint's exact training subset, plus procedural
-training patches. The output is a separate native detector candidate. Run the
-unchanged native_detector_eval with --sensor 60 on both candidates using the
-same native binaries. This module never opens recordings or scores.
+The local projection and source inspection helpers remain for regression tests.
+Use native_detector_sweep to train only from verified RTX batches.
 """
 
 import argparse
@@ -14,9 +12,8 @@ import numpy as np
 
 from . import flight_optics as optics
 from . import flight_study, omni_eval, sweep_rtx
-from . import native_detector as native
 from . import native_detector_sweep as sweep
-from .flight_study import digest, write
+from .flight_study import digest
 
 # Seconds. Include short exposures as well as frames with one or more
 # diameters of motion. Alternate views in proportion to image-plane travel.
@@ -82,28 +79,9 @@ def local_pair(seed, variant):
 
 
 def augmentation(binary):
-    import cv2
+    from .scene_policy import deprecated
 
-    cv2.setNumThreads(1)
-    rng = np.random.default_rng(611)
-    rows = []
-    counts = {view: dict(patches=0, empty=0, matched=0) for view in ("lead", "trail")}
-    with native.bridge(binary) as measure:
-        for seed in flight_study.DETECTOR:
-            for variant in range(len(SHUTTERS)):
-                pair = local_pair(seed, variant)
-                if pair is None:
-                    continue
-                view, base, frame, target = pair
-                (candidates,) = measure(np.stack((base, frame)), [-0.008, 0.004])
-                examples = native.examples(candidates, target, rng)
-                rows.extend(examples)
-                counts[view]["patches"] += 1
-                counts[view]["empty"] += target is None
-                counts[view]["matched"] += sum(y is not None for _, y in examples)
-    if any(not all(stats.values()) for stats in counts.values()):
-        raise ValueError("Incomplete fast blur augmentation")
-    return rows, counts
+    deprecated("procedural fast camera augmentation")
 
 
 def sources(base, package, data, checkpoint):
@@ -152,22 +130,9 @@ def sources(base, package, data, checkpoint):
 
 
 def train(binary, base, package, data, checkpoint, output):
-    original, supplement = sources(base, package, data, checkpoint)
-    extra, counts = augmentation(binary)
-    print("Fast training patches", counts, flush=True)
-    native.train(binary, original, output, supplement=supplement, augmentation=extra)
-    write(
-        output / "fast.json",
-        dict(
-            trainer=digest(Path(__file__)),
-            checkpoint=digest(checkpoint / "sweep.json"),
-            control=digest(checkpoint / "FlightDetector.json"),
-            candidate=digest(output / "FlightDetector.json"),
-            exposure_s=list(SHUTTERS),
-            views=counts,
-            components=len(extra),
-        ),
-    )
+    from .scene_policy import deprecated
+
+    deprecated("procedural fast detector training")
 
 
 if __name__ == "__main__":

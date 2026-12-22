@@ -6,7 +6,8 @@ enum Assets {
   static func file(_ name: String) -> URL {
     (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Fixtures/" + name)
   }
-  static var hasDetector: Bool { FileManager.default.fileExists(atPath: file("BallNet.bin").path) }
+  // Deprecated patch detector. Physical setup checks can run without it.
+  static var hasDetector: Bool { false }
   static func loadNetwork(_ name: String, units: MLComputeUnits) throws -> MLModel {
     try loadNetwork(at: file(name), units: units)
   }
@@ -592,7 +593,6 @@ enum Analyzer {
     var departure = [Detection]()
     let checkDeparture = trajectory is TrajectoryDetector && calibration.foam == nil
     var times = [Double]()
-    var patches = [Double: BallPatch]()
     let models = SpinModels.current
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
@@ -625,17 +625,6 @@ enum Analyzer {
         {
           departure = tracker.path
         }
-        if models != nil, let latest = tracker.path.last, tracker.path.count <= 16,
-          patches[latest.time] == nil,
-          detections.contains(where: { $0.time == latest.time && $0.pixel == latest.pixel }),
-          let patch = BallPatch(buffer, latest)
-        {
-          patches[latest.time] = patch
-          if patches.count > 40 {
-            let keep = Set((tracker.path.prefix(16) + tracker.best.prefix(16)).map { $0.time })
-            patches = patches.filter { keep.contains($0.key) }
-          }
-        }
       }
     }
     guard reader.status == .completed, times.count >= 5 else {
@@ -647,8 +636,6 @@ enum Analyzer {
       motion.best = scaled
       tracker = motion
       result = launch
-      // Streaks cannot support a surface-rotation measurement.
-      patches.removeAll()
     }
     var recovered = false
     let firstFit = result
@@ -666,8 +653,6 @@ enum Analyzer {
           tracker.best = path
           result = fit
           recovered = true
-          // Optical patches from a different trajectory cannot establish spin.
-          patches.removeAll()
         } else { comparison = fit }
       }
     } else {
@@ -690,22 +675,16 @@ enum Analyzer {
         recoveredDeparture = true
         // The diagnostic fit may be this very path. Never count it twice.
         comparison = nil
-        // Optical patches belong to the previous path.
-        patches.removeAll()
       }
     }
     let reason =
       !useNetwork
       ? "Collection only · no model"
       : result == nil ? "No reliable flight" : "Launch from video"
-    var votes = [SpinVote?]()
-    if let result, let models {
-      votes = RotationFit.votes(
-        tracker.best.compactMap { patches[$0.time] }, launch: result, setup: calibration,
-        ranker: models.optical)
-    }
+    // The real-only prior supplies no optical votes. An optical-only shot
+    // must still remain unscored in the absence of a measurement.
     let spin = AutomaticSpin.resolve(
-      launch: result, foam: calibration.foam, windows: votes, models: models,
+      launch: result, foam: calibration.foam, windows: [], models: models,
       opticalOnly: calibration.opticalOnly == true)
     var status = reason
     if result != nil && spin.source == .unavailable {
@@ -724,8 +703,6 @@ enum Analyzer {
       contrastCheck: comparison, driverRecovery: recovered ? true : nil,
       originalDriverLaunch: recovered ? firstFit : nil,
       departureConfirmedAt: recoveredDeparture ? departure.last?.time : nil,
-      replacedTrailLaunch: recoveredDeparture ? firstFit : nil,
-      rotationWindows: result != nil && models != nil ? votes.count : nil,
-      strongRotationWindows: votes.compactMap { $0 }.filter { $0.score >= 0.7 }.count)
+      replacedTrailLaunch: recoveredDeparture ? firstFit : nil)
   }
 }

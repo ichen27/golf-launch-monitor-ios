@@ -5,6 +5,9 @@ only refines a proposed DenseBall center. Visibility is a geometric proxy, not
 a measured mask. Errors are on returned, eligible centers in 192 px zones.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -227,6 +230,12 @@ def optimize(name, net, pairs, device, dense_loss):
 
 
 def train(root, device):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_ball.train")
+
+
+def _train_archived(root, device):
     import torch
 
     from vision.rtx_data import VIEWS

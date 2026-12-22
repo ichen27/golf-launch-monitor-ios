@@ -1,5 +1,8 @@
 """Score synthetic club tracks and the native impact solver, without camera detection."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import io
 import json

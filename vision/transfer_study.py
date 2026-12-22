@@ -1,5 +1,8 @@
 """Train the three fixed detector arms and write blind, per-seed predictions."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -64,6 +67,12 @@ def paired_check(rows):
 
 
 def train(folder, rows, out):
+    from vision.scene_policy import deprecated
+
+    deprecated("transfer_study.train")
+
+
+def _train_archived(folder, rows, out):
     packs = defaultdict(list)
     for row in rows:
         img, dy = frame(folder, row)

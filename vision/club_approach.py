@@ -11,6 +11,9 @@ the approach conditioned on that information. A whiff can have a valid club
 trace. Neither a trace nor this research prediction can launch or score a shot.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import struct
@@ -106,6 +109,12 @@ def join(records, answers, seen):
 
 
 def fit(x, y):
+    from vision.scene_policy import deprecated
+
+    deprecated("club_approach.fit")
+
+
+def _fit_archived(x, y):
     return ExtraTreesRegressor(
         n_estimators=125, min_samples_leaf=4, n_jobs=2, random_state=22
     ).fit(x, y)

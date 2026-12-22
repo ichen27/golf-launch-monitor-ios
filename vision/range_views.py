@@ -6,6 +6,9 @@ The USD layer and Kit capture share camera parameters. Pixel coordinates refer t
 images with (0, 0) at the centre of the upper left pixel.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import shutil

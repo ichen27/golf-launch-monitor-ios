@@ -20,6 +20,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from . import omni_eval
+else:
+    import omni_eval
+
 SCHEMA = "dimple-lead-ultrawide-v1"
 SHAPE = (37, 540, 960)
 TICKS = list(range(-12, 25))
@@ -156,6 +161,22 @@ def package(source, output, qp):
         or payload["renderer"] != "PathTracing"
     ):
         raise ValueError("Only complete unmarked RTX training captures may be packed")
+    omni_eval.require_receipt(payload.get("scene"))
+    offset = omni_eval.BAG_OFFSETS.get(payload.get("expansion_sha256"))
+    venue, start = source.name.split("-")
+    first = int(start)
+    manifest = source / "manifest.json"
+    if (
+        payload.get("face_sha256") != omni_eval.LEAD_FACE_HASH
+        or offset is None
+        or first < offset
+        or first + len(payload["clips"]) > offset + 10000
+        or not manifest.is_file()
+        or manifest.read_bytes() != metadata
+    ):
+        raise ValueError(
+            "Unapproved Lead motion package, face reference or camera batch"
+        )
     target = output / (source.name + ".tar")
     if target.exists():
         raise FileExistsError(target)
@@ -164,13 +185,14 @@ def package(source, output, qp):
         directory.mkdir()
         (directory / "source.json").write_bytes(metadata)
         details = []
-        for clip in payload["clips"]:
+        for index, clip in enumerate(payload["clips"], first):
             name = clip["file"]
             if (
                 not re.fullmatch(r"[A-Za-z0-9_-]+\.npz", name)
                 or clip["ticks"] != TICKS
                 or clip["view"] != "lead"
-                or clip["venue"] != source.name.split("-")[0]
+                or clip["venue"] != venue
+                or clip.get("seed") != 4 * index + omni_eval.VENUES.index(venue)
             ):
                 raise ValueError("Unexpected movie source")
             src = source / name

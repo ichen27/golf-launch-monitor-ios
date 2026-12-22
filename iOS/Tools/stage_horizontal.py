@@ -1,4 +1,4 @@
-"""Stage only the exports consumed by the horizontal capture pipelines."""
+"""Deprecated. Regression fixtures only. Stage only the exports consumed by the horizontal capture pipelines."""
 
 import json
 import math
@@ -315,6 +315,10 @@ def stage(root, resources, env):
 
 
 if __name__ == "__main__":
+    if not os.environ.get("DIMPLE_PARSER_FIXTURE_ROOT") or os.environ.get(
+        "PLATFORM_NAME"
+    ):
+        raise SystemExit("Deprecated. See docs/ENVIRONMENTS.md for current models.")
     try:
         stage(Path(sys.argv[1]), Path(sys.argv[2]), os.environ)
     except (ValueError, OSError) as error:

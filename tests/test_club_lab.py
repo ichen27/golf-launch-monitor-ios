@@ -35,7 +35,7 @@ class ModelBoundary(unittest.TestCase):
 
             def run(value):
                 return subprocess.run(
-                    ["bash", str(ROOT / "iOS/Tools/stage-models.sh")],
+                    ["bash", str(ROOT / "tests/archived-stage-fixtures.sh")],
                     env={
                         **os.environ,
                         "TARGET_BUILD_DIR": tmp,

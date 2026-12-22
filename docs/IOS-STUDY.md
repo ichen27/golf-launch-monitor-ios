@@ -1,5 +1,7 @@
 # Comparing camera models in Dimple
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The production default remains the general RGB detector, current spin estimator and bundled regulation profile. A separate set of **off-by-default** switches compares new components on the same movies. The study uses the normal iOS tracking and projection code. An accepted result can change a game score in an explicitly enabled build. Use replay first.
 
 ## What to compare

@@ -1,5 +1,8 @@
 """Matched trials around the ball. Distances in meters, angles in degrees."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import itertools
 from concurrent.futures import ProcessPoolExecutor

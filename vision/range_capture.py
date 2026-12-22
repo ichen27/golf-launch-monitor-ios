@@ -1,5 +1,8 @@
 """Capture shared, sharp shutter samples for one seven-iron range study in Isaac Sim."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import time

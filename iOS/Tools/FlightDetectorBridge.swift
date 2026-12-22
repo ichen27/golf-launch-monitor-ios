@@ -57,7 +57,8 @@ private func process(_ model: FlightDetector?) throws {
 do {
   let path = CommandLine.arguments.dropFirst().first
   let detector = try path.map { name -> FlightDetector in
-    guard let model = FlightDetector(data: try Data(contentsOf: URL(fileURLWithPath: name))) else {
+    guard let bytes = try CameraSource.checked(URL(fileURLWithPath: name), lead: false),
+      let model = FlightDetector(data: bytes) else {
       throw Invalid.weights
     }
     return model

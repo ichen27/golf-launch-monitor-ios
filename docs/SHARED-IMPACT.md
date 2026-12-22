@@ -1,5 +1,7 @@
 # Dimple shared impact model
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 **A shared network by itself enables comparisons.** The [seven-iron build](IRON-FLIGHT.md) also uses a private calibration profile to enable guarded flight selection. This section describes the base network. This version learns from numerical simulations. It reproduces nine predictions in Swift, but it has yet to demonstrate reliable spin across the cameras. In the simulated Close Trail replay, the camera calibration met both spin tolerances on 164 of 288 strikes. The confidence-aware model passed 116 and the previous model passed 52.
 
 ## Try it on a new shot

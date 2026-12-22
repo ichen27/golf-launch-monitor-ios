@@ -96,7 +96,15 @@ class ExpansionFitTests(unittest.TestCase):
         self.manifest["expansion_sha256"] = flight_study.digest(self.plan)
 
     def load(self, renders):
-        return fit.load_renders(renders, self.plan, self.cameras)
+        # Use an explicitly trusted synthetic test plan only in these tests.
+        with patch.object(
+            omni_eval, "EXPANSION_PLAN", self.manifest["expansion_sha256"]
+        ):
+            return fit.load_renders(renders, self.plan, self.cameras)
+
+    def test_local_self_consistent_plan_is_not_an_approved_capture(self):
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            fit.load_renders(self.render(), self.plan, self.cameras)
 
     def test_wrong_plan_or_replaced_trajectory_fails(self):
         with self.assertRaisesRegex(ValueError, "complete RTX"):
@@ -114,7 +122,8 @@ class ExpansionFitTests(unittest.TestCase):
         clips = self.load(self.render())
         rows, audit = fit.inventory(clips, self.field)
         self.assertEqual(audit["hashed_assets"], 12)
-        self.assertEqual(audit["families"], 480 + 60 + 1 + 1)
+        self.assertEqual(audit["families"], 2)
+        self.assertFalse(any(r["dataset"] in {"sensor", "patch"} for r in rows))
         self.assertEqual(
             {r["family_id"] for r in rows if r["dataset"] == "rtx-expansion"},
             {omni_eval.RELEASE},

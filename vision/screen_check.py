@@ -1,4 +1,4 @@
-"""Check heading recovery from frame zero of calibrated synthetic bursts."""
+"""Deprecated archive. Check heading recovery from frame zero of calibrated synthetic bursts."""
 
 import argparse
 import json

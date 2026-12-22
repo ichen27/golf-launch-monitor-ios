@@ -1,5 +1,7 @@
 # Trail-side impact
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 In Range, Course, Closest to the Pin or Shot Lab, choose **Trail side → Use the closer impact mount**, then **Driver** or **7 iron**. This mount assumes a right-handed swing and a plain white regulation ball. Choose **Foam** on the camera screen for unscored detection and replay only. For ordinary landscape video, use **Trail side → Set up camera** and the [standard Trail guide](../iOS/README.md#play-a-swing).
 
 <img src="../examples/trail-impact/range.jpg" alt="Trail side selected in Range" width="250"> <img src="../examples/trail-impact/setup.jpg" alt="Trail-side impact placement and club choice" width="250">

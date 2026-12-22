@@ -1,5 +1,8 @@
 """Fit a bounded second pass to frozen native portrait estimates on synthetic bursts."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -71,6 +74,12 @@ def choose(errors, correction):
 
 
 def fit(train, dev, destination):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_residual.fit")
+
+
+def _fit_archived(train, dev, destination):
     x, y, families = train
     a, b, other = dev
     if families & other:

@@ -1,5 +1,7 @@
 # Measuring launch from a single calibrated camera
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 **727 of 766 held-out regulation strikes passed (94.9%).** This is a synthetic benchmark with a calibrated camera and a known ball position. Real iPhone accuracy is unknown. The result covers launch speed and two angles. It does not establish carry, spin, distance or foam-ball accuracy.

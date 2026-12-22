@@ -1,5 +1,7 @@
 # SwingScope model design
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 The subsequent [ClubNet and SpinNet experiment](MOTION.md) tests an independent impact simulation and spinning ball textures. The original launch workflow below remains the reference for the iPhone prototype.

@@ -1,4 +1,4 @@
-"""Adapt frozen paired renders to the measurement scorecard."""
+"""Deprecated archive. Adapt frozen paired renders to the measurement scorecard."""
 
 import argparse
 import json

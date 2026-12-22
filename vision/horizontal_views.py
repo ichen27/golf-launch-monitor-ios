@@ -1,5 +1,8 @@
 """Compare closer landscape mounts with the same strikes, optics and shutter timing."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import math

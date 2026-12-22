@@ -1,5 +1,8 @@
 """Compare simulated hand-drawn dot layouts on matched, held-out spin bursts."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path

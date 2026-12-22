@@ -1,5 +1,7 @@
 # Portrait ball detection
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Dimple’s trail-arm camera looks downrange from beside the golfer’s hands. The [camera setup](DUAL-BALL.md) defines its position and the synthetic renderer. Three portrait-only networks operate on the grayscale area around the ball. Keep the existing detector and refiner for other camera placements.
 
 | Network | Training examples | Native model | Output |

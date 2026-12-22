@@ -9,6 +9,9 @@ must come from StrikeAudit with the same baseline StrikeFit and no neural
 refinements. Non-core dev panels stay out of model selection.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from dataclasses import dataclass
@@ -162,6 +165,12 @@ def tensors(samples):
 
 
 def train(data, large, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("strike_club_ml.train")
+
+
+def _train_archived(data, large, epochs):
     import torch
     from torch.nn import functional as F
 

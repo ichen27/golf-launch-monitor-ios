@@ -6,9 +6,11 @@ or launch from the list. The archived side markers were reviewed with the
 aid of reference times. This is a development replay, not a trigger test.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
-import hashlib
 import json
 import re
 import subprocess
@@ -17,11 +19,10 @@ from pathlib import Path
 import numpy as np
 
 from . import flight_observations as detector
-from . import flight_velocity
 from .continuous_camera import BEFORE, headers, profile
 from .flight_optics import TICKS, VIEWS
 from .flight_score import angles
-from .flight_study import digest, geometry, write
+from .flight_study import digest, write
 from .measurement_splits import check
 from .recorded_camera import extract
 
@@ -212,57 +213,9 @@ def observe(camera, tee_mm, pts, images, models, token):
 
 
 def predict(root, markers, weights, binary, output):
-    import cv2
-    import joblib
+    from vision.scene_policy import deprecated
 
-    cv2.setNumThreads(1)
-    frozen = json.loads((weights / "freeze.json").read_text())
-    if digest(binary) != frozen["bridge"] or any(
-        digest(weights / key) != frozen["artifacts"][key]
-        for key in ("observations.joblib", "velocity.json")
-    ):
-        raise ValueError("Model or bridge changed since freeze")
-    models = joblib.load(weights / "observations.joblib")
-    velocity = json.loads((weights / "velocity.json").read_text())
-    items = roster(markers)
-    output.mkdir(exist_ok=False, parents=True)
-    rows = []
-    for item in items:
-        video, camera, pts, provenance = setup(root, item)
-        row = dict(item, **provenance, pts=pts.tolist())
-        if np.any((np.diff(pts) > 375) | (np.diff(pts) < 125)):
-            row["native"] = dict(result="clockGap")
-        else:
-            images = frames(video, item["marker"], pts)
-            row["luma_sha256"] = hashlib.sha256(images).hexdigest()
-            row.update(
-                observe(
-                    camera, provenance["tee_mm"], pts, images, models, str(item["id"])
-                )
-            )
-        rows.append(row)
-        print(
-            f"{len(rows)}/{len(items)} {item['view']} • {len(row.get('ticks', []))} observations",
-            flush=True,
-        )
-    valid = [row for row in rows if "input" in row]
-    results = geometry(binary, [row["input"] for row in valid])
-    for row, fit in zip(valid, results, strict=True):
-        row["native"] = fit
-        corrected = flight_velocity.predict(velocity, row["input"], fit)
-        row["corrected"] = None if corrected is None else corrected.tolist()
-    write(output / "predictions.json", rows)
-    write(
-        output / "freeze.json",
-        dict(
-            predictions=digest(output / "predictions.json"),
-            markers=digest(markers),
-            source=digest(Path(__file__)),
-            model=digest(weights / "freeze.json"),
-            bridge=frozen["bridge"],
-            weights=frozen["artifacts"],
-        ),
-    )
+    deprecated("flight_field.predict")
 
 
 def paired(predictions, matches):

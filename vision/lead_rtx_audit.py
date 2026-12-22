@@ -169,7 +169,13 @@ def group(rows):
 
 def audit(root, verify_video=False, *, home=False):
     # inventory groups all repeats, including extra tee heights, by motion ID.
-    entries, _, receipt = lead_temporal.inventory(root, home=home)
+    return check_entries(
+        lead_temporal.inventory(root, home=home), verify_video=verify_video, home=home
+    )
+
+
+def check_entries(inventory, *, verify_video, home):
+    entries, _, receipt = inventory
     rows = []
     seeds = set()
     batches = {}

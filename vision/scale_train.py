@@ -1,5 +1,8 @@
 """Train and select checkpoints on separate synthetic impact bursts."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import math
@@ -70,6 +73,12 @@ def predict(net, images, base, device, batch=256):
 
 
 def train(root, name, device, epochs, batch, teachers=()):
+    from vision.scene_policy import deprecated
+
+    deprecated("scale_train.train")
+
+
+def _train_archived(root, name, device, epochs, batch, teachers=()):
     label = "student" if teachers else name
     target = root / f"{label}.pt"
     if (

@@ -1,4 +1,4 @@
-"""Compare saved predictions with a separate reference key. Include every attempt."""
+"""Deprecated archive. Compare saved predictions with a separate reference key. Include every attempt."""
 
 import argparse
 import json

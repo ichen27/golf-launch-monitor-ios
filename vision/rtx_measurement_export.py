@@ -1,5 +1,8 @@
 """Pack the audited 14 single-camera regression forests for the Dimple runtime."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import struct

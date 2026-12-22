@@ -84,7 +84,7 @@ class ControlTests(unittest.TestCase):
                 patch.object(data, "settings", return_value=params) as settings,
                 patch.object(metrics, "fit", side_effect=dummy_forest),
             ):
-                control.train(root)
+                control._train_archived(root)
                 labels.assert_called_once_with(root, "train")
                 settings.assert_called_once_with(root, "train")
             with (

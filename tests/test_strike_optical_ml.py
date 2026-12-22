@@ -92,7 +92,7 @@ class OpticalConfidenceTests(unittest.TestCase):
 
     @unittest.skipUnless(find_spec("torch"), "Optional PyTorch trainer")
     def test_training_excludes_development(self):
-        from vision.strike_optical_ml import train
+        from vision.strike_optical_ml import _train_archived as train
 
         self.row["split"] = "dev"
         with self.assertRaisesRegex(ValueError, "training shots only"):

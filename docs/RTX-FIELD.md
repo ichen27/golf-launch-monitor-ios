@@ -1,5 +1,7 @@
 # Omniverse delivery variations and iPhone replay
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The question is whether adding new NVIDIA RTX exposures improves the airborne ball estimates on existing iPhone recordings. The baseline is the [paired optical study](LOW-LIGHT-3D.md). Use the same cameras, image dimensions, proposal rules, brightness selector, confidence gates and Swift build for both detectors. This is a development comparison. It changes neither the installed application nor its bundled weights.
 
 ## Scope and accounting
