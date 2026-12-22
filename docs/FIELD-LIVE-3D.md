@@ -56,6 +56,24 @@ This measures coverage against a roster. It cannot determine launch error,
 detect unlogged events or establish why a trigger was missed. Keep this
 report separate from [the standard launch benchmark](LAUNCH-BENCHMARK.md).
 
+## First session with the Ultra Wide camera
+
+Use this [24-attempt roster](../examples/benchmark/lead-ultrawide-attempts.csv)
+for a first comparison. It schedules five shots and one practice swing per
+setup. Log only attempts actually made. Record the actual club, tee gap,
+ball, lighting, device orientation and TrackMan order separately. Leave
+every untriggered swing on the roster with an empty capture field.
+
+1. Open **Play → Shot Lab → Lead** with a regulation ball. Confirm **0.5× Ultra Wide** and **240 fps**. Mount the phone with the top edge left, aimed about 45° down. Keep the long edge level. Leave roughly two thirds of the image open toward the target.
+2. Start with the ball on the mat for automatic height. Complete target alignment. Use the same mount across all four blocks. Redo calibration after moving it.
+3. Start with a white 7-iron shot off the mat. Check Sessions and Clips for a burst and a playable movie before continuing. Check the 0.5× label again after a camera interruption.
+4. Finish the 7-iron block. Switch to Driver for two blocks at 35 and 40 mm if available. Finish with the 7-iron on a low tee. Set the **actual** gap from the mat to the bottom of the ball in Setup. Rename the row if you use a different height. Wait for Ready before each swing.
+5. For each practice control, leave the ball still and swing clear. Record any false read. Repeat with a second ball color or a different light level only after the baseline. Use new attempt IDs for extra swings.
+
+This first set measures feasibility. It cannot establish performance across players.
+Use an independent session for accuracy claims after tuning. Keep test sessions
+out of the training archive until their predictions and evaluation are frozen.
+
 ## Pair Lead attempts with TrackMan
 
 For the [0.5× Play setup](../iOS/README.md#lead-at-05-and-240-fps),
