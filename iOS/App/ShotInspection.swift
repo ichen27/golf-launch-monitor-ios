@@ -508,6 +508,13 @@ struct StereoDetails: View {
         if let rate = mount.trial.deliveredFPS {
           LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))
         }
+        if let motion = mount.trial.arMotion, let ar = mount.trial.ar {
+          LabeledContent("AR and motion difference",
+            value: String(format: "%.2f°", StereoTrial.ARMotion.degrees(ar.up, motion.baseline)))
+          if let peak = motion.drifts.max() {
+            LabeledContent("Peak tilt change", value: String(format: "%.2f°", peak))
+          }
+        }
         if let mapping = mount.trial.arMapping, let check = mount.trial.handoff {
           LabeledContent("Main frames checked", value: String(mapping.frameDriftPixels.count))
           if check.texturedTiles > 0 {

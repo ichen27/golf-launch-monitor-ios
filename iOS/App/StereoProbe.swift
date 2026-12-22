@@ -13,10 +13,12 @@ final class StereoProbe {
     var startupCadence: StereoCadence?
     var exposureSeconds: Double?
     var iso: Double?
+    var motionTime: Double? = nil
     // Only AR keeps prior observations. The last frame, exposure and cadence
     // stay in the original fields for stereo and for timing diagnostics.
     var earlierFrames: [StereoFrame] = []
     var earlierUps: [V3] = []
+    var earlierMotionTimes: [Double?] = []
   }
 
   /// Sample the end of one uninterrupted cadence window. Every callback still
@@ -49,6 +51,7 @@ final class StereoProbe {
       var result = sample
       result.earlierFrames = earlier.map(\.frame)
       result.earlierUps = earlier.map(\.up)
+      result.earlierMotionTimes = earlier.map(\.motionTime)
       earlier.removeAll()
       return .success(result)
     }
@@ -57,7 +60,7 @@ final class StereoProbe {
   let done: (Result<Sample, Error>) -> Void
   private var timing = StereoHandoffTiming()
   private var began: Double?
-  private let ar: Bool
+  let ar: Bool
   private var window = ARWindow()
 
   init(ar: Bool = false, done: @escaping (Result<Sample, Error>) -> Void) {
@@ -65,8 +68,8 @@ final class StereoProbe {
     self.done = done
   }
 
-  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, connection: AVCaptureConnection, rate: Int, up: V3)
-    -> Result<Sample, Error>?
+  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, connection: AVCaptureConnection,
+    rate: Int, up: V3, motionTime: Double?) -> Result<Sample, Error>?
   {
     let seconds = sample.presentationTimeStamp.seconds
     guard seconds.isFinite else { return .failure(Issue("Missing Main frame times.")) }
@@ -146,7 +149,7 @@ final class StereoProbe {
     let result = Sample(frame: frame, measured: measured, cadence: cadence,
       up: V3(up.x, -up.y, up.z), rate: rate, startupCadence: timing.startup,
       exposureSeconds: exposure.isFinite && exposure > 0 ? exposure : nil,
-      iso: iso.isFinite && iso > 0 ? iso : nil)
+      iso: iso.isFinite && iso > 0 ? iso : nil, motionTime: motionTime)
     return collectingAR ? window.add(result) : .success(result)
   }
 }

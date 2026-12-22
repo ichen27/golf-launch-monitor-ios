@@ -105,6 +105,41 @@ enum MatScanPosition: String, CaseIterable {
   }
 }
 
+/// Sample Core Motion during the AR hold so the switch can compare gravity
+/// from the same sensor on both sides. Neither images nor AR frames live here.
+struct MatScanMotion {
+  typealias Reading = (up: V3, time: Double)
+  private var samples = [Reading]()
+
+  mutating func observe(gravity: V3, time: Double) {
+    guard time.isFinite, time >= 0, abs(simd_length(gravity) - 1) < 0.02 else {
+      samples.removeAll()
+      return
+    }
+    if let last = samples.last {
+      if time == last.time { return }  // Two AR callbacks can read the same motion sample.
+      if time < last.time || time - last.time > 0.1 { samples.removeAll() }
+    }
+    // Match the Main camera's raw sensor axes (+Y up) before StereoProbe flips Y.
+    let up = simd_normalize(V3(gravity.y, -gravity.x, gravity.z))
+    samples.append((up, time))
+    if samples.count > 16 { samples.removeFirst() }
+  }
+
+  func reference(at frameTime: Double) -> Reading? {
+    // Both timestamps are seconds since boot. The latest motion reading can
+    // postdate the exposure by the camera delivery delay.
+    let recent = samples.filter { (-0.15...0.05).contains($0.time - frameTime) }
+    guard recent.count >= 3, let first = recent.first, let last = recent.last,
+      last.time - first.time >= 0.04,
+      let nearest = recent.min(by: { abs($0.time - frameTime) < abs($1.time - frameTime) }),
+      abs(nearest.time - frameTime) <= 0.05,
+      recent.allSatisfy({ simd_dot($0.up, nearest.up) >= cos(0.35 * Double.pi / 180) })
+    else { return nil }
+    return nearest
+  }
+}
+
 /// A single native, unrotated view for the transfer to Main. Copies of a
 /// snapshot share the one-use buffer so setup screens cannot retain pixels
 /// after the comparison. Only numeric geometry can enter a recording.
@@ -113,6 +148,15 @@ struct MatScanImage {
   let luma: [UInt8]
   let intrinsics: simd_float3x3
   let time: Double
+  var motionUp: V3? = nil
+  var motionTime: Double? = nil
+
+  var alignedMotionUp: V3? {
+    guard let motionUp, let motionTime, time >= 0, motionTime >= 0,
+      abs(motionTime - time) <= 0.05, abs(simd_length(motionUp) - 1) < 0.001
+    else { return nil }
+    return motionUp
+  }
 }
 
 private final class ScanReference: Equatable {
@@ -129,12 +173,15 @@ struct MatScanSnapshot: Equatable {
   private let a, b: V3?
   var hasPair: Bool { b != nil }
   var sensorUp: V3 { up }
+  private(set) var motionUp: V3?
   private var reference: ScanReference?
 
   @MainActor var hasReference: Bool { reference?.pending == true }
 
   @MainActor func withReference(_ image: MatScanImage) -> Self {
     var result = self
+    // Motion remains available to the recorder after the one-use image is consumed.
+    result.motionUp = image.alignedMotionUp
     let buffer = ScanReference(image)
     result.reference = buffer
     DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak buffer] in buffer?.image = nil }

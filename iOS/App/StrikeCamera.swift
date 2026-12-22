@@ -480,10 +480,12 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     guard time.isFinite else { return }
     let width = CVPixelBufferGetWidth(pixel)
     let fov = fieldOfView(sample, width: width)
-    let gravity = motion.deviceMotion?.gravity
+    let deviceMotion = motion.deviceMotion
+    let gravity = deviceMotion?.gravity
     let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
     if let probe = stereoProbe, let lens {
-      if let result = probe.read(sample, device: lens, connection: connection, rate: rate, up: up) {
+      if let result = probe.read(sample, device: lens, connection: connection,
+        rate: rate, up: up, motionTime: deviceMotion?.timestamp) {
         finishHandoff(probe, result)
       }
       // Never feed stationary comparison frames into shot history or tracking.

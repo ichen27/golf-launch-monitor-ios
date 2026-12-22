@@ -23,7 +23,8 @@ final class StrikeCaptureTests: XCTestCase {
         let frame = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1354, fy: 1354,
           cx: 960, cy: 540, pts: seconds)
         let sample = StereoProbe.Sample(frame: frame, measured: false, cadence: timing.cadence,
-          up: V3(sin(seconds), -cos(seconds), 0), rate: 240, startupCadence: timing.startup)
+          up: V3(sin(seconds), -cos(seconds), 0), rate: 240, startupCadence: timing.startup,
+          motionTime: seconds - 0.008)
         if let complete = window.add(sample) {
           result = try complete.get()
           break
@@ -33,6 +34,7 @@ final class StrikeCaptureTests: XCTestCase {
       let times = sample.earlierFrames.map(\.pts) + [sample.frame.pts]
       XCTAssertEqual(times.count, 5)
       XCTAssertEqual(sample.earlierUps.count, 4)
+      XCTAssertEqual(sample.earlierMotionTimes + [sample.motionTime], times.map { Optional($0 - 0.008) })
       XCTAssertEqual(sample.cadence.last, sample.frame.pts)
       XCTAssertTrue(sample.cadence.sustained240)
       let first = try XCTUnwrap(times.first)

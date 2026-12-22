@@ -494,6 +494,103 @@ final class StereoTrialTests: XCTestCase {
       return sample
     }
 
+    @MainActor func testARSeparatesMountedMotionFromFloorThroughReplay() throws {
+      // Recreate the 0.807° difference with a fixed mount and known projection.
+      var image = arTestImage(focal: 1370, cx: 955, cy: 728)
+      let pixels = Array(image.luma[(180 * 1920)..<(1260 * 1920)])
+      for position in [StereoCalibration.Position.behind, .lead, .trail, .closeTrail] {
+        let side: MatScanPosition = position == .behind ? .behind : position == .lead ? .lead : .trail
+        let pitch = position == .behind ? 17.63 : position == .lead ? 58.0 : position == .trail ? 25.0 : 52.38
+        func up(_ difference: Double) -> V3 {
+          let a = (pitch + difference) * .pi / 180
+          return position == .behind ? V3(-cos(a), 0, -sin(a)) : V3(0, cos(a), -sin(a))
+        }
+        let before = up(0.807)
+        image.motionTime = image.time - 0.012
+        image.motionUp = before
+        var sample = arSample(Array(repeating: pixels, count: 5), up: before, focal: 1355)
+        sample.motionTime = sample.frame.pts
+        sample.earlierMotionTimes = sample.earlierFrames.map { $0.pts }
+        let trial = StereoCheck.analyzeAR(image: image, position: side.rawValue, height: 0.9144,
+          up: up(0), sample: .success(sample), now: 11.1)
+        XCTAssertEqual(trial.version, 11)
+        XCTAssertEqual(trial.candidateMeters, 0.9144, trial.handoff?.reason ?? "no visual check")
+        XCTAssertEqual(try XCTUnwrap(trial.gravityDriftDegrees), 0, accuracy: 1e-5)
+        XCTAssertEqual(try XCTUnwrap(trial.arMotion?.drifts.count), 5)
+        var mount = StereoCalibration(trial: trial, position: position, manualHeightMeters: nil)
+          .snapshot(up: before, fps: 240, width: 1920, height: 1080)
+          .withBall(pixel: Pixel(position == .behind ? 720 : 479, 306), teeMeters: 0,
+            radiusMeters: radius, forward: nil)
+        let saved = try JSONDecoder().decode(StereoCalibration.self, from: JSONEncoder().encode(mount))
+        let space = try XCTUnwrap(SwingSpace.verified(saved))
+        XCTAssertLessThan(simd_distance(space.up, up(0)), 1e-6)
+        XCTAssertEqual(saved.captureUp, simd_normalize(before))
+        mount.observe(up: up(1.8))
+        mount.observe(up: before)
+        XCTAssertNil(mount.heightMeters)
+        XCTAssertNil(SwingSpace.verified(mount))
+
+        if position == .lead {
+          let scan = MatScanSnapshot.example(position: .lead).withReference(image)
+          let monitor = StrikeMonitor(scan: scan)
+          _ = scan.takeReference()
+          monitor.observePose(tilt: pitch + 0.807, roll: 0)
+          monitor.installStereo(trial)
+          XCTAssertTrue(monitor.usesStereo)
+          monitor.observePose(tilt: pitch + 2, roll: 0)
+          XCTAssertFalse(monitor.usesStereo)
+        }
+      }
+    }
+
+    func testARMotionOutlierStillRequiresFiveGoodViewsAndFreshReadings() throws {
+      var image = arTestImage(focal: 1370, cx: 955, cy: 728)
+      let pixels = Array(image.luma[(180 * 1920)..<(1260 * 1920)])
+      func sensor(_ angle: Double) -> V3 {
+        let a = angle * .pi / 180
+        return V3(-cos(a), 0, -sin(a))
+      }
+      let up = sensor(17.63)
+      image.motionUp = up
+      image.motionTime = image.time
+      var sample = arSample(Array(repeating: pixels, count: 5), up: up, focal: 1355)
+      sample.motionTime = sample.frame.pts
+      sample.earlierMotionTimes = sample.earlierFrames.map { $0.pts }
+      sample.earlierUps[1] = sensor(17.63 + 0.807)
+      func run(_ current: StereoProbe.Sample) -> StereoTrial {
+        StereoCheck.analyzeAR(image: image, position: "behind", height: 0.91, up: up,
+          sample: .success(current), now: 11.03)
+      }
+      let good = run(sample)
+      XCTAssertTrue(good.handoffPassed)
+      XCTAssertEqual(try XCTUnwrap(good.arMotion?.drifts.max()), 0.807, accuracy: 0.001)
+      var pan = sample
+      let frame = sample.earlierFrames[1]
+      pan.earlierFrames[1] = StereoFrame(width: frame.width, height: frame.height,
+        luma: Array(pixels.dropFirst(6)) + Array(pixels.prefix(6)), fx: frame.fx, fy: frame.fy,
+        cx: frame.cx, cy: frame.cy, pts: frame.pts)
+      XCTAssertFalse(run(pan).handoffPassed)
+      var tilted = sample
+      tilted.earlierUps[2] = tilted.earlierUps[1]
+      let rejected = run(tilted)
+      XCTAssertTrue(rejected.handoff?.accepted == true, "Retain image evidence even on a motion rejection")
+      XCTAssertNil(rejected.candidateMeters)
+      var edited = rejected
+      edited.invalidated = false
+      edited.gravityDriftDegrees = 0
+      XCTAssertFalse(edited.handoffPassed)
+      var stale = sample
+      stale.motionTime = 10
+      XCTAssertNil(run(stale).candidateMeters)
+      stale.earlierMotionTimes = [nil, nil, nil, nil]
+      XCTAssertNil(run(stale).candidateMeters)
+      image.motionTime = 9.8
+      let fallback = run(sample)
+      XCTAssertEqual(fallback.version, 10)
+      XCTAssertTrue(fallback.handoff?.accepted == true)
+      XCTAssertNil(fallback.candidateMeters)
+    }
+
     func testARFullSensorToMainCropAndMovement() throws {
       // Render a 4:3 sensor, then extract the 16:9 middle rows from the
       // same stationary scene. Add sensor noise and change the exposure.

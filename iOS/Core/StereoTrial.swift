@@ -153,9 +153,57 @@ struct StereoTrial: Codable {
     }
   }
 
+  /// Store both orientation sources. AR describes the floor. Only the change
+  /// in Core Motion relative to the mounted reading tests stand movement.
+  /// All vectors here use the same right/down/forward axes as Pair.up.
+  struct ARMotion: Codable {
+    let baseline: V3
+    let baselineTime: Double
+    let readings: [V3]
+    let times: [Double?]
+
+    static func degrees(_ a: V3, _ b: V3) -> Double {
+      let dot = simd_dot(simd_normalize(a), simd_normalize(b))
+      return acos(min(1, max(-1, dot))) * 180 / .pi
+    }
+
+    var drifts: [Double] { readings.map { Self.degrees(baseline, $0) } }
+
+    /// A repeated callback isn't another independent sensor observation.
+    /// Require four agreeing frames, including the final one, backed by at
+    /// least three different samples. All five images must still verify.
+    func supportedDrift(ar: ARMeasurement, frames: [Double]) -> Double? {
+      guard let reference = ar.reference, abs(simd_length(baseline) - 1) < 0.001,
+        baselineTime >= 0, abs(baselineTime - reference.pts) <= 0.05,
+        Self.degrees(baseline, ar.up) < 2,
+        readings.count == 5, times.count == 5, frames.count == 5,
+        readings.allSatisfy({ abs(simd_length($0) - 1) < 0.02 })
+      else { return nil }
+      var last = baselineTime
+      for i in times.indices {
+        guard let time = times[i], time > baselineTime, time >= last,
+          abs(time - frames[i]) <= 0.10,
+          time != last || (i > 0 && readings[i] == readings[i - 1]) else { return nil }
+        last = time
+      }
+      let angles = drifts
+      guard angles.allSatisfy({ $0 <= 1.25 }), let final = readings.last else { return nil }
+      let steady = readings.indices.filter {
+        angles[$0] <= 0.75 && Self.degrees(readings[$0], final) <= 0.35
+      }
+      guard steady.count >= 4, steady.contains(4),
+        Set(steady.compactMap { times[$0] }).count >= 3 else { return nil }
+      return steady.map { angles[$0] }.max()
+    }
+  }
+
+  var arMotion: ARMotion?
+  var motionReferenceUp: V3? { version == 11 ? arMotion?.baseline : referenceUp }
+  var usesARMapping: Bool { isAR && (version == 10 || version == 11) }
+
   var arMapping: ARMapping?
   var mappedLens: Lens? {
-    guard version == 10, let highSpeed, let crop = ar?.croppedLens, let cadence,
+    guard usesARMapping, let highSpeed, let crop = ar?.croppedLens, let cadence,
       let handoff, !invalidated else { return nil }
     return arMapping?.verifiedLens(main: highSpeed, crop: crop, measured: measuredIntrinsics,
       cadence: cadence, verification: handoff)
@@ -204,6 +252,12 @@ struct StereoTrial: Codable {
       guard pairs.isEmpty, floor == nil, ar.croppedLens != nil,
         let elapsed = switchSeconds, (0...12).contains(elapsed),
         abs(simd_length(ar.up) - 1) < 0.001, position.map(ar.supports) ?? true else { return false }
+      if version == 11 {
+        guard let arMapping, let supported = arMotion?.supportedDrift(ar: ar, frames: arMapping.frameTimes),
+          gravityDriftDegrees + 1e-6 >= supported else { return false }
+        return mappedLens != nil
+      }
+      guard arMotion == nil else { return false }
       if version == 10 { return mappedLens != nil }
       return version == 9 && arMapping == nil && (measuredIntrinsics || handoff?.usedReferenceIntrinsics == true)
     }
@@ -219,13 +273,12 @@ struct StereoTrial: Codable {
   }
 
   mutating func checkGravity(_ cameraUp: SIMD3<Double>) {
-    guard let reference = referenceUp, abs(simd_length(cameraUp) - 1) < 0.05,
+    guard let reference = motionReferenceUp, abs(simd_length(cameraUp) - 1) < 0.05,
       abs(simd_length(reference) - 1) < 0.05 else {
       invalidated = true
       return
     }
-    let cosine = simd_dot(simd_normalize(reference), simd_normalize(cameraUp))
-    let angle = acos(min(1, max(-1, cosine))) * 180 / .pi
+    let angle = ARMotion.degrees(reference, cameraUp)
     gravityDriftDegrees = max(angle, gravityDriftDegrees ?? 0)
     if angle > 0.75 { invalidated = true }
   }
@@ -301,7 +354,7 @@ struct StereoCalibration: Codable {
   /// Main setup matrix when the verified handoff established a common grid.
   var lens: StereoTrial.Lens? {
     let camera: StereoTrial.Lens?
-    if trial.isAR && trial.version == 10 {
+    if trial.usesARMapping {
       camera = trial.mappedLens
     } else {
       camera = trial.measuredIntrinsics ? trial.highSpeed :
@@ -346,7 +399,7 @@ struct StereoCalibration: Codable {
   /// proves a common optical frame, use the scanned plane for 3D geometry.
   var groundUp: V3? {
     guard let captureUp else { return nil }
-    guard trial.version == 10, let ar = trial.ar else { return captureUp }
+    guard trial.usesARMapping, let ar = trial.ar else { return captureUp }
     return simd_normalize(V3(ar.up.x, -ar.up.y, ar.up.z))
   }
 

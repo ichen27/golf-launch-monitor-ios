@@ -50,7 +50,7 @@ import simd
   nonisolated static func analyzeAR(image: MatScanImage?, position: String, height: Double,
     up: V3, sample: Result<StereoProbe.Sample, Error>, now: Double) -> StereoTrial {
     var trial = StereoTrial()
-    trial.version = 10
+    trial.version = image?.alignedMotionUp == nil ? 10 : 11
     let reference = image.map { frame -> StereoFrame in
       let m = frame.intrinsics
       return StereoFrame(width: frame.width, height: frame.height, luma: frame.luma,
@@ -69,15 +69,30 @@ import simd
       trial.highSpeedFailure = error.localizedDescription
     case .success(let current):
       trial.recordMain(current)
-      for direction in current.earlierUps { trial.checkGravity(direction) }
-      trial.checkGravity(current.up)
-      guard !trial.invalidated, current.rate == 240, current.cadence.sustained240 else { return trial }
+      guard current.rate == 240, current.cadence.sustained240 else { return trial }
       guard current.earlierUps.count == current.earlierFrames.count else {
         trial.highSpeedFailure = "Missing motion samples. Keep the phone steady and scan again."
         return trial
       }
       let frames = current.earlierFrames + [current.frame]
       var mapping = StereoTrial.ARMapping(frameTimes: frames.map(\.pts))
+      let readings = current.earlierUps + [current.up]
+      if let before = image?.alignedMotionUp, let time = image?.motionTime, let ar = trial.ar {
+        let motion = StereoTrial.ARMotion(baseline: V3(before.x, -before.y, before.z),
+          baselineTime: time, readings: readings, times: current.earlierMotionTimes + [current.motionTime])
+        trial.arMotion = motion
+        if let drift = motion.supportedDrift(ar: ar, frames: mapping.frameTimes) {
+          trial.gravityDriftDegrees = drift
+        } else {
+          trial.gravityDriftDegrees = motion.drifts.max()
+          trial.invalidated = true
+        }
+      } else {
+        // No reliable motion baseline. Keep the original conservative check.
+        for direction in readings { trial.checkGravity(direction) }
+      }
+      // Even if motion vetoes the transfer, report what the images showed.
+      // An accepted image match by itself can never authorize geometry.
       trial.handoff = StereoHandoff.arView(reference: reference, frames: frames, cadence: current.cadence,
         measured: current.measured, cropped: cropped, portrait: position == "behind", mapping: &mapping)
       trial.arMapping = mapping
@@ -201,6 +216,12 @@ extension StereoTrial {
     if configuredFPS == 120 { return floorFound + "Main ran at 120 fps. 3D setup needs 240 fps." }
     if let invalidation { return invalidation }
     if invalidated {
+      if isAR, handoff?.accepted == true {
+        return "The views matched, but motion readings didn’t confirm a steady stand. Let the phone settle and rescan."
+      }
+      if isAR, let handoff, !handoff.accepted {
+        return "Motion was uncertain. " + handoff.reason
+      }
       return floorFound + "Couldn’t confirm the phone stayed still. Keep the stand steady."
     }
     if let stillness, !stillness.accepted {

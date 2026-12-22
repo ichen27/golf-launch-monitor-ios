@@ -504,7 +504,7 @@ final class StrikeConfig {
     // to the original angle. Raw scan metadata alone cannot restore a mount.
     if trial.isAR, let h = calibration.heightMeters {
       if let scan = pendingScan, abs(scan.heightMeters - h) < 1e-6 {
-        calibration.observe(up: scan.sensorUp)
+        calibration.observe(up: scan.motionUp ?? scan.sensorUp)
       } else {
         calibration.invalidate("AR scan expired. Scan the mat again.")
       }
@@ -555,7 +555,7 @@ final class StrikeConfig {
     if pendingScan != nil || usesStereo {
       let pitch = tilt * .pi / 180, bank = roll * .pi / 180
       let up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
-      if let scan = pendingScan, !(simd_dot(scan.sensorUp, up) >= cos(0.75 * Double.pi / 180)) {
+      if let scan = pendingScan, !(simd_dot(scan.motionUp ?? scan.sensorUp, up) >= cos(0.75 * Double.pi / 180)) {
         pendingScan = nil
       }
       if var measured = stereo, measured.heightMeters != nil {

@@ -37,7 +37,16 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
-  private var stereoProbe: StereoProbe?
+  // AR samples Main frames as little as 32 ms apart. Request a fresh motion
+  // reading between them and restore the usual interval on every exit path.
+  private var motionInterval: Double { stereoProbe?.ar == true ? 1.0 / 60 : 0.05 }
+  private var stereoProbe: StereoProbe? {
+    didSet {
+      if stereoProbe?.ar == true || oldValue?.ar == true {
+        motion.deviceMotionUpdateInterval = motionInterval
+      }
+    }
+  }
 
   func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
     checkHandoff(ar: false, done)
@@ -608,7 +617,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard self.motion.isDeviceMotionAvailable else {
           throw Issue("Motion sensors unavailable.")
         }
-        self.motion.deviceMotionUpdateInterval = 0.05
+        self.motion.deviceMotionUpdateInterval = self.motionInterval
         self.motion.startDeviceMotionUpdates()
         self.lastPreview = -1
         self.lastScan = -Double.infinity
@@ -747,7 +756,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
     if let probe = stereoProbe, let device,
-      let result = probe.read(sample, device: device, connection: connection, rate: rate, up: up) {
+      let result = probe.read(sample, device: device, connection: connection,
+        rate: rate, up: up, motionTime: deviceMotion?.timestamp) {
       stereoProbe = nil
       applyExposureLimit()
       probe.done(result)
