@@ -1,5 +1,8 @@
 """Fine-tune the color detector on the shot matrix. Never read test crops."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -75,6 +78,12 @@ def collect(root, cache, workers, stream=False):
 
 
 def train(cache, prior, output, device, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("shot_train.train")
+
+
+def _train_archived(cache, prior, output, device, epochs):
     import torch
 
     from vision.detect import load, optimize

@@ -4,6 +4,9 @@ Only the training partition fits coefficients. Independent development clips
 decide whether an additional motion signal improves a particular reading.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -154,6 +157,12 @@ def family(train, dev, club):
 
 
 def train_model(train, dev):
+    from vision.scene_policy import deprecated
+
+    deprecated("trail_fit.train_model")
+
+
+def _train_model_archived(train, dev):
     if check(train, "train") & check(dev, "dev"):
         raise ValueError("Shared seeds between training and validation")
     return dict(

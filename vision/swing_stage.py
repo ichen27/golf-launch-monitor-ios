@@ -4,6 +4,9 @@ The host can use project() without loading OpenUSD or Isaac Sim. On the renderer
 put this file beside video_club_render.py and the input folder's two JSON files.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import numpy as np
 
 # Row-vector convention. prepare() rotates the character from Y up to Z up.

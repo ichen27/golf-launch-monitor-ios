@@ -1,4 +1,4 @@
-"""Score all matched camera attempts, keeping labels outside the native runners."""
+"""Deprecated archive. Score all matched camera attempts, keeping labels outside the native runners."""
 
 import argparse
 import csv

@@ -1,5 +1,8 @@
 """Render the locked v1 design. Keep the render tree away from inference."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path

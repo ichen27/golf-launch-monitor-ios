@@ -1,4 +1,4 @@
-"""Audit the nine-club numeric spin study with paired, two-axis face contacts."""
+"""Deprecated archive. Audit the nine-club numeric spin study with paired, two-axis face contacts."""
 
 import argparse
 import json

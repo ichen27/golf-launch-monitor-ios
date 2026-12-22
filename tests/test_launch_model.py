@@ -67,8 +67,8 @@ class LaunchStudyTests(unittest.TestCase):
             validate(rows, "audit")
 
     def test_learn_and_score_known_correction(self):
-        from vision.launch_model import fit
         from vision.launch_study import metrics
+        from vision.models.experimental.launch_model import _fit_archived as fit
 
         x = np.zeros((64, 17))
         bias = np.array([4.0, -0.3, 0.15])

@@ -1,4 +1,4 @@
-"""Export the offline delivery model as an optional private Swift asset."""
+"""Deprecated archive. Export the offline delivery model as an optional private Swift asset."""
 
 import argparse
 import csv

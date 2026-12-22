@@ -1,5 +1,8 @@
 """Generate disjoint rendered clips. Only RGB frames go to the image model."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from dataclasses import asdict

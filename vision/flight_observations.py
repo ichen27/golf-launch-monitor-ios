@@ -67,6 +67,12 @@ def proposals(base, frame):
 
 
 def fit(seeds):
+    from vision.scene_policy import deprecated
+
+    deprecated("flight_observations.fit")
+
+
+def _fit_archived(seeds):
     """Exposure-matched arms. The dark model sees the same launch count."""
     return fit_groups(optical_groups(seeds))
 
@@ -101,6 +107,12 @@ def optical_groups(seeds):
 
 
 def fit_groups(groups):
+    from vision.scene_policy import deprecated
+
+    deprecated("flight_observations.fit_groups")
+
+
+def _fit_groups_archived(groups):
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
 
     result = {}

@@ -383,10 +383,8 @@ if __name__ == "__main__":
     if args.mode == "build":
         build(root)
     elif args.mode == "render":
-        if not args.out:
-            parser.error("--out is required for rendering")
-        render(
-            root, args.out.resolve(), args.views, args.keys, args.width, args.samples
-        )
+        from vision.scene_policy import deprecated
+
+        deprecated("Blender gravity-only rendering")
     else:
         check(root)

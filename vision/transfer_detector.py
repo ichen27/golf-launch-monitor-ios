@@ -106,6 +106,12 @@ def examples(rgb, center):
 
 
 def learn(groups, seed):
+    from vision.scene_policy import deprecated
+
+    deprecated("transfer_detector.learn")
+
+
+def _learn_archived(groups, seed):
     """Hold tree budget and total weight fixed. Balance within each data source."""
     from sklearn.ensemble import ExtraTreesClassifier
 

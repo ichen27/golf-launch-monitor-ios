@@ -181,7 +181,6 @@ if __name__ == "__main__":
             )
         )
         raise SystemExit
-    args.output.mkdir(parents=True, exist_ok=False)
-    for f in sorted(args.predictions.glob("*.json")):
-        cue = synthetic(args.clips / f.stem, json.loads(f.read_text()))
-        (args.output / f.name).write_text(json.dumps(cue, allow_nan=False))
+    from vision.scene_policy import deprecated
+
+    deprecated("synthetic contact grid")

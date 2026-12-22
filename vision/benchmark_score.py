@@ -1,4 +1,4 @@
-"""Aggregate launch-v1 predictions. The scorer alone needs the answer key."""
+"""Deprecated archive. Aggregate launch-v1 predictions. The scorer alone needs the answer key."""
 
 import argparse
 import json

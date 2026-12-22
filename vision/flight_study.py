@@ -4,6 +4,9 @@ No caller-supplied images are accepted for fitting. A single audited Omniverse
 swing stays on the development side, including every view and exposure.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -144,6 +147,12 @@ def measured(binary, rows, reference_data, models):
 
 
 def train(root, rows, binary):
+    from vision.scene_policy import deprecated
+
+    deprecated("flight_study.train")
+
+
+def _train_archived(root, rows, binary):
     if rows != [r for r in inventory() if r["split"] == "train"]:
         raise ValueError("Unrecognized training inventory")
     seeds = sorted({row["seed"] for row in rows if row["dataset"] == "patch"})

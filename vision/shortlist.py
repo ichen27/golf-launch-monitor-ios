@@ -1,5 +1,8 @@
 """Pick three leaders plus low, rear and side-on controls before confirmation."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import json
 import sys
 from pathlib import Path

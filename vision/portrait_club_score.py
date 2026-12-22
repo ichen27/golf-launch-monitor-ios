@@ -1,4 +1,4 @@
-"""Score pre-contact localization after native inference on held-out clips."""
+"""Deprecated archive. Score pre-contact localization after native inference on held-out clips."""
 
 import argparse
 import csv

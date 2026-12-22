@@ -1,4 +1,4 @@
-"""Score complete matched panels. The native analyzer receives no answer files."""
+"""Deprecated archive. Score complete matched panels. The native analyzer receives no answer files."""
 
 import argparse
 import json

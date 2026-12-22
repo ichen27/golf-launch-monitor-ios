@@ -1,5 +1,8 @@
 """Run with Isaac Sim's python.sh on an RTX host using just the synthetic plan."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

@@ -5,6 +5,9 @@ place here. Launch stays fixed. Reference labels and archived spin are available
 only to the scorer. A missing launch cannot be rescued by the impact model.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import hashlib

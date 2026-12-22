@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from vision import model_source
 from vision.flight_field import METRICS, TIMEBASE, paired, roster, window
 from vision.flight_study import digest, geometry
 from vision.lead_club import speed_mph, summarize
@@ -37,6 +38,7 @@ def observe_lead(observe, frames, times, mount, rest, readout):
 def predict(events, baseline, movies, binary, weights, solver, output, readout_ms=0):
     if not 0 <= readout_ms <= 1000 / 240:
         raise ValueError("Expected a within-frame readout")
+    model_source.verify_model(weights, model_source.LEAD)
     panel = roster(events)
     prior = json.loads(baseline.read_bytes())
     selected = {r["id"]: (r, fit) for r, fit in prior if r["view"] == "lead"}

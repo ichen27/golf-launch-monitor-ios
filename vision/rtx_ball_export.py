@@ -1,5 +1,8 @@
 """Export the twelve frozen, camera-specific CNNs for Dimple's 192 px analysis zone."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

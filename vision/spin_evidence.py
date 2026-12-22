@@ -1,5 +1,8 @@
 """Frozen, offline comparisons of spin estimated from launch, club and strike."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

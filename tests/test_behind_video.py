@@ -43,8 +43,13 @@ class BehindVideoTests(unittest.TestCase):
             self.assertAlmostEqual(score, 1 / (1 + math.exp(-sign * 3 * weight)))
         self.assertEqual(fit(lines(self.rows[:2]))[0], model)
 
-    def test_unpenalized_bias_and_rendered_input(self):
+    def test_unverified_rendered_input_is_retired(self):
         rows = [sample(str(i), 1, i == 0, "rendered") for i in range(4)]
+        with self.assertRaisesRegex(ValueError, "Deprecated"):
+            fit(lines(rows))
+
+    def test_unpenalized_bias(self):
+        rows = [sample(str(i), 1, i == 0) for i in range(4)]
         model, _ = fit(lines(rows))
         self.assertAlmostEqual(model["bias"], math.log(1 / 3))
         self.assertAlmostEqual(predict(model, [1] * 8), 0.25)

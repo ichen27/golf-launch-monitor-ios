@@ -1,4 +1,4 @@
-"""Score native portrait windows, including misses, against a frozen video baseline."""
+"""Deprecated archive. Score native portrait windows, including misses, against a frozen video baseline."""
 
 import argparse
 import json

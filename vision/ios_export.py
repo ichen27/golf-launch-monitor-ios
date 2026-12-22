@@ -1,5 +1,8 @@
 """Export the local BallNet detector for optional use by the Swift app."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 

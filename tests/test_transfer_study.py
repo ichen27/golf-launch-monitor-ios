@@ -11,7 +11,8 @@ import numpy as np
 
 from vision import transfer_score, transfer_study
 from vision.transfer_departure import freeze, onset, times
-from vision.transfer_detector import SEEDS, detect, examples, learn, score
+from vision.transfer_detector import SEEDS, detect, examples, score
+from vision.transfer_detector import _learn_archived as learn
 from vision.transfer_score import compare, summarize, timing, upright
 from vision.transfer_study import ARMS, frame, infer, paired_check
 

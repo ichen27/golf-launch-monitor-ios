@@ -1,4 +1,4 @@
-"""Summarize frozen airborne observations. Internal development diagnostics only."""
+"""Deprecated archive. Summarize frozen airborne observations. Internal development diagnostics only."""
 
 import argparse
 import json

@@ -4,6 +4,9 @@ Run once in a new private directory. The test comparison is committed before
 reading its references. This is neither a camera test nor a launch-v1 score.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import csv
 import hashlib
@@ -204,6 +207,12 @@ def design(data, centers):
 
 
 def train(data, targets):
+    from vision.scene_policy import deprecated
+
+    deprecated("bag_flight.train")
+
+
+def _train_archived(data, targets):
     """Fit one shared multivariate ridge model on training only."""
     clubs = data["club"]
     require(targets.shape == (len(clubs), len(TARGETS)), "unaligned training targets")

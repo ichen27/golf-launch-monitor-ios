@@ -1,5 +1,8 @@
 """Deprecated. Learn regulation launch from simulated foam observations of the same club delivery."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -58,6 +61,12 @@ def predict(payload, x):
 
 
 def train(n, coefficients, *, extended=False):
+    from vision.scene_policy import deprecated
+
+    deprecated("foam.train")
+
+
+def _train_archived(n, coefficients, *, extended=False):
     require_count(n)
     import torch
     from torch import nn

@@ -1,4 +1,4 @@
-"""Encode synchronized, slowed crops of two matched swings for inspection."""
+"""Deprecated archive. Encode synchronized, slowed crops of two matched swings for inspection."""
 
 import argparse
 import json

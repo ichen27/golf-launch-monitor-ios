@@ -70,7 +70,7 @@ class BagFlightTests(unittest.TestCase):
 
     def test_inference_is_row_local_and_abstains(self):
         obs, truth = samples()
-        model = study.train(obs, truth)
+        model = study._train_archived(obs, truth)
         for i in range(study.CLUBS):
             np.testing.assert_array_equal(
                 model["prior"][i], np.median(truth[obs["club"] == i], axis=0)

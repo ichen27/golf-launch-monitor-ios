@@ -61,6 +61,12 @@ def adjust(model, inputs, estimate):
 
 
 def fit(samples, targets):
+    from vision.scene_policy import deprecated
+
+    deprecated("launch_model.fit")
+
+
+def _fit_archived(samples, targets):
     """Fit on all measured training strikes, with no access to test clips."""
     import torch
     from torch import nn

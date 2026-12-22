@@ -10,7 +10,8 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from vision.dual_model import apply, load, save, sha
-from vision.portrait_boost import PARAMETERS, boosted, fit, pack, shuffle_clubs
+from vision.portrait_boost import PARAMETERS, boosted, pack, shuffle_clubs
+from vision.portrait_boost import _fit_archived as fit
 from vision.portrait_export import HEADS, _forest
 
 

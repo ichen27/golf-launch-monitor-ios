@@ -6,6 +6,9 @@ A leaf uses two -1 sentinels and its strike probability. All left children
 are implicit. Preserve the trained forest's original summation order.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import struct

@@ -1,5 +1,8 @@
 """Train a selective optical ranker on new marker renders of the spin pilot."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json
@@ -181,6 +184,12 @@ def goal(event):
 
 
 def fit(pilot, seen):
+    from vision.scene_policy import deprecated
+
+    deprecated("portrait_optical_train.fit")
+
+
+def _fit_archived(pilot, seen):
     rows, targets = [], []
     count = 0
     for i, event in enumerate(split(pilot, "train", seen)):

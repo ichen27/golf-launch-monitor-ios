@@ -127,7 +127,7 @@ class CoverageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate(434, 4, **kwargs)
         with self.assertRaises(ValueError):
-            foam.train(434, [])
+            foam._train_archived(434, [])
         with self.assertRaises(ValueError):
             foam.audit({}, 434)
 

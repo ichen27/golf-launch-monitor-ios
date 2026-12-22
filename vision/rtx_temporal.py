@@ -1,5 +1,8 @@
 """Per-position causal strike classifiers. Decode full pairs before making decisions."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 
@@ -110,6 +113,12 @@ def load_models(path):
 
 
 def train(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_temporal.train")
+
+
+def _train_archived(root):
     import cv2
 
     cv2.setNumThreads(1)

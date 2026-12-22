@@ -1,5 +1,8 @@
 """Synthetic rear-view tracks, with a learnable inverse from pixels to launch."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -72,6 +75,12 @@ def features(tracks):
 
 
 def train(tracks, targets):
+    from vision.scene_policy import deprecated
+
+    deprecated("camera.train")
+
+
+def _train_archived(tracks, targets):
     values = features(tracks)
     center = values.mean(axis=0)
     scale = values.std(axis=0).clip(min=1e-8)

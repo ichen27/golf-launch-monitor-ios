@@ -4,6 +4,9 @@ This is a measurement sensitivity study conditional on one simulated world.
 Each condition changes the same columns in training and evaluation.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 
