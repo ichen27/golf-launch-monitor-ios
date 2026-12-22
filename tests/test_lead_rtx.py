@@ -20,7 +20,10 @@ from vision import lead_rtx as u
 
 class LeadCamera(unittest.TestCase):
     def test_explicit_batches_keep_order_and_cannot_cross_packages(self):
-        base, raised, high = sorted(u.BAG_OFFSETS, key=u.BAG_OFFSETS.get)
+        base, raised, high, driver = sorted(u.BAG_OFFSETS, key=u.BAG_OFFSETS.get)
+        self.assertEqual(u.batches(driver, start=30000, size=1), [range(30000, 30001)])
+        with self.assertRaises(ValueError):
+            u.batches(high, start=29999, size=2)
         self.assertEqual(u.batches(base), [range(2)])
         self.assertEqual(
             u.batches(raised, start=10000, groups=2),

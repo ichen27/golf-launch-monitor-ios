@@ -15,6 +15,11 @@ from vision.video_club_assets import _face
 
 
 class MotionTests(unittest.TestCase):
+    def test_invalid_sole_target_is_rejected_before_sampling(self):
+        for height in (-0.001, float("nan"), 0.03):
+            with self.assertRaisesRegex(ValueError, "sole height"):
+                motion._pose(None, "Driver", 1, 0, None, None, sole_at_impact_m=height)
+
     def test_monotone_clocks_preserve_contact_and_endpoints(self):
         for key, _, rate, _ in motion.VARIANTS:
             with self.subTest(variant=key):
@@ -59,6 +64,52 @@ class MotionTests(unittest.TestCase):
     "requires OpenUSD and the private coupled release",
 )
 class MotionReleaseTests(unittest.TestCase):
+    def test_driver_hits_both_tee_heights_with_planted_feet(self):
+        from pxr import Usd
+
+        from vision import omni_eval, sweep_plan, video_club_export
+
+        root = Path(os.environ["COUPLED_SCENES"])
+        omni_eval.preflight(root)
+        rig = root / "Rig"
+        source = Usd.Stage.Open(str(rig / "animated/Iron.usdc"))
+        rest = np.array(json.loads((rig / "shot.json").read_text())["ball_m"])
+        with TemporaryDirectory() as tmp:
+            tool = Path(tmp) / "Driver_R.usdc"
+            motion._wedge(rig / "assets/7i_R.usdc", tool, "Driver")
+            vertices = video_club_export.head_vertices(tool)
+            for k in (0, 1):
+                gap, sole = sweep_plan.strike_heights(
+                    "Driver", k, lead_driver_tees=True
+                )
+                ball = rest + [0, gap, 0]
+                rate = sweep_plan.RATES[k]
+                pose = motion._pose(
+                    source,
+                    "Driver",
+                    rate,
+                    sweep_plan.AIMS[k],
+                    ball,
+                    vertices,
+                    sole_at_impact_m=sole,
+                )
+                body, _, grip, axes = pose
+                joints, _ = motion._sample(source, motion._clock(rate))
+                np.testing.assert_allclose(
+                    body[:, [15, 19], 1], joints[:, [15, 19], 3, 1], atol=1e-5, rtol=0
+                )
+                self.assertAlmostEqual(
+                    grip[324, 1] + (vertices @ axes[324, 1]).min(), sole, places=6
+                )
+                path = Path(tmp) / f"driver{k}.usdc"
+                video_club_export.write(
+                    path, rig / "assets/blue_R.usdc", tool, 240, *pose
+                )
+                row = motion._check(path, "Driver", ball, vertices)
+                self.assertGreater(row["min_sole_mm"], 0)
+                self.assertLess(row["max_wrist_gap_mm"], 0.4)
+                self.assertLess(abs(row["delivery"]["contact_residual_mm"]), 0.001)
+
     def test_portable_skinned_renders_and_club_alignment(self):
         from pxr import Usd, UsdGeom
 
