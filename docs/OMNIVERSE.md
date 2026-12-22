@@ -1,5 +1,7 @@
 # Omniverse impact pilot
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [View the subsequent NVIDIA L40 renders](OMNI-RTX.md) for the corrected sole geometry, 1080p swing, exposure comparison and remaining limitations.
 
 See the [swing and camera study](SCENE-FIDELITY.md) for the later OpenUSD scenes, video and phone sample workflow.

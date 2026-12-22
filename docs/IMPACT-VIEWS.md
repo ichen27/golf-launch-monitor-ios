@@ -1,5 +1,7 @@
 # Where should the phone go for an unmarked ball?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Keep an 18° rear view as the control for physical tests. A wider view helped ball speed and elevation in this indoor simulation, but the current club tracker often lost the head before it could estimate delivery. No tested position produced an optical spin reading. The [current spin fallback](../iOS/Core/Spin.swift#L61-L88) takes ball speed, elevation and direction. It cannot use a clearer view of the face directly.
 
 [Watch four synchronized views](../examples/impact-views/comparison.mp4) · [Inspect a full-resolution example](../examples/impact-views/sample/0001-range) · [See the ball-only placement study](PLACEMENT.md)

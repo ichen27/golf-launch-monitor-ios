@@ -1,5 +1,7 @@
 # Retargeting measured swing variation
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [Motion profiles](../vision/omni_motion.py) let the [synthetic golfer](SWING-SCENES.md) follow timing and body changes derived from grouped inertial motion records. Use `quick`, `measured` or `extended` to vary how long the hands take to descend from their highest point. All three use measurements. Passing `None` preserves the previous rig. The change is visible in the windup and downswing. The last 45 ms of the approach, contact, ball flight and follow-through stay on the original trajectory.
 
 ## Run a comparison

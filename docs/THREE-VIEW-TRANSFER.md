@@ -1,5 +1,7 @@
 # Does a more realistic practice mat help find the ball?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 A small offline study of Behind, Trail and Lead. The question is whether adding synthetic examples improves ball localization on saved iPhone frames. The answer for this experiment is **no consistent improvement**. Leave the app, production weights and trigger alone.
 
 ## Results on recordings

@@ -1,5 +1,7 @@
 # Detecting a shot through temporary clubhead cover
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Two paths use the same principle. First observe a stationary ball, then look for evidence of departure. In [Behind on iPhone](CONTINUOUS-CAPTURE.md), the native analysis refines timing for the recorded movie. In this separate offline experiment, a learned classifier watches a chronological RGB stream and invokes an optical clock after a candidate strike. The experimental forest has no connection to game scoring. It operates on a selected zone. It does not find that zone in a full phone image.
 
 See [Dimple phone capture](DIMPLE-CAPTURE.md) for a separate native-resolution replay of the shared golfer on measured iPhone clocks. The original detector benchmark below is unchanged.

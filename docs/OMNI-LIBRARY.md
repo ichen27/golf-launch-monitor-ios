@@ -1,5 +1,7 @@
 # Recorded 7-iron swings and timing transfer
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 A single indoor swing supplies two camera views and a 21-joint inertial recording. The [library builder](../vision/omni_library.py) keeps each attempt intact. It writes full source-rate body tracks and a separate table of timing landmarks. The [comparison](../vision/omni_library_check.py) transfers two landmarks to the [existing body and club](OMNI-MOCAP.md). Individual body positions remain available in the private tracks. A timed avatar does not reproduce the source golfer's whole motion.
 
 ## Inputs and scope

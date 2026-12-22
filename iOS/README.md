@@ -1,8 +1,10 @@
 # SwingScope recorder
 
+**[Current camera and spin exports](../docs/ENVIRONMENTS.md)** supersede older packaging examples. All other synthetic environments and their model files are deprecated.
+
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-For the older Behind, Trail and Main-lens Lead models, follow the [Omniverse setup and rollback instructions](../docs/RTX-LIVE.md). Set `DIMPLE_RTX_DIR` at build time to the sealed private pack and keep the original models available. The [0.5× Lead model](#lead-at-05-and-240-fps) is staged separately.
+**Deprecated.** The older [three-camera RTX pack](../docs/RTX-LIVE.md) and its fallback exports cannot be included in current builds.
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
 
@@ -10,7 +12,7 @@ Open **More** for [**Record only**](#continuous-recording-for-field-tests), [**C
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
-[Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
+The earlier [Delivery model](../vision/models/README.md) is deprecated. Its club-based foam scoring and review are unavailable without a validated replacement. Foam shots can still be recorded.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
@@ -47,7 +49,7 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 
 The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. Six samples must agree within 10 mm for Behind or the larger of 15 mm and 1.5% for the sides. This checks repeatability. Version 12 (Behind), 13 (Main on the sides) and 14 (Lead Ultra Wide) save numeric evidence in `capture.stereo.trial.ballSetup`. The app discards setup images.
 
-For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older launch regressors remain available in historical and specialized paths. **Record only** continues recording independently of shot detection.
+For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
 
 ## Lead at 0.5× and 240 fps
 
@@ -359,38 +361,11 @@ For manual analysis in the simulator choose **Range → Preview controls → Rec
 
 ## Enable inference
 
-For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
-
-A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
-
-```sh
-python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
-python -m vision.ios_export private/matrix/shots.pt iOS/Fixtures
-```
-
-The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. An optional private `Fixtures/FlightProfile.json` contains the five regulation flight coefficients as a JSON array. For older local setups, the build extracts just these coefficients from `FoamModel.json` using Python 3. Without either file it uses the default coefficients.
-
-```sh
-python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/SpinModels.json
-```
-
-Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
+Use the Xcode settings in [the model guide](../docs/ENVIRONMENTS.md). Main requires `DIMPLE_FLIGHT_DETECTOR`, Ultra Wide Lead uses `DIMPLE_LEAD_TEMPORAL` and real-only spin uses `DIMPLE_SPIN_MODEL`. Each setting points to one private file with its original receipt beside it. No private exports belong in Fixtures. The bundled example videos are for offline replay only.
 
 ## Automatic trajectory detection
 
-For automatic 240 fps shots, install BallNet as described above and add the two [Core ML models](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ios-trajectory-v0.1.0) before building. Run from the repository root on macOS.
-
-```sh
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ios-trajectory-v0.1.0
-for model in DenseBall.bin PrecisionNet.bin; do
-  curl -fLsS "$URL/$model" -o "iOS/Fixtures/$model"
-done
-(cd iOS/Fixtures && shasum -a 256 -c ../../examples/trajectory/ios-SHA256SUMS)
-```
-
-DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
-
-BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
+**Deprecated.** The BallNet, DenseBall and PrecisionNet build paths and the prior spin ranker are excluded. Use [native 3D observations](../docs/NATIVE-DETECTOR.md) for current Main camera work.
 
 ## Record a paired shot
 

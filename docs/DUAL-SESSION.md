@@ -1,5 +1,7 @@
 # Field evaluation for two Dimple cameras
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 This protocol compares the [two recording modes](WHOLE-SWING-IOS.md) on a new right-handed virtual-range session with regulation balls. It runs the frozen models offline. A person marks the approximate impact time independently from the phone video. The results include missed captures and unusable clips but cannot measure an automatic trigger in a manual recording workflow.
 
 ## Before recording

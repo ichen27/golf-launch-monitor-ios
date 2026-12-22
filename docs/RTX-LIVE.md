@@ -1,5 +1,7 @@
 # Earlier Omniverse camera models
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The launch regressors described below are deprecated for live regulation play. [Live 3D tracking](LIVE-3D.md) uses [native ball observations](NATIVE-DETECTOR.md). The build retains the temporal trigger and independent contact checks. The remaining sections document earlier releases, saved recordings and offline comparisons. The camera toggle has been removed.
 
 ## How a shot reaches flight

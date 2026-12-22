@@ -1,5 +1,7 @@
 # Golf swing scenes for camera research
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [The follow-up study](SCENE-FIDELITY.md) adds photographic lighting, 13 club profiles, grouped body motion, surface contact checks and a simulated phone clip.
 
 [Watch the motion review](../examples/omniverse/scenes/scene-review.mp4) · [Download the animated course](../examples/omniverse/scenes/course-swing.usdc) · [Get six editable pose plans](../examples/omniverse/scenes/six-plans.zip)

@@ -1,5 +1,7 @@
 # Native 3D launch evaluation for build 122141
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 This is a field-test build. [Ball setup](LIVE-3D.md) supplies the distance
 scale and ground plane. A marked direction supplies the target axis.
 Neither a stable ball lock nor the number of detector hits proves that

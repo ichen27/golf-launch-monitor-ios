@@ -1,5 +1,7 @@
 # Low-light ball observations and 3D velocity
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 This offline experiment fits two pixel detectors for the first 100 ms of flight and a small correction to the velocity estimated by Dimple's Swift solver. It leaves the installed models, calibration checks, trigger, club and body reconstruction, and gameplay unchanged. The experiment assumes the resting ball, camera, ground orientation, target and approximate event time are known.
 
 ## Data boundary

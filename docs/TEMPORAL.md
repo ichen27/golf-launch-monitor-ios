@@ -1,5 +1,7 @@
 # How much does more training help a launch transformer?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [Download weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) · [Test scorecard](../examples/temporal/test.json) · [Development scorecard](../examples/temporal/development.json) · [Frozen study plan](../examples/temporal/PROTOCOL.md)
 
 **Keep the existing iOS models for now.** Raising the transformer training budget from 4,000 to 96,000 simulated clips reduced validation error on apparent diameter by about 26%. It produced six and seven more successful launches on the same 1,200 core strikes across the two training seeds. Both paired intervals include zero. This experiment leaves a small improvement plausible. It does not establish that the larger training run or attention is necessary.

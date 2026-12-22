@@ -2,7 +2,9 @@
 
 Use the private **coupled-7i-1** export for full-scene work. It pairs the shared golfer and seven-iron motion with the impact solve, three cameras, four venue layers and two flight solutions described in [the fairway study](FAIRWAY-DIVOT.md). There is one swing. Twelve views of it do not give twelve independent shots.
 
-The [earlier four venues](OMNIVERSE-VENUES.md), the impact-zone training corpus and the procedural full-scene pilot are separate historical studies. The same golfer or folder names can appear in multiple exports with different physics. Never substitute a procedural actor, a generic club or an older flight when something is missing.
+**Deprecated for all model use.** The [earlier four venues](OMNIVERSE-VENUES.md), the impact-zone training corpus and the procedural full-scene pilot are separate historical studies. The same golfer or folder names can appear in multiple exports with different physics. Never substitute a procedural actor, a generic club or an older flight when something is missing.
+
+See the [current model sources and approved motion packages](ENVIRONMENTS.md).
 
 ## Check the source locally first
 

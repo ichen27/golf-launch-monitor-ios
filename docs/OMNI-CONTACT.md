@@ -1,5 +1,7 @@
 # Club and ground interaction
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [The contact model](../vision/omni_contact.py) asks when the rendered club crosses the simulated surface. It leaves the ball flight, delivered club state, player movement and shot labels unchanged. An impact with the ground does not prove a strike. A practice swing can brush or cut turf beside a stationary ball.
 
 ## How the effect works

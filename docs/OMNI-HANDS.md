@@ -1,5 +1,7 @@
 # Golf grip geometry
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [The hand model](../vision/omni_hands.py) represents a right-handed golfer maintaining an overlapping grip. The gloved left hand sits closer to the butt. The right little finger rests over the left index finger. The left thumb runs under the fleshy base of the right thumb. Each digit has its own curved surface, with narrower tips and shallow changes of profile at the joints. A cuff on the lead hand and visible nails on the trail hand help distinguish them.
 
 ## Use in an OpenUSD stage

@@ -1,5 +1,7 @@
 # Locating the clubhead in upright video
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Dimple uses a small, optional Core ML model to find the visible center of the clubhead on each of five frames approaching contact. Look in **Clips → Measurement details** for **Clubhead model**, **Motion trace** (the existing fallback), or a declined trace. The five positions also appear in the swing replay. Earlier takeaway and later follow-through still use the motion tracker. The white moving edge and projected face remain separate estimates.
 
 This detector is for portrait regulation video. The earlier [ClubNet study](MOTION.md) used a different camera. The foam delivery network, marked-ball rotation, and regulation delivery estimates have separate inputs. In particular, the new tracker cannot establish contact, shaft pose, impact location, face angle or true 3D speed from these points. A review may show both a good track and delivery inferred from launch.
