@@ -34,3 +34,16 @@ Report attempts, triggers, saved recordings, resolved launches, scored flights a
 Look for `ball-3d-v1.json` beside the Behind clip, `analysis.live3D` in shot metadata, or `live3D` in Lead’s `capture.json` beside `frames.gray`. Check shot identity, position, calibration source, detector digest, event clock, observations and issue. Review writes `swing-3d-v1.json` when usable evidence exists. A failed trigger or interrupted write may leave video only or no recording. **Record only** provides continuous collection independently of shot detection.
 
 A failed native launch never selects a legacy launch regressor for scoring. Historical playback, separate manual studies, demos, foam and the specialized Close Trail impact mode retain their own paths and limitations.
+
+
+### Check the installed detector
+
+With the private weights staged, run
+`SwingScopeTests/LiveBall3DTests/testBundledBallDetectorThroughSavedLaunchInEveryPosition`
+on the simulator. This fixture exercises the actual app bundle, a six-sample
+ball report, a new pre-impact silhouette, 240 fps luma frames, the launch
+fit, JSON round trip and replay binding. It checks one 26 m/s launch at
+22° elevation and one stationary ball in each position. Missing weights
+skip this check in a source-only checkout. A skipped check does not qualify
+a device build. The fixture uses an ideal pinhole projection and known
+timing. It cannot measure the live trigger, camera blur or real shot error.

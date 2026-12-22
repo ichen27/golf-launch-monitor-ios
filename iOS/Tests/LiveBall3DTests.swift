@@ -309,3 +309,69 @@ extension LiveBall3DTests {
     XCTAssertNil(shot.launchForPlay, "The stale launch and projection cannot override a no-read")
   }
 }
+
+extension LiveBall3DTests {
+  /// Drive the app's installed model from pixels, including the independent
+  /// address check and the saved-shot validation. This is an idealized
+  /// pinhole fixture, not a measurement of accuracy on a phone.
+  func testBundledBallDetectorThroughSavedLaunchInEveryPosition() throws {
+    try XCTSkipUnless(Bundle.main.url(forResource: "FlightDetector", withExtension: "json") != nil,
+      "Supply the private flight detector for the device build check.")
+    XCTAssertNotNil(FlightDetector.installed)
+    let fingerprint = try XCTUnwrap(FlightDetector.fingerprint)
+    for view in [StereoCalibration.Position.behind, .trail, .lead] {
+      var c = camera(view)
+      c.readout = 0
+      let mount = StereoCalibration(trial: try trial(view), position: view, manualHeightMeters: nil)
+        .snapshot(up: c.up, fps: 240, width: 1920, height: 1080)
+        .withBall(pixel: c.ball, teeMeters: c.tee, radiusMeters: radius, forward: nil)
+      let setup = LiveBall3D.Setup(position: view, measured: mount, manual: false, camera: c, hasAim: true)
+      let space = try setup.resolve()
+      let forward = try XCTUnwrap(space.forward)
+      let speed = 26.0, loft = 22.0 * Double.pi / 180
+      let velocity = speed * (forward * cos(loft) + space.up * sin(loft))
+      func image(at time: Double) throws -> [UInt8] {
+        let t = max(0, time)
+        let center = space.rest + velocity * t - space.up * (4.903325 * t * t)
+        let pixel = try XCTUnwrap(space.project(center))
+        let r = space.fx * radius / center.z
+        var luma = [UInt8](repeating: 75, count: 960 * 540)
+        let left = max(0, Int(floor(pixel.x - r)) - 1), top = max(0, Int(floor(pixel.y - r)) - 1)
+        let right = min(960, Int(ceil(pixel.x + r)) + 2), bottom = min(540, Int(ceil(pixel.y + r)) + 2)
+        guard left < right, top < bottom else { return luma }
+        for y in top..<bottom {
+          for x in left..<right {
+            let edge = r - hypot(Double(x) - pixel.x, Double(y) - pixel.y)
+            luma[960 * y + x] = UInt8(75 + 155 * min(1, max(0, edge + 0.5)))
+          }
+        }
+        return luma
+      }
+      let burst: [FlightDetector.Frame] = try (-3...24).map { tick in
+        let time = Double(tick) / 240
+        return (time, try image(at: time))
+      }
+      let id = UUID()
+      let result = LiveBall3D.measure(setup, event: 1, frames: burst, shotID: id)
+      let data = try JSONEncoder().encode(result)
+      let saved = try JSONDecoder().decode(LiveBall3D.self, from: data)
+      let status = "\(view), \(saved.observations.count) observations, \(saved.issue ?? "resolved")"
+      XCTAssertEqual(saved.weightsSHA256, fingerprint)
+      XCTAssertNotNil(saved.verifiedSpace(for: id, at: view, mount: mount), status)
+      XCTAssertNil(saved.verifiedSpace(for: UUID(), at: view, mount: mount))
+      XCTAssertNotNil(saved.addressCheck, status)
+      XCTAssertGreaterThanOrEqual(saved.observations.count, 4, status)
+      if let launch = saved.launch {
+        XCTAssertEqual(launch.mph, speed / 0.44704, accuracy: 3, status)
+        XCTAssertEqual(launch.elevation, 22, accuracy: 1.5, status)
+        XCTAssertEqual(launch.direction, 0, accuracy: 1.5, status)
+      } else {
+        XCTFail(status)
+      }
+      let still = burst.map { ($0.time, burst[0].luma) }
+      let noRead = LiveBall3D.measure(setup, event: 1, frames: still, shotID: UUID())
+      XCTAssertNil(noRead.launch)
+      XCTAssertNotNil(noRead.issue)
+    }
+  }
+}
