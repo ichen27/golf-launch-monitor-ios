@@ -12,6 +12,13 @@ struct PracticeShot {
   let range: Bool
   let path: [CGPoint]
 
+  // Keep a carry even when the saved flight is missing or malformed. A trace
+  // must have finite metre coordinates and some horizontal extent to draw.
+  var hasFlight: Bool {
+    path.count > 1 && path.allSatisfy { (0...1000).contains($0.x) && abs($0.y) <= 1000 }
+      && path.contains { $0.x > 0 }
+  }
+
   // A round can include demo, imported or review-only records. Never use a
   // club selected after the shot to fill in a missing capture label.
   static func collect(_ shots: [Shot], rounds: [RoundRecord], owner: UUID?) -> [Self] {
@@ -47,11 +54,15 @@ struct CarrySummary {
   let average: Double
   let withinFive: Int
 
+  static func inBand(_ yards: Double, around mean: Double) -> Bool {
+    abs(yards - mean) <= 5
+  }
+
   init?(_ yards: [Double]) {
     guard !yards.isEmpty, yards.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
     let mean = yards.reduce(0, +) / Double(yards.count)
     average = mean
-    withinFive = yards.filter { abs($0 - mean) <= 5 }.count
+    withinFive = yards.filter { Self.inBand($0, around: mean) }.count
   }
 }
 
@@ -61,6 +72,23 @@ struct ClubCarry: Identifiable {
   private var summary: CarrySummary? { CarrySummary(shots.map(\.yards)) }
   var average: Double { summary?.average ?? 0 }
   var withinFive: Int { summary?.withinFive ?? 0 }
+
+  // The library is newest first. Both charts read left to right, oldest first.
+  var recentCarries: [PracticeShot] { Array(shots.prefix(20).reversed()) }
+  var recentFlights: [PracticeShot] { recentCarries.filter(\.hasFlight) }
+  var latestHasFlight: Bool { shots.first?.hasFlight == true }
+
+  // Compare adjacent tens against the same unrounded mean as the headline,
+  // even when more than twenty shots contributed to that mean.
+  var comparison: (previous: Int, latest: Int)? {
+    guard shots.count >= 20 else { return nil }
+    let mean = average
+    let recent = recentCarries
+    func hits(_ group: ArraySlice<PracticeShot>) -> Int {
+      group.filter { CarrySummary.inBand($0.yards, around: mean) }.count
+    }
+    return (hits(recent.prefix(10)), hits(recent.suffix(10)))
+  }
 }
 
 struct PracticeProgress {
