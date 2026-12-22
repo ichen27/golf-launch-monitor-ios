@@ -221,7 +221,7 @@ final class Session: ObservableObject {
     trailStereoNote = "Keep the mat clear and the phone still."
     camera.stop()
     format = nil
-    check.run(camera: camera, startMain: { [weak self] in
+    check.run(camera: camera, horizontal: true, startMain: { [weak self] in
       guard let self, self.request == token, self.trailStereoState == .checking else { return }
       self.trailStereoNote = "Checking the high-speed camera view…"
       self.openTrailCamera(token, probing: true)

@@ -28,6 +28,46 @@ final class StereoHandoffTests: XCTestCase {
       cx: principal, cy: 107.5, pts: 2)
   }
 
+  func testExposureNeedsContinuousReadingsForEachLens() {
+    var main = StereoExposureStability(), ultra = StereoExposureStability()
+    for i in 0..<30 {
+      let time = 1 + Double(i) / 30
+      let iso = i.isMultiple(of: 2) ? 100.0 : 104.0
+      XCTAssertEqual(main.observe(time: time, duration: 0.015, iso: iso), i >= 9)
+      XCTAssertFalse(ultra.observe(time: time, duration: 0.015, iso: 100 + Double(i)))
+    }
+    XCTAssertFalse(main.observe(time: 2, duration: 0.016, iso: 100))
+    main = StereoExposureStability()
+    for i in 0..<10 {
+      XCTAssertFalse(main.observe(time: 3 + Double(i) / 100, duration: 0.016, iso: 100))
+    }
+  }
+
+  func testExposureRejectsCompensatingChangesAndRecoversAfterSettling() {
+    var lens = StereoExposureStability()
+    for i in 0..<20 {
+      let iso = 100 + Double(i)
+      XCTAssertFalse(lens.observe(time: 1 + Double(i) / 30, duration: 2 / iso, iso: iso))
+    }
+    for i in 0..<10 {
+      XCTAssertEqual(lens.observe(time: 2 + Double(i) / 30, duration: 0.012, iso: 150), i >= 9)
+    }
+  }
+
+  func testExposureRestartsAfterBadSamplesAndTimeDiscontinuities() {
+    var stable = StereoExposureStability()
+    for i in 0...30 { _ = stable.observe(time: 1 + Double(i) / 30, duration: 0.01, iso: 100) }
+    let invalid: [(Double, Double, Double)] = [
+      (2, 0.01, 100), (1.99, 0.01, 100), (2.1, 0.01, 100), (.nan, 0.01, 100),
+      (2.03, .infinity, 100), (2.03, 0, 100), (2.03, 0.01, .nan), (2.03, 0.01, -1)
+    ]
+    for (time, duration, iso) in invalid {
+      var lens = stable
+      XCTAssertFalse(lens.observe(time: time, duration: duration, iso: iso))
+      XCTAssertFalse(lens.observe(time: 2.06, duration: 0.01, iso: 100))
+    }
+  }
+
   func testStationarySetupCanPairEveryPhaseAtThirtyFPS() {
     // Sweep one complete frame interval, including the half-frame blind spot.
     var failed = [Int]()

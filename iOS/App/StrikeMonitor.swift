@@ -426,7 +426,7 @@ final class StrikeConfig {
     pose = nil
     rate = 0
     refresh()
-    stereoCheck.run(release: camera.releaseForScan, startMain: { [weak self] in
+    stereoCheck.run(horizontal: true, release: camera.releaseForScan, startMain: { [weak self] in
       self?.camera.start()
     }, probe: camera.checkStereoHandoff) { [weak self] trial in
       guard let self, self.active, self.checkingStereo else { return }

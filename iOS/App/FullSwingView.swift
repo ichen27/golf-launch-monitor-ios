@@ -228,7 +228,7 @@ struct PortraitStripPreview {
     stop()
     autoStereo = false
     stereoProgress = "Checking Main and Ultra Wide…"
-    stereoCheck.run(camera: camera) { [weak self] in
+    stereoCheck.run(camera: camera, horizontal: viewpoint != .trailArm) { [weak self] in
       self?.stereoProgress = "Switching to Main and measuring frame rate…"
       self?.start()
     } finish: { [weak self] result in

@@ -27,6 +27,7 @@ struct StereoPairingStats: Codable {
   var focusWaits = 0, exposureWaits = 0, motionWaits = 0
   var formatRejects = 0, timestampRejects = 0, skewRejects = 0
   var matchedTimes = 0, frameRejects = 0, acceptedPairs = 0
+  var stableExposurePairs: Int?
   var minimumSkewSeconds: Double?
   var maximumPairedSkewSeconds: Double?
 
@@ -49,6 +50,36 @@ struct StereoPairingStats: Codable {
     if worst == timing { return prefix + "Camera timing didn’t match. Retry stereo." }
     if worst == formatRejects { return prefix + "Unexpected camera format. Retry stereo." }
     return prefix + "Couldn’t read both cameras’ lens data. Retry stereo."
+  }
+}
+
+/// Continuous readings for one 30 fps setup lens. Compare shutter and ISO
+/// separately so changes in one cannot hide opposite changes in the other.
+struct StereoExposureStability {
+  private var first = 0.0, last = 0.0
+  private var count = 0
+  private var low = SIMD2<Double>(repeating: .infinity)
+  private var high = SIMD2<Double>.zero
+
+  mutating func observe(time: Double, duration: Double, iso: Double) -> Bool {
+    guard time.isFinite, time > last, duration.isFinite, duration > 0, iso.isFinite, iso > 0
+    else {
+      self = Self()
+      return false
+    }
+    let reading = SIMD2(duration, iso)
+    low = simd_min(low, reading)
+    high = simd_max(high, reading)
+    // Bound the entire run, not just adjacent changes during a slow ramp.
+    if count == 0 || time - last > 0.050 || (high / low).max() > 1.05 {
+      first = time
+      count = 0
+      low = reading
+      high = reading
+    }
+    last = time
+    count += 1
+    return count >= 10 && time - first >= 0.290
   }
 }
 

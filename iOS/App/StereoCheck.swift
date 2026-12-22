@@ -24,13 +24,13 @@ import simd
     return true
   }
 
-  func run(camera: Camera, startMain: @escaping () -> Void,
+  func run(camera: Camera, horizontal: Bool = false, startMain: @escaping () -> Void,
     finish: @escaping (StereoTrial) -> Void) {
-    run(release: { ready in camera.releaseForScan { ready() } },
+    run(horizontal: horizontal, release: { ready in camera.releaseForScan { ready() } },
       startMain: startMain, probe: camera.checkStereoHandoff, finish: finish)
   }
 
-  func run(release: (@escaping () -> Void) -> Void, startMain: @escaping () -> Void,
+  func run(horizontal: Bool, release: (@escaping () -> Void) -> Void, startMain: @escaping () -> Void,
     probe: @escaping (@escaping (Result<StereoProbe.Sample, Error>) -> Void) -> Void,
     finish: @escaping (StereoTrial) -> Void) {
     let id = UUID()
@@ -38,7 +38,7 @@ import simd
     release { [weak self] in
       guard let self, self.token == id else { return }
       self.collecting = true
-      self.capture.start { [weak self] result, pairing in
+      self.capture.start(horizontal: horizontal) { [weak self] result, pairing in
         guard let self else { return }
         self.collecting = false
         self.cancelling = false
