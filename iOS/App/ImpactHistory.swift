@@ -388,8 +388,8 @@ private struct ImpactPlayback: View {
           Text(String(format: "Stereo lens height %.1f cm", height * 100))
             .font(.footnote).foregroundStyle(quiet)
         } else {
-          Text("Stereo height unused · \(item.metadata.close == true ? "Fixed mount" : "Entered height")")
-            .font(.footnote).foregroundStyle(quiet)
+          let fallback = item.metadata.close == true ? "Fixed mount" : "Entered height"
+          Text(fallback + " · " + calibration.setupFailure).font(.footnote).foregroundStyle(quiet)
         }
       }
       if let ball = item.metadata.practiceBall {

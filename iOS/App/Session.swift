@@ -244,10 +244,7 @@ final class Session: ObservableObject {
     trailStereo = mount
     guard let height = mount.heightMeters else {
       trailStereoState = .unavailable
-      let failure = trial.captureFailure ?? trial.highSpeedFailure ?? mount.invalidationReason
-      let mismatch = [trial.stillness, trial.handoff].compactMap { $0 }.first { !$0.accepted }
-      let floorIssue = trial.floor?.accepted == false ? trial.floor?.reason : nil
-      trailStereoNote = failure ?? mismatch?.reason ?? floorIssue ?? "Couldn’t verify the view or height."
+      trailStereoNote = mount.setupFailure
       return
     }
     if nominalFocal == nil { nominalFocal = calibration.focal }

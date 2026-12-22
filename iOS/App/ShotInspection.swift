@@ -503,9 +503,7 @@ struct StereoDetails: View {
             Text("Estimated at rest from the floor, tee height and ball size.").foregroundStyle(quiet)
           }
         } else {
-          Text(mount.invalidationReason ?? mount.trial.captureFailure ?? mount.trial.highSpeedFailure
-            ?? mount.trial.floor.flatMap { $0.accepted ? nil : $0.reason }
-            ?? "No verified stereo calibration for this shot.").foregroundStyle(quiet)
+          Text(mount.setupFailure).foregroundStyle(quiet)
         }
         if let rate = mount.trial.deliveredFPS {
           LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))

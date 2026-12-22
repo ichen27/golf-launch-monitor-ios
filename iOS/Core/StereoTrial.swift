@@ -56,7 +56,7 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 3
+  var version = 4
   var id = UUID()
   var date = Date()
   var pairs: [Pair] = []

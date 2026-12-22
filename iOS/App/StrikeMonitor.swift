@@ -405,19 +405,7 @@ final class StrikeConfig {
 
   var stereoIssue: String? {
     guard let stereo, !usesStereo else { return nil }
-    let trial = stereo.trial
-    if let reason = stereo.invalidationReason ?? trial.captureFailure ?? trial.highSpeedFailure {
-      return reason
-    }
-    if trial.invalidated { return "The phone moved during setup. Steady it and retry." }
-    if trial.configuredFPS == 120 { return "Main is running at 120 fps. Use an entered height." }
-    if trial.configuredFPS != 240 || trial.cadence?.sustained240 != true {
-      return "Stereo requires a steady 240 fps Main stream."
-    }
-    if let still = trial.stillness, !still.accepted { return still.reason }
-    if let match = trial.handoff, !match.accepted { return match.reason }
-    if let floor = trial.floor, !floor.accepted { return floor.reason }
-    return "No verified stereo height. Retry or use the original setup."
+    return stereo.setupFailure
   }
 
   func checkStereo() {

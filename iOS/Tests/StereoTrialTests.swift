@@ -73,6 +73,60 @@ final class StereoTrialTests: XCTestCase {
     return result
   }
 
+  func testSetupSeparatesStillnessAndHighSpeedViewFromFloor() {
+    let weak = "Too few reliable matches. Show more of the mat or improve lighting."
+    let narrow = "Matches are too close together. Include more of the mat and its edges."
+    var trial = verified()
+    trial.stillness = StereoHandoffResult(reason: weak)
+    trial.handoff = StereoHandoffResult(reason: narrow)
+    var mount = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: 1)
+    let initial = trial.setupMessage(calibration: mount)
+    XCTAssertTrue(initial.contains("Floor detected. Stereo height wasn’t used."))
+    XCTAssertTrue(initial.contains("before switching"))
+    XCTAssertTrue(initial.contains(weak))
+    XCTAssertFalse(initial.contains(narrow))
+    XCTAssertFalse(initial.contains("94.1 cm"))
+    trial.stillness = StereoHandoffResult(accepted: true)
+    mount = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: 1)
+    let handoff = trial.setupMessage(calibration: mount)
+    XCTAssertTrue(handoff.contains("Main view at 240 fps"))
+    XCTAssertTrue(handoff.contains(narrow))
+    XCTAssertTrue(handoff.contains(mount.setupFailure))
+    XCTAssertFalse(handoff.contains("94.1 cm"))
+    XCTAssertNil(mount.heightMeters)
+  }
+
+  func testSetupExplainsFailedFloorAndCaptureWithoutReportingHeight() {
+    var trial = verified()
+    trial.floor = StereoFloorResult(reason: "Lighting varies across the mat.")
+    let mount = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: nil)
+    let message = trial.setupMessage(calibration: mount)
+    XCTAssertTrue(message.contains("Couldn’t verify the floor."))
+    XCTAssertTrue(message.contains("Lighting varies across the mat."))
+    XCTAssertFalse(message.contains("Floor detected"))
+    XCTAssertFalse(message.contains("Main view at 240 fps"))
+    trial.captureFailure = "Both rear cameras are unavailable."
+    XCTAssertTrue(trial.setupMessage(calibration: nil).contains("Both rear cameras are unavailable."))
+    XCTAssertFalse(trial.setupMessage(calibration: nil).contains("Lighting varies"))
+  }
+
+  func testSetupReportsRateBeforeGenericMismatchAndIgnoresNominalComparison() {
+    var trial = verified()
+    trial.nominalHandoff = StereoHandoffResult(reason: "Comparison only")
+    var mount = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: nil)
+    let good = trial.setupMessage(calibration: mount)
+    XCTAssertTrue(good.contains("Stereo height 94.1 cm"))
+    XCTAssertFalse(good.contains("Comparison only"))
+    trial.configuredFPS = 120
+    trial.cadence = cadence(fps: 120)
+    trial.handoff = StereoHandoffResult(reason: "Generic mismatch")
+    mount = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: nil)
+    let slow = trial.setupMessage(calibration: mount)
+    XCTAssertTrue(slow.contains("120 fps"))
+    XCTAssertFalse(slow.contains("Generic mismatch"))
+    XCTAssertFalse(slow.contains("94.1 cm"))
+  }
+
   func testMountFreezesAtAddressAndRejectsStaleInputs() throws {
     let up = V3(-1, 0, 0)
     var live = StereoCalibration(trial: verified(), position: .behind, manualHeightMeters: 1.0668)

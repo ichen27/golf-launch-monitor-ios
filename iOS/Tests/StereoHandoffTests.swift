@@ -8,7 +8,7 @@ final class StereoHandoffTests: XCTestCase {
   private func frame(
     focal: Double = 300, principal: Double = 191.5,
     drift: Double = 0, brightness: Double = 0, hiddenZoom: Double = 1,
-    upperOnly: Bool = false, tiled: Bool = false
+    blank: Bool = false, tiled: Bool = false
   ) -> StereoFrame {
     var pixels = [UInt8]()
     for y in 0..<216 {
@@ -19,7 +19,7 @@ final class StereoHandoffTests: XCTestCase {
         value += 25 * sin(0.051 * u * v / 10 + 0.023 * u * u)
         value += 15 * cos(0.003 * v * v - 0.007 * u * v)
         if tiled { value = ((x / 3 + y / 3) % 2 == 0) ? 80 : 180 }
-        if upperOnly && y > 95 { value = 100 }
+        if blank { value = 100 }
         pixels.append(UInt8(clamping: Int(value + brightness)))
       }
     }
@@ -48,9 +48,30 @@ final class StereoHandoffTests: XCTestCase {
       reference: start, current: frame(drift: 1), maxDriftPixels: 2).accepted)
   }
 
-  func testPoorCoverageAndRepeatedPatternCannotVerifyMount() {
-    for image in [frame(upperOnly: true), frame(tiled: true)] {
-      XCTAssertFalse(StereoHandoff.verify(reference: image, current: image).accepted)
+  func testStillnessWithBlankPortraitUpperRight() {
+    // A clockwise portrait preview puts the sensor's upper-left quadrant
+    // at the upper right. A plain wall there does not imply camera motion.
+    func partial(_ image: StereoFrame) -> StereoFrame {
+      var pixels = image.luma
+      for row in 0..<(image.height / 2) {
+        for col in 0..<(image.width / 2) { pixels[row * image.width + col] = 100 }
+      }
+      return StereoFrame(width: image.width, height: image.height, luma: pixels,
+        fx: image.fx, fy: image.fy, cx: image.cx, cy: image.cy, pts: image.pts)
+    }
+    let start = partial(frame()), end = partial(frame(brightness: 9))
+    let result = StereoHandoff.verify(reference: start, current: end, maxDriftPixels: 2)
+    XCTAssertEqual(result.quadrantCounts[0], 0)
+    XCTAssertTrue(result.accepted, "\(result)")
+    XCTAssertTrue(StereoHandoff.mainView(reference: start, current: end,
+      measured: true, stable: true).accepted)
+  }
+
+  func testBlankAndRepeatedPatternCannotVerifyMount() {
+    for image in [frame(blank: true), frame(tiled: true)] {
+      XCTAssertFalse(StereoHandoff.verify(reference: image, current: image, maxDriftPixels: 2).accepted)
+      XCTAssertFalse(StereoHandoff.mainView(reference: image, current: image,
+        measured: true, stable: true).accepted)
     }
   }
 
@@ -65,9 +86,9 @@ final class StereoHandoffTests: XCTestCase {
       reference: image, current: image, maxDriftPixels: .nan).accepted)
   }
 
-  func testMissingHighSpeedIntrinsicsOnUnchangedMain() {
-    // The setup camera supplied intrinsics. The recording format supplied only
-    // a nominal field of view, corresponding to a roughly 1% shorter focal length.
+  // Reuse one deterministic, low-pass filtered scene at the native resolution
+  // required by the fallback for Main formats without measured intrinsics.
+  private static let texture: [UInt8] = {
     let w = 1920, h = 1080
     var state: UInt32 = 42
     var pixels = [UInt8](repeating: 0, count: w * h)
@@ -83,11 +104,120 @@ final class StereoHandoffTests: XCTestCase {
         image[i] = UInt8((v + 2 * Int(pixels[i])) / 6)
       }
     }
-    let ref = StereoFrame(width: w, height: h, luma: image, fx: 1369, fy: 1369,
-      cx: 960.6, cy: 541.3, pts: 1)
-    func high(_ data: [UInt8], focal: Double = 1355) -> StereoFrame {
-      StereoFrame(width: w, height: h, luma: data, fx: focal, fy: focal, cx: 960, cy: 540, pts: 2)
+    return image
+  }()
+
+  private func scene(x: Range<Int>, y: Range<Int>, erase: Bool = false) -> [UInt8] {
+    let plain = [UInt8](repeating: 100, count: 1920 * 1080)
+    var image = erase ? Self.texture : plain
+    let source = erase ? plain : Self.texture
+    for row in y {
+      let start = row * 1920 + x.lowerBound
+      let range = start..<(start + x.count)
+      image[range] = source[range]
     }
+    return image
+  }
+
+  private func measured(_ data: [UInt8], pts: Double = 1) -> StereoFrame {
+    StereoFrame(width: 1920, height: 1080, luma: data, fx: 1369, fy: 1369,
+      cx: 960.6, cy: 541.3, pts: pts)
+  }
+
+  private func high(_ data: [UInt8], focal: Double = 1355) -> StereoFrame {
+    StereoFrame(width: 1920, height: 1080, luma: data, fx: focal, fy: focal, cx: 960, cy: 540, pts: 2)
+  }
+
+  func testStationaryPortraitFloorOrBlankCornerSurvivesNominalMainHandoff() {
+    // In portrait, the floor occupies the right half of the sensor raster.
+    let corner = scene(x: 0..<960, y: 0..<540, erase: true)
+    let floor = scene(x: 960..<1920, y: 0..<1080)
+    for (image, empty) in [(corner, [0]), (floor, [0, 2])] {
+      let start = measured(image), end = measured(image, pts: 2)
+      let still = StereoHandoff.verify(reference: start, current: end, maxDriftPixels: 2, portrait: true)
+      let handoff = StereoHandoff.mainView(reference: start, current: high(image),
+        measured: false, stable: true, portrait: true)
+      for result in [still, handoff] {
+        XCTAssertEqual(result.quadrantCounts.indices.filter { result.quadrantCounts[$0] == 0 }, empty)
+        XCTAssertTrue(result.accepted, "\(result)")
+        XCTAssertEqual(result.legacyCoveragePassed, false)
+      }
+      XCTAssertEqual(handoff.usedReferenceIntrinsics, true)
+    }
+  }
+
+  // Inverse-map a physical image shift, zoom or roll while leaving both
+  // intrinsics unchanged. A matcher must not fit these changes away.
+  private func moved(_ image: [UInt8], dx: Double = 0, scale: Double = 1, roll: Double = 0) -> [UInt8] {
+    let w = 1920, h = 1080
+    let a = cos(roll) * scale, b = sin(roll) * scale
+    var output = [UInt8](repeating: 100, count: w * h)
+    for y in 0..<h {
+      var u = 960 - 960 * a - Double(y - 540) * b + dx
+      var v = 540 - 960 * b + Double(y - 540) * a
+      for x in 0..<w {
+        let i = Int(u.rounded()), j = Int(v.rounded())
+        if i >= 0, i < w, j >= 0, j < h { output[y * w + x] = image[j * w + i] }
+        u += a
+        v += b
+      }
+    }
+    return output
+  }
+
+  func testPartialPortraitFloorStillRejectsPanZoomAndRoll() {
+    let floor = scene(x: 960..<1920, y: 0..<1080)
+    let start = measured(floor)
+    for image in [moved(floor, dx: 6), moved(floor, scale: 0.989), moved(floor, roll: 0.011)] {
+      let end = measured(image, pts: 2)
+      XCTAssertFalse(StereoHandoff.verify(reference: start, current: end, maxDriftPixels: 2, portrait: true).accepted)
+      XCTAssertFalse(StereoHandoff.mainView(reference: start, current: end,
+        measured: true, stable: true, portrait: true).accepted)
+      XCTAssertFalse(StereoHandoff.mainView(reference: start, current: high(image),
+        measured: false, stable: true, portrait: true).accepted)
+    }
+  }
+
+  func testUpperWallAloneCannotVerifyTheHittingSurface() {
+    for portrait in [true, false] {
+      let wall = portrait ? scene(x: 0..<960, y: 0..<1080) : scene(x: 0..<1920, y: 0..<540)
+      let result = StereoHandoff.verify(reference: measured(wall), current: measured(wall, pts: 2),
+        maxDriftPixels: 2, portrait: portrait)
+      XCTAssertGreaterThanOrEqual(result.matchedTiles, 16)
+      XCTAssertFalse(result.accepted)
+    }
+  }
+
+  func testCropWithOpposingPanOnVisibleFloor() {
+    // The translation cancels zoom at the middle of the visible half.
+    // Individual offsets look small even though the framing has changed.
+    let floor = scene(x: 960..<1920, y: 0..<1080)
+    let cropped = moved(floor, dx: 1.92, scale: 0.996)
+    let result = StereoHandoff.mainView(reference: measured(floor), current: high(cropped),
+      measured: false, stable: true, portrait: true)
+    XCTAssertGreaterThanOrEqual(result.matchedTiles, 16)
+    XCTAssertFalse(result.accepted, "\(result)")
+  }
+
+  func testNarrowStripeAndCentralClusterLackSpatialSupport() {
+    // Each has sixteen distinctive tiles. A raw match count alone is unsafe.
+    let stripe = scene(x: 0..<1920, y: 360..<720)
+    let cluster = scene(x: 480..<1440, y: 180..<900)
+    for image in [stripe, cluster] {
+      let start = measured(image), end = measured(image, pts: 2)
+      let still = StereoHandoff.verify(reference: start, current: end, maxDriftPixels: 2)
+      XCTAssertGreaterThanOrEqual(still.matchedTiles, 16)
+      XCTAssertFalse(still.accepted, "\(still)")
+      XCTAssertFalse(StereoHandoff.mainView(reference: start, current: high(image),
+        measured: false, stable: true).accepted)
+    }
+  }
+
+  func testMissingHighSpeedIntrinsicsOnUnchangedMain() {
+    // The setup camera supplied intrinsics. The recording format supplied only
+    // a nominal field of view, corresponding to a roughly 1% shorter focal length.
+    let image = Self.texture
+    let ref = measured(image)
     func matches(_ current: StereoFrame, measured: Bool = false, stable: Bool = true) -> Bool {
       StereoHandoff.mainView(reference: ref, current: current, measured: measured, stable: stable).accepted
     }
@@ -99,14 +229,6 @@ final class StereoHandoffTests: XCTestCase {
     XCTAssertFalse(matches(high(shifted)))
     // A real magnification change must remain visible, even if the nominal
     // field-of-view model would appear to explain it.
-    var zoom = image
-    for y in 0..<h {
-      for x in 0..<w {
-        let u = min(w-1, max(0, Int((Double(x - 960) * 1.011 + 960).rounded())))
-        let v = min(h-1, max(0, Int((Double(y - 540) * 1.011 + 540).rounded())))
-        zoom[y * w + x] = image[v * w + u]
-      }
-    }
-    XCTAssertFalse(matches(high(zoom)))
+    XCTAssertFalse(matches(high(moved(image, scale: 1.011))))
   }
 }

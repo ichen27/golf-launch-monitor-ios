@@ -69,6 +69,8 @@ For regression checks run `bash ci/mat-scan.sh` on a Mac with Xcode and an iPhon
 
 If Main supplies its 240 fps intrinsic matrix, the check uses that measurement. With only a nominal field of view, it tests whether the pixels agree with the fixed 1× Main view measured at setup. This requires stable setup optics and matched 1080p framing, with tighter motion limits and landmarks near the edges. No image shift or zoom is fitted. Reports from version 2 onward keep the nominal comparison in `nominalHandoff` for diagnosis. The `measuredIntrinsics` flag stays false in this case.
 
+Version 4 lets the visible floor and nearby features carry the check when a wall is blank. Matches must span two directions and include the lower view. A narrow stripe of detail is insufficient. The report records the spread, lower-view count, previous coverage decision and estimated shift at the image corner from scale or rotation. This last measurement can reject a crop change even if a small pan hides it on one side. Floor agreement, phone stillness and the return to the Main view are checked separately. No ruler is needed.
+
 Version 3 compares two sampling grids on the same pairs when resolution allows. The 32 × 28 grid includes the original 16 × 14 sites. Each pair gets an independent lens and height fit. Four additional fits each omit one region and predict its matches. Only `floor` can supply a candidate. The original `sparseFloor` grid serves as a control. Both can include `fits` with regional counts, omitted heights, prediction errors, lens corrections and residuals, even when a height is withheld.
 
 ## Continuous recording for field tests

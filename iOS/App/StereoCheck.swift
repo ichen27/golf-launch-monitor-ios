@@ -97,9 +97,10 @@ import simd
               && abs($0.main.cx - last.main.cx) <= 2 && abs($0.main.cy - last.main.cy) <= 2
           }
         trial.handoff = StereoHandoff.mainView(reference: last.main, current: current.frame,
-          measured: current.measured, stable: stable)
+          measured: current.measured, stable: stable, portrait: last.up.x < -0.65)
         if !current.measured {
-          trial.nominalHandoff = StereoHandoff.verify(reference: last.main, current: current.frame)
+          trial.nominalHandoff = StereoHandoff.verify(reference: last.main, current: current.frame,
+            portrait: last.up.x < -0.65)
         }
       }
     case .failure(let error):
@@ -107,7 +108,7 @@ import simd
     }
     if let first = pairs.first, let last = pairs.last, pairs.count >= 3 {
       trial.stillness = StereoHandoff.verify(
-        reference: first.main, current: last.main, maxDriftPixels: 2)
+        reference: first.main, current: last.main, maxDriftPixels: 2, portrait: last.up.x < -0.65)
       let estimate = StereoFloor.compare(pairs)
       trial.floor = estimate.floor
       trial.sparseFloor = estimate.sparse
@@ -116,18 +117,47 @@ import simd
   }
 }
 
+extension StereoCalibration {
+  /// Derive the same explanation for live setup and the saved shot. The two
+  /// image checks share a matcher, so its reason alone cannot identify the stage.
+  var setupFailure: String { trial.failureMessage(invalidation: invalidationReason) }
+}
+
 extension StereoTrial {
-  func setupMessage(calibration: StereoCalibration?) -> String {
-    let rate = deliveredFPS.map { String(format: "Main %.1f fps", $0) } ?? "Main unavailable"
-    if let h = calibration?.heightMeters {
-      return rate + String(format: " · Stereo height %.1f cm. Align the target before play.", h * 100)
+  fileprivate func failureMessage(invalidation: String?) -> String {
+    if let captureFailure { return captureFailure }
+    let floorFound = floor?.accepted == true ? "Floor detected. Stereo height wasn’t used. " : ""
+    if let highSpeedFailure { return floorFound + highSpeedFailure }
+    if configuredFPS == 120 { return floorFound + "Main ran at 120 fps. Stereo needs 240 fps." }
+    if let invalidation { return invalidation }
+    if invalidated {
+      return floorFound + "Couldn’t confirm the phone stayed still. Keep the stand steady."
     }
-    let mismatch = [stillness, handoff].compactMap { $0 }.first { !$0.accepted }
-    let issue = calibration?.invalidationReason ?? captureFailure ?? highSpeedFailure ?? mismatch?.reason
-    let reason = issue ?? (handoffPassed ? floor?.reason : nil)
-      ?? "Couldn’t verify the same Main view at 240 fps."
-    let status = handoffPassed ? rate + " · Main view matched" : rate
-    return status + "\n\n" + reason + "\n\nRetry Stereo check or use manual height."
+    if let stillness, !stillness.accepted {
+      let reason = "Couldn’t verify a steady view before switching to 240 fps."
+      return floorFound + reason + (stillness.reason.isEmpty ? "" : " " + stillness.reason)
+    }
+    if let floor, !floor.accepted {
+      return floor.reason.isEmpty ? "Couldn’t verify the floor." : "Couldn’t verify the floor. " + floor.reason
+    }
+    if configuredFPS != 240 || cadence?.sustained240 != true {
+      return floorFound + "Main couldn’t maintain 240 fps."
+    }
+    if let handoff, !handoff.accepted {
+      let reason = "Couldn’t match the Main view at 240 fps."
+      return floorFound + reason + (handoff.reason.isEmpty ? "" : " " + handoff.reason)
+    }
+    return "Couldn’t verify the stereo height for this position."
+  }
+
+  func setupMessage(calibration: StereoCalibration?) -> String {
+    let rate = (deliveredFPS ?? cadence?.fps).map { String(format: "Main %.1f fps", $0) }
+    if let h = calibration?.heightMeters {
+      return (rate.map { $0 + " · " } ?? "")
+        + String(format: "Stereo height %.1f cm. Align the target before play.", h * 100)
+    }
+    let reason = failureMessage(invalidation: calibration?.invalidationReason)
+    return (rate.map { $0 + "\n\n" } ?? "") + reason + "\n\nYou can also enter the height manually."
   }
 
   func writeReport() throws {
