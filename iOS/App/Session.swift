@@ -286,7 +286,7 @@ final class Session: ObservableObject {
     trailStereoState = .checking
     trailStereoNote = "Checking the AR mat scan against Main at 240 fps. Keep the stand still."
     openTrailCamera(token, probing: true)
-    check.runAR(scan: scan, probe: camera.checkStereoHandoff) { [weak self] trial in
+    check.runAR(scan: scan, probe: camera.checkARHandoff) { [weak self] trial in
       self?.finishTrailCheck(trial, token: token)
     }
   }

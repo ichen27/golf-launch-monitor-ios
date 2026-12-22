@@ -10,6 +10,8 @@ camera_tests=(
   -only-testing:SwingScopeTests/StereoFloorTests
   -only-testing:SwingScopeTests/StereoHandoffTests
   -only-testing:SwingScopeTests/StereoTrialTests
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeKeepsFiveSpacedFramesAndRestartsAfterFocusOrTimingLoss
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeRejectsChangingCalibrationSourceAndResolution
   -only-testing:SwingScopeTests/SwingReconstructionTests
   -only-testing:SwingScopeTests/ClubTrack3DTests
   -only-testing:SwingScopeTests/GolferTrackTests

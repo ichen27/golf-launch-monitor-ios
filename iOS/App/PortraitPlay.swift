@@ -600,7 +600,7 @@ enum PortraitMode: String, CaseIterable {
       var config = Calibration.initial
       config.tee = Double(clip.teeMM ?? 0) / 1000
       if let mount = clip.capture.stereo, let height = mount.heightMeters,
-        let up = mount.captureUp, let focal = mount.focalPixels, let alignment = clip.alignment {
+        let up = mount.groundUp, let focal = mount.focalPixels, let alignment = clip.alignment {
         config.height = height
         config.up = up
         config.focal = focal / 2

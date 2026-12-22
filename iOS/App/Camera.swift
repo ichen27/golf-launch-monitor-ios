@@ -40,9 +40,17 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var stereoProbe: StereoProbe?
 
   func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: false, done)
+  }
+
+  func checkARHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: true, done)
+  }
+
+  private func checkHandoff(ar: Bool, _ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
     queue.async { [weak self] in
       guard let self else { return }
-      let probe = StereoProbe(done: done)
+      let probe = StereoProbe(ar: ar, done: done)
       self.stereoProbe = probe
       self.applyExposureLimit()
       self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in

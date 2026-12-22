@@ -1041,7 +1041,7 @@ struct PortraitStripPreview {
           self.stop()
         }
         if let pendingAR {
-          stereoCheck.runAR(scan: pendingAR, probe: camera.checkStereoHandoff) { [weak self] result in
+          stereoCheck.runAR(scan: pendingAR, probe: camera.checkARHandoff) { [weak self] result in
             guard let self, self.startID == id else { return }
             self.finishCalibration(result)
           }

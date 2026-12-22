@@ -6,6 +6,62 @@ import XCTest
 @testable import SwingScope
 
 final class StrikeCaptureTests: XCTestCase {
+  func testARProbeKeepsFiveSpacedFramesAndRestartsAfterFocusOrTimingLoss() throws {
+    for scenario in ["steady", "focus", "startup"] {
+      var timing = StereoHandoffTiming()
+      var window = StereoProbe.ARWindow()
+      var result: StereoProbe.Sample?
+      for i in 0...320 {
+        // A dropped interval after collection begins must discard the
+        // incomplete sequence together with the original timing window.
+        if scenario == "startup" && (115...117).contains(i) { continue }
+        let seconds = Double(i) / 239.49
+        let ready = timing.ready(at: seconds, rate: 240)
+        let focus = scenario == "focus" && (118...130).contains(i)
+        guard window.needsImage(cadence: timing.cadence, ready: ready, adjustingFocus: focus)
+        else { continue }
+        let frame = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1354, fy: 1354,
+          cx: 960, cy: 540, pts: seconds)
+        let sample = StereoProbe.Sample(frame: frame, measured: false, cadence: timing.cadence,
+          up: V3(sin(seconds), -cos(seconds), 0), rate: 240, startupCadence: timing.startup)
+        if let complete = window.add(sample) {
+          result = try complete.get()
+          break
+        }
+      }
+      let sample = try XCTUnwrap(result)
+      let times = sample.earlierFrames.map(\.pts) + [sample.frame.pts]
+      XCTAssertEqual(times.count, 5)
+      XCTAssertEqual(sample.earlierUps.count, 4)
+      XCTAssertEqual(sample.cadence.last, sample.frame.pts)
+      XCTAssertTrue(sample.cadence.sustained240)
+      let first = try XCTUnwrap(times.first)
+      XCTAssertTrue((0.10...0.20).contains(sample.frame.pts - first))
+      for (a, b) in zip(times, times.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 0.032) }
+      for (frame, up) in zip(sample.earlierFrames, sample.earlierUps) {
+        XCTAssertEqual(up.x, sin(frame.pts))
+      }
+      if scenario == "focus" { XCTAssertGreaterThan(first, 130 / 239.49) }
+      if scenario == "startup" {
+        let last = try XCTUnwrap(sample.startupCadence?.last)
+        XCTAssertGreaterThan(first, last)
+      }
+    }
+  }
+
+  func testARProbeRejectsChangingCalibrationSourceAndResolution() {
+    var window = StereoProbe.ARWindow()
+    func sample(width: Int = 1920, measured: Bool) -> StereoProbe.Sample {
+      let frame = StereoFrame(width: width, height: 1080, luma: [], fx: 1354, fy: 1354,
+        cx: 960, cy: 540, pts: 1)
+      return StereoProbe.Sample(frame: frame, measured: measured, cadence: StereoCadence(),
+        up: V3(0, -1, 0), rate: 240)
+    }
+    XCTAssertNil(window.add(sample(measured: false)))
+    XCTAssertThrowsError(try window.add(sample(measured: true))?.get())
+    XCTAssertThrowsError(try window.add(sample(width: 1280, measured: false))?.get())
+  }
+
   func testImpactPositionsCompareMainWithBehindExposureThenRestoreShotLimits() {
     for preference in [ExposureLimit.auto, .twoMS, .oneMS] {
       let behind = preference.setupLimit.duration(minimum: CMTime(value: 1, timescale: 12000),

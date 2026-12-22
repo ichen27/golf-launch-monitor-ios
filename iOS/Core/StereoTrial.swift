@@ -82,8 +82,8 @@ struct StereoTrial: Codable {
     let scanPosition: String
     let reference: Lens?
 
-    /// Fixed center crop from the full sensor to 16:9. This is only a
-    /// hypothesis until the Main image independently verifies it.
+    /// Express AR in a centered 1080p reference grid. Version 10 estimates
+    /// the remaining change in focal length before verifying the view.
     var croppedLens: Lens? {
       guard let f = reference, (960...8192).contains(f.width),
         (540...f.width).contains(f.height), f.height * 16 >= f.width * 9,
@@ -101,6 +101,64 @@ struct StereoTrial: Codable {
     func supports(_ position: StereoCalibration.Position) -> Bool {
       scanPosition == (position == .closeTrail ? "trail" : position.rawValue)
     }
+  }
+
+  /// Numeric evidence only. Preserve both input matrices unchanged. A single
+  /// scale about the sensor center transfers the AR optical center as well.
+  /// Never translate or rotate the view to hide motion of the stand.
+  struct ARMapping: Codable {
+    let frameTimes: [Double]
+    var fitTiles = 0
+    var fitMatches = 0
+    var scale: Double?
+    var frameMatches = [Int]()
+    var frameDriftPixels = [Double]()
+
+    static func project(_ crop: Lens, scale: Double, time: Double) -> Lens {
+      Lens(StereoFrame(width: 1920, height: 1080, luma: [],
+        fx: crop.fx * scale, fy: crop.fy * scale,
+        cx: 959.5 + (crop.cx - 959.5) * scale,
+        cy: 539.5 + (crop.cy - 539.5) * scale, pts: time))
+    }
+
+    func validTimes(_ main: Lens, cadence: StereoCadence) -> Bool {
+      guard frameTimes.count == 5, let first = frameTimes.first, first >= (cadence.first ?? .infinity),
+        frameTimes.last == main.pts, cadence.last == main.pts,
+        (0.10...0.20).contains(main.pts - first) else { return false }
+      return zip(frameTimes, frameTimes.dropFirst()).allSatisfy { $1 - $0 >= 0.032 }
+    }
+
+    static func minimumMatches(_ count: Int) -> Int { max(5, (count + 2) / 3) }
+
+    func verifiedLens(main: Lens, crop: Lens, measured: Bool,
+      cadence: StereoCadence, verification: StereoHandoffResult) -> Lens? {
+      let n = verification.matchedTiles
+      guard verification.accepted, (measured ? 16...48 : 9...24).contains(n),
+        n <= verification.texturedTiles, n * 2 >= verification.texturedTiles,
+        validTimes(main, cadence: cadence), frameMatches.count == 5, frameDriftPixels.count == 5,
+        frameMatches.allSatisfy({ $0 >= Self.minimumMatches(n) && $0 <= n }),
+        frameDriftPixels.allSatisfy({ (0...(measured ? 4.0 : 2.5)).contains($0) })
+      else { return nil }
+      if measured { return scale == nil ? main : nil }
+      guard let scale, fitMatches >= 7,
+        fitTiles >= fitMatches, fitTiles <= 24 else { return nil }
+      let lens = Self.project(crop, scale: scale, time: main.pts)
+      return plausible(lens, main: main) ? lens : nil
+    }
+
+    func plausible(_ lens: Lens, main: Lens) -> Bool {
+      guard let scale, (0.90...1.10).contains(scale) else { return false }
+      return abs(lens.fx / main.fx - 1) <= 0.02 && abs(lens.fy / main.fy - 1) <= 0.02
+        && abs(lens.cx - main.cx) <= 19.2 && abs(lens.cy - main.cy) <= 10.8
+    }
+  }
+
+  var arMapping: ARMapping?
+  var mappedLens: Lens? {
+    guard version == 10, let highSpeed, let crop = ar?.croppedLens, let cadence,
+      let handoff, !invalidated else { return nil }
+    return arMapping?.verifiedLens(main: highSpeed, crop: crop, measured: measuredIntrinsics,
+      cadence: cadence, verification: handoff)
   }
 
   var ar: ARMeasurement?
@@ -143,11 +201,11 @@ struct StereoTrial: Codable {
       highSpeed.width == 1920, highSpeed.height == 1080,
       (0...0.75).contains(gravityDriftDegrees), handoff?.accepted == true else { return false }
     if let ar {
-      guard version == 9, pairs.isEmpty, floor == nil, ar.croppedLens != nil,
+      guard pairs.isEmpty, floor == nil, ar.croppedLens != nil,
         let elapsed = switchSeconds, (0...12).contains(elapsed),
-        abs(simd_length(ar.up) - 1) < 0.001,
-        measuredIntrinsics || handoff?.usedReferenceIntrinsics == true else { return false }
-      return position.map(ar.supports) ?? true
+        abs(simd_length(ar.up) - 1) < 0.001, position.map(ar.supports) ?? true else { return false }
+      if version == 10 { return mappedLens != nil }
+      return version == 9 && arMapping == nil && (measuredIntrinsics || handoff?.usedReferenceIntrinsics == true)
     }
     return pairs.count >= 3 && stillness?.accepted == true
   }
@@ -242,8 +300,13 @@ struct StereoCalibration: Codable {
   /// The 240 fps format often supplies only nominal FOV. Use the measured
   /// Main setup matrix when the verified handoff established a common grid.
   var lens: StereoTrial.Lens? {
-    let camera = trial.measuredIntrinsics ? trial.highSpeed :
-      (trial.handoff?.usedReferenceIntrinsics == true ? trial.referenceLens : nil)
+    let camera: StereoTrial.Lens?
+    if trial.isAR && trial.version == 10 {
+      camera = trial.mappedLens
+    } else {
+      camera = trial.measuredIntrinsics ? trial.highSpeed :
+        (trial.handoff?.usedReferenceIntrinsics == true ? trial.referenceLens : nil)
+    }
     guard let camera, camera.width == 1920, camera.height == 1080,
       (100...6000).contains(camera.fx), (100...6000).contains(camera.fy),
       (0..<1920).contains(camera.cx), (0..<1080).contains(camera.cy) else { return nil }
@@ -279,12 +342,20 @@ struct StereoCalibration: Codable {
     return result
   }
 
+  /// Keep the raw motion reading for auditing drift. Once the image check
+  /// proves a common optical frame, use the scanned plane for 3D geometry.
+  var groundUp: V3? {
+    guard let captureUp else { return nil }
+    guard trial.version == 10, let ar = trial.ar else { return captureUp }
+    return simd_normalize(V3(ar.up.x, -ar.up.y, ar.up.z))
+  }
+
   /// Intersect a detected resting center ray with the plane one radius above
   /// the tee. An airborne observation has no such constraint.
   func withBall(pixel: Pixel, teeMeters: Double, radiusMeters: Double, forward: V3?) -> Self {
     var result = self
     result.address = nil
-    guard let h = heightMeters, let lens, let up = captureUp,
+    guard let h = heightMeters, let lens, let up = groundUp,
       (-0.5...959.5).contains(pixel.x), (-0.5...539.5).contains(pixel.y),
       (0...0.102).contains(teeMeters), (0.005...0.05).contains(radiusMeters) else { return result }
     let ray = V3((2 * pixel.x + 0.5 - lens.cx) / lens.fx,

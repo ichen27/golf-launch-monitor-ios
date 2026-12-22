@@ -462,9 +462,7 @@ final class StereoTrialTests: XCTestCase {
       XCTAssertNotNil(scan.features(up: V3(-1, 0, 0)))
     }
 
-    func testARFullSensorToMainCropAndMovement() throws {
-      // Render a 4:3 sensor, then extract the 16:9 middle rows from the
-      // same stationary scene. Add sensor noise and change the exposure.
+    private func arTestImage(focal: Float, cx: Float, cy: Float) -> MatScanImage {
       var pixels = [UInt8](repeating: 0, count: 1920 * 1440)
       var random: UInt32 = 19
       for row in 0..<240 {
@@ -476,9 +474,32 @@ final class StereoTrialTests: XCTestCase {
           }
         }
       }
-      let intrinsics = simd_float3x3(columns: (SIMD3(1370, 0, 0), SIMD3(0, 1370, 0), SIMD3(955, 728, 1)))
-      let ar = MatScanImage(width: 1920, height: 1440, luma: pixels, intrinsics: intrinsics, time: 10)
-      var main = Array(pixels[(180 * 1920)..<(1260 * 1920)])
+      let intrinsics = simd_float3x3(columns: (SIMD3(focal, 0, 0), SIMD3(0, focal, 0), SIMD3(cx, cy, 1)))
+      return MatScanImage(width: 1920, height: 1440, luma: pixels, intrinsics: intrinsics, time: 10)
+    }
+
+    private func arSample(_ images: [[UInt8]], up: V3, focal: Double, measured: Bool = false,
+      rate: Int = 240, gravity: V3? = nil) -> StereoProbe.Sample {
+      var timing = StereoCadence()
+      for i in -144...0 { timing.append(11 + Double(i) / Double(rate)) }
+      func frame(_ i: Int) -> StereoFrame {
+        StereoFrame(width: 1920, height: 1080, luma: images[i], fx: focal, fy: focal,
+          cx: measured ? 955 : 960, cy: measured ? 548 : 540,
+          pts: 11 + Double((i - 4) * 9) / Double(rate))
+      }
+      var sample = StereoProbe.Sample(frame: frame(4), measured: measured, cadence: timing,
+        up: gravity ?? V3(up.x, -up.y, up.z), rate: rate)
+      sample.earlierFrames = (0..<4).map(frame)
+      sample.earlierUps = Array(repeating: sample.up, count: 4)
+      return sample
+    }
+
+    func testARFullSensorToMainCropAndMovement() throws {
+      // Render a 4:3 sensor, then extract the 16:9 middle rows from the
+      // same stationary scene. Add sensor noise and change the exposure.
+      let ar = arTestImage(focal: 1370, cx: 955, cy: 728)
+      var random: UInt32 = 91
+      var main = Array(ar.luma[(180 * 1920)..<(1260 * 1920)])
       for i in main.indices {
         random = random &* 1664525 &+ 1013904223
         main[i] = main[i] / 2 + UInt8(random >> 27)
@@ -487,11 +508,8 @@ final class StereoTrialTests: XCTestCase {
       let up = V3(0, cos(angle), -sin(angle))
       func check(_ data: [UInt8], measured: Bool = false, focal: Double = 1355,
         rate: Int = 240, now: Double = 11, gravity: V3? = nil) -> StereoTrial {
-        let frame = StereoFrame(width: 1920, height: 1080, luma: data,
-          fx: measured ? 1370 : focal, fy: measured ? 1370 : focal,
-          cx: measured ? 955 : 960, cy: measured ? 548 : 540, pts: 11)
-        let sample = StereoProbe.Sample(frame: frame, measured: measured, cadence: cadence(fps: Double(rate)),
-          up: gravity ?? V3(up.x, -up.y, up.z), rate: rate)
+        let sample = arSample(Array(repeating: data, count: 5), up: up,
+          focal: measured ? 1370 : focal, measured: measured, rate: rate, gravity: gravity)
         return StereoCheck.analyzeAR(image: ar, position: "lead", height: 0.91,
           up: up, sample: .success(sample), now: now)
       }
@@ -504,7 +522,7 @@ final class StereoTrialTests: XCTestCase {
       let mount = StereoCalibration(trial: trial, position: .lead, manualHeightMeters: 1.2)
         .snapshot(up: up, fps: 240, width: 1920, height: 1080)
         .withBall(pixel: Pixel(479, 306), teeMeters: 0, radiusMeters: radius, forward: nil)
-      XCTAssertEqual(mount.focalPixels, 1370)
+      XCTAssertEqual(try XCTUnwrap(mount.focalPixels), 1370, accuracy: 1.5)
       let json = try JSONEncoder().encode(mount)
       XCTAssertLessThan(json.count, 6500)
       XCTAssertFalse(String(decoding: json, as: UTF8.self).contains("luma"))
@@ -517,6 +535,125 @@ final class StereoTrialTests: XCTestCase {
       XCTAssertNil(check(main, rate: 120).candidateMeters)
       XCTAssertNil(check(main, gravity: V3(0, -1, 0)).candidateMeters)
       XCTAssertNil(check([]).candidateMeters)
+    }
+
+    func testARCorrectsMainScaleAndChecksSeparateLandmarksAcrossFrames() throws {
+      // The reported camera parameters reproduce the phone's 5.85% discrepancy.
+      // The true Main projection here is synthetic and independent of both.
+      let ar = arTestImage(focal: 1433.81, cx: 953.883, cy: 729.432)
+      let nominal = 1354.545, focal = 1371.0
+      let scale = focal / 1433.81
+      let cx = 960 + (953.883 - 960) * scale, cy = 540 + (729.432 - 720) * scale
+      let xs = (0..<1920).map { Int((960 + (Double($0) - 960) / scale).rounded()) }
+      var base = [UInt8](repeating: 100, count: 1920 * 1080)
+      for y in 0..<1080 {
+        let row = Int((720 + (Double(y) - 540) / scale).rounded()) * 1920
+        for x in 0..<1920 where (0..<1920).contains(xs[x]) {
+          base[y * 1920 + x] = ar.luma[row + xs[x]]
+        }
+      }
+      var random: UInt32 = 73
+      var images = [[UInt8]]()
+      for index in 0..<5 {
+        var image = base
+        for i in image.indices {
+          random = random &* 1664525 &+ 1013904223
+          image[i] = base[i] / 2 + UInt8(index * 4) + UInt8(random >> 27)
+        }
+        images.append(image)
+      }
+
+      let tilt = 30.85 * Double.pi / 180
+      let trail = V3(0, cos(tilt), -sin(tilt))
+      let pitch = 18.89 * Double.pi / 180
+      let behind = V3(-cos(pitch), 0, -sin(pitch))
+      func run(_ sample: StereoProbe.Sample, _ position: StereoCalibration.Position = .trail,
+        _ up: V3 = trail) -> StereoTrial {
+        StereoCheck.analyzeAR(image: ar, position: position.rawValue, height: 0.8329,
+          up: up, sample: .success(sample), now: 11.03)
+      }
+
+      for (position, up) in [(StereoCalibration.Position.behind, behind), (.trail, trail)] {
+        let trial = run(arSample(images, up: up, focal: nominal), position, up)
+        XCTAssertEqual(trial.version, 10)
+        let mapping = try XCTUnwrap(trial.arMapping, trial.handoff?.reason ?? "Missing AR mapping")
+        XCTAssertEqual(mapping.frameTimes.count, 5)
+        XCTAssertGreaterThan(mapping.fitMatches, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(trial.handoff?.matchedTiles), 0)
+        XCTAssertEqual(mapping.frameMatches.count, 5)
+        XCTAssertEqual(mapping.frameDriftPixels.count, 5)
+        XCTAssertEqual(trial.highSpeed?.fx, nominal)
+        var corrupt = trial
+        corrupt.arMapping?.frameMatches[0] = 0
+        XCTAssertNil(corrupt.candidateMeters)
+        corrupt = trial
+        corrupt.arMapping?.scale = 1
+        XCTAssertNil(corrupt.candidateMeters)
+        corrupt = trial
+        corrupt.handoff?.matchedTiles = 1
+        XCTAssertNil(corrupt.candidateMeters)
+        corrupt = trial
+        corrupt.arMapping = nil
+        XCTAssertNil(corrupt.candidateMeters)
+        XCTAssertEqual(trial.ar?.heightMeters, 0.8329)
+        XCTAssertEqual(trial.referenceUp, V3(up.x, -up.y, up.z))
+
+        let pixel = Pixel(708, 382)
+        // Small sensor differences are retained as evidence. They must not
+        // replace the plane from the verified, stationary AR image.
+        let motionUp = simd_normalize(up + V3(0, 0, 0.007))
+        let mount = StereoCalibration(trial: trial, position: position, manualHeightMeters: 1.2)
+          .snapshot(up: motionUp, fps: 240, width: 1920, height: 1080)
+          .withBall(pixel: pixel, teeMeters: 0, radiusMeters: radius, forward: nil)
+        let json = try JSONEncoder().encode(mount)
+        let saved = try JSONDecoder().decode(StereoCalibration.self, from: json)
+        let lens = try XCTUnwrap(saved.lens)
+        XCTAssertEqual(lens.fx, focal, accuracy: 2)
+        XCTAssertEqual(lens.fy, focal, accuracy: 2)
+        XCTAssertEqual(lens.cx, cx, accuracy: 1.5)
+        XCTAssertEqual(lens.cy, cy, accuracy: 1.5)
+        let space = try XCTUnwrap(SwingSpace.verified(saved), trial.handoff?.reason ?? "Missing geometry")
+        let ray = V3((2 * pixel.x + 0.5 - cx) / focal, (cy - 2 * pixel.y - 0.5) / focal, 1)
+        XCTAssertLessThan(simd_distance(space.up, up), 0.00001)
+        XCTAssertLessThan(simd_distance(try XCTUnwrap(saved.captureUp), motionUp), 0.00001)
+        let expected = ray * ((0.8329 - radius) / -simd_dot(ray, up))
+        XCTAssertLessThan(simd_distance(space.rest, expected), 0.005)
+      }
+
+      let valid = arSample(images, up: trail, focal: nominal)
+      var missing = valid
+      missing.earlierFrames.removeLast()
+      missing.earlierUps.removeLast()
+      XCTAssertNil(run(missing).candidateMeters)
+      var duplicate = valid
+      duplicate.earlierFrames[1] = valid.earlierFrames[0]
+      XCTAssertNil(run(duplicate).candidateMeters)
+      var tilted = valid
+      tilted.earlierUps[1] = V3(0, -1, 0)
+      XCTAssertNil(run(tilted).candidateMeters)
+
+      // A level pan evades gravity checks. Catch motion even when the
+      // first and last frames agree and the middle frame moved.
+      var moved = images
+      moved[2] = Array(images[2].dropFirst(6)) + Array(images[2].prefix(6))
+      XCTAssertNil(run(arSample(moved, up: trail, focal: nominal)).candidateMeters)
+
+      // Preserve every fit tile in the 8×6 grid. Shift only the other
+      // half so the fitted camera cannot explain the independent landmarks.
+      var inconsistent = images
+      for i in inconsistent.indices {
+        for y in 0..<1080 {
+          for col in 0..<8 where (y / 180 + col) % 2 == 1 {
+            let start = y * 1920 + col * 240
+            let end = start + 234
+            inconsistent[i].replaceSubrange(start..<end, with: images[i][(start + 6)..<(end + 6)])
+          }
+        }
+      }
+      let displaced = run(arSample(inconsistent, up: trail, focal: nominal))
+      XCTAssertEqual(try XCTUnwrap(displaced.arMapping?.scale), scale, accuracy: 0.002)
+      XCTAssertEqual(displaced.handoff?.accepted, false)
+      XCTAssertNil(displaced.candidateMeters)
     }
 
     func testARUsesScannerPostureWithoutStereoGridLimits() throws {

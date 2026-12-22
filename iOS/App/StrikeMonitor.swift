@@ -390,7 +390,7 @@ final class StrikeConfig {
       if scan.hasReference {
         beginCheck(ar: true)
         camera.start()
-        stereoCheck.runAR(scan: scan, probe: camera.checkStereoHandoff) { [weak self] trial in
+        stereoCheck.runAR(scan: scan, probe: camera.checkARHandoff) { [weak self] trial in
           self?.finishCheck(trial)
         }
         return

@@ -55,28 +55,122 @@ enum StereoHandoff {
       maxDriftPixels: 2.5, portrait: portrait))
   }
 
-  /// AR is typically 4:3, whereas high-speed Main is 16:9. Compare rays
-  /// with measured intrinsics when available. Otherwise test exactly one
-  /// centered sensor crop. Never infer a scale or translation from the scene.
-  static func arView(reference: StereoFrame, current: StereoFrame, measured: Bool,
-    cropped: StereoTrial.Lens, portrait: Bool) -> StereoHandoffResult {
-    guard valid(reference), valid(current), current.width == 1920, current.height == 1080 else {
-      return StereoHandoffResult(reason: "Unable to compare AR and Main. Scan again.")
+  /// Main and AR both use the wide camera at 1×. Test one physical model:
+  /// a centered aspect crop followed by a single change of sensor scale.
+  /// A measured Main matrix takes priority, with no parameters fitted.
+  static func arView(reference: StereoFrame, frames: [StereoFrame], cadence: StereoCadence,
+    measured: Bool, cropped: StereoTrial.Lens, portrait: Bool,
+    mapping: inout StereoTrial.ARMapping) -> StereoHandoffResult {
+    guard valid(reference), let final = frames.last, frames.count == 5,
+      mapping.frameTimes == frames.map(\.pts),
+      mapping.validTimes(.init(final), cadence: cadence),
+      frames.allSatisfy({ valid($0) && $0.width == 1920 && $0.height == 1080
+        && abs($0.fx - final.fx) <= 2 && abs($0.fy - final.fy) <= 2
+        && abs($0.cx - final.cx) <= 2 && abs($0.cy - final.cy) <= 2 })
+    else { return StereoHandoffResult(reason: "Main needs five steady frames. Let focus settle and scan again.") }
+
+    let ref = smoothed(reference)
+    let images = frames.map(smoothed)
+    let pixels = average(images)
+    func target(_ lens: StereoTrial.Lens) -> StereoFrame {
+      StereoFrame(width: 1920, height: 1080, luma: pixels, fx: lens.fx, fy: lens.fy,
+        cx: lens.cx, cy: lens.cy, pts: final.pts)
     }
-    var target = current
+    var current = target(.init(final))
     if !measured {
-      guard abs(cropped.fx / current.fx - 1) <= 0.02, abs(cropped.fy / current.fy - 1) <= 0.02,
-        abs(cropped.cx - current.cx) <= 19.2, abs(cropped.cy - current.cy) <= 10.8 else {
-        return StereoHandoffResult(reason: "AR and Main framing differ. Check the lens and scan again.")
+      // The format FOV only seeds the search. Preserve the AR principal
+      // point relative to the center of the active sensor, in scaled pixels.
+      let initial = final.fx / cropped.fx
+      guard (0.88...1.13).contains(initial) else {
+        return StereoHandoffResult(reason: "The AR and Main lens formats are incompatible.")
       }
-      target = StereoFrame(width: current.width, height: current.height, luma: current.luma,
-        fx: cropped.fx, fy: cropped.fy, cx: cropped.cx, cy: cropped.cy, pts: current.pts)
+      let nominal = target(StereoTrial.ARMapping.project(cropped, scale: initial, time: final.pts))
+      let fit = landmarks(reference: ref, current: nominal, pitch: 4, search: 8, grid: .fit)
+      mapping.fitTiles = fit.textured
+      guard let scale = fittedScale(fit.sites, initial: initial, mapping: &mapping) else {
+        return StereoHandoffResult(reason: "Couldn’t measure the AR scale. Keep several distinct edges in view.")
+      }
+      mapping.scale = scale
+      let lens = StereoTrial.ARMapping.project(cropped, scale: scale, time: final.pts)
+      guard mapping.plausible(lens, main: .init(final)) else {
+        return StereoHandoffResult(reason: "The measured view is outside the Main lens range. Check the camera setup.")
+      }
+      current = target(lens)
     }
-    // Short exposures can make sensor noise look like distinct landmarks.
-    // Filter in native pixels without resizing or changing the drift limits.
-    let result = verify(reference: smoothed(reference), current: smoothed(target),
-      maxDriftPixels: measured ? 4 : 2.5, portrait: portrait, samplePitch: 4)
-    return measured ? result : requirePerimeter(result)
+
+    // Choose validation regions before fitting. No landmark in this set
+    // can change the estimated lens, even if verification fails.
+    let grid: Grid = measured ? .all : .heldOut
+    let limit = measured ? 4.0 : 2.5
+    let evidence = landmarks(reference: ref, current: current, pitch: 4, search: 9, grid: grid)
+    var result = evaluate(evidence, current: current, maxDriftPixels: limit, portrait: portrait)
+    if !measured { result = requirePerimeter(result, referenceLens: false) }
+    guard result.accepted else { return result }
+
+    // The average improves contrast but could hide a brief pan. Compare the
+    // same independent AR patches with every original observation as well.
+    for frame in images {
+      var distances = [Double]()
+      for site in evidence.sites {
+        let x = Int(site.pixel.x), y = Int(site.pixel.y)
+        guard let patch = projectedPatch(ref, current, x: x, y: y, pitch: 4),
+          let delta = match(patch, frame, x: x, y: y, pitch: 4, radius: 8) else { continue }
+        distances.append(hypot(delta.x, delta.y))
+      }
+      mapping.frameMatches.append(distances.count)
+      guard distances.count >= StereoTrial.ARMapping.minimumMatches(evidence.sites.count) else {
+        result.accepted = false
+        result.reason = "Main lost sight of the AR landmarks. Keep the view clear through setup."
+        return result
+      }
+      let drift = distances.sorted()[distances.count / 2]
+      mapping.frameDriftPixels.append(drift)
+      if drift > limit {
+        result.accepted = false
+        result.reason = "The view changed during the five frames. Keep the stand steady."
+        return result
+      }
+    }
+    return result
+  }
+
+  /// Median radial displacement estimates magnification without estimating
+  /// a free translation. Require agreement across widely separated locations.
+  private static func fittedScale(_ sites: [Site], initial: Double,
+    mapping: inout StereoTrial.ARMapping) -> Double? {
+    let center = SIMD2(959.5, 539.5)
+    let usable = sites.filter { hypot($0.pixel.x - center.x, $0.pixel.y - center.y) >= 180 }
+    let slopes = usable.map { site -> Double in
+      let r = site.pixel - center
+      return (r.x * site.offset.x + r.y * site.offset.y) / (r.x * r.x + r.y * r.y)
+    }.sorted()
+    guard slopes.count >= 7 else { return nil }
+    let slope = slopes[slopes.count / 2]
+    let agreeing = usable.filter { site in
+      let residual = site.offset - (site.pixel - center) * slope
+      return hypot(residual.x, residual.y) <= 3
+    }
+    mapping.fitMatches = agreeing.count
+    guard agreeing.count >= 7, agreeing.count * 2 >= usable.count else { return nil }
+    let coverage = support(agreeing)
+    guard coverage.major >= 0.20, coverage.minor >= 0.105 else { return nil }
+    return initial * (1 + slope)
+  }
+
+  private static func average(_ frames: [StereoFrame]) -> [UInt8] {
+    let count = frames[0].luma.count
+    let n = vDSP_Length(count)
+    var sum = [Float](repeating: 0, count: count)
+    var temp = sum
+    var result = [UInt8](repeating: 0, count: count)
+    for frame in frames {
+      vDSP_vfltu8(frame.luma, 1, &temp, 1, n)
+      vDSP_vadd(temp, 1, sum, 1, &sum, 1, n)
+    }
+    var divisor = Float(frames.count)
+    vDSP_vsdiv(sum, 1, &divisor, &temp, 1, n)
+    vDSP_vfixru8(temp, 1, &result, 1, n)
+    return result
   }
 
   private static func smoothed(_ frame: StereoFrame) -> StereoFrame {
@@ -94,9 +188,9 @@ enum StereoHandoff {
       fx: frame.fx, fy: frame.fy, cx: frame.cx, cy: frame.cy, pts: frame.pts)
   }
 
-  private static func requirePerimeter(_ value: StereoHandoffResult) -> StereoHandoffResult {
+  private static func requirePerimeter(_ value: StereoHandoffResult, referenceLens: Bool = true) -> StereoHandoffResult {
     var result = value
-    result.usedReferenceIntrinsics = true
+    result.usedReferenceIntrinsics = referenceLens
     if let outer = result.outerQuadrantCounts {
       result.legacyCoveragePassed = result.legacyCoveragePassed == true && !outer.contains(0)
       // Nominal intrinsics need support near the perimeter to expose crop.
@@ -112,23 +206,31 @@ enum StereoHandoff {
     reference: StereoFrame, current: StereoFrame, maxDriftPixels: Double = 4,
     portrait: Bool = false, samplePitch: Int? = nil
   ) -> StereoHandoffResult {
-    var result = StereoHandoffResult()
-    func reject(_ message: String) -> StereoHandoffResult {
-      result.reason = message
-      return result
-    }
     guard valid(reference), valid(current), maxDriftPixels.isFinite, maxDriftPixels > 0,
       maxDriftPixels <= 12
-    else { return reject("Missing or invalid camera data. Repeat setup.") }
+    else { return StereoHandoffResult(reason: "Missing or invalid camera data. Repeat setup.") }
 
     let pitch = min(4, max(1, samplePitch ?? (current.width / 900)))
     let search = max(8, Int(ceil(maxDriftPixels)) + 5)
-    let border = half * pitch + search
+    let evidence = landmarks(reference: reference, current: current, pitch: pitch, search: search, grid: .all)
+    return evaluate(evidence, current: current, maxDriftPixels: maxDriftPixels, portrait: portrait)
+  }
+
+  private enum Grid { case all, fit, heldOut }
+
+  private struct Evidence {
+    let grid: Grid
+    var textured = 0
     var sites = [Site]()
-    var outer = [0, 0, 0, 0]
-    var groups = [[SIMD2<Double>]](repeating: [], count: 4)
+  }
+
+  private static func landmarks(reference: StereoFrame, current: StereoFrame,
+    pitch: Int, search: Int, grid: Grid) -> Evidence {
+    var evidence = Evidence(grid: grid)
+    let border = half * pitch + search
     for row in 0..<6 {
       for col in 0..<8 {
+        if grid != .all && ((row + col).isMultiple(of: 2) != (grid == .fit)) { continue }
         // At most one vote per tile. Rank candidates on the reference only.
         // An occluded or ambiguous peak can give way to a second landmark,
         // but a distinctive match counts even if its motion is large.
@@ -146,28 +248,50 @@ enum StereoHandoff {
           }
         }
         guard !candidates.isEmpty else { continue }
-        result.texturedTiles += 1
+        evidence.textured += 1
         candidates.sort { $0.strength > $1.strength }
         for point in candidates.prefix(3) {
-          if let delta = match(
-            point.patch, current, x: point.x, y: point.y, pitch: pitch, radius: search)
-          {
-            let quadrant = (row / 3) * 2 + col / 4
-            sites.append(Site(column: col, row: row, pixel: SIMD2(Double(point.x), Double(point.y)),
-              offset: delta))
-            groups[quadrant].append(delta)
-            if row == 0 || row == 5 || col == 0 || col == 7 { outer[quadrant] += 1 }
+          let pixel = SIMD2(Double(point.x), Double(point.y))
+          // Allow radial displacement implied by the 2% Main focal uncertainty
+          // only during fitting. Validation retains the original search radius.
+          let r = pixel - SIMD2(959.5, 539.5)
+          let radius = grid == .fit ? Int(ceil(0.021 * hypot(r.x, r.y))) + 4 : search
+          guard min(point.x, current.width - 1 - point.x, point.y, current.height - 1 - point.y)
+            >= half * pitch + radius else { continue }
+          if let delta = match(point.patch, current, x: point.x, y: point.y, pitch: pitch,
+            radius: radius, radial: grid == .fit ? r : nil) {
+            evidence.sites.append(Site(column: col, row: row, pixel: pixel, offset: delta))
             break
           }
         }
       }
     }
+    return evidence
+  }
 
+  private static func evaluate(_ evidence: Evidence, current: StereoFrame,
+    maxDriftPixels: Double, portrait: Bool) -> StereoHandoffResult {
+    var result = StereoHandoffResult()
+    func reject(_ message: String) -> StereoHandoffResult {
+      result.reason = message
+      return result
+    }
+    let sites = evidence.sites
+    result.texturedTiles = evidence.textured
+    var outer = [0, 0, 0, 0]
+    var groups = [[SIMD2<Double>]](repeating: [], count: 4)
+    for site in sites {
+      let col = site.column, row = site.row
+      let quadrant = (row / 3) * 2 + col / 4
+      groups[quadrant].append(site.offset)
+      if row == 0 || row == 5 || col == 0 || col == 7 { outer[quadrant] += 1 }
+    }
     let offsets = groups.flatMap { $0 }
     result.matchedTiles = offsets.count
     result.outerQuadrantCounts = outer
     result.quadrantCounts = groups.map(\.count)
-    let enough = offsets.count >= 16 && offsets.count * 2 >= result.texturedTiles
+    let minimum = evidence.grid == .heldOut ? 9 : 16
+    let enough = offsets.count >= minimum && offsets.count * 2 >= result.texturedTiles
     result.legacyCoveragePassed = enough && groups.allSatisfy { $0.count >= 3 }
     guard enough else {
       return reject("Too few reliable matches. Show more of the mat or improve lighting.")
@@ -180,7 +304,7 @@ enum StereoHandoff {
     result.lowerMatches = lower
     // Require some evidence on the mat side of the preview. A wall alone
     // cannot verify the view of the hitting surface after a sideways slide.
-    guard lower >= 4 else { return reject("Include more of the mat in the lower view.") }
+    guard lower >= (evidence.grid == .heldOut ? 2 : 4) else { return reject("Include more of the mat in the lower view.") }
     guard coverage.major >= 0.20, coverage.minor >= 0.105 else {
       return reject("Matches are too close together. Include more of the mat and its edges.")
     }
@@ -315,7 +439,7 @@ enum StereoHandoff {
   // Zero-mean normalized correlation tolerates a changed exposure. Reject a
   // second plausible peak elsewhere and peaks clipped by the search window.
   private static func match(
-    _ patch: [Double], _ frame: StereoFrame, x: Int, y: Int, pitch: Int, radius: Int
+    _ patch: [Double], _ frame: StereoFrame, x: Int, y: Int, pitch: Int, radius: Int, radial: SIMD2<Double>? = nil
   ) -> SIMD2<Double>? {
     let n = Double(patch.count), mean = patch.reduce(0, +) / Double(patch.count)
     let centered = patch.map { $0 - mean }
@@ -324,8 +448,10 @@ enum StereoHandoff {
     let width = radius * 2 + 1
     var scores = [Double](repeating: -1, count: width * width)
     var peak = 0
+    let band = radial.map { 5 * hypot($0.x, $0.y) } ?? 0
     for j in -radius...radius {
       for i in -radius...radius {
+        if let radial, abs(radial.x * Double(j) - radial.y * Double(i)) > band { continue }
         var sum = 0.0, sq = 0.0, dot = 0.0, index = 0
         for r in -half...half {
           var k = (y + j + r * pitch) * frame.width + x + i - half * pitch

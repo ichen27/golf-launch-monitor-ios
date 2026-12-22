@@ -5,7 +5,7 @@ import XCTest
 @testable import SwingScope
 
 final class SwingReconstructionTests: XCTestCase {
-  private func setup(aim: V3? = V3(1, 0, 0), ar: Bool = false) -> StereoCalibration {
+  private func setup(aim: V3? = V3(1, 0, 0), ar: Bool = false, mapped: Bool = false) -> StereoCalibration {
     let f = StereoFrame(width: 1920, height: 1080, luma: [], fx: 920, fy: 920,
       cx: 959.5, cy: 539.5, pts: 0)
     let pair = StereoPair(main: f, ultra: f, rotation: matrix_identity_double3x3,
@@ -27,6 +27,20 @@ final class SwingReconstructionTests: XCTestCase {
       trial.floor = nil
       trial.stillness = nil
       trial.switchSeconds = 1
+      if mapped {
+        // A 960 px AR lens and a nominal 910 px Main are independently
+        // observed. The verified 920 px result should reproduce the baseline.
+        trial.version = 10
+        let ref = StereoFrame(width: 1920, height: 1440, luma: [], fx: 960, fy: 960,
+          cx: 959.5, cy: 719.5, pts: 0)
+        trial.ar = .init(heightMeters: 1, up: pair.up, scanPosition: "trail", reference: .init(ref))
+        trial.highSpeed = .init(StereoFrame(width: 1920, height: 1080, luma: [], fx: 910, fy: 910,
+          cx: 960, cy: 540, pts: 0.6))
+        trial.handoff = StereoHandoffResult(accepted: true, texturedTiles: 24, matchedTiles: 19)
+        trial.arMapping = .init(frameTimes: [0.45, 0.4875, 0.525, 0.5625, 0.6],
+          fitTiles: 24, fitMatches: 18, scale: 920.0 / 960.0,
+          frameMatches: [16, 17, 16, 18, 17], frameDriftPixels: [0.3, 0.4, 0.2, 0.3, 0.3])
+      }
     }
     trial.checkGravity(pair.up)
     return StereoCalibration(trial: trial, position: .trail, manualHeightMeters: nil)
@@ -104,10 +118,13 @@ final class SwingReconstructionTests: XCTestCase {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
     XCTAssertEqual(try encoder.encode(ar.target), try encoder.encode(stereo.target))
+    let mapped = try fixture(ar: true, mapped: true)
+    XCTAssertEqual(mapped.space, stereo.space)
+    XCTAssertEqual(try encoder.encode(mapped.target), try encoder.encode(stereo.target))
   }
 
-  private func fixture(ar: Bool = false) throws -> SwingReconstruction {
-    let mount = setup(ar: ar)
+  private func fixture(ar: Bool = false, mapped: Bool = false) throws -> SwingReconstruction {
+    let mount = setup(ar: ar, mapped: mapped)
     let space = try XCTUnwrap(SwingSpace.verified(mount))
     let frames = SwingFrames()
     var balls = [SwingObservation](), heads = [SwingObservation]()

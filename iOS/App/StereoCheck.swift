@@ -50,7 +50,7 @@ import simd
   nonisolated static func analyzeAR(image: MatScanImage?, position: String, height: Double,
     up: V3, sample: Result<StereoProbe.Sample, Error>, now: Double) -> StereoTrial {
     var trial = StereoTrial()
-    trial.version = 9
+    trial.version = 10
     let reference = image.map { frame -> StereoFrame in
       let m = frame.intrinsics
       return StereoFrame(width: frame.width, height: frame.height, luma: frame.luma,
@@ -69,10 +69,18 @@ import simd
       trial.highSpeedFailure = error.localizedDescription
     case .success(let current):
       trial.recordMain(current)
+      for direction in current.earlierUps { trial.checkGravity(direction) }
       trial.checkGravity(current.up)
       guard !trial.invalidated, current.rate == 240, current.cadence.sustained240 else { return trial }
-      trial.handoff = StereoHandoff.arView(reference: reference, current: current.frame,
-        measured: current.measured, cropped: cropped, portrait: position == "behind")
+      guard current.earlierUps.count == current.earlierFrames.count else {
+        trial.highSpeedFailure = "Missing motion samples. Keep the phone steady and scan again."
+        return trial
+      }
+      let frames = current.earlierFrames + [current.frame]
+      var mapping = StereoTrial.ARMapping(frameTimes: frames.map(\.pts))
+      trial.handoff = StereoHandoff.arView(reference: reference, frames: frames, cadence: current.cadence,
+        measured: current.measured, cropped: cropped, portrait: position == "behind", mapping: &mapping)
+      trial.arMapping = mapping
     }
     return trial
   }

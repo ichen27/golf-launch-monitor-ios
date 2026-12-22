@@ -497,7 +497,7 @@ struct StereoDetails: View {
       VStack(alignment: .leading, spacing: 7) {
         if let h = mount.heightMeters {
           LabeledContent("Lens above surface", value: String(format: "%.1f cm", h * 100))
-          if let address = mount.address, let up = mount.captureUp {
+          if let address = mount.address, let up = mount.groundUp {
             let distance = simd_length(address.groundMeters + up * h)
             LabeledContent("Ball along floor", value: String(format: "%.2f m", distance))
             Text("Estimated at rest from the floor, tee height and ball size.").foregroundStyle(quiet)
@@ -507,6 +507,15 @@ struct StereoDetails: View {
         }
         if let rate = mount.trial.deliveredFPS {
           LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))
+        }
+        if let mapping = mount.trial.arMapping, let check = mount.trial.handoff {
+          LabeledContent("Main frames checked", value: String(mapping.frameDriftPixels.count))
+          if check.texturedTiles > 0 {
+            LabeledContent("Landmarks matched", value: "\(check.matchedTiles) of \(check.texturedTiles)")
+          }
+          if let focal = mount.focalPixels {
+            LabeledContent("Main focal length", value: String(format: "%.1f px", focal))
+          }
         }
         if let fit = mount.trial.floor, let span = fit.regionSpreadMeters {
           LabeledContent("Regional spread", value: String(format: "%.1f cm", 100 * span))
