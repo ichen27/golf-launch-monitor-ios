@@ -39,6 +39,10 @@ The 30 fps replay samples a 240 Hz simulation. A camera can lose sight of a ball
 
 See [the unmarked ball study](LOW-LIGHT-3D.md) for training, development results and the separate outdoor contrast check. Only the verified Fairway source has the consecutive 240 Hz window needed for this check.
 
+## New deliveries and phone replay
+
+See [the RTX field study](RTX-FIELD.md) for the checked motion variations, synchronized light and camera conditions, and the paired iPhone and TrackMan development replay.
+
 ## Validation
 
 ```sh

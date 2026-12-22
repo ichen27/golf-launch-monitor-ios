@@ -94,14 +94,14 @@ def summary(rows):
     )
 
 
-def report(folder):
+def report(folder, *, sensor_only=False):
     meta = json.loads((folder / "predictions.json").read_text())
     if meta["sha256"] != digest(folder / "predictions.jsonl"):
         raise ValueError("Predictions changed")
     keys = {
         f"{r['event_id']}-{r['view']}-{r['variant']}-{arm}"
         for r in inventory()
-        if r["split"] == "dev"
+        if r["split"] == "dev" and (not sensor_only or r["dataset"] == "sensor")
         for arm in ARMS
     }
     groups = defaultdict(list)

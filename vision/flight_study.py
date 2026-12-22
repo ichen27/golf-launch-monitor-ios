@@ -144,17 +144,21 @@ def measured(binary, rows, reference_data, models):
 
 
 def train(root, rows, binary):
-    import joblib
-
     if rows != [r for r in inventory() if r["split"] == "train"]:
         raise ValueError("Unrecognized training inventory")
     seeds = sorted({row["seed"] for row in rows if row["dataset"] == "patch"})
     print("Fitting candidate and diameter models", flush=True)
-    models = detector.fit(seeds)
+    return freeze(root, binary, detector.fit(seeds))
+
+
+def freeze(root, binary, models, *, extra_sources=(), extra_artifacts=()):
+    """Fit the bounded residual on its own families, then fingerprint both stages."""
+    import joblib
+
     joblib.dump(models, root / "observations.joblib", compress=3)
     metadata = {arm: model[2] for arm, model in models.items()}
     print("Training cameras", metadata, flush=True)
-    inputs = [r for r in rows if r["dataset"] == "velocity"]
+    inputs = [r for r in inventory() if r["dataset"] == "velocity"]
     outputs = measured(binary, inputs, {}, models)
     correction = velocity.fit((s, o, y["velocity"]) for s, o, y in outputs)
     write(root / "velocity.json", correction)
@@ -166,11 +170,16 @@ def train(root, rows, binary):
             bridge=digest(binary),
             artifacts={
                 k: digest(root / k)
-                for k in ("observations.joblib", "velocity.json", "inventory.jsonl")
+                for k in (
+                    "observations.joblib",
+                    "velocity.json",
+                    "inventory.jsonl",
+                    *extra_artifacts,
+                )
             },
             source={
                 p.name: digest(p)
-                for p in sorted(Path(__file__).parent.glob("flight_*.py"))
+                for p in sorted(Path(__file__).parent.glob("*.py"))
                 if p.stem
                 in {
                     "flight_optics",
@@ -178,6 +187,7 @@ def train(root, rows, binary):
                     "flight_reference",
                     "flight_study",
                     "flight_velocity",
+                    *extra_sources,
                 }
             },
         ),
@@ -202,6 +212,10 @@ def run(scenes, frames, binary, out):
     print("Frozen. Running development exposures", flush=True)
     dev = [r for r in rows if r["split"] == "dev"]
     results = measured(binary, dev, ref, models)
+    write_predictions(out, results, correction)
+
+
+def write_predictions(out, results, correction):
     # Record all attempts before joining labels. This is a development study.
     with (out / "predictions.jsonl").open("x") as f:
         for request, output, _ in results:

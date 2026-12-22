@@ -68,8 +68,11 @@ def proposals(base, frame):
 
 def fit(seeds):
     """Exposure-matched arms. The dark model sees the same launch count."""
-    from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
+    return fit_groups(optical_groups(seeds))
 
+
+def optical_groups(seeds):
+    """Recreate the paired local exposures in deterministic training order."""
     groups = {"day": [], "mixed": []}
     for seed in seeds:
         for view in VIEWS:
@@ -94,6 +97,12 @@ def fit(seeds):
                             groups["day"].append((features, truth))
                         if exposure == light:
                             groups["mixed"].append((features, truth))
+    return groups
+
+
+def fit_groups(groups):
+    from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
+
     result = {}
     for key, rows in groups.items():
         X = np.array([x for x, _ in rows])
