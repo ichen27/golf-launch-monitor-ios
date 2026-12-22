@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import unittest
@@ -26,6 +27,23 @@ class RenderTests(unittest.TestCase):
             self.assertAlmostEqual(tick, 1.2)
             np.testing.assert_allclose(at(325.2), hit["position_m"])
             np.testing.assert_allclose(at(325.6), anchor + [0.975, -0.105, 0.305])
+
+    def test_gallery_verifies_all_four_training_manifests_before_export(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            hashes = []
+            for venue in ("Fairway", "Range", "Home", "Bay"):
+                path = root / venue / "complete.json"
+                path.parent.mkdir()
+                path.write_text(venue)
+                hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
+            (root / "renders.json").write_text(
+                json.dumps(dict(manifests=sorted(hashes)))
+            )
+            (root / "Range" / "complete.json").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "exact training captures"):
+                expansion_report.images(root, root / "frames", root)
+            self.assertFalse((root / "frames").exists())
 
     def test_lighting_coverage(self):
         levels = expansion_rtx.LIGHTS

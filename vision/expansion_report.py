@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import expansion_fit, expansion_rtx, flight_field, flight_study
+from . import expansion_fit, expansion_rtx, flight_field, flight_study, omni_eval
 
 
 def read(path):
@@ -81,15 +81,15 @@ def paired(left, right):
 
 
 def images(root, out, model):
-    import cv2
-
     stats = read(model / "renders.json")
-    folders = [root / v for v in expansion_rtx.VENUES]
+    folders = [root / v for v in omni_eval.VENUES]
     if (
         sorted(flight_study.digest(d / "complete.json") for d in folders)
         != stats["manifests"]
     ):
         raise ValueError("Expected the exact training captures")
+    import cv2
+
     records = []
     out.mkdir()
     for d in folders:
