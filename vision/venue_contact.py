@@ -252,7 +252,7 @@ def _return_path(tick, center, incoming, normal, surface, floor_z):
     return samples, contacts, float(tick)
 
 
-def rebound(root, venue, *, flight=None):
+def rebound(root, venue, *, flight=None, tee=0.0):
     """Continue the pinned indoor shot or a new delivery in USD world metres until rest.
 
     Room surfaces are static. The screen and practice wall use effective
@@ -280,7 +280,9 @@ def rebound(root, venue, *, flight=None):
             or offsets[:325].any()
         ):
             raise ValueError("Expected relative forward, right, up from address")
-        anchor = np.asarray(path.Get(IMPACT))
+        if not 0 <= tee <= 0.102:
+            raise ValueError("Invalid tee height")
+        anchor = np.asarray(path.Get(IMPACT)) + [0, 0, tee]
         session = stage.GetSessionLayer()
         session.timeCodesPerSecond = FPS
         with Usd.EditContext(stage, session):

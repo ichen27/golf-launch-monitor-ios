@@ -23,7 +23,21 @@ VARIANTS = (
     ("wedge_a", "PW", 0.79, 3.0),
     ("wedge_b", "PW", 1.03, -2.0),
 )
-_MASS = {"7i": 0.266, "PW": 0.291}
+_MASS = {
+    "Driver": 0.203,
+    "3W": 0.216,
+    "5W": 0.222,
+    "4i": 0.245,
+    "5i": 0.252,
+    "6i": 0.259,
+    "7i": 0.266,
+    "8i": 0.273,
+    "9i": 0.280,
+    "PW": 0.291,
+    "GW": 0.291,
+    "SW": 0.291,
+    "LW": 0.291,
+}
 _HIT = 324
 _COUNT = 593
 _FPS = 240
@@ -42,7 +56,7 @@ def _clock(rate):
     return keys
 
 
-def _wedge(tool, target):
+def _wedge(tool, target, club="PW"):
     """Replace only the club geometry, retaining the verified gloves and paint."""
     from pxr import Usd, UsdShade
 
@@ -56,8 +70,8 @@ def _wedge(tool, target):
     for part in ("Head", "Shaft"):
         if not stage.RemovePrim("/Equipment/" + part):
             raise ValueError("Missing source club geometry")
-    video_club_assets._shaft(stage, "PW", paints)
-    video_club_assets._head(stage, "PW", False, paints)
+    video_club_assets._shaft(stage, club, paints)
+    video_club_assets._head(stage, club, False, paints)
     for part in ("Grip", "Butt", "Winding"):
         attr = "/Equipment/Shaft/" + part + ".points"
         if src.GetAttributeAtPath(attr).Get() != stage.GetAttributeAtPath(attr).Get():
@@ -92,6 +106,31 @@ def _pose(stage, club, rate, aim, ball, vertices):
     # feet, heel lift and leg lengths by solving both knees again.
     sole = grip[_HIT, 1] + (vertices @ axes[_HIT, 1]).min()
     dy = 0.003 - sole
+    if dy > 0.001:
+        # Straighten the upper body to fit a longer shaft. Keep the original
+        # spine anchor above the pelvis, both wrist sockets and planted feet.
+        from scipy.optimize import brentq
+
+        spine = body[:, 1]
+
+        def tilt(angle):
+            return Rotation.from_euler("x", angle, degrees=True).as_matrix()
+
+        def clearance(angle):
+            row = tilt(angle)[1]
+            return (
+                spine[_HIT, 1]
+                + row @ (grip[_HIT] - spine[_HIT])
+                + (vertices @ (row @ axes[_HIT])).min()
+            ) - 0.003
+
+        bend = brentq(clearance, -26, 0)
+        # Keep the fitted posture at address and through the follow-through.
+        turn = tilt(bend)
+        rotations[:, 1:13] = turn @ rotations[:, 1:13]
+        grip = spine + (grip - spine) @ turn.T
+        axes = turn @ axes
+        dy = 0.0
     body[:, :13, 1] += dy
     grip[:, 1] += dy
     for k in (13, 17):
@@ -109,7 +148,9 @@ def _pose(stage, club, rate, aim, ball, vertices):
     # only the head would detach the shaft from the two hand sockets.
     center, basis = video_club_assets._face(club, False)
     face = grip[_HIT] + axes[_HIT] @ center
-    pivot = swing_axis.ball_center(face, axes[_HIT] @ basis[0])
+    tee = ball[1] - swing_axis.RADIUS
+    shift = np.array([0.0, tee, 0.0])
+    pivot = swing_axis.ball_center(face - shift, axes[_HIT] @ basis[0]) + shift
     turn = Rotation.from_euler("y", -aim, degrees=True).as_matrix()
     return (
         (pose - pivot) @ turn.T + ball,
@@ -124,7 +165,7 @@ def _delivery(club, blade, matrices, ball):
 
     This is just a rigid change of coordinates about the sweet spot. The
     inverse is composed into every sampled grip transform to preserve the
-    physical PW loft, face shape, length, contact point and velocity.
+    physical club loft, face shape, length, contact point and velocity.
     """
     center, basis = video_club_assets._face(club, False)
     datum, frame = video_club_assets._face("7i", False)
@@ -153,7 +194,8 @@ def _check(path, club, ball, vertices):
     sole = gear[:, 3, 1] + (vertices @ gear[:, :3, 1].T).min(axis=0)
     if not np.isfinite([gap, sole.min()]).all() or gap > 0.0004 or sole.min() < 0:
         raise ValueError(f"Check wrist gap {gap} m and sole height {sole.min()} m")
-    blade = np.asarray(stage.GetAttributeAtPath("/Equipment/Head/Blade.points").Get())
+    part = "Face" if club in ("Driver", "3W", "5W") else "Blade"
+    blade = np.asarray(stage.GetAttributeAtPath(f"/Equipment/Head/{part}.points").Get())
     delivery = _delivery(club, blade, gear[_HIT - 1 : _HIT + 2], ball)
     return dict(
         delivery=delivery,

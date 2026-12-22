@@ -189,7 +189,7 @@ function checkContact(result, d) {
 export function bakeImpact(physics, impactModule, shot, delivery, contact) {
   checkTiming(shot)
   const club = delivery.club === undefined ? '7 Iron' : delivery.club
-  if (!['7 Iron', 'Pitching wedge'].includes(club) || !impactModule.profiles[club])
+  if (!Object.hasOwn(impactModule.profiles, club) || !Array.isArray(impactModule.profiles[club]))
     throw RangeError('Unsupported impact profile')
   const { club_speed_mps, attack_deg, path_deg, face_deg, dynamic_loft_deg,
     toe_mm, high_mm, effective_mass_kg, prior_work_j = 0 } = delivery

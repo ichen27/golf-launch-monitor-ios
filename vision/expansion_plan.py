@@ -8,14 +8,23 @@ import numpy as np
 
 from . import expansion_motion, omni_eval, shot_physics, venue_contact
 
+CLUB_NAMES = {
+    "Driver": "Driver",
+    "3W": "3 Wood",
+    "5W": "5 Wood",
+    **{str(i) + "i": f"{i} Iron" for i in range(4, 10)},
+    "PW": "Pitching wedge",
+    "GW": "Gap wedge",
+    "SW": "Sand wedge",
+    "LW": "Lob wedge",
+}
+
 
 def flights(root, checkout, folder, rows):
     """Launch each trajectory from its moving mesh. Never reuse monitor launch."""
     source_model = json.loads((root / "level.json").read_text())["model"]
     for row in rows:
-        delivery = dict(
-            row["delivery"], club={"7i": "7 Iron", "PW": "Pitching wedge"}[row["club"]]
-        )
+        delivery = dict(row["delivery"], club=CLUB_NAMES[row["club"]])
         request = folder / (row["id"] + ".json")
         request.write_text(json.dumps(delivery, allow_nan=False))
         arc = shot_physics._solve(checkout, root, "--delivery", request)
@@ -31,7 +40,9 @@ def flights(root, checkout, folder, rows):
         row["summary"] = arc["summary"]
         row["indoor"] = {}
         for venue in ("Home", "Bay"):
-            indoor = venue_contact.rebound(root, venue, flight=arc["positions_m"])
+            indoor = venue_contact.rebound(
+                root, venue, flight=arc["positions_m"], tee=row.get("tee_m", 0)
+            )
             row["indoor"][venue] = {
                 "wall_ms": (indoor["contacts"][0]["tick"] - 324) / 0.24,
                 "rest_s": (indoor["rest_tick"] - 324) / 240,
