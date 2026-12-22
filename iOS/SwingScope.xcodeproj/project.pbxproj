@@ -11,6 +11,7 @@
 		019EFF2677A140BD88D54C39 /* StrikeDeliveryML.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9A5416DD50701C102BD95A /* StrikeDeliveryML.swift */; };
 		021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */; };
 		FB7C87E3B68105662BB8086E /* MatScanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F47E47278D3524174E3F5CE /* MatScanUITests.swift */; };
+		D277EA2F08CBD1E35DD000E8 /* CameraLabUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE77792DCC36737E20671DE6 /* CameraLabUITests.swift */; };
 		0454AC7C61D7135028C3BB0B /* GameSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F83F1626EC05C9CD79CDAD5 /* GameSetup.swift */; };
 		058C86A7F32A0763FC5254EC /* PortraitPlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175DF00EA917F580AF576381 /* PortraitPlayView.swift */; };
 		0595A92D14CFC10D7386D4C0 /* SwingImpact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3274EE9B087C1BA7191D3BB3 /* SwingImpact.swift */; };
@@ -75,6 +76,10 @@
 		537D392D3DF3BFC7DF540B85 /* RTXCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C13ECFBEB9E7ACF44EAE9EA /* RTXCameraTests.swift */; };
 		54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 499C9214ADFC7CA4F732147E /* FlightTests.swift */; };
 		EF901C96E81887D16F6FB488 /* MatScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA150924EFBFF8C85885FA72 /* MatScanTests.swift */; };
+		EC07DF1BBE18106CCFC5EEE1 /* CameraLabReadsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB336C0A575F964AD4C956B9 /* CameraLabReadsTests.swift */; };
+		DEDF36EC84360312FCF59B1F /* CameraLabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8873715609D9B2DAF420956 /* CameraLabTests.swift */; };
+		A8952015F78A662F4E16AF19 /* CameraLabWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C776E17BAF4021E0F1377E0B /* CameraLabWriterTests.swift */; };
+		331729AE0244651A2010619F /* CameraLabCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB884794279C634B3097E6D /* CameraLabCaptureTests.swift */; };
 		540C52C1B53E794458BF7F74 /* CourseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFBF31D4B285B1744B6BF167 /* CourseView.swift */; };
 		5679B8775109D0E9CF368AAA /* FoamFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 138D6CE934199406D298FA1E /* FoamFlight.swift */; };
 		56A142940D8CC022CAC321CB /* PortraitSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CD89734830152D19C633B64 /* PortraitSolver.swift */; };
@@ -181,6 +186,14 @@
 		DD97A6E1B14D9AB29EC14751 /* StrikeTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620501A38696B7A56990A544 /* StrikeTracker.swift */; };
 		DF4651A984C62E9D35485777 /* PortraitClubTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227A6D8F4C407B693250E476 /* PortraitClubTraceTests.swift */; };
 		E225543B0536595E0C7DE310 /* Camera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A190A2C86F36D59F991D08 /* Camera.swift */; };
+		F0C10706DDE0078D56991AED /* CameraLabWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9867A59083608FC28BA914D6 /* CameraLabWriter.swift */; };
+		C4EAB1EE9992CBEC25D4A698 /* CameraLabCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90433CC0BC16221EB9FB5DE9 /* CameraLabCapture.swift */; };
+		B907DFE2E05F050DDB03CC90 /* CameraLabEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7415B77C4A51F9A0D3D0E15C /* CameraLabEngine.swift */; };
+		B3F1A39A08B52450DB14D85E /* CameraLabTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B34269BD8C9DBE07EF7C76 /* CameraLabTypes.swift */; };
+		A370070350BB231DDA530130 /* CameraLabModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89EC1D9F2E28833B4D3B04E0 /* CameraLabModel.swift */; };
+		9103ADD9B22B6C477EE1540F /* CameraLabReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 277405C080F8528ADAC22D59 /* CameraLabReads.swift */; };
+		327E8FB0045BAC2F07D58184 /* CameraLabLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF49B68AF50D76BEF814C4C /* CameraLabLibrary.swift */; };
+		16F3C9AE9466C316C59DACDB /* CameraLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AA18F9DD0EA70914874150 /* CameraLabView.swift */; };
 		E3C43F0A43FFEC6DA39E9C0A /* Ball.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764D5B53EC1C8989480BEF91 /* Ball.swift */; };
 		E3CC20BCA36374332156B04A /* PortraitTrigger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 638A23DF0E3051341022E3E7 /* PortraitTrigger.swift */; };
 		E3DBCC24BAA870B9E8CA670A /* BallSilhouette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62DA876858CD761EFFECFF1E /* BallSilhouette.swift */; };
@@ -266,6 +279,7 @@
 		11ACC6431C72D62794085970 /* MissEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissEvidence.swift; sourceTree = "<group>"; };
 		11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorderTests.swift; sourceTree = "<group>"; };
 		8F47E47278D3524174E3F5CE /* MatScanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatScanUITests.swift; sourceTree = "<group>"; };
+		DE77792DCC36737E20671DE6 /* CameraLabUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabUITests.swift; sourceTree = "<group>"; };
 		11B3815282741152ABA200D0 /* SwingBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingBody.swift; sourceTree = "<group>"; };
 		138D6CE934199406D298FA1E /* FoamFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoamFlight.swift; sourceTree = "<group>"; };
 		16B99D4CB2258D7BD5F90A84 /* PositionPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionPicker.swift; sourceTree = "<group>"; };
@@ -317,6 +331,10 @@
 		48F7A39C5FD36F0D0DE3BBAF /* ClubScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubScannerTests.swift; sourceTree = "<group>"; };
 		499C9214ADFC7CA4F732147E /* FlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightTests.swift; sourceTree = "<group>"; };
 		DA150924EFBFF8C85885FA72 /* MatScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatScanTests.swift; sourceTree = "<group>"; };
+		E8873715609D9B2DAF420956 /* CameraLabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabTests.swift; sourceTree = "<group>"; };
+		DB336C0A575F964AD4C956B9 /* CameraLabReadsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabReadsTests.swift; sourceTree = "<group>"; };
+		C776E17BAF4021E0F1377E0B /* CameraLabWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabWriterTests.swift; sourceTree = "<group>"; };
+		AFB884794279C634B3097E6D /* CameraLabCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabCaptureTests.swift; sourceTree = "<group>"; };
 		4B254F6F4C9A9E086F5A9DFF /* StrikeAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrikeAnalysis.swift; sourceTree = "<group>"; };
 		4D65098DC79AE4A1903C4B34 /* PortraitClubHead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortraitClubHead.swift; sourceTree = "<group>"; };
 		4D708BAC4CBC07D5A9D0D41E /* ShotInspection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotInspection.swift; sourceTree = "<group>"; };
@@ -352,6 +370,14 @@
 		7213A96ED7CF360A98086C93 /* HandsFree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFree.swift; sourceTree = "<group>"; };
 		7350CF41844E1E6DCBE160FA /* ImpactSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpactSession.swift; sourceTree = "<group>"; };
 		74A190A2C86F36D59F991D08 /* Camera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Camera.swift; sourceTree = "<group>"; };
+		E1AA18F9DD0EA70914874150 /* CameraLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabView.swift; sourceTree = "<group>"; };
+		CAF49B68AF50D76BEF814C4C /* CameraLabLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabLibrary.swift; sourceTree = "<group>"; };
+		9867A59083608FC28BA914D6 /* CameraLabWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabWriter.swift; sourceTree = "<group>"; };
+		90B34269BD8C9DBE07EF7C76 /* CameraLabTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabTypes.swift; sourceTree = "<group>"; };
+		90433CC0BC16221EB9FB5DE9 /* CameraLabCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabCapture.swift; sourceTree = "<group>"; };
+		89EC1D9F2E28833B4D3B04E0 /* CameraLabModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabModel.swift; sourceTree = "<group>"; };
+		7415B77C4A51F9A0D3D0E15C /* CameraLabEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabEngine.swift; sourceTree = "<group>"; };
+		277405C080F8528ADAC22D59 /* CameraLabReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLabReads.swift; sourceTree = "<group>"; };
 		753965D9F827DE149849B8D7 /* FrauncesSoft-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "FrauncesSoft-Regular.ttf"; sourceTree = "<group>"; };
 		764D5B53EC1C8989480BEF91 /* Ball.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ball.swift; sourceTree = "<group>"; };
 		76C7C156991B786E8A39824B /* FrauncesSoft-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "FrauncesSoft-Italic.ttf"; sourceTree = "<group>"; };
@@ -494,6 +520,7 @@
 				BC2091054C0D4A69E2532347 /* GolferUITests.swift */,
 				11AFE4CD738EB9E067F6D00E /* RecorderTests.swift */,
 				8F47E47278D3524174E3F5CE /* MatScanUITests.swift */,
+				DE77792DCC36737E20671DE6 /* CameraLabUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -523,6 +550,14 @@
 				E97542F43CFDAFE0127652CE /* Assets.xcassets */,
 				62DA876858CD761EFFECFF1E /* BallSilhouette.swift */,
 				74A190A2C86F36D59F991D08 /* Camera.swift */,
+				9867A59083608FC28BA914D6 /* CameraLabWriter.swift */,
+				E1AA18F9DD0EA70914874150 /* CameraLabView.swift */,
+				90B34269BD8C9DBE07EF7C76 /* CameraLabTypes.swift */,
+				277405C080F8528ADAC22D59 /* CameraLabReads.swift */,
+				89EC1D9F2E28833B4D3B04E0 /* CameraLabModel.swift */,
+				CAF49B68AF50D76BEF814C4C /* CameraLabLibrary.swift */,
+				7415B77C4A51F9A0D3D0E15C /* CameraLabEngine.swift */,
+				90433CC0BC16221EB9FB5DE9 /* CameraLabCapture.swift */,
 				9F98DF918F32FD604060B072 /* CaptureLog.swift */,
 				994F823B63A35849E9693E89 /* ClubCommands.swift */,
 				EEDC40581C4205F97F3BFB0F /* ClubPicker.swift */,
@@ -716,6 +751,10 @@
 				C22314117AF498D60D831B0B /* ContrastCandidateTests.swift */,
 				499C9214ADFC7CA4F732147E /* FlightTests.swift */,
 				DA150924EFBFF8C85885FA72 /* MatScanTests.swift */,
+				C776E17BAF4021E0F1377E0B /* CameraLabWriterTests.swift */,
+				E8873715609D9B2DAF420956 /* CameraLabTests.swift */,
+				DB336C0A575F964AD4C956B9 /* CameraLabReadsTests.swift */,
+				AFB884794279C634B3097E6D /* CameraLabCaptureTests.swift */,
 				219C24514EAE14985BC98125 /* FoamTriggerTests.swift */,
 				6801229B65F25120B088B606 /* FullSwingTests.swift */,
 				41EEEEE8E0B1017AB6145134 /* GameTests.swift */,
@@ -993,6 +1032,14 @@
 				8296A409BE96C0383B8F6BB2 /* Calibration.swift in Sources */,
 				1AD3830D578DA9D175DF3461 /* MatScan.swift in Sources */,
 				E225543B0536595E0C7DE310 /* Camera.swift in Sources */,
+				F0C10706DDE0078D56991AED /* CameraLabWriter.swift in Sources */,
+				16F3C9AE9466C316C59DACDB /* CameraLabView.swift in Sources */,
+				B3F1A39A08B52450DB14D85E /* CameraLabTypes.swift in Sources */,
+				9103ADD9B22B6C477EE1540F /* CameraLabReads.swift in Sources */,
+				A370070350BB231DDA530130 /* CameraLabModel.swift in Sources */,
+				327E8FB0045BAC2F07D58184 /* CameraLabLibrary.swift in Sources */,
+				B907DFE2E05F050DDB03CC90 /* CameraLabEngine.swift in Sources */,
+				C4EAB1EE9992CBEC25D4A698 /* CameraLabCapture.swift in Sources */,
 				C51A856F51476DE7EC31E1C7 /* CaptureLog.swift in Sources */,
 				5A53E7B55E129F5FA81CE12F /* ClubCommands.swift in Sources */,
 				101CD1DF6F0D1EB2678B4A72 /* ClubPicker.swift in Sources */,
@@ -1148,6 +1195,7 @@
 				F3C71D497DBBB01074E29B50 /* GolferUITests.swift in Sources */,
 				021096B000890346FB8E30A4 /* RecorderTests.swift in Sources */,
 				FB7C87E3B68105662BB8086E /* MatScanUITests.swift in Sources */,
+				D277EA2F08CBD1E35DD000E8 /* CameraLabUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1163,6 +1211,10 @@
 				FF0D5F039D4C51DCE7CCE597 /* ContrastCandidateTests.swift in Sources */,
 				54054548CC9EC297B76B7028 /* FlightTests.swift in Sources */,
 				EF901C96E81887D16F6FB488 /* MatScanTests.swift in Sources */,
+				A8952015F78A662F4E16AF19 /* CameraLabWriterTests.swift in Sources */,
+				DEDF36EC84360312FCF59B1F /* CameraLabTests.swift in Sources */,
+				EC07DF1BBE18106CCFC5EEE1 /* CameraLabReadsTests.swift in Sources */,
+				331729AE0244651A2010619F /* CameraLabCaptureTests.swift in Sources */,
 				7980B7147E16CEA43AC93C93 /* FoamTriggerTests.swift in Sources */,
 				C399FB4E395D0D87DDE0A1EC /* FullSwingTests.swift in Sources */,
 				34D3DCC7D8FA52895606602A /* GameTests.swift in Sources */,
