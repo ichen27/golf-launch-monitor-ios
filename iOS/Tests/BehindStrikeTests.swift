@@ -47,6 +47,8 @@ final class BehindStrikeTests: XCTestCase {
   }
 
   func testCurrentCameraTriggerDoesNotDependOnArchivedTemporalPack() {
+    XCTAssertNil(RTXPack.directory)
+    XCTAssertNil(RTXPack.impact)
     XCTAssertNil(RTXPack.temporalDirectory)
     XCTAssertEqual(PortraitAnalysis.nativeAvailable, FlightDetector.installed != nil)
   }
