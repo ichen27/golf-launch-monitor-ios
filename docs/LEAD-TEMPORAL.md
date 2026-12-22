@@ -1,5 +1,7 @@
 # Lead Ultra Wide observation model
 
+[Training coverage and held-out results](LEAD-RESULTS.md) · [First session on iPhone](FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera)
+
 This experimental Play mode uses the physical 0.5× camera during the swing. It expects a fixed phone and a stationary regulation ball. It measures the approaching club in the image and fits the departing ball in 3D. The club track alone cannot establish face angle, impact location or physical clubhead speed. A missing ball launch remains a no-read.
 
 ## What the model sees

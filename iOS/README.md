@@ -51,10 +51,12 @@ For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode
 
 ## Lead at 0.5× and 240 fps
 
+See [measured coverage and limitations](../docs/LEAD-RESULTS.md) and the [first-session guide](../docs/FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera).
+
 Regulation **Lead** in Play requests the physical Ultra Wide lens at 1920 × 1080 and 240 fps. If that format is unavailable, setup shows **1× Main**. You can also choose Main for comparison. Changing lenses clears aim and calibration. Stereo, AR and foam use Main.
 
 - Start in **Shot Lab**. Turn the top edge left, mount the phone across from you clear of the swing and shot, aim about 45° down and level the long edge. Leave about two thirds of the view open toward the target. Use bright, even light.
-- Start with a white regulation ball directly on the mat. Once the height locks, align the target, set the club and enter the tee gap for the shot in **Setup**. Wait for **Ready**. The camera shortens its exposure for motion once armed. Add light if the image becomes too dark. Try high-contrast colored balls after checking white.
+- Start with a white regulation ball directly on the mat. Once the height locks, align the target, set the club and enter the tee gap for the shot in **Setup**. During a session, select the club first, reopen the club picker and use **Tee → Apply** to change its saved gap. Wait for **Ready**. The camera shortens its exposure for motion once armed. Add light if the image becomes too dark. Try high-contrast colored balls after checking white.
 - To compare with TrackMan, follow the [field attempt log and pairing check](../docs/FIELD-LIVE-3D.md#pair-lead-attempts-with-trackman). Keep an ordered record of the club, ball color, tee gap, time and reference result for **every** attempt. Include missed triggers and no-reads in the count. Start with a short set and check that the videos open before continuing.
 - In **Sessions**, open the filmstrip for the 960 × 540 impact frames and the play icon for the matching color clip when available. A triggered burst requests a 1080p review movie from the compressed video buffer even on a no-read. A missed trigger creates no burst. Video storage can fail independently of the burst. Check **Clips** for saved movies.
 

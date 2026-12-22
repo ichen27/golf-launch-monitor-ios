@@ -2,6 +2,8 @@
 
 Use this optional diagnostic to measure how much of the [Lead temporal model’s](LEAD-TEMPORAL.md) performance survives the trigger’s choice of launch window and address. The two runs use the same synthetic videos, detector and 3D solver. The default search box starts at pixel (320, 270). The centered box starts on the rounded projection of the resting ball. This gives the centered run ideal box placement.
 
+Both runs use a square with an 84 px half-width. Live setup fits a perspective footprint and moves the search area to the measured address on a successful Ultra Wide lock. The fixed default in this experiment represents an untouched box. The centered run omits errors in finding the address. The replay bypasses the live roll and tilt checks. See the [measured differences](LEAD-RESULTS.md#trigger-sensitivity).
+
 ## Run on a frozen development split
 
 Use the Python 3.13 project environment, FFmpeg and the native tools in the [training guide](LEAD-TEMPORAL.md). Set `data` to the unmodified Lead render archive, `run` to the training run directory, and `weights` to its selected `LeadTemporal.json` beside `fit.json`. Use the exact temporal executable recorded in that file. The example assumes the native solver is at `$run/geometry`.

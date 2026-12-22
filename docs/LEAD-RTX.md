@@ -1,5 +1,7 @@
 # Ultra Wide Lead video generation
 
+[Training coverage and held-out results](LEAD-RESULTS.md) · [First session on iPhone](FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera)
+
 These are early-impact training bursts rendered from the [coupled seven-iron release](OMNI-FULL-SCENE.md). A clip covers the approaching club face, ball at rest and the first 100 ms of flight or a practice swing. There are 37 consecutive frames from tick −12 to +24 at 240 Hz. They do not measure a complete flight or rollout.
 
 ## Camera model

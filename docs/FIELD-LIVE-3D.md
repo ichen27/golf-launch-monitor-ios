@@ -64,11 +64,12 @@ setup. Log only attempts actually made. Record the actual club, tee gap,
 ball, lighting, device orientation and TrackMan order separately. Leave
 every untriggered swing on the roster with an empty capture field.
 
-1. Open **Play → Shot Lab → Lead** with a regulation ball. Confirm **0.5× Ultra Wide** and **240 fps**. Mount the phone with the top edge left, aimed about 45° down. Keep the long edge level. Leave roughly two thirds of the image open toward the target.
-2. Start with the ball on the mat for automatic height. Complete target alignment. Use the same mount across all four blocks. Redo calibration after moving it.
-3. Start with a white 7-iron shot off the mat. Check Sessions and Clips for a burst and a playable movie before continuing. Check the 0.5× label again after a camera interruption.
-4. Finish the 7-iron block. Switch to Driver for two blocks at 35 and 40 mm if available. Finish with the 7-iron on a low tee. Set the **actual** gap from the mat to the bottom of the ball in Setup. Rename the row if you use a different height. Wait for Ready before each swing.
-5. For each practice control, leave the ball still and swing clear. Record any false read. Repeat with a second ball color or a different light level only after the baseline. Use new attempt IDs for extra swings.
+1. Choose **Play → Shot Lab → Lead side → Set up with ball**. Select **Regulation**. Check for **Ultra Wide · 240 fps · Experimental**. AR mat scan switches to Main.
+2. Mount the phone across from you, slightly ahead of the ball and clear of the swing. Turn the top edge left, aim about 45° down and level the long edge within ±1.5°. Use bright, even light. Leave two thirds of the view open toward the target.
+3. Place one white ball directly on the mat. Tap its center if needed and let the height lock. Tap **Align target** and mark the two ends of one long mat edge in order toward the target. Select 7 iron and **On mat**. Tap **Start Shot Lab**. Check **0.5× · 240 fps** and wait for **Ball locked · Ready** before each shot.
+4. After the first shot, use the session menu to save and exit. Check **Sessions → Saved impacts** for the burst and **Clips** for a playable movie. Repeat ball setup and target alignment on return. Keep the mount fixed. Check the lens again after any interruption.
+5. Finish the 7-iron block. Then try Driver at 35 and 40 mm if available and finish with 7 iron on a low tee. Choose the club first. Reopen the club picker and select **Tee → Apply** with the actual gap from mat to bottom of ball. Use **On mat** for zero. Dimple remembers each club’s gap. Rename the attempt if you use a different height.
+6. For each practice control, leave the ball still and swing clear. Record any false read. Repeat with a second color or light level only after the baseline. Use new attempt IDs for extra swings.
 
 This first set measures feasibility. It cannot establish performance across players.
 Use an independent session for accuracy claims after tuning. Keep test sessions
