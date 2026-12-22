@@ -35,6 +35,10 @@ Open index.html. Choose Behind, Trail or Lead in each row. **Original clip** pla
 
 The 30 fps replay samples a 240 Hz simulation. A camera can lose sight of a ball that still exists in the scene. The fixed views respect framing and test the path against the held scene geometry after the original clip. A centre ray can be occluded even when part of the ball is visible. The JSON files store the release receipt, paths, indoor contacts and visibility endpoints. These are simulated positions.
 
+## Low-light 3D training
+
+See [the unmarked ball study](LOW-LIGHT-3D.md) for training, development results and the separate outdoor contrast check. Only the verified Fairway source has the consecutive 240 Hz window needed for this check.
+
 ## Validation
 
 ```sh
