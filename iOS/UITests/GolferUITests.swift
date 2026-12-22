@@ -21,13 +21,65 @@ final class GolferUITests: XCTestCase {
     }
     snapshot("Play sample")
     app.buttons["carryProgress"].tap()
-    XCTAssertTrue(app.buttons["startChallenge"].waitForExistence(timeout: 6))
-    XCTAssertTrue(app.staticTexts["7-iron challenge"].exists)
+    let consistency = app.buttons["progressConsistency"]
+    XCTAssertTrue(consistency.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["progressHandicap"].exists)
+    XCTAssertTrue(app.buttons["progressFlights"].exists)
+    XCTAssertTrue(consistency.label.contains("14"))
     snapshot("Progress sample")
-    app.buttons["startChallenge"].tap()
+    consistency.tap()
+    XCTAssertTrue(app.staticTexts["Latest 10"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    app.swipeUp()
+    let goal = app.buttons["startChallenge"]
+    XCTAssertTrue(goal.waitForExistence(timeout: 5))
+    XCTAssertTrue(goal.label.contains("7-iron challenge"))
+    app.swipeUp()
+    XCTAssertTrue(app.buttons["progressCalendar"].isHittable)
+    snapshot("Progress practice")
+    goal.tap()
     app.alerts.buttons["Cancel"].tap()
+    app.buttons["progressActivity"].tap()
+    XCTAssertTrue(app.navigationBars["Practice history"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    app.buttons["distance-Driver"].tap()
+    XCTAssertTrue(app.buttons["progressFlights"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["progressFlights"].label.contains("246"))
+    XCTAssertTrue(app.buttons["progressConsistency"].label.contains("241"))
+    app.buttons["progressFlights"].tap()
+    XCTAssertTrue(app.staticTexts["Recent shots with flight paths"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    app.buttons["dateWindow"].tap()
+    app.buttons["Last 12 weeks"].tap()
+    XCTAssertTrue(app.buttons["dateWindow"].label.contains("12"))
     app.buttons["play"].tap()
     XCTAssertTrue(app.buttons["range"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["carryClub"].label.contains("Driver"))
+  }
+
+  func testProgressBeforeFiveShots() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    for scenario in ["-practiceEmpty", "-practiceThreeShots"] {
+      app.launchArguments = ["-practiceDashboardFixture", scenario]
+      app.launch()
+      XCTAssertTrue(app.buttons["progress"].waitForExistence(timeout: 15))
+      app.buttons["progress"].tap()
+      if scenario == "-practiceEmpty" {
+        XCTAssertTrue(app.buttons["firstPractice"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["progressFlights"].exists)
+      } else {
+        XCTAssertTrue(app.staticTexts["2 more swings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["progressFlights"].exists)
+      }
+      XCTAssertFalse(app.buttons["startChallenge"].exists)
+      XCTAssertFalse(app.buttons["progressConsistency"].exists)
+      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      image.name = scenario
+      image.lifetime = .keepAlways
+      add(image)
+      app.terminate()
+    }
   }
 
   func testCreateEditBagAndSignIn() {
