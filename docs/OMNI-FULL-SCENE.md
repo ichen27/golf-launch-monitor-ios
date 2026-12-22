@@ -55,3 +55,47 @@ COUPLED_SCENES="$SCENES" python -m unittest discover -s tests -p 'test_omni_eval
 ```
 
 Tests without the private release use small fixtures. The optional checks cover indoor contact, the 240 Hz camera handoff, outdoor landing, occlusion and rebound. The short native camera window is independent of the viewing replay. A position inferred from a recording's initial setup can be wrong at impact if the phone moved. A fresh render with checked poses and a separate set of measured shots would be needed to assess tracking accuracy.
+
+## Review a different ball or material
+
+Use the same verified source swing. For new material experiments the
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/896c5d7e4ccbaac9e82b5aaa91814e9cc099ec23/packages/physics)
+owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
+The earlier indoor return calculation in `venue_contact.py` is deprecated for new
+material experiments. It remains available to reproduce the approved release.
+These experimental overlays are **review only**. Never substitute them into
+the camera training, model evaluation or release directories.
+
+Use the Python setup above with OpenUSD Python bindings, NumPy and Node 24.
+Set ARC_LAB to a trusted local checkout of the linked revision. Use a new output
+folder outside SCENES. No Arc Lab npm packages are needed by this bridge.
+
+```sh
+python -m vision.omni_eval "$SCENES"
+python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/golf"
+python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/foam" --ball foam
+ARC_MATERIAL_CHECKOUT="$ARC_LAB" node --test tests/material_replay.test.mjs
+COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests -p test_material_review.py
+```
+
+Open Home.usda, Bay.usda, Fairway.usda or Range.usda in the new directory.
+Keep the relative link to the original release intact. Check review.json for the
+inputs, impact speed and spin vectors, impulses, energy losses and end condition.
+The shot starts at frame 324. Arc Lab advances at 480 Hz and records at 240 Hz
+with extra keys at exact contact times. A 30 fps capture advances eight time
+codes per frame for normal speed. Rendering time and exposure are separate.
+
+Dimple supplies authored scene geometry and the reference delivery. The adapter
+checks all five engine modules before loading them. It has no alternate solver.
+USD stores the positions and a descriptive `dimple:physics` attribute on
+`/World/ShotBall`. PhysX does not advance this ball. Recalculate after an edit.
+The original swing animation remains fixed even if the computed recoil changes.
+There is no live collision handling, spinning surface animation or moving screen.
+
+The indoor collision uses the local plane at the first hit and a simplified
+floor and mat edge. Outdoor terrain follows a longitudinal section with uniform
+fairway material and no cross slope. The regulation ball leaves the Range mesh
+in this review. The last supported sample ends the replay, with null rest and
+total fields. Treat all material coefficients and the 7 g foam profile as
+illustrative until measured independently. Do not infer rebound safety or
+accuracy from agreement between the engine and its exported positions.
