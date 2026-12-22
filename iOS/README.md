@@ -28,6 +28,12 @@ The greeting and handicap come from the current profile. Guest has no assumed na
 
 Choose four, eight or twelve calendar weeks including this week on **Progress**. Tap a club to feature it on **Play**. Averages use that window, with regulation and projected foam carries listed separately. Play highlights the newest flight in orange and shows up to eleven older paths in gray. After five qualifying shots, the consistency line counts carries within five yards of the unrounded mean.
 
+**Progress** shows the latest estimated carry alongside the average. The flight chart uses available traces from the latest 20 qualifying shots. When the latest trace is missing, earlier traces stay gray. Tap the chart for coverage and dated carries. A missing trace does not remove an otherwise valid carry from the statistics.
+
+**Carry consistency** shows up to 20 shots from oldest to newest. Filled orange dots fall within five yards of the selected club and ball average for the whole date window. The count covers all qualifying shots in that window. At 20 shots, compare the latest ten and the preceding ten against that same average. Tap for details. A change between two small groups does not establish lasting improvement.
+
+Scroll down for your challenge and club distances. Tap a club to bring its charts back into view. The weekly goal, streak and calendar count practice across all clubs. Tap the calendar to see qualifying shot counts by day.
+
 A qualifying shot belongs to the current library, has a known club and a valid captured launch and carry. The summary omits preview sessions, examples, manual or imported launches, mulligans, pending strokes, failed captures and review-only attempts. Counts can be lower than the totals in Me or Sessions. These are model estimates and can include different playing conditions.
 
 **Start challenge** fixes the selected club’s rounded mean as the target. Select the same club and ball in Range. The next ten qualifying Range carries after confirmation count across sessions, even if you leave setup and return later. Aim for eight within five yards of the target. Check progress or end the challenge on **Progress**. Only one challenge per library is active. This practice drill does not establish five-yard measurement accuracy.
