@@ -252,8 +252,8 @@ def _return_path(tick, center, incoming, normal, surface, floor_z):
     return samples, contacts, float(tick)
 
 
-def rebound(root, venue):
-    """Continue the pinned indoor shot in USD world metres until rest.
+def rebound(root, venue, *, flight=None):
+    """Continue the pinned indoor shot or a new delivery in USD world metres until rest.
 
     Room surfaces are static. The screen and practice wall use effective
     energy loss rather than cloth deformation. Approximate plank seams by a
@@ -267,6 +267,25 @@ def rebound(root, venue):
     ball = UsdGeom.Sphere.Get(stage, "/World/ShotBall")
     path = ball.GetPrim().GetAttribute("xformOp:translate")
     radius = ball.GetRadiusAttr().Get()
+    if flight is not None:
+        # Use a fresh session so other views retain the reference animation.
+        from pxr import Gf
+
+        offsets = np.asarray(flight, dtype=float)
+        if (
+            offsets.ndim != 2
+            or offsets.shape[1] != 3
+            or len(offsets) < 373
+            or not np.isfinite(offsets).all()
+            or offsets[:325].any()
+        ):
+            raise ValueError("Expected relative forward, right, up from address")
+        anchor = np.asarray(path.Get(IMPACT))
+        session = stage.GetSessionLayer()
+        session.timeCodesPerSecond = FPS
+        with Usd.EditContext(stage, session):
+            for k, delta in enumerate(offsets[:373]):
+                path.Set(Gf.Vec3d(*(anchor + delta * [1, -1, 1])), float(k))
     room = list(_objects(stage))
     first = _first_hit(path, radius, room)
     surface = _MATERIALS[venue].copy()
