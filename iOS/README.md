@@ -39,6 +39,10 @@ A qualifying shot belongs to the current library, has a known club and a valid c
 3. Check the stereo height, place the hitting zone and complete the position’s usual target alignment. Close Trail still requires the specified mount and forward angle. If calibration fails, retry or use manual setup. Stereo never replaces your remembered manual height.
 4. Leave the stand in place for the session. Each saved live attempt gets its own copy of the current calibration evidence. Repeat setup after moving the phone, even if tilt and roll look unchanged. Gravity cannot detect a level slide or a pan.
 
+In horizontal Play setup, turn the top edge of the phone to the left. Follow the arrow over the preview. Two arrows adjust downward tilt. A single arrow identifies the end to raise. When the bar turns green, keep the stand still. A green level means the phone angle is ready. Wait for the measured stereo height before aiming. **Use manual height** switches to manual setup.
+
+Lead accepts 45–75° down. Close Trail needs 52.38° down within 3°. Both use a ±1.5° roll limit. Standard Trail uses its own more upright camera position. Each guide uses that position’s capture rules.
+
 The setup uses three synchronized pairs and checks surface agreement across frames and regions. It then checks the 1080p Main view against setup landmarks, gravity and a short measurement of delivered frame times. A matched view alone cannot supply a height. Verified height and focal length set the scale of the camera geometry. The existing impact models and their training ranges still apply. A single high-speed view cannot directly measure every airborne depth, club point or body joint.
 
 ### Reviewing and exporting a shot
@@ -68,6 +72,8 @@ For regression checks run `bash ci/mat-scan.sh` on a Mac with Xcode and an iPhon
 ### What the check measures
 
 If Main supplies its 240 fps intrinsic matrix, the check uses that measurement. With only a nominal field of view, it tests whether the pixels agree with the fixed 1× Main view measured at setup. This requires stable setup optics and matched 1080p framing, with tighter motion limits and landmarks near the edges. No image shift or zoom is fitted. Reports from version 2 onward keep the nominal comparison in `nominalHandoff` for diagnosis. The `measuredIntrinsics` flag stays false in this case.
+
+Version 6 adds numeric frame counts, pairing delays and reasons for discarded samples to the setup report. During stationary setup at 30 fps, Main and Ultra Wide frames may differ by up to 17 ms. The matcher retains up to two frames per lens and consumes each frame at most once. The timing of moving shots, floor agreement and high-speed view checks are unchanged. Older reports omit the new fields.
 
 Version 5 records the selected position and whether the player was in Record only, including on failed checks. At 20° down or more on standard Trail, the check samples more rows through the center of the mat and fewer columns at the sides. Live Lead still needs 45–75° down and a level long edge. When 240 fps supplies only an assumed center, a difference within 1% of each image dimension can proceed to the fixed-grid image check. The limit on measured median displacement remains 2.5 pixels.
 

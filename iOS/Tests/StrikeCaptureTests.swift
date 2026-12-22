@@ -1,5 +1,6 @@
 import CoreMedia
 import Foundation
+import SwiftUI
 import XCTest
 
 @testable import SwingScope
@@ -361,8 +362,63 @@ extension StrikeCaptureTests {
     XCTAssertNil(session.trailMountIssue)
   }
 
+  @MainActor func testMountLevelFollowsEachLiveGate() {
+    func lead(_ tilt: Double, _ roll: Double) -> MountLevel? {
+      MountLevel(pose: SIMD2(tilt, roll), close: false)
+    }
+    XCTAssertNil(MountLevel(pose: nil, close: false))
+    XCTAssertNil(lead(.nan, 0))
+    XCTAssertNil(MountLevel(trailUp: .zero))
+    XCTAssertEqual(lead(45.3, 9.1)?.correction, .left)
+    XCTAssertEqual(lead(45.3, -9.1)?.correction, .right)
+    XCTAssertEqual(lead(45.3, 179)?.correction, .rotate)
+    XCTAssertEqual(lead(44.99, 0)?.correction, .down)
+    XCTAssertEqual(lead(75.01, 0)?.correction, .up)
+    XCTAssertEqual(lead(45, 1.5)?.correction, .steady)
+    XCTAssertEqual(lead(75, -1.5)?.correction, .steady)
+    XCTAssertEqual(lead(45.3, 1.51)?.correction, .left)
+    XCTAssertEqual(MountLevel(pose: SIMD2(45.3, 0), close: true)?.correction, .down)
+    XCTAssertEqual(MountLevel(pose: SIMD2(52, 0), close: true)?.correction, .steady)
+    XCTAssertEqual(MountLevel(pose: SIMD2(56, 0), close: true)?.correction, .up)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, -1, 0))?.correction, .rotate)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, 0.6, -0.8))?.correction, .up)
+    XCTAssertEqual(MountLevel(trailUp: V3(0.25, 0.96, 0))?.correction, .left)
+    XCTAssertEqual(MountLevel(trailUp: V3(-0.25, 0.96, 0))?.correction, .right)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, 0.91, -0.41))?.correction, .steady)
+  }
+
+  @MainActor func testRenderHorizontalMountInstructions() throws {
+    for (name, tilt, roll) in [("left", 45.3, 9.1), ("right", 45.3, -9.1),
+      ("down", 24.0, 0.3), ("level", 45.3, 0.1), ("rotate", 45.3, 180.0)]
+    {
+      let guide = StereoMountGuide(
+        level: MountLevel(pose: SIMD2(tilt, roll), close: false), checking: false, retry: false)
+        .frame(width: 400, height: 225).background(Color(white: 0.25))
+      let renderer = ImageRenderer(content: guide)
+      renderer.scale = 2
+      let image = try XCTUnwrap(renderer.uiImage)
+      XCTAssertEqual(image.size, CGSize(width: 400, height: 225))
+      let attachment = XCTAttachment(image: image)
+      attachment.name = "mount-" + name
+      attachment.lifetime = .keepAlways
+      add(attachment)
+    }
+  }
+
   @MainActor func testLeadGuidanceCorrectsBothAxesWithoutChangingTheMountLimits() throws {
     let monitor = StrikeMonitor()
+    monitor.observePose(tilt: 45.3, roll: 9.1)
+    XCTAssertTrue(monitor.showMountGuide)
+    XCTAssertEqual(monitor.mountLevel?.correction, .left)
+    let left = try XCTUnwrap(monitor.mountIssue)
+    XCTAssertTrue(left.contains("Tilt 45.3° in range"))
+    XCTAssertTrue(left.contains("Raise left end"))
+    XCTAssertTrue(left.contains("+9.1°"))
+    monitor.observePose(tilt: 45.3, roll: 0)
+    XCTAssertNil(monitor.mountIssue)
+    XCTAssertEqual(monitor.mountLevel?.correction, .steady)
+    monitor.useManualHeight()
+    XCTAssertFalse(monitor.showMountGuide)
     monitor.observePose(tilt: 38.98, roll: 5.28)
     let shallow = try XCTUnwrap(monitor.mountIssue)
     XCTAssertTrue(shallow.contains("Tilt down to 58°"))
@@ -374,6 +430,7 @@ extension StrikeCaptureTests {
     let steep = try XCTUnwrap(monitor.mountIssue)
     XCTAssertTrue(steep.contains("Reduce tilt to 58°"))
     XCTAssertTrue(steep.contains("80.0°"))
+    XCTAssertTrue(steep.contains("Raise right end"))
     XCTAssertTrue(steep.contains("-3.2°"))
     for (tilt, roll) in [(45.0, -1.5), (75.0, 1.5)] {
       monitor.observePose(tilt: tilt, roll: roll)

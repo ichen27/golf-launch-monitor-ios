@@ -225,6 +225,12 @@ final class StrikeConfig {
   @Published private(set) var zoneCenter: CGPoint
   private var placedZone = false
   private var pose: SIMD2<Double>?
+
+  var mountLevel: MountLevel? { MountLevel(pose: pose, close: close) }
+  var showMountGuide: Bool {
+    guard !watching, !reviewing, !marking, status == nil else { return false }
+    return needsStereo || (pose != nil && mountIssue != nil)
+  }
   private var aimPose: SIMD2<Double>?
   private var resetAfterMotion = false
   @Published private(set) var marking = false
@@ -446,14 +452,9 @@ final class StrikeConfig {
   }
 
   func useManualHeight() {
-    guard !watching, !reviewing, !captureLocked, !keeping, !marking else { return }
+    guard !watching, !reviewing, !captureLocked, !keeping, !marking, !checkingStereo else { return }
     wantsStereo = false
     steadySince = nil
-    if checkingStereo {
-      checkingStereo = false
-      stereoCheck.cancel()
-      startMainWhenReleased()
-    }
     if usesStereo {
       stereo?.invalidate("Using the original camera setup.")
       camera.setStereo(stereo)
@@ -543,8 +544,10 @@ final class StrikeConfig {
       let action = pose.x < StrikeProcessor.leadTilt.lowerBound ? "Tilt down" : "Reduce tilt"
       tilt = "\(action) to 58° · now \(angles.tilt)"
     }
+    // With the phone's top edge left, positive roll puts the left end lower.
+    let end = pose.y > 0 ? "left" : "right"
     let roll = abs(pose.y) > StrikeProcessor.rollLimit
-      ? "Level roll to 0° · now \(angles.roll)"
+      ? "Raise \(end) end · roll to 0° · now \(angles.roll)"
       : "Roll \(angles.roll) in range"
     return tilt + "\n" + roll
   }

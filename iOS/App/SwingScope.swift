@@ -885,7 +885,11 @@ struct AlignmentView: View {
         } else {
           ProgressView()
         }
-        if !state.busy && step != .camera {
+        if !state.demo && state.trailStereoBlocking {
+          StereoMountGuide(
+            level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
+            checking: state.trailStereoState == .checking, retry: state.trailStereoState == .unavailable)
+        } else if !state.busy && step != .camera {
           if let step {
             Color.clear.contentShape(Rectangle())
               .accessibilityElement().accessibilityIdentifier("setupFrame")
