@@ -64,7 +64,14 @@ struct StrikeView: View {
   private var busy: Bool { monitor.captureLocked || monitor.keeping }
   private var linked: Bool { state.round != nil || resume != nil }
   private var inLab: Bool {
-    map.mode == .shotLab && state.round != nil && monitor.watching && !monitor.reviewing
+    map.mode == .shotLab && state.round != nil && Self.showsLabDashboard(
+      watching: monitor.watching, paused: paused, menu: labMenu, reviewing: monitor.reviewing)
+  }
+
+  static func showsLabDashboard(watching: Bool, paused: Bool, menu: Bool, reviewing: Bool) -> Bool {
+    // Ultra Wide drops its live lock when the camera stops. Keep the pause
+    // controls reachable until the user resumes and returns to ball setup.
+    !reviewing && (watching || paused || menu)
   }
 
   private var title: String {

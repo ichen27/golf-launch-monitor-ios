@@ -68,6 +68,24 @@ final class LeadUltraWideTests: XCTestCase {
     XCTAssertNotNil(StrikeProcessor.alignment(tilt: 45, roll: 2, ultraWide: true))
   }
 
+  @MainActor func testStoppedUltraWideKeepsSessionControlsUntilResume() throws {
+    let monitor = StrikeMonitor(regulation: true)
+    monitor.openedCamera(rate: 240, ultraWide: true)
+    monitor.installStereo(try XCTUnwrap(trial(lens)))
+    XCTAssertTrue(monitor.suspendForConfirmation())
+    XCTAssertFalse(monitor.watching)
+    XCTAssertTrue(monitor.needsStereo)
+    func dashboard(paused: Bool = false, menu: Bool = false, reviewing: Bool = false) -> Bool {
+      StrikeView.showsLabDashboard(watching: monitor.watching, paused: paused, menu: menu, reviewing: reviewing)
+    }
+    XCTAssertTrue(dashboard(menu: true))
+    XCTAssertTrue(dashboard(paused: true))
+    XCTAssertTrue(dashboard(paused: true, menu: true))
+    XCTAssertFalse(dashboard(paused: true, reviewing: true))
+    XCTAssertFalse(dashboard(), "Resuming after camera stop must show fresh setup")
+    XCTAssertTrue(StrikeView.showsLabDashboard(watching: true, paused: false, menu: false, reviewing: false))
+  }
+
   @MainActor func testManualHeightsBelongToTheLensThatActuallyOpened() throws {
     let suite = UUID().uuidString
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
