@@ -6,7 +6,7 @@ import SwiftUI
   import simd
 #endif
 
-/// This screen owns the camera until skip or handoff. Only geometry leaves it.
+/// This screen owns the camera until skip or handoff. One temporary reference checks the camera transition.
 struct MatScanView: View {
   let onFinish: (MatScanSnapshot) -> Void
   let onSkip: () -> Void
@@ -488,6 +488,19 @@ struct MatScanGuide {
         camera = view
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal]
+        // Keep the physical lens fixed across AR and high-speed capture.
+        let wide = ARWorldTrackingConfiguration.supportedVideoFormats.filter {
+          $0.captureDeviceType == .builtInWideAngleCamera
+        }
+        guard let format = wide.first(where: {
+          $0.imageResolution.width == 1920 && $0.imageResolution.height == 1440
+        }) ?? wide.first else {
+          failure = "AR needs the rear Main lens. Skip the scan to use camera setup."
+          camera = nil
+          permission = nil
+          return
+        }
+        config.videoFormat = format
         view.session.delegateQueue = .main
         view.session.delegate = self
         view.session.run(config)
@@ -637,8 +650,33 @@ struct MatScanGuide {
         warn("Hold the phone still until the bar fills.")
         return nil
       }
+      guard let image = referenceImage(frame) else {
+        warn("Couldn’t read the mat view. Hold still and try again.")
+        return nil
+      }
       stop()
-      return snapshot
+      return snapshot.withReference(image)
+    }
+
+    private func referenceImage(_ frame: ARFrame) -> MatScanImage? {
+      let buffer = frame.capturedImage
+      let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
+      let format = CVPixelBufferGetPixelFormatType(buffer)
+      guard format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+          || format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        frame.camera.imageResolution == CGSize(width: w, height: h),
+        CVPixelBufferGetPlaneCount(buffer) == 2, CVPixelBufferGetWidthOfPlane(buffer, 0) == w,
+        CVPixelBufferGetHeightOfPlane(buffer, 0) == h,
+        CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+      defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+      guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+      let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+      var luma = [UInt8](repeating: 0, count: w * h)
+      luma.withUnsafeMutableBytes { bytes in
+        for row in 0..<h { memcpy(bytes.baseAddress! + row * w, base + row * stride, w) }
+      }
+      return MatScanImage(width: w, height: h, luma: luma,
+        intrinsics: frame.camera.intrinsics, time: frame.timestamp)
     }
 
     private func update(_ frame: ARFrame) {

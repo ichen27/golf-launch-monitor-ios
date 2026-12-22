@@ -48,7 +48,7 @@ enum SwingSource {
   }
 
   // Apply only the zone-validated resting center from the saved foam fit.
-  // The stereo measurements and independent aim remain unchanged.
+  // The mount measurements and independent aim remain unchanged.
   private var effectiveMount: StereoCalibration? {
     guard let mount else { return nil }
     guard case .clip(let c) = self, c.foam != nil,
@@ -135,7 +135,7 @@ enum SwingSource {
 
   private func reconstruct(_ stamp: [Date]) async throws -> SwingReconstruction {
     guard let id, let mount = effectiveMount, let space = SwingSpace.verified(mount) else {
-      throw Issue("Requires verified stereo and a detected resting ball.")
+      throw Issue("Requires a verified AR or stereo setup and a detected resting ball.")
     }
     let frames = SwingFrames()
     let input: SwingInputs

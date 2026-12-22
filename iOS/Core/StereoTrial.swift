@@ -74,6 +74,41 @@ struct StereoTrial: Codable {
     }
   }
 
+  /// A real AR surface is an alternative to paired frames, never a synthetic
+  /// stereo pair. Persist the source lens so the crop can be audited later.
+  struct ARMeasurement: Codable {
+    let heightMeters: Double
+    let up: SIMD3<Double>  // right, down, forward, like Pair.up
+    let scanPosition: String
+    let reference: Lens?
+
+    /// Fixed center crop from the full sensor to 16:9. This is only a
+    /// hypothesis until the Main image independently verifies it.
+    var croppedLens: Lens? {
+      guard let f = reference, (960...8192).contains(f.width),
+        (540...f.width).contains(f.height), f.height * 16 >= f.width * 9,
+        f.pts.isFinite, (0.1...5).contains(f.fx / Double(f.width)),
+        (0.1...5).contains(f.fy / Double(f.width)),
+        (0..<Double(f.width)).contains(f.cx), (0..<Double(f.height)).contains(f.cy)
+      else { return nil }
+      let scale = 1920 / Double(f.width)
+      let x = (f.cx + 0.5) * scale - 0.5
+      let y = (f.cy + 0.5 - Double(f.height) / 2) * scale + 539.5
+      return Lens(StereoFrame(width: 1920, height: 1080, luma: [],
+        fx: f.fx * scale, fy: f.fy * scale, cx: x, cy: y, pts: f.pts))
+    }
+
+    func supports(_ position: StereoCalibration.Position) -> Bool {
+      scanPosition == (position == .closeTrail ? "trail" : position.rawValue)
+    }
+  }
+
+  var ar: ARMeasurement?
+  var isAR: Bool { ar != nil }
+  var sourceName: String { isAR ? "AR" : "Stereo" }
+  var referenceUp: SIMD3<Double>? { ar?.up ?? pairs.last?.up }
+  var referenceLens: Lens? { isAR ? ar?.croppedLens : pairs.last?.main }
+
   var version = 8
   // Older reports did not identify the selected view or capture purpose.
   // Gravity alone cannot distinguish Lead from Close Trail.
@@ -103,23 +138,31 @@ struct StereoTrial: Codable {
   var invalidated = false
 
   var handoffPassed: Bool {
-    guard let gravityDriftDegrees, let highSpeed else { return false }
-    return !invalidated && captureFailure == nil && highSpeedFailure == nil
-      && configuredFPS == 240 && cadence?.sustained240 == true
-      && highSpeed.width == 1920 && highSpeed.height == 1080
-      && gravityDriftDegrees <= 0.75 && pairs.count >= 3
-      && stillness?.accepted == true && handoff?.accepted == true
+    guard let gravityDriftDegrees, let highSpeed, !invalidated, captureFailure == nil,
+      highSpeedFailure == nil, configuredFPS == 240, cadence?.sustained240 == true,
+      highSpeed.width == 1920, highSpeed.height == 1080,
+      (0...0.75).contains(gravityDriftDegrees), handoff?.accepted == true else { return false }
+    if let ar {
+      guard version == 9, pairs.isEmpty, floor == nil, ar.croppedLens != nil,
+        let elapsed = switchSeconds, (0...12).contains(elapsed),
+        abs(simd_length(ar.up) - 1) < 0.001,
+        measuredIntrinsics || handoff?.usedReferenceIntrinsics == true else { return false }
+      return position.map(ar.supports) ?? true
+    }
+    return pairs.count >= 3 && stillness?.accepted == true
   }
 
   var candidateMeters: Double? {
-    guard handoffPassed, floor?.accepted == true, let h = floor?.heightMeters,
-      let up = pairs.last?.up, (up.x < -0.65 ? 0.30...1.60 : 0.1005...2.50).contains(h) else { return nil }
+    guard handoffPassed, let up = referenceUp else { return nil }
+    if let ar { return (0.1...2.5).contains(ar.heightMeters) ? ar.heightMeters : nil }
+    guard floor?.accepted == true, let h = floor?.heightMeters,
+      (up.x < -0.65 ? 0.30...1.60 : 0.1005...2.50).contains(h) else { return nil }
     return h
   }
 
   mutating func checkGravity(_ cameraUp: SIMD3<Double>) {
-    guard let reference = pairs.last?.up, simd_length(cameraUp) > 0.95,
-      simd_length(reference) > 0.95 else {
+    guard let reference = referenceUp, abs(simd_length(cameraUp) - 1) < 0.05,
+      abs(simd_length(reference) - 1) < 0.05 else {
       invalidated = true
       return
     }
@@ -159,30 +202,36 @@ struct StereoCalibration: Codable {
     // Stamp failures too, without relabeling an already attributed measurement.
     guard trial.position == nil || trial.position == position,
       trial.recordOnly == nil || trial.recordOnly == recordOnly else {
-      invalidate("The camera position or mode changed. Repeat stereo setup.")
+      invalidate("The camera position or mode changed. Repeat camera setup.")
       return
     }
     self.trial.position = position
     self.trial.recordOnly = recordOnly
-    guard let h = trial.candidateMeters, let up = trial.pairs.last?.up else { return }
+    guard let h = trial.candidateMeters, let up = trial.referenceUp else { return }
     let valid: Bool
     switch position {
     case .behind:
-      valid = up.x < -0.65 && abs(up.y) < 0.25 && (0.30...1.60).contains(h)
+      // Only paired frames rely on the stereo floor grid. AR follows
+      // the same upright bounds as MatScanPosition in the scanner.
+      if trial.isAR {
+        valid = up.x < -0.7 && abs(up.y) < 0.35 && (0.2987...1.6003).contains(h)
+      } else {
+        valid = up.x < -0.65 && abs(up.y) < 0.25 && (0.30...1.60).contains(h)
+      }
     case .trail:
-      valid = up.y < -0.7 && abs(up.x) < 0.25 && (0.1005...1.6003).contains(h)
+      valid = up.y < -0.7 && (trial.isAR || abs(up.x) < 0.25) && (0.1005...1.6003).contains(h)
     case .lead, .closeTrail:
       let tilt = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
       let roll = atan2(up.x, -up.y) * 180 / .pi
       let tiltOK = position == .lead ? (44.9999...75.0001).contains(tilt) : abs(tilt - 52.38) <= 3.0001
       if position == .lead && (!tiltOK || abs(roll) > 1.5001) {
-        invalidate("For Lead, aim 45–75° down and level the long edge. Then repeat stereo setup.")
+        invalidate("For Lead, aim 45–75° down and level the long edge. Then repeat camera setup.")
         return
       }
       let bounds = position == .lead ? 0.4998...2.50 : 0.1005...1.6003
       valid = abs(roll) <= 1.5001 && tiltOK && bounds.contains(h)
     }
-    if !valid || lens == nil { invalidate("Check the selected position and repeat stereo setup.") }
+    if !valid || lens == nil { invalidate("Check the selected position and repeat camera setup.") }
   }
 
   var heightMeters: Double? {
@@ -194,7 +243,7 @@ struct StereoCalibration: Codable {
   /// Main setup matrix when the verified handoff established a common grid.
   var lens: StereoTrial.Lens? {
     let camera = trial.measuredIntrinsics ? trial.highSpeed :
-      (trial.handoff?.usedReferenceIntrinsics == true ? trial.pairs.last?.main : nil)
+      (trial.handoff?.usedReferenceIntrinsics == true ? trial.referenceLens : nil)
     guard let camera, camera.width == 1920, camera.height == 1080,
       (100...6000).contains(camera.fx), (100...6000).contains(camera.fy),
       (0..<1920).contains(camera.cx), (0..<1080).contains(camera.cy) else { return nil }
@@ -210,13 +259,13 @@ struct StereoCalibration: Codable {
   }
 
   mutating func observe(up: V3) {
-    guard !trial.invalidated, !trial.pairs.isEmpty else { return }
+    guard !trial.invalidated, trial.referenceUp != nil else { return }
     guard abs(simd_length(up) - 1) < 0.025 else {
-      invalidate("Motion data unavailable. Repeat stereo setup.")
+      invalidate("Motion data unavailable. Repeat camera setup.")
       return
     }
     trial.checkGravity(V3(up.x, -up.y, up.z))
-    if trial.invalidated { invalidate("Phone tilted. Repeat stereo setup.") }
+    if trial.invalidated { invalidate("Phone tilted. Repeat camera setup.") }
   }
 
   func snapshot(up: V3, fps: Int, width: Int, height: Int) -> Self {
@@ -225,7 +274,7 @@ struct StereoCalibration: Codable {
     result.observe(up: up)
     result.captureUp = abs(simd_length(up) - 1) < 0.025 ? simd_normalize(up) : nil
     if fps != 240 || width != 1920 || height != 1080 {
-      result.invalidate("High-speed format changed. Repeat stereo setup.")
+      result.invalidate("High-speed format changed. Repeat camera setup.")
     }
     return result
   }

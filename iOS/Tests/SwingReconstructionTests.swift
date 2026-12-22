@@ -5,7 +5,7 @@ import XCTest
 @testable import SwingScope
 
 final class SwingReconstructionTests: XCTestCase {
-  private func setup(aim: V3? = V3(1, 0, 0)) -> StereoCalibration {
+  private func setup(aim: V3? = V3(1, 0, 0), ar: Bool = false) -> StereoCalibration {
     let f = StereoFrame(width: 1920, height: 1080, luma: [], fx: 920, fy: 920,
       cx: 959.5, cy: 539.5, pts: 0)
     let pair = StereoPair(main: f, ultra: f, rotation: matrix_identity_double3x3,
@@ -20,6 +20,14 @@ final class SwingReconstructionTests: XCTestCase {
     for i in 0...144 { cadence.append(Double(i) / 240) }
     trial.cadence = cadence
     trial.highSpeed = .init(f)
+    if ar {
+      trial.version = 9
+      trial.ar = .init(heightMeters: 1, up: pair.up, scanPosition: "trail", reference: .init(f))
+      trial.pairs = []
+      trial.floor = nil
+      trial.stillness = nil
+      trial.switchSeconds = 1
+    }
     trial.checkGravity(pair.up)
     return StereoCalibration(trial: trial, position: .trail, manualHeightMeters: nil)
       .snapshot(up: V3(0, 1, 0), fps: 240, width: 1920, height: 1080)
@@ -84,8 +92,22 @@ final class SwingReconstructionTests: XCTestCase {
     XCTAssertEqual(r.notes.count, 4)
   }
 
-  private func fixture() throws -> SwingReconstruction {
-    let mount = setup()
+  func testARAndStereoProduceTheSameTracksForTheSameGeometry() throws {
+    let stereo = try fixture()
+    let ar = try fixture(ar: true)
+    XCTAssertEqual(ar.conventions["calibrationSource"], "ar")
+    XCTAssertEqual(stereo.conventions["calibrationSource"], "stereo")
+    XCTAssertEqual(ar.space, stereo.space)
+    XCTAssertEqual(ar.target?.body.count, 7)
+    XCTAssertEqual(ar.target?.head.count, 7)
+    XCTAssertEqual(ar.target?.ball.count, 12)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    XCTAssertEqual(try encoder.encode(ar.target), try encoder.encode(stereo.target))
+  }
+
+  private func fixture(ar: Bool = false) throws -> SwingReconstruction {
+    let mount = setup(ar: ar)
     let space = try XCTUnwrap(SwingSpace.verified(mount))
     let frames = SwingFrames()
     var balls = [SwingObservation](), heads = [SwingObservation]()

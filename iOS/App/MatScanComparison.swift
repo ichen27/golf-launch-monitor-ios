@@ -87,7 +87,7 @@ struct MatScanComparison: View {
       } else if !reference.isEmpty {
         Text("Use 0.98–5.25 ft, up to three decimals.").font(.footnote).foregroundStyle(caution)
       }
-      Text("Comparison only. Your camera settings stay unchanged.")
+      Text("Your taps and tape measurement are for comparison only.")
         .font(.footnote).foregroundStyle(quiet).multilineTextAlignment(.center)
       HStack {
         if first != nil {

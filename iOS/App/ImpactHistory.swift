@@ -385,7 +385,7 @@ private struct ImpactPlayback: View {
       if let calibration = item.metadata.stereo {
         SwingReviewButton(mount: calibration) { .burst(item) }
         if let height = calibration.heightMeters {
-          Text(String(format: "Stereo lens height %.1f cm", height * 100))
+          Text(calibration.trial.sourceName + String(format: " lens height %.1f cm", height * 100))
             .font(.footnote).foregroundStyle(quiet)
         } else {
           let fallback = item.metadata.close == true ? "Fixed mount" : "Entered height"

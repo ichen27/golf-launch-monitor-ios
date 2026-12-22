@@ -296,9 +296,22 @@ struct RecorderView: View {
     }
     .handsFree(
       assist, active: !state.demo && !library && !height && !ballSheet && !help
-        && !enteringHeight && !leaveMenu,
+        && !enteringHeight && !leaveMenu && !state.showingTrailScan,
       canSelect: state.phase == .setup && state.selected == nil, club: state.reference.club
     ) { state.selectDetectedClub($0) }
+    // Keep the recorder and course mounted while AR owns the camera.
+    // A full-screen cover would trigger the game's camera teardown.
+    .allowsHitTesting(!state.showingTrailScan)
+    .accessibilityHidden(state.showingTrailScan)
+    .overlay {
+      if state.showingTrailScan {
+        MatScanView(position: .trail, closeTrail: false, onFinish: { scan in
+          state.finishTrailScan(scan)
+        }, onSkip: { state.finishTrailScan(nil) })
+          .onAppear { DimpleOrientation.apply(nil) }
+          .onDisappear { DimpleOrientation.apply(state.round?.camera) }
+      }
+    }
     .onChange(of: state.newRecordingID) { _, id in
       if startGame == nil, courseReturn == nil, !state.demo, let shot = state.selected, id == shot.id {
         assist.shot(shot)
@@ -318,6 +331,7 @@ struct RecorderView: View {
     }
     .onDisappear { if startGame == nil { state.leave() } }
     .onChange(of: scene) { _, value in
+      guard !state.showingTrailScan else { return }
       if value == .active {
         state.enter()
       } else if value == .background {
@@ -397,6 +411,17 @@ struct RecorderView: View {
     return trailHeight
   }
 
+  private var trailARButton: some View {
+    Button {
+      step = .zone
+      aimStage = .first
+      state.rescanTrail()
+    } label: {
+      Label(state.trailCheckingAR ? "Rescan mat with AR" : "Try AR mat scan", systemImage: "viewfinder")
+        .frame(minHeight: 44)
+    }.accessibilityIdentifier("trailARScan")
+  }
+
   private var stereoSetup: some View {
     let waiting = state.trailStereoState == .waiting
     let checking = state.trailStereoState == .checking
@@ -411,6 +436,7 @@ struct RecorderView: View {
         if checking {
           ProgressView().tint(accent)
         } else {
+          trailARButton
           if !waiting {
             Button("Retry stereo") {
               clearAim()
@@ -514,6 +540,7 @@ struct RecorderView: View {
         .accessibilityIdentifier("ballProfile")
       Button("Lens / tee") { height = true }
       if state.trailStereoState == .verified || state.trailStereoState == .manual {
+        trailARButton
         Button("Check stereo height again") {
           clearAim()
           step = .zone
@@ -591,7 +618,7 @@ struct RecorderView: View {
               HStack {
                 Button(action: editTrailHeight) {
                   let measured = state.trailStereoState == .verified
-                  Label((measured ? "Stereo " : "") + displayedTrailHeight.display + " ft",
+                  Label((measured ? state.trailSourceName + " " : "") + displayedTrailHeight.display + " ft",
                     systemImage: measured ? "camera" : "ruler")
                     .lineLimit(1).minimumScaleFactor(0.75)
                 }.frame(minHeight: 44).accessibilityIdentifier("trailLensHeight")
@@ -888,7 +915,8 @@ struct AlignmentView: View {
         if !state.demo && state.trailStereoBlocking {
           StereoMountGuide(
             level: state.preview == nil ? nil : MountLevel(trailUp: state.calibration.up),
-            checking: state.trailStereoState == .checking, retry: state.trailStereoState == .unavailable)
+            checking: state.trailStereoState == .checking, retry: state.trailStereoState == .unavailable,
+            ar: state.trailCheckingAR)
         } else if !state.busy && step != .camera {
           if let step {
             Color.clear.contentShape(Rectangle())

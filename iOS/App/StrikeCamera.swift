@@ -44,14 +44,15 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var stereoProbe: StereoProbe?
   private var stereo: StereoCalibration?
 
-  init(close: Bool = false, scan: MatScanSnapshot? = nil) {
+  init(close: Bool = false) {
     closeMode = close
-    self.scan = scan?.position == (close ? .trail : .lead) ? scan : nil
     super.init()
   }
 
-  func discardScan() {
-    queue.async { self.scan = nil }
+  func setScan(_ value: MatScanSnapshot?) {
+    queue.async {
+      self.scan = value?.position == (self.closeMode ? .trail : .lead) ? value : nil
+    }
   }
 
   func releaseForScan(_ ready: @escaping () -> Void) {

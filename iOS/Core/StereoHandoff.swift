@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 struct StereoHandoffResult: Codable {
@@ -50,7 +51,51 @@ enum StereoHandoff {
 
     let shared = StereoFrame(width: current.width, height: current.height, luma: current.luma,
       fx: reference.fx, fy: reference.fy, cx: reference.cx, cy: reference.cy, pts: current.pts)
-    var result = verify(reference: reference, current: shared, maxDriftPixels: 2.5, portrait: portrait)
+    return requirePerimeter(verify(reference: reference, current: shared,
+      maxDriftPixels: 2.5, portrait: portrait))
+  }
+
+  /// AR is typically 4:3, whereas high-speed Main is 16:9. Compare rays
+  /// with measured intrinsics when available. Otherwise test exactly one
+  /// centered sensor crop. Never infer a scale or translation from the scene.
+  static func arView(reference: StereoFrame, current: StereoFrame, measured: Bool,
+    cropped: StereoTrial.Lens, portrait: Bool) -> StereoHandoffResult {
+    guard valid(reference), valid(current), current.width == 1920, current.height == 1080 else {
+      return StereoHandoffResult(reason: "Unable to compare AR and Main. Scan again.")
+    }
+    var target = current
+    if !measured {
+      guard abs(cropped.fx / current.fx - 1) <= 0.02, abs(cropped.fy / current.fy - 1) <= 0.02,
+        abs(cropped.cx - current.cx) <= 19.2, abs(cropped.cy - current.cy) <= 10.8 else {
+        return StereoHandoffResult(reason: "AR and Main framing differ. Check the lens and scan again.")
+      }
+      target = StereoFrame(width: current.width, height: current.height, luma: current.luma,
+        fx: cropped.fx, fy: cropped.fy, cx: cropped.cx, cy: cropped.cy, pts: current.pts)
+    }
+    // Short exposures can make sensor noise look like distinct landmarks.
+    // Filter in native pixels without resizing or changing the drift limits.
+    let result = verify(reference: smoothed(reference), current: smoothed(target),
+      maxDriftPixels: measured ? 4 : 2.5, portrait: portrait, samplePitch: 4)
+    return measured ? result : requirePerimeter(result)
+  }
+
+  private static func smoothed(_ frame: StereoFrame) -> StereoFrame {
+    var out = [UInt8](repeating: 0, count: frame.luma.count)
+    let status = frame.luma.withUnsafeBytes { src in
+      out.withUnsafeMutableBytes { dst in
+        var a = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: src.baseAddress),
+          height: UInt(frame.height), width: UInt(frame.width), rowBytes: frame.width)
+        var b = vImage_Buffer(data: dst.baseAddress, height: a.height, width: a.width, rowBytes: a.rowBytes)
+        return vImageBoxConvolve_Planar8(&a, &b, nil, 0, 0, 3, 3, 0, vImage_Flags(kvImageEdgeExtend))
+      }
+    }
+    guard status == kvImageNoError else { return frame }
+    return StereoFrame(width: frame.width, height: frame.height, luma: out,
+      fx: frame.fx, fy: frame.fy, cx: frame.cx, cy: frame.cy, pts: frame.pts)
+  }
+
+  private static func requirePerimeter(_ value: StereoHandoffResult) -> StereoHandoffResult {
+    var result = value
     result.usedReferenceIntrinsics = true
     if let outer = result.outerQuadrantCounts {
       result.legacyCoveragePassed = result.legacyCoveragePassed == true && !outer.contains(0)
@@ -65,7 +110,7 @@ enum StereoHandoff {
 
   static func verify(
     reference: StereoFrame, current: StereoFrame, maxDriftPixels: Double = 4,
-    portrait: Bool = false
+    portrait: Bool = false, samplePitch: Int? = nil
   ) -> StereoHandoffResult {
     var result = StereoHandoffResult()
     func reject(_ message: String) -> StereoHandoffResult {
@@ -76,7 +121,7 @@ enum StereoHandoff {
       maxDriftPixels <= 12
     else { return reject("Missing or invalid camera data. Repeat setup.") }
 
-    let pitch = max(1, current.width / 900)
+    let pitch = min(4, max(1, samplePitch ?? (current.width / 900)))
     let search = max(8, Int(ceil(maxDriftPixels)) + 5)
     let border = half * pitch + search
     var sites = [Site]()

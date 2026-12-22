@@ -29,6 +29,15 @@ camera_tests=(
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
+  -only-testing:SwingScopeTests/GameTests/testTrailARAppliesOnlyVerifiedGeometryAndArchivesBothSources
+  -only-testing:SwingScopeTests/GameTests/testTrailARFailureManualAndStereoRetryKeepSeparateEvidence
+  -only-testing:SwingScopeTests/GameTests/testTrailARCannotApplyWithoutMatchingScan
+  -only-testing:SwingScopeTests/GameTests/testTrailRescanPreservesRoundAndCancelsStaleCalibration
+  -only-testing:SwingScopeTests/ImpactSessionTests/testVerifiedARImpactSavesGroundAndSuppliesReplayForBothMounts
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactARCannotApplyAfterFailureMovementOrReuse
+  -only-testing:SwingScopeTests/FullSwingTests/testVerifiedARCalibratesBehindAndFreezesEachShot
+  -only-testing:SwingScopeTests/FullSwingTests/testARRecordOnlyRetainsBothScanAndVerifiedMountAcrossPositions
+  -only-testing:SwingScopeTests/FullSwingTests/testRejectedARDoesNotReplaceManualHeightOrReactivateAfterSkip
   -only-testing:SwingScopeUITests/MatScanUITests
   -only-testing:SwingScopeTests/BehindContactTests
   -only-testing:SwingScopeTests/BehindSwingMotionTests

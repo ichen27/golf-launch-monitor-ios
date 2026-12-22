@@ -232,16 +232,20 @@ struct PortraitStripPreview {
       self?.stereoProgress = "Switching to Main and measuring frame rate…"
       self?.start()
     } finish: { [weak self] result in
-      guard let self, self.stereoProgress != nil else { return }
-      self.stereoProgress = nil
-      self.applyStereo(result)
-      guard let mount = self.stereo, mount.trial.id == result.id else { return }
-      if self.recordOnly || mount.heightMeters == nil {
-        self.stereoMessage = mount.trial.setupMessage(calibration: mount)
-      }
-      do { try mount.trial.writeReport() } catch {
-        self.stereoMessage = "The separate stereo report could not be saved. Captures still include the measurements."
-      }
+      self?.finishCalibration(result)
+    }
+  }
+
+  private func finishCalibration(_ result: StereoTrial) {
+    guard stereoProgress != nil else { return }
+    stereoProgress = nil
+    applyStereo(result)
+    guard let mount = stereo, mount.trial.id == result.id else { return }
+    if recordOnly || mount.heightMeters == nil {
+      stereoMessage = mount.trial.setupMessage(calibration: mount)
+    }
+    do { try mount.trial.writeReport() } catch {
+      stereoMessage = "The separate setup report could not be saved. Captures still include the measurements."
     }
   }
 
@@ -254,9 +258,16 @@ struct PortraitStripPreview {
     if let info {
       calibration = calibration.snapshot(up: up, fps: info.fps, width: info.width, height: info.height)
     }
+    if trial.isAR, let h = calibration.heightMeters {
+      // The stand can move while the final view is being checked asynchronously.
+      if info == nil || groundScan?.features(up: up) == nil
+        || abs((groundScan?.heightMeters ?? 0) - h) > 1e-6 {
+        calibration.invalidate("AR setup expired. Scan the mat again.")
+      }
+    }
     stereo = calibration
     autoStereo = false
-    groundScan = nil
+    if !trial.isAR { groundScan = nil }
     surface = SurfaceMap()
     resetMatCheck()
     clearLine()
@@ -287,15 +298,18 @@ struct PortraitStripPreview {
       active?.markMountChange(recording: remaining > 0 || continuous != nil, up: up)
       clearLine()
       surface = SurfaceMap()
-      status = "Stereo setup expired. Check the stand and calibrate again."
+      status = "Camera setup expired. Check the stand and calibrate again."
     }
   }
-  // One setup only. Keep this out of the calibration and scoring paths.
+  // Preserve the independent scan metadata even if Main verification fails.
+  // Only the verified mount above supplies a scale to the live camera.
   private(set) var groundScan: MatScanSnapshot?
 
   func acceptScan(_ scan: MatScanSnapshot?) {
     groundScan = scan?.position == viewpoint.position.scanPosition ? scan : nil
-    if groundScan != nil { stereo = nil; autoStereo = false }
+    stereo = nil
+    // Skipping a rescan returns to manual setup instead of looping back to stereo.
+    autoStereo = false
   }
   let recordOnly: Bool
   @Published private(set) var continuous: RecordingTiming?
@@ -303,6 +317,7 @@ struct PortraitStripPreview {
   private var previousIdleSetting = false
   private var finalizing = UIBackgroundTaskIdentifier.invalid
   private var requested = false
+  private var startID = 0
   private var probe: PortraitTrigger?
   @Published private(set) var detection = PortraitTrigger.Preview.searching
   @Published private(set) var matCheckHeight: PortraitLensHeight?
@@ -370,7 +385,7 @@ struct PortraitStripPreview {
   }
 
   // The comparison reads the same format and coordinates as the monitor.
-  // A scan is never an input to lens height, the target line or scoring.
+  // Comparison taps never supply a height or target direction.
   func matScanFrame(for scan: MatScanSnapshot) -> MatScanFrame? {
     guard viewpoint == .trailArm, !monitoring, !busy, supportsAuto,
       mounted, let preview, (0...0.5).contains(ProcessInfo.processInfo.systemUptime - previewTime)
@@ -755,6 +770,13 @@ struct PortraitStripPreview {
     // controls on an empty mat and the writer's camera-unavailable callback.
     func prepareRecordingFixture() {
       guard recordOnly else { return }
+      let down = (viewpoint == .lead ? 58.0 : 18.0) * .pi / 180
+      let pose = mount == .portrait ? V3(-1, 0, 0) : V3(0, cos(down), -sin(down))
+      prepareCameraFixture(info: CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
+        iso: 200, camera: "Synthetic preview", demo: true), up: pose)
+    }
+
+    func prepareCameraFixture(info: CaptureInfo, up: V3) {
       let size = CGSize(width: 960, height: 540)
       let format = UIGraphicsImageRendererFormat()
       format.scale = 1
@@ -762,10 +784,8 @@ struct PortraitStripPreview {
         UIColor(red: 0.12, green: 0.29, blue: 0.20, alpha: 1).setFill()
         context.fill(CGRect(origin: .zero, size: size))
       }.cgImage
-      info = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
-        iso: 200, camera: "Synthetic preview", demo: true)
-      let down = (viewpoint == .lead ? 58.0 : 18.0) * .pi / 180
-      up = mount == .portrait ? V3(-1, 0, 0) : V3(0, cos(down), -sin(down))
+      self.info = info
+      self.up = up
       planeUp = up
       nominalFocal = 1360
       status = ""
@@ -852,7 +872,7 @@ struct PortraitStripPreview {
       manualLensCM = saved.centimeters
     }
     teeMM = PortraitClubSelection(club, teeMM: teeByClub[club]).teeMM
-    if resume == nil { acceptScan(scan) }
+    if resume == nil, let scan, scan.position == viewpoint.position.scanPosition { acceptScan(scan) }
   }
 
   var ballLabel: String {
@@ -946,9 +966,11 @@ struct PortraitStripPreview {
       status = "Use an iPhone to record a full swing."
     #else
       requested = true
+      startID += 1
+      let id = startID
       Task { [self] in
         let allowed = await AVCaptureDevice.requestAccess(for: .video)
-        guard requested else { return }
+        guard requested, startID == id else { return }
         guard allowed else {
           status = "Allow camera access in Settings, then reopen the camera."
           requested = false
@@ -957,9 +979,11 @@ struct PortraitStripPreview {
         // Automatic exposure at 240 fps can exceed the portrait model's 2.6 ms ceiling.
         let preferred = ExposureLimit.saved()
         let limit = viewpoint == .trailArm ? preferred.setupLimit : preferred
+        let pendingAR = groundScan.flatMap { $0.hasReference ? $0 : nil }
+        if pendingAR != nil { stereoProgress = "Checking the AR scan against Main at 240 fps…" }
         camera.start(exposureLimit: limit, scanPreview: false, stereoCheck: stereoProgress != nil) {
           [weak self] frame, up, f, scan, samples, info in
-          guard let self, self.requested else { return }
+          guard let self, self.requested, self.startID == id else { return }
           self.preview = frame
           self.previewTime = scan.began
           self.checkMat(frame, up: up, focal: self.stereo?.focalPixels.map { $0 / 2 } ?? f)
@@ -1012,8 +1036,15 @@ struct PortraitStripPreview {
             self.marks = []
           }
         } failed: { [weak self] error in
-          self?.status = error
-          self?.stop()
+          guard let self, self.requested, self.startID == id else { return }
+          self.status = error
+          self.stop()
+        }
+        if let pendingAR {
+          stereoCheck.runAR(scan: pendingAR, probe: camera.checkStereoHandoff) { [weak self] result in
+            guard let self, self.startID == id else { return }
+            self.finishCalibration(result)
+          }
         }
       }
     #endif
@@ -1442,8 +1473,7 @@ struct FullSwingView: View {
 
   var body: some View {
     if scanning {
-      // Only a repeat of the optional Behind comparison comes back through here.
-      MatScanView(position: .behind, onFinish: { result in
+      MatScanView(position: recorder.viewpoint.position.scanPosition, onFinish: { result in
         recorder.acceptScan(result)
         comparison = result.hasPair ? result : nil
         scanning = false
@@ -1456,6 +1486,19 @@ struct FullSwingView: View {
     }
   }
 
+  private func openMatScan() {
+    guard !restartingScan, !recorder.busy, !play.active, !library else { return }
+    restartingScan = true
+    // Release AV capture before AR requests the same lens. Its guide handles rotation.
+    recorder.releaseForScan {
+      guard restartingScan else { return }
+      restartingScan = false
+      comparison = nil
+      if recorder.mount == .landscape { DimpleOrientation.apply(nil) }
+      scanning = true
+    }
+  }
+
   private var camera: some View {
     Group {
       if play.active {
@@ -1463,22 +1506,13 @@ struct FullSwingView: View {
       } else {
         // Keep the high-speed session alive from comparison into normal setup.
         ZStack {
-          if let scan = comparison {
-            MatScanComparison(scan: scan, recorder: recorder, onRescan: {
-              // AV capture stops on its serial queue. Wait for the lens before restarting AR.
-              restartingScan = true
-              recorder.releaseForScan {
-                restartingScan = false
-                guard comparison != nil else { return }
-                comparison = nil
-                scanning = true
-              }
-            }) { comparison = nil }
-            .disabled(restartingScan)
+          if let scan = comparison, recorder.stereoProgress == nil {
+            MatScanComparison(scan: scan, recorder: recorder, onRescan: openMatScan) { comparison = nil }
           } else {
             controls
           }
         }
+        .disabled(restartingScan)
       }
     }
     .onAppear {
@@ -1494,20 +1528,25 @@ struct FullSwingView: View {
     }
     .onDisappear {
       guard !play.reviewing, !guide else { return }
+      restartingScan = false
       play.pause(recorder)
       recorder.stop()
     }
-    .interactiveDismissDisabled(play.active || recorder.busy)
+    .interactiveDismissDisabled(play.active || recorder.busy || restartingScan)
     .alert("Check both cameras", isPresented: $confirmStereo) {
       Button("Start check") { recorder.checkStereo() }
       Button("Cancel", role: .cancel) {}
     } message: {
       Text("Keep the phone mounted with the floor or mat filling most of the lower half. Dimple checks both lenses, then Main at 240 fps. Align the target afterward. Only measurements are saved.")
     }
-    .alert("Stereo check", isPresented: Binding(
+    .alert(recorder.stereo?.trial.isAR == true ? "AR mat check" : "Stereo check", isPresented: Binding(
       get: { recorder.stereoMessage != nil },
       set: { if !$0 { recorder.stereoMessage = nil } }
     )) {
+      if recorder.stereo?.heightMeters == nil {
+        Button(recorder.stereo?.trial.isAR == true ? "Scan mat again" : "Try AR mat scan", action: openMatScan)
+          .accessibilityIdentifier("portraitTryAR")
+      }
       Button("Continue", role: .cancel) {}
     } message: { Text(recorder.stereoMessage ?? "") }
     .statusBarHidden()
@@ -1549,7 +1588,7 @@ struct FullSwingView: View {
       guard !play.active else { return false }
       return recorder.selectClub(name)
     }
-    .onChange(of: recorder.mounted && recorder.zoneMode && recorder.preview != nil, initial: true) {
+    .onChange(of: recorder.mounted && recorder.zoneMode && recorder.preview != nil && !recorder.busy, initial: true) {
       _, ready in
       if ready && recorder.zone == nil { recorder.setZone(recorder.viewpoint.suggestedZone()) }
     }
@@ -1649,6 +1688,10 @@ struct FullSwingView: View {
           } label: {
             Label("Ball and camera settings", systemImage: "slider.horizontal.3")
           }
+          Button(action: openMatScan) {
+            Label("AR mat scan", systemImage: "viewfinder")
+          }
+          .accessibilityIdentifier("portraitMatScan")
           Button {
             library = true
             recorder.stop()
@@ -1778,7 +1821,8 @@ struct FullSwingView: View {
           }.buttonStyle(.plain).disabled(recorder.busy).accessibilityIdentifier("portraitEquipment")
           Spacer(minLength: 0)
           if (!recorder.recordOnly || recorder.mount == .landscape) && !library {
-            Button(recorder.stereo?.heightMeters != nil ? "Recheck" : "Stereo check") {
+            let repeatStereo = recorder.stereo?.heightMeters != nil && recorder.stereo?.trial.isAR == false
+            Button(repeatStereo ? "Recheck" : "Stereo check") {
               confirmStereo = true
             }.disabled(recorder.busy || recorder.info == nil).frame(minHeight: 44)
               .accessibilityIdentifier("stereoCheck")
@@ -1832,7 +1876,9 @@ struct FullSwingView: View {
 
   private var lensSummary: String {
     if recorder.checkLensHeight { return "Check height · Tap to review" }
-    if let h = recorder.stereo?.heightMeters { return String(format: "Stereo · %.1f cm", h * 100) }
+    if let mount = recorder.stereo, let h = mount.heightMeters {
+      return mount.trial.sourceName + String(format: " · %.1f cm", h * 100)
+    }
     if recorder.stereo != nil { return recorder.heightDisplay.map { "Manual · \($0) ft" } ?? "Set height" }
     return recorder.heightDisplay.map { "Camera · \($0) ft" } ?? "Camera setup"
   }
@@ -1862,8 +1908,9 @@ struct FullSwingView: View {
           Text("ft").foregroundStyle(quiet)
         }.frame(minHeight: 46).overlay(alignment: .bottom) { Divider() }
       }
-      if let h = recorder.stereo?.heightMeters {
-        Text(String(format: "Stereo measured %.1f cm. Editing the height switches to manual calibration.", h * 100))
+      if let mount = recorder.stereo, let h = mount.heightMeters {
+        let measured = mount.trial.sourceName + String(format: " measured %.1f cm.", h * 100)
+        Text("\(measured) Editing the height switches to manual calibration.")
           .font(.footnote).foregroundStyle(quiet)
       }
       if !recorder.useFoam, let estimate = recorder.matCheckHeight {

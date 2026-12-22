@@ -303,7 +303,7 @@ final class PortraitMonitor {
       stereo?.observe(up: up)
       if stereo?.heightMeters == nil {
         stop()
-        emit(.stopped("Stereo setup expired. Check the stand and calibrate again."))
+        emit(.stopped("Camera setup expired. Check the stand and calibrate again."))
         return
       }
     }

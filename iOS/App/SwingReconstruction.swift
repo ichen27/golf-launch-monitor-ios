@@ -99,7 +99,8 @@ struct SwingReconstruction: Codable {
         "pixel": "Unrotated 960 x 540 Main, pixel centers from top left.",
         "camera": "Meters right, up, optical forward from Main. Velocity in m/s.",
         "target": "Meters downrange, right, above mat from the floor under the ball. Requires aim.",
-        "depth": "Stereo setup, single-view motion estimates. For review only.",
+        "calibrationSource": input.mount.trial.isAR ? "ar" : "stereo",
+        "depth": input.mount.trial.sourceName + " setup, single-view motion estimates. For review only.",
         "body": "Pose scale assumes a planted ankle 0.08 m above the mat.",
         "confidence": "Detector score or tracking weight. Burst ball 0.8 and archived head 0.75 are fixed weights."
       ])
@@ -192,7 +193,7 @@ struct SwingInputs {
     guard let id = UUID(uuidString: impact.id.lastPathComponent), m.stereo?.trial.id == mount.trial.id,
       mount.position == (m.close == true ? .closeTrail : .lead),
       !m.detections.isEmpty, m.timesSeconds.indices.contains(impact.departure) else {
-      throw Issue("This burst has no matching stereo setup and departure.")
+      throw Issue("This burst has no matching camera setup and departure.")
     }
     let event = m.timesSeconds[impact.departure]
     let scan = m.assumedReadoutSeconds ?? 0

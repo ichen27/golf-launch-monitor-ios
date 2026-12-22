@@ -105,13 +105,47 @@ enum MatScanPosition: String, CaseIterable {
   }
 }
 
-/// Retain a mounted measurement, never a room map, AR pixels or a score.
+/// A single native, unrotated view for the transfer to Main. Copies of a
+/// snapshot share the one-use buffer so setup screens cannot retain pixels
+/// after the comparison. Only numeric geometry can enter a recording.
+struct MatScanImage {
+  let width, height: Int
+  let luma: [UInt8]
+  let intrinsics: simd_float3x3
+  let time: Double
+}
+
+private final class ScanReference: Equatable {
+  @MainActor var pending = true
+  @MainActor var image: MatScanImage?
+  @MainActor init(_ image: MatScanImage) { self.image = image }
+  static func == (lhs: ScanReference, rhs: ScanReference) -> Bool { lhs === rhs }
+}
+
 struct MatScanSnapshot: Equatable {
   let position: MatScanPosition
   let heightMeters: Double
   private let up: V3
   private let a, b: V3?
   var hasPair: Bool { b != nil }
+  var sensorUp: V3 { up }
+  private var reference: ScanReference?
+
+  @MainActor var hasReference: Bool { reference?.pending == true }
+
+  @MainActor func withReference(_ image: MatScanImage) -> Self {
+    var result = self
+    let buffer = ScanReference(image)
+    result.reference = buffer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak buffer] in buffer?.image = nil }
+    return result
+  }
+
+  @MainActor func takeReference() -> MatScanImage? {
+    reference?.pending = false
+    defer { reference?.image = nil }
+    return reference?.image
+  }
 
   static func validPair(a: SIMD3<Float>, b: SIMD3<Float>) -> Bool {
     abs(a.y - b.y) <= 0.025 && (0.4...12).contains(simd_distance(a, b))

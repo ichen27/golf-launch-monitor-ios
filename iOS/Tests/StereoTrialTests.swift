@@ -411,3 +411,149 @@ final class StereoTrialTests: XCTestCase {
     }
   #endif
 }
+
+#if targetEnvironment(simulator)
+  extension StereoTrial {
+    /// A synthetic completed scan. Never part of the camera or shipping app.
+    static func arExample(position: StereoCalibration.Position) -> StereoTrial {
+      let pitch: Double
+      switch position {
+      case .behind: pitch = 0
+      case .trail: pitch = 25
+      case .lead: pitch = 58
+      case .closeTrail: pitch = 52.38
+      }
+      let angle = pitch * Double.pi / 180
+      let up = position == .behind ? V3(-1, 0, 0) : V3(0, -cos(angle), -sin(angle))
+      let reference = StereoFrame(width: 1920, height: 1440, luma: [], fx: 1360, fy: 1360,
+        cx: 960, cy: 720, pts: 1)
+      let current = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1360, fy: 1360,
+        cx: 960, cy: 540, pts: 2)
+      var trial = StereoTrial()
+      trial.version = 9
+      trial.ar = .init(heightMeters: 0.9144, up: up,
+        scanPosition: position == .closeTrail ? "trail" : position.rawValue, reference: .init(reference))
+      trial.highSpeed = .init(current)
+      trial.switchSeconds = 1
+      trial.configuredFPS = 240
+      trial.deliveredFPS = 240
+      var cadence = StereoCadence()
+      for i in 0...144 { cadence.append(2 + Double(i) / 240) }
+      trial.cadence = cadence
+      trial.handoff = StereoHandoffResult(accepted: true, texturedTiles: 48, matchedTiles: 48,
+        usedReferenceIntrinsics: true)
+      trial.checkGravity(up)
+      return trial
+    }
+  }
+#endif
+
+#if targetEnvironment(simulator)
+  extension StereoTrialTests {
+    @MainActor func testARReferenceIsSharedOnceAndMetadataSurvives() throws {
+      let image = MatScanImage(width: 1, height: 1, luma: [1],
+        intrinsics: matrix_identity_float3x3, time: 8)
+      let scan = MatScanSnapshot.example(position: .behind).withReference(image)
+      let copy = scan
+      XCTAssertTrue(scan.hasReference)
+      XCTAssertEqual(copy.takeReference()?.time, 8)
+      XCTAssertFalse(scan.hasReference)
+      XCTAssertNil(scan.takeReference())
+      XCTAssertNotNil(scan.features(up: V3(-1, 0, 0)))
+    }
+
+    func testARFullSensorToMainCropAndMovement() throws {
+      // Render a 4:3 sensor, then extract the 16:9 middle rows from the
+      // same stationary scene. Add sensor noise and change the exposure.
+      var pixels = [UInt8](repeating: 0, count: 1920 * 1440)
+      var random: UInt32 = 19
+      for row in 0..<240 {
+        for column in 0..<320 {
+          random = random &* 1664525 &+ 1013904223
+          let gray = UInt8((random >> 24) % 210) + 20
+          for y in (row * 6)..<(row * 6 + 6) {
+            for x in (column * 6)..<(column * 6 + 6) { pixels[y * 1920 + x] = gray }
+          }
+        }
+      }
+      let intrinsics = simd_float3x3(columns: (SIMD3(1370, 0, 0), SIMD3(0, 1370, 0), SIMD3(955, 728, 1)))
+      let ar = MatScanImage(width: 1920, height: 1440, luma: pixels, intrinsics: intrinsics, time: 10)
+      var main = Array(pixels[(180 * 1920)..<(1260 * 1920)])
+      for i in main.indices {
+        random = random &* 1664525 &+ 1013904223
+        main[i] = main[i] / 2 + UInt8(random >> 27)
+      }
+      let angle = 58.0 * Double.pi / 180
+      let up = V3(0, cos(angle), -sin(angle))
+      func check(_ data: [UInt8], measured: Bool = false, focal: Double = 1355,
+        rate: Int = 240, now: Double = 11, gravity: V3? = nil) -> StereoTrial {
+        let frame = StereoFrame(width: 1920, height: 1080, luma: data,
+          fx: measured ? 1370 : focal, fy: measured ? 1370 : focal,
+          cx: measured ? 955 : 960, cy: measured ? 548 : 540, pts: 11)
+        let sample = StereoProbe.Sample(frame: frame, measured: measured, cadence: cadence(fps: Double(rate)),
+          up: gravity ?? V3(up.x, -up.y, up.z), rate: rate)
+        return StereoCheck.analyzeAR(image: ar, position: "lead", height: 0.91,
+          up: up, sample: .success(sample), now: now)
+      }
+      let trial = check(main)
+      XCTAssertEqual(trial.candidateMeters, 0.91, trial.handoff?.reason ?? "no comparison")
+      XCTAssertTrue(trial.pairs.isEmpty)
+      XCTAssertNil(trial.floor)
+      XCTAssertTrue(trial.isAR)
+      XCTAssertEqual(trial.referenceLens?.cy, 548)
+      let mount = StereoCalibration(trial: trial, position: .lead, manualHeightMeters: 1.2)
+        .snapshot(up: up, fps: 240, width: 1920, height: 1080)
+        .withBall(pixel: Pixel(479, 306), teeMeters: 0, radiusMeters: radius, forward: nil)
+      XCTAssertEqual(mount.focalPixels, 1370)
+      let json = try JSONEncoder().encode(mount)
+      XCTAssertLessThan(json.count, 6500)
+      XCTAssertFalse(String(decoding: json, as: UTF8.self).contains("luma"))
+      let saved = try JSONDecoder().decode(StereoCalibration.self, from: json)
+      XCTAssertNotNil(SwingSpace.verified(saved))
+      XCTAssertEqual(check(main, measured: true).candidateMeters, 0.91)
+      XCTAssertNil(check(Array(main.dropFirst(6)) + Array(main.prefix(6))).candidateMeters)
+      XCTAssertNil(check(main, focal: 1200).candidateMeters)
+      XCTAssertNil(check(main, now: 23).candidateMeters)
+      XCTAssertNil(check(main, rate: 120).candidateMeters)
+      XCTAssertNil(check(main, gravity: V3(0, -1, 0)).candidateMeters)
+      XCTAssertNil(check([]).candidateMeters)
+    }
+
+    func testARUsesScannerPostureWithoutStereoGridLimits() throws {
+      let roll = 18.0 * Double.pi / 180
+      let tilt = 30.0 * Double.pi / 180
+      let cases: [(StereoCalibration.Position, V3, V3)] = [
+        (.behind, V3(-cos(roll), sin(roll), 0), V3(-0.8, 0.6, 0)),
+        (.trail, V3(sin(roll) * cos(tilt), -cos(roll) * cos(tilt), -sin(tilt)), V3(0, -0.6, -0.8)),
+      ]
+      for (position, up, invalid) in cases {
+        var trial = StereoTrial.arExample(position: position)
+        let ar = try XCTUnwrap(trial.ar)
+        trial.ar = .init(heightMeters: ar.heightMeters, up: up, scanPosition: ar.scanPosition, reference: ar.reference)
+        let mount = StereoCalibration(trial: trial, position: position, manualHeightMeters: nil)
+        XCTAssertEqual(mount.heightMeters, ar.heightMeters)
+        let stereo = StereoCalibration(trial: verified(up: up), position: position, manualHeightMeters: nil)
+        XCTAssertNil(stereo.heightMeters)
+        trial.ar = .init(heightMeters: ar.heightMeters, up: invalid, scanPosition: ar.scanPosition, reference: ar.reference)
+        XCTAssertNil(StereoCalibration(trial: trial, position: position, manualHeightMeters: nil).heightMeters)
+      }
+    }
+
+    func testARCannotUseLegacyHeightOrAnotherPosition() throws {
+      let failed = StereoCheck.analyzeAR(image: nil, position: "lead", height: 0.9,
+        up: V3(0, 1, 0), sample: .failure(Issue("No camera")), now: 10)
+      XCTAssertTrue(failed.isAR)
+      XCTAssertNil(failed.candidateMeters)
+      var trial = StereoTrial.arExample(position: .lead)
+      XCTAssertNil(StereoCalibration(trial: trial, position: .closeTrail, manualHeightMeters: nil).heightMeters)
+      trial.pairs = verified().pairs
+      XCTAssertNil(trial.candidateMeters)
+      trial.pairs = []
+      trial.handoff?.accepted = false
+      XCTAssertNil(trial.candidateMeters)
+      trial.handoff?.accepted = true
+      trial.version = 8
+      XCTAssertNil(trial.candidateMeters)
+    }
+  }
+#endif

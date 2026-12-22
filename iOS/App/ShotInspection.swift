@@ -514,7 +514,7 @@ struct StereoDetails: View {
         LabeledContent("Check", value: String(mount.trial.id.uuidString.prefix(8)))
       }.font(.subheadline).monospacedDigit().padding(.top, 6)
     } label: {
-      Label(mount.heightMeters == nil ? "Stereo unavailable" : "Stereo calibration",
+      Label(mount.trial.sourceName + (mount.heightMeters == nil ? " unavailable" : " calibration"),
         systemImage: "viewfinder").font(.headline)
     }.padding(14).surface().accessibilityIdentifier("stereoDetails")
   }

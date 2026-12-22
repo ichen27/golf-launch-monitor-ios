@@ -20,6 +20,9 @@ struct StrikeView: View {
   @Environment(\.scenePhase) private var scene
   @State private var equipment = false
   @State private var enteringHeight = false
+  @State private var awaitingScan = false
+  @State private var scanVisible = false
+  @State private var scanResult: MatScanSnapshot?
   @State private var lensFeet = ""
   @State private var leaving = false
   @State private var exiting = false
@@ -56,7 +59,7 @@ struct StrikeView: View {
   }
 
   private var cameraActive: Bool {
-    scene == .active && !paused && !labMenu && !leaving && !exiting && !monitor.reviewing
+    scene == .active && !awaitingScan && !paused && !labMenu && !leaving && !exiting && !monitor.reviewing
   }
   private var busy: Bool { monitor.captureLocked || monitor.keeping }
   private var linked: Bool { state.round != nil || resume != nil }
@@ -163,6 +166,17 @@ struct StrikeView: View {
     .sideHeightEntry(.lead, presented: $enteringHeight, input: $lensFeet) {
       monitor.setLensHeight($0)
     }
+    .fullScreenCover(isPresented: $scanVisible, onDismiss: {
+      // Wait until AR releases the lens before starting the 240 fps check.
+      if let scanResult { monitor.acceptMatScan(scanResult) }
+      scanResult = nil
+      awaitingScan = false
+    }) {
+      MatScanView(position: monitor.close ? .trail : .lead, closeTrail: monitor.close, onFinish: {
+        scanResult = $0
+        scanVisible = false
+      }, onSkip: { scanVisible = false })
+    }
     .alert("Session unavailable", isPresented: Binding(
       get: { failure != nil }, set: { if !$0 { failure = nil } })
     ) {
@@ -175,6 +189,7 @@ struct StrikeView: View {
         Button("Cancel", role: .cancel) {}
       }
     .onChange(of: cameraActive, initial: true) { _, active in
+      guard !awaitingScan else { return }
       if active { monitor.start() } else { monitor.stop() }
     }
     .onChange(of: cameraActive && monitor.status == nil, initial: true) { _, active in
@@ -281,9 +296,14 @@ struct StrikeView: View {
     if !monitor.hasHeight { editHeight() }
   }
 
+  private func scanMat() {
+    guard cameraActive else { return }
+    awaitingScan = monitor.releaseForMatScan { scanVisible = true }
+  }
+
   private var lensDisplay: String {
-    if let meters = monitor.stereo?.heightMeters {
-      return String(format: "Stereo %.2f ft", meters / PortraitLensHeight.metersPerFoot)
+    if let mount = monitor.stereo, let meters = mount.heightMeters {
+      return mount.trial.sourceName + String(format: " %.2f ft", meters / PortraitLensHeight.metersPerFoot)
     }
     return "Lens \(monitor.lensHeight?.display ?? "3.94") ft"
   }
@@ -293,12 +313,12 @@ struct StrikeView: View {
       if monitor.checkingStereo {
         HStack {
           ProgressView()
-          Text("Measuring stereo…")
+          Text(monitor.checkingAR ? "Checking AR scan…" : "Measuring stereo…")
         }.font(.subheadline.bold()).frame(minHeight: 44)
           .accessibilityIdentifier("impactStereoProgress")
       } else if monitor.mountIssue != nil {
         VStack(spacing: 4) {
-          Label("Align for stereo", systemImage: "level").font(.subheadline.bold())
+          Label("Align camera", systemImage: "level").font(.subheadline.bold())
           Text(monitor.close ? "52° down · ±1.5° roll" : "45°–75° down · ±1.5° roll").font(.caption)
         }
         .foregroundStyle(caution).frame(minHeight: 44)
@@ -550,6 +570,11 @@ struct StrikeView: View {
       } else if monitor.needsStereo {
         if let issue = monitor.stereoIssue {
           Text(issue).foregroundStyle(caution)
+          Button(action: scanMat) {
+            Label(monitor.stereo?.trial.isAR == true ? "Rescan mat with AR" : "Try AR mat scan",
+              systemImage: "viewfinder")
+          }.font(.subheadline.bold()).frame(minHeight: 44)
+            .disabled(!monitor.canScanMat).accessibilityIdentifier("impactScanMat")
         } else {
           Text("Stereo starts automatically when aligned. Keep the floor clear.")
         }
@@ -851,11 +876,12 @@ struct StereoMountGuide: View {
   let level: MountLevel?
   let checking: Bool
   let retry: Bool
+  var ar = false
 
   private var instruction: String {
-    if checking { return "Measuring stereo…" }
+    if checking { return ar ? "Checking AR scan…" : "Measuring stereo…" }
     guard let level else { return "Waiting for motion…" }
-    if retry && level.correction == .steady { return "Tap Retry stereo" }
+    if retry && level.correction == .steady { return ar ? "Check setup options" : "Tap Retry stereo" }
     return level.correction.title
   }
 
@@ -951,7 +977,8 @@ struct StrikePreview: View {
           if monitor.showMountGuide {
             StereoMountGuide(
               level: monitor.mountLevel,
-              checking: monitor.checkingStereo, retry: monitor.stereo != nil)
+              checking: monitor.checkingStereo, retry: monitor.stereo != nil,
+              ar: monitor.checkingAR || monitor.stereo?.trial.isAR == true)
           } else {
             guides(in: box.size).allowsHitTesting(false)
             Color.clear.contentShape(Rectangle()).gesture(

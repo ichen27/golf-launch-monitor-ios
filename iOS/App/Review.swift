@@ -52,7 +52,7 @@ struct Heights: View {
       Form {
         Section("Measured from the mat") {
           if state.trailStereoState == .verified {
-            Text("Stereo height is active. Changing the lens height switches to manual setup.")
+            Text("\(state.trailSourceName) height is active. Changing the lens height switches to manual setup.")
               .font(.footnote)
           }
           Stepper(

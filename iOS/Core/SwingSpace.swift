@@ -67,8 +67,8 @@ struct SwingSpace: Codable, Equatable {
   static func verified(_ mount: StereoCalibration) -> Self? {
     guard mount.version == 1, let h = mount.heightMeters, let lens = mount.lens,
       let up = mount.captureUp, abs(simd_length(up) - 1) < 0.001,
-      let address = mount.address, let pair = mount.trial.pairs.last,
-      simd_dot(V3(up.x, -up.y, up.z), simd_normalize(pair.up)) >= cos(0.751 * .pi / 180),
+      let address = mount.address, let reference = mount.trial.referenceUp,
+      simd_dot(V3(up.x, -up.y, up.z), simd_normalize(reference)) >= cos(0.751 * .pi / 180),
       (0.005...0.05).contains(address.radiusMeters), (0...0.102).contains(address.teeMeters),
       simd_length(address.centerMeters) <= 12, address.centerMeters.z > 0,
       abs(simd_dot(address.groundMeters, up) + h) < 0.0001,

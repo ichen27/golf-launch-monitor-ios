@@ -160,6 +160,8 @@ final class StrikeConfig {
   static let closeClubs = ["Driver", "7 iron"]
   private let camera: StrikeCamera
   private let stereoCheck = StereoCheck()
+  private var pendingScan: MatScanSnapshot?
+  private(set) var checkingAR = false
   @Published private(set) var stereo: StereoCalibration?
   @Published private(set) var checkingStereo = false
   @Published private(set) var wantsStereo: Bool
@@ -182,8 +184,9 @@ final class StrikeConfig {
     guard sessionID != id, !watching, !captureLocked else { return }
     // Assigning the first game ID finishes setup. A later game needs its own scan.
     if sessionID != nil {
-      camera.discardScan()
-      expireStereo("Session changed. Repeat stereo setup.")
+      pendingScan = nil
+      camera.setScan(nil)
+      expireStereo("Session changed. Repeat camera setup.")
     }
     sessionID = id
     onSavedImpact = nil
@@ -271,10 +274,12 @@ final class StrikeConfig {
     let initialClub = close ? (closeDriver ? "Driver" : "7 iron") : (leadClub ?? ClubBag.current(for: golferID, defaults: defaults))
     club = initialClub
     self.close = close
+    let selected = scan?.position == (close ? .trail : .lead) ? scan : nil
+    pendingScan = selected
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
-      wantsStereo = false
+      wantsStereo = selected?.hasReference == true
     #else
-      wantsStereo = scan?.position != (close ? .trail : .lead)
+      wantsStereo = selected == nil || selected?.hasReference == true
     #endif
     let measured = close ? nil : SideLensHeight.load(.lead, defaults: defaults)
     lensHeight = measured
@@ -282,7 +287,7 @@ final class StrikeConfig {
     teeMM = close ? (initialClub == "Driver" ? 35 : 0)
       : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
     zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
-    camera = StrikeCamera(close: close, scan: scan)
+    camera = StrikeCamera(close: close)
     let trigger = close ? nil : RTXPack.directory.flatMap { try? RTXTrigger(directory: $0, view: "lead") }
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver,
       leadTrigger: trigger.map { net in
@@ -349,7 +354,7 @@ final class StrikeConfig {
     }
     camera.onStereoExpired = { [weak self] value in
       guard let self, self.usesStereo, self.stereo?.trial.id == value.trial.id else { return }
-      self.expireStereo(value.invalidationReason ?? "Phone moved. Repeat stereo setup.", measured: value)
+      self.expireStereo(value.invalidationReason ?? "Phone moved. Repeat camera setup.", measured: value)
     }
     camera.onPreview = { [weak self] in self?.preview = $0 }
     camera.onRate = { [weak self] in self?.rate = $0 }
@@ -380,14 +385,33 @@ final class StrikeConfig {
   private func startMainWhenReleased() {
     guard active else { return }
     if stereoCheck.waitForRelease({ [weak self] in self?.startMainWhenReleased() }) { return }
+    if let scan = pendingScan {
+      camera.setScan(scan)
+      if scan.hasReference {
+        beginCheck(ar: true)
+        camera.start()
+        stereoCheck.runAR(scan: scan, probe: camera.checkStereoHandoff) { [weak self] trial in
+          self?.finishCheck(trial)
+        }
+        return
+      }
+      pendingScan = nil
+    }
     camera.start()
     camera.setHistoryEnabled(watching)
     camera.setStereo(stereo)
   }
 
   func stop() {
+    endCapture()
+    camera.stop()
+  }
+
+  private func endCapture() {
     active = false
     stereoCheck.cancel()
+    pendingScan = nil
+    checkingAR = false
     checkingStereo = false
     steadySince = nil
     if usesStereo {
@@ -396,7 +420,6 @@ final class StrikeConfig {
     }
     config.set(nil)
     camera.setHistoryEnabled(false)
-    camera.stop()
     preview = nil
     rate = 0
     ground = nil
@@ -404,9 +427,30 @@ final class StrikeConfig {
     pose = nil
   }
 
-  var canCheckStereo: Bool {
+  var canScanMat: Bool {
     active && !watching && !reviewing && !marking && !checkingStereo && !captureLocked
-      && !keeping && !saveFailed && status == nil && mountIssue == nil
+      && !keeping && !saveFailed && status == nil
+  }
+
+  var canCheckStereo: Bool { canScanMat && mountIssue == nil }
+
+  // A fresh AR sweep can begin off the stand. Release the capture session
+  // before presenting AR and discard any aim from the previous mount.
+  func releaseForMatScan(_ ready: @escaping () -> Void) -> Bool {
+    guard canScanMat, config.beginEdit() else { return false }
+    endCapture()
+    clearAim()
+    camera.releaseForScan(ready)
+    return true
+  }
+
+  func acceptMatScan(_ scan: MatScanSnapshot) {
+    guard !active, scan.position == (close ? .trail : .lead) else { return }
+    pendingScan = scan
+    stereo = nil
+    wantsStereo = scan.hasReference
+    reportWarning = nil
+    clearAim()
   }
 
   var stereoIssue: String? {
@@ -416,8 +460,18 @@ final class StrikeConfig {
 
   func checkStereo() {
     guard canCheckStereo, config.beginEdit() else { return }
+    beginCheck(ar: false)
+    stereoCheck.run(horizontal: true, release: camera.releaseForScan, startMain: { [weak self] in
+      self?.camera.start()
+    }, probe: camera.checkStereoHandoff) { [weak self] trial in
+      self?.finishCheck(trial)
+    }
+  }
+
+  private func beginCheck(ar: Bool) {
     steadySince = nil
     wantsStereo = true
+    checkingAR = ar
     checkingStereo = true
     stereo = nil
     reportWarning = nil
@@ -426,26 +480,36 @@ final class StrikeConfig {
     pose = nil
     rate = 0
     refresh()
-    stereoCheck.run(horizontal: true, release: camera.releaseForScan, startMain: { [weak self] in
-      self?.camera.start()
-    }, probe: camera.checkStereoHandoff) { [weak self] trial in
-      guard let self, self.active, self.checkingStereo else { return }
-      self.checkingStereo = false
-      self.installStereo(trial)
-      if let mount = self.stereo, mount.trial.id == trial.id {
-        do { try mount.trial.writeReport() }
-        catch { self.reportWarning = "Couldn’t save the setup report. " + error.localizedDescription }
-      }
-      if self.status != nil { self.stop() }
+  }
+
+  private func finishCheck(_ trial: StereoTrial) {
+    guard active, checkingStereo else { return }
+    checkingAR = false
+    checkingStereo = false
+    installStereo(trial)
+    if let mount = stereo, mount.trial.id == trial.id {
+      do { try mount.trial.writeReport() }
+      catch { reportWarning = "Couldn’t save the setup report. " + error.localizedDescription }
     }
+    if status != nil { stop() }
   }
 
   // Keep the entered height and the prescribed Close Trail mount separate.
-  // No stereo measurement is written to the user's camera preferences.
+  // Neither measured height is written to the user's camera preferences.
   func installStereo(_ trial: StereoTrial) {
     wantsStereo = true
-    let calibration = StereoCalibration(trial: trial, position: close ? .closeTrail : .lead,
+    var calibration = StereoCalibration(trial: trial, position: close ? .closeTrail : .lead,
       manualHeightMeters: close ? nil : lensHeight.map { $0.feet * PortraitLensHeight.metersPerFoot })
+    // Movement while Main is matching must stay expired even after returning
+    // to the original angle. Raw scan metadata alone cannot restore a mount.
+    if trial.isAR, let h = calibration.heightMeters {
+      if let scan = pendingScan, abs(scan.heightMeters - h) < 1e-6 {
+        calibration.observe(up: scan.sensorUp)
+      } else {
+        calibration.invalidate("AR scan expired. Scan the mat again.")
+      }
+    }
+    pendingScan = nil
     stereo = calibration
     camera.setStereo(calibration)
     refresh()
@@ -488,12 +552,18 @@ final class StrikeConfig {
   // Aim points are raw sensor pixels. They cannot survive a change of mount.
   func observePose(tilt: Double, roll: Double) {
     pose = SIMD2(tilt, roll)
-    if var measured = stereo, measured.heightMeters != nil {
+    if pendingScan != nil || usesStereo {
       let pitch = tilt * .pi / 180, bank = roll * .pi / 180
-      measured.observe(up: V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch)))
-      if measured.heightMeters == nil {
-        expireStereo(measured.invalidationReason ?? "Phone moved. Repeat stereo setup.", measured: measured)
-        return
+      let up = V3(sin(bank) * cos(pitch), cos(bank) * cos(pitch), -sin(pitch))
+      if let scan = pendingScan, !(simd_dot(scan.sensorUp, up) >= cos(0.75 * Double.pi / 180)) {
+        pendingScan = nil
+      }
+      if var measured = stereo, measured.heightMeters != nil {
+        measured.observe(up: up)
+        if measured.heightMeters == nil {
+          expireStereo(measured.invalidationReason ?? "Phone moved. Repeat camera setup.", measured: measured)
+          return
+        }
       }
     }
     if wantsStereo, stereo == nil, canCheckStereo {
@@ -555,10 +625,11 @@ final class StrikeConfig {
   var setupIssue: String? {
     if let status { return status }
     if processing || saveFailed { return "Finish saving the previous impact." }
+    if checkingAR { return "Checking the AR scan against Main at 240 fps. Keep the phone still." }
     if checkingStereo { return "Checking both lenses and Main at 240 fps. Keep the phone still." }
     if needsStereo {
       if let mountIssue { return mountIssue }
-      if stereo != nil { return "Retry stereo or use the original height." }
+      if stereo != nil { return "Retry stereo, scan the mat with AR or use manual height." }
       return "Hold still with the floor in view for stereo setup."
     }
     if !hasHeight { return "Enter the rear lens height above the mat in feet." }

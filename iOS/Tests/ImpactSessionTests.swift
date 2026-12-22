@@ -172,6 +172,97 @@ final class ImpactSessionTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    @MainActor func testVerifiedARImpactSavesGroundAndSuppliesReplayForBothMounts() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let original = try XCTUnwrap(SideLensHeight("5", position: .lead))
+      original.save(.lead, defaults: defaults)
+      let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: root) }
+      for close in [false, true] {
+        let room = RoundRecord(.shotLab, camera: close ? .closeTrail : .lead)
+        var burst = fixture(room, close: close)
+        let pitch = Float(burst.tilt) * .pi / 180
+        let camera = simd_float4x4(columns: (
+          SIMD4(1, 0, 0, 0), SIMD4(0, cos(pitch), -sin(pitch), 0),
+          SIMD4(0, sin(pitch), cos(pitch), 0), SIMD4(0, 0.9144, 0, 1)))
+        let scan = try XCTUnwrap(MatScanSnapshot(
+          camera: camera, a: SIMD3(0, 0, -2), position: close ? .trail : .lead))
+        let monitor = StrikeMonitor(close: close, defaults: defaults, scan: close ? scan : nil)
+        if !close {
+          var failed = stereoTrial(burst)
+          failed.handoff = StereoHandoffResult(accepted: false)
+          monitor.installStereo(failed)
+          XCTAssertTrue(monitor.needsStereo)
+          monitor.acceptMatScan(scan)
+        }
+        let trial = StereoTrial.arExample(position: close ? .closeTrail : .lead)
+        monitor.installStereo(trial)
+        let mount = try XCTUnwrap(monitor.stereo)
+        XCTAssertTrue(monitor.usesStereo)
+        XCTAssertEqual(monitor.effectiveHeightCM, 91.44, accuracy: 0.0001)
+        XCTAssertEqual(monitor.lensCM, close ? 120 : original.centimeters)
+        XCTAssertEqual(SideLensHeight.load(.lead, defaults: defaults), original)
+        burst.placement = .init(lensCM: monitor.lensCM, teeMM: 0,
+          first: close ? nil : Pixel(300, 270), second: close ? nil : Pixel(620, 270))
+        burst.samples = [.init(x: 385, y: 312, diameter: 19, time: burst.frames[1].time)]
+        burst.groundScan = try XCTUnwrap(scan.features(up: burst.sensorUp))
+        burst.stereo = StrikeGround.frozenStereo(mount, burst: burst)
+        monitor.observePose(tilt: burst.tilt + 2, roll: 0)
+        monitor.observePose(tilt: burst.tilt, roll: 0)
+        XCTAssertFalse(monitor.usesStereo)
+        let attempt = StrikeAttempt(burst)
+        try burst.save(in: root.appendingPathComponent(close ? "Horizontal Close" : "Strike"),
+          readings: attempt.readings)
+        var shot = try attempt.sessionShot(in: room)
+        shot.roundID = room.id
+        shot.mapID = room.mapID
+        let item = try SavedImpact.linked(to: shot, root: root)
+        let saved = try XCTUnwrap(item.metadata.stereo)
+        XCTAssertEqual(shot.capture.groundScan, burst.groundScan)
+        XCTAssertEqual(item.metadata.groundScan, burst.groundScan)
+        XCTAssertTrue(saved.trial.isAR)
+        XCTAssertTrue(saved.trial.pairs.isEmpty)
+        XCTAssertEqual(saved.trial.id, trial.id)
+        XCTAssertEqual(shot.calibration.height, scan.heightMeters, accuracy: 1e-6)
+        XCTAssertEqual(shot.calibration.focal, try XCTUnwrap(saved.focalPixels) / 2)
+        XCTAssertNil(shot.launchForPlay)
+        let space = try XCTUnwrap(SwingSpace.verified(saved))
+        let input = try SwingInputs.impact(item, data: item.frames(), mount: saved)
+        let report = SwingReconstruction.combine(input, frames: SwingFrames(), space: space)
+        XCTAssertEqual(report.trialID, trial.id)
+        XCTAssertEqual(report.target == nil, close)
+      }
+    }
+
+    @MainActor func testImpactARCannotApplyAfterFailureMovementOrReuse() throws {
+      let scan = MatScanSnapshot.example(position: .lead)
+      let trial = StereoTrial.arExample(position: .lead)
+      let monitor = StrikeMonitor(scan: scan)
+      monitor.observePose(tilt: 60, roll: 0)
+      monitor.observePose(tilt: 58, roll: 0)
+      monitor.installStereo(trial)
+      XCTAssertFalse(monitor.usesStereo)
+      monitor.acceptMatScan(scan)
+      var rejected = trial
+      rejected.handoff = StereoHandoffResult(accepted: false)
+      monitor.installStereo(rejected)
+      XCTAssertFalse(monitor.usesStereo)
+      XCTAssertTrue(monitor.needsStereo)
+      monitor.useManualHeight()
+      XCTAssertFalse(monitor.needsStereo)
+      monitor.installStereo(trial)
+      XCTAssertFalse(monitor.usesStereo, "A failed scan cannot be promoted by a late result")
+      monitor.acceptMatScan(.example(position: .trail))
+      monitor.installStereo(trial)
+      XCTAssertFalse(monitor.usesStereo)
+      monitor.acceptMatScan(scan)
+      monitor.stop()
+      monitor.installStereo(trial)
+      XCTAssertFalse(monitor.usesStereo)
+    }
+
     func testTrailGroundScanExpiresWithCameraAndRound() throws {
       let state = Session(golferID: UUID())
       let info = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
