@@ -120,6 +120,44 @@ class NativeObservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Feature receipt"):
                 list(sweep.packed(root, "", receipt, [clip]))
 
+    def test_equal_burst_weights_keep_all_components_and_exclude_diagnostic_phase(self):
+        short = np.ones((5, native.FEATURES + 4), dtype=np.float32)
+        busy = np.repeat(short * 2, 200, axis=0)
+        training, held, fractions = sweep.balanced(
+            iter(
+                [
+                    ({"id": "s00_0"}, short),
+                    ({"id": "s01_0"}, short[:0]),
+                    ({"id": "s00_3"}, -short),
+                    ({"id": "s00_1"}, busy),
+                ]
+            )
+        )
+        self.assertEqual(len(training), 1005)
+        self.assertTrue(np.all(training > 0))
+        np.testing.assert_array_equal(held, -short)
+        weights = native.component_weights(30, len(training), fractions)
+        self.assertAlmostEqual(weights[:30].sum(), 30)
+        self.assertAlmostEqual(weights[30:35].sum(), 15)
+        self.assertAlmostEqual(weights[35:].sum(), 15)
+        with self.assertRaisesRegex(ValueError, "Missing training"):
+            sweep.balanced([({"id": "s02_3"}, busy)])
+        for bad in ([1], [0, 1], [-1, 1], [1, np.nan], [np.inf, 1]):
+            with self.assertRaisesRegex(ValueError, "Invalid burst"):
+                native.component_weights(30, 2, bad)
+
+    def test_export_uses_the_same_weights_for_detection_and_center_refinement(self):
+        # A constant feature vector forces one leaf, whose predictions can
+        # be checked without depending on particular random split thresholds.
+        x = np.ones(native.FEATURES)
+        rows = [(x, None)] * 100 + [(x, (0, 0, 1))] * 50 + [(x, (1, 0, 1))] * 50
+        weights = np.repeat([4.0, 1.0, 3.0], [100, 50, 50])
+        result = native.fit(rows, weights)
+        for tree in result["detector"]:
+            self.assertEqual(tree["value"], [0.33333333])
+        for tree in result["refinement"]:
+            self.assertEqual(tree["value"], [0.75, 0.0, 1.0])
+
     def test_motion_phase_and_test_families_cannot_enter_fit(self):
         train = np.ones((70, 26), np.float32)
         withheld = -train

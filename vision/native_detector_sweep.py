@@ -252,6 +252,30 @@ def sample(groups):
     return combine(training, SWEEP_LIMIT), combine(diagnostic, 12000)
 
 
+def balanced(groups):
+    """Keep every training proposal and allocate unit mass per nonempty burst.
+
+    Phase three remains diagnostic only. Refuse oversized sweeps explicitly
+    rather than silently discarding the last batches.
+    """
+    train, counts, diagnostic = [], [], []
+    total = 0
+    for clip, part in groups:
+        if clip["id"].endswith("_3"):
+            diagnostic.append((clip, part))
+        elif len(part):
+            total += len(part)
+            if total > 1_500_000:
+                raise ValueError("Split the sweep before fitting over 1.5M components")
+            train.append(part)
+            counts.append(len(part))
+    if not counts:
+        raise ValueError("Missing training bursts")
+    _, hold = sample(diagnostic)
+    fractions = np.repeat(1 / np.asarray(counts, dtype=np.float64), counts)
+    return np.concatenate(train), hold, fractions
+
+
 def diagnostic(model, rows):
     """Phase-three classification only, never used to choose a winner."""
     if not len(rows):
@@ -283,7 +307,7 @@ def diagnostic(model, rows):
     )
 
 
-def checkpoint(binary, base, package, data, out):
+def checkpoint(binary, base, package, data, out, *, all_components=False):
     # Re-use the initial, verified 48-burst expansion. Keep all other RTX
     # families and the pre-existing field panel together in one audit.
     base, package, data = base.resolve(), package.resolve(), data.resolve()
@@ -306,15 +330,20 @@ def checkpoint(binary, base, package, data, out):
     }
     clips = [c for group in current.values() for c in group]
     rows, audit = inventory(first, clips, base / "Field/inventory.jsonl")
-    train, hold = sample(
+    groups = (
         pair
         for key, group in current.items()
         for pair in packed(data, key, receipts[key], group)
     )
+    fractions = None
+    if all_components:
+        train, hold, fractions = balanced(groups)
+    else:
+        train, hold = sample(groups)
     if not len(train) or not np.any(train[:, -1] > 0):
         raise ValueError("No supervised launches in the sweep yet")
     extra = [(r[1:-3], r[-3:] if r[-1] else None) for r in train]
-    native.train(binary, original, out, supplement=extra)
+    native.train(binary, original, out, supplement=extra, fractions=fractions)
     config = json.loads((out / "FlightDetector.json").read_bytes())
     with (out / "inventory.jsonl").open("x") as f:
         for row in rows:
@@ -326,6 +355,7 @@ def checkpoint(binary, base, package, data, out):
             receipts=receipts,
             audit=audit,
             selected=len(train),
+            sampling="all-balanced" if all_components else "capped",
             selected_disks=int((train[:, -1] > 0).sum()),
             diagnostic=diagnostic(config, hold),
             clips=len(clips),
@@ -402,6 +432,11 @@ if __name__ == "__main__":
     fit = commands.add_parser("train")
     for key in ("detector", "base", "package", "data", "output"):
         fit.add_argument(key, type=Path)
+    fit.add_argument(
+        "--all-components",
+        action="store_true",
+        help="Use all eligible components, weighting each burst equally",
+    )
     pick = commands.add_parser("select")
     pick.add_argument("output", type=Path)
     pick.add_argument(
@@ -416,7 +451,14 @@ if __name__ == "__main__":
         test.add_argument(key, type=Path)
     args = ap.parse_args()
     if args.mode == "train":
-        checkpoint(args.detector, args.base, args.package, args.data, args.output)
+        checkpoint(
+            args.detector,
+            args.base,
+            args.package,
+            args.data,
+            args.output,
+            all_components=args.all_components,
+        )
     elif args.mode == "select":
         select(args.candidate, args.output)
     else:

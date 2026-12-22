@@ -86,6 +86,26 @@ up to 36 components, with a 60,000-row overall sweep training cap. Every
 `sXX_3` motion supplies a related-rig diagnostic only. All motions from that
 rig share a family and cannot serve as independent test swings.
 
+### Use all eligible proposals
+
+The default sample keeps the fit small. To include every eligible component
+from a larger sweep, use the same command with `--all-components` and a new
+output directory. The fit gives each nonempty training burst equal total
+weight. Together the new bursts carry half the total weight. The remaining
+half belongs to the original optical examples and initial renders. Center
+and size refinement use only the weights of matched disks. The model input,
+architecture and evaluation procedure stay the same.
+
+```bash
+python -m vision.native_detector_sweep train "$run/detector" "$base" "$package" "$data" \
+  "$run/balanced" --all-components
+```
+
+The full fit refuses over 1.5 million eligible components in one run. Check
+`sampling` and `selected` in `sweep.json` before comparing the result. Omit
+phase-three motions from fitting in both variants. Keep the stationary and
+low-light checks in the development panel.
+
 ### Fast side-view candidates
 
 Use the same verified receipt snapshot as the standard checkpoint. The

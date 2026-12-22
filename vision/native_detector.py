@@ -151,7 +151,7 @@ def export(tree, classifier):
     )
 
 
-def fit(rows):
+def fit(rows, weights=None):
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
 
     X = np.asarray([f for f, _ in rows])
@@ -162,8 +162,9 @@ def fit(rows):
     args = dict(
         n_estimators=28, min_samples_leaf=4, max_depth=11, n_jobs=1, random_state=412
     )
-    detector = ExtraTreesClassifier(**args).fit(X, y)
-    refinement = ExtraTreesRegressor(**args).fit(X[y], truth)
+    detector = ExtraTreesClassifier(**args).fit(X, y, sample_weight=weights)
+    positive = None if weights is None else weights[y]
+    refinement = ExtraTreesRegressor(**args).fit(X[y], truth, sample_weight=positive)
     return dict(
         schema=SCHEMA,
         detector=[export(m, True) for m in detector.estimators_],
@@ -171,7 +172,22 @@ def fit(rows):
     )
 
 
-def train(binary, batches, out, *, supplement=(), augmentation=()):
+def component_weights(initial, count, fractions):
+    """Split the influence equally between the baseline and the new bursts."""
+    parts = np.asarray(fractions, dtype=np.float64)
+    if (
+        initial < 1
+        or count < 1
+        or parts.shape != (count,)
+        or not np.isfinite(parts).all()
+        or np.min(parts) <= 0
+        or not np.isfinite(parts.sum())
+    ):
+        raise ValueError("Invalid burst weights")
+    return np.concatenate([np.ones(initial), (parts / parts.sum()) * initial])
+
+
+def train(binary, batches, out, *, supplement=(), augmentation=(), fractions=None):
     import cv2
 
     cv2.setNumThreads(1)
@@ -199,10 +215,15 @@ def train(binary, batches, out, *, supplement=(), augmentation=()):
         if not receipts or not sum(c["disks"] for c in receipts):
             raise ValueError("Missing RTX supervision")
         rows.extend(patches(measure))
+    weights = None
+    if fractions is not None:
+        if len(augmentation):
+            raise ValueError("Balanced training requires an unmodified baseline")
+        weights = component_weights(len(rows), len(supplement), fractions)
     rows.extend(supplement)
     rows.extend(augmentation)
     print("training rows", len(rows), flush=True)
-    model = fit(rows)
+    model = fit(rows, weights)
     file = out / "FlightDetector.json"
     file.write_text(json.dumps(model, separators=(",", ":"), allow_nan=False))
     write(
@@ -215,6 +236,7 @@ def train(binary, batches, out, *, supplement=(), augmentation=()):
             manifests=[sha for _, sha in batches],
             clips=receipts,
             sweep_components=len(supplement),
+            **({"weighting": "equal-bursts-half-total"} if weights is not None else {}),
             components=len(rows),
             **({"augmentation_components": len(augmentation)} if augmentation else {}),
             matched=sum(y is not None for _, y in rows),
