@@ -44,8 +44,10 @@ def _request(level, ball):
     )
 
 
-def _calibration(request, golf_aero):
-    if golf_aero is None:
+def _calibration(request, golf_aero, golf_study=None):
+    if golf_aero is not None and golf_study is not None:
+        raise ValueError("Choose a golf study or a separate aerodynamic calibration")
+    if golf_aero is None and golf_study is None:
         return {"kind": "engine-default"}
     if request["ball"] != "golf":
         raise ValueError("A golf calibration cannot be used for foam")
@@ -56,10 +58,39 @@ def _calibration(request, golf_aero):
             raise ValueError("Duplicate golf calibration key")
         return values
 
-    raw = Path(golf_aero).read_bytes()
+    study = golf_study is not None
+    raw = Path(golf_study if study else golf_aero).read_bytes()
     # The pinned Arc Lab engine owns the schema and numeric limits.
-    request["golfAero"] = json.loads(raw, object_pairs_hook=unique)
-    return {"kind": "private-golf", "sha256": hashlib.sha256(raw).hexdigest()}
+    request["golfStudy" if study else "golfAero"] = json.loads(
+        raw, object_pairs_hook=unique
+    )
+    return {
+        "kind": "private-golf-study" if study else "private-golf",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def _provenance(request, source, properties):
+    """Describe the overrides after the engine has accepted the profile."""
+    if "golfStudy" not in request:
+        return {"aero_source": source}
+    study = request["golfStudy"]
+    # The release swing uses an iron. A profile may only cover other clubs.
+    applied = {
+        "impact": "rotation" in properties["club"],
+        "aero": "aero" in study,
+        "tee": "teeResponse" in properties["ground"]["material"],
+    }
+    return {
+        "aero_source": source if applied["aero"] else {"kind": "engine-default"},
+        "study_source": {
+            **source,
+            "requested_stages": [k for k in applied if k in study],
+            "stages": [k for k, active in applied.items() if active],
+            "tee_substitution": applied["tee"],
+            "review_only": True,
+        },
+    }
 
 
 def _simulate(arc, request):
@@ -185,11 +216,26 @@ def _at_edge(shot, limit):
         return
 
 
+def _flight_line(shot, x):
+    """Continue the last incoming direction without using any rebound state."""
+    event = next(e for e in shot["events"] if e["kind"] == "ground")
+    forward, right, _ = np.asarray(shot["positions_m"]).T
+    flying = np.arange(len(forward)) / FPS < event["time"]
+    end, side, _ = event["position"]
+    vx, vy, _ = event["incoming"]
+    before = np.r_[forward[flying], end]
+    if vx <= 0 or np.any(np.diff(before) < 0):
+        raise ValueError("Outdoor review needs a forward flight")
+    line = np.interp(x, before, np.r_[right[flying], side])
+    return line + np.maximum(x - end, 0) * (vy / vx)
+
+
 def _outdoor(stage, venue, origin, level, request, arc):
     """Sample a longitudinal terrain section along the predicted track.
 
     The second solve updates the section using the first sloped rollout. The
-    material stays fairway throughout. No transverse grade or grain is modeled.
+    selected contact response applies throughout. No transverse grade or
+    grain is modeled.
     """
 
     def height(x, y):
@@ -201,16 +247,24 @@ def _outdoor(stage, venue, origin, level, request, arc):
         return z
 
     x = np.arange(0, 145.01, 0.125)
-    shot = level
-    for _ in range(2):
-        forward, right, _ = np.asarray(shot["positions_m"]).T
-        z = height(x, np.interp(x, forward, right))
+    lateral = _flight_line(level, x)
+    for iteration in range(2):
+        z = height(x, lateral)
         if venue == "Range":
             # Resolve the mesh footprint at this lateral position.
             stop = np.flatnonzero(~np.isfinite(z))
             if stop.size:
                 x, z = x[: stop[0]], z[: stop[0]]
         shot = _simulate(arc, dict(request, terrain=np.column_stack((x, z)).tolist()))
+        if iteration == 0:
+            # Preserve both vertices of the segment containing first contact.
+            # Using the outgoing track here lets the material change the carry.
+            event = next(e for e in shot["events"] if e["kind"] == "ground")
+            first = np.searchsorted(x, event["position"][0]) + 1
+            forward, right, _ = np.asarray(shot["positions_m"]).T
+            lateral = lateral[: len(x)].copy()
+            advancing = np.r_[True, forward[1:] > np.maximum.accumulate(forward[:-1])]
+            lateral[first:] = np.interp(x[first:], forward[advancing], right[advancing])
     _at_edge(shot, x[-1])
     forward, right, up = np.asarray(shot["positions_m"]).T
     clearance = up - height(forward, right)
@@ -243,7 +297,7 @@ def _verify_keys(dest, expected):
         raise ValueError("USD ball positions do not match the engine")
 
 
-def _write(source, dest, origin, shot, panels, aero_source):
+def _write(source, dest, origin, shot, panels, provenance):
     from pxr import Gf, Sdf, Usd, UsdGeom
 
     stage = Usd.Stage.CreateNew(str(dest))
@@ -269,7 +323,7 @@ def _write(source, dest, origin, shot, panels, aero_source):
         engine=shot["engine"],
         source_sha256=shot["source_sha256"],
         properties=shot["properties"],
-        aero_source=aero_source,
+        **provenance,
         units="kg, m, s, rad. Vectors forward, right, up from impact. USD +Y is left.",
         mode="Baked review only. Illustrative properties. No live dynamics or model use.",
         summary=shot["summary"],
@@ -279,6 +333,11 @@ def _write(source, dest, origin, shot, panels, aero_source):
             else "Longitudinal section, level across play. Uniform fairway material."
         ),
     )
+    if provenance.get("study_source", {}).get("tee_substitution"):
+        metadata["geometry"] = (
+            "Longitudinal section, level across play. Tee-turf response substituted "
+            "for the fairway control. Fairway roll retained. No venue-specific rebound measurement."
+        )
     ball.GetPrim().CreateAttribute("dimple:physics", Sdf.ValueTypeNames.String).Set(
         json.dumps(metadata, allow_nan=False, separators=(",", ":"))
     )
@@ -287,7 +346,7 @@ def _write(source, dest, origin, shot, panels, aero_source):
     return len(authored)
 
 
-def export(scenes, arc, out, ball="golf", golf_aero=None):
+def export(scenes, arc, out, ball="golf", golf_aero=None, golf_study=None):
     scenes, arc, out = (Path(p).resolve() for p in (scenes, arc, out))
     if out.is_relative_to(scenes) or out.exists():
         raise ValueError("Choose a new review directory outside the release")
@@ -295,15 +354,16 @@ def export(scenes, arc, out, ball="golf", golf_aero=None):
     from pxr import Usd, UsdGeom
 
     request = _request(json.loads((scenes / "level.json").read_text()), ball)
-    aero_source = _calibration(request, golf_aero)
+    calibration = _calibration(request, golf_aero, golf_study)
     level = _simulate(arc, request)
+    provenance = _provenance(request, calibration, level["properties"])
     radius = level["properties"]["ball"]["radiusM"]
     report = dict(
         review_only=True,
         source=receipt,
         engine=level["engine"],
         source_sha256=level["source_sha256"],
-        aero_source=aero_source,
+        **provenance,
         ball=ball,
         fps=FPS,
         impact=IMPACT,
@@ -311,7 +371,8 @@ def export(scenes, arc, out, ball="golf", golf_aero=None):
         venues={},
     )
     overlays = []
-    for venue in VENUES:
+    venues = VENUES if golf_study is None else ("Fairway", "Range")
+    for venue in venues:
         source = scenes / venue / "Views.usda"
         stage = Usd.Stage.Open(str(source))
         sphere = UsdGeom.Sphere.Get(stage, _BALL)
@@ -326,8 +387,8 @@ def export(scenes, arc, out, ball="golf", golf_aero=None):
         overlays.append((source, out / f"{venue}.usda", origin, shot, panels))
         report["venues"][venue] = {k: shot[k] for k in ("launch", "events", "summary")}
     out.mkdir(parents=True)
-    for venue, overlay in zip(VENUES, overlays, strict=True):
-        report["venues"][venue]["verified_keys"] = _write(*overlay, aero_source)
+    for venue, overlay in zip(venues, overlays, strict=True):
+        report["venues"][venue]["verified_keys"] = _write(*overlay, provenance)
     (out / "review.json").write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n"
     )
@@ -340,14 +401,31 @@ def main():
     parser.add_argument("arc", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--ball", choices=("golf", "foam"), default="golf")
-    parser.add_argument(
+    calibration = parser.add_mutually_exclusive_group()
+    calibration.add_argument(
         "--golf-aero",
         type=Path,
-        help="Private five-coefficient golf JSON for review only",
+        help="Private golf aerodynamic coefficients for review only",
+    )
+    calibration.add_argument(
+        "--golf-study",
+        type=Path,
+        help="Private golf profile for Fairway and Range review only",
     )
     args = parser.parse_args()
-    report = export(args.scenes, args.arc, args.out, args.ball, args.golf_aero)
+    if args.ball != "golf" and (args.golf_study or args.golf_aero):
+        parser.error("A golf calibration cannot be used for foam")
+    report = export(
+        args.scenes, args.arc, args.out, args.ball, args.golf_aero, args.golf_study
+    )
     print(f"{report['engine']} • {args.ball} • baked review only • {args.out}")
+    if "study_source" in report:
+        stages = report["study_source"]["stages"]
+        print("Applied study stages • " + (", ".join(stages) or "none"))
+        if "impact" not in stages:
+            print("Standard seven-iron impact retained")
+        if "tee" in stages:
+            print("Tee-turf rebound substituted for fairway. Fairway roll retained.")
     for venue, item in report["venues"].items():
         if item["summary"]["restS"] is None:
             print(f"{venue} ends at the terrain boundary before rest")

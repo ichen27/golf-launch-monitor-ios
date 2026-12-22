@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/e7918ab6451d52180d3aef3a7de49a1cbca07896/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/d5078c1c649fc21815d883d9cacc1b5df81cbeb0/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -79,19 +79,38 @@ COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests
 ```
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
-review. Use a JSON object containing only the five numeric fields described
+review. Use a JSON object containing the five numeric fields and optional dragLimit described
 in [the engine guide](https://github.com/ichen27/arc-lab/blob/feat/material-physics/docs/materials.md#optional-measured-properties-in-materials-v2).
 Keep the coefficients and the resulting layers private. This changes golf
 flight only. The foam profile rejects the override. The review records the
-source file hash and the layer includes the actual settings. The bridge uses
-the standard effective head mass because the scene lacks measured head inertia.
+source file hash and the layer includes the actual settings. With this option, the bridge uses the standard effective head mass.
+
+For a golf-only outdoor comparison, use a separate study file.
+
+```sh
+python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study "$PROFILE"
+```
+
+The study exports **Fairway and Range only**. Choose this option or the older
+air-only flag. Each study supplies at least one of `impact`, `aero` and `tee`.
+See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/feat/material-physics/docs/materials.md#golf-studies).
+The pinned solver validates and applies each stage. Review the file hash and
+compare `requested_stages` with `stages` in `study_source`. A wood-only fit
+does not change the reference seven-iron strike. A tee profile substitutes
+a golf ball and tee turf contact response on the outdoor geometry. It keeps
+the fairway rolling resistance. This cannot establish fairway or rollout accuracy.
+
+The terrain sampler extends the incoming flight to find the first contact.
+The second pass can refine the subsequent track only beyond the two samples
+bracketing that contact. Compare two profiles that differ only in tee response.
+First-contact position, time, velocity and spin must agree exactly.
 
 The exporter reopens each saved layer and checks both frame rates, every key
 time and the matching ball center to 1e-9 m per axis. The review records the
 number of verified keys. This checks serialized replay at the recorded times.
 Exposure, image cadence and between-key motion require separate camera tests.
 
-Open Home.usda, Bay.usda, Fairway.usda or Range.usda in the new directory.
+Open Fairway.usda or Range.usda in the new directory. Standard exports also include Home.usda and Bay.usda.
 Keep the relative link to the original release intact. Check review.json for the
 inputs, impact speed and spin vectors, impulses, energy losses and end condition.
 The shot starts at frame 324. Arc Lab advances at 480 Hz and records at 240 Hz
@@ -99,7 +118,7 @@ with extra keys at exact contact times. A 30 fps capture advances eight time
 codes per frame for normal speed. Rendering time and exposure are separate.
 
 Dimple supplies authored scene geometry and the reference delivery. The adapter
-checks all six engine modules before loading them. It has no alternate solver.
+checks all seven engine modules before loading them. It has no alternate solver.
 USD stores the positions and a descriptive `dimple:physics` attribute on
 `/World/ShotBall`. PhysX does not advance this ball. Recalculate after an edit.
 The original swing animation remains fixed even if the computed recoil changes.

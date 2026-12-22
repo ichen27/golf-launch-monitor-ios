@@ -32,6 +32,19 @@ class MaterialReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "trajectory"):
             review._keys(shot, origin)
 
+    def test_first_landing_geometry_cannot_depend_on_rebound(self):
+        x = np.array([0, 1, 2, 3.5])
+        event = dict(
+            kind="ground", time=1.5 / 240, position=[1.5, 0.3, 0], incoming=[5, 1, -2]
+        )
+        for lateral in (-1, 0, 1):
+            shot = dict(
+                events=[event], positions_m=[[0, 0, 0], [1, 0.2, 1], [2, lateral, 0.3]]
+            )
+            np.testing.assert_allclose(
+                review._flight_line(shot, x), x / 5, rtol=0, atol=1e-14
+            )
+
     def test_private_calibration_provenance_and_scope(self):
         request = {"ball": "golf"}
         self.assertEqual(review._calibration(request, None), {"kind": "engine-default"})
@@ -50,6 +63,38 @@ class MaterialReviewTests(unittest.TestCase):
             path.write_text('{"liftSpin":1,"liftSpin":2}')
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 review._calibration(request, path)
+
+    def test_study_scope_and_provenance_track_actual_stages(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "study.json"
+            request = {"ball": "golf"}
+            with self.assertRaisesRegex(ValueError, "Choose"):
+                review._calibration(request, path, path)
+            with self.assertRaisesRegex(ValueError, "foam"):
+                review._calibration({"ball": "foam"}, None, path)
+            path.write_text('{"tee":{"friction":1,"friction":0}}')
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                review._calibration(request, None, path)
+            # The engine decides which family a delivery uses.
+            raw = b'{"impact":{"wood":{}},"tee":{}}'
+            path.write_bytes(raw)
+            source = review._calibration(request, None, path)
+            self.assertEqual(source["sha256"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(request["golfStudy"], json.loads(raw))
+            props = {"club": {}, "ground": {"material": {"teeResponse": {}}}}
+            provenance = review._provenance(request, source, props)
+            self.assertEqual(provenance["aero_source"], {"kind": "engine-default"})
+            info = provenance["study_source"]
+            self.assertEqual(info["kind"], "private-golf-study")
+            self.assertEqual(info["requested_stages"], ["impact", "tee"])
+            self.assertEqual(info["stages"], ["tee"])
+            self.assertTrue(info["tee_substitution"])
+            self.assertTrue(info["review_only"])
+            props["club"]["rotation"] = {}
+            self.assertEqual(
+                review._provenance(request, source, props)["study_source"]["stages"],
+                ["impact", "tee"],
+            )
 
     @unittest.skipUnless(find_spec("pxr"), "Requires USD")
     def test_roundtrip_detects_changed_non_event_position_and_time(self):
@@ -102,6 +147,67 @@ class MaterialReviewTests(unittest.TestCase):
                 review.export(source, root, output)
             self.assertFalse(output.exists())
             engine.assert_not_called()
+
+    @unittest.skipUnless(
+        os.environ.get("COUPLED_SCENES")
+        and os.environ.get("ARC_LAB")
+        and find_spec("pxr"),
+        "Requires the private coupled release, corresponding Arc Lab revision and USD",
+    )
+    def test_study_exports_only_outdoor_replays_with_tee_provenance(self):
+        from pxr import Usd
+
+        source, arc = os.environ["COUPLED_SCENES"], os.environ["ARC_LAB"]
+        # Synthetic test inputs. A wood-only override must leave the iron alone.
+        tee = dict(
+            restitution=0.45,
+            ratePerMps=0.03,
+            rollLossPerMps=0.04,
+            friction=0.4,
+            tangentialRestitution=0.1,
+            slipLossPerMps=0.01,
+            pitchPerMps=0.01,
+        )
+        wood = dict(
+            depthM=0.03,
+            centerToeM=0,
+            centerUpM=0,
+            inertiaKgM2=[0.0003, 0.00034, 0.00048],
+            stiffnessNPerM=1e7,
+        )
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / "study.json"
+            path.write_text(json.dumps({"impact": {"wood": wood}, "tee": tee}))
+            out = root / "review"
+            report = review.export(source, arc, out, golf_study=path)
+            self.assertEqual(set(report["venues"]), {"Fairway", "Range"})
+            self.assertEqual({f.stem for f in out.glob("*.usda")}, {"Fairway", "Range"})
+            control = review.export(source, arc, root / "control")
+            for key, entry in report["venues"].items():
+                before = control["venues"][key]["events"][1]
+                after = entry["events"][1]
+                for field in ("time", "position", "incoming", "omegaIn"):
+                    self.assertEqual(before[field], after[field])
+                self.assertNotEqual(before["outgoing"], after["outgoing"])
+            info = report["study_source"]
+            self.assertEqual(
+                info["sha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+            )
+            self.assertEqual(info["requested_stages"], ["impact", "tee"])
+            self.assertEqual(info["stages"], ["tee"])
+            for venue in report["venues"]:
+                stage = Usd.Stage.Open(str(out / f"{venue}.usda"))
+                attr = stage.GetPrimAtPath("/World/ShotBall").GetAttribute(
+                    "dimple:physics"
+                )
+                data = json.loads(attr.Get())
+                self.assertEqual(data["study_source"], info)
+                self.assertIn("Tee-turf", data["geometry"])
+                self.assertEqual(
+                    data["properties"]["ground"]["material"]["teeResponse"], tee
+                )
+                self.assertNotIn("rotation", data["properties"]["club"])
 
     @unittest.skipUnless(
         os.environ.get("COUPLED_SCENES")

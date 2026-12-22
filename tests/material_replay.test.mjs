@@ -22,7 +22,7 @@ test('Refuse unpinned sources before loading code, with no fallback', async t =>
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = join(root, 'packages/physics')
   mkdirSync(dir, { recursive: true })
-  for (const name of ['engine', 'air', 'equipment', 'contact', 'head', 'terrain'])
+  for (const name of ['engine', 'air', 'equipment', 'contact', 'head', 'terrain', 'turf'])
     writeFileSync(join(dir, name + '.js'), 'throw Error("loaded")')
   await assert.rejects(replay(root, shot), /Unexpected Arc Lab/)
 })
@@ -47,7 +47,7 @@ test('A golf calibration is forbidden on foam even before loading the engine', a
   await assert.rejects(replay('', { ...shot, ball: 'foam', golfAero: {} }), /foam/)
 })
 
-test('Only five bounded golf coefficients reach the pinned engine', { skip: !checkout }, async () => {
+test('Only bounded golf coefficients reach the pinned engine', { skip: !checkout }, async () => {
   const golfAero = { dragBase: 0.23, dragSpin: 0.18, dragSlow: 0.1, liftSpin: 1.6, liftLimit: 3 }
   for (const value of [null, [], { coefficients: Object.values(golfAero) },
     { ...golfAero, spinDecayPerS: 0.1 }, { ...golfAero, dragBase: NaN },
@@ -60,4 +60,26 @@ test('Only five bounded golf coefficients reach the pinned engine', { skip: !che
   assert.deepEqual(custom.launch, normal.launch)
   assert.notDeepEqual(custom.positions_m, normal.positions_m)
   assert.deepEqual((await replay(checkout, shot)).properties.ball, normal.properties.ball)
+})
+
+const outdoor = { ...shot, surface: 'fairway', barrier: null }
+test('A study is exclusively for outdoor golf even before loading the engine', async () => {
+  const input = { ...outdoor, golfStudy: {} }
+  await assert.rejects(replay('', { ...input, golfAero: {} }), /Choose/)
+  await assert.rejects(replay('', { ...input, ball: 'foam' }), /foam/)
+  for (const patch of [{ surface: 'mat' }, { surface: 'wood' }, { barrier: shot.barrier }])
+    await assert.rejects(replay('', { ...input, ...patch }), /outdoor/)
+})
+
+test('Study schema stays in Arc Lab and leaves the fairway control intact', { skip: !checkout }, async () => {
+  const aero = { dragBase: 0.23, dragSpin: 0.18, dragSlow: 0.1, liftSpin: 1.6, liftLimit: 3 }
+  for (const golfStudy of [null, [], { aero, launch: {} }, { tee: null }, { impact: null },
+    { aero: { ...aero, dragSpin: -1 } }])
+    await assert.rejects(replay(checkout, { ...outdoor, golfStudy }), RangeError)
+  const before = await replay(checkout, outdoor)
+  const custom = await replay(checkout, { ...outdoor, golfStudy: { aero } })
+  assert.deepEqual(custom, await replay(checkout, { ...outdoor, golfAero: aero }))
+  assert.deepEqual(custom.launch, before.launch)
+  assert.notDeepEqual(custom.positions_m, before.positions_m)
+  assert.deepEqual(await replay(checkout, outdoor), before)
 })

@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js']
-const revision = 'd2c2092d1e6b859474672e420017a93871dc4dc5f7c312b0dd954001a83ee35f'
+const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js', 'turf.js']
+const revision = '5c30a4d0a393f8ae3b65c6f19a85c20dc891d83c12a60056336973e28071c811'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')
@@ -21,13 +21,19 @@ export async function replay(root, input) {
       !['fairway', 'mat', 'wood'].includes(input.surface) ||
       (input.barrier && !['pad', 'screen'].includes(input.barrier.material)))
     throw RangeError('Expected a 240 Hz material review with club inputs and known materials.')
-  if (input.golfAero !== undefined && input.ball !== 'golf')
+  const study = input.golfStudy !== undefined
+  if (study && input.golfAero !== undefined)
+    throw RangeError('Choose a golf study or a separate aerodynamic calibration.')
+  if ((study || input.golfAero !== undefined) && input.ball !== 'golf')
     throw RangeError('A golf calibration cannot be used for foam.')
+  if (study && (input.surface !== 'fairway' || input.barrier != null))
+    throw RangeError('Golf studies require outdoor fairway geometry without a barrier.')
   if (fingerprint(root) !== revision) throw Error('Unexpected Arc Lab material engine revision.')
-  const { simulateShot, golfWithAero } = await import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
+  const { simulateShot, golfWithAero, golfStudy } = await import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
   const { delivery, surface, barrier, heightM, terrain, fps } = input
   const ball = input.golfAero === undefined ? input.ball : golfWithAero(input.golfAero)
-  const result = simulateShot({ delivery, ball, surface, barrier, heightM, terrain, fps })
+  const options = { delivery, ball, surface, barrier, heightM, terrain, fps }
+  const result = simulateShot(study ? golfStudy(options, input.golfStudy) : options)
   return { ...result, source_sha256: revision, review_only: true }
 }
 
