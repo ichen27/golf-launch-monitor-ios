@@ -4,6 +4,10 @@ import UIKit
 import simd
 
 extension ExposureLimit {
+  // The stationary Main comparison uses Behind's exposure policy in every
+  // position, including when the impact tracker needs a much faster shutter.
+  var setupLimit: Self { self == .auto ? .twoMS : self }
+
   // Invalid resets the camera default. Never ask AVFoundation for an unsupported duration.
   func duration(minimum: CMTime, maximum: CMTime, frame: CMTime) -> CMTime {
     guard let milliseconds, minimum.isNumeric, maximum.isNumeric, frame.isNumeric,
@@ -12,6 +16,26 @@ extension ExposureLimit {
     let requested = CMTime(value: Int64(milliseconds), timescale: 1000)
     guard minimum <= requested else { return .invalid }
     return min(requested, maximum, frame)
+  }
+}
+
+/// Sensor-time evidence for one stationary regulation ball. No image bytes
+/// leave the existing preview pass. Focal length is in 1920-wide pixels.
+struct BallProbeReading {
+  let height: Double?
+  let center: Pixel
+  let time: Double
+  let up: V3
+  let focal: Double
+  let cadence: StereoCadence
+
+  static func measure(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
+    cadence: StereoCadence) -> Self {
+    let fit = image.flatMap {
+      BallSilhouette.portraitFit($0, at: seed, up: up, focal: focal / 2, foam: nil)
+    }
+    return Self(height: fit?.height, center: fit?.ball ?? seed, time: time,
+      up: up, focal: focal, cadence: cadence)
   }
 }
 
@@ -26,12 +50,74 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
+  private var recordingExposure = ExposureLimit.auto
   private var rate = 0
   private var previewing = false
   private var lastPreview = -1.0
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
+  // AR samples Main frames as little as 32 ms apart. Request a fresh motion
+  // reading between them and restore the usual interval on every exit path.
+  private var motionInterval: Double { stereoProbe?.ar == true ? 1.0 / 60 : 0.05 }
+  private var stereoProbe: StereoProbe? {
+    didSet {
+      if stereoProbe?.ar == true || oldValue?.ar == true {
+        motion.deviceMotionUpdateInterval = motionInterval
+      }
+    }
+  }
+
+  func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: false, done)
+  }
+
+  func checkARHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: true, done)
+  }
+
+  private func checkHandoff(ar: Bool, _ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    queue.async { [weak self] in
+      guard let self else { return }
+      let probe = StereoProbe(ar: ar, done: done)
+      self.stereoProbe = probe
+      self.applyExposureLimit()
+      self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
+        guard let self, let probe, self.stereoProbe === probe else { return }
+        self.stereoProbe = nil
+        self.applyExposureLimit()
+        done(.failure(Issue("Main camera timed out. Retry the check.")))
+      }
+    }
+  }
+
+  /// A replacement lock has its own evidence window. Only the capture queue
+  /// mutates cadence. A gap starts a new window, never a splice of two runs.
+  private final class BallProbe {
+    let seed: Pixel
+    let report: (BallProbeReading) -> Void
+    var cadence = StereoCadence()
+
+    init(_ seed: Pixel, report: @escaping (BallProbeReading) -> Void) {
+      self.seed = seed
+      self.report = report
+    }
+
+    func append(_ time: Double) {
+      if let last = cadence.last, !(time > last && time - last < 0.009) {
+        cadence = StereoCadence()
+      }
+      cadence.append(time)
+    }
+  }
+  private var ballProbe: BallProbe?
+
+  func setBallProbe(at center: Pixel?, report: @escaping (BallProbeReading) -> Void) {
+    queue.async {
+      self.ballProbe = center.map { BallProbe($0, report: report) }
+    }
+  }
+
   private var portraitPreview: ((CVPixelBuffer, Double) -> Void)?
 
   // The displayed preview runs too slowly for the capture trigger's stability
@@ -543,11 +629,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func setExposureLimit(_ limit: ExposureLimit) {
     queue.async {
       guard self.watch == nil, self.recording == nil else { return }
-      self.applyExposureLimit(limit)
+      self.recordingExposure = limit
+      self.applyExposureLimit()
     }
   }
 
-  private func applyExposureLimit(_ limit: ExposureLimit) {
+  private func applyExposureLimit() {
+    let limit = stereoProbe == nil ? recordingExposure : recordingExposure.setupLimit
     guard let d = device, d.isExposureModeSupported(.continuousAutoExposure) else { return }
     do { try d.lockForConfiguration() } catch { return }
     defer { d.unlockForConfiguration() }
@@ -560,7 +648,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   }
 
   func start(
-    exposureLimit: ExposureLimit, scanPreview: Bool = true,
+    exposureLimit: ExposureLimit, scanPreview: Bool = true, stereoCheck: Bool = false,
     preview: @escaping (CGImage, V3, Double, PreviewScan, SurfaceMap.Samples?, CaptureInfo) -> Void,
     failed: @escaping (String) -> Void
   ) {
@@ -569,13 +657,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.previewCallback = preview
       self.failure = failed
       do {
-        if self.device == nil { try self.configure() }
+        if self.device == nil { try self.configure(stereoCheck: stereoCheck) }
         // Format and preset changes reset the auto-exposure ceiling.
-        self.applyExposureLimit(exposureLimit)
+        self.recordingExposure = exposureLimit
+        self.applyExposureLimit()
         guard self.motion.isDeviceMotionAvailable else {
           throw Issue("Motion sensors unavailable.")
         }
-        self.motion.deviceMotionUpdateInterval = 0.05
+        self.motion.deviceMotionUpdateInterval = self.motionInterval
         self.motion.startDeviceMotionUpdates()
         self.lastPreview = -1
         self.lastScan = -Double.infinity
@@ -589,9 +678,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func stop() {
     queue.async {
       self.watch = nil
+      self.stereoProbe = nil
       self.portrait?.stop()
       self.portrait = nil
       self.portraitPreview = nil
+      self.ballProbe = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -611,7 +702,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
-  private func configure() throws {
+  private func configure(stereoCheck: Bool) throws {
     guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     else { throw Issue("Rear wide camera unavailable. Try replay mode.") }
     let input = try AVCaptureDeviceInput(device: d)
@@ -655,6 +746,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       if let connection = output.connection(with: .video) {
         if connection.isVideoStabilizationSupported {
           connection.preferredVideoStabilizationMode = .off
+        }
+        if stereoCheck && connection.isCameraIntrinsicMatrixDeliverySupported {
+          connection.isCameraIntrinsicMatrixDeliveryEnabled = true
         }
         if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
       }
@@ -709,13 +803,23 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let deviceMotion = motion.deviceMotion
     let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
+    if let probe = stereoProbe, let device,
+      let result = probe.read(sample, device: device, connection: connection,
+        rate: rate, up: up, motionTime: deviceMotion?.timestamp) {
+      stereoProbe = nil
+      applyExposureLimit()
+      probe.done(result)
+    }
     if let r = recording, !r.append(sample, up: up, motionTimestamp: deviceMotion?.timestamp) {
       finish()
     }
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
-    if !scanPreview, portrait == nil, sweep == nil, recording == nil {
+    let setupPreview = !scanPreview && portrait == nil && sweep == nil && recording == nil
+    if setupPreview {
       portraitPreview?(pixel, pts.seconds)
     }
+    let probe = setupPreview && stereoProbe == nil && rate == 240 ? ballProbe : nil
+    probe?.append(pts.seconds)
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
@@ -743,10 +847,21 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let portraitFrame = !scanPreview
     let monitor = portrait
     let heightProbe = monitor?.heightProbe(up: up)
-    previewQueue.async {
+    let cadence = probe?.cadence
+    let motionTime = deviceMotion?.timestamp
+    previewQueue.async { [weak probe] in
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
-      guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
+      let native = self.context.createCGImage(image, from: image.extent)
+      // Share the native frame and the single-in-flight preview throttle.
+      // Never fit a silhouette on the 240 fps callback queue.
+      if let seed = probe?.seed, let cadence {
+        let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
+        let reading = BallProbeReading.measure(fresh ? native : nil, at: seed, time: pts.seconds,
+          up: up, focal: f * 2, cadence: cadence)
+        DispatchQueue.main.async { [weak probe] in probe?.report(reading) }
+      }
+      guard let frame = native else { return }
       if let (measure, id) = heightProbe, let monitor {
         let drop = measure(frame)
         self.queue.async {

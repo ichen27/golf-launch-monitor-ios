@@ -1,10 +1,83 @@
 import CoreMedia
 import Foundation
+import SwiftUI
 import XCTest
 
 @testable import SwingScope
 
 final class StrikeCaptureTests: XCTestCase {
+  func testARProbeKeepsFiveSpacedFramesAndRestartsAfterFocusOrTimingLoss() throws {
+    for scenario in ["steady", "focus", "startup"] {
+      var timing = StereoHandoffTiming()
+      var window = StereoProbe.ARWindow()
+      var result: StereoProbe.Sample?
+      for i in 0...320 {
+        // A dropped interval after collection begins must discard the
+        // incomplete sequence together with the original timing window.
+        if scenario == "startup" && (115...117).contains(i) { continue }
+        let seconds = Double(i) / 239.49
+        let ready = timing.ready(at: seconds, rate: 240)
+        let focus = scenario == "focus" && (118...130).contains(i)
+        guard window.needsImage(cadence: timing.cadence, ready: ready, adjustingFocus: focus)
+        else { continue }
+        let frame = StereoFrame(width: 1920, height: 1080, luma: [], fx: 1354, fy: 1354,
+          cx: 960, cy: 540, pts: seconds)
+        let sample = StereoProbe.Sample(frame: frame, measured: false, cadence: timing.cadence,
+          up: V3(sin(seconds), -cos(seconds), 0), rate: 240, startupCadence: timing.startup,
+          motionTime: seconds - 0.008)
+        if let complete = window.add(sample) {
+          result = try complete.get()
+          break
+        }
+      }
+      let sample = try XCTUnwrap(result)
+      let times = sample.earlierFrames.map(\.pts) + [sample.frame.pts]
+      XCTAssertEqual(times.count, 5)
+      XCTAssertEqual(sample.earlierUps.count, 4)
+      XCTAssertEqual(sample.earlierMotionTimes + [sample.motionTime], times.map { Optional($0 - 0.008) })
+      XCTAssertEqual(sample.cadence.last, sample.frame.pts)
+      XCTAssertTrue(sample.cadence.sustained240)
+      let first = try XCTUnwrap(times.first)
+      XCTAssertTrue((0.10...0.20).contains(sample.frame.pts - first))
+      for (a, b) in zip(times, times.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, 0.032) }
+      for (frame, up) in zip(sample.earlierFrames, sample.earlierUps) {
+        XCTAssertEqual(up.x, sin(frame.pts))
+      }
+      if scenario == "focus" { XCTAssertGreaterThan(first, 130 / 239.49) }
+      if scenario == "startup" {
+        let last = try XCTUnwrap(sample.startupCadence?.last)
+        XCTAssertGreaterThan(first, last)
+      }
+    }
+  }
+
+  func testARProbeRejectsChangingCalibrationSourceAndResolution() {
+    var window = StereoProbe.ARWindow()
+    func sample(width: Int = 1920, measured: Bool) -> StereoProbe.Sample {
+      let frame = StereoFrame(width: width, height: 1080, luma: [], fx: 1354, fy: 1354,
+        cx: 960, cy: 540, pts: 1)
+      return StereoProbe.Sample(frame: frame, measured: measured, cadence: StereoCadence(),
+        up: V3(0, -1, 0), rate: 240)
+    }
+    XCTAssertNil(window.add(sample(measured: false)))
+    XCTAssertThrowsError(try window.add(sample(measured: true))?.get())
+    XCTAssertThrowsError(try window.add(sample(width: 1280, measured: false))?.get())
+  }
+
+  func testImpactPositionsCompareMainWithBehindExposureThenRestoreShotLimits() {
+    for preference in [ExposureLimit.auto, .twoMS, .oneMS] {
+      let behind = preference.setupLimit.duration(minimum: CMTime(value: 1, timescale: 12000),
+        maximum: CMTime(value: 1, timescale: 30), frame: CMTime(value: 1, timescale: 240))
+      XCTAssertEqual(behind.seconds, preference == .oneMS ? 0.001 : 0.002, accuracy: 1e-9)
+      for foam in [false, true] {
+        XCTAssertEqual(StrikeCamera.exposureLimit(foam: foam, setup: preference).seconds,
+          behind.seconds, accuracy: 1e-9)
+        XCTAssertEqual(StrikeCamera.exposureLimit(foam: foam, setup: nil).seconds,
+          foam ? 0.001 : 1.0 / 6000, accuracy: 1e-9)
+      }
+    }
+  }
+
   func testOnlyFoamAllowsLongerExposureForIndoorPractice() {
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: true).seconds, 1.0 / 1000, accuracy: 1e-9)
     XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-9)
@@ -361,8 +434,63 @@ extension StrikeCaptureTests {
     XCTAssertNil(session.trailMountIssue)
   }
 
+  @MainActor func testMountLevelFollowsEachLiveGate() {
+    func lead(_ tilt: Double, _ roll: Double) -> MountLevel? {
+      MountLevel(pose: SIMD2(tilt, roll), close: false)
+    }
+    XCTAssertNil(MountLevel(pose: nil, close: false))
+    XCTAssertNil(lead(.nan, 0))
+    XCTAssertNil(MountLevel(trailUp: .zero))
+    XCTAssertEqual(lead(45.3, 9.1)?.correction, .left)
+    XCTAssertEqual(lead(45.3, -9.1)?.correction, .right)
+    XCTAssertEqual(lead(45.3, 179)?.correction, .rotate)
+    XCTAssertEqual(lead(44.99, 0)?.correction, .down)
+    XCTAssertEqual(lead(75.01, 0)?.correction, .up)
+    XCTAssertEqual(lead(45, 1.5)?.correction, .steady)
+    XCTAssertEqual(lead(75, -1.5)?.correction, .steady)
+    XCTAssertEqual(lead(45.3, 1.51)?.correction, .left)
+    XCTAssertEqual(MountLevel(pose: SIMD2(45.3, 0), close: true)?.correction, .down)
+    XCTAssertEqual(MountLevel(pose: SIMD2(52, 0), close: true)?.correction, .steady)
+    XCTAssertEqual(MountLevel(pose: SIMD2(56, 0), close: true)?.correction, .up)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, -1, 0))?.correction, .rotate)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, 0.6, -0.8))?.correction, .up)
+    XCTAssertEqual(MountLevel(trailUp: V3(0.25, 0.96, 0))?.correction, .left)
+    XCTAssertEqual(MountLevel(trailUp: V3(-0.25, 0.96, 0))?.correction, .right)
+    XCTAssertEqual(MountLevel(trailUp: V3(0, 0.91, -0.41))?.correction, .steady)
+  }
+
+  @MainActor func testRenderHorizontalMountInstructions() throws {
+    for (name, tilt, roll) in [("left", 45.3, 9.1), ("right", 45.3, -9.1),
+      ("down", 24.0, 0.3), ("level", 45.3, 0.1), ("rotate", 45.3, 180.0)]
+    {
+      let guide = StereoMountGuide(
+        level: MountLevel(pose: SIMD2(tilt, roll), close: false), checking: false, retry: false)
+        .frame(width: 400, height: 225).background(Color(white: 0.25))
+      let renderer = ImageRenderer(content: guide)
+      renderer.scale = 2
+      let image = try XCTUnwrap(renderer.uiImage)
+      XCTAssertEqual(image.size, CGSize(width: 400, height: 225))
+      let attachment = XCTAttachment(image: image)
+      attachment.name = "mount-" + name
+      attachment.lifetime = .keepAlways
+      add(attachment)
+    }
+  }
+
   @MainActor func testLeadGuidanceCorrectsBothAxesWithoutChangingTheMountLimits() throws {
     let monitor = StrikeMonitor()
+    monitor.observePose(tilt: 45.3, roll: 9.1)
+    XCTAssertTrue(monitor.showMountGuide)
+    XCTAssertEqual(monitor.mountLevel?.correction, .left)
+    let left = try XCTUnwrap(monitor.mountIssue)
+    XCTAssertTrue(left.contains("Tilt 45.3° in range"))
+    XCTAssertTrue(left.contains("Raise left end"))
+    XCTAssertTrue(left.contains("+9.1°"))
+    monitor.observePose(tilt: 45.3, roll: 0)
+    XCTAssertNil(monitor.mountIssue)
+    XCTAssertEqual(monitor.mountLevel?.correction, .steady)
+    monitor.useManualHeight()
+    XCTAssertFalse(monitor.showMountGuide)
     monitor.observePose(tilt: 38.98, roll: 5.28)
     let shallow = try XCTUnwrap(monitor.mountIssue)
     XCTAssertTrue(shallow.contains("Tilt down to 58°"))
@@ -374,6 +502,7 @@ extension StrikeCaptureTests {
     let steep = try XCTUnwrap(monitor.mountIssue)
     XCTAssertTrue(steep.contains("Reduce tilt to 58°"))
     XCTAssertTrue(steep.contains("80.0°"))
+    XCTAssertTrue(steep.contains("Raise right end"))
     XCTAssertTrue(steep.contains("-3.2°"))
     for (tilt, roll) in [(45.0, -1.5), (75.0, 1.5)] {
       monitor.observePose(tilt: tilt, roll: roll)

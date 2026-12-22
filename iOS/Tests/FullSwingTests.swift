@@ -1,5 +1,6 @@
 import AVFoundation
 import XCTest
+import simd
 
 @testable import SwingScope
 
@@ -8,6 +9,46 @@ final class FullSwingTests: XCTestCase {
     CaptureInfo(
       fps: 240, width: 1920, height: 1080, exposure: 0.001, iso: 200,
       camera: "Test camera", demo: false)
+  }
+
+  func testNativeBallProbeUsesSensorFocalAndRefinesCenter() throws {
+    let ctx = try XCTUnwrap(CGContext(
+      data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    ctx.setFillColor(gray: 0.10, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: 1920, height: 1080))
+    let blank = try XCTUnwrap(ctx.makeImage())
+    // Project the tangent cone of a regulation ball into native sensor pixels.
+    let up = V3(-1, 0, 0), focal = 1360.0
+    let center = V3(0.90 - radius, 0.23, 2.5)
+    let axis = simd_normalize(center)
+    let a = simd_normalize(simd_cross(axis, up)), b = simd_cross(axis, a)
+    let slope = tan(asin(radius / simd_length(center)))
+    for i in 0..<180 {
+      let angle = Double(i) * .pi / 90
+      let ray = axis + slope * (cos(angle) * a + sin(angle) * b)
+      let p = CGPoint(x: 960 + focal * ray.x / ray.z, y: 540 + focal * ray.y / ray.z)
+      if i == 0 { ctx.move(to: p) } else { ctx.addLine(to: p) }
+    }
+    ctx.closePath()
+    ctx.setFillColor(gray: 1, alpha: 1)
+    ctx.fillPath()
+    let frame = try XCTUnwrap(ctx.makeImage())
+    let expected = Pixel(479.5 + focal * center.x / (2 * center.z), 269.5 - focal * center.y / (2 * center.z))
+    let seed = Pixel(expected.x + 0.7, expected.y - 0.6)
+    var cadence = StereoCadence()
+    for index in 0...144 { cadence.append(Double(index) / 240) }
+    func probe(_ image: CGImage?) -> BallProbeReading {
+      BallProbeReading.measure(image, at: seed, time: 0.6, up: up, focal: focal, cadence: cadence)
+    }
+    let reading = probe(frame)
+    XCTAssertEqual(try XCTUnwrap(reading.height), 0.90, accuracy: 0.015)
+    XCTAssertLessThan(reading.center.distance(expected), 0.20)
+    XCTAssertEqual(reading.focal, focal)
+    XCTAssertEqual(reading.time, reading.cadence.last)
+    XCTAssertTrue(reading.cadence.sustained240)
+    XCTAssertNil(probe(blank).height)
+    XCTAssertNil(probe(nil).height)
   }
 
   func testContinuousPoseHistoryMarksUnavailableAndStaleGravity() throws {
@@ -652,6 +693,152 @@ final class FullSwingTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    @MainActor func testBallGuideRequiresFreshLockAndCarriesHeightIntoRealShotPath() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      defaults.set(3.5, forKey: PortraitLensHeight.key)
+      let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
+      let up = V3(-1, 0, 0)
+      recorder.prepareCameraFixture(info: portraitCapture, up: up)
+      recorder.useFoam = false
+      let area = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304)
+      recorder.setZone(area)
+      XCTAssertTrue(recorder.canCalibrateBall)
+      recorder.beginBallCalibration()
+      XCTAssertTrue(recorder.guidingBall)
+      XCTAssertFalse(recorder.canStart(.range))
+      recorder.feedBallFixture(area.center, time: ProcessInfo.processInfo.systemUptime - 1)
+      recorder.confirmBallCalibration()
+      XCTAssertFalse(recorder.ballCalibrated)
+      XCTAssertTrue(recorder.guidingBall)
+      recorder.feedBallFixture(area.center, time: ProcessInfo.processInfo.systemUptime)
+      XCTAssertEqual(recorder.ballProgress, 6)
+      recorder.setZone(.suggested(low: true))
+      XCTAssertNil(recorder.ballEstimate)
+      recorder.setZone(area)
+      recorder.feedBallFixture(area.center, time: ProcessInfo.processInfo.systemUptime)
+      recorder.confirmBallCalibration()
+      XCTAssertFalse(recorder.guidingBall)
+      XCTAssertTrue(recorder.ballCalibrated)
+      XCTAssertTrue(recorder.markingLine)
+      XCTAssertEqual(try XCTUnwrap(recorder.lensReference), 0.9144, accuracy: 0.00001)
+      XCTAssertEqual(defaults.double(forKey: PortraitLensHeight.key), 3.5)
+      recorder.markFloor(Pixel(785, 270))
+      recorder.markFloor(Pixel(650, 270))
+      var zone = area
+      zone.targetLine = try XCTUnwrap(recorder.zone?.targetLine)
+      let setup = recorder.sessionSetup(portraitCapture, id: UUID(), mode: .range)
+      let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0,
+        zone: zone, lensReference: recorder.lensReference) { _ in }
+      defer { monitor.stop() }
+      let clip = monitor.makeClip(ball: zone.center, up: up, info: portraitCapture, date: Date())
+      let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+      let mount = try XCTUnwrap(saved.capture.stereo)
+      XCTAssertTrue(mount.trial.isBall)
+      XCTAssertNotNil(SwingSpace.verified(mount)?.forward)
+      recorder.useFoam = true
+      XCTAssertFalse(recorder.ballCalibrated)
+      XCTAssertFalse(recorder.canCalibrateBall)
+      XCTAssertEqual(recorder.heightFeet, 3.5)
+      XCTAssertNotNil(SwingSpace.verified(mount))
+      let only = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, recordOnly: true)
+      only.prepareCameraFixture(info: portraitCapture, up: up)
+      XCTAssertFalse(only.canCalibrateBall)
+    }
+
+    @MainActor func testVerifiedARCalibratesBehindAndFreezesEachShot() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      defaults.set(3.5, forKey: PortraitLensHeight.key)
+      let scan = MatScanSnapshot.example(position: .behind)
+      let camera = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults, scan: scan)
+      let up = V3(-1, 0, 0)
+      camera.prepareCameraFixture(info: portraitCapture, up: up)
+      XCTAssertEqual(camera.lensHeight?.feet, 3.5)
+      let trial = StereoTrial.arExample(position: .behind)
+      camera.applyStereo(trial)
+      let setup = camera.sessionSetup(portraitCapture, id: UUID(), mode: .range)
+      let mount = try XCTUnwrap(setup.capture.stereo)
+      XCTAssertTrue(mount.trial.isAR)
+      XCTAssertEqual(mount.trial.recordOnly, false)
+      XCTAssertEqual(try XCTUnwrap(mount.heightMeters), scan.heightMeters, accuracy: 0.0001)
+      XCTAssertEqual(setup.lensCM, 91)
+      XCTAssertEqual(setup.focalPixels, try XCTUnwrap(mount.focalPixels))
+      XCTAssertEqual(setup.capture.groundScan, scan.features(up: up))
+      XCTAssertEqual(defaults.double(forKey: PortraitLensHeight.key), 3.5)
+
+      let line = PortraitTargetLine(nearRaw: Pixel(785, 270), farRaw: Pixel(650, 270))
+      let zone = PortraitZone(minX: 580, maxX: 829, minY: 55, maxY: 304, targetLine: line)
+      let monitor = try PortraitMonitor(setup: setup, session: UUID(), sequence: 0,
+        zone: zone, lensReference: camera.lensReference) { _ in }
+      defer { monitor.stop() }
+      let clip = monitor.makeClip(ball: zone.center, up: up, info: portraitCapture, date: Date())
+      let saved = try JSONDecoder().decode(FullSwingClip.self, from: JSONEncoder().encode(clip))
+      let shot = try XCTUnwrap(saved.capture.stereo)
+      XCTAssertEqual(shot.trial.id, trial.id)
+      XCTAssertEqual(saved.capture.groundScan, setup.capture.groundScan)
+      XCTAssertNotNil(SwingSpace.verified(shot)?.forward)
+      let moved = monitor.makeClip(ball: zone.center, up: V3(-0.8, 0, -0.6), info: portraitCapture, date: Date())
+      XCTAssertNil(moved.capture.stereo?.heightMeters)
+      XCTAssertNil(moved.capture.groundScan)
+      XCTAssertTrue(moved.mountChanged)
+      camera.enterHeight("3.25")
+      XCTAssertNil(camera.stereo?.heightMeters)
+      XCTAssertEqual(camera.lensHeight?.feet, 3.25)
+      XCTAssertNotNil(SwingSpace.verified(shot))
+    }
+
+    @MainActor func testARRecordOnlyRetainsBothScanAndVerifiedMountAcrossPositions() throws {
+      let views: [(FullSwingViewpoint, StereoCalibration.Position)] = [
+        (.trailArm, .behind), (.rear, .trail), (.lead, .lead),
+      ]
+      for (view, position) in views {
+        let scan = MatScanSnapshot.example(position: view.position.scanPosition)
+        let camera = FullSwingRecorder(viewpoint: view, recordOnly: true, scan: scan)
+        let up = scan.sensorUp
+        camera.prepareCameraFixture(info: portraitCapture, up: up)
+        var trial = StereoTrial.arExample(position: position)
+        trial.recordOnly = true
+        camera.applyStereo(trial)
+        let clip = try XCTUnwrap(camera.collectionClip(quick: true))
+        let mount = try XCTUnwrap(clip.capture.stereo)
+        XCTAssertEqual(try XCTUnwrap(mount.heightMeters), scan.heightMeters, accuracy: 0.0001)
+        XCTAssertEqual(mount.position, position)
+        XCTAssertEqual(mount.trial.recordOnly, true)
+        XCTAssertEqual(clip.capture.groundScan, scan.features(up: up))
+        XCTAssertEqual(clip.continuous?.stereoTrial?.id, trial.id)
+        XCTAssertNil(mount.address)
+        camera.stop()
+        XCTAssertNil(camera.groundScan)
+        XCTAssertNil(camera.stereo)
+      }
+    }
+
+    @MainActor func testRejectedARDoesNotReplaceManualHeightOrReactivateAfterSkip() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      defaults.set(3.5, forKey: PortraitLensHeight.key)
+      let camera = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults,
+        scan: .example(position: .behind))
+      camera.prepareCameraFixture(info: portraitCapture, up: V3(-1, 0, 0))
+      var rejected = StereoTrial.arExample(position: .behind)
+      rejected.highSpeedFailure = "Main framing changed."
+      camera.applyStereo(rejected)
+      let clip = camera.sessionSetup(portraitCapture, id: UUID(), mode: .range)
+      XCTAssertNotNil(clip.capture.groundScan)
+      XCTAssertEqual(clip.capture.stereo?.trial.id, rejected.id)
+      XCTAssertNil(clip.capture.stereo?.heightMeters)
+      XCTAssertEqual(camera.lensHeight?.feet, 3.5)
+      camera.acceptScan(nil)
+      camera.applyStereo(.arExample(position: .behind))
+      XCTAssertNil(camera.stereo?.heightMeters)
+      XCTAssertNil(camera.groundScan)
+      XCTAssertEqual(camera.lensHeight?.feet, 3.5)
+    }
+
     @MainActor func testGroundScanFollowsTheTakeWithoutChangingCalibration() throws {
       let scan = MatScanSnapshot.example(position: .behind)
       let camera = FullSwingRecorder(viewpoint: .trailArm, recordOnly: true, scan: scan)

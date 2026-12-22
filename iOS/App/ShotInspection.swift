@@ -1,4 +1,5 @@
 import SwiftUI
+import simd
 
 /// A shared, read-only inspector. It never sends a game event or writes a clip.
 /// Saved simulation and current camera analysis can be different versions.
@@ -87,6 +88,10 @@ struct ShotInspection: View {
               }
             case .data:
               InspectionData(shot: shot, reading: review)
+              if let mount = shot.capture.stereo {
+                SwingReviewButton(mount: mount) { try .saved(shot) }
+                StereoDetails(mount: mount)
+              }
             }
             if loading && page != .replay {
               ProgressView("Checking swing analysis…").font(.footnote)
@@ -480,5 +485,64 @@ private extension SharedImpact.Field {
     case .lateralMM, .heightMM:
       error ? ImpactReading.number(value, "mm") : ImpactReading.strike(value, vertical: self == .heightMM)
     }
+  }
+}
+
+/// Read the evidence frozen with this swing, even if a later check has replaced it.
+struct StereoDetails: View {
+  let mount: StereoCalibration
+
+  var body: some View {
+    DisclosureGroup {
+      VStack(alignment: .leading, spacing: 7) {
+        if let h = mount.heightMeters {
+          LabeledContent("Lens above surface", value: String(format: "%.1f cm", h * 100))
+          if let address = mount.address, let up = mount.groundUp {
+            let distance = simd_length(address.groundMeters + up * h)
+            LabeledContent("Ball along floor", value: String(format: "%.2f m", distance))
+            Text("Estimated at rest from the floor, tee height and ball size.").foregroundStyle(quiet)
+          }
+        } else {
+          Text(mount.setupFailure).foregroundStyle(quiet)
+        }
+        if let rate = mount.trial.deliveredFPS {
+          LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))
+        }
+        if let ball = mount.trial.ballSetup {
+          LabeledContent("Ball samples", value: String(ball.heights.count))
+          if let spread = ball.spreadMeters {
+            LabeledContent("Height spread", value: String(format: "%.1f mm", 1000 * spread))
+          }
+          if let lens = mount.trial.highSpeed {
+            LabeledContent("Nominal focal length", value: String(format: "%.1f px", lens.fx))
+          }
+          Text("Height estimated from a regulation ball on the mat. Spread shows repeatability only.")
+            .foregroundStyle(quiet)
+        }
+        if let motion = mount.trial.arMotion, let ar = mount.trial.ar {
+          LabeledContent("AR and motion difference",
+            value: String(format: "%.2f°", StereoTrial.ARMotion.degrees(ar.up, motion.baseline)))
+          if let peak = motion.drifts.max() {
+            LabeledContent("Peak tilt change", value: String(format: "%.2f°", peak))
+          }
+        }
+        if let mapping = mount.trial.arMapping, let check = mount.trial.handoff {
+          LabeledContent("Main frames checked", value: String(mapping.frameDriftPixels.count))
+          if check.texturedTiles > 0 {
+            LabeledContent("Landmarks matched", value: "\(check.matchedTiles) of \(check.texturedTiles)")
+          }
+          if let focal = mount.focalPixels {
+            LabeledContent("Main focal length", value: String(format: "%.1f px", focal))
+          }
+        }
+        if let fit = mount.trial.floor, let span = fit.regionSpreadMeters {
+          LabeledContent("Regional spread", value: String(format: "%.1f cm", 100 * span))
+        }
+        LabeledContent("Check", value: String(mount.trial.id.uuidString.prefix(8)))
+      }.font(.subheadline).monospacedDigit().padding(.top, 6)
+    } label: {
+      Label(mount.trial.sourceName + (mount.heightMeters == nil ? " unavailable" : " calibration"),
+        systemImage: "viewfinder").font(.headline)
+    }.padding(14).surface().accessibilityIdentifier("stereoDetails")
   }
 }

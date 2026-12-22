@@ -7,9 +7,41 @@ cd "$(dirname "$0")/.."
 # stay outside the hosted test bundle.
 camera_tests=(
   -only-testing:SwingScopeTests/MatScanTests
+  -only-testing:SwingScopeTests/StereoFloorTests
+  -only-testing:SwingScopeTests/StereoHandoffTests
+  -only-testing:SwingScopeTests/StereoTrialTests
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeKeepsFiveSpacedFramesAndRestartsAfterFocusOrTimingLoss
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeRejectsChangingCalibrationSourceAndResolution
+  -only-testing:SwingScopeTests/SwingReconstructionTests
+  -only-testing:SwingScopeTests/ClubTrack3DTests
+  -only-testing:SwingScopeTests/GolferTrackTests
+  -only-testing:SwingScopeTests/BallContinuationTests
+  -only-testing:SwingScopeTests/AirborneTrackTests/testFitsTimeAndReprojectsAfterGapsWithoutAimOrDiameter
+  -only-testing:SwingScopeTests/AirborneTrackTests/testLeftAndRightSideViewsKeepVelocitySign
+  -only-testing:SwingScopeTests/AirborneTrackTests/testUprightBehindUsesCameraGravityAndCanFitAfterTimeZero
+  -only-testing:SwingScopeTests/AirborneTrackTests/testToleratesBlurAndDropsAnIsolatedBadCenter
+  -only-testing:SwingScopeTests/AirborneTrackTests/testRejectsAmbiguousDepthEvenWithNearPerfectCenters
+  -only-testing:SwingScopeTests/AirborneTrackTests/testLowConfidenceReflectsDepthSensitivityEvenWhenTheFitIsExact
+  -only-testing:SwingScopeTests/AirborneTrackTests/testRejectsStaticMalformedAndInsufficientMotion
+  -only-testing:SwingScopeTests/GameTests/testTrailStereoAppliesScaleWithoutSettingAimAndFreezesBeforeAnalysis
+  -only-testing:SwingScopeTests/GameTests/testTrailStereoFailureManualOverrideRestartAndScanIsolation
+  -only-testing:SwingScopeTests/ImpactSessionTests/testStereoImpactGeometrySurvivesNoReadArchive
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactStereoCannotRestoreAfterMovementOrRestart
+  -only-testing:SwingScopeTests/ImpactSessionTests/testRejectedStereoRetainsEvidenceWithManualHeight
+  -only-testing:SwingScopeTests/FullSwingTests/testNativeBallProbeUsesSensorFocalAndRefinesCenter
+  -only-testing:SwingScopeTests/FullSwingTests/testBallGuideRequiresFreshLockAndCarriesHeightIntoRealShotPath
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
+  -only-testing:SwingScopeTests/GameTests/testTrailARAppliesOnlyVerifiedGeometryAndArchivesBothSources
+  -only-testing:SwingScopeTests/GameTests/testTrailARFailureManualAndStereoRetryKeepSeparateEvidence
+  -only-testing:SwingScopeTests/GameTests/testTrailARCannotApplyWithoutMatchingScan
+  -only-testing:SwingScopeTests/GameTests/testTrailRescanPreservesRoundAndCancelsStaleCalibration
+  -only-testing:SwingScopeTests/ImpactSessionTests/testVerifiedARImpactSavesGroundAndSuppliesReplayForBothMounts
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactARCannotApplyAfterFailureMovementOrReuse
+  -only-testing:SwingScopeTests/FullSwingTests/testVerifiedARCalibratesBehindAndFreezesEachShot
+  -only-testing:SwingScopeTests/FullSwingTests/testARRecordOnlyRetainsBothScanAndVerifiedMountAcrossPositions
+  -only-testing:SwingScopeTests/FullSwingTests/testRejectedARDoesNotReplaceManualHeightOrReactivateAfterSkip
   -only-testing:SwingScopeUITests/MatScanUITests
   -only-testing:SwingScopeTests/BehindContactTests
   -only-testing:SwingScopeTests/BehindSwingMotionTests
@@ -28,8 +60,8 @@ run_tests() {
 import json, sys
 summary = json.load(sys.stdin)
 passed = summary["passedTests"]
-if passed < 37 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 37 passes), got {passed} passes")
+if passed < 100 or passed != summary["totalTestCount"]:
+    sys.exit(f"Expected the full camera suite (at least 100 passes), got {passed} passes")
 print(f"Camera tests passed: {passed}")
 '
 }
