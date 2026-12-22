@@ -10,8 +10,8 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   /// call only. Geometry follows PTS in seconds, then horizontal FOV, downward
   /// tilt from horizontal and signed roll, all in degrees.
   var onFrame:
-    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma) -> Void)?
-  var onPreview: ((CGImage) -> Void)?
+    ((UnsafePointer<UInt8>, Int, Int, Int, Double, Double, Double, Double, Double, StrikeProcessor.Chroma, Bool) -> Void)?
+  var onPreview: ((CGImage, Double) -> Void)?
   var onStatus: ((String) -> Void)?
   var onRate: ((Int) -> Void)?
   var onHistoryError: ((String) -> Void)?
@@ -30,7 +30,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var videoOutput: AVCaptureVideoDataOutput?
   private var observers: [NSObjectProtocol] = []
   private var foamExposure = false
-  private var formatFOV = 0.0
+  private var formatOptics: MainCameraOptics?
   private var lastPreview = -Double.infinity
   private var luma = [UInt8](repeating: 0, count: 960 * 540)
   private var scratch = [UInt8]()
@@ -43,15 +43,23 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   private var scan: MatScanSnapshot?
   private var stereoProbe: StereoProbe?
   private var stereo: StereoCalibration?
+  private var ballProbe: Camera.BallProbe?
 
-  init(close: Bool = false, scan: MatScanSnapshot? = nil) {
+  func setBallProbe(at center: Pixel?, report: @escaping (BallProbeReading) -> Void) {
+    queue.async {
+      self.ballProbe = center.map { Camera.BallProbe($0, report: report) }
+    }
+  }
+
+  init(close: Bool = false) {
     closeMode = close
-    self.scan = scan?.position == (close ? .trail : .lead) ? scan : nil
     super.init()
   }
 
-  func discardScan() {
-    queue.async { self.scan = nil }
+  func setScan(_ value: MatScanSnapshot?) {
+    queue.async {
+      self.scan = value?.position == (self.closeMode ? .trail : .lead) ? value : nil
+    }
   }
 
   func releaseForScan(_ ready: @escaping () -> Void) {
@@ -63,16 +71,43 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
   }
 
   func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: false, done)
+  }
+
+  func checkARHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: true, done)
+  }
+
+  private func checkHandoff(ar: Bool, _ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
     queue.async { [weak self] in
       guard let self else { return }
-      let probe = StereoProbe(done: done)
+      let probe = StereoProbe(ar: ar, done: done)
       self.stereoProbe = probe
+      // Permission may resolve before or after this block. Both paths
+      // configure the same setup shutter before processing probe frames.
+      if let device = self.lens, let id = self.running {
+        do { try self.limitExposure(device) }
+        catch { self.fail(error.localizedDescription, id: id); return }
+      }
       self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
         guard let self, let probe, self.stereoProbe === probe else { return }
-        self.stereoProbe = nil
-        probe.done(.failure(Issue("Main camera timed out. Retry the check.")))
+        self.finishHandoff(probe, .failure(Issue("Main camera timed out. Retry the check.")))
       }
     }
+  }
+
+  private func finishHandoff(_ probe: StereoProbe, _ result: Result<StereoProbe.Sample, Error>) {
+    guard stereoProbe === probe else { return }
+    stereoProbe = nil
+    if let lens, let running {
+      do { try limitExposure(lens) }
+      catch {
+        fail(error.localizedDescription, id: running)
+        probe.done(.failure(error))
+        return
+      }
+    }
+    probe.done(result)
   }
 
   func setStereo(_ value: StereoCalibration?) {
@@ -232,6 +267,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     scan = nil
     stereo = nil
     stereoProbe = nil
+    ballProbe = nil
     stopHistory()
     rate = 0
     running = nil
@@ -304,8 +340,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
   // Foam review can trade motion detail for a brighter stationary ball.
   // Regulation measurements depend on the original short exposure.
-  static func exposureLimit(foam: Bool) -> CMTime {
-    CMTime(value: 1, timescale: foam ? 1000 : 6000)
+  static func exposureLimit(foam: Bool, setup: ExposureLimit? = nil) -> CMTime {
+    if let ms = setup?.setupLimit.milliseconds { return CMTime(value: Int64(ms), timescale: 1000) }
+    return CMTime(value: 1, timescale: foam ? 1000 : 6000)
   }
 
   func setFoamExposure(_ foam: Bool) {
@@ -329,7 +366,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     try device.lockForConfiguration()
     defer { device.unlockForConfiguration() }
     device.exposureMode = .continuousAutoExposure
-    device.activeMaxExposureDuration = min(upper, max(Self.exposureLimit(foam: foamExposure), lower))
+    let setup: ExposureLimit? = stereoProbe == nil ? nil : .saved()
+    let limit = Self.exposureLimit(foam: foamExposure, setup: setup)
+    device.activeMaxExposureDuration = min(upper, max(limit, lower))
   }
 
   private func configure(_ session: AVCaptureSession) throws -> (AVCaptureDevice, Int) {
@@ -373,10 +412,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     if device.isFocusModeSupported(.continuousAutoFocus) {
       device.focusMode = .continuousAutoFocus
     }
-    formatFOV = Double(
-      device.isGeometricDistortionCorrectionEnabled
-        ? format.geometricDistortionCorrectedVideoFieldOfView : format.videoFieldOfView)
-    guard formatFOV > 0 else { throw Issue("Missing camera field of view.") }
+    let optics = MainCameraOptics.format(device)
+    guard optics.focal.isFinite, optics.focal > 0 else { throw Issue("Missing camera field of view.") }
+    formatOptics = optics
 
     // Avoid BGRA conversion on the 240 fps path. Only preview frames need color.
     let full = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
@@ -401,19 +439,6 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       connection.isCameraIntrinsicMatrixDeliveryEnabled = true
     }
     return (device, rate)
-  }
-
-  private func fieldOfView(_ sample: CMSampleBuffer, width: Int) -> Double {
-    // The matrix is column-major. Its first Float is the focal length in
-    // source pixels, including any change as the lens focuses.
-    guard
-      let matrix = CMGetAttachment(
-        sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix, attachmentModeOut: nil)
-        as? Data, matrix.count >= MemoryLayout<Float>.size
-    else { return formatFOV }
-    let focal = Double(matrix.withUnsafeBytes { $0.loadUnaligned(as: Float.self) })
-    guard focal.isFinite, focal > 0 else { return formatFOV }
-    return 360 / .pi * atan(Double(width) / (2 * focal))
   }
 
   private func downsample(_ pixel: CVPixelBuffer) -> Bool {
@@ -448,15 +473,22 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
     guard time.isFinite else { return }
     let width = CVPixelBufferGetWidth(pixel)
-    let fov = fieldOfView(sample, width: width)
-    let gravity = motion.deviceMotion?.gravity
+    guard let optics = formatOptics?.reading(sample, width: width) else { return }
+    let fov = optics.fieldOfView
+    let deviceMotion = motion.deviceMotion
+    let gravity = deviceMotion?.gravity
     let up = gravity.map { V3($0.y, -$0.x, $0.z) } ?? .zero
-    if let probe = stereoProbe, let lens,
-      let result = probe.read(sample, device: lens, connection: connection, rate: rate, up: up) {
-      stereoProbe = nil
-      probe.done(result)
+    if let probe = stereoProbe, let lens {
+      if let result = probe.read(sample, device: lens, connection: connection,
+        rate: rate, up: up, motionTime: deviceMotion?.timestamp) {
+        finishHandoff(probe, result)
+      }
+      // Never feed stationary comparison frames into shot history or tracking.
+      return
     }
     validateStereo(up: up, width: width, height: CVPixelBufferGetHeight(pixel), id: id)
+    let probe = rate == 240 && width == 1920 && CVPixelBufferGetHeight(pixel) == 1080 ? ballProbe : nil
+    probe?.append(time)
     if let history {
       dimensions = (width, CVPixelBufferGetHeight(pixel))
       historyFOV = fov
@@ -480,7 +512,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
       let roll = atan2(gravity.y, -gravity.x) * 180 / .pi
       luma.withUnsafeBufferPointer { bytes in
         if let base = bytes.baseAddress {
-          onFrame?(base, 960, 540, 960, time, fov, tilt, roll, lens?.exposureDuration.seconds ?? 0, chroma)
+          let limited = CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+          onFrame?(base, 960, 540, 960, time, fov, tilt, roll,
+            lens?.exposureDuration.seconds ?? 0, chroma, limited)
         }
       }
     }
@@ -489,9 +523,21 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     guard time - lastPreview >= 0.08, previewSlot.wait(timeout: .now()) == .success else { return }
     lastPreview = time
     let began = ProcessInfo.processInfo.systemUptime
-    render.async {
+    let cadence = probe?.cadence
+    let fresh = deviceMotion.map { abs($0.timestamp - time) <= 0.12 } ?? false
+    render.async { [weak probe] in
       let scale = 960 / CGFloat(CVPixelBufferGetWidth(pixel))
-      let image = CIImage(cvPixelBuffer: pixel).transformed(by: .init(scaleX: scale, y: scale))
+      let native = CIImage(cvPixelBuffer: pixel)
+      let image = native.transformed(by: .init(scaleX: scale, y: scale))
+      if let seed = probe?.seed, let cadence {
+        let full = fresh ? self.context.createCGImage(native, from: native.extent) : nil
+        var reading = BallProbeReading.landscape(full, at: seed, time: time, up: up,
+          focal: 2 * optics.focal, cadence: cadence)
+        reading.focalSource = optics.source
+        DispatchQueue.main.async { [weak probe, reading] in
+          if self.requested == id { probe?.report(reading) }
+        }
+      }
       let frame = self.context.createCGImage(
         image, from: CGRect(x: 0, y: 0, width: 960, height: 540))
       DispatchQueue.main.async {
@@ -501,7 +547,7 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
           self.queue.async { self.fail("Camera preview unavailable. Reopen the camera.", id: id) }
           return
         }
-        self.onPreview?(frame)
+        self.onPreview?(frame, began)
         ClubScanner.shared.offer(frame, orientation: .up, capturedAt: began)
       }
     }

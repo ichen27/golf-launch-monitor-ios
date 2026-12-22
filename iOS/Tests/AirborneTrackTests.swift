@@ -137,6 +137,97 @@ final class AirborneTrackTests: XCTestCase {
 }
 
 extension AirborneTrackTests {
+  func testAssessmentExplainsUnusableMotionAndStaleMount() {
+    let samples = track(V3(15, 7, 35))
+    let stale = SwingSpace(fx: camera.fx, fy: camera.fy, cx: camera.cx, cy: camera.cy,
+      up: camera.up, height: 1.2, origin: camera.origin, radius: camera.radius,
+      forward: nil, rest: camera.rest)
+    XCTAssertEqual(AirborneTrack.assess(samples, in: stale).issue, .invalidCalibration)
+    XCTAssertEqual(AirborneTrack.assess([], in: camera).issue, .tooFewCenters)
+    XCTAssertEqual(AirborneTrack.assess(samples + [samples[2]], in: camera).issue, .timing)
+    let stationary = times.map {
+      SwingObservation(time: $0, pixel: samples[0].pixel, confidence: 1)
+    }
+    XCTAssertEqual(AirborneTrack.assess(stationary, in: camera).issue, .stationary)
+    let short = AirborneTrack.assess(Array(track(V3(29, 6, -4)).prefix(7)), in: camera)
+    XCTAssertNotNil(short.track)
+    XCTAssertTrue(short.track?.lowConfidence == true)
+    XCTAssertEqual(short.issue, short.track?.uncertainty)
+    XCTAssertFalse(short.issue?.message.isEmpty ?? true)
+  }
+
+  func testPersistentSizeDisagreementIsNotAnAutomaticHeightCorrection() throws {
+    let v = V3(27, 6, 3)
+    let samples = track(v, extra: [0.046, 0.05, 0.054])
+    let fit = try XCTUnwrap(AirborneTrack.fit(samples, in: camera))
+    XCTAssertNil(fit.uncertainty)
+    let shifted = samples.map {
+      SwingObservation(time: $0.time, pixel: $0.pixel, confidence: $0.confidence,
+        diameter: $0.diameter.map { $0 * 1.6 })
+    }
+    let result = AirborneTrack.assess(shifted, in: camera)
+    let conflicted = try XCTUnwrap(result.track)
+    XCTAssertEqual(result.issue, .scaleConflict)
+    XCTAssertTrue(conflicted.lowConfidence)
+    let saved = try JSONEncoder().encode(conflicted)
+    let copy = try JSONDecoder().decode(AirborneTrack.self, from: saved)
+    XCTAssertEqual(copy.uncertainty, .scaleConflict)
+  }
+
+  func testIndependentPredictionsCheckPrecisionAcrossAFrameGap() throws {
+    let v = V3(2, 10, 35)
+    let extra = [0.046, 0.05, 0.054, 0.058, 0.0625, 0.0667, 0.071, 0.075]
+    let samples = track(v, sizes: false, extra: extra)
+    let clean = try XCTUnwrap(AirborneTrack.fit(samples, in: camera))
+    XCTAssertNil(clean.uncertainty)
+    XCTAssertLessThan(simd_distance(clean.velocity, v), 0.02)
+    // Each alternate exposure has a different centroid offset. Individual
+    // folds look smooth but cannot predict the other fold precisely.
+    let biased = samples.enumerated().map { i, sample in
+      var p = sample.pixel
+      p.x += (i % 2 == 0 ? 0.9 : -0.9)
+      return SwingObservation(time: sample.time, pixel: p, confidence: sample.confidence)
+    }
+    let unstable = try XCTUnwrap(AirborneTrack.fit(biased, in: camera))
+    XCTAssertGreaterThan(unstable.velocitySigma.z, 2 * clean.velocitySigma.z)
+    XCTAssertTrue(unstable.lowConfidence)
+  }
+
+  func testAimSpreadBoundsIndependentTapErrorsAndScreenOrientation() throws {
+    let start = Pixel(375, 425), end = Pixel(580, 384)
+    let span = try XCTUnwrap(camera.aimSpread(start: start, end: end, screenEdge: false))
+    let edge = try XCTUnwrap(camera.aimSpread(start: start, end: end, screenEdge: true))
+    XCTAssertEqual(span, edge, accuracy: 1e-8)
+    XCTAssertGreaterThan(span, 0)
+    func ground(_ p: Pixel) -> V3 {
+      let r = camera.ray(p)
+      return r * (-camera.height / simd_dot(camera.up, r))
+    }
+    func shift(_ p: Pixel, _ i: Int) -> Pixel {
+      let t = Double(i) * .pi / 8
+      return Pixel(p.x + cos(t), p.y + sin(t))
+    }
+    let nominal = simd_normalize(ground(end) - ground(start))
+    for i in 0..<16 {
+      for j in 0..<16 {
+        let shifted = simd_normalize(ground(shift(end, i)) - ground(shift(start, j)))
+        let angle = acos(min(1, simd_dot(shifted, nominal))) * 180 / .pi
+        XCTAssertLessThanOrEqual(angle, span)
+      }
+    }
+    let short = try XCTUnwrap(camera.aimSpread(start: start, end: Pixel(412, 421), screenEdge: false))
+    XCTAssertGreaterThan(short, span)
+    let mark = try XCTUnwrap(camera.project(camera.origin))
+    let origin = try XCTUnwrap(camera.aimSpread(start: nil, end: end, screenEdge: false))
+    let two = try XCTUnwrap(camera.aimSpread(start: mark, end: end, screenEdge: false))
+    XCTAssertLessThan(origin, two)
+    XCTAssertNil(camera.aimSpread(start: start, end: start, screenEdge: false))
+    XCTAssertNil(camera.aimSpread(start: start, end: Pixel(530, camera.cy), screenEdge: false))
+    XCTAssertNil(camera.aimSpread(start: nil, end: Pixel(.nan, 200), screenEdge: false))
+  }
+}
+
+extension AirborneTrackTests {
   private struct SweepResult {
     var attempts = 0, eligible = 0
     var errors = [[Double]](), qualified = [[Double]]()

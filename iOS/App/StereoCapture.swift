@@ -11,20 +11,29 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
   private var observers: [NSObjectProtocol] = []
   private var lenses: [AVCaptureDevice] = []
   private var outputs: [AVCaptureVideoDataOutput] = []
-  private var pending = [CMSampleBuffer?](repeating: nil, count: 2)
+  private struct Sample {
+    let buffer: CMSampleBuffer
+    let usedStableExposure: Bool
+  }
+  private var horizontal = false
+  private var exposure = [StereoExposureStability(), StereoExposureStability()]
+  private var stable = [false, false]
+  private var matcher = StereoPairMatcher<Sample>()
   private var pairs: [StereoPair] = []
   private var rotation = matrix_identity_double3x3
   private var translation = SIMD3<Double>.zero
   private var readyAt = Double.infinity
   private var lastMotion = -Double.infinity
   private var request: UUID?
-  private var callback: ((Result<[StereoPair], Error>) -> Void)?
+  private var callback: ((Result<[StereoPair], Error>, StereoPairingStats) -> Void)?
 
-  func start(_ completion: @escaping (Result<[StereoPair], Error>) -> Void) {
+  func start(horizontal: Bool, _ completion: @escaping (Result<[StereoPair], Error>, StereoPairingStats) -> Void) {
     queue.async {
       self.finish(.failure(CancellationError()))
       let id = UUID()
       self.request = id
+      self.horizontal = horizontal
+      if horizontal { self.matcher.stats.stableExposurePairs = 0 }
       self.callback = completion
       #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
         self.finish(.failure(Issue("Use an iPhone with Main and Ultra Wide rear cameras.")))
@@ -59,7 +68,10 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     for token in observers { NotificationCenter.default.removeObserver(token) }
     observers.removeAll()
     for output in outputs { output.setSampleBufferDelegate(nil, queue: nil) }
-    pending = [nil, nil]
+    let stats = matcher.stats
+    matcher = StereoPairMatcher()
+    exposure = [StereoExposureStability(), StereoExposureStability()]
+    stable = [false, false]
     pairs.removeAll()
     readyAt = .infinity
     lastMotion = -.infinity
@@ -74,7 +86,7 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     session = nil
     lenses.removeAll()
     outputs.removeAll()
-    DispatchQueue.main.async { completion(result) }
+    DispatchQueue.main.async { completion(result, stats) }
   }
 
   private func open(_ id: UUID) throws {
@@ -104,6 +116,17 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
       try connect(main, to: session)
       try connect(ultra, to: session)
     }
+    // The 240 fps impact camera uses a short shutter ceiling. Let each
+    // stationary lens meter at its own 30 fps default after committing the
+    // new formats. StrikeCamera applies the shot ceiling again on handoff.
+    if horizontal {
+      for lens in lenses where lens.isExposureModeSupported(.continuousAutoExposure) {
+        try lens.lockForConfiguration()
+        defer { lens.unlockForConfiguration() }
+        lens.exposureMode = .continuousAutoExposure
+        lens.activeMaxExposureDuration = .invalid
+      }
+    }
     guard session.hardwareCost <= 1 else { throw Issue("The two cameras exceed the hardware budget.") }
     for name in [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.wasInterruptedNotification] {
       observers.append(
@@ -124,7 +147,7 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     readyAt = ProcessInfo.processInfo.systemUptime + 2.25
     queue.asyncAfter(deadline: .now() + 12) {
       guard self.request == id else { return }
-      self.finish(.failure(Issue("Could not pair three clear views. Keep the phone still in good light.")))
+      self.finish(.failure(Issue(self.matcher.stats.timeoutMessage)))
     }
   }
 
@@ -182,27 +205,55 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     _ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection
   ) {
     guard let id = request, let index = outputs.firstIndex(where: { $0 === output }),
-      ProcessInfo.processInfo.systemUptime >= readyAt, sample.presentationTimeStamp.isNumeric,
-      connection.activeVideoStabilizationMode == .off, connection.videoRotationAngle == 0,
-      !lenses.contains(where: { $0.isAdjustingFocus || $0.isAdjustingExposure }),
-      let reading = motion.deviceMotion, reading.timestamp > lastMotion
-    else { return }
-    // The two sensor clocks have a small phase offset. Keep at most one
-    // sample per lens and never reuse either frame for a second pair.
-    pending[index] = sample
-    guard let main = pending[0], let ultra = pending[1] else { return }
-    let delta = main.presentationTimeStamp.seconds - ultra.presentationTimeStamp.seconds
-    guard abs(delta) <= 0.015 else {
-      pending[delta < 0 ? 0 : 1] = nil
+      ProcessInfo.processInfo.systemUptime >= readyAt else { return }
+    if index == 0 { matcher.stats.mainFrames += 1 } else { matcher.stats.ultraFrames += 1 }
+    guard connection.activeVideoStabilizationMode == .off, connection.videoRotationAngle == 0 else {
+      matcher.stats.formatRejects += 1
+      matcher.clearPending()
       return
     }
-    pending = [nil, nil]
+    if lenses.contains(where: { $0.isAdjustingFocus }) {
+      matcher.stats.focusWaits += 1
+      matcher.clearPending()
+      return
+    }
+    let adjusting = lenses.contains(where: { $0.isAdjustingExposure })
+    let time = sample.presentationTimeStamp.seconds
+    if horizontal {
+      let lens = lenses[index]
+      stable[index] = exposure[index].observe(
+        time: time, duration: lens.exposureDuration.seconds, iso: Double(lens.iso))
+    }
+    // In low light continuous AE can stay flagged for the entire session.
+    // Each lens must independently demonstrate a stable shutter and ISO.
+    if adjusting && !(horizontal && stable[0] && stable[1]) {
+      matcher.stats.exposureWaits += 1
+      matcher.clearPending()
+      return
+    }
+    guard let reading = motion.deviceMotion, reading.timestamp > lastMotion else {
+      matcher.stats.motionWaits += 1
+      matcher.clearPending()
+      return
+    }
     let g = reading.gravity
     // Motion gravity points down. Here camera +Y is down and +Z is forward.
     let up = SIMD3<Double>(g.y, g.x, g.z)
-    guard abs(simd_length(up) - 1) < 0.02,
-      let first = Self.frame(main), let second = Self.frame(ultra)
-    else { return }
+    guard abs(simd_length(up) - 1) < 0.02 else {
+      matcher.stats.motionWaits += 1
+      matcher.clearPending()
+      return
+    }
+    let candidate = Sample(buffer: sample, usedStableExposure: adjusting)
+    guard let match = matcher.offer(candidate, seconds: time, lens: index) else { return }
+    guard let first = Self.frame(match.main.buffer), let second = Self.frame(match.ultra.buffer) else {
+      matcher.stats.frameRejects += 1
+      return
+    }
+    if match.main.usedStableExposure || match.ultra.usedStableExposure {
+      matcher.stats.stableExposurePairs? += 1
+    }
+    matcher.stats.acceptedPairs += 1
     pairs.append(StereoPair(main: first, ultra: second, rotation: rotation,
       translation: translation, up: simd_normalize(up)))
     lastMotion = reading.timestamp

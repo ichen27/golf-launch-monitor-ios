@@ -18,6 +18,51 @@ final class MatScanTests: XCTestCase {
       ))
   }
 
+  func testMotionBaselineUsesTheNearestSteadyReadingInSensorAxes() throws {
+    for gravity in [V3(0, -1, 0), V3(-0.8, 0, -0.6)] {
+      var samples = MatScanMotion()
+      for time in [9.90, 9.94, 9.98, 10.009, 10.04] {
+        samples.observe(gravity: gravity, time: time)
+      }
+      let reading = try XCTUnwrap(samples.reference(at: 10))
+      XCTAssertEqual(reading.time, 10.009)
+      XCTAssertLessThan(simd_distance(reading.up, V3(gravity.y, -gravity.x, gravity.z)), 1e-9)
+      XCTAssertNil(samples.reference(at: 10.11))  // Even the nearest reading is stale.
+      XCTAssertNil(samples.reference(at: 9.80))   // All readings postdate the exposure.
+    }
+  }
+
+  func testMotionBaselineRejectsRepeatedMissingAndUnsteadyReadings() {
+    let g = V3(0, -1, 0)
+    var samples = MatScanMotion()
+    for time in [1.0, 1.0, 1.06, 1.06] { samples.observe(gravity: g, time: time) }
+    XCTAssertNil(samples.reference(at: 1.06))
+    samples.observe(gravity: V3(0, -1, 0.02), time: 1.08)
+    samples.observe(gravity: g, time: 1.10)
+    XCTAssertNil(samples.reference(at: 1.10))
+    for time in [1.3, 1.34, 1.37] { samples.observe(gravity: g, time: time) }
+    XCTAssertNotNil(samples.reference(at: 1.37))
+    samples.observe(gravity: .zero, time: 1.38)
+    XCTAssertNil(samples.reference(at: 1.38))
+  }
+
+  @MainActor func testMotionRemainsSeparateFromARAfterConsumingImage() throws {
+    let scan = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: a))
+    let sensor = simd_normalize(V3(-1, 0.014, 0))
+    var image = MatScanImage(width: 1, height: 1, luma: [0], intrinsics: matrix_identity_float3x3,
+      time: 5, motionUp: sensor, motionTime: 4.99)
+    let mounted = scan.withReference(image)
+    XCTAssertNotNil(mounted.takeReference())
+    XCTAssertNil(mounted.takeReference())
+    XCTAssertEqual(mounted.motionUp, sensor)
+    XCTAssertEqual(mounted.sensorUp, scan.sensorUp)
+    image.motionTime = 4.94
+    XCTAssertNil(scan.withReference(image).motionUp)
+    image.motionTime = 5.01
+    image.motionUp = .zero
+    XCTAssertNil(scan.withReference(image).motionUp)
+  }
+
   func testRawSensorAxesAndFreshFocalLength() throws {
     let scan = try XCTUnwrap(MatScanSnapshot(camera: camera(), a: a, b: b))
     XCTAssertEqual(scan.heightMeters, 1, accuracy: 1e-6)

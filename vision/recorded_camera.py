@@ -45,6 +45,7 @@ def _point(p):
 
 def _pose(view, record):
     """Resolve the saved setup in metres. X downrange, Y right, Z up."""
+    line = setup = None
     if view == "behind":
         if record["mount"] != "portrait" or record.get("mountChanged"):
             raise ValueError("Need a fixed portrait mount")
@@ -69,12 +70,18 @@ def _pose(view, record):
         ball = _point(setup["ball"])
     else:
         raise ValueError("Expected behind or trail")
+    if record.get("foam") is not None:
+        raise ValueError("Invalid regulation camera geometry")
+    return _resolve_pose(view, up, focal, height, tee, configured, ball, line, setup)
+
+
+def _resolve_pose(view, up, focal, height, tee, configured, ball, line, setup=None):
+    """Use ordered mat marks or a standard Trail calibration in the raw raster."""
     if (
         not np.isfinite([focal, height, tee]).all()
         or focal <= 0
         or not 0 <= tee <= 0.102
-        or not tee + BALL_RADIUS < height <= 2
-        or record.get("foam") is not None
+        or not tee + BALL_RADIUS < height <= (2.5 if view == "lead" else 2)
     ):
         raise ValueError("Invalid regulation camera geometry")
     n = np.asarray(up, dtype=float)
@@ -90,10 +97,12 @@ def _pose(view, record):
         return ray * ((elevation - height) / (ray @ n)) - n * elevation
 
     origin = floor(ball, tee + BALL_RADIUS)
-    if view == "behind":
+    if setup is None:
         if line:
             direction = floor(_point(line["farRaw"])) - floor(_point(line["nearRaw"]))
             heading = "marked_floor_line"
+        elif view != "behind":
+            raise ValueError("A continuous side view needs ordered floor marks")
         else:
             direction = np.array([0, 0, 1]) - n[2] * n
             heading = "assumed_optical_heading"
@@ -106,7 +115,8 @@ def _pose(view, record):
         if setup.get("screenEdge"):
             direction = np.cross(direction, n)
             heading = "saved_screen_edge"
-    if np.linalg.norm(direction) < 1e-6 or direction @ origin <= 0:
+    # Lead can sit ahead of the ball, with downrange crossing the sensor.
+    if np.linalg.norm(direction) < 1e-6 or (view != "lead" and direction @ origin <= 0):
         raise ValueError("Invalid target heading")
     forward = direction / np.linalg.norm(direction)
     matrix = np.column_stack([forward, np.cross(n, forward), n])

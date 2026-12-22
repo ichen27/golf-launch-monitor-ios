@@ -65,7 +65,6 @@ enum PhonePosition: String {
 
 struct PositionPicker: View {
   @Binding var selection: PhonePosition
-  @AppStorage("DimpleRTXDisabled") private var rtxDisabled = false
   var recordOnly = false
   let showGuide: () -> Void
 
@@ -94,11 +93,11 @@ struct PositionPicker: View {
           }.buttonStyle(.plain).foregroundStyle(accent).accessibilityIdentifier("horizontalGuide")
         }
       }.padding(.top, 4)
-      if !recordOnly && RTXPack.installed != nil {
+      if !recordOnly && FlightDetector.installed != nil {
         Divider()
-        Toggle("Omniverse camera · Experimental", isOn: Binding(
-          get: { !rtxDisabled }, set: { rtxDisabled = !$0 }))
-          .font(.footnote).foregroundStyle(quiet).accessibilityIdentifier("omniverseCamera")
+        Label("3D ball tracking", systemImage: "view.3d").font(.subheadline.bold())
+        Text("Start with one white regulation ball on the mat, off the tee. Once height locks, align the target.")
+          .font(.footnote).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
       }
     }
   }

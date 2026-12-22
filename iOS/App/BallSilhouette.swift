@@ -13,17 +13,107 @@ enum BallSilhouette {
     return measure(images, setup: setup, portrait: false)
   }
 
+  /// Seed and focal length are on the half sensor. Measure the unteed
+  /// regulation ball against the native image at the capture focal length.
+  static func landscapeFit(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double)
+    -> (drop: Double, center: Pixel)?
+  {
+    guard up.y > 0.20, up.z < 0, abs(simd_length(up) - 1) < 0.01,
+      (550...900).contains(focal), (20...939).contains(ball.x), (20...519).contains(ball.y)
+    else { return nil }
+    let x = Int((2 * ball.x + 0.5).rounded(.toNearestOrEven))
+    let y = Int((2 * ball.y + 0.5).rounded(.toNearestOrEven))
+    let half = min(90, x, y, 1919 - x, 1079 - y)
+    let width = 2 * half + 1
+    let rect = CGRect(x: x - half, y: y - half, width: width, height: width)
+    guard let patch = average([frame], rect, color: false),
+      let seed = diskSeed(patch, width: width) else { return nil }
+    var setup = Calibration.initial
+    setup.up = up
+    setup.focal = focal
+    setup.ball = ball
+    let offset = Point(Double(x) - 0.5, Double(y) - 0.5)
+    guard let fit = fit(patch, offset, setup, upper: false, disk: seed, width: width),
+      fit.ball.distance(ball) <= 6 else { return nil }
+    return (fit.height, fit.ball)
+  }
+
+  // A tap can miss the center by 12 native pixels. A bright component
+  // gives us a search center and approximate radius only. The geometry
+  // below still comes from fitting the subpixel silhouette to a sphere.
+  private static func diskSeed(_ image: [Double], width: Int) -> V3? {
+    let half = width / 2
+    let mid = image.count / 2
+    var core = [Double](), border = [Double]()
+    for i in -16...16 {
+      for j in -16...16 { core.append(image[mid + i * width + j]) }
+    }
+    for i in stride(from: -half + 4, through: half - 4, by: 2) {
+      for edge in [half - 4, 4 - half] {
+        border.append(image[mid + edge * width + i])
+        border.append(image[mid + i * width + edge])
+      }
+    }
+    let high = core.sorted()[core.count * 95 / 100]
+    let low = border.sorted()[border.count / 2]
+    guard high - low > 25 else { return nil }
+    let threshold = (low + high) / 2
+    var visited = [Bool](repeating: false, count: image.count)
+    var candidate: V3?
+    for y in -12...12 {
+      for x in -12...12 {
+        let first = mid + y * width + x
+        guard !visited[first], image[first] >= threshold else { continue }
+        var queue = [first]
+        visited[first] = true
+        var sum = Point.zero
+        var clipped = false
+        var head = 0
+        while head < queue.count {
+          let i = queue[head]
+          head += 1
+          let dx = i % width - half, dy = i / width - half
+          sum += Point(Double(dx), Double(dy))
+          guard max(abs(dx), abs(dy)) < half - 3 else {
+            clipped = true
+            continue
+          }
+          for j in [i - 1, i + 1, i - width, i + width] where !visited[j] && image[j] >= threshold {
+            visited[j] = true
+            queue.append(j)
+          }
+        }
+        let count = Double(queue.count)
+        let center = sum / count
+        let radius = sqrt(count / .pi)
+        guard !clipped, (6...80).contains(radius), simd_length(center) <= 14,
+          image[mid + Int(center.y.rounded()) * width + Int(center.x.rounded())] >= threshold
+        else { continue }
+        guard candidate == nil else { return nil }
+        candidate = V3(center.x, center.y, radius)
+      }
+    }
+    return candidate
+  }
+
   /// Vertical distance from lens to the bottom of the ball, in metres.
   /// The same observation gives lens height only for a ball on the mat.
   static func portraitDrop(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
     foam: PracticeBall?) -> Double? {
+    portraitFit(frame, at: ball, up: up, focal: focal, foam: foam)?.height
+  }
+
+  /// The image is native 1080p. The projection, seed and fitted center use
+  /// 960 × 540 pixel centers throughout, including the half-pixel offset.
+  static func portraitFit(_ frame: CGImage, at ball: Pixel, up: V3, focal: Double,
+    foam: PracticeBall?) -> Calibration? {
     guard up.x < -0.7, foam?.isValid != false else { return nil }
     var setup = Calibration.initial
     setup.up = up
     setup.focal = focal
     setup.foam = foam
     setup.ball = ball
-    return measure([frame], setup: setup, portrait: true)?.height
+    return measure([frame], setup: setup, portrait: true)
   }
 
   private static func measure(_ images: [CGImage], setup: Calibration, portrait: Bool) -> Calibration? {
@@ -39,11 +129,11 @@ enum BallSilhouette {
     let offset = Point(Double(x) - 0.5, Double(y) - 0.5)
     // A tee or hard shadow can hide the lower arc.
     if let full = fit(patch, offset, setup, upper: false) { return full }
-    // The partial-arc fallback assumes landscape gravity.
     return portrait ? nil : fit(patch, offset, setup, upper: true)
   }
 
   private static func average(_ images: [CGImage], _ rect: CGRect, color: Bool) -> [Double]? {
+    let side = Int(rect.width)
     let area = side * side
     guard
       let ctx = CGContext(
@@ -89,14 +179,14 @@ enum BallSilhouette {
   }
 
   /// Bicubic interpolation of the smoothed patch at subpixel offsets.
-  private static func sample(_ image: [Double], _ p: Point) -> Double {
+  private static func sample(_ image: [Double], _ side: Int, _ p: Point) -> Double {
     func cubic(_ a: Double, _ b: Double, _ c: Double, _ d: Double, _ t: Double) -> Double {
       let quadratic = 2 * a - 5 * b + 4 * c - d
       let cubic = 3 * (b - c) + d - a
       return b + 0.5 * t * (c - a + t * (quadratic + t * cubic))
     }
-    let x = p.x + 40
-    let y = p.y + 40
+    let x = p.x + Double(side / 2)
+    let y = p.y + Double(side / 2)
     let i = Int(x)
     let j = Int(y)
     func row(_ k: Int) -> Double {
@@ -107,7 +197,7 @@ enum BallSilhouette {
   }
 
   // Robust least squares in center x, center y and apparent radius.
-  private static func refine(_ seed: V3, _ errors: (V3) -> [Double]) -> V3? {
+  private static func refine(_ seed: V3, landscape: Bool, _ errors: (V3) -> [Double]) -> V3? {
     var q = seed
     for _ in 0..<12 {
       let r = errors(q)
@@ -123,13 +213,15 @@ enum BallSilhouette {
       }
       let step = a.inverse * b
       q -= step
-      guard hypot(q.x, q.y) <= 8, (8...20).contains(q.z) else { return nil }
+      guard hypot(q.x, q.y) <= (landscape ? 16 : 8),
+        (8...(landscape ? 80 : 20)).contains(q.z) else { return nil }
       if simd_length(step) < 0.001 { break }
     }
     return q
   }
 
-  private static func fit(_ patch: [Double], _ offset: Point, _ setup: Calibration, upper: Bool)
+  private static func fit(_ patch: [Double], _ offset: Point, _ setup: Calibration, upper: Bool,
+    disk: V3? = nil, width: Int = side)
     -> Calibration?
   {
     let angles = upper ? 165..<375 : 0..<360
@@ -137,20 +229,53 @@ enum BallSilhouette {
       let a = Double($0) * .pi / 180
       return Point(cos(a), sin(a))
     }
-    var q = upper ? V3(1, 4, 14) : V3(0, 2, 14)
-    var contour = [Point]()
+    func pixel(_ p: Point) -> Pixel {
+      let xy = (p + offset) * 0.5
+      return Pixel(xy.x, xy.y)
+    }
+    let focal = setup.focal * 2
+    func ray(_ p: Point) -> V3 { simd_normalize(setup.ray(pixel(p))) }
+    var contour = [Point](), rays = [V3]()
+    // Tangent rays lie on a cone with sin(half-angle) = radius / range.
+    // Fit the cone in full-resolution focal units, allowing lens distortion.
+    func errors(_ p: V3) -> [Double] {
+      let axis = ray(Point(p.x, p.y))
+      return rays.map { simd_length(simd_cross($0, axis)) * focal - p.z }
+    }
+
+    var q = disk ?? (upper ? V3(1, 4, 14) : V3(0, 2, 14))
+    if let disk {
+      // The local image of a small angular disk at ray length g has
+      // magnifications g and g². Convert its area to angular radius.
+      let g = simd_length(setup.ray(pixel(Point(disk.x, disk.y))))
+      q.z /= g * sqrt(g)
+    }
     for span in [6, 3, 2] {
       contour.removeAll(keepingCapacity: true)
       let center = Point(q.x, q.y)
+      let axis = ray(center)
+      let sine = q.z / focal
       for direction in directions {
-        let start = q.z - Double(span)
-        var previous = sample(patch, center + direction * start)
-        var current = sample(patch, center + direction * (start + 0.1))
+        var expected = q.z
+        if disk != nil {
+          // Close side mounts show an ellipse off-axis. Predict each
+          // tangent distance from the same sphere, even at the first pass.
+          let along = direction.x * axis.x - direction.y * axis.y
+          let denominator = sqrt((1 - along * along) * (1 - sine * sine)) - along * sine
+          expected /= axis.z * denominator
+        }
+        // Leave two pixels beyond the last sample for bicubic interpolation.
+        guard expected > Double(span),
+          max(abs(q.x), abs(q.y)) + expected + Double(span) < Double(width / 2 - 2)
+        else { return nil }
+        let start = expected - Double(span)
+        var previous = sample(patch, width, center + direction * start)
+        var current = sample(patch, width, center + direction * (start + 0.1))
         var peak = 0.0
         var edge = 0.0
         for j in 1..<(span * 20) {
           let distance = start + Double(j) * 0.1
-          let next = sample(patch, center + direction * (distance + 0.1))
+          let next = sample(patch, width, center + direction * (distance + 0.1))
           let slope = (previous - next) * 5
           if slope > peak {
             peak = slope
@@ -159,35 +284,29 @@ enum BallSilhouette {
           previous = current
           current = next
         }
-        if peak > 12, abs(edge - q.z) < Double(span) - 0.11 {
+        if peak > 12, abs(edge - expected) < Double(span) - 0.11 {
           contour.append(center + direction * edge)
         }
       }
-      guard contour.count * 5 >= directions.count * 3,
-        let fitted = refine(
-          q,
-          { candidate in
-            let c = Point(candidate.x, candidate.y)
-            return contour.map { simd_length($0 - c) - candidate.z }
-          })
-      else { return nil }
+      guard contour.count * 5 >= directions.count * 3 else { return nil }
+      if disk != nil {
+        rays = contour.map(ray)
+        guard let fitted = refine(q, landscape: true, errors) else { return nil }
+        q = fitted
+      } else {
+        guard let fitted = refine(q, landscape: false, { candidate in
+          let c = Point(candidate.x, candidate.y)
+          return contour.map { simd_length($0 - c) - candidate.z }
+        }) else { return nil }
+        q = fitted
+      }
+    }
+    if disk == nil {
+      rays = contour.map(ray)
+      guard let fitted = refine(q, landscape: false, errors) else { return nil }
       q = fitted
     }
-
-    func pixel(_ p: Point) -> Pixel {
-      let xy = (p + offset) * 0.5
-      return Pixel(xy.x, xy.y)
-    }
-    func ray(_ p: Point) -> V3 { simd_normalize(setup.ray(pixel(p))) }
-    let rays = contour.map(ray)
-    // Tangent rays lie on a cone with sin(half-angle) = radius / range.
-    // Fit the cone in full-resolution focal units, allowing lens distortion.
-    let focal = setup.focal * 2
-    func errors(_ p: V3) -> [Double] {
-      let axis = ray(Point(p.x, p.y))
-      return rays.map { simd_length(simd_cross($0, axis)) * focal - p.z }
-    }
-    guard let sphere = refine(q, errors) else { return nil }
+    let sphere = q
     let residual = errors(sphere)
     guard residual.reduce(0, { $0 + $1 * $1 }) <= 0.75 * 0.75 * Double(residual.count)
     else { return nil }
@@ -196,8 +315,10 @@ enum BallSilhouette {
     let distance = radius * focal / sphere.z
     let down = -simd_dot(ray(center), simd_normalize(setup.up))
     let height = setup.tee + radius + down * distance
-    guard down > 0, (0.1...2).contains(height),
-      (0.8...5).contains(distance * sqrt(max(0, 1 - down * down)))
+    let horizontal = distance * sqrt(max(0, 1 - down * down))
+    let steep = disk != nil && setup.up.z < -0.7
+    guard down > 0, height >= 0.1, height <= (steep ? 2.5 : 2),
+      horizontal >= (steep ? 0.18 : 0.8), horizontal <= 5
     else { return nil }
     var answer = setup
     answer.ball = pixel(center)

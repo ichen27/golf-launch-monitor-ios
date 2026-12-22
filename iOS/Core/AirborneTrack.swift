@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// Short, free-flight reconstruction for Review. A single camera sees bearings,
+/// Short, free-flight reconstruction for live capture and review. A single camera sees bearings,
 /// not depth. The fixed resting position supplies scale. No target or launch
 /// prediction acts as a prior on the outgoing direction.
 struct AirborneTrack: Codable {
@@ -22,32 +22,86 @@ struct AirborneTrack: Codable {
     let speedMPS, elevationDegrees, directionDegrees: Double
   }
 
-  /// Review warning only. Compare twice the local noise sensitivity against
-  /// each launch tolerance. This is not a calibrated probability of accuracy.
-  var lowConfidence: Bool {
-    guard let s = launchSigma else { return true }
-    return 2 * s.speedMPS > 3 * 0.44704 || 2 * s.elevationDegrees > 1.5
-      || 2 * s.directionDegrees > 1.5
+  // Optional for decoding older review sidecars. A good center fit cannot
+  // establish physical scale when the observed sizes strongly contradict it.
+  private(set) var scaleConflict: Bool?
+
+  enum Issue: String, Codable {
+    case invalidCalibration, tooFewCenters, timing, stationary, noConsensus, belowSurface
+    case insufficientSpan, scaleConflict, depth, speed, elevation, direction
+
+    var message: String {
+      switch self {
+      case .invalidCalibration: return "Recheck the camera height and the ball on the mat."
+      case .tooFewCenters: return "Too few ball detections. Use more light and keep the flight in view."
+      case .timing: return "Check the impact frame. Ball timing was uncertain."
+      case .stationary: return "No clear ball movement after impact."
+      case .noConsensus: return "The detections did not follow one flight. Keep the launch area clear."
+      case .belowSurface: return "The flight crossed the mat. Recheck ball position and tee height."
+      case .insufficientSpan: return "Keep more of the ball’s flight in view."
+      case .scaleConflict: return "Ball size disagrees with setup. Check the ball type and camera height."
+      case .depth: return "Depth was uncertain. Keep more of the early flight in view."
+      case .speed: return "Speed was uncertain. Keep more of the early flight in view."
+      case .elevation: return "Launch angle was uncertain. Keep the ball visible after impact."
+      case .direction: return "Direction was uncertain. Keep the ball visible after impact."
+      }
+    }
   }
+
+  struct Assessment {
+    let track: AirborneTrack?
+    let issue: Issue?
+
+    init(_ issue: Issue) {
+      self.track = nil
+      self.issue = issue
+    }
+
+    init(track: AirborneTrack) {
+      self.track = track
+      self.issue = track.uncertainty
+    }
+  }
+
+  /// Twice the local noise sensitivity must fit inside every launch tolerance.
+  /// This is conditional on the measured pose, scale and timing.
+  var uncertainty: Issue? {
+    if scaleConflict == true { return .scaleConflict }
+    guard let s = launchSigma else { return .depth }
+    if 2 * s.speedMPS > 3 * 0.44704 { return .speed }
+    if 2 * s.elevationDegrees > 1.5 { return .elevation }
+    if 2 * s.directionDegrees > 1.5 { return .direction }
+    return nil
+  }
+
+  var lowConfidence: Bool { uncertainty != nil }
 
   /// Seconds relative to estimated contact or the first moving detection.
   /// Allow a few missing frames around contact, but never extrapolate a
   /// remote launch from a later segment, bounce or return.
   static func fit(_ samples: [SwingObservation], in space: SwingSpace) -> Self? {
+    assess(samples, in: space).track
+  }
+
+  static func assess(_ samples: [SwingObservation], in space: SwingSpace) -> Assessment {
     guard (50...6000).contains(space.fx), (50...6000).contains(space.fy),
       space.cx.isFinite, space.cy.isFinite, abs(simd_length(space.up) - 1) < 0.01,
       (0.005...0.05).contains(space.radius), simd_length(space.rest) < 15,
-      space.rest.z > 2 * space.radius, let address = space.project(space.rest)
-    else { return nil }
+      space.rest.z > 2 * space.radius, let address = space.project(space.rest),
+      space.height.isFinite, space.height > space.radius,
+      abs(space.height + simd_dot(space.origin, space.up)) < 0.001,
+      (space.radius - 0.001...space.radius + 0.103).contains(simd_dot(space.rest - space.origin, space.up))
+    else { return Assessment(.invalidCalibration) }
     let data = samples.filter {
       $0.usable && (-0.03...0.1).contains($0.time) && $0.confidence >= 0.1
     }.sorted { $0.time < $1.time }
-    guard data.count >= 4, data.count <= 128,
-      zip(data, data.dropFirst()).allSatisfy({ $0.time < $1.time }),
-      data.contains(where: { $0.pixel.distance(address) >= 5 })
-    else { return nil }
+    guard data.count >= 4 else { return Assessment(.tooFewCenters) }
+    guard data.count <= 128, zip(data, data.dropFirst()).allSatisfy({ $0.time < $1.time })
+    else { return Assessment(.timing) }
+    guard data.contains(where: { $0.pixel.distance(address) >= 5 })
+    else { return Assessment(.stationary) }
     let solver = Solver(space: space, data: data)
-    guard let seed = solver.seed() else { return nil }
+    guard let seed = solver.seed() else { return Assessment(.noConsensus) }
     return solver.result(solver.refine(seed))
   }
 
@@ -197,13 +251,53 @@ struct AirborneTrack: Codable {
       return LaunchSigma(speedMPS: speedError, elevationDegrees: elevation, directionDegrees: direction)
     }
 
-    func result(_ p: Parameters) -> AirborneTrack? {
+    /// Estimate precision only on tracks long enough to predict withheld
+    /// centers from two disjoint sets. The shorter-track prior of 0.65 px
+    /// stays in force if either interleaved fit lacks support. A single
+    /// end-point outlier cannot establish subpixel precision for the burst.
+    func predictionNoise(rms: Double) -> Double {
+      let prior = max(0.65, rms / sqrt(2))
+      guard data.count >= 12, let first = data.first, let last = data.last,
+        last.time - first.time >= 0.045 else { return prior }
+      let span = last.time - first.time
+      var worst = 0.0
+      for parity in 0...1 {
+        var training = [SwingObservation](), validation = [SwingObservation]()
+        for (i, sample) in data.enumerated() {
+          if i % 2 == parity { training.append(sample) } else { validation.append(sample) }
+        }
+        let subfit = Solver(space: space, data: training)
+        // Reseed independently. A lone late point beyond the end of a
+        // short cluster cannot supply both folds with a long baseline.
+        guard let start = training.first, let end = training.last,
+          end.time - start.time >= 0.75 * span, let seed = subfit.seed()
+        else { return prior }
+        let q = subfit.refine(seed)
+        let v = V3(q.x, q.y, q.z)
+        var sum = 0.0
+        for sample in validation {
+          let dt = sample.time - q.w * 0.001
+          let point = space.rest + dt * v + (0.5 * dt * dt) * gravity
+          guard dt > 0, let expected = space.project(point) else { return prior }
+          let error = sample.pixel.distance(expected)
+          sum += error * error
+        }
+        worst = max(worst, sqrt(sum / (2 * Double(validation.count))))
+      }
+      // Bound noise below by one-pixel uniform quantization and by residual
+      // error after spending four degrees of freedom on the full fit.
+      let n = Double(data.count)
+      return max(1.0 / sqrt(12.0), rms * sqrt(n / (2 * n - 4)), worst)
+    }
+
+    func result(_ p: Parameters) -> Assessment {
       let velocity = V3(p.x, p.y, p.z), speed = simd_length(velocity)
       let impact = p.w * 0.001
       // A solution pinned to the timing search boundary is unresolved.
-      guard (0.8...115).contains(speed), p.w > -20, p.w < 10 else { return nil }
+      guard p.w > -20, p.w < 10 else { return Assessment(.timing) }
+      guard (0.8...115).contains(speed) else { return Assessment(.noConsensus) }
       var points = [SwingPoint](), support = [SwingObservation]()
-      var weight = 0.0, square = 0.0, sizes = 0, moving = 0
+      var weight = 0.0, square = 0.0, sizes = 0, moving = 0, tooSmall = 0, tooLarge = 0
       for sample in data where sample.time > impact {
         moving += 1
         let dt = sample.time - impact
@@ -211,34 +305,46 @@ struct AirborneTrack: Codable {
         guard let pixel = space.project(q) else { continue }
         let error = sample.pixel.distance(pixel)
         guard error <= 4 else { continue }
-        guard simd_dot(q - space.origin, space.up) >= space.radius - 0.02 else { return nil }
+        guard simd_dot(q - space.origin, space.up) >= space.radius - 0.02 else { return Assessment(.belowSurface) }
         points.append(SwingPoint(time: sample.time, position: q, pixel: sample.pixel,
           confidence: sample.confidence))
         support.append(sample)
         weight += sample.confidence
         square += sample.confidence * error * error
-        if let d = diameter(sample), abs(sizeScale / q.z - d) <= max(2.5, 0.15 * d) { sizes += 1 }
+        if let d = diameter(sample) {
+          let difference = d - sizeScale / q.z, tolerance = max(2.5, 0.15 * d)
+          if difference > tolerance { tooLarge += 1 }
+          else if difference < -tolerance { tooSmall += 1 }
+          else { sizes += 1 }
+        }
       }
       guard points.count >= 4, points.count * 3 >= 2 * moving,
-        let first = points.first, let last = points.last,
-        last.time - first.time >= 0.008, first.time - impact <= 0.022,
-        first.pixel.distance(last.pixel) >= 5, weight >= 1.8
-      else { return nil }
+        let first = points.first, let last = points.last, weight >= 1.8
+      else { return Assessment(.noConsensus) }
+      guard first.time - impact <= 0.022 else { return Assessment(.timing) }
+      guard last.time - first.time >= 0.008, first.pixel.distance(last.pixel) >= 5
+      else { return Assessment(.insufficientSpan) }
 
       // Use the undamped information from supported frames only. Marginalize
       // over launch time and the other velocity components. A low pixel error
       // by itself is insufficient when depth and timing trade off.
       let rms = sqrt(square / weight)
-      guard rms <= 2.5, let e = Solver(space: space, data: support).evaluate(p, derivatives: true)
-      else { return nil }
+      let supported = Solver(space: space, data: support)
+      guard rms <= 2.5, let e = supported.evaluate(p, derivatives: true)
+      else { return Assessment(.noConsensus) }
       let covariance = e.normal.inverse
-      let noise = max(0.65, rms / sqrt(2))
+      let noise = supported.predictionNoise(rms: rms)
       let sigma = V3(sqrt(covariance[0][0]), sqrt(covariance[1][1]), sqrt(covariance[2][2])) * noise
       let timeSigma = 0.001 * noise * sqrt(covariance[3][3])
-      guard simd_length(sigma) <= max(2.5, 0.25 * speed), timeSigma <= 0.0025 else { return nil }
-      return AirborneTrack(points: points, velocity: velocity, impactTime: impact, residualPixels: rms,
+      guard simd_length(sigma) <= max(2.5, 0.25 * speed) else { return Assessment(.depth) }
+      guard timeSigma <= 0.0025 else { return Assessment(.timing) }
+      let measured = sizes + tooSmall + tooLarge
+      let conflict = measured >= 5 && max(tooSmall, tooLarge) * 5 >= measured * 4
+      var track = AirborneTrack(points: points, velocity: velocity, impactTime: impact, residualPixels: rms,
         velocitySigma: sigma, impactSigmaSeconds: timeSigma, diameterCount: sizes,
         launchSigma: launchSigma(velocity, covariance, noise))
+      if conflict { track.scaleConflict = true }
+      return Assessment(track: track)
     }
   }
 }

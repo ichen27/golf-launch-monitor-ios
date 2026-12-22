@@ -6,6 +6,10 @@ Run bash ci/run.sh before opening or updating a PR. Use topic branches, review t
 
 Do not infer player identity from sessions, selected club or handedness. Report synthetic tests separately from device validation. Include no-reads in coverage and keep source measurements separate from normalized outputs.
 
+## Full-scene Omniverse work
+
+Read [the full-shot guide](docs/OMNI-FULL-SCENE.md) and run `python -m vision.omni_eval "$SCENES"` locally before renting a GPU. Use the coupled-7i-1 reference for the four venues. Stop if any components differ. Keep the older gravity-only export and procedural generator limited to explicit historical studies. Check each position with `python -m vision.app_rtx "$SCENES" profiles.json probe --venue Bay --views behind --check-only` using the intended venue and view, then inspect rendered probe frames before scaling. Keep guides and review composites out of detector inputs. The reference covers one club and one swing.
+
 ## iOS simulator previews
 
 **Deprecated for current previews** — WebGL-only iOS builds, builds with an older Unity player and the historical `private/tour/source` checkout. Use these only for an explicitly requested historical comparison and label the result **Deprecated**.

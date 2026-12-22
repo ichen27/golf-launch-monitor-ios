@@ -74,10 +74,10 @@ struct PortraitReview: View {
               .foregroundStyle(caution).font(.subheadline)
             if result != nil { Text("Previous result retained").font(.caption.bold()) }
           }
+          if !running, clip.continuous == nil {
+            SwingReviewButton(mount: clip.capture.stereo, live3D: result?.live3D) { .clip(clip) }
+          }
           if let mount = clip.capture.stereo {
-            if !running, clip.continuous == nil {
-              SwingReviewButton(mount: mount) { .clip(clip) }
-            }
             StereoDetails(mount: mount)
           }
           if let zone = clip.automatic?.zone {
@@ -251,7 +251,18 @@ struct PortraitReview: View {
     if let data = ImpactReading.portrait(result, club: clip.club) {
       ImpactDiagram(data: data)
     }
-    if result.launchOnly && v.count == 3 {
+    if let live = result.live3D {
+      Label("3D ball track · " + live.calibration, systemImage: "view.3d").font(.headline)
+      if let issue = live.issue {
+        Text(issue).foregroundStyle(caution)
+      } else if let launch = live.launch {
+        group("Ball launch", [
+          ("Speed", mph(launch.mph)), ("Elevation", degrees(launch.elevation)),
+          ("Direction", direction(launch.direction)),
+        ])
+      }
+      Text("\(live.observations.count) ball observations").font(.caption).foregroundStyle(quiet)
+    } else if result.launchOnly && v.count == 3 {
       group("Ball launch", [
         ("Speed", mph(v[0])), ("Elevation", degrees(v[1])), ("Direction", direction(v[2])),
       ])
@@ -302,7 +313,9 @@ struct PortraitReview: View {
     }
     VStack(alignment: .leading, spacing: 7) {
       Text("Measurement details").font(.headline)
-      if result.launchOnly {
+      if result.live3D != nil {
+        Text("The 3D fit uses the saved ball positions, lens height and target line. Depth and spin are estimates.")
+      } else if result.launchOnly {
         if result.reviewSpin(clip) != nil {
           Text("Spin is estimated from video. Carry and scoring are unavailable for this club.")
         } else {

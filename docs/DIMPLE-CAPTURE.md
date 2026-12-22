@@ -1,6 +1,6 @@
 # Capture the shared swing on a Dimple camera clock
 
-Use this path to inspect a recorded burst or make inputs for a camera study. The scene still uses the anonymous golfer, seven iron and precomputed ball motion from [the venue study](OMNIVERSE-VENUES.md). RTX renders sharp poses. A separate exposure step combines them on native sensor rows. After a fixed display response, VideoToolbox encodes the synthetic movie. Source movie pixels never enter the renderer.
+Use this path to inspect a recorded burst or make inputs for a camera study. The scene still uses the anonymous golfer, seven iron and precomputed ball motion from [the coupled four-scene release](OMNI-FULL-SCENE.md). RTX renders sharp poses. A separate exposure step combines them on native sensor rows. After a fixed display response, VideoToolbox encodes the synthetic movie. Source movie pixels never enter the renderer.
 
 Behind and standard Trail save 1920 × 1080 H.264 movies. Behind carries a clockwise portrait display transform. Lead automatic capture stores 960 × 540 grayscale frames. Its color movie here is a viewing aid. A rendered RGB buffer has no original camera luma plane, so the adapter approximates full-range luma and uses the same vImage scaler as the app.
 
@@ -19,33 +19,50 @@ python -m vision.recorded_camera behind private/swing.mov private/capture.json b
 python -m vision.recorded_camera trail private/shot.mov private/shot.json trail.json
 python -m vision.phone_response private/behind-calibration.json behind-response.json
 python -m vision.phone_response private/trail-calibration.json trail-response.json
-python -m vision.camera_movie plan Scenes behind.json trail.json profiles.json --last-rest 535 404
+python -m vision.camera_movie plan "$SCENES" behind.json trail.json profiles.json --last-rest 535 404
 ```
 
 The plan contains the projection, relative clock, exposure, ISO, nominal readout policy and synthetic alignment frame. Inspect it before transfer. If a signed sensor scan has been measured independently, set `readout_s` in the corresponding local input profile before planning. A null readout means no row offset will be applied. Frame spacing cannot establish readout time.
 
-## Render
+## Three recorded positions
 
-Place `profiles.json`, the Scenes folder and these modules from vision together on the RTX host. Use `app_rtx.py`, `app_shutter.py`, `omni_swing_capture.py`, `omni_exposure.py`, `video_club_render.py` and `shared_rig.py`. Start with a probe in a fresh directory and inspect orientation, the ball position, outgoing movement and club blur. The probe deliberately skips frames. Only a complete contiguous capture can be encoded.
+The two-recording plan above is for Behind and Trail. Its nominal Lead entry borrows Trail timing and is rejected for new captures. For all three positions use original continuous recordings with a capture.json next to each MOV. Each marker in the JSON list supplies a unique integer id, view (behind, trail or lead), file relative to the movie root, marker in seconds at a packet timestamp, unrotated resting ball x and y in the 960 × 540 grid, club and teeMM. Review these manually. Pass the IDs of invalid or raised-ball markers with `--exclude`.
 
 ```sh
-/isaac-sim/python.sh app_rtx.py Scenes profiles.json check --views behind --probe
-/isaac-sim/python.sh app_rtx.py Scenes profiles.json rear --views behind
-/isaac-sim/python.sh app_rtx.py Scenes profiles.json side --views trail lead
+python -m vision.continuous_camera private/markers.json private/movies private/three
+profiles=private/three/profiles.json
+python -m vision.omni_eval "$SCENES"
+for view in behind trail lead
+do
+  python -m vision.app_rtx "$SCENES" "$profiles" check --venue Bay --views "$view" --check-only
+done
 ```
 
-The default window has 128 samples before and 48 after contact. Adjust `--before` and `--after` to fit your captured movie and the animated scene. The app clock determines pose time, including gaps. Each shutter uses three midpoint samples, increasing to nine during the fast pass. A nonzero readout can raise that minimum. The optional `--samples-scale` multiplies sample density. Leave native RTX motion blur off to avoid double integration. Combine only views with the same shutter and presentation times. The default Lead proxy borrows Trail's clock and uses the existing scene camera.
+Inspect summary.json for movement, initial angle and clock gaps. These development profiles use the initial mount and an approximate alignment to each marker. Their timestamps and geometry can come from different takes. Do not treat the initial pose as verified at impact. Generate a separate response target for Lead using its own calibration recordings.
+
+## Render
+
+Use the verified release as SCENES. On an authorized RTX host, use the approved synthetic inputs and these modules together from the same revision of vision. Copy `app_rtx.py`, `app_shutter.py`, `omni_eval.py`, `venue_contact.py`, `omni_swing_capture.py`, `omni_exposure.py`, `video_club_render.py` and `shared_rig.py`. Inspect the profile contents before transfer and keep private data local. Use a fresh directory for each run. Inspect a short probe for orientation, the ball position, outgoing movement and club blur. A probe skips frames. Only a complete contiguous capture can be encoded.
+
+```sh
+/isaac-sim/python.sh app_rtx.py "$SCENES" profiles.json check --venue Bay --views behind --probe
+/isaac-sim/python.sh app_rtx.py "$SCENES" profiles.json rear --venue Bay --views behind
+/isaac-sim/python.sh app_rtx.py "$SCENES" profiles.json side --venue Bay --views trail
+/isaac-sim/python.sh app_rtx.py "$SCENES" profiles.json lead --venue Bay --views lead
+```
+
+The default window has 128 samples before and 48 after contact. Adjust `--before` and `--after` to fit your captured movie and the animated scene. The app clock determines pose time, including gaps. Each shutter uses three midpoint samples, increasing to nine during the fast pass. A nonzero readout can raise that minimum. The optional `--samples-scale` multiplies sample density. Leave native RTX motion blur off to avoid double integration. Combine only views with the same shutter and presentation times. A native burst covers the impact window. The separate full-shot review continues to landing.
 
 ## Write movies and check the result
 
-Return each render directory with its complete.json file. Run the native writer on macOS. The encoder rejects a projection or shutter sample schedule inconsistent with the selected profile before writing any movie. The tool checks the actual stored presentation timestamps, rotation, GOP length, raster and codec. The bitrate setting requests 72 Mbps and does not force an identical byte count.
+Return each render directory with its complete.json file. Run the native writer on macOS. The encoder requires a matching scene receipt and rejects a projection or shutter sample schedule inconsistent with the selected profile before writing any movie. The tool checks the actual stored presentation timestamps, rotation, GOP length, raster and codec. The bitrate setting requests 72 Mbps and does not force an identical byte count.
 
 ```sh
 xcrun swiftc -O iOS/Tools/PhoneMovie.swift -o PhoneMovie
 bash iOS/Tools/test-phone-movie.sh ./PhoneMovie
 python -m vision.camera_movie encode rear profiles.json behind behind-response.json ./PhoneMovie result-behind
 python -m vision.camera_movie encode side profiles.json trail trail-response.json ./PhoneMovie result-trail
-python -m vision.camera_movie encode side profiles.json lead trail-response.json ./PhoneMovie result-lead
+python -m vision.camera_movie encode lead profiles.json lead lead-response.json ./PhoneMovie result-lead
 ```
 
 Each result folder contains a movie, native timestamp ticks in clock.json (60,000 per second) and a report. For Behind and Trail, `before_codec.npz` and `recorded.npz` contain time-ordered RGB crops and timestamps using the selected-zone convention in [the temporal replay](TEMPORAL-REAL.md). Keep the two versions together when splitting data. For Lead, frames.gray contains one tightly packed unsigned 8-bit plane per timestamp. A full app session would also require the app's own measurement and setup metadata.
@@ -58,9 +75,9 @@ The Trail clips have two kinds of brightness variation. Split calibration window
 
 A bounded detail filter approximates the camera's edge enhancement when the stationary render is softer than the target. It uses the same gain throughout a shot and limits changes to 12 display levels. Avoid applying these presets twice. Temporal variation after compression can differ from the target.
 
-For a direct inspection, run the commands above with `examples/dimple-camera/behind-varying.json` and `examples/dimple-camera/trail-varying.json` as the encode targets. Use the second for the nominal Lead preview. The two real source files stay private. To repeat with your own setup, generate your own profiles and choose a mode before examining detector results.
+For a direct inspection, run the commands above with `examples/dimple-camera/behind-varying.json` and `examples/dimple-camera/trail-varying.json` as the encode targets. The two real source files stay private. To repeat with your own setup, generate your own profiles and choose a mode before examining detector results.
 
-The `uv` and `ball_m` fields in complete.json are geometric samples. When the stage hides the ball, `ball_enabled` is false and the view coordinates are null. An enabled ball can still be hidden by the club. Check the frame boundary separately. The Bay stage hides it at tick 337, about 54 ms after impact. It does not simulate a screen return. Never use a projected coordinate alone as a visible-ball label.
+The `uv` and `ball_m` fields in complete.json are geometric samples. A ball behind the camera has null view coordinates even if `ball_enabled` is true. Test frame bounds and occlusion separately. The indoor stages use temporary motion overrides for the padded wall and impact screen. They retain the ball through contact. The viewing tracer and held frames never enter this path.
 
 ## Limits
 

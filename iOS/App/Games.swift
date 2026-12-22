@@ -299,6 +299,35 @@ extension Shot {
   var virtual: Bool { portraitClipID == nil && (game.map { $0.source != .capture } ?? false) }
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
+    #if os(iOS)
+      if let reading = analysis?.live3D {
+        // A saved no-read cannot acquire a score from a stale projection or
+        // a legacy model. Only the original, resolved 3D launch is eligible.
+        let expected: StereoCalibration.Position =
+          portraitClipID != nil ? .behind : (impactCamera == .lead ? .lead : .trail)
+        guard reading.verifiedSpace(for: id, at: expected, mount: capture.stereo,
+          camera: calibration) != nil, !capture.demo, calibration.foam == nil,
+          error == nil, sharedImpact?.selected == nil, rtx?.used != true,
+          portraitClipID == nil || (portraitClipID == id && impactCamera == nil),
+          impactCamera == nil || impactCamera == .lead,
+          reading.trialID == nil || (capture.stereo?.heightMeters != nil
+            && reading.trialID == capture.stereo?.trial.id),
+          let native = reading.launch, let measured = analysis?.launch,
+          let spin = analysis?.spin, spin.source != .unavailable, let flight = rangeFlight,
+          calibration.opticalOnly != true || spin.source == .optical,
+          flight.modelVersion == 0, flight.usedOpticalSpin == (spin.source == .optical),
+          measured.mph == flight.launch.mph, measured.elevation == flight.launch.elevation,
+          measured.direction == flight.launch.direction,
+          abs(native.mph - measured.mph) < 1e-7, abs(native.elevation - measured.elevation) < 1e-7,
+          abs(native.direction - measured.direction) < 1e-7,
+          flight.launch.rpm == spin.rpm, flight.launch.axis == spin.axisDegrees
+        else { return nil }
+        let l = flight.launch
+        let launch = GameLaunch(speed: l.mph, loft: l.elevation, direction: l.direction,
+          spin: l.rpm, axis: l.axis)
+        return launch.valid ? launch : nil
+      }
+    #endif
     if let impact = sharedImpact, let selected = impact.selected {
       // The saved estimate is never recalculated using a different model or
       // editable club. Reject a mismatched shot, stale spin or changed trace.

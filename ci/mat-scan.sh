@@ -10,6 +10,8 @@ camera_tests=(
   -only-testing:SwingScopeTests/StereoFloorTests
   -only-testing:SwingScopeTests/StereoHandoffTests
   -only-testing:SwingScopeTests/StereoTrialTests
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeKeepsFiveSpacedFramesAndRestartsAfterFocusOrTimingLoss
+  -only-testing:SwingScopeTests/StrikeCaptureTests/testARProbeRejectsChangingCalibrationSourceAndResolution
   -only-testing:SwingScopeTests/SwingReconstructionTests
   -only-testing:SwingScopeTests/ClubTrack3DTests
   -only-testing:SwingScopeTests/GolferTrackTests
@@ -26,9 +28,20 @@ camera_tests=(
   -only-testing:SwingScopeTests/ImpactSessionTests/testStereoImpactGeometrySurvivesNoReadArchive
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactStereoCannotRestoreAfterMovementOrRestart
   -only-testing:SwingScopeTests/ImpactSessionTests/testRejectedStereoRetainsEvidenceWithManualHeight
+  -only-testing:SwingScopeTests/FullSwingTests/testNativeBallProbeUsesSensorFocalAndRefinesCenter
+  -only-testing:SwingScopeTests/FullSwingTests/testBallGuideRequiresFreshLockAndCarriesHeightIntoRealShotPath
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots
+  -only-testing:SwingScopeTests/GameTests/testTrailARAppliesOnlyVerifiedGeometryAndArchivesBothSources
+  -only-testing:SwingScopeTests/GameTests/testTrailARFailureManualAndStereoRetryKeepSeparateEvidence
+  -only-testing:SwingScopeTests/GameTests/testTrailARCannotApplyWithoutMatchingScan
+  -only-testing:SwingScopeTests/GameTests/testTrailRescanPreservesRoundAndCancelsStaleCalibration
+  -only-testing:SwingScopeTests/ImpactSessionTests/testVerifiedARImpactSavesGroundAndSuppliesReplayForBothMounts
+  -only-testing:SwingScopeTests/ImpactSessionTests/testImpactARCannotApplyAfterFailureMovementOrReuse
+  -only-testing:SwingScopeTests/FullSwingTests/testVerifiedARCalibratesBehindAndFreezesEachShot
+  -only-testing:SwingScopeTests/FullSwingTests/testARRecordOnlyRetainsBothScanAndVerifiedMountAcrossPositions
+  -only-testing:SwingScopeTests/FullSwingTests/testRejectedARDoesNotReplaceManualHeightOrReactivateAfterSkip
   -only-testing:SwingScopeUITests/MatScanUITests
   -only-testing:SwingScopeTests/BehindContactTests
   -only-testing:SwingScopeTests/BehindSwingMotionTests

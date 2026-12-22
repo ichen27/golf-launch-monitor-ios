@@ -52,7 +52,7 @@ struct Heights: View {
       Form {
         Section("Measured from the mat") {
           if state.trailStereoState == .verified {
-            Text("Stereo height is active. Changing the lens height switches to manual setup.")
+            Text("\(state.trailSourceName) height is active. Changing the lens height switches to manual setup.")
               .font(.footnote)
           }
           Stepper(
@@ -270,9 +270,7 @@ struct ShotEditor: View {
               Label("Export shot", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
             }
           }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.68)
-          if let mount = shot.capture.stereo {
-            SwingReviewButton(mount: mount) { try .saved(shot) }
-          }
+          SwingReviewButton(mount: shot.capture.stereo, live3D: shot.analysis?.live3D) { try .saved(shot) }
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }

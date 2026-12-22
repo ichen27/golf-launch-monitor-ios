@@ -1,7 +1,8 @@
 import AVFoundation
+import Accelerate
 import simd
 
-/// Owned exclusively by Camera's serial queue. Retain only the final image.
+/// Owned exclusively by the capture queue. All image buffers are transient.
 final class StereoProbe {
   struct Sample {
     let frame: StereoFrame
@@ -9,31 +10,87 @@ final class StereoProbe {
     let cadence: StereoCadence
     let up: SIMD3<Double>
     let rate: Int
+    var startupCadence: StereoCadence?
+    var exposureSeconds: Double?
+    var iso: Double?
+    var motionTime: Double? = nil
+    // Only AR keeps prior observations. The last frame, exposure and cadence
+    // stay in the original fields for stereo and for timing diagnostics.
+    var earlierFrames: [StereoFrame] = []
+    var earlierUps: [V3] = []
+    var earlierMotionTimes: [Double?] = []
+  }
+
+  /// Sample the end of one uninterrupted cadence window. Every callback still
+  /// contributes to timing, including the intervals after the first four copies.
+  struct ARWindow {
+    private var earlier = [Sample]()
+
+    mutating func needsImage(cadence: StereoCadence, ready: Bool, adjustingFocus: Bool) -> Bool {
+      guard !adjustingFocus, !cadence.invalid, cadence.duration >= 0.40, let time = cadence.last else {
+        earlier.removeAll()
+        return false
+      }
+      if let first = earlier.first,
+        first.cadence.first != cadence.first || time - first.frame.pts > 0.20 {
+        earlier.removeAll()
+      }
+      if let last = earlier.last, time - last.frame.pts < 0.032 { return false }
+      // Reserve the last image until frame delivery has been measured.
+      return earlier.count < 4 || ready
+    }
+
+    mutating func add(_ sample: Sample) -> Result<Sample, Error>? {
+      guard sample.frame.width == 1920, sample.frame.height == 1080,
+        earlier.allSatisfy({ $0.measured == sample.measured })
+      else { return .failure(Issue("Main camera format changed. Scan the mat again.")) }
+      if earlier.count < 4 {
+        earlier.append(sample)
+        return nil
+      }
+      var result = sample
+      result.earlierFrames = earlier.map(\.frame)
+      result.earlierUps = earlier.map(\.up)
+      result.earlierMotionTimes = earlier.map(\.motionTime)
+      earlier.removeAll()
+      return .success(result)
+    }
   }
 
   let done: (Result<Sample, Error>) -> Void
-  private var cadence = StereoCadence()
+  private var timing = StereoHandoffTiming()
   private var began: Double?
+  let ar: Bool
+  private var window = ARWindow()
 
-  init(done: @escaping (Result<Sample, Error>) -> Void) { self.done = done }
+  init(ar: Bool = false, done: @escaping (Result<Sample, Error>) -> Void) {
+    self.ar = ar
+    self.done = done
+  }
 
-  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, connection: AVCaptureConnection, rate: Int, up: V3)
-    -> Result<Sample, Error>?
+  func read(_ sample: CMSampleBuffer, device: AVCaptureDevice, connection: AVCaptureConnection,
+    rate: Int, up: V3, motionTime: Double?) -> Result<Sample, Error>?
   {
     let seconds = sample.presentationTimeStamp.seconds
     guard seconds.isFinite else { return .failure(Issue("Missing Main frame times.")) }
     if began == nil { began = seconds }
     guard seconds - (began ?? seconds) >= 0.4 else { return nil }
-    cadence.append(seconds)
-    guard cadence.duration >= 0.55 else { return nil }
+    let ready = timing.ready(at: seconds, rate: rate)
+    let cadence = timing.cadence
+    // Keep the ordinary single-frame diagnostic on a failed timing check.
+    let collectingAR = ar && rate == 240 && (!ready || cadence.sustained240)
+    guard collectingAR || ready else { return nil }
+    let adjusting = device.isAdjustingFocus
+    if adjusting && cadence.duration >= 1.5 {
+      return .failure(Issue("Main couldn’t settle focus. Check lighting and retry."))
+    }
+    if collectingAR {
+      guard window.needsImage(cadence: cadence, ready: ready, adjustingFocus: adjusting) else { return nil }
+    } else if adjusting { return nil }
     guard device.deviceType == .builtInWideAngleCamera, device.position == .back,
       abs(device.videoZoomFactor - 1) < 0.001, connection.videoRotationAngle == 0,
       connection.activeVideoStabilizationMode == .off, !connection.isVideoMirrored
     else { return .failure(Issue("Main framing changed during setup. Repeat the check.")) }
-    if device.isAdjustingFocus {
-      if cadence.duration < 1.5 { return nil }
-      return .failure(Issue("Main couldn’t settle focus. Check lighting and retry."))
-    }
     guard let buffer = sample.imageBuffer,
       CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess
     else { return .failure(Issue("Couldn’t read the high-speed frame.")) }
@@ -45,15 +102,16 @@ final class StereoProbe {
       guard let base = CVPixelBufferGetBaseAddress(buffer) else {
         return .failure(Issue("Missing high-speed pixels."))
       }
-      let stride = CVPixelBufferGetBytesPerRow(buffer)
-      for y in 0..<h {
-        let line = base.advanced(by: stride * y).assumingMemoryBound(to: UInt8.self)
-        for x in 0..<w {
-          let i = 4 * x
-          let r = Int(line[i + 2]), g = Int(line[i + 1]), b = Int(line[i])
-          luma[y * w + x] = UInt8((77 * r + 150 * g + 29 * b) >> 8)
-        }
+      // Camera delivers BGRA on the 240 fps callback queue. Use the same
+      // integer luma weights as before without a Swift loop over 2M pixels.
+      var source = vImage_Buffer(data: base, height: UInt(h), width: UInt(w),
+        rowBytes: CVPixelBufferGetBytesPerRow(buffer))
+      let status = luma.withUnsafeMutableBytes { bytes in
+        var dest = vImage_Buffer(data: bytes.baseAddress, height: UInt(h), width: UInt(w), rowBytes: w)
+        return vImageMatrixMultiply_ARGB8888ToPlanar8(&source, &dest, [29, 150, 77, 0],
+          256, nil, 0, vImage_Flags(kvImageDoNotTile))
       }
+      guard status == kvImageNoError else { return .failure(Issue("Couldn’t read Main luminance.")) }
     case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
       guard CVPixelBufferGetPlaneCount(buffer) == 2,
         CVPixelBufferGetWidthOfPlane(buffer, 0) == w, CVPixelBufferGetHeightOfPlane(buffer, 0) == h,
@@ -87,7 +145,11 @@ final class StereoProbe {
       measured = true
     }
     let frame = StereoFrame(width: w, height: h, luma: luma, fx: fx, fy: fy, cx: cx, cy: cy, pts: seconds)
-    return .success(Sample(frame: frame, measured: measured, cadence: cadence,
-      up: V3(up.x, -up.y, up.z), rate: rate))
+    let exposure = device.exposureDuration.seconds, iso = Double(device.iso)
+    let result = Sample(frame: frame, measured: measured, cadence: cadence,
+      up: V3(up.x, -up.y, up.z), rate: rate, startupCadence: timing.startup,
+      exposureSeconds: exposure.isFinite && exposure > 0 ? exposure : nil,
+      iso: iso.isFinite && iso > 0 ? iso : nil, motionTime: motionTime)
+    return collectingAR ? window.add(result) : .success(result)
   }
 }

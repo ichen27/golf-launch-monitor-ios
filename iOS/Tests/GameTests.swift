@@ -383,6 +383,122 @@ extension GameTests {
     XCTAssertFalse(state.trailStereoBlocking)
   }
 
+  #if targetEnvironment(simulator)
+    @MainActor func testTrailARAppliesOnlyVerifiedGeometryAndArchivesBothSources() throws {
+      let (state, _, info) = trailStereoFixture()
+      let scan = MatScanSnapshot.example(position: .trail)
+      let trial = StereoTrial.arExample(position: .trail)
+      state.pendingTrailScan = scan
+      state.beginTrailCapture()
+      state.calibration.up = scan.sensorUp
+      let saved = SideLensHeight.load(.trail)
+      state.applyTrailStereo(trial)
+      XCTAssertEqual(state.trailStereoState, .verified)
+      XCTAssertEqual(state.trailSourceName, "AR")
+      XCTAssertEqual(state.calibration.height, scan.heightMeters, accuracy: 0.000001)
+      let focal = try XCTUnwrap(state.trailStereo?.focalPixels)
+      XCTAssertEqual(state.calibration.focal, focal / 2)
+      XCTAssertEqual(SideLensHeight.load(.trail), saved)
+      XCTAssertNil(state.calibration.matStart)
+      let unlocated = state.trailCaptureInfo(info, up: scan.sensorUp)
+      XCTAssertNil(unlocated.stereo?.address)
+
+      var placement = state.calibration
+      placement.ball = Pixel(479.5, 269.5)
+      placement.matStart = Pixel(479.5, 350)
+      placement.target = Pixel(479.5, 150)
+      let capture = state.trailCaptureInfo(info, up: scan.sensorUp, placement: placement)
+      let decoded = try JSONDecoder().decode(CaptureInfo.self, from: JSONEncoder().encode(capture))
+      let mount = try XCTUnwrap(decoded.stereo)
+      XCTAssertTrue(mount.trial.isAR)
+      XCTAssertTrue(mount.trial.pairs.isEmpty)
+      XCTAssertEqual(mount.trial.id, trial.id)
+      XCTAssertEqual(mount.manualHeightMeters, 1.05)
+      XCTAssertEqual(decoded.groundScan, scan.features(up: scan.sensorUp))
+      let space = try XCTUnwrap(SwingSpace.verified(mount))
+      XCTAssertEqual(space.height, scan.heightMeters, accuracy: 0.000001)
+      XCTAssertNotNil(space.forward)
+
+      state.observeTrailStereo(up: V3(0, 1, 0), info: info)
+      state.observeTrailStereo(up: scan.sensorUp, info: info)
+      XCTAssertTrue(state.trailStereoBlocking)
+      XCTAssertEqual(state.calibration.height, 1.05)
+      XCTAssertEqual(state.calibration.focal, 660)
+      let expired = state.trailCaptureInfo(info, up: scan.sensorUp)
+      XCTAssertNil(expired.groundScan)
+      XCTAssertNil(expired.stereo?.heightMeters)
+      XCTAssertNotNil(SwingSpace.verified(mount))
+    }
+
+    @MainActor func testTrailARFailureManualAndStereoRetryKeepSeparateEvidence() throws {
+      let (state, stereo, info) = trailStereoFixture()
+      let scan = MatScanSnapshot.example(position: .trail)
+      state.pendingTrailScan = scan
+      state.beginTrailCapture()
+      state.calibration.up = scan.sensorUp
+      var failed = StereoTrial.arExample(position: .trail)
+      failed.handoff = StereoHandoffResult(reason: "No match")
+      state.applyTrailStereo(failed)
+      XCTAssertTrue(state.trailStereoBlocking)
+      XCTAssertEqual(state.calibration.height, 1.05)
+      state.useTrailManualHeight(1.18)
+      XCTAssertEqual(state.trailStereoState, .manual)
+      let manual = state.trailCaptureInfo(info, up: scan.sensorUp)
+      XCTAssertEqual(manual.groundScan, scan.features(up: scan.sensorUp))
+      XCTAssertEqual(manual.stereo?.trial.id, failed.id)
+      XCTAssertNil(manual.stereo?.heightMeters)
+      state.retryTrailStereo()
+      state.calibration.up = V3(0, 0.8, -0.6)
+      state.applyTrailStereo(stereo)
+      let next = state.trailCaptureInfo(info, up: state.calibration.up)
+      XCTAssertEqual(next.stereo?.trial.id, stereo.id)
+      XCTAssertEqual(next.stereo?.manualHeightMeters, 1.18)
+      XCTAssertNil(next.groundScan)
+      XCTAssertEqual(state.trailSourceName, "Stereo")
+    }
+
+    @MainActor func testTrailARCannotApplyWithoutMatchingScan() {
+      let (state, _, _) = trailStereoFixture()
+      let scan = MatScanSnapshot.example(position: .trail)
+      state.calibration.up = scan.sensorUp
+      state.applyTrailStereo(.arExample(position: .trail))
+      XCTAssertTrue(state.trailStereoBlocking)
+      XCTAssertNil(state.trailStereo?.heightMeters)
+      XCTAssertEqual(state.calibration.height, 1.05)
+
+      state.pendingTrailScan = scan
+      state.beginTrailCapture()
+      var trial = StereoTrial.arExample(position: .trail)
+      if let ar = trial.ar {
+        trial.ar = .init(heightMeters: 1.2, up: ar.up, scanPosition: ar.scanPosition, reference: ar.reference)
+      }
+      state.applyTrailStereo(trial)
+      XCTAssertTrue(state.trailStereoBlocking)
+      XCTAssertNil(state.trailStereo?.heightMeters)
+      XCTAssertEqual(state.calibration.height, 1.05)
+    }
+
+    @MainActor func testTrailRescanPreservesRoundAndCancelsStaleCalibration() {
+      let (state, trial, _) = trailStereoFixture()
+      state.applyTrailStereo(trial)
+      state.beginTrailAim(Pixel(460, 360))
+      state.calibration.tee = 0.02
+      let round = state.round?.id
+      state.rescanTrail()
+      XCTAssertEqual(state.round?.id, round)
+      XCTAssertEqual(state.calibration.tee, 0.02)
+      XCTAssertNil(state.calibration.matStart)
+      XCTAssertEqual(state.calibration.height, 1.05)
+      XCTAssertNil(state.trailStereo)
+      XCTAssertTrue(state.trailStereoBlocking)
+      state.leave()
+      state.finishTrailScan(.example(position: .trail))
+      XCTAssertFalse(state.showingTrailScan)
+      XCTAssertNil(state.trailStereo)
+      XCTAssertEqual(state.trailStereoState, .inactive)
+    }
+  #endif
+
   func testTrailChangesWaitForTheSensorAndPreservePendingTeeReset() throws {
     let edits = Camera.ClubEdits()
     XCTAssertTrue(edits.request("Driver", tee: 0.035, reacquire: true))

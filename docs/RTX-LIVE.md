@@ -1,6 +1,6 @@
-# Omniverse camera models in Dimple
+# Earlier Omniverse camera models
 
-The private iPhone build enables the new camera models by default. In **Position**, switch off **Omniverse camera · Experimental** before starting a session to use the previous camera path. Without a staged pack that switch is hidden. Saved shots retain the estimates selected at capture.
+The launch regressors described below are deprecated for live regulation play. [Live 3D tracking](LIVE-3D.md) uses [native ball observations](NATIVE-DETECTOR.md). The build retains the temporal trigger and independent contact checks. The remaining sections document earlier releases, saved recordings and offline comparisons. The camera toggle has been removed.
 
 ## How a shot reaches flight
 

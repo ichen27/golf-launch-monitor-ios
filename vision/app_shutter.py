@@ -33,10 +33,12 @@ def sensor_pose(camera, ball):
     return transform, 36 * f / w
 
 
-def projected(camera, stage_xyz, ball):
+def projected(camera, stage_xyz, ball, *, allow_behind=False):
     m, mm = sensor_pose(camera, ball)
     ray = (np.array(stage_xyz) - m[3, :3]) @ m[:3, :3].T
     if ray[2] >= 0:
+        if allow_behind:
+            return None
         raise ValueError("Position behind camera")
     return [959.5, 539.5] + np.array([-1, 1]) * ray[:2] * mm * (1920 / 36) / ray[2]
 

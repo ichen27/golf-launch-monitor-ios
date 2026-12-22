@@ -18,6 +18,19 @@ enum RTXPack {
     else { return nil }
     return url
   }()
+  // The live 3D path needs independent trigger and contact classifiers.
+  // Old launch regressors and their 32-file review pack are not prerequisites.
+  static let temporalDirectory: URL? = {
+    guard let url = Bundle.main.resourceURL?.appendingPathComponent("RTX"),
+      let data = try? Data(contentsOf: url.appendingPathComponent("manifest.json")),
+      let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+      manifest.version == 1 else { return nil }
+    let required = ["temporal/behind-temporal.bin", "temporal/behind-register.bin"]
+    guard required.allSatisfy({ manifest.files[$0] != nil &&
+      FileManager.default.fileExists(atPath: url.appendingPathComponent($0).path) }) else { return nil }
+    return url
+  }()
+
   static var directory: URL? {
     UserDefaults.standard.bool(forKey: "DimpleRTXDisabled") ? nil : installed
   }

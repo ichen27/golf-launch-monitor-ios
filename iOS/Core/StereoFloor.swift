@@ -26,6 +26,9 @@ struct StereoFloorResult: Codable {
     let regionCounts: [Int]
     let omittedHeights: [Double]
     let heldOutBiasPixels: [SIMD2<Double>]
+    var horizontalScaleCorrection: Double?
+    var columnJumpPixels: Double?
+    var rowJumpPixels: Double?
 
     var spread: Double {
       let heights = omittedHeights + [height]
@@ -49,6 +52,7 @@ enum StereoFloor {
     let start, step: Point
     let portrait: Bool
     let heights: ClosedRange<Double>
+    var fitHorizontalScale = false
 
     static func forMount(_ up: Ray) -> Grid? {
       if up.x < -0.65 && abs(up.y) < 0.25 {
@@ -71,6 +75,14 @@ enum StereoFloor {
         return Grid(columns: 24, rows: 20, start: Point(0.054, 0.052), step: Point(0.038, 0.046),
           portrait: false, heights: heights)
       }
+      if tilt >= 20 {
+        // On a downward-looking Trail mount the visible ground extends
+        // above the middle row. Trade the widest columns for four more
+        // rows of depth, where parallax is easier to separate from a
+        // constant lens offset. Pick the grid before looking at any fit.
+        return Grid(columns: 18, rows: 14, start: Point(0.168, 0.326), step: Point(0.038, 0.046),
+          portrait: false, heights: heights, fitHorizontalScale: true)
+      }
       return Grid(columns: 24, rows: 10, start: Point(0.054, 0.51), step: Point(0.038, 0.046),
         portrait: false, heights: heights)
     }
@@ -87,18 +99,20 @@ enum StereoFloor {
     let pixel: Point
     let quadrant: Int
     let originalSite: Bool
+    let col, row: Int
   }
 
   private struct Fit {
     var inverseHeight = 1.0
     var heightLeverage = 0.0
+    var aspect = 0.0
     // Relative scale, first radial coefficient, Ultra x/y offsets in pixels.
     var optics = Optics(1, 0, 0, 0)
 
     func project(_ base: Ray, _ shift: Ray, _ f: Point) -> Point {
       let p = base + shift * inverseHeight
       let v = Point(p.x, p.y) / p.z
-      return f * v * (optics.x + optics.y * simd_length_squared(v)) + Point(optics.z, optics.w)
+      return f * v * (optics.x + optics.y * simd_length_squared(v)) + Point(optics.z + f.x * v.x * aspect, optics.w)
     }
   }
 
@@ -136,11 +150,15 @@ enum StereoFloor {
       Double($0.main.width) * (grid.step.x / 2) * $0.ultra.fx / $0.main.fx >= 11
         && Double($0.main.height) * (grid.step.y / 2) * $0.ultra.fy / $0.main.fy >= 11
     }
+    // A shallow landscape view has little vertical parallax. A small
+    // relative x/y scale error can look like opposite height errors in
+    // the two upper corners. Select this fit by geometry before matching.
+    let trail = dense && grid.fitHorizontalScale
     var samples = [Sample](), control = [Sample]()
     for (index, pair) in pairs.enumerated() {
       let matches = correspondences(pair, grid: grid, density: dense ? 2 : 1)
       let f = Point(pair.ultra.fx, pair.ultra.fy)
-      if let fit = analyze(matches, f, index, heights) { samples.append(fit) }
+      if let fit = analyze(matches, f, index, heights, trail: trail) { samples.append(fit) }
       if dense, let fit = analyze(matches.filter(\.originalSite), f, index, heights) { control.append(fit) }
     }
     return (summarize(samples, checkBias: true), dense ? summarize(control, checkBias: false) : nil)
@@ -160,6 +178,14 @@ enum StereoFloor {
     result.regionSpreadMeters = regions
     result.residualPixels = median(samples.map(\.residual))
     // Pilot repeatability gates, not estimates of absolute error.
+    // A real step can be absorbed by the height and optical terms even
+    // when quadrant fits agree. Reject repeated abrupt disparity changes.
+    let rows = samples.compactMap(\.rowJumpPixels)
+    let columns = samples.compactMap(\.columnJumpPixels)
+    if (!rows.isEmpty && median(rows) > 0.20) || (!columns.isEmpty && median(columns) > 0.35) {
+      result.reason = "Depth changes across the setup area. Aim inside one level patch of floor."
+      return result
+    }
     guard regions <= max(0.04, 0.07 * height) else {
       result.reason = String(format: "Estimates vary by %.1f cm across the floor. Keep one surface in most of the lower view.", regions * 100)
       return result
@@ -218,15 +244,15 @@ enum StereoFloor {
         guard let pixel = match(a, b, at: Point(x, y), around: guess) else { continue }
         matches.append(Match(base: base, shift: shift, pixel: pixel - center,
           quadrant: grid.quadrant(i, j, density),
-          originalSite: i % density == 0 && j % density == 0))
+          originalSite: i % density == 0 && j % density == 0, col: i, row: j))
       }
     }
     return matches
   }
 
   private static func analyze(_ matches: [Match], _ f: Point, _ index: Int,
-    _ range: ClosedRange<Double>) -> Sample? {
-    guard matches.count >= 32, let fit = solve(matches, f, range) else { return nil }
+    _ range: ClosedRange<Double>, trail: Bool = false) -> Sample? {
+    guard matches.count >= 32, let fit = solve(matches, f, range, trail: trail) else { return nil }
     let errors = matches.map { simd_distance(fit.project($0.base, $0.shift, f), $0.pixel) }
     let inliers = zip(matches, errors).compactMap { $1 <= 1 ? $0 : nil }
     guard inliers.count >= 28, inliers.count * 3 >= matches.count * 2,
@@ -235,7 +261,7 @@ enum StereoFloor {
     for quadrant in 0..<4 {
       let subset = matches.filter { $0.quadrant != quadrant }
       let count = inliers.filter { $0.quadrant == quadrant }.count
-      guard count >= 4, let other = solve(subset, f, range) else { return nil }
+      guard count >= 4, let other = solve(subset, f, range, trail: trail) else { return nil }
       // Include all held-out matches so the full fit cannot mask a step
       // by discarding the disagreeing side as outliers.
       let errors = matches.filter { $0.quadrant == quadrant }.map {
@@ -245,19 +271,46 @@ enum StereoFloor {
       heights.append(1 / other.inverseHeight)
       biases.append(Point(median(errors.map(\.x)), median(errors.map(\.y))))
     }
-    return Sample(pairIndex: index, count: inliers.count, height: 1 / fit.inverseHeight,
+    var sample = Sample(pairIndex: index, count: inliers.count, height: 1 / fit.inverseHeight,
       residual: median(errors), optics: fit.optics, heightLeverage: fit.heightLeverage,
       regionCounts: counts, omittedHeights: heights, heldOutBiasPixels: biases)
+    if trail {
+      let dx = matches.map { $0.pixel.x - fit.project($0.base, $0.shift, f).x }
+      sample.horizontalScaleCorrection = fit.aspect
+      sample.columnJumpPixels = largestJump(matches.map(\.col), dx)
+      sample.rowJumpPixels = largestJump(matches.map(\.row), dx)
+      guard sample.columnJumpPixels != nil, sample.rowJumpPixels != nil else { return nil }
+    }
+    return sample
+  }
+
+  /// Compare adjacent four-site bands on the dense grid in each direction.
+  /// Use signed residuals along the baseline, including outliers.
+  private static func largestJump(_ sites: [Int], _ residuals: [Double]) -> Double? {
+    let count = (sites.max() ?? 0) + 1
+    guard count >= 8 else { return nil }
+    var bins = [[Double]](repeating: [], count: count)
+    for (site, dx) in zip(sites, residuals) { bins[site].append(dx) }
+    var largest: Double?
+    for i in 4...(count - 4) {
+      let left = bins[(i - 4)..<i].flatMap { $0 }
+      let right = bins[i..<(i + 4)].flatMap { $0 }
+      guard min(left.count, right.count) >= 12 else { continue }
+      largest = max(largest ?? 0, abs(median(left) - median(right)))
+    }
+    return largest
   }
 
   /// Robust reprojection fit. Eliminate the four optics terms before
   /// solving for inverse height. Reject a height indistinguishable from
   /// changing the lens model, even if the images look well registered.
-  private static func solve(_ matches: [Match], _ f: Point, _ range: ClosedRange<Double>) -> Fit? {
+  private static func solve(_ matches: [Match], _ f: Point, _ range: ClosedRange<Double>,
+    trail: Bool) -> Fit? {
     var fit = Fit()
     for _ in 0..<12 {
       var normal = simd_double4x4(diagonal: .zero)
       var cross = Optics.zero, rhs = Optics.zero
+      var horizontal = Optics.zero, scaleDepth = 0.0, scaleNormal = 0.0, scaleRHS = 0.0
       var depth = 0.0, error = 0.0
       for m in matches {
         let p = m.base + m.shift * fit.inverseHeight
@@ -268,10 +321,17 @@ enum StereoFloor {
         let w = 1 / sqrt(1 + simd_length_squared(diff) / 0.09)
         let du = (Point(m.shift.x, m.shift.y) - uv * m.shift.z) / p.z
         let radial = fit.optics.x + fit.optics.y * r2
-        let dw = f * (du * radial + uv * (2 * fit.optics.y * simd_dot(uv, du)))
+        var dw = f * (du * radial + uv * (2 * fit.optics.y * simd_dot(uv, du)))
+        dw.x += f.x * du.x * fit.aspect
         let q = f * uv
         for axis in 0...1 {
           let j = axis == 0 ? Optics(q.x, q.x * r2, 1, 0) : Optics(q.y, q.y * r2, 0, 1)
+          if trail && axis == 0 {
+            scaleNormal += w * q.x * q.x
+            scaleDepth += w * q.x * dw.x
+            scaleRHS += w * q.x * diff.x
+            horizontal += j * (w * q.x)
+          }
           for k in 0..<4 { normal[k] += j * (w * j[k]) }
           rhs += j * (w * diff[axis])
           cross += j * (w * dw[axis])
@@ -280,17 +340,25 @@ enum StereoFloor {
         error += w * simd_dot(diff, dw)
       }
       let inverse = normal.inverse
-      let leverage = depth - simd_dot(cross, inverse * cross)
+      // Eliminate the optional horizontal scale term as well. For other
+      // mounts its cross terms are zero and the original fit is unchanged.
+      let denom = trail ? scaleNormal - simd_dot(horizontal, inverse * horizontal) : 1
+      guard denom > 1e-5 * scaleNormal else { return nil }
+      let coupling = scaleDepth - simd_dot(horizontal, inverse * cross)
+      let corrected = scaleRHS - simd_dot(horizontal, inverse * rhs)
+      let leverage = depth - simd_dot(cross, inverse * cross) - coupling * coupling / denom
       guard leverage > 0.001 * depth, leverage > 0.1 else { return nil }
       fit.heightLeverage = leverage / depth
-      let step = (error - simd_dot(cross, inverse * rhs)) / leverage
+      let step = (error - simd_dot(cross, inverse * rhs) - coupling * corrected / denom) / leverage
       fit.inverseHeight += step
-      fit.optics += inverse * (rhs - step * cross)
+      let delta = (corrected - step * coupling) / denom
+      fit.aspect += delta
+      fit.optics += inverse * (rhs - step * cross - delta * horizontal)
       guard fit.inverseHeight.isFinite, simd_length(fit.optics).isFinite else { return nil }
       if abs(step) < 1e-6 { break }
     }
     guard range.contains(1 / fit.inverseHeight),
-      abs(fit.optics.x - 1) < 0.05, abs(fit.optics.y) < 0.15,
+      abs(fit.aspect) <= 0.004, abs(fit.optics.x - 1) < 0.05, abs(fit.optics.y) < 0.15,
       abs(fit.optics.z) < 8, abs(fit.optics.w) < 8 else { return nil }
     return fit
   }

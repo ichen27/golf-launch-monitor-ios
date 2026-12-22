@@ -63,12 +63,56 @@ struct SwingSpace: Codable, Equatable {
     return V3(simd_dot(d, heading), simd_dot(d, simd_cross(up, heading)), simd_dot(d, up))
   }
 
+  /// Upper bound in degrees for one analysis pixel of placement error per
+  /// floor mark, in any direction. A missing start uses the ball's fixed
+  /// ground origin. The bound is conditional on camera pose and intrinsics.
+  func aimSpread(start: Pixel?, end: Pixel, screenEdge: Bool) -> Double? {
+    guard height > 0, height.isFinite, fx > 0, fy > 0,
+      fx.isFinite, fy.isFinite, abs(simd_length(up) - 1) < 0.001 else { return nil }
+    let normal = simd_normalize(up)
+    let rx = V3(1 / fx, 0, 0), ry = V3(0, -1 / fy, 0)
+    let sx = simd_dot(normal, rx), sy = simd_dot(normal, ry)
+    typealias Mark = (point: V3, dx: V3, dy: V3)
+    func mark(_ pixel: Pixel?) -> Mark? {
+      guard let pixel else { return (origin, .zero, .zero) }
+      let r = ray(pixel)
+      let down = -simd_dot(r, normal)
+      // The exact change of the ray-plane intersection has a linear
+      // numerator. Bound its denominator over the full one-pixel disk.
+      let minDown = down - hypot(sx, sy)
+      guard minDown > 0.01 else { return nil }
+      let q = r * (height / down)
+      return (q, (height * rx + q * sx) / minDown, (height * ry + q * sy) / minDown)
+    }
+    guard let a = mark(start), let b = mark(end) else { return nil }
+    let delta = b.point - a.point
+    let axis = screenEdge ? simd_cross(delta, normal) : delta
+    let span = simd_length(axis)
+    guard span > 0, span.isFinite else { return nil }
+    let forward = axis / span, right = simd_cross(normal, forward)
+    // A transverse screen edge rotates both its axis and perturbations by
+    // 90 degrees. Measure the two input components before this rotation.
+    func error(along v: V3) -> Double {
+      let direction = screenEdge ? simd_cross(normal, v) : v
+      func bound(_ m: Mark) -> Double {
+        hypot(simd_dot(m.dx, direction), simd_dot(m.dy, direction))
+      }
+      return bound(a) + bound(b)
+    }
+    let run = span - error(along: forward)
+    guard run > 0 else { return nil }
+    return atan2(error(along: right), run) * 180 / .pi
+  }
+
   /// Reject stale or inconsistent snapshots, including sidecars edited after capture.
   static func verified(_ mount: StereoCalibration) -> Self? {
     guard mount.version == 1, let h = mount.heightMeters, let lens = mount.lens,
-      let up = mount.captureUp, abs(simd_length(up) - 1) < 0.001,
-      let address = mount.address, let pair = mount.trial.pairs.last,
-      simd_dot(V3(up.x, -up.y, up.z), simd_normalize(pair.up)) >= cos(0.751 * .pi / 180),
+      mount.trial.position == nil || mount.position == mount.trial.position,
+      let sensorUp = mount.captureUp, abs(simd_length(sensorUp) - 1) < 0.001,
+      let up = mount.groundUp, abs(simd_length(up) - 1) < 0.001,
+      let address = mount.address, let reference = mount.trial.motionReferenceUp,
+      simd_dot(V3(sensorUp.x, -sensorUp.y, sensorUp.z), simd_normalize(reference)) >= cos(0.751 * .pi / 180),
+      mount.trial.acceptsBallRadius(address.radiusMeters),
       (0.005...0.05).contains(address.radiusMeters), (0...0.102).contains(address.teeMeters),
       simd_length(address.centerMeters) <= 12, address.centerMeters.z > 0,
       abs(simd_dot(address.groundMeters, up) + h) < 0.0001,

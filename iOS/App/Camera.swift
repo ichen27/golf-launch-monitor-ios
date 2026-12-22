@@ -4,6 +4,10 @@ import UIKit
 import simd
 
 extension ExposureLimit {
+  // The stationary Main comparison uses Behind's exposure policy in every
+  // position, including when the impact tracker needs a much faster shutter.
+  var setupLimit: Self { self == .auto ? .twoMS : self }
+
   // Invalid resets the camera default. Never ask AVFoundation for an unsupported duration.
   func duration(minimum: CMTime, maximum: CMTime, frame: CMTime) -> CMTime {
     guard let milliseconds, minimum.isNumeric, maximum.isNumeric, frame.isNumeric,
@@ -12,6 +16,129 @@ extension ExposureLimit {
     let requested = CMTime(value: Int64(milliseconds), timescale: 1000)
     guard minimum <= requested else { return .invalid }
     return min(requested, maximum, frame)
+  }
+}
+
+/// Horizontal focal length in the 960-wide analysis image. Ball setup
+/// still assumes square pixels and a centered principal point. A single
+/// frame focal value does not constitute a measured stereo calibration.
+struct MainCameraOptics {
+  let focal: Double
+  let source: StereoTrial.FocalSource
+
+  var fieldOfView: Double { 360 / .pi * atan(480 / focal) }
+
+  static func format(_ device: AVCaptureDevice) -> Self {
+    let active = device.activeFormat
+    let corrected = device.isGeometricDistortionCorrectionEnabled
+      ? Double(active.geometricDistortionCorrectedVideoFieldOfView) : nil
+    return format(nominal: Double(active.videoFieldOfView), corrected: corrected)
+  }
+
+  static func format(nominal: Double, corrected: Double?) -> Self {
+    if let corrected, corrected > 0, corrected < 180 {
+      return Self(focal: 480 / tan(corrected * .pi / 360), source: .correctedFormat)
+    }
+    return Self(focal: 480 / tan(nominal * .pi / 360), source: .format)
+  }
+
+  func reading(_ sample: CMSampleBuffer, width: Int) -> Self {
+    let data = CMGetAttachment(sample, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix,
+      attachmentModeOut: nil) as? Data
+    return reading(matrix: data, width: width)
+  }
+
+  func reading(matrix: Data?, width: Int) -> Self {
+    guard width > 0, let matrix, matrix.count == MemoryLayout<simd_float3x3>.size else { return self }
+    let k = matrix.withUnsafeBytes { $0.loadUnaligned(as: simd_float3x3.self) }
+    let scaled = Double(k[0].x) * 960 / Double(width)
+    guard (100...4000).contains(scaled), k[1].y.isFinite, k[1].y > 0 else { return self }
+    return Self(focal: scaled, source: .frame)
+  }
+}
+
+/// Sensor-time evidence for one stationary regulation ball. No image bytes
+/// leave the existing preview pass. Focal length is in 1920-wide pixels.
+struct BallProbeReading {
+  let height: Double?
+  let center: Pixel
+  let time: Double
+  let up: V3
+  let focal: Double
+  let cadence: StereoCadence
+  var focalSource: StereoTrial.FocalSource?
+
+  static func landscape(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
+    cadence: StereoCadence) -> Self {
+    let fit = image.flatMap { BallSilhouette.landscapeFit($0, at: seed, up: up, focal: focal / 2) }
+    return Self(height: fit?.drop, center: fit?.center ?? seed, time: time,
+      up: up, focal: focal, cadence: cadence)
+  }
+
+  static func measure(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
+    cadence: StereoCadence) -> Self {
+    let fit = image.flatMap {
+      BallSilhouette.portraitFit($0, at: seed, up: up, focal: focal / 2, foam: nil)
+    }
+    return Self(height: fit?.height, center: fit?.ball ?? seed, time: time,
+      up: up, focal: focal, cadence: cadence)
+  }
+}
+
+/// Side setups use the same six stable contours. The two mount envelopes
+/// and cadence requirements are enforced again in the persisted trial.
+struct SideBallWindow {
+  static let prompt = "Place one regulation ball flat on the mat, without a tee. Tap its center if needed."
+  private var readings = [BallProbeReading]()
+  private var misses = 0
+  private var accepted = false
+  // The last segment means geometry and cadence passed, even when the
+  // rolling window already contains six similar silhouettes.
+  var stableCount: Int { accepted ? 6 : min(5, readings.count) }
+
+  func shouldProbe(_ candidate: Pixel, current: Pixel?) -> Bool {
+    guard let current else { return true }
+    return misses >= 4 && current.distance(candidate) > 4
+  }
+  private(set) var hint = prompt
+
+  mutating func observe(_ sample: BallProbeReading, at seed: Pixel, position: StereoCalibration.Position,
+    now: Double = ProcessInfo.processInfo.systemUptime) -> StereoTrial? {
+    accepted = false
+    guard let height = sample.height, height.isFinite, sample.center.distance(seed) <= 6,
+      (0...0.5).contains(now - sample.time), abs(simd_length(sample.up) - 1) < 0.02,
+      sample.cadence.last == sample.time, !sample.cadence.invalid
+    else {
+      readings.removeAll()
+      misses += 1
+      hint = "Tap the center of the ball. Keep its outline clear and well lit."
+      return nil
+    }
+    misses = 0
+    if let last = readings.last, !(0.03...0.50).contains(sample.time - last.time) {
+      readings.removeAll()
+    }
+    if readings.count == 6 { readings.removeFirst() }
+    while !readings.allSatisfy({ previous in
+      guard let drop = previous.height else { return false }
+      return previous.cadence.first == sample.cadence.first && previous.focalSource == sample.focalSource
+        && abs(height - drop) <= max(0.015, 0.015 * min(drop, height))
+        && sample.center.distance(previous.center) <= 3 && abs(sample.focal - previous.focal) < 0.5
+        && simd_distance(previous.up, sample.up) <= 0.006
+    }) { readings.removeFirst() }
+    readings.append(sample)
+    hint = "Hold still · \(readings.count) of 6 readings"
+    guard readings.count == 6 else { return nil }
+    guard sample.cadence.sustained240 else {
+      hint = "Waiting for steady 240 fps video."
+      return nil
+    }
+    hint = "Check the camera angle and height. Keep the whole ball in view."
+    let trial = StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
+      centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
+      focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource)
+    accepted = trial != nil
+    return trial
   }
 }
 
@@ -26,24 +153,71 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private var scanPreview = true
   private var device: AVCaptureDevice?
   private var exposureLimit = ExposureLimit.auto
+  private var recordingExposure = ExposureLimit.auto
   private var rate = 0
   private var previewing = false
   private var lastPreview = -1.0
   private var lastScan = -Double.infinity
   private var recording: Recording?
   private var portrait: PortraitMonitor?
-  private var stereoProbe: StereoProbe?
+  // AR samples Main frames as little as 32 ms apart. Request a fresh motion
+  // reading between them and restore the usual interval on every exit path.
+  private var motionInterval: Double { stereoProbe?.ar == true ? 1.0 / 60 : 0.05 }
+  private var stereoProbe: StereoProbe? {
+    didSet {
+      if stereoProbe?.ar == true || oldValue?.ar == true {
+        motion.deviceMotionUpdateInterval = motionInterval
+      }
+    }
+  }
 
   func checkStereoHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: false, done)
+  }
+
+  func checkARHandoff(_ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
+    checkHandoff(ar: true, done)
+  }
+
+  private func checkHandoff(ar: Bool, _ done: @escaping (Result<StereoProbe.Sample, Error>) -> Void) {
     queue.async { [weak self] in
       guard let self else { return }
-      let probe = StereoProbe(done: done)
+      let probe = StereoProbe(ar: ar, done: done)
       self.stereoProbe = probe
+      self.applyExposureLimit()
       self.queue.asyncAfter(deadline: .now() + 5) { [weak self, weak probe] in
         guard let self, let probe, self.stereoProbe === probe else { return }
         self.stereoProbe = nil
+        self.applyExposureLimit()
         done(.failure(Issue("Main camera timed out. Retry the check.")))
       }
+    }
+  }
+
+  /// A replacement lock has its own evidence window. Only the capture queue
+  /// mutates cadence. A gap starts a new window, never a splice of two runs.
+  final class BallProbe {
+    let seed: Pixel
+    let report: (BallProbeReading) -> Void
+    var cadence = StereoCadence()
+
+    init(_ seed: Pixel, report: @escaping (BallProbeReading) -> Void) {
+      self.seed = seed
+      self.report = report
+    }
+
+    func append(_ time: Double) {
+      if let last = cadence.last, !(time > last && time - last < 0.009) {
+        cadence = StereoCadence()
+      }
+      cadence.append(time)
+    }
+  }
+  private var ballProbe: BallProbe?
+
+  func setBallProbe(at center: Pixel?, report: @escaping (BallProbeReading) -> Void) {
+    queue.async {
+      self.ballProbe = center.map { BallProbe($0, report: report) }
     }
   }
 
@@ -138,9 +312,36 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
   }
 
+  // The trigger waits for video after contact. Match the event to the motion
+  // clock, not to the frame that finally releases the clip. At 20 Hz the
+  // same sensor reading typically appears on a dozen camera callbacks.
+  struct TrailGravity {
+    private var samples = [(time: Double, up: V3)]()
+
+    mutating func observe(frame: Double, motion: Double?, up: V3) {
+      guard let motion, motion.isFinite, motion >= 0, abs(motion - frame) <= 0.12,
+        motion > (samples.last?.time ?? -.infinity), abs(simd_length(up) - 1) < 0.025
+      else { return }
+      if samples.count == 24 { samples.removeFirst() }
+      samples.append((motion, simd_normalize(up)))
+    }
+
+    func placement(for event: ImpactCandidate, capture: CaptureInfo?) -> Calibration {
+      var placement = event.placement
+      guard let capture, !capture.demo, capture.fps == 240, !event.source.reviewOnly,
+        placement.foam == nil, placement.study?.enabled != true,
+        let nearest = samples.min(by: { abs($0.time - event.time) < abs($1.time - event.time) }),
+        abs(nearest.time - event.time) <= 0.05
+      else { return placement }
+      placement.up = nearest.up
+      return placement
+    }
+  }
+
   private final class Watch {
     var club: String
     let edits: ClubEdits
+    var gravity = TrailGravity()
     var impactInfo: CaptureInfo?
     var pulse = ImpactPulse()
     var recovery = ImpactRecovery()
@@ -216,7 +417,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     ) {
       self.club = club
       self.edits = edits
-      self.temporal = setup.foam == nil && setup.study?.enabled != true ? RTXPack.directory.flatMap { directory in
+      self.temporal = setup.foam == nil ? RTXPack.temporalDirectory.flatMap { directory in
         try? RTXLiveCue(model: RTXTrigger(directory: directory, view: "trail"))
       } : nil
       self.tracker = PlacementTracker(zone: zone, setup: setup)
@@ -326,7 +527,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     watch?.late += 1
   }
 
-  private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3) {
+  private func monitorFrame(_ pixel: CVPixelBuffer, _ pts: CMTime, _ up: V3, motionTime: Double?) {
     guard let watch else { return }
     applyClubEdit(watch)
     do {
@@ -343,8 +544,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.review = TrailReview()
         watch.temporal?.reset()
         watch.impactInfo = nil
+        watch.gravity = TrailGravity()
         watch.lastReset = time
       }
+      watch.gravity.observe(frame: time, motion: motionTime, up: up)
       watch.recordTiming(time, rate: rate)
       if let peak = watch.evidence.observe(pixel, at: time),
         watch.tracker.setup.foam == nil, watch.tracker.setup.study?.enabled != true {
@@ -416,10 +619,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         watch.log.record(
           selected.source.rawValue, frame: selected.time, value: Double(frames.count))
         let capture = watch.impactInfo ?? config
+        let placement = watch.gravity.placement(for: selected, capture: capture)
         let club = watch.club
         DispatchQueue.main.async {
           watch.done(
-            .success((frames, selected.placement, capture, selected.source, selected.time, club)))
+            .success((frames, placement, capture, selected.source, selected.time, club)))
         }
       }
       // Reuse compressed frames without draining the encoder. An uncalibrated
@@ -558,11 +762,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func setExposureLimit(_ limit: ExposureLimit) {
     queue.async {
       guard self.watch == nil, self.recording == nil else { return }
-      self.applyExposureLimit(limit)
+      self.recordingExposure = limit
+      self.applyExposureLimit()
     }
   }
 
-  private func applyExposureLimit(_ limit: ExposureLimit) {
+  private func applyExposureLimit() {
+    let limit = stereoProbe == nil ? recordingExposure : recordingExposure.setupLimit
     guard let d = device, d.isExposureModeSupported(.continuousAutoExposure) else { return }
     do { try d.lockForConfiguration() } catch { return }
     defer { d.unlockForConfiguration() }
@@ -586,11 +792,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       do {
         if self.device == nil { try self.configure(stereoCheck: stereoCheck) }
         // Format and preset changes reset the auto-exposure ceiling.
-        self.applyExposureLimit(exposureLimit)
+        self.recordingExposure = exposureLimit
+        self.applyExposureLimit()
         guard self.motion.isDeviceMotionAvailable else {
           throw Issue("Motion sensors unavailable.")
         }
-        self.motion.deviceMotionUpdateInterval = 0.05
+        self.motion.deviceMotionUpdateInterval = self.motionInterval
         self.motion.startDeviceMotionUpdates()
         self.lastPreview = -1
         self.lastScan = -Double.infinity
@@ -608,6 +815,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.portrait?.stop()
       self.portrait = nil
       self.portraitPreview = nil
+      self.ballProbe = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -672,7 +880,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if connection.isVideoStabilizationSupported {
           connection.preferredVideoStabilizationMode = .off
         }
-        if stereoCheck && connection.isCameraIntrinsicMatrixDeliverySupported {
+        if (rate == 240 || stereoCheck) && connection.isCameraIntrinsicMatrixDeliverySupported {
           connection.isCameraIntrinsicMatrixDeliveryEnabled = true
         }
         if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
@@ -729,20 +937,26 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let g = deviceMotion?.gravity
     let up = g.map { V3($0.y, -$0.x, $0.z) } ?? .zero
     if let probe = stereoProbe, let device,
-      let result = probe.read(sample, device: device, connection: connection, rate: rate, up: up) {
+      let result = probe.read(sample, device: device, connection: connection,
+        rate: rate, up: up, motionTime: deviceMotion?.timestamp) {
       stereoProbe = nil
+      applyExposureLimit()
       probe.done(result)
     }
     if let r = recording, !r.append(sample, up: up, motionTimestamp: deviceMotion?.timestamp) {
       finish()
     }
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
-    if !scanPreview, portrait == nil, sweep == nil, recording == nil {
+    let setupPreview = !scanPreview && portrait == nil && sweep == nil && recording == nil
+    if setupPreview {
       portraitPreview?(pixel, pts.seconds)
     }
+    let sideSetup = scanPreview && watch == nil && recording == nil && sweep == nil
+    let probe = (setupPreview || sideSetup) && stereoProbe == nil && rate == 240 ? ballProbe : nil
+    probe?.append(pts.seconds)
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
-    monitorFrame(pixel, pts, up)
+    monitorFrame(pixel, pts, up, motionTime: deviceMotion?.timestamp)
     guard !previewing, pts.seconds - lastPreview > 0.078,
       let d = device, let info = config
     else { return }
@@ -751,7 +965,8 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let driver = activeWatch?.club == "Driver" && regulation == true
     let compatible = !info.demo && info.fps == 240 && info.width == 1920 && info.height == 1080
       && activeWatch?.tracker.setup.study?.enabled != true
-    let f = 480 / tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
+    let optics = MainCameraOptics.format(d).reading(sample, width: CVPixelBufferGetWidth(pixel))
+    let f = optics.focal
     // Reacquire on the next preview while waiting. Once armed the fast
     // center check runs on every frame and the detector only verifies it.
     let interval = watch?.event == .waiting ? 0.078 : 0.15
@@ -767,10 +982,22 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let portraitFrame = !scanPreview
     let monitor = portrait
     let heightProbe = monitor?.heightProbe(up: up)
-    previewQueue.async {
+    let cadence = probe?.cadence
+    let motionTime = deviceMotion?.timestamp
+    previewQueue.async { [weak probe] in
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
-      guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
+      let native = self.context.createCGImage(image, from: image.extent)
+      // Share the native frame and the single-in-flight preview throttle.
+      // Never fit a silhouette on the 240 fps callback queue.
+      if let seed = probe?.seed, let cadence {
+        let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
+        let fit = portraitFrame ? BallProbeReading.measure : BallProbeReading.landscape
+        var reading = fit(fresh ? native : nil, seed, pts.seconds, up, f * 2, cadence)
+        reading.focalSource = optics.source
+        DispatchQueue.main.async { [weak probe, reading] in probe?.report(reading) }
+      }
+      guard let frame = native else { return }
       if let (measure, id) = heightProbe, let monitor {
         let drop = measure(frame)
         self.queue.async {

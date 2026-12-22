@@ -467,6 +467,9 @@ struct Analysis: Codable {
   var ironSpeedMPH, ironLateralMM, ironHeightMM: Double?
   var horizontalDelivery: HorizontalDelivery?
   var projectionClub: String?
+  #if os(iOS)
+    var live3D: LiveBall3D?
+  #endif
 }
 
 protocol BurstDetector: AnyObject {

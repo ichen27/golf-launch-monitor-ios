@@ -4,7 +4,7 @@ Use the same right-handed golfer, both hand meshes, grip, seven-iron, motion and
 
 The source of truth is the versioned range rig. The USD range references it directly. Blender imports it once for both indoor sets. The two Blender scenes share the same live collection of player, equipment and camera objects. The ball centres start at 21.335 mm above a common ground plane. A 10.5 mm stance pad brings the home room floor under the feet up to the level of the mat.
 
-Use [the four-location Omniverse capture](OMNIVERSE-VENUES.md) for new comparisons. The following steps produce its source assets and the earlier two-renderer baseline.
+Use [the coupled four-scene reference](OMNI-FULL-SCENE.md) for new comparisons. The following steps produce source assets for the [earlier four-location capture](OMNIVERSE-VENUES.md) and the two-renderer baseline.
 
 ## Reproduce with private study assets
 

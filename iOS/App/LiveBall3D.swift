@@ -1,0 +1,494 @@
+import Accelerate
+import AVFoundation
+import Foundation
+import simd
+
+/// One immutable measurement for every live regulation shot. A trigger chooses
+/// a window only. All launches, replays and no-reads share the same timed pixels,
+/// rest position and physical coordinate system.
+struct LiveBall3D: Codable {
+  static let version = "ball-3d-v1"
+  let model: String
+  let position: StereoCalibration.Position
+  let calibration: String
+  let trialID: UUID?
+  let event: Double
+  let readout: Double
+  let space: SwingSpace?
+  let observations: [SwingObservation]
+  let airborne: AirborneTrack?
+  let issue: String?
+  struct AddressCheck: Codable {
+    let raw, fitted: Pixel
+    let expectedDiameter, fittedDiameter: Double
+  }
+  var addressCheck: AddressCheck?
+  var weightsSHA256: String?
+  var shotID: UUID?
+
+  /// Replays bind the saved result to its own frame sequence and mount.
+  /// A refined ray can change rest position, never pose, scale or intrinsics.
+  func verifiedSpace(for id: UUID, at view: StereoCalibration.Position,
+    mount: StereoCalibration?, camera: Calibration? = nil) -> SwingSpace? {
+    guard model == Self.version, shotID == id, position == view,
+      event.isFinite, event >= 0, abs(readout) <= 1 / 240.0,
+      let space, let heading = space.forward, abs(simd_length(heading) - 1) < 1e-5,
+      abs(simd_dot(space.up, heading)) < 1e-5, abs(simd_length(space.up) - 1) < 1e-5,
+      (0.10...2.50).contains(space.height), abs(space.radius - radius) < 1e-6,
+      abs(simd_dot(space.up, space.origin) + space.height) < 1e-5,
+      let p = space.project(space.rest), (-0.5...959.5).contains(p.x), (-0.5...539.5).contains(p.y),
+      observations.count <= 128,
+      observations.allSatisfy({ $0.usable && abs($0.time) <= 0.15 }) else { return nil }
+    if let fit = airborne {
+      guard fit.points.count >= 4, fit.points.count <= observations.count,
+        fit.points.allSatisfy({ point in
+          observations.contains { $0.time == point.time && $0.pixel == point.pixel }
+        }) else { return nil }
+    }
+    if let trialID {
+      guard let mount, mount.trial.id == trialID, mount.position == view,
+        calibration == mount.trial.sourceName, let original = SwingSpace.verified(mount),
+        original.up == space.up, original.height == space.height,
+        original.fx == space.fx, original.fy == space.fy, original.cx == space.cx, original.cy == space.cy,
+        let raw = mount.address?.pixel960, (addressCheck?.raw ?? p).distance(raw) < 0.01,
+        p.distance(raw) < 0.01 || (addressCheck?.fitted.distance(p) ?? 1) < 0.01,
+        simd_distance(original.rest - original.origin, space.rest - space.origin) < 1e-5
+      else { return nil }
+    } else {
+      guard calibration == "Manual", mount?.heightMeters == nil, space.fx == space.fy,
+        (100...4000).contains(space.fx), space.cx == 479.5, space.cy == 269.5 else { return nil }
+      if var camera {
+        // Manual setups have no trial ID. Reproduce only the camera geometry
+        // from the original marks and pose, never a new flight estimate.
+        let raw = addressCheck?.raw ?? p
+        guard abs(camera.readout - readout) < 1e-6,
+          camera.ball.distance(raw) < 0.01 || camera.ball.distance(p) < 0.01,
+          raw.distance(p) < 0.01 || (addressCheck?.fitted.distance(p) ?? 1) < 0.01
+        else { return nil }
+        camera.ball = raw
+        let snapshot = Setup(position: view, measured: nil, manual: true, camera: camera,
+          hasAim: view == .behind || camera.matStart != nil)
+        guard let original = try? snapshot.resolve(refined: p), let aim = original.forward,
+          abs(original.fx - space.fx) < 1e-5, abs(original.height - space.height) < 1e-5,
+          simd_distance(original.up, space.up) < 1e-5, simd_distance(aim, heading) < 1e-5,
+          simd_distance(original.rest, space.rest) < 1e-5,
+          simd_distance(original.origin, space.origin) < 1e-5 else { return nil }
+      }
+    }
+    return space
+  }
+
+  struct Setup {
+    let position: StereoCalibration.Position
+    let measured: StereoCalibration?
+    let manual: Bool
+    let camera: Calibration
+    // An omitted first point means the second tap was explicitly made
+    // relative to the floor under the ball. An aim must never be synthesized.
+    let hasAim: Bool
+
+    func resolve(refined: Pixel? = nil) throws -> SwingSpace {
+      guard camera.foam == nil, abs(camera.readout) <= 1.0 / 240,
+        (0...Calibration.maximumTee).contains(camera.tee),
+        (-0.5...959.5).contains(camera.ball.x), (-0.5...539.5).contains(camera.ball.y),
+        abs(simd_length(camera.up) - 1) < 0.025
+      else { throw Issue("3D setup incomplete. Recheck the lens, tee and ball.") }
+      var base: SwingSpace
+      if let measured, !manual {
+        guard measured.position == position, measured.trial.recordOnly != true,
+          let address = measured.address, address.pixel960.distance(camera.ball) < 0.01,
+          abs(address.teeMeters - camera.tee) < 0.00001,
+          abs(address.radiusMeters - radius) < 0.00001,
+          let up = measured.captureUp, simd_distance(up, simd_normalize(camera.up)) < 0.001,
+          let verified = SwingSpace.verified(measured)
+        else { throw Issue(measured.invalidationReason ?? "Repeat camera setup. The shot no longer matches the scan.") }
+        base = verified
+      } else {
+        guard manual, measured?.heightMeters == nil, (0.10...2.5).contains(camera.height), (100...4000).contains(camera.focal),
+          camera.k1 == 0, camera.height > camera.tee + radius
+        else { throw Issue("Set the lens height or repeat camera setup.") }
+        let up = simd_normalize(camera.up)
+        let ray = camera.ray(camera.ball)
+        let rise = camera.tee + radius
+        let down = -simd_dot(up, ray)
+        guard down > 0.01 else { throw Issue("Place the resting ball below the horizon.") }
+        let rest = ray * ((camera.height - rise) / down)
+        guard simd_length(rest) <= 12, rest.z > 2 * radius else {
+          throw Issue("Check the lens height and distance to the ball.")
+        }
+        base = SwingSpace(fx: camera.focal, fy: camera.focal, cx: 479.5, cy: 269.5, up: up,
+          height: camera.height, origin: rest - rise * up, radius: radius, forward: nil, rest: rest)
+      }
+      if let refined {
+        let ray = base.ray(refined)
+        let down = -simd_dot(base.up, ray)
+        let rise = camera.tee + base.radius
+        guard down > 0.01 else { throw Issue("The ball center is above the mat horizon.") }
+        let rest = ray * ((base.height - rise) / down)
+        guard rest.z > 2 * base.radius, simd_length(rest) <= 12 else {
+          throw Issue("The resting ball is outside the calibrated view.")
+        }
+        base = SwingSpace(fx: base.fx, fy: base.fy, cx: base.cx, cy: base.cy,
+          up: base.up, height: base.height, origin: rest - rise * base.up,
+          radius: base.radius, forward: nil, rest: rest)
+      }
+      guard hasAim else { throw Issue("Align the target on the mat for 3D direction.") }
+      // A tap on the address ball refers to the mat directly below its
+      // center. A ray through the elevated center intersects the mat farther away.
+      let start = camera.matStart.flatMap { p in
+        camera.screenEdge != true && p.distance(camera.ball) <= 3 ? nil : p
+      }
+      let heading = try LiveBall3D.direction(camera, start: start, in: base)
+      return SwingSpace(fx: base.fx, fy: base.fy, cx: base.cx, cy: base.cy, up: base.up,
+        height: base.height, origin: base.origin, radius: base.radius, forward: heading, rest: base.rest)
+    }
+  }
+
+  /// Run the same angular sensitivity check at setup, before capturing a
+  /// swing. Two independent marks need no assumed address or ball location.
+  static func checkAim(_ camera: Calibration, mount: StereoCalibration? = nil) throws {
+    guard let start = camera.matStart else { throw Issue("Mark both ends of the target line.") }
+    let lens = mount?.heightMeters == nil ? nil : mount?.lens
+    let up = lens == nil ? camera.up : mount?.groundUp ?? camera.up
+    guard abs(simd_length(up) - 1) < 0.025 else { throw Issue("Keep the stand steady.") }
+    let base = SwingSpace(fx: lens.map { $0.fx / 2 } ?? camera.focal,
+      fy: lens.map { $0.fy / 2 } ?? camera.focal,
+      cx: lens.map { ($0.cx - 0.5) / 2 } ?? 479.5,
+      cy: lens.map { ($0.cy - 0.5) / 2 } ?? 269.5, up: simd_normalize(up),
+      height: mount?.heightMeters ?? camera.height, origin: .zero,
+      radius: radius, forward: nil, rest: .zero)
+    _ = try direction(camera, start: start, in: base)
+  }
+
+  private static func direction(_ camera: Calibration, start: Pixel?, in base: SwingSpace) throws -> V3 {
+    // Use the actual per-axis focal lengths and principal point at 240 fps
+    // for BOTH taps. The preview's nominal heading can differ after a handoff.
+    func floor(_ p: Pixel) throws -> V3 {
+      let ray = base.ray(p), down = -simd_dot(ray, base.up)
+      guard (-0.5...959.5).contains(p.x), (-0.5...539.5).contains(p.y), down > 0.01 else {
+        throw Issue("Align the target using two marks below the horizon.")
+      }
+      return ray * (base.height / down)
+    }
+    let a = try start.map(floor) ?? base.origin
+    let edge = try floor(camera.target) - a
+    let vector = camera.screenEdge == true ? simd_cross(edge, base.up) : edge
+    guard (0.20...12).contains(simd_length(vector)) else {
+      throw Issue("Place the target marks farther apart on the same level surface.")
+    }
+    guard let uncertainty = base.aimSpread(start: start, end: camera.target,
+      screenEdge: camera.screenEdge == true), uncertainty <= 2 else {
+      throw Issue("Align again. Spread the two marks farther apart to reduce direction error.")
+    }
+    let heading = simd_normalize(vector)
+    guard abs(simd_dot(heading, base.up)) < 0.001 else {
+      throw Issue("Check the level of the target marks.")
+    }
+    return heading
+  }
+
+  static func measure(_ setup: Setup, event: Double, frames: [FlightDetector.Frame],
+    blocked: String? = nil, shotID: UUID? = nil) -> Self {
+    let source = setup.manual ? "Manual" : setup.measured?.trial.sourceName ?? "Missing"
+    var space: SwingSpace?
+    var observations = [SwingObservation]()
+    var flight: AirborneTrack?
+    var addressCheck: AddressCheck?
+    func finish(_ message: String?) -> Self {
+      Self(model: version, position: setup.position, calibration: source,
+        trialID: setup.manual ? nil : setup.measured?.trial.id,
+        event: event.isFinite ? event : 0, readout: setup.camera.readout.isFinite ? setup.camera.readout : 0,
+        space: space, observations: observations, airborne: flight, issue: message, addressCheck: addressCheck,
+        weightsSHA256: FlightDetector.fingerprint, shotID: shotID)
+    }
+    if let blocked { return finish(blocked) }
+    var geometry: SwingSpace
+    do { geometry = try setup.resolve() }
+    catch { return finish(error.localizedDescription) }
+    space = geometry
+    guard event.isFinite, event >= 0, frames.count >= 7, frames.count <= 40,
+      frames.allSatisfy({ $0.time.isFinite && $0.luma.count == 960 * 540 }),
+      frames.first!.time <= -0.006, frames.last!.time >= 0.015,
+      zip(frames, frames.dropFirst()).allSatisfy({ (0.003...0.0054).contains($1.time - $0.time) })
+    else { return finish("Missing or irregular 240 fps frames near impact.") }
+    // A fresh pre-impact silhouette checks the address independently of
+    // the trigger. Never change the measured height to fit a moving ball.
+    let diameter = 2 * geometry.radius * sqrt(geometry.fx * geometry.fy) / geometry.rest.z
+    let center = setup.camera.ball
+    if let prior = frames.last(where: { (-0.060 ... -0.006).contains($0.time) }),
+      let fit = FlightDetector.restFit(prior.luma, center: center, expected: diameter) {
+      addressCheck = AddressCheck(raw: center, fitted: fit.center, expectedDiameter: diameter,
+        fittedDiameter: fit.diameter)
+      guard abs(fit.diameter - diameter) <= max(2.0, 0.24 * diameter),
+        center.distance(fit.center) <= max(2.0, 0.2 * diameter)
+      else { return finish("Ball size or position changed. Check the tee and lens height.") }
+      do { geometry = try setup.resolve(refined: fit.center) }
+      catch { return finish(error.localizedDescription) }
+      space = geometry
+    }
+    guard let detector = FlightDetector.installed else { return finish("3D ball detector unavailable.") }
+    observations = detector.observe(frames, in: geometry, readout: setup.camera.readout)
+    let result = AirborneTrack.assess(observations, in: geometry)
+    flight = result.track
+    if let issue = result.issue { return finish(issue.message) }
+    guard let flight, !flight.lowConfidence else { return finish("Uncertain 3D depth. Keep more of the flight visible.") }
+    let resolved = finish(nil)
+    guard resolved.launch != nil else { return finish("Check target direction and the impact frame.") }
+    return resolved
+  }
+
+  var launch: Launch? {
+    guard model == Self.version, issue == nil, let airborne, !airborne.lowConfidence,
+      let space, let v = space.world(space.origin + airborne.velocity),
+      v.x > 0, v.z > 0, event + airborne.impactTime >= 0
+    else { return nil }
+    let speed = simd_length(v) / 0.44704
+    guard (1...230).contains(speed) else { return nil }
+    return Launch(mph: speed, elevation: atan2(v.z, hypot(v.x, v.y)) * 180 / .pi,
+      direction: atan2(v.y, v.x) * 180 / .pi, impactSeconds: event + airborne.impactTime,
+      medianPixelError: airborne.residualPixels)
+  }
+
+  var detections: [Detection] {
+    let inliers = airborne.map { Set($0.points.map(\.time)) }
+    return observations.filter { inliers?.contains($0.time) ?? true }.map {
+      Detection(pixel: $0.pixel, diameter: $0.diameter ?? 0, time: event + $0.time,
+        probability: $0.confidence)
+    }
+  }
+
+  /// Spin is a separate downstream estimate. Missing spin never replaces
+  /// 3D motion or produces a carry or score.
+  var estimatedSpin: SpinReading {
+    guard let launch else { return .none(issue ?? "3D launch unavailable.") }
+    return SpinModels.current?.estimate(launch) ?? .none("3D launch saved. Spin unavailable for this launch.")
+  }
+
+  func projection(spin: SpinReading) -> RegulationProjection? {
+    guard let launch, let rpm = spin.rpm, let axis = spin.axisDegrees,
+      spin.source != .unavailable, (0...16000).contains(rpm), abs(axis) <= 180 else { return nil }
+    return RegulationFlight.flight(.init(mph: launch.mph, elevation: launch.elevation,
+      direction: launch.direction, rpm: rpm, axis: axis), optical: spin.source == .optical)
+  }
+
+  func analysis(times: [Double], spin: SpinReading) -> Analysis {
+    var result = Analysis(times: times, track: detections, launch: launch,
+      status: issue ?? (spin.source == .unavailable ? spin.reason : "3D launch · \(calibration) height"),
+      spin: spin, detectorName: Self.version)
+    result.live3D = self
+    return result
+  }
+}
+
+extension LiveBall3D {
+  static func lead(_ burst: StrikeCapture, manual: Bool) -> Self {
+    let rest = burst.samples.first
+    let placement = burst.placement
+    var camera = Calibration.initial
+    camera.up = burst.sensorUp
+    camera.focal = 480 / tan(burst.fov * .pi / 360)
+    camera.height = Double(placement?.lensCM ?? 0) / 100
+    camera.tee = Double(placement?.teeMM ?? 0) / 1000
+    camera.readout = burst.assumedReadoutSeconds
+    if let rest { camera.ball = Pixel(rest.x, rest.y) }
+    camera.matStart = placement?.first
+    if let target = placement?.second { camera.target = target }
+    let setup = Setup(position: .lead, measured: burst.stereo, manual: manual,
+      camera: camera, hasAim: placement?.first != nil && placement?.second != nil)
+    let index = burst.departure
+    guard let rest, burst.frames.indices.contains(index), index >= 2,
+      burst.frames[index - 1].time == rest.time, burst.width == 960, burst.height == 540
+    else { return measure(setup, event: 0, frames: [], blocked: "Keep the ball still before the swing.",
+      shotID: burst.id) }
+    let event = burst.frames[index].time
+    var frames = [FlightDetector.Frame]()
+    for frame in burst.frames[(index - 2)..<min(index + 25, burst.frames.count)] {
+      var luma = [UInt8](frame.pixels)
+      if burst.videoRangeLuma == true, !expandVideoRange(&luma) {
+        return measure(setup, event: event, frames: [], blocked: "Invalid launch frames.", shotID: burst.id)
+      }
+      frames.append((time: frame.time - event, luma: luma))
+    }
+    return measure(setup, event: event, frames: frames, shotID: burst.id)
+  }
+
+  /// AVFoundation writes the compressed watch buffer starting at its first
+  /// sample. Keep Trail PTS on the movie clock and Behind on its clip clock.
+  private static func movie(_ url: URL, id: UUID, setup: Setup, offset: Double, portrait: Bool)
+    async throws -> (reading: Self, times: [Double]) {
+    let asset = AVURLAsset(url: url)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first,
+      try await track.load(.naturalSize) == CGSize(width: 1920, height: 1080)
+    else { throw Issue("3D launch requires the native 1080p Main camera view.") }
+    let range = try await track.load(.timeRange)
+    let first = range.start.seconds
+    guard first.isFinite, offset >= 0, offset <= range.duration.seconds else {
+      throw Issue("The impact marker falls outside the recording.")
+    }
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    ])
+    output.alwaysCopiesSampleData = false
+    let from = max(first, first + offset - 0.011)
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 60000),
+      duration: CMTime(seconds: first + offset + 0.103 - from, preferredTimescale: 60000))
+    guard reader.canAdd(output) else { throw Issue("Cannot decode the launch window.") }
+    reader.add(output)
+    guard reader.startReading() else { throw reader.error ?? Issue("Unable to read the launch window.") }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    let event = portrait ? offset : offset + first
+    var frames = [FlightDetector.Frame]()
+    var times = [Double]()
+    while let sample = output.copyNextSampleBuffer() {
+      try Task.checkCancellation()
+      let t = sample.presentationTimeStamp.seconds - (portrait ? first : 0)
+      guard t.isFinite, t > (times.last ?? -.infinity), frames.count < 40,
+        let pixel = sample.imageBuffer, let image = luma(pixel)
+      else { throw Issue("Invalid video timing or resolution near impact.") }
+      frames.append((t - event, image))
+      times.append(t)
+    }
+    guard reader.status == .completed, times.count >= 2 else {
+      throw reader.error ?? Issue("Missing impact frames.")
+    }
+    return (measure(setup, event: event, frames: frames, shotID: id), times)
+  }
+
+  static func luma(_ pixel: CVPixelBuffer) -> [UInt8]? {
+    guard CVPixelBufferGetPlaneCount(pixel) == 2,
+      CVPixelBufferGetWidthOfPlane(pixel, 0) == 1920, CVPixelBufferGetHeightOfPlane(pixel, 0) == 1080,
+      CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess else { return nil }
+    defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddressOfPlane(pixel, 0) else { return nil }
+    var input = vImage_Buffer(data: base, height: 1080, width: 1920,
+      rowBytes: CVPixelBufferGetBytesPerRowOfPlane(pixel, 0))
+    var pixels = [UInt8](repeating: 0, count: 960 * 540)
+    let code = pixels.withUnsafeMutableBytes { bytes -> vImage_Error in
+      var output = vImage_Buffer(data: bytes.baseAddress, height: 540, width: 960, rowBytes: 960)
+      return vImageScale_Planar8(&input, &output, nil, vImage_Flags(kvImageNoFlags))
+    }
+    guard code == kvImageNoError else { return nil }
+    switch CVPixelBufferGetPixelFormatType(pixel) {
+    case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange: return pixels
+    case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange: return expandVideoRange(&pixels) ? pixels : nil
+    default: return nil
+    }
+  }
+
+  // The training images and detector thresholds use full-range 8-bit
+  // luma. Only video-range 420v buffers need their 16...235 values expanded.
+  private static let videoTable = (0...255).map { value in
+    UInt8(clamping: Int((Double(value - 16) * 255 / 219).rounded()))
+  }
+
+  static func expandVideoRange(_ pixels: inout [UInt8]) -> Bool {
+    guard pixels.count == 960 * 540 else { return false }
+    var output = [UInt8](repeating: 0, count: pixels.count)
+    let code = pixels.withUnsafeMutableBytes { source in
+      output.withUnsafeMutableBytes { target -> vImage_Error in
+        var a = vImage_Buffer(data: source.baseAddress, height: 540, width: 960, rowBytes: 960)
+        var b = vImage_Buffer(data: target.baseAddress, height: 540, width: 960, rowBytes: 960)
+        return vImageTableLookUp_Planar8(&a, &b, videoTable, vImage_Flags(kvImageNoFlags))
+      }
+    }
+    guard code == kvImageNoError else { return false }
+    pixels = output
+    return true
+  }
+
+  /// Marked-ball mode uses only measured textures at the accepted 3D
+  /// inliers. Undo row timing to find the corresponding source frames.
+  private func markedSpin(_ shot: Shot) async throws -> SpinReading? {
+    guard let launch, let space, let models = SpinModels.current else { return nil }
+    let hits = detections.filter { $0.time >= launch.impactSeconds && (4...45).contains($0.diameter) }
+      .prefix(16)
+    guard hits.count >= 8, let first = hits.first, let last = hits.last else { return nil }
+    let asset = AVURLAsset(url: shot.movie)
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+    ])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { return nil }
+    reader.add(output)
+    let from = max(0, first.time - 0.006)
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 60000),
+      duration: CMTime(seconds: last.time + 0.006 - from, preferredTimescale: 60000))
+    guard reader.startReading() else { return nil }
+    defer { if reader.status == .reading { reader.cancelReading() } }
+    var patches = [BallPatch]()
+    while let sample = output.copyNextSampleBuffer() {
+      try Task.checkCancellation()
+      let time = sample.presentationTimeStamp.seconds
+      if let hit = hits.first(where: {
+        abs($0.time - readout * (($0.pixel.y + 0.5) / 540 - 0.5) - time) < 0.0002
+      }), let image = sample.imageBuffer, let patch = BallPatch(image, hit) {
+        patches.append(patch)
+      }
+    }
+    guard reader.status == .completed else { return nil }
+    var setup = shot.calibration
+    setup.up = space.up
+    setup.focal = space.fx
+    setup.height = space.height
+    setup.ball = space.project(space.rest) ?? setup.ball
+    let votes = RotationFit.votes(patches, launch: launch, setup: setup, ranker: models.optical)
+    return AutomaticSpin.optical(votes)
+  }
+
+  static func trail(_ shot: Shot, offset: Double, manual: Bool, moved: Bool) async throws -> Analysis {
+    let setup = Setup(position: .trail, measured: shot.capture.stereo, manual: manual,
+      camera: shot.calibration, hasAim: shot.calibration.matStart != nil)
+    guard !moved, shot.capture.fps == 240 else {
+      let message = moved ? "Phone moved. Repeat camera setup." : "3D launch requires 240 fps."
+      let withheld = measure(setup, event: offset, frames: [], blocked: message, shotID: shot.id)
+      return withheld.analysis(times: [], spin: .none(message))
+    }
+    let (result, times) = try await movie(shot.movie, id: shot.id, setup: setup, offset: offset, portrait: false)
+    let spin: SpinReading
+    if shot.calibration.opticalOnly == true, result.launch != nil {
+      spin = (try? await result.markedSpin(shot))
+        ?? .none("Marked ball · rotation unclear. Launch saved without scoring.")
+    } else { spin = result.estimatedSpin }
+    return result.analysis(times: times, spin: spin)
+  }
+
+  static func behind(_ clip: FullSwingClip, frame: Int?) async throws -> PortraitAnalysis {
+    guard let clock = clip.clock?.seconds, clip.upRaw.count == 3,
+      let alignment = clip.alignment, let h = clip.lensCM, let tee = clip.teeMM,
+      !clip.mountChanged, !clip.interrupted, let auto = clip.automatic,
+      auto.reviewOnly != true, let ball = auto.ballRaw, ball.distance(alignment.ballRaw) < 0.01,
+      let trigger = auto.offsetSeconds, let nearest = clock.indices.min(by: {
+        abs(clock[$0] - trigger) < abs(clock[$1] - trigger)
+      }), clock.indices.contains(frame ?? nearest)
+    else { throw Issue("No stationary 3D setup or impact marker. Video saved.") }
+    let index = frame ?? nearest
+    var setup = Calibration.initial
+    setup.up = V3(clip.upRaw)
+    setup.focal = clip.focalPixels / 2
+    setup.height = Double(h) / 100
+    setup.tee = Double(tee) / 1000
+    setup.readout = clip.configuredReadoutSeconds ?? 0
+    setup.ball = ball
+    let line = auto.zone?.targetLine
+    setup.matStart = line?.nearRaw
+    setup.target = line?.farRaw ?? alignment.targetRaw
+    let context = Setup(position: .behind, measured: clip.capture.stereo,
+      manual: clip.capture.stereo?.heightMeters == nil && (auto.lensReferenceMeters != nil || auto.zone == nil),
+      camera: setup, hasAim: auto.zone == nil || line != nil)
+    let (reading, _) = try await movie(clip.movie, id: clip.id, setup: context, offset: clock[index], portrait: true)
+    let spin = reading.estimatedSpin
+    var result = PortraitAnalysis(clipID: clip.id, model: version, frame: index, manual: frame != nil,
+      addressRefined: reading.addressCheck != nil && reading.issue == nil,
+      values: reading.launch.map { [$0.mph, $0.elevation, $0.direction] } ?? [],
+      track: [], optical: nil, flight: reading.projection(spin: spin))
+    result.live3D = reading
+    result.fitErrorPixels = reading.airborne?.residualPixels
+    if frame == nil, (auto.coverSeconds ?? 0) > 0.040 || abs(trigger - clock[index]) > 1.5 / 240 {
+      result.timingUncertain = true
+    }
+    return result
+  }
+}

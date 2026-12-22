@@ -128,6 +128,8 @@ struct CameraSetupActions: View {
 
   var body: some View {
     VStack(spacing: 10) {
+      Button(title) { open(false) }
+        .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
       Button { open(true) } label: {
         Label("Optional AR mat scan", systemImage: "viewfinder")
           .frame(maxWidth: .infinity, minHeight: 46)
@@ -135,8 +137,6 @@ struct CameraSetupActions: View {
       .font(.subheadline.bold()).foregroundStyle(accent)
       .background(accent.opacity(0.12), in: Capsule())
       .buttonStyle(.plain).accessibilityIdentifier("scanGround")
-      Button(title) { open(false) }
-        .buttonStyle(GoButton()).accessibilityIdentifier("setUpCamera")
     }
     .padding(.horizontal, 22).padding(.vertical, 12)
   }
@@ -270,7 +270,7 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
-      CameraSetupActions(title: position == .trail ? "Stereo setup · Standard Trail" : "Set up with stereo") { scan in
+      CameraSetupActions(title: "Set up with ball") { scan in
         let camera = position.camera
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }

@@ -2,20 +2,21 @@ import SwiftUI
 import simd
 
 struct SwingReviewButton: View {
-  let mount: StereoCalibration
+  let mount: StereoCalibration?
+  var live3D: LiveBall3D? = nil
   let source: () throws -> SwingSource
   @State private var showing = false
 
   var body: some View {
-    if mount.heightMeters != nil {
-      if mount.address != nil {
+    if live3D != nil || mount?.heightMeters != nil {
+      if live3D != nil ? live3D?.space != nil : mount?.address != nil {
         Button { showing = true } label: {
           Label("Review in 3D", systemImage: "view.3d").font(.headline)
             .frame(maxWidth: .infinity, minHeight: 46)
         }.buttonStyle(ToolButton()).accessibilityIdentifier("reviewSwing3D")
           .sheet(isPresented: $showing) { SwingReview(source: source) }
       } else {
-        Text("3D replay needs a resting ball position.").font(.footnote).foregroundStyle(quiet)
+        Text(live3D?.issue ?? "3D replay needs a resting ball position.").font(.footnote).foregroundStyle(quiet)
       }
     }
   }
@@ -193,9 +194,9 @@ struct SwingScene: View {
     ForEach(report.notes.indices, id: \.self) { i in
       Text(report.notes[i]).font(.footnote).foregroundStyle(quiet)
     }
-    Text("Depth is estimated from a single moving-image stream. Body scale assumes a planted ankle 8 cm above the mat. Club depth depends on both wrists and an approximate club length. No change to scoring.")
+    Text("Depth is estimated from a single moving-image stream. Body scale assumes a planted ankle 8 cm above the mat. Club depth depends on both wrists and an approximate club length. Replay preserves the saved shot.")
       .font(.footnote).foregroundStyle(quiet)
-    Text("Check " + String(report.trialID.uuidString.prefix(8)))
+    Text(report.trialID.map { "Check " + String($0.uuidString.prefix(8)) } ?? "Manual height")
       .font(.caption.monospaced()).foregroundStyle(quiet)
   }
 

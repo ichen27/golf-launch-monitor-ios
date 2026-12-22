@@ -35,7 +35,7 @@ struct CameraTrace {
       zip(observations, observations.dropFirst()).allSatisfy({ $0.time < $1.time })
     else { return nil }
     if let launch = analysis.launch {
-      guard analysis.track.count >= 5, launch.impactSeconds.isFinite,
+      guard analysis.track.count >= (analysis.live3D != nil ? 4 : 5), launch.impactSeconds.isFinite,
         launch.impactSeconds >= 0, launch.impactSeconds <= first.time else { return nil }
       speed = launch.mph.isFinite && launch.mph > 0 ? launch.mph : nil
       samples = [Sample(point: setup.ball, time: min(launch.impactSeconds, start.time))] + observations
@@ -54,6 +54,19 @@ struct CameraTrace {
   /// The portrait solver saves crop coordinates and frame indices. It has
   /// already handled rolling shutter in the launch fit. Replay uses movie PTS.
   init?(portrait result: PortraitAnalysis, setup: PortraitGeometry, times: [Double]) {
+    if let reading = result.live3D {
+      let samples3D = reading.detections.map {
+        Sample(point: Pixel(539 - $0.pixel.y, $0.pixel.x),
+          time: $0.time - reading.readout * (($0.pixel.y + 0.5) / 540 - 0.5))
+      }
+      guard samples3D.count >= 2, zip(samples3D, samples3D.dropFirst()).allSatisfy({ $0.time < $1.time })
+      else { return nil }
+      speed = reading.launch?.mph
+      frame = 1 / 240
+      imageSize = CGSize(width: 540, height: 960)
+      samples = samples3D
+      return
+    }
     guard let speedEstimate = result.values.first,
       let window = try? PortraitMovie.window(at: result.frame, times: times, foam: result.foam != nil),
       !result.track.isEmpty
@@ -664,7 +677,7 @@ struct ShotReplay: View {
     guard !Task.isCancelled, !transport.failed else { return }
     let initial = transport.request
     var source = shot
-    if trace == nil, shot.analysis?.status == "No reliable flight", shot.error == nil,
+    if trace == nil, shot.analysis?.live3D == nil, shot.analysis?.status == "No reliable flight", shot.error == nil,
       !shot.capture.demo, Assets.hasDetector {
       // Recheck misses for viewing only. Pass the recovered detections to
       // club tracking as well, so it avoids the ball on the correct frames.

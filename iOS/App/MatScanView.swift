@@ -3,10 +3,11 @@ import SwiftUI
 #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
   import ARKit
   import AVFoundation
+  import CoreMotion
   import simd
 #endif
 
-/// This screen owns the camera until skip or handoff. Only geometry leaves it.
+/// This screen owns the camera until skip or handoff. One temporary reference checks the camera transition.
 struct MatScanView: View {
   let onFinish: (MatScanSnapshot) -> Void
   let onSkip: () -> Void
@@ -449,6 +450,8 @@ struct MatScanGuide {
     @Published private(set) var failure: String?
     private var permission: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
+    private let motion = CMMotionManager()
+    private var motionSamples = MatScanMotion()
     private var tracker = MatScanTracker()
     private var feedback = MatScanFeedback()
     private var continuity = MatScanContinuity()
@@ -488,6 +491,23 @@ struct MatScanGuide {
         camera = view
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal]
+        // Keep the physical lens fixed across AR and high-speed capture.
+        let wide = ARWorldTrackingConfiguration.supportedVideoFormats.filter {
+          $0.captureDeviceType == .builtInWideAngleCamera
+        }
+        guard let format = wide.first(where: {
+          $0.imageResolution.width == 1920 && $0.imageResolution.height == 1440
+        }) ?? wide.first else {
+          failure = "AR needs the rear Main lens. Skip the scan to use camera setup."
+          camera = nil
+          permission = nil
+          return
+        }
+        config.videoFormat = format
+        if motion.isDeviceMotionAvailable {
+          motion.deviceMotionUpdateInterval = 1.0 / 60
+          motion.startDeviceMotionUpdates()
+        }
         view.session.delegateQueue = .main
         view.session.delegate = self
         view.session.run(config)
@@ -512,6 +532,7 @@ struct MatScanGuide {
       permission = nil
       watchdog?.cancel()
       watchdog = nil
+      motion.stopDeviceMotionUpdates()
       camera?.session.delegate = nil
       camera?.session.pause()
       camera?.isPlaying = false
@@ -523,6 +544,7 @@ struct MatScanGuide {
     }
 
     private func reset(keepRotation: Bool = true) {
+      motionSamples = MatScanMotion()
       tracker = MatScanTracker()
       feedback = MatScanFeedback()
       notice = nil
@@ -551,14 +573,22 @@ struct MatScanGuide {
     }
 
     private func pause(at time: Double, message: String) {
+      motionSamples = MatScanMotion()
       tracker.pause()
       if let next = feedback.pause(guide, time: time, message: message) {
         guide = next
       }
     }
 
+    private func sampleMotion() {
+      guard guide.mounted, let reading = motion.deviceMotion else { return }
+      let g = reading.gravity
+      motionSamples.observe(gravity: V3(g.x, g.y, g.z), time: reading.timestamp)
+    }
+
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
       guard session === camera?.session else { return }
+      sampleMotion()
       // A short tracking interruption between two displayed frames must
       // invalidate authorization, even when the overlay is rate limited.
       if frame.timestamp >= lastUpdate, frame.timestamp - lastUpdate < 1.0 / 15 {
@@ -637,8 +667,36 @@ struct MatScanGuide {
         warn("Hold the phone still until the bar fills.")
         return nil
       }
+      guard let image = referenceImage(frame) else {
+        warn("Couldn’t read the mat view. Hold still and try again.")
+        return nil
+      }
       stop()
-      return snapshot
+      return snapshot.withReference(image)
+    }
+
+    private func referenceImage(_ frame: ARFrame) -> MatScanImage? {
+      sampleMotion()
+      let reference = motionSamples.reference(at: frame.timestamp)
+      let buffer = frame.capturedImage
+      let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
+      let format = CVPixelBufferGetPixelFormatType(buffer)
+      guard format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+          || format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        frame.camera.imageResolution == CGSize(width: w, height: h),
+        CVPixelBufferGetPlaneCount(buffer) == 2, CVPixelBufferGetWidthOfPlane(buffer, 0) == w,
+        CVPixelBufferGetHeightOfPlane(buffer, 0) == h,
+        CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+      defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+      guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+      let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+      var luma = [UInt8](repeating: 0, count: w * h)
+      luma.withUnsafeMutableBytes { bytes in
+        for row in 0..<h { memcpy(bytes.baseAddress! + row * w, base + row * stride, w) }
+      }
+      return MatScanImage(width: w, height: h, luma: luma,
+        intrinsics: frame.camera.intrinsics, time: frame.timestamp,
+        motionUp: reference?.up, motionTime: reference?.time)
     }
 
     private func update(_ frame: ARFrame) {

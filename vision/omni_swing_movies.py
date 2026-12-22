@@ -94,7 +94,7 @@ def _layout(view):
     return (1648, 1036), (800, 450), 2
 
 
-def _comparison(source, view):
+def _comparison(source, view, *, split_passes=False, panels=None, count=74):
     from PIL import Image, ImageDraw
 
     size, (w, h), cols = _layout(view)
@@ -106,17 +106,21 @@ def _comparison(source, view):
         y = 54 + i // cols * (h + 54)
         text(draw, (x, y - 26), title, 24, FG, "demi")
         tiles.append((name + "-" + view, x, y))
-    for t in ticks():
+    for index in range(count):
+        t = 4 + 8 * index
         image = background.copy()
         for stem, x, y in tiles:
-            panel = _frame(source, stem, t)
+            folder = source
+            if split_passes:
+                folder = source / ("divot" if stem.startswith("Fairway-") else "mats")
+            panel = panels(stem, index) if panels else _frame(folder, stem, t)
             image.paste(panel.resize((w, h), Image.Resampling.LANCZOS), (x, y))
         draw = ImageDraw.Draw(image)
         y = size[1] - 13
         draw.rectangle((16, y - 2, size[0] - 16, y + 2), SUB)
-        right = 16 + round((size[0] - 32) * (t - 4) / 584)
+        right = 16 + round((size[0] - 32) * index / (count - 1))
         draw.rectangle((16, y - 2, right, y + 2), MINT)
-        strike = 16 + round((size[0] - 32) * 320 / 584)
+        strike = 16 + round((size[0] - 32) * 40 / (count - 1))
         draw.rectangle((strike - 2, y - 6, strike + 2, y + 6), FG)
         yield image
 
