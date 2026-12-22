@@ -171,7 +171,7 @@ def fit(rows):
     )
 
 
-def train(binary, batches, out, *, supplement=()):
+def train(binary, batches, out, *, supplement=(), augmentation=()):
     import cv2
 
     cv2.setNumThreads(1)
@@ -200,6 +200,7 @@ def train(binary, batches, out, *, supplement=()):
             raise ValueError("Missing RTX supervision")
         rows.extend(patches(measure))
     rows.extend(supplement)
+    rows.extend(augmentation)
     print("training rows", len(rows), flush=True)
     model = fit(rows)
     file = out / "FlightDetector.json"
@@ -215,6 +216,7 @@ def train(binary, batches, out, *, supplement=()):
             clips=receipts,
             sweep_components=len(supplement),
             components=len(rows),
+            **({"augmentation_components": len(augmentation)} if augmentation else {}),
             matched=sum(y is not None for _, y in rows),
             optical_seeds=[flight_study.DETECTOR.start, flight_study.DETECTOR.stop],
         ),

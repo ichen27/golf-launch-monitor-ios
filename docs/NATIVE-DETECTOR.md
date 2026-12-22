@@ -86,6 +86,26 @@ up to 36 components, with a 60,000-row overall sweep training cap. Every
 `sXX_3` motion supplies a related-rig diagnostic only. All motions from that
 rig share a family and cannot serve as independent test swings.
 
+### Fast side-view candidates
+
+Use the same verified receipt snapshot as the standard checkpoint. The
+additional examples vary shutter duration and address distance for fast
+Lead and Trail launches, including no-ball patches. They are procedural
+training examples. No camera recordings or launch monitor labels enter the
+fit. The fitted detector has the same native model format as the baseline.
+
+```bash
+python -m vision.native_fast "$run/detector" "$base" "$package" "$data" \
+  "$run/expanded" "$run/fast"
+python -m vision.native_detector_eval "$run/fast/FlightDetector.json" \
+  "$run/detector" "$run/geometry" "$run/dev-fast" --sensor 60
+```
+
+To compare this variant, include its model and development directory as
+another `--candidate` pair in the selection command below. Check all three
+positions. A gain in side-view center detections can still cost resolved
+launches elsewhere.
+
 ## Freeze a choice before field scoring
 
 ```bash
