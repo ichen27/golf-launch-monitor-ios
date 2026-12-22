@@ -23,6 +23,34 @@ final class BehindStrikeTests: XCTestCase {
     }
   }
 
+  func testNativeStrikeRequiresPhysicalDepartureAndAnIndependentTimedTrack() throws {
+    func strike(
+      _ motion: BehindSwingMotion.Evidence = .swing,
+      departed: Bool = true, address: Bool = true, impact: Double? = 1.005, inliers: Int = 4
+    ) -> BehindStrike {
+      BehindStrike.native(motion: motion, departure: departed, address: address,
+        marker: 1, impact: impact, inliers: inliers)
+    }
+    let accepted = strike()
+    XCTAssertTrue(accepted.supported)
+    XCTAssertNil(accepted.contact)
+    XCTAssertEqual(accepted.observedDeparture, true)
+    let bytes = try JSONEncoder().encode(accepted)
+    XCTAssertEqual(try JSONDecoder().decode(BehindStrike.self, from: bytes), accepted)
+    for rejected in [strike(.unknown), strike(.noSwing), strike(departed: false),
+      strike(address: false), strike(impact: nil), strike(impact: .nan),
+      strike(impact: 1 + 3.0 / 240), strike(inliers: 3)] {
+      XCTAssertFalse(rejected.supported)
+    }
+    XCTAssertFalse(BehindStrike(motion: .swing, contact: contact, outgoing: true,
+      observedDeparture: true).supported)
+  }
+
+  func testCurrentCameraTriggerDoesNotDependOnArchivedTemporalPack() {
+    XCTAssertNil(RTXPack.temporalDirectory)
+    XCTAssertEqual(PortraitAnalysis.nativeAvailable, FlightDetector.installed != nil)
+  }
+
   func testTrackMustBeMovingAndFromTheSamePass() {
     func accepts(_ rows: [[Double]], center: Double? = 1) -> Bool {
       BehindStrike.outgoingTrack(rows, center: center, marker: 1)

@@ -314,6 +314,9 @@ struct FullSwingClip: Codable, Identifiable {
     // For a sustained cover, the reveal is a search hint. Retain the
     // interval back to the last visible ball, relative to the same clock.
     var coverSeconds: Double?
+    // Set only by the live ball tracker after the locked ball has gone
+    // and the exposed mat stays clear. Older clips have no such evidence.
+    var observedDeparture: Bool?
     // Microphone peak minus the trigger hint on the capture session clock.
     // The clip stores no waveform, host timestamp or inferred contact label.
     var soundDeltaSeconds: Double?

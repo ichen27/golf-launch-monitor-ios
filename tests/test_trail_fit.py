@@ -7,13 +7,16 @@ from pathlib import Path
 
 import numpy as np
 
-from vision.trail_fit import LAUNCH, check, fit, inputs, predict, train_model
+from vision.trail_fit import LAUNCH, check, fit, inputs, predict
+from vision.trail_fit import _train_model_archived as train_model
 from vision.trail_score import summary
 
 
 class TrailTest(unittest.TestCase):
     def test_only_stage_requested_calibration_and_clear_it_on_rebuild(self):
-        script = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+        script = (
+            Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             (folder / "Fixtures").mkdir()

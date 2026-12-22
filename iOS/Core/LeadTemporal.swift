@@ -9,7 +9,7 @@ struct LeadTemporal {
   typealias Tracks = (ball: [SwingObservation], club: [SwingObservation])
   static let installed: LeadTemporal? = {
     guard let url = Bundle.main.url(forResource: "LeadTemporal", withExtension: "json"),
-      let data = try? Data(contentsOf: url) else { return nil }
+      let data = try? CameraSource.checked(url, lead: true) else { return nil }
     return LeadTemporal(data: data)
   }()
   static var fingerprint: String? { installed?.digest }

@@ -177,8 +177,12 @@ struct PortraitReview: View {
       Text(strike.summary).font(.headline)
       LabeledContent("Swing motion", value: strike.motion == .swing ? "Detected"
         : strike.motion == .noSwing ? "Not detected" : "Unclear")
-      LabeledContent("Contact", value: strike.contact.map { $0.supported ? "Likely" : "Unconfirmed" }
-        ?? "Unavailable")
+      if let departure = strike.observedDeparture {
+        LabeledContent("Ball left address", value: departure ? "Confirmed" : "Unconfirmed")
+      } else {
+        LabeledContent("Contact", value: strike.contact.map { $0.supported ? "Likely" : "Unconfirmed" }
+          ?? "Unavailable")
+      }
       LabeledContent("Outgoing ball", value: strike.outgoing ? "Tracked" : "Unconfirmed")
       if let video = strike.video ?? videoCheck?.video {
         Divider()

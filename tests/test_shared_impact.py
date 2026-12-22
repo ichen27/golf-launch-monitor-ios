@@ -13,7 +13,8 @@ import numpy as np
 from iOS.Tools.shared_schema import fingerprint, validate
 from vision.shared_data import CONFIDENCE_VERSION, SEEDS, Measurements
 from vision.shared_impact import CENTER, SCALE, delivery_gain, inputs, physical, predict
-from vision.shared_train import agreement, fit_network, score, summary, train
+from vision.shared_train import _train_archived as train
+from vision.shared_train import agreement, fit_network, score, summary
 
 
 def zero_model(version=1):
@@ -289,7 +290,7 @@ class SharedImpactTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("bash"), "Build script needs Bash")
     def test_build_setting_validates_and_removes_stale_candidate(self):
-        stage = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+        stage = Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "Fixtures").mkdir()

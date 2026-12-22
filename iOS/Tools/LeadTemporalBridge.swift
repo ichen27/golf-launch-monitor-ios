@@ -56,7 +56,8 @@ private func process(_ model: LeadTemporal?) throws {
 do {
   let path = CommandLine.arguments.dropFirst().first
   let detector = try path.map { name -> LeadTemporal in
-    guard let model = LeadTemporal(data: try Data(contentsOf: URL(fileURLWithPath: name))) else {
+    guard let bytes = try CameraSource.checked(URL(fileURLWithPath: name), lead: true),
+      let model = LeadTemporal(data: bytes) else {
       throw Invalid.weights
     }
     return model

@@ -121,7 +121,7 @@ struct PortraitAnalysis: Codable {
 
   #if os(iOS)
     static var nativeAvailable: Bool {
-      FlightDetector.installed != nil && RTXPack.temporalDirectory != nil
+      FlightDetector.installed != nil
     }
     static func liveAvailable(foam: Bool) -> Bool { foam ? available : nativeAvailable }
   #endif
@@ -621,18 +621,14 @@ struct PortraitAnalysis: Codable {
   ) {
     guard clip.viewpoint == .trailArm, running.insert(clip.id).inserted else { return }
     errors[clip.id] = nil
-    #if os(iOS)
-      // Keep the selected camera path stable across the asynchronous fit.
-      let strikePack = frame == nil && BehindStrike.applies(to: clip) ? RTXPack.temporalDirectory : nil
-    #endif
     Task {
       defer { running.remove(clip.id) }
       do {
         let result = try await Task.detached(priority: .utility) {
           var result = try await PortraitAnalysis.analyze(clip, at: frame, rtx: rtx)
           #if os(iOS)
-            if let pack = strikePack {
-              result.strike = await BehindStrike.check(clip, fit: result, directory: pack)
+            if frame == nil, result.live3D != nil, BehindStrike.applies(to: clip) {
+              result.strike = await BehindStrike.checkNative(clip, fit: result)
             }
             if practice { result.freezePracticeFlight(clip) }
           #endif

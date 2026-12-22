@@ -1,4 +1,4 @@
-"""Seal or stage one complete, explicitly requested Dimple camera pack."""
+"""Deprecated. Regression fixtures only. Seal or stage one complete, explicitly requested Dimple camera pack."""
 
 import argparse
 import hashlib
@@ -149,6 +149,10 @@ def stage(resources, source):
 
 
 if __name__ == "__main__":
+    if not os.environ.get("DIMPLE_PARSER_FIXTURE_ROOT") or os.environ.get(
+        "PLATFORM_NAME"
+    ):
+        raise SystemExit("Deprecated. See docs/ENVIRONMENTS.md for current models.")
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--seal", type=Path)
