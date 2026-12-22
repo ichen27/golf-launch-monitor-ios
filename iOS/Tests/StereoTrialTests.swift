@@ -105,6 +105,10 @@ final class StereoTrialTests: XCTestCase {
     XCTAssertTrue(message.contains("Lighting varies across the mat."))
     XCTAssertFalse(message.contains("Floor detected"))
     XCTAssertFalse(message.contains("Main view at 240 fps"))
+    trial.handoff = StereoHandoffResult(reason: "Main format could not be confirmed.")
+    let both = trial.setupMessage(calibration: nil)
+    XCTAssertTrue(both.contains("Lighting varies"))
+    XCTAssertTrue(both.contains("Main format could not be confirmed."))
     trial.captureFailure = "Both rear cameras are unavailable."
     XCTAssertTrue(trial.setupMessage(calibration: nil).contains("Both rear cameras are unavailable."))
     XCTAssertFalse(trial.setupMessage(calibration: nil).contains("Lighting varies"))
@@ -125,6 +129,79 @@ final class StereoTrialTests: XCTestCase {
     XCTAssertTrue(slow.contains("120 fps"))
     XCTAssertFalse(slow.contains("Generic mismatch"))
     XCTAssertFalse(slow.contains("94.1 cm"))
+  }
+
+  func testLivePositionAndFailedCheckKeepRawEvidence() throws {
+    let down = 24.0 * Double.pi / 180
+    let trial = verified(1.1, up: V3(0, -cos(down), -sin(down)))
+    let trail = StereoCalibration(trial: trial, position: .trail, manualHeightMeters: nil)
+    XCTAssertEqual(trail.trial.position, .trail)
+    XCTAssertEqual(trail.trial.recordOnly, false)
+    XCTAssertEqual(trail.heightMeters, 1.1)
+    for recording in [false, true] {
+      let lead = StereoCalibration(trial: trial, position: .lead, manualHeightMeters: nil,
+        recordOnly: recording)
+      XCTAssertNil(lead.heightMeters)
+      XCTAssertTrue(lead.setupFailure.contains("45–75°"))
+      let data = try JSONEncoder().encode(lead.trial)
+      let report = try JSONDecoder().decode(StereoTrial.self, from: data)
+      XCTAssertEqual(report.version, 5)
+      XCTAssertEqual(report.position, .lead)
+      XCTAssertEqual(report.recordOnly, recording)
+      XCTAssertTrue(report.invalidated)
+      XCTAssertNil(report.candidateMeters)
+      XCTAssertEqual(report.floor?.heightMeters, 1.1)
+      XCTAssertEqual(report.pairs.last?.up, trial.pairs.last?.up)
+      XCTAssertEqual(report.cadence?.frames, trial.cadence?.frames)
+    }
+  }
+
+  func testPositionAndCaptureModeRemainBoundToTheCheck() throws {
+    let down = 52.38 * Double.pi / 180
+    let trial = verified(1.2, up: V3(0, -cos(down), -sin(down)))
+    for position in [StereoCalibration.Position.lead, .closeTrail] {
+      let mount = StereoCalibration(trial: trial, position: position, manualHeightMeters: nil)
+      XCTAssertEqual(mount.trial.position, position)
+      XCTAssertEqual(mount.trial.recordOnly, false)
+      XCTAssertEqual(mount.heightMeters, 1.2)
+    }
+    let recording = StereoCalibration(trial: trial, position: .lead, manualHeightMeters: nil,
+      recordOnly: true)
+    let clip = recording.snapshot(up: V3(0, cos(down), -sin(down)), fps: 240, width: 1920, height: 1080)
+    let copy = try JSONDecoder().decode(StereoCalibration.self, from: JSONEncoder().encode(clip))
+    XCTAssertEqual(copy.trial.id, trial.id)
+    XCTAssertEqual(copy.trial.position, .lead)
+    XCTAssertEqual(copy.trial.recordOnly, true)
+    XCTAssertEqual(copy.heightMeters, 1.2)
+    XCTAssertNil(StereoCalibration(trial: copy.trial, position: .lead, manualHeightMeters: nil).heightMeters)
+    XCTAssertNil(StereoCalibration(trial: copy.trial, position: .closeTrail, manualHeightMeters: nil,
+      recordOnly: true).heightMeters)
+    let moved = copy.snapshot(up: V3(0, 1, 0), fps: 240, width: 1920, height: 1080)
+    XCTAssertNil(moved.heightMeters)
+    XCTAssertTrue(moved.trial.invalidated)
+    XCTAssertEqual(moved.trial.recordOnly, true)
+    XCTAssertEqual(moved.trial.position, .lead)
+    XCTAssertEqual(moved.trial.floor?.heightMeters, 1.2)
+    XCTAssertEqual(copy.heightMeters, 1.2)
+  }
+
+  func testPreviousReportsHaveUnknownPositionAndPurpose() throws {
+    var older = verified()
+    older.version = 4
+    let report = try JSONDecoder().decode(StereoTrial.self, from: JSONEncoder().encode(older))
+    XCTAssertNil(report.position)
+    XCTAssertNil(report.recordOnly)
+    XCTAssertEqual(report.candidateMeters, 0.941)
+  }
+
+  func testTrailStereoRollPreflightMatchesFloorGrid() {
+    for x in [-0.25, 0.25, 0.34] {
+      let up = V3(x, sqrt(1 - x * x), 0)
+      XCTAssertTrue(Session.trailMountIssue(up: up, stereo: true)?.contains("Level") == true)
+      XCTAssertNil(Session.trailMountIssue(up: up))
+    }
+    let x = 0.249
+    XCTAssertNil(Session.trailMountIssue(up: V3(x, sqrt(1 - x * x), 0), stereo: true))
   }
 
   func testMountFreezesAtAddressAndRejectsStaleInputs() throws {
@@ -179,6 +256,26 @@ final class StereoTrialTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    @MainActor func testRecordOnlyStampsTheSelectedLandscapePosition() throws {
+      let formats: [(FullSwingViewpoint, StereoCalibration.Position, Double)] = [
+        (.lead, .lead, 58), (.rear, .trail, 18),
+      ]
+      let info = CaptureInfo(fps: 240, width: 1920, height: 1080, exposure: 0.001,
+        iso: 200, camera: "Test Main", demo: false)
+      for (view, position, degrees) in formats {
+        let recorder = FullSwingRecorder(viewpoint: view, recordOnly: true)
+        recorder.prepareRecordingFixture()
+        let angle = degrees * .pi / 180
+        recorder.applyStereo(verified(1.2, up: V3(0, -cos(angle), -sin(angle))))
+        let mount = try XCTUnwrap(recorder.stereo)
+        let clip = recorder.sessionSetup(info, id: UUID(), mode: .practice)
+        XCTAssertEqual(clip.capture.stereo?.trial.id, mount.trial.id)
+        XCTAssertEqual(clip.capture.stereo?.trial.position, position)
+        XCTAssertEqual(clip.capture.stereo?.trial.recordOnly, true)
+        XCTAssertEqual(clip.capture.stereo?.heightMeters, 1.2)
+      }
+    }
+
     @MainActor func testBehindStereoFeedsEveryPlayModeAndFreezesDistinctShots() throws {
       let suite = UUID().uuidString
       let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

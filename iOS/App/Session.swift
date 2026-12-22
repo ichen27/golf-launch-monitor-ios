@@ -197,7 +197,7 @@ final class Session: ObservableObject {
   // waits for the golfer's choice, never a repeated camera restart loop.
   private func checkTrailPose(_ up: V3, at time: Double) {
     guard trailStereoState == .waiting, phase == .setup, !sweeping else { return }
-    guard Self.trailMountIssue(up: up) == nil else { steadyPose = nil; return }
+    guard Self.trailMountIssue(up: up, stereo: true) == nil else { steadyPose = nil; return }
     guard let pose = steadyPose, simd_distance(pose.up, up) < 0.006 else {
       steadyPose = (up, time)
       return
@@ -228,7 +228,8 @@ final class Session: ObservableObject {
     }, finish: { [weak self] trial in
       guard let self, self.request == token, self.trailStereoState == .checking else { return }
       self.applyTrailStereo(trial)
-      do { try trial.writeReport() }
+      guard let mount = self.trailStereo, mount.trial.id == trial.id else { return }
+      do { try mount.trial.writeReport() }
       catch { self.notice = "Couldn’t save the separate stereo report." }
     })
   }
@@ -535,13 +536,15 @@ final class Session: ObservableObject {
   }
 
   var trailMountIssue: String? {
-    demo ? nil : Self.trailMountIssue(up: calibration.up)
+    demo ? nil : Self.trailMountIssue(up: calibration.up, stereo: trailStereoState == .waiting)
   }
 
-  nonisolated static func trailMountIssue(up: V3) -> String? {
+  nonisolated static func trailMountIssue(up: V3, stereo: Bool = false) -> String? {
     guard simd_length(up).isFinite, up != .zero else { return "Waiting for camera and motion data…" }
     if up.y <= 0 { return "Turn the phone sideways with the top edge left." }
-    if up.y <= 0.7 {
+    // The stereo floor grid also limits lateral tilt. Keep the independent
+    // manual and AR setup rules when there is no automatic check pending.
+    if up.y <= 0.7 || (stereo && abs(up.x) >= 0.25) {
       let down = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
       let roll = atan2(up.x, up.y) * 180 / .pi
       if down >= 45 { return String(format: "Tilt up from %.0f° down. Aim below 45° with the phone level.", down) }

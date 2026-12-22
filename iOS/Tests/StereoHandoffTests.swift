@@ -213,6 +213,37 @@ final class StereoHandoffTests: XCTestCase {
     }
   }
 
+  func testLandscapeMainVerifiesPixelsDespiteNominalPrincipalPointOffset() throws {
+    // Landscape setup intrinsics measured on the phone. At 240 fps the
+    // nominal center is 8.90 px above the measured center on the same grid.
+    let image = Self.texture
+    func verify(_ pixels: [UInt8], cx: Double = 955.11, cy: Double = 548.90) -> StereoHandoffResult {
+      let setup = StereoFrame(width: 1920, height: 1080, luma: image, fx: 1376.7, fy: 1376.7,
+        cx: cx, cy: cy, pts: 1)
+      return StereoHandoff.mainView(reference: setup, current: high(pixels, focal: 1354.545),
+        measured: false, stable: true, portrait: false)
+    }
+
+    let stationary = verify(image)
+    XCTAssertTrue(stationary.accepted, "\(stationary)")
+    XCTAssertEqual(stationary.usedReferenceIntrinsics, true)
+    XCTAssertGreaterThanOrEqual(stationary.matchedTiles, 16)
+    XCTAssertLessThan(try XCTUnwrap(stationary.medianDriftPixels), 0.5)
+
+    // Both altered images must reach the landmark check and fail it.
+    for pixels in [moved(image, dx: 4), moved(image, scale: 0.99)] {
+      let changed = verify(pixels)
+      XCTAssertEqual(changed.usedReferenceIntrinsics, true)
+      XCTAssertGreaterThan(changed.texturedTiles, 0)
+      XCTAssertFalse(changed.accepted, "\(changed)")
+    }
+
+    // Even identical pixels cannot rescue an offset exceeding 2% of the
+    // corresponding image dimension (38.4 horizontal, 21.6 vertical).
+    XCTAssertFalse(verify(image, cx: 921).accepted)
+    XCTAssertFalse(verify(image, cy: 562).accepted)
+  }
+
   func testMissingHighSpeedIntrinsicsOnUnchangedMain() {
     // The setup camera supplied intrinsics. The recording format supplied only
     // a nominal field of view, corresponding to a roughly 1% shorter focal length.

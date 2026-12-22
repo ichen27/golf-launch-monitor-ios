@@ -424,10 +424,12 @@ final class StrikeConfig {
       self?.camera.start()
     }, probe: camera.checkStereoHandoff) { [weak self] trial in
       guard let self, self.active, self.checkingStereo else { return }
-      do { try trial.writeReport() }
-      catch { self.reportWarning = "Couldn’t save the setup report. " + error.localizedDescription }
       self.checkingStereo = false
       self.installStereo(trial)
+      if let mount = self.stereo, mount.trial.id == trial.id {
+        do { try mount.trial.writeReport() }
+        catch { self.reportWarning = "Couldn’t save the setup report. " + error.localizedDescription }
+      }
       if self.status != nil { self.stop() }
     }
   }

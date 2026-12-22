@@ -71,6 +71,14 @@ enum StereoFloor {
         return Grid(columns: 24, rows: 20, start: Point(0.054, 0.052), step: Point(0.038, 0.046),
           portrait: false, heights: heights)
       }
+      if tilt >= 20 {
+        // On a downward-looking Trail mount the visible ground extends
+        // above the middle row. Trade the widest columns for four more
+        // rows of depth, where parallax is easier to separate from a
+        // constant lens offset. Pick the grid before looking at any fit.
+        return Grid(columns: 18, rows: 14, start: Point(0.168, 0.326), step: Point(0.038, 0.046),
+          portrait: false, heights: heights)
+      }
       return Grid(columns: 24, rows: 10, start: Point(0.054, 0.51), step: Point(0.038, 0.046),
         portrait: false, heights: heights)
     }

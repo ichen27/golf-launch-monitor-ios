@@ -41,7 +41,11 @@ enum StereoHandoff {
       current.width == reference.width, current.height == reference.height,
       abs(reference.fx / current.fx - 1) <= 0.02,
       abs(reference.fy / current.fy - 1) <= 0.02,
-      abs(reference.cx - current.cx) <= 8, abs(reference.cy - current.cy) <= 8
+      // At 240 fps this center is a placeholder at the midpoint of the
+      // frame. Use a 1% plausibility check for it, then require agreement
+      // on the unmodified pixel grid with the same 2.5-pixel drift limit.
+      abs(reference.cx - current.cx) <= Double(current.width) * 0.01,
+      abs(reference.cy - current.cy) <= Double(current.height) * 0.01
     else { return StereoHandoffResult(reason: "Couldn’t confirm the Main camera format. Retry the check.") }
 
     let shared = StereoFrame(width: current.width, height: current.height, luma: current.luma,

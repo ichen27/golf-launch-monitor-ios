@@ -235,10 +235,11 @@ struct PortraitStripPreview {
       guard let self, self.stereoProgress != nil else { return }
       self.stereoProgress = nil
       self.applyStereo(result)
-      if self.recordOnly || self.stereo?.heightMeters == nil {
-        self.stereoMessage = result.setupMessage(calibration: self.stereo)
+      guard let mount = self.stereo, mount.trial.id == result.id else { return }
+      if self.recordOnly || mount.heightMeters == nil {
+        self.stereoMessage = mount.trial.setupMessage(calibration: mount)
       }
-      do { try result.writeReport() } catch {
+      do { try mount.trial.writeReport() } catch {
         self.stereoMessage = "The separate stereo report could not be saved. Captures still include the measurements."
       }
     }
@@ -248,7 +249,8 @@ struct PortraitStripPreview {
     let position: StereoCalibration.Position = viewpoint == .trailArm ? .behind :
       (viewpoint == .rear ? .trail : .lead)
     let manual = manualLens?.meters ?? manualSide.map { $0.feet * PortraitLensHeight.metersPerFoot }
-    var calibration = StereoCalibration(trial: trial, position: position, manualHeightMeters: manual)
+    var calibration = StereoCalibration(trial: trial, position: position,
+      manualHeightMeters: manual, recordOnly: recordOnly)
     if let info {
       calibration = calibration.snapshot(up: up, fps: info.fps, width: info.width, height: info.height)
     }

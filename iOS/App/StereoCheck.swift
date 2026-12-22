@@ -138,7 +138,11 @@ extension StereoTrial {
       return floorFound + reason + (stillness.reason.isEmpty ? "" : " " + stillness.reason)
     }
     if let floor, !floor.accepted {
-      return floor.reason.isEmpty ? "Couldn’t verify the floor." : "Couldn’t verify the floor. " + floor.reason
+      let issue = "Couldn’t verify the floor." + (floor.reason.isEmpty ? "" : " " + floor.reason)
+      if let handoff, !handoff.accepted {
+        return issue + " " + (handoff.reason.isEmpty ? "Main view unverified." : handoff.reason)
+      }
+      return issue
     }
     if configuredFPS != 240 || cadence?.sustained240 != true {
       return floorFound + "Main couldn’t maintain 240 fps."

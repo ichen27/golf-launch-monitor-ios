@@ -56,7 +56,11 @@ struct StereoTrial: Codable {
     }
   }
 
-  var version = 4
+  var version = 5
+  // Older reports did not identify the selected view or capture purpose.
+  // Gravity alone cannot distinguish Lead from Close Trail.
+  var position: StereoCalibration.Position?
+  var recordOnly: Bool?
   var id = UUID()
   var date = Date()
   var pairs: [Pair] = []
@@ -126,10 +130,18 @@ struct StereoCalibration: Codable {
   private(set) var captureUp: V3?
   private(set) var address: Address?
 
-  init(trial: StereoTrial, position: Position, manualHeightMeters: Double?) {
+  init(trial: StereoTrial, position: Position, manualHeightMeters: Double?, recordOnly: Bool = false) {
     self.trial = trial
     self.position = position
     self.manualHeightMeters = manualHeightMeters.flatMap { (0.1...2.5).contains($0) ? $0 : nil }
+    // Stamp failures too, without relabeling an already attributed measurement.
+    guard trial.position == nil || trial.position == position,
+      trial.recordOnly == nil || trial.recordOnly == recordOnly else {
+      invalidate("The camera position or mode changed. Repeat stereo setup.")
+      return
+    }
+    self.trial.position = position
+    self.trial.recordOnly = recordOnly
     guard let h = trial.candidateMeters, let up = trial.pairs.last?.up else { return }
     let valid: Bool
     switch position {
@@ -141,6 +153,10 @@ struct StereoCalibration: Codable {
       let tilt = atan2(-up.z, hypot(up.x, up.y)) * 180 / .pi
       let roll = atan2(up.x, -up.y) * 180 / .pi
       let tiltOK = position == .lead ? (44.9999...75.0001).contains(tilt) : abs(tilt - 52.38) <= 3.0001
+      if position == .lead && (!tiltOK || abs(roll) > 1.5001) {
+        invalidate("For Lead, aim 45–75° down and level the long edge. Then repeat stereo setup.")
+        return
+      }
       let bounds = position == .lead ? 0.4998...2.50 : 0.1005...1.6003
       valid = abs(roll) <= 1.5001 && tiltOK && bounds.contains(h)
     }
