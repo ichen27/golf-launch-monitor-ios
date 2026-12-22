@@ -49,6 +49,92 @@ final class SwingReconstructionTests: XCTestCase {
         teeMeters: 0, radiusMeters: radius, forward: aim)
   }
 
+  private func ballTrial(heights: [Double] = [0.901, 0.897, 0.900, 0.904, 0.899, 0.900],
+    centers: [Pixel] = Array(repeating: Pixel(715, 275), count: 6),
+    times: [Double] = [10.1, 10.2, 10.3, 10.4, 10.5, 10.6],
+    up: V3 = V3(-1, 0, 0), focal: Double = 1360, rate: Int = 240) -> StereoTrial? {
+    var cadence = StereoCadence()
+    for i in 0...144 { cadence.append(10 + Double(i) / Double(rate)) }
+    return StereoTrial.ballCalibration(heights: heights, centers: centers, times: times,
+      up: up, focal: focal, cadence: cadence)
+  }
+
+  func testBallSetupSurvivesBehindShotAndSuppliesReviewGeometry() throws {
+    let trial = try XCTUnwrap(ballTrial())
+    XCTAssertEqual(trial.version, 12)
+    XCTAssertEqual(trial.sourceName, "Ball")
+    XCTAssertNil(trial.handoff)
+    XCTAssertTrue(trial.pairs.isEmpty)
+    XCTAssertFalse(trial.measuredIntrinsics)
+    XCTAssertEqual(try XCTUnwrap(trial.ballSetup?.spreadMeters), 0.007, accuracy: 1e-8)
+    let camera = StereoCalibration(trial: trial, position: .behind, manualHeightMeters: 1.07)
+    let snapshot = camera.snapshot(up: V3(-1, 0, 0), fps: 240, width: 1920, height: 1080)
+    // A later swing can start at a different pixel and on a tee.
+    let shot = snapshot.withBall(pixel: Pixel(719.5, 269.5), teeMeters: 0.02,
+      radiusMeters: radius, forward: V3(0, 0, 1))
+    let bytes = try JSONEncoder().encode(shot)
+    let saved = try JSONDecoder().decode(StereoCalibration.self, from: bytes)
+    XCTAssertEqual(saved.manualHeightMeters, 1.07)
+    XCTAssertEqual(saved.trial.ballSetup?.centers, trial.ballSetup?.centers)
+    XCTAssertEqual(saved.trial.ballSetup?.times, trial.ballSetup?.times)
+    let space = try XCTUnwrap(SwingSpace.verified(saved))
+    XCTAssertEqual(space.height, 0.9, accuracy: 1e-8)
+    XCTAssertEqual(space.fx, 680)
+    XCTAssertEqual(space.rest.z, (0.9 - radius - 0.02) * 680 / 240, accuracy: 1e-8)
+    XCTAssertEqual(try XCTUnwrap(space.world(space.rest)).z, radius + 0.02, accuracy: 1e-8)
+    var observations = [SwingObservation]()
+    for i in 1...12 {
+      let t = Double(i) / 240
+      let point = space.rest + V3(-8, 1, 31) * t + V3(4.903325 * t * t, 0, 0)
+      observations.append(SwingObservation(time: t, pixel: try XCTUnwrap(space.project(point)),
+        confidence: 0.95, diameter: 2 * radius * space.fx / point.z))
+    }
+    let input = SwingInputs(id: UUID(), club: "7 iron", mount: saved, event: 1.4, readout: 0,
+      balls: observations, heads: [])
+    let result = SwingReconstruction.combine(input, frames: SwingFrames(), space: space)
+    XCTAssertEqual(result.conventions["calibrationSource"], "ball")
+    XCTAssertEqual(result.trialID, trial.id)
+    XCTAssertEqual(try XCTUnwrap(result.target?.ball.last).meters.x, 1.55, accuracy: 0.01)
+    XCTAssertNil(snapshot.withBall(pixel: Pixel(720, 270), teeMeters: 0,
+      radiusMeters: 0.019, forward: nil).address)
+    var moved = saved
+    moved.observe(up: V3(-cos(0.02), sin(0.02), 0))
+    moved.observe(up: V3(-1, 0, 0))
+    XCTAssertNil(moved.heightMeters)
+    XCTAssertNil(SwingSpace.verified(moved))
+    XCTAssertNil(camera.snapshot(up: V3(-1, 0, 0), fps: 120, width: 1920, height: 1080).heightMeters)
+    XCTAssertNotNil(saved.heightMeters)
+  }
+
+  func testBallSetupRejectsUnstableEvidenceAndMixedSources() throws {
+    XCTAssertNil(ballTrial(heights: [0.9, 0.9, 0.9, 0.9, 0.9]))
+    XCTAssertNil(ballTrial(heights: [0.9, 0.9, 0.9, 0.912, 0.9, 0.9]))
+    XCTAssertNil(ballTrial(heights: Array(repeating: 1.61, count: 6)))
+    XCTAssertNil(ballTrial(centers: Array(repeating: Pixel(720, 270), count: 5) + [Pixel(724, 270)]))
+    XCTAssertNil(ballTrial(times: [10.1, 10.2, 10.3, 10.4, 10.4, 10.6]))
+    XCTAssertNil(ballTrial(times: [9.3, 9.4, 9.5, 9.6, 9.7, 9.8]))
+    XCTAssertNil(ballTrial(up: V3(0, 1, 0)))
+    XCTAssertNil(ballTrial(up: .zero))
+    XCTAssertNil(ballTrial(focal: 680))
+    XCTAssertNil(ballTrial(rate: 120))
+    let trial = try XCTUnwrap(ballTrial())
+    XCTAssertNil(StereoCalibration(trial: trial, position: .lead, manualHeightMeters: nil).heightMeters)
+    XCTAssertNil(StereoCalibration(trial: trial, position: .behind,
+      manualHeightMeters: nil, recordOnly: true).heightMeters)
+    var mixed = trial
+    mixed.pairs = setup().trial.pairs
+    XCTAssertFalse(mixed.handoffPassed)
+    mixed = trial
+    mixed.ar = setup(ar: true).trial.ar
+    XCTAssertFalse(mixed.handoffPassed)
+    mixed = trial
+    mixed.version = 8
+    XCTAssertFalse(mixed.handoffPassed)
+    mixed = trial
+    mixed.ballSetup = nil
+    XCTAssertFalse(mixed.handoffPassed)
+  }
+
   func testMatFrameRequiresAConsistentMountAndIndependentAim() throws {
     var mount = setup()
     let space = try XCTUnwrap(SwingSpace.verified(mount))

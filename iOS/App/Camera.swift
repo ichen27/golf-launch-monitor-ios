@@ -19,6 +19,26 @@ extension ExposureLimit {
   }
 }
 
+/// Sensor-time evidence for one stationary regulation ball. No image bytes
+/// leave the existing preview pass. Focal length is in 1920-wide pixels.
+struct BallProbeReading {
+  let height: Double?
+  let center: Pixel
+  let time: Double
+  let up: V3
+  let focal: Double
+  let cadence: StereoCadence
+
+  static func measure(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
+    cadence: StereoCadence) -> Self {
+    let fit = image.flatMap {
+      BallSilhouette.portraitFit($0, at: seed, up: up, focal: focal / 2, foam: nil)
+    }
+    return Self(height: fit?.height, center: fit?.ball ?? seed, time: time,
+      up: up, focal: focal, cadence: cadence)
+  }
+}
+
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let session = AVCaptureSession()
   private let motion = CMMotionManager()
@@ -68,6 +88,33 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         self.applyExposureLimit()
         done(.failure(Issue("Main camera timed out. Retry the check.")))
       }
+    }
+  }
+
+  /// A replacement lock has its own evidence window. Only the capture queue
+  /// mutates cadence. A gap starts a new window, never a splice of two runs.
+  private final class BallProbe {
+    let seed: Pixel
+    let report: (BallProbeReading) -> Void
+    var cadence = StereoCadence()
+
+    init(_ seed: Pixel, report: @escaping (BallProbeReading) -> Void) {
+      self.seed = seed
+      self.report = report
+    }
+
+    func append(_ time: Double) {
+      if let last = cadence.last, !(time > last && time - last < 0.009) {
+        cadence = StereoCadence()
+      }
+      cadence.append(time)
+    }
+  }
+  private var ballProbe: BallProbe?
+
+  func setBallProbe(at center: Pixel?, report: @escaping (BallProbeReading) -> Void) {
+    queue.async {
+      self.ballProbe = center.map { BallProbe($0, report: report) }
     }
   }
 
@@ -635,6 +682,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       self.portrait?.stop()
       self.portrait = nil
       self.portraitPreview = nil
+      self.ballProbe = nil
       self.finish()
       self.session.stopRunning()
       self.motion.stopDeviceMotionUpdates()
@@ -766,9 +814,12 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       finish()
     }
     guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return }
-    if !scanPreview, portrait == nil, sweep == nil, recording == nil {
+    let setupPreview = !scanPreview && portrait == nil && sweep == nil && recording == nil
+    if setupPreview {
       portraitPreview?(pixel, pts.seconds)
     }
+    let probe = setupPreview && stereoProbe == nil && rate == 240 ? ballProbe : nil
+    probe?.append(pts.seconds)
     portrait?.observe(sample, pixel: pixel, up: up, info: config)
     sweep?.sample(pixel, at: pts.seconds)
     monitorFrame(pixel, pts, up)
@@ -796,10 +847,21 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let portraitFrame = !scanPreview
     let monitor = portrait
     let heightProbe = monitor?.heightProbe(up: up)
-    previewQueue.async {
+    let cadence = probe?.cadence
+    let motionTime = deviceMotion?.timestamp
+    previewQueue.async { [weak probe] in
       defer { self.queue.async { self.previewing = false } }
       let image = CIImage(cvPixelBuffer: pixel)
-      guard let frame = self.context.createCGImage(image, from: image.extent) else { return }
+      let native = self.context.createCGImage(image, from: image.extent)
+      // Share the native frame and the single-in-flight preview throttle.
+      // Never fit a silhouette on the 240 fps callback queue.
+      if let seed = probe?.seed, let cadence {
+        let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
+        let reading = BallProbeReading.measure(fresh ? native : nil, at: seed, time: pts.seconds,
+          up: up, focal: f * 2, cadence: cadence)
+        DispatchQueue.main.async { [weak probe] in probe?.report(reading) }
+      }
+      guard let frame = native else { return }
       if let (measure, id) = heightProbe, let monitor {
         let drop = measure(frame)
         self.queue.async {

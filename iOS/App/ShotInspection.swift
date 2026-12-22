@@ -508,6 +508,17 @@ struct StereoDetails: View {
         if let rate = mount.trial.deliveredFPS {
           LabeledContent("Main at setup", value: String(format: "%.1f fps", rate))
         }
+        if let ball = mount.trial.ballSetup {
+          LabeledContent("Ball samples", value: String(ball.heights.count))
+          if let spread = ball.spreadMeters {
+            LabeledContent("Height spread", value: String(format: "%.1f mm", 1000 * spread))
+          }
+          if let lens = mount.trial.highSpeed {
+            LabeledContent("Nominal focal length", value: String(format: "%.1f px", lens.fx))
+          }
+          Text("Height estimated from a regulation ball on the mat. Spread shows repeatability only.")
+            .foregroundStyle(quiet)
+        }
         if let motion = mount.trial.arMotion, let ar = mount.trial.ar {
           LabeledContent("AR and motion difference",
             value: String(format: "%.2f°", StereoTrial.ARMotion.degrees(ar.up, motion.baseline)))

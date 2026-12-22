@@ -270,7 +270,8 @@ struct GameSetup: View {
         }
       }.scrollBounceBehavior(.basedOnSize)
       Divider()
-      CameraSetupActions(title: position == .trail ? "Stereo setup · Standard Trail" : "Set up with stereo") { scan in
+      CameraSetupActions(title: position == .behind ? "Set up camera" :
+        (position == .trail ? "Stereo setup · Standard Trail" : "Set up with stereo")) { scan in
         let camera = position.camera
         options.remember(for: map)
         if !camera.usesBurst { camera.remember() }

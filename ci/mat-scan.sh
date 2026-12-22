@@ -28,6 +28,8 @@ camera_tests=(
   -only-testing:SwingScopeTests/ImpactSessionTests/testStereoImpactGeometrySurvivesNoReadArchive
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactStereoCannotRestoreAfterMovementOrRestart
   -only-testing:SwingScopeTests/ImpactSessionTests/testRejectedStereoRetainsEvidenceWithManualHeight
+  -only-testing:SwingScopeTests/FullSwingTests/testNativeBallProbeUsesSensorFocalAndRefinesCenter
+  -only-testing:SwingScopeTests/FullSwingTests/testBallGuideRequiresFreshLockAndCarriesHeightIntoRealShotPath
   -only-testing:SwingScopeTests/FullSwingTests/testGroundScanFollowsTheTakeWithoutChangingCalibration
   -only-testing:SwingScopeTests/ImpactSessionTests/testTrailGroundScanExpiresWithCameraAndRound
   -only-testing:SwingScopeTests/ImpactSessionTests/testImpactGroundScanSurvivesArchiveWithoutAffectingShots

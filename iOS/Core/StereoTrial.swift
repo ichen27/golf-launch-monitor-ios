@@ -209,11 +209,74 @@ struct StereoTrial: Codable {
       cadence: cadence, verification: handoff)
   }
 
+  /// Main never changes modes for a ball setup. Each sample is the inferred
+  /// vertical drop to the bottom of the same unteed regulation ball. Centers
+  /// use the 960 × 540 sensor grid, time is Main PTS, and up is Y-down here.
+  struct BallSetup: Codable {
+    let heights: [Double]
+    let centers: [Pixel]
+    let times: [Double]
+    let up: V3
+
+    var heightMeters: Double? {
+      guard heights.count == 6, heights.allSatisfy({ (0.30...1.60).contains($0) }) else { return nil }
+      let ordered = heights.sorted()
+      return (ordered[2] + ordered[3]) / 2
+    }
+
+    var spreadMeters: Double? {
+      guard heights.count == 6, let low = heights.min(), let high = heights.max() else { return nil }
+      return high - low
+    }
+
+    func matches(_ lens: Lens, cadence: StereoCadence) -> Bool {
+      guard let spreadMeters, spreadMeters <= 0.010, heightMeters != nil,
+        abs(simd_length(up) - 1) < 0.001, up.x < -0.65, abs(up.y) < 0.25,
+        centers.count == 6, times.count == 6, let first = times.first, first >= 0,
+        let last = times.last, last == lens.pts, let end = cadence.last, abs(end - last) <= 0.1,
+        (1310...1400).contains(lens.fx), lens.fx == lens.fy, lens.cx == 959.5, lens.cy == 539.5,
+        zip(times, times.dropFirst()).allSatisfy({ (0.03...0.50).contains($1 - $0) })
+      else { return false }
+      for (i, point) in centers.enumerated() {
+        guard (0..<960).contains(point.x), (0..<540).contains(point.y),
+          centers.prefix(i).allSatisfy({ point.distance($0) <= 3 }) else { return false }
+      }
+      return true
+    }
+  }
+
+  /// The fitted ball uses the nominal field of view and a centered lens.
+  /// Never label this a measured intrinsic matrix or a successful stereo pair.
+  static func ballCalibration(heights: [Double], centers: [Pixel], times: [Double], up: V3,
+    focal: Double, cadence: StereoCadence) -> Self? {
+    guard let last = times.last, abs(simd_length(up) - 1) < 0.02 else { return nil }
+    var trial = Self()
+    trial.version = 12
+    trial.position = .behind
+    trial.recordOnly = false
+    trial.configuredFPS = 240
+    trial.cadence = cadence
+    trial.deliveredFPS = cadence.fps
+    trial.highSpeed = Lens(StereoFrame(width: 1920, height: 1080, luma: [], fx: focal, fy: focal,
+      cx: 959.5, cy: 539.5, pts: last))
+    trial.ballSetup = BallSetup(heights: heights, centers: centers, times: times,
+      up: simd_normalize(V3(up.x, -up.y, up.z)))
+    trial.gravityDriftDegrees = 0
+    return trial.handoffPassed ? trial : nil
+  }
+
+  var ballSetup: BallSetup?
+  var isBall: Bool { ballSetup != nil }
+
+  func acceptsBallRadius(_ meters: Double) -> Bool {
+    !isBall || abs(meters - radius) < 1e-6
+  }
+
   var ar: ARMeasurement?
   var isAR: Bool { ar != nil }
-  var sourceName: String { isAR ? "AR" : "Stereo" }
-  var referenceUp: SIMD3<Double>? { ar?.up ?? pairs.last?.up }
-  var referenceLens: Lens? { isAR ? ar?.croppedLens : pairs.last?.main }
+  var sourceName: String { isBall ? "Ball" : isAR ? "AR" : "Stereo" }
+  var referenceUp: SIMD3<Double>? { ballSetup?.up ?? ar?.up ?? pairs.last?.up }
+  var referenceLens: Lens? { isBall ? highSpeed : isAR ? ar?.croppedLens : pairs.last?.main }
 
   var version = 8
   // Older reports did not identify the selected view or capture purpose.
@@ -245,9 +308,17 @@ struct StereoTrial: Codable {
 
   var handoffPassed: Bool {
     guard let gravityDriftDegrees, let highSpeed, !invalidated, captureFailure == nil,
-      highSpeedFailure == nil, configuredFPS == 240, cadence?.sustained240 == true,
+      highSpeedFailure == nil, configuredFPS == 240, let cadence, cadence.sustained240,
       highSpeed.width == 1920, highSpeed.height == 1080,
-      (0...0.75).contains(gravityDriftDegrees), handoff?.accepted == true else { return false }
+      (0...0.75).contains(gravityDriftDegrees) else { return false }
+    if let ballSetup {
+      return version == 12 && position == .behind && recordOnly == false
+        && ar == nil && arMapping == nil && arMotion == nil && pairs.isEmpty && pairing == nil
+        && floor == nil && sparseFloor == nil && stillness == nil && handoff == nil
+        && nominalHandoff == nil && switchSeconds == nil && !measuredIntrinsics
+        && ballSetup.matches(highSpeed, cadence: cadence)
+    }
+    guard version != 12, handoff?.accepted == true else { return false }
     if let ar {
       guard pairs.isEmpty, floor == nil, ar.croppedLens != nil,
         let elapsed = switchSeconds, (0...12).contains(elapsed),
@@ -266,6 +337,7 @@ struct StereoTrial: Codable {
 
   var candidateMeters: Double? {
     guard handoffPassed, let up = referenceUp else { return nil }
+    if let ballSetup { return ballSetup.heightMeters }
     if let ar { return (0.1...2.5).contains(ar.heightMeters) ? ar.heightMeters : nil }
     guard floor?.accepted == true, let h = floor?.heightMeters,
       (up.x < -0.65 ? 0.30...1.60 : 0.1005...2.50).contains(h) else { return nil }
@@ -354,7 +426,9 @@ struct StereoCalibration: Codable {
   /// Main setup matrix when the verified handoff established a common grid.
   var lens: StereoTrial.Lens? {
     let camera: StereoTrial.Lens?
-    if trial.usesARMapping {
+    if trial.isBall {
+      camera = trial.highSpeed
+    } else if trial.usesARMapping {
       camera = trial.mappedLens
     } else {
       camera = trial.measuredIntrinsics ? trial.highSpeed :
@@ -399,6 +473,7 @@ struct StereoCalibration: Codable {
   /// proves a common optical frame, use the scanned plane for 3D geometry.
   var groundUp: V3? {
     guard let captureUp else { return nil }
+    if let setup = trial.ballSetup { return V3(setup.up.x, -setup.up.y, setup.up.z) }
     guard trial.usesARMapping, let ar = trial.ar else { return captureUp }
     return simd_normalize(V3(ar.up.x, -ar.up.y, ar.up.z))
   }
@@ -409,6 +484,7 @@ struct StereoCalibration: Codable {
     var result = self
     result.address = nil
     guard let h = heightMeters, let lens, let up = groundUp,
+      trial.acceptsBallRadius(radiusMeters),
       (-0.5...959.5).contains(pixel.x), (-0.5...539.5).contains(pixel.y),
       (0...0.102).contains(teeMeters), (0.005...0.05).contains(radiusMeters) else { return result }
     let ray = V3((2 * pixel.x + 0.5 - lens.cx) / lens.fx,

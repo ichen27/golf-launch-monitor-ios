@@ -99,7 +99,7 @@ struct SwingReconstruction: Codable {
         "pixel": "Unrotated 960 x 540 Main, pixel centers from top left.",
         "camera": "Meters right, up, optical forward from Main. Velocity in m/s.",
         "target": "Meters downrange, right, above mat from the floor under the ball. Requires aim.",
-        "calibrationSource": input.mount.trial.isAR ? "ar" : "stereo",
+        "calibrationSource": input.mount.trial.sourceName.lowercased(),
         "depth": input.mount.trial.sourceName + " setup, single-view motion estimates. For review only.",
         "body": "Pose scale assumes a planted ankle 0.08 m above the mat.",
         "confidence": "Detector score or tracking weight. Burst ball 0.8 and archived head 0.75 are fixed weights."
