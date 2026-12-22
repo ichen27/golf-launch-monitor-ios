@@ -1,14 +1,18 @@
 # Dimple Progress design study
 
-Which question should the first screen answer after a practice session?
+The [combined design](progress-combined.png) puts the information from all three studies on one scrolling page. Flight paths and shot consistency share a club selector. Scroll down for the challenge, club averages, weekly goal, streak and practice calendar. The header shows the golfer’s self-reported handicap. Activity covers all clubs.
 
-[View the three directions together](progress-study.png). For an interactive comparison, keep [prototype.html](prototype.html) next to [progress.png](progress.png). From the repository root, run the following command with Python 3.
+For an interactive preview, keep [prototype.html](prototype.html) next to [progress.png](progress.png). From the repository root, run the following command with Python 3.
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory examples/ios/progress
 ```
 
-Open [the study](http://127.0.0.1:8080/prototype.html) in a browser. Use the arrow keys or the bottom menu to switch views. Each design scrolls independently. Select a club, change the date range, or tap the chart to inspect its readings.
+Open [the study](http://127.0.0.1:8080/prototype.html) in a browser. Scroll inside the phone or use **Shots** and **Clubs & practice** to jump within the page. These shortcuts belong to the preview. Select a club, change the date range or tap either chart for details. **Original** shows the simulator capture.
+
+## Earlier studies and sample states
+
+[View the three earlier layouts](progress-study.png) or open [the interactive comparison](http://127.0.0.1:8080/prototype.html?variant=all) in a wide browser window.
 
 | View | Question | Preview |
 | --- | --- | --- |
@@ -17,8 +21,6 @@ Open [the study](http://127.0.0.1:8080/prototype.html) in a browser. Use the arr
 | C · Practice | How close am I to my weekly goal? | `?variant=C` |
 | First session | What can I see with three shots or none? | `?variant=first` |
 | Original | What does the [existing simulator capture](../README.md#play-progress-and-me) show? | `?variant=original` |
-
-A is the proposed starting point. It shows change against one consistent reference. B would also work as a club detail view. C gives the weekly goal the most space.
 
 ## Sample and limits
 

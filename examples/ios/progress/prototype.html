@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-  <!-- Dimple Progress design study. Compare consistency, flight paths and practice using ?variant=A, B or C. -->
+  <!-- Dimple Progress design study. The default page combines shots, club distances and practice. Earlier layouts remain available for comparison. -->
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
@@ -1165,6 +1165,172 @@
         font-size: 14px;
       }
     }
+    /* The combined page uses one club and time window for both charts. */
+    .handicap {
+      color: #c4c4c8;
+      font-size: 14px;
+      min-height: 44px;
+      margin-right: 19px;
+    }
+    .variant-combined .more {
+      margin-right: 17px;
+    }
+    .variant-combined .aside .label {
+      justify-content: flex-end;
+    }
+    .variant-combined .value small {
+      font-size: 18px;
+      color: #d5d5d7;
+    }
+    .variant-combined .flight {
+      margin: 16px 0 20px;
+    }
+    .consistency {
+      padding: 18px 0 0;
+    }
+    .consistency p {
+      font-size: 14px;
+      color: #b8b8bd;
+      margin: 5px 0 0;
+    }
+    .consistency .total {
+      font-size: 28px;
+      font-weight: 650;
+      letter-spacing: -1.2px;
+      white-space: nowrap;
+      align-self: flex-start;
+      line-height: 1;
+    }
+    .consistency .total span {
+      font-size: 19px;
+      color: #a5a5aa;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+    }
+    .variant-combined .chart {
+      margin-top: 14px;
+    }
+    .variant-combined .page {
+      padding-bottom: 20px;
+    }
+    .practiceStart {
+      padding: 16px 0 0;
+    }
+    .practiceStart .card {
+      padding: 16px 18px;
+    }
+    .practiceStart .card p {
+      margin: 5px 0 12px;
+      font-size: 15px;
+      line-height: 20px;
+    }
+    .practiceStart .scenery {
+      width: 138px;
+      height: auto;
+    }
+    .practiceStart .clubList {
+      padding: 21px 0 0;
+      border-top: none;
+    }
+    .practiceStart .clubRow {
+      height: 45px;
+    }
+    .history {
+      margin-top: 12px;
+    }
+    .history .goal {
+      gap: 20px;
+      margin: 16px 0;
+    }
+    .history .goal h2 {
+      font-size: 22px;
+      letter-spacing: -0.65px;
+    }
+    .history .goal p {
+      font-size: 14px;
+      line-height: 1.4;
+      margin: 3px 0 7px;
+    }
+
+    .history .ring {
+      width: 104px;
+      height: 104px;
+    }
+    .history .ring svg {
+      width: 100%;
+    }
+    .history .ring .digits {
+      font-size: 30px;
+      letter-spacing: -1px;
+    }
+    .history .ring .digits span {
+      font-size: 20px;
+    }
+    .history .ring small {
+      font-size: 12px;
+    }
+    .history .calendar {
+      margin-top: 0;
+      padding-top: 16px;
+    }
+    .history .calendarGrid {
+      margin-top: 10px;
+      row-gap: 5px;
+    }
+    .history .date {
+      width: 30px;
+      height: 30px;
+      font-size: 14px;
+    }
+    @media (max-width: 560px) {
+      .variant-combined .page {
+        padding-bottom: 18px;
+      }
+      .practiceStart .scenery {
+        width: 38%;
+      }
+      .history .goal {
+        gap: 16px;
+      }
+      .history .ring {
+        width: 96px;
+        height: 96px;
+      }
+      .consistency p {
+        font-size: 13px;
+      }
+      .handicap {
+        font-size: 13px;
+        margin-right: 12px;
+      }
+      .variant-combined .more {
+        margin-right: 12px;
+      }
+    }
+    @media (max-width: 365px) {
+      .practiceStart .card {
+        padding: 16px 12px;
+      }
+      .practiceStart .card p {
+        max-width: 75%;
+        font-size: 13px;
+      }
+      .consistency .total {
+        font-size: 24px;
+      }
+      .consistency .total span {
+        font-size: 16px;
+      }
+      .consistency p {
+        max-width: 190px;
+      }
+      .history .calendar .subhead {
+        font-size: 13px;
+      }
+      .history .calendar h2 {
+        font-size: 19px;
+      }
+    }
   </style>
   <main id="board"></main>
   <aside id="toolbox" aria-label="Design study controls"></aside>
@@ -1210,6 +1376,7 @@
       challenge = null,
       openPicker = false
     const configurations = {
+      combined: 'Progress',
       all: 'Compare',
       A: 'Consistency',
       B: 'Flight paths',
@@ -1220,7 +1387,7 @@
     const mobile = () => matchMedia('(max-width:560px)').matches
     const multi = () => innerWidth >= 970
     const urlVariant = new URL(location.href).searchParams.get('variant')
-    let view = Object.hasOwn(configurations, urlVariant) ? urlVariant : multi() ? 'all' : 'A'
+    let view = Object.hasOwn(configurations, urlVariant) ? urlVariant : 'combined'
     if (!multi() && view === 'all') view = 'A'
     const board = document.querySelector('#board'),
       tools = document.querySelector('#toolbox')
@@ -1254,7 +1421,7 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
 )}
 </div>`
     const header = () => `<div class="header between">${document.getElementById('brand').innerHTML}
-<div class="flex"><div class="more">${svg(19, 8, [3, 9.5, 16].map((x) => dot(x, 4, 1.65, white)).join(''))}</div><button class="avatar middle" data-open="profile" aria-label="Sample golfer">AC</button></div></div>
+<div class="flex">${view === 'combined' ? '<button class="handicap" data-open="profile" aria-label="12.4 self-reported handicap">12.4 HCP</button>' : ''}<div class="more">${svg(19, 8, [3, 9.5, 16].map((x) => dot(x, 4, 1.65, white)).join(''))}</div><button class="avatar middle" data-open="profile" aria-label="Sample golfer">AC</button></div></div>
 <div class="title between"><h1>Progress</h1><button data-open="window" class="inline filter">Last ${weeks} weeks ${chevron}</button></div>`
     const nav = `<div class="nav flex"><span>Play</span><span class="primary">Progress <i></i></span><span>Sessions</span></div><div class="home"></div>`
     const clubPicker = () => `<button class="clubMenu inline" data-open="clubs">${club} ${chevron}</button>`
@@ -1363,12 +1530,18 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
         'class="scenery"',
       )
     }
-    const terrain = { A: green('A'), B: green('B'), C: green('C'), first: green('first') }
+    const terrain = {
+      combined: green('combined'),
+      A: green('A'),
+      B: green('B'),
+      C: green('C'),
+      first: green('first'),
+    }
     function drill(key) {
       const c = challenge || club,
         m = clubs[c]
       return `<button class="card full" aria-label="${c} challenge, ${challenge ? 'View challenge' : 'Start challenge'}" data-open="challenge">${terrain[key]}
-  <h2>${c} challenge</h2><p>Carry 8 of 10 shots between<br>${m - 5} and ${m + 5} yd.</p>
+  <h2>${c} challenge</h2><p>${key === 'combined' ? `8 of 10 carries at ${m - 5}–${m + 5} yd` : `Carry 8 of 10 shots between<br>${m - 5} and ${m + 5} yd.`}</p>
   <div class="action inline">${challenge ? 'View challenge' : 'Start challenge'} ${arrow}</div></button>`
     }
     function weekStrip() {
@@ -1449,19 +1622,37 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
   <div class="aside"><div class="value">${hits(samples)}<span> / 20</span></div><div class="label">Within 5 yd of avg.</div></div></button>
   ${consistencyChart()}</div>${drill('A')}${weekStrip()}${clubTable()}${foot}`
     }
-    function variantB() {
-      return `<div class="topic line"><div class="between">${clubPicker()}<button class="inline muted" data-open="flight"><small>20 flights</small>${info}</button></div>
+    function flights(combined = false) {
+      return `<div class="topic line"><div class="between">${clubPicker()}<button class="inline muted" data-open="flight"><small>${combined ? 'Regulation · 20 shots' : '20 flights'}</small>${info}</button></div>
   <button class="hero between full" data-open="flight"><div><div class="huge">${clubs[club]}<span class="unit">yd</span></div><div class="label">Average carry</div></div>
   <div class="aside"><div class="value">${clubs[club] + samples.at(-1).delta}<small> yd</small></div>
   <div class="label inline">${svg(21, 12, stroke('M1 6H19', flagColor, 2.4) + dot(18, 6, 3, flagColor))} Latest shot</div></div></button>
-  ${flightChart()}</div>
-  ${clubTable()}${weekStrip()}${drill('B')}${foot}`
+  ${flightChart()}</div>`
+    }
+    function variantB() {
+      return `${flights()}${clubTable()}${weekStrip()}${drill('B')}${foot}`
+    }
+    function practice() {
+      return `<button class="full flex goal" data-open="activity">${dial()}
+    <div><h2>This week</h2><p>One more practice day <br>to reach your goal.</p>
+    <span class="streak inline">${svg(16, 18, stroke('M2 16V2m0 1C6 -1 11 7 15 3v8C9 14 7 7 2 11', flagColor, 1.6))}4-week streak</span></div></button>
+    ${calendar()}`
     }
     function variantC() {
-      return `<div class="line"></div><button class="full flex goal" data-open="activity">${dial()}
-    <div><h2>This week</h2><p>One more practice day<br>to reach your goal.</p>
-    <span class="streak inline">${svg(16, 18, stroke('M2 16V2m0 1C6 -1 11 7 15 3v8C9 14 7 7 2 11', flagColor, 1.6))}4-week streak</span></div></button>
-    ${calendar()}${drill('C')}${clubTable()}${foot}`
+      return `<div class="line"></div>${practice()}${drill('C')}${clubTable()}${foot}`
+    }
+    function combined() {
+      const mean = clubs[club]
+      return `${flights(true)}
+      <section class="consistency line">
+        <button class="between full" data-open="carry">
+          <div><h2>Carry consistency</h2><p>Within 5 yd of average · ${mean - 5}–${mean + 5} yd</p></div>
+          <div class="total">${hits(samples)}<span> / ${samples.length}</span></div>
+        </button>
+        ${consistencyChart()}
+      </section>
+      <section class="practiceStart">${drill('combined')}${clubTable()}</section>
+      <section class="history line">${practice()}</section>`
     }
     const iconClose = svg(18, 18, stroke('M4 4l10 10M14 4L4 14', '#d7d7da', 1.7))
     function details(kind) {
@@ -1515,7 +1706,7 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
         case 'activity':
           return [
             'Practice history',
-            `<p>2 of 3 days this week. One day of practice in a week keeps your streak going. The weekly goal is three days.</p>
+            `<p>Practice counts across all clubs. A day counts with one qualifying shot. One day a week keeps your streak going. Your weekly goal is three days.</p>
     <div class="sampleRow"><div class="sampleCell"><small>Days played</small><b>9</b></div><div class="sampleCell"><small>Current streak</small><b>4 weeks</b></div></div>
     <p>Last ${weeks} weeks · All clubs</p>${Array.from(dates)
       .sort((a, b) => b - a)
@@ -1528,14 +1719,14 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
         case 'challenge':
           return [
             c + ' challenge',
-            `<p>Carry 8 of your next 10 shots between ${t - 5} and ${t + 5} yd. The target stays at ${t} yd across sessions.</p>
+            `${challenge ? '<div class="sampleRow"><div class="sampleCell"><small>On target</small><b>0 of 8</b></div><div class="sampleCell"><small>Shots taken</small><b>0 of 10</b></div></div>' : ''}<p>Carry 8 of your next 10 shots between ${t - 5} and ${t + 5} yd. The target stays at ${t} yd across sessions.</p>
     <p>Only qualifying ${c} shots in Range with a regulation ball count. Carry distances are estimates.</p>
     <button class="go" data-drill>${challenge ? 'End sample challenge' : 'Start sample challenge'}</button><p>Preview only. Your practice history stays unchanged.</p>`,
           ]
         case 'flight':
           return [
             club + ' flights',
-            `<p>Side view of 20 estimated flights. The orange line is your latest shot. The horizontal scale is in yards.</p>
+            `<p>20 estimated flights from 20 qualifying regulation shots. The orange line is your latest shot, seen from the side. Distances are in yards. Foam projections are tracked separately.</p>
     <div class="sampleRow"><div class="sampleCell"><small>Latest carry</small><b>${mean + samples.at(-1).delta} yd</b></div><div class="sampleCell"><small>Average carry</small><b>${mean} yd</b></div></div><p>14 of 20 shots finished within 5 yd of your average carry.</p>`,
           ]
         case 'carry':
@@ -1568,12 +1759,18 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
       document.documentElement.style.setProperty('--s', Math.max(0.51, s))
     }
     function drawTools() {
+      if (view === 'combined') {
+        tools.innerHTML = `<span class="detail">Dimple Progress &nbsp;·&nbsp; Sample data</span>
+        <div class="controls"><button data-jump="top">Shots</button><button data-jump="practice">Clubs & practice ${svg(14, 14, stroke('M7 1v11M2 7l5 5 5-5'))}</button><span class="divider"></span><button data-view="original">Original</button></div>
+        <span class="detail" id="tip">Scroll inside the phone</span>`
+        return
+      }
       tools.innerHTML = `<span class="detail">Dimple Progress &nbsp;·&nbsp; Sample data</span>
   <div class="controls"><button class="arrow" aria-label="Previous design" data-cycle="-1">${svg(16, 16, stroke('M10 3L5 8l5 5'))}</button>
   <button id="switch" data-picker aria-expanded="${openPicker}">${view === 'all' ? 'All designs' : view.length > 1 ? configurations[view] : view + ' · ' + configurations[view]} ${chevron}</button>
   <button class="arrow" aria-label="Next design" data-cycle="1">${right}</button><span class="divider"></span>
   ${view === 'first' ? `<button data-first>${started ? 'Empty' : '3 shots'}</button>` : ''}
-  <button data-view="${view === 'original' ? (multi() ? 'all' : 'A') : 'original'}">${view === 'original' ? 'Redesigns' : 'Original'}</button>
+  <button data-view="${view === 'original' ? 'combined' : 'original'}">${view === 'original' ? 'Progress' : 'Original'}</button>
   ${
     openPicker
       ? `<div class="popover">${options()
@@ -1601,7 +1798,7 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
           const content = compare
             ? '<img class="original" alt="Original Progress simulator screen with 9 days played, a 4-week streak and the average carry for four clubs" src="progress.png">'
             : phoneStatus +
-              `<div class="page" data-page="${key}">${header()}${{ A: variantA, B: variantB, C: variantC, first: firstSession }[key]()}</div>` +
+              `<div class="page" data-page="${key}">${header()}${{ combined, A: variantA, B: variantB, C: variantC, first: firstSession }[key]()}</div>` +
               nav
           return `<article class="study">${title}<div class="scaled"><div class="phone variant-${key}">${content}</div></div></article>`
         })
@@ -1646,7 +1843,13 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
       if (e.target.classList.contains('overlay')) dismiss()
       if (!el) return
       const d = el.dataset
-      if ('first' in d) {
+      if (d.jump) {
+        dismiss()
+        const page = document.querySelector('[data-page="combined"]')
+        const y = d.jump === 'top' ? 0 : page.querySelector('.practiceStart').offsetTop
+        if (mobile()) window.scrollTo({ top: y, behavior: 'smooth' })
+        else page.scrollTo({ top: y, behavior: 'smooth' })
+      } else if ('first' in d) {
         started = !started
         draw()
         window.scrollTo(0, 0)
@@ -1679,7 +1882,7 @@ ${stroke('M25 4.6Q33.3 -2.2 41.5 4.6M28.1 8Q33.3 3.6 38.4 8', 'white', 2.6)}
         openPicker = false
         drawTools()
       }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (view !== 'combined' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault()
         cycle(e.key === 'ArrowRight' ? 1 : -1)
       }
