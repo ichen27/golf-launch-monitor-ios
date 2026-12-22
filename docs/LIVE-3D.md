@@ -1,5 +1,7 @@
 # Live 3D capture
 
+See [build 122141 results](NATIVE-SWEEP.md) for historical phone coverage by position and separate synthetic checks.
+
 Automatic **Regulation** play uses one launch estimator for Behind, Trail and Lead in Range, course play, challenges and Shot Lab. This is a field-test implementation. Synthetic accuracy, a successful setup and simulator tests cannot establish accuracy on real shots. Check the device build and actual saved evidence before collecting a long session.
 
 ## First field session
@@ -15,7 +17,7 @@ Automatic **Regulation** play uses one launch estimator for Behind, Trail and Le
 | Trail | Behind the ball and to the right when facing the target. Turn the phone’s top edge left. Frame the club and outgoing ball. | Buffered Main movie. The impact marker is tied to the original presentation timestamps. |
 | Lead | High across from the golfer, slightly ahead of the ball. Top edge left, long edge level, tilted down 45°–75°. Leave room for flight. | Short 960 × 540 grayscale burst with original timestamps, address, direction and exposure. The available flight window can be shorter than 100 ms. |
 
-For a first comparison, try five 7-iron shots and five driver shots per position, plus one practice swing without contact in each setup. Keep the same target and lighting across the three blocks. Then repeat a subset under dimmer light. Note each attempted swing in order, including missed captures, extra triggers and absent TrackMan reads. Save the original TrackMan export with timestamps, units and shot numbers. Keep measured reference values separate from Dimple inputs.
+Use the [attempt sheet](../examples/benchmark/live-3d-attempts.csv) and [field session audit](FIELD-LIVE-3D.md) to separate missing recordings, no-reads and scored shots. For a first comparison, try five 7-iron shots and five driver shots per position, plus one practice swing without contact in each setup. Keep the same target and lighting across the three blocks. Then repeat a subset under dimmer light. Note each attempted swing in order, including missed captures, extra triggers and absent TrackMan reads. Save the original TrackMan export with timestamps, units and shot numbers. Keep measured reference values separate from Dimple inputs.
 
 Report attempts, triggers, saved recordings, resolved launches, scored flights and matched reference pairs **for each position**. Report false triggers on the practice swings separately. For matched shots compare speed in mph, vertical and horizontal launch angles in degrees, spin in rpm and carry in yards. Check horizontal sign conventions. Give each metric its own sample count, signed bias and mean absolute error. A short session tests collection and identifies failures. Keep any future accuracy benchmark separate from model tuning.
 
