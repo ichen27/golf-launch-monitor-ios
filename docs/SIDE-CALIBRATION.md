@@ -25,6 +25,8 @@ movement. A swing cannot replace the original setup elevation.
 
 ## Offline field replay
 
+This section records an earlier detector revision. See [the build 122141 comparison](NATIVE-SWEEP.md) for the selected model on the same attempted shots.
+
 The December 20 recordings contained 74 paired attempts. One Behind window had a timestamp gap, leaving 73 usable windows. The numbers below measure the image algorithms on saved frames. The recordings contain mount changes and the original Lead setup was outside the live angle limits. The replay did not exercise the live angle check, stream handoff or automatic acquisition.
 
 Each reviewed address had nine 1080p frames spaced about 50 ms apart. A lock required six consecutive measurements. The maximum spread was 15 mm or 1.5% of drop, whichever was larger, in landscape and 10 mm in portrait. The prior side prototype searched fixed circles. The revision starts from a bright component and fits the perspective outline of a sphere. Behind retained its existing contour method.

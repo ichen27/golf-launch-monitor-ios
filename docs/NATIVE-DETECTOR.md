@@ -1,5 +1,7 @@
 # Native ball observations for 3D flight
 
+See [the training sweep](NATIVE-SWEEP.md) for model selection, limitations and the standard launch benchmark.
+
 [FlightDetector.swift](../iOS/Core/FlightDetector.swift) runs on unmarked,
 unrotated 960 × 540 luma from the main camera. Supply increasing timestamps
 in seconds relative to the event, at least one clear reference 6–60 ms before
