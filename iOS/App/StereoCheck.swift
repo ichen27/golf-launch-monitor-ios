@@ -38,7 +38,7 @@ import simd
     release { [weak self] in
       guard let self, self.token == id else { return }
       self.collecting = true
-      self.capture.start { [weak self] result in
+      self.capture.start { [weak self] result, pairing in
         guard let self else { return }
         self.collecting = false
         self.cancelling = false
@@ -56,6 +56,7 @@ import simd
           let elapsed = ProcessInfo.processInfo.systemUptime - switchTime
           DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var trial = Self.analyze(result, sample)
+            trial.pairing = pairing
             trial.switchSeconds = elapsed
             let report = trial
             DispatchQueue.main.async { [weak self] in

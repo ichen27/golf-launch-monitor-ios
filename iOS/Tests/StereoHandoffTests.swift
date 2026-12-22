@@ -28,6 +28,92 @@ final class StereoHandoffTests: XCTestCase {
       cx: principal, cy: 107.5, pts: 2)
   }
 
+  func testStationarySetupCanPairEveryPhaseAtThirtyFPS() {
+    // Sweep one complete frame interval, including the half-frame blind spot.
+    var failed = [Int]()
+    for tick in 0..<100 {
+      let phase = Double(tick) / 3000
+      var matcher = StereoPairMatcher<Int>()
+      var accepted = 0, next = 0.0
+      for frame in 0..<290 {
+        for lens in 0...1 {
+          let time = Double(frame) / 30 + (lens == 1 ? phase : 0)
+          guard time >= next else { continue }
+          if let pair = matcher.offer(frame, seconds: time, lens: lens) {
+            let delta = Double(pair.main - pair.ultra) / 30 - phase
+            XCTAssertLessThanOrEqual(abs(delta), 0.0170001)
+            accepted += 1
+            next = time + 0.4
+          }
+        }
+        if accepted == 3 { break }
+      }
+      if accepted < 3 { failed.append(tick) }
+    }
+    XCTAssertTrue(failed.isEmpty, "Unpairable start phases in 1/3000 s ticks: \(failed)")
+  }
+
+  func testSetupPairsAcrossOneFrameOfCallbackLagOnEitherLens() {
+    for early in 0...1 {
+      var matcher = StereoPairMatcher<Int>()
+      XCTAssertNil(matcher.offer(0, seconds: 0, lens: early))
+      for i in 0..<5 {
+        XCTAssertNil(matcher.offer(i + 1, seconds: Double(i + 1) / 30, lens: early))
+        let pair = matcher.offer(i, seconds: Double(i) / 30 + 0.001, lens: 1 - early)
+        XCTAssertEqual(pair?.main, i)
+        XCTAssertEqual(pair?.ultra, i)
+      }
+      matcher.clearPending()
+      XCTAssertNil(matcher.offer(5, seconds: 5.0 / 30 + 0.001, lens: 1 - early))
+      XCTAssertEqual(matcher.stats.matchedTimes, 5)
+    }
+  }
+
+  func testSetupChoosesNearestAndDiscardsOlderOrExcessFrames() {
+    var matcher = StereoPairMatcher<Int>()
+    for i in 0...2 { XCTAssertNil(matcher.offer(i, seconds: Double(i) / 30, lens: 0)) }
+    XCTAssertNil(matcher.offer(0, seconds: 0, lens: 1))  // Outside the two-frame buffer.
+    let pair = matcher.offer(2, seconds: 0.0502, lens: 1)  // Both are within 17 ms.
+    XCTAssertEqual(pair?.main, 2)
+    XCTAssertNil(matcher.offer(3, seconds: 0.0503, lens: 1))  // Never pair frame 1 after 2.
+    XCTAssertEqual(matcher.stats.matchedTimes, 1)
+  }
+
+  func testPairingTimeoutReportsTheMostFrequentObstacle() {
+    var stats = StereoPairingStats()
+    stats.mainFrames = 200
+    stats.ultraFrames = 200
+    stats.frameRejects = 1
+    stats.matchedTimes = 1
+    stats.focusWaits = 140
+    stats.exposureWaits = 85
+    XCTAssertTrue(stats.timeoutMessage.contains("adjusting"))
+    stats.focusWaits = 0
+    stats.formatRejects = 100
+    stats.skewRejects = 1
+    XCTAssertTrue(stats.timeoutMessage.contains("format"))
+    stats.frameRejects = 60
+    stats.matchedTimes = 60
+    XCTAssertTrue(stats.timeoutMessage.contains("lens data"))
+  }
+
+  func testSetupPairingRejectsStaleDroppedAndReusedFrames() {
+    var matcher = StereoPairMatcher<String>()
+    XCTAssertNil(matcher.offer("bad", seconds: .nan, lens: 0))
+    XCTAssertNil(matcher.offer("old", seconds: 1, lens: 0))
+    XCTAssertNil(matcher.offer("new", seconds: 1.018, lens: 1))
+    XCTAssertEqual(matcher.stats.skewRejects, 1)
+    let pair = matcher.offer("main", seconds: 1.033, lens: 0)
+    XCTAssertEqual(pair?.main, "main")
+    XCTAssertEqual(pair?.ultra, "new")
+    XCTAssertNil(matcher.offer("duplicate", seconds: 1.033, lens: 0))
+    XCTAssertNil(matcher.offer("later", seconds: 1.042, lens: 1))
+    XCTAssertNil(matcher.offer("old", seconds: 1.032, lens: 0))
+    matcher.clearPending()
+    XCTAssertNil(matcher.offer("settled", seconds: 1.05, lens: 0))
+    XCTAssertEqual(matcher.stats.matchedTimes, 1)
+  }
+
   func testKnownCropAndExposureChange() throws {
     let check = StereoHandoff.verify(
       reference: frame(), current: frame(focal: 335, principal: 183, brightness: 24))

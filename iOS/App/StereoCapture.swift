@@ -11,16 +11,16 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
   private var observers: [NSObjectProtocol] = []
   private var lenses: [AVCaptureDevice] = []
   private var outputs: [AVCaptureVideoDataOutput] = []
-  private var pending = [CMSampleBuffer?](repeating: nil, count: 2)
+  private var matcher = StereoPairMatcher<CMSampleBuffer>()
   private var pairs: [StereoPair] = []
   private var rotation = matrix_identity_double3x3
   private var translation = SIMD3<Double>.zero
   private var readyAt = Double.infinity
   private var lastMotion = -Double.infinity
   private var request: UUID?
-  private var callback: ((Result<[StereoPair], Error>) -> Void)?
+  private var callback: ((Result<[StereoPair], Error>, StereoPairingStats) -> Void)?
 
-  func start(_ completion: @escaping (Result<[StereoPair], Error>) -> Void) {
+  func start(_ completion: @escaping (Result<[StereoPair], Error>, StereoPairingStats) -> Void) {
     queue.async {
       self.finish(.failure(CancellationError()))
       let id = UUID()
@@ -59,7 +59,8 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     for token in observers { NotificationCenter.default.removeObserver(token) }
     observers.removeAll()
     for output in outputs { output.setSampleBufferDelegate(nil, queue: nil) }
-    pending = [nil, nil]
+    let stats = matcher.stats
+    matcher = StereoPairMatcher()
     pairs.removeAll()
     readyAt = .infinity
     lastMotion = -.infinity
@@ -74,7 +75,7 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     session = nil
     lenses.removeAll()
     outputs.removeAll()
-    DispatchQueue.main.async { completion(result) }
+    DispatchQueue.main.async { completion(result, stats) }
   }
 
   private func open(_ id: UUID) throws {
@@ -124,7 +125,7 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     readyAt = ProcessInfo.processInfo.systemUptime + 2.25
     queue.asyncAfter(deadline: .now() + 12) {
       guard self.request == id else { return }
-      self.finish(.failure(Issue("Could not pair three clear views. Keep the phone still in good light.")))
+      self.finish(.failure(Issue(self.matcher.stats.timeoutMessage)))
     }
   }
 
@@ -182,27 +183,43 @@ final class StereoCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     _ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection
   ) {
     guard let id = request, let index = outputs.firstIndex(where: { $0 === output }),
-      ProcessInfo.processInfo.systemUptime >= readyAt, sample.presentationTimeStamp.isNumeric,
-      connection.activeVideoStabilizationMode == .off, connection.videoRotationAngle == 0,
-      !lenses.contains(where: { $0.isAdjustingFocus || $0.isAdjustingExposure }),
-      let reading = motion.deviceMotion, reading.timestamp > lastMotion
-    else { return }
-    // The two sensor clocks have a small phase offset. Keep at most one
-    // sample per lens and never reuse either frame for a second pair.
-    pending[index] = sample
-    guard let main = pending[0], let ultra = pending[1] else { return }
-    let delta = main.presentationTimeStamp.seconds - ultra.presentationTimeStamp.seconds
-    guard abs(delta) <= 0.015 else {
-      pending[delta < 0 ? 0 : 1] = nil
+      ProcessInfo.processInfo.systemUptime >= readyAt else { return }
+    if index == 0 { matcher.stats.mainFrames += 1 } else { matcher.stats.ultraFrames += 1 }
+    guard connection.activeVideoStabilizationMode == .off, connection.videoRotationAngle == 0 else {
+      matcher.stats.formatRejects += 1
+      matcher.clearPending()
       return
     }
-    pending = [nil, nil]
+    if lenses.contains(where: { $0.isAdjustingFocus }) {
+      matcher.stats.focusWaits += 1
+      matcher.clearPending()
+      return
+    }
+    if lenses.contains(where: { $0.isAdjustingExposure }) {
+      matcher.stats.exposureWaits += 1
+      matcher.clearPending()
+      return
+    }
+    guard let reading = motion.deviceMotion, reading.timestamp > lastMotion else {
+      matcher.stats.motionWaits += 1
+      matcher.clearPending()
+      return
+    }
     let g = reading.gravity
     // Motion gravity points down. Here camera +Y is down and +Z is forward.
     let up = SIMD3<Double>(g.y, g.x, g.z)
-    guard abs(simd_length(up) - 1) < 0.02,
-      let first = Self.frame(main), let second = Self.frame(ultra)
+    guard abs(simd_length(up) - 1) < 0.02 else {
+      matcher.stats.motionWaits += 1
+      matcher.clearPending()
+      return
+    }
+    guard let match = matcher.offer(sample, seconds: sample.presentationTimeStamp.seconds, lens: index)
     else { return }
+    guard let first = Self.frame(match.main), let second = Self.frame(match.ultra) else {
+      matcher.stats.frameRejects += 1
+      return
+    }
+    matcher.stats.acceptedPairs += 1
     pairs.append(StereoPair(main: first, ultra: second, rotation: rotation,
       translation: translation, up: simd_normalize(up)))
     lastMotion = reading.timestamp

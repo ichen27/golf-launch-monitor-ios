@@ -9,6 +9,32 @@ final class StereoTrialTests: XCTestCase {
     return data
   }
 
+  func testPairingTimeoutPreservesCountsWithoutReportingHeight() throws {
+    var stats = StereoPairingStats()
+    stats.mainFrames = 60
+    stats.ultraFrames = 60
+    stats.matchedTimes = 2
+    stats.acceptedPairs = 2
+    stats.skewRejects = 15
+    var trial = StereoTrial()
+    trial.captureFailure = stats.timeoutMessage
+    trial.pairing = stats
+    let data = try JSONEncoder().encode(trial)
+    let report = try JSONDecoder().decode(StereoTrial.self, from: data)
+    XCTAssertTrue(report.captureFailure?.contains("2 of 3") == true)
+    XCTAssertTrue(report.captureFailure?.contains("timing") == true)
+    XCTAssertEqual(report.pairing?.skewRejects, 15)
+    XCTAssertNil(report.candidateMeters)
+    XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("luma"))
+    stats.focusWaits = 95
+    XCTAssertTrue(stats.timeoutMessage.contains("adjusting"))
+    stats.focusWaits = 0
+    stats.motionWaits = 48
+    XCTAssertTrue(stats.timeoutMessage.contains("motion"))
+    stats.ultraFrames = 0
+    XCTAssertTrue(stats.timeoutMessage.contains("Missing camera frames"))
+  }
+
   func testObservedRateRejectsFallbackAndBadTimestamps() {
     XCTAssertTrue(cadence().sustained240)
     XCTAssertFalse(cadence(fps: 120).sustained240)
@@ -145,7 +171,7 @@ final class StereoTrialTests: XCTestCase {
       XCTAssertTrue(lead.setupFailure.contains("45–75°"))
       let data = try JSONEncoder().encode(lead.trial)
       let report = try JSONDecoder().decode(StereoTrial.self, from: data)
-      XCTAssertEqual(report.version, 5)
+      XCTAssertEqual(report.version, 6)
       XCTAssertEqual(report.position, .lead)
       XCTAssertEqual(report.recordOnly, recording)
       XCTAssertTrue(report.invalidated)
