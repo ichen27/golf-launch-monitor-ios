@@ -91,7 +91,10 @@ struct SideBallWindow {
   static let prompt = "Place one regulation ball flat on the mat, without a tee. Tap its center if needed."
   private var readings = [BallProbeReading]()
   private var misses = 0
-  var stableCount: Int { readings.count }
+  private var accepted = false
+  // The last segment means geometry and cadence passed, even when the
+  // rolling window already contains six similar silhouettes.
+  var stableCount: Int { accepted ? 6 : min(5, readings.count) }
 
   func shouldProbe(_ candidate: Pixel, current: Pixel?) -> Bool {
     guard let current else { return true }
@@ -101,6 +104,7 @@ struct SideBallWindow {
 
   mutating func observe(_ sample: BallProbeReading, at seed: Pixel, position: StereoCalibration.Position,
     now: Double = ProcessInfo.processInfo.systemUptime) -> StereoTrial? {
+    accepted = false
     guard let height = sample.height, height.isFinite, sample.center.distance(seed) <= 6,
       (0...0.5).contains(now - sample.time), abs(simd_length(sample.up) - 1) < 0.02,
       sample.cadence.last == sample.time, !sample.cadence.invalid
@@ -130,9 +134,11 @@ struct SideBallWindow {
       return nil
     }
     hint = "Check the camera angle and height. Keep the whole ball in view."
-    return StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
+    let trial = StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
       centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
       focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource)
+    accepted = trial != nil
+    return trial
   }
 }
 

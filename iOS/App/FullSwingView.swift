@@ -246,6 +246,9 @@ struct BallHeightWindow {
   private(set) var stereo: StereoCalibration?
   private var settled: (up: V3, time: Double)?
   @Published private var autoStereo = true
+  // A foam-only default can be replaced when switching back to regulation.
+  // Keep an explicit choice of manual, AR or stereo calibration.
+  private var automaticFoamSetup = false
   var waitingForStereo: Bool {
     !recordOnly && requested && autoStereo && (viewpoint != .trailArm || useFoam || !PortraitAnalysis.nativeAvailable)
       && groundScan == nil && stereo == nil && info?.demo == false
@@ -270,10 +273,10 @@ struct BallHeightWindow {
       self.settled = (up, time)
       return
     }
-    if time - settled.time >= 0.6 { checkStereo() }
+    if time - settled.time >= 0.6 { checkStereo(automatic: true) }
   }
 
-  func checkStereo() {
+  func checkStereo(automatic: Bool = false) {
     guard !busy, !monitoring, !markingLine, requested else { return }
     stop()
     autoStereo = false
@@ -282,14 +285,14 @@ struct BallHeightWindow {
       self?.stereoProgress = "Switching to Main and measuring frame rate…"
       self?.start()
     } finish: { [weak self] result in
-      self?.finishCalibration(result)
+      self?.finishCalibration(result, automatic: automatic)
     }
   }
 
-  private func finishCalibration(_ result: StereoTrial) {
+  private func finishCalibration(_ result: StereoTrial, automatic: Bool = false) {
     guard stereoProgress != nil else { return }
     stereoProgress = nil
-    applyStereo(result)
+    applyStereo(result, automatic: automatic)
     guard let mount = stereo, mount.trial.id == result.id else { return }
     if recordOnly || mount.heightMeters == nil {
       stereoMessage = mount.trial.setupMessage(calibration: mount)
@@ -299,7 +302,7 @@ struct BallHeightWindow {
     }
   }
 
-  func applyStereo(_ trial: StereoTrial) {
+  func applyStereo(_ trial: StereoTrial, automatic: Bool = false) {
     let position: StereoCalibration.Position = viewpoint == .trailArm ? .behind :
       (viewpoint == .rear ? .trail : .lead)
     let manual = manualLens?.meters ?? manualSide.map { $0.feet * PortraitLensHeight.metersPerFoot }
@@ -316,6 +319,7 @@ struct BallHeightWindow {
       }
     }
     stereo = calibration
+    automaticFoamSetup = automatic && useFoam && !recordOnly && viewpoint == .trailArm
     autoStereo = false
     if !trial.isAR { groundScan = nil }
     surface = SurfaceMap()
@@ -326,6 +330,7 @@ struct BallHeightWindow {
   }
 
   private func useManualHeight() {
+    automaticFoamSetup = false
     autoStereo = false
     if stereo?.heightMeters != nil {
       stereo?.invalidate("Manual height selected.")
@@ -356,6 +361,7 @@ struct BallHeightWindow {
   private(set) var groundScan: MatScanSnapshot?
 
   func acceptScan(_ scan: MatScanSnapshot?) {
+    automaticFoamSetup = false
     groundScan = scan?.position == viewpoint.position.scanPosition ? scan : nil
     stereo = nil
     // Skipping a rescan returns to manual setup instead of looping back to stereo.
@@ -752,9 +758,21 @@ struct BallHeightWindow {
   @Published var useFoam = false {
     didSet {
       guard useFoam != oldValue else { return }
+      let leavingBallSetup = useFoam && (guidingBall || ballCalibrated)
       cancelBallCalibration()
       if ballCalibrated { useManualHeight() }
+      if leavingBallSetup { automaticFoamSetup = true }
       keepFloorMarks()
+      if !useFoam && automaticFoamSetup {
+        automaticFoamSetup = false
+        stereo = nil
+        stereoMessage = nil
+        autoStereo = true
+        clearLine()
+        surface = SurfaceMap()
+        resetMatCheck()
+        startDefaultSetup(at: ProcessInfo.processInfo.systemUptime)
+      }
     }
   }
   @Published private(set) var soundTiming = false
@@ -1287,6 +1305,7 @@ struct BallHeightWindow {
     stereo = nil
     settled = nil
     autoStereo = true
+    automaticFoamSetup = false
     groundScan = nil
     guard requested else { return }
     requested = false
@@ -2284,7 +2303,7 @@ struct FullSwingView: View {
         Spacer(minLength: 0)
       }.frame(minHeight: 50).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-      .disabled(play.session.round?.camera == .swing)
+      .disabled(recorder.busy || play.session.round?.camera == .swing)
       .accessibilityIdentifier(foam ? "portraitFoam" : "portraitRegulation")
   }
 

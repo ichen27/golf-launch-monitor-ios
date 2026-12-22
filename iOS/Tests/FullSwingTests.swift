@@ -34,6 +34,27 @@ final class FullSwingTests: XCTestCase {
     }
   }
 
+  func testSideProgressOnlyFillsOnAcceptedGeometryAndCadence() {
+    for position in [StereoCalibration.Position.trail, .lead] {
+      var window = SideBallWindow()
+      var cadence = StereoCadence()
+      let center = Pixel(456, 351)
+      let tilt = (position == .trail ? 20.0 : 55.0) * .pi / 180
+      for n in 0...264 {
+        let time = Double(n) / 240
+        cadence.append(time)
+        guard n % 12 == 0 else { continue }
+        let reading = BallProbeReading(height: n == 264 ? nil : 0.9, center: center, time: time,
+          up: n < 156 ? V3(0, 1, 0) : V3(0, cos(tilt), -sin(tilt)), focal: 1360, cadence: cadence)
+        let trial = window.observe(reading, at: center, position: position, now: time + 0.02)
+        XCTAssertEqual(window.stableCount == 6, trial != nil)
+        if n == 60 { XCTAssertEqual(window.stableCount, 5) }
+        if n == 240 { XCTAssertNotNil(trial) }
+        if n == 264 { XCTAssertEqual(window.stableCount, 0) }
+      }
+    }
+  }
+
   func testMixedFocalSourcesCannotMakeOneBallLock() throws {
     var window = SideBallWindow()
     var cadence = StereoCadence()
@@ -738,6 +759,30 @@ final class FullSwingTests: XCTestCase {
   }
 
   #if targetEnvironment(simulator)
+    @MainActor func testRegulationRestartsBehindBallGuideAfterImplicitFoamSetup() throws {
+      let suite = UUID().uuidString
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let recorder = FullSwingRecorder(viewpoint: .trailArm, defaults: defaults)
+      recorder.useFoam = true
+      recorder.prepareCameraFixture(info: portraitCapture, up: V3(-1, 0, 0))
+      var failed = StereoTrial()
+      failed.captureFailure = "No floor"
+      recorder.applyStereo(failed, automatic: true)
+      recorder.useFoam = false
+      XCTAssertNil(recorder.stereo)
+      XCTAssertTrue(recorder.guidingBall)
+      recorder.useFoam = true
+      XCTAssertFalse(recorder.guidingBall)
+      recorder.useFoam = false
+      XCTAssertTrue(recorder.guidingBall)
+      recorder.useFoam = true
+      recorder.applyStereo(failed)
+      recorder.useFoam = false
+      XCTAssertFalse(recorder.guidingBall)
+      XCTAssertEqual(recorder.stereo?.trial.id, failed.id)
+    }
+
     @MainActor func testBallGuideRequiresFreshLockAndCarriesHeightIntoRealShotPath() throws {
       let suite = UUID().uuidString
       let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
