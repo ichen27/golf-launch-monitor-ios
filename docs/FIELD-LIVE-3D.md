@@ -33,7 +33,8 @@ Read each position and outcome separately. Omitted counts are zero.
 - **attempts** includes every roster row. **unlinked** has no assigned
   recording. **missing_metadata** has an ID without exported metadata.
 - **saved_metadata** counts linked records once, including saved misses.
-  Behind can have a FullSwings sidecar, Lead a Strike burst and all three
+  Behind can have a FullSwings sidecar, Lead a Strike burst and a
+  matching FullSwings review video, and all three
   positions a SwingScope shot. Duplicate roster matches and conflicting
   evidence stop the audit. A metadata file cannot prove video survived.
 - **live3D**, **ball_setup** and **weights:** followed by a SHA-256 digest
@@ -54,3 +55,65 @@ Read each position and outcome separately. Omitted counts are zero.
 This measures coverage against a roster. It cannot determine launch error,
 detect unlogged events or establish why a trigger was missed. Keep this
 report separate from [the standard launch benchmark](LAUNCH-BENCHMARK.md).
+
+## Pair Lead attempts with TrackMan
+
+For the [0.5× Play setup](../iOS/README.md#lead-at-05-and-240-fps),
+keep the Strike directory and the matching FullSwings directory under
+the same library root. To check movies, install FFmpeg with ffprobe on
+your path. Run the optional check against the original attempt roster.
+Use a fresh output filename so a later check cannot overwrite labels.
+
+```bash
+python -m vision.field_live3d "$library" attempts.csv \
+  --lead-pairing private/lead-pairing.csv
+```
+
+The CSV keeps every Lead row in roster order, including controls, no-reads
+and missed triggers. The last two columns are blank. Use the original
+TrackMan session and measurement IDs only when an independent event log
+or video confirms the pair. Leave ambiguous matches blank. A recording
+timestamp alone cannot establish a match. Keep the worksheet private
+and separate from model inputs.
+
+For each 0.5× burst the check compares the size of frames.gray with the
+burst timestamps. It checks the movie's UUID, session, lens, encoded
+packet times and saved clock. The last stationary sighting anchors both
+clocks. It can precede contact. **aligned** means each burst timestamp
+matches a movie packet within 0.5 ms. **partial** means one or more
+matching times are missing. Check gaps separately even with aligned
+video. These tests do not check image quality or prove ball visibility.
+
+**not_requested**, **missing**, **interrupted**, **unreadable** and
+**missing_clock** leave the shot in the coverage counts. A movie alone
+cannot establish a launch. A mismatched identity, conflicting lens data
+or a clock that disagrees with its own movie stops the check.
+
+## Replay the Lead trigger on synthetic training clips
+
+Use a completed Lead render export with its manifests and full-range
+H.264 videos. From the repository root, with Swift, FFmpeg and the
+project's Python environment available, run
+
+~~~bash
+mkdir -p /tmp/lead-check
+bash iOS/Tools/strike-audit.sh /tmp/lead-check/strike
+python -m vision.lead_trigger_audit "$RENDER_ROOT" /tmp/lead-check/strike \
+  /tmp/lead-check/train-trigger.json --split train
+~~~
+
+Use a new output path for each snapshot. The audit checks the split and
+asset hashes, then replays each eligible clip twice through the live
+Swift trigger. The default box is centered at (320, 270) on the 960 × 540
+grid. The centered run uses the projected resting ball rounded to a pixel
+to approximate a successful tap. It excludes Home. Reserve the test split
+for a locked candidate.
+
+Both runs use a square search zone, a fixed 45° tilt and zero roll. Each
+37-frame clip gets 33 copies of the first frame for lock and 18 copies of
+the last for release. Chroma is upsampled from the smaller training video.
+The report counts triggers, stationary false alarms and availability of
+12 frames before departure and 24 after. The distinct_source_ticks field
+shows how many of the 37 output ticks came from the original clip. These
+counts describe acquisition with simulated setup and timing. They cannot
+establish live camera readiness, launch accuracy or the app's read rate.

@@ -129,13 +129,19 @@ struct SideLensHeight: Equatable {
     self.init(feet: feet, position: position)
   }
 
-  static func load(_ position: PhonePosition, defaults: UserDefaults = .standard) -> Self? {
-    Self(feet: defaults.double(forKey: "Dimple.\(position.rawValue)LensFeet"), position: position)
+  private static func key(_ position: PhonePosition, ultraWide: Bool) -> String {
+    let lens = position == .lead && ultraWide ? "UltraWide" : ""
+    return "Dimple.\(position.rawValue)\(lens)LensFeet"
   }
 
-  func save(_ position: PhonePosition, defaults: UserDefaults = .standard) {
+  static func load(_ position: PhonePosition, defaults: UserDefaults = .standard,
+    ultraWide: Bool = false) -> Self? {
+    Self(feet: defaults.double(forKey: key(position, ultraWide: ultraWide)), position: position)
+  }
+
+  func save(_ position: PhonePosition, defaults: UserDefaults = .standard, ultraWide: Bool = false) {
     guard Self(feet: feet, position: position) != nil else { return }
-    defaults.set(feet, forKey: "Dimple.\(position.rawValue)LensFeet")
+    defaults.set(feet, forKey: Self.key(position, ultraWide: ultraWide))
   }
 }
 

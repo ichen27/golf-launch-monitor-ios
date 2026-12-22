@@ -31,7 +31,9 @@ extension StrikeAttempt {
       !burst.close || burst.club == nil || burst.club == clubName,
       Calibration.teeRangeMM.contains(burst.placement?.teeMM ?? 0),
       burst.width == 960, burst.height == 540, !burst.frames.isEmpty,
-      (30...110).contains(burst.fov), burst.roll.isFinite, burst.tilt.isFinite
+      (30...(burst.isUltraWideLead ? 120.0 : 110.0)).contains(burst.fov),
+      !burst.isUltraWideLead || burst.leadOptics?.validForUltraWide == true,
+      burst.roll.isFinite, burst.tilt.isFinite
     else { throw Issue("Impact capture does not match this session.") }
 
     let times = burst.frames.map(\.time)
@@ -43,14 +45,18 @@ extension StrikeAttempt {
     let fps = period >= 0.001 ? Int((1 / period).rounded()) : 0
     var capture = CaptureInfo(
       fps: fps, width: burst.width, height: burst.height,
-      exposure: burst.frames[burst.departure].exposure, iso: 0, camera: camera.label, demo: false,
+      exposure: burst.frames[burst.departure].exposure, iso: burst.frames[burst.departure].iso,
+      camera: burst.leadOptics?.label ?? camera.label, demo: false,
       groundScan: MatScanSnapshot.validatedFeatures(
         burst.groundScan, position: burst.close ? .trail : .lead, up: burst.sensorUp))
     capture.stereo = burst.stereo
+    capture.leadOptics = burst.leadOptics
+    capture.exposureOffset = burst.frames[burst.departure].exposureOffset
     var config = Calibration.initial
     config.up = burst.sensorUp
     config.focal = burst.stereo?.focalPixels.map { $0 * Double(burst.width) / 1920 }
       ?? Double(burst.width) / (2 * tan(burst.fov * .pi / 360))
+    if burst.isUltraWideLead, let k = burst.leadOptics { config.focal = k.fx }
     config.height = burst.stereo?.heightMeters
       ?? Double(burst.placement?.lensCM ?? (burst.close ? 120 : 160)) / 100
     config.tee = Double(burst.placement?.teeMM ?? 0) / 1000
@@ -76,7 +82,9 @@ extension StrikeAttempt {
     shot.rangeFlight = flight
     shot.impactCamera = camera
     shot.impactClub = clubName
-    if burst.live3D != nil { return shot }
+    // A missing Ultra Wide model is an unscored recording. A legacy Main
+    // fit cannot supply launch or turn a 0.5× no-read into a score.
+    if burst.live3D != nil || burst.isUltraWideLead { return shot }
     let motion = burst.close
       ? TrailFit.current.map { burst.closeDriver ? $0.driver.use : $0.iron.use } : nil
     shot.sharedImpact = SharedImpactCapture.horizontal(shot, closeMotion: motion, attempt: self)

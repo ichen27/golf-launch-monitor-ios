@@ -300,6 +300,14 @@ extension Shot {
   var launchForPlay: GameLaunch? {
     guard sourceSignal?.reviewOnly != true else { return nil }
     #if os(iOS)
+      // A 0.5× session needs the original physical lens and temporal result
+      // together. A saved projection alone cannot restore a missing result.
+      if capture.leadOptics?.isUltraWide == true || analysis?.live3D?.model == LiveBall3D.temporalVersion
+        || analysis?.detectorName == LiveBall3D.temporalVersion {
+        guard impactCamera == .lead, let lens = capture.leadOptics, lens.validForUltraWide,
+          let native = analysis?.live3D, native.model == LiveBall3D.temporalVersion,
+          native.leadOptics == lens else { return nil }
+      }
       if let reading = analysis?.live3D {
         // A saved no-read cannot acquire a score from a stale projection or
         // a legacy model. Only the original, resolved 3D launch is eligible.

@@ -8,6 +8,7 @@ import simd
 /// rest position and physical coordinate system.
 struct LiveBall3D: Codable {
   static let version = "ball-3d-v1"
+  static let temporalVersion = "lead-uw-temporal-v1"
   let model: String
   let position: StereoCalibration.Position
   let calibration: String
@@ -25,12 +26,26 @@ struct LiveBall3D: Codable {
   var addressCheck: AddressCheck?
   var weightsSHA256: String?
   var shotID: UUID?
+  // Only the 0.5× pipeline sets these. A nil track and an empty temporal
+  // track must remain distinguishable when replaying historical files.
+  var leadOptics: LeadOptics?
+  var clubObservations: [SwingObservation]?
+
+  var supportsLaunch: Bool {
+    model == Self.version ? leadOptics == nil && clubObservations == nil :
+      model == Self.temporalVersion && position == .lead && leadOptics?.validForUltraWide == true
+        && weightsSHA256?.utf8.count == 64 && weightsSHA256?.allSatisfy({ $0.isHexDigit }) == true
+        && clubObservations != nil
+  }
 
   /// Replays bind the saved result to its own frame sequence and mount.
   /// A refined ray can change rest position, never pose, scale or intrinsics.
   func verifiedSpace(for id: UUID, at view: StereoCalibration.Position,
     mount: StereoCalibration?, camera: Calibration? = nil) -> SwingSpace? {
-    guard model == Self.version, shotID == id, position == view,
+    guard supportsLaunch, shotID == id, position == view,
+      (clubObservations ?? []).count <= 40,
+      (clubObservations ?? []).allSatisfy({ $0.usable && abs($0.time) <= 0.15 }),
+      zip(clubObservations ?? [], (clubObservations ?? []).dropFirst()).allSatisfy({ $0.time < $1.time }),
       event.isFinite, event >= 0, abs(readout) <= 1 / 240.0,
       let space, let heading = space.forward, abs(simd_length(heading) - 1) < 1e-5,
       abs(simd_dot(space.up, heading)) < 1e-5, abs(simd_length(space.up) - 1) < 1e-5,
@@ -45,6 +60,15 @@ struct LiveBall3D: Codable {
           observations.contains { $0.time == point.time && $0.pixel == point.pixel }
         }) else { return nil }
     }
+    if let leadOptics {
+      if let trialID {
+        guard let setupLens = mount?.trial.ballSetup?.leadOptics, mount?.trial.id == trialID,
+          setupLens.sameMount(as: leadOptics) else { return nil }
+      } else {
+        guard space.fx == leadOptics.fx, space.fy == leadOptics.fy,
+          space.cx == leadOptics.cx, space.cy == leadOptics.cy else { return nil }
+      }
+    } else if mount?.trial.ballSetup?.leadOptics != nil { return nil }
     if let trialID {
       guard let mount, mount.trial.id == trialID, mount.position == view,
         calibration == mount.trial.sourceName, let original = SwingSpace.verified(mount),
@@ -55,8 +79,9 @@ struct LiveBall3D: Codable {
         simd_distance(original.rest - original.origin, space.rest - space.origin) < 1e-5
       else { return nil }
     } else {
-      guard calibration == "Manual", mount?.heightMeters == nil, space.fx == space.fy,
-        (100...4000).contains(space.fx), space.cx == 479.5, space.cy == 269.5 else { return nil }
+      guard calibration == "Manual", mount?.heightMeters == nil,
+        (100...4000).contains(space.fx), leadOptics != nil ||
+          (space.fx == space.fy && space.cx == 479.5 && space.cy == 269.5) else { return nil }
       if var camera {
         // Manual setups have no trial ID. Reproduce only the camera geometry
         // from the original marks and pose, never a new flight estimate.
@@ -67,7 +92,7 @@ struct LiveBall3D: Codable {
         else { return nil }
         camera.ball = raw
         let snapshot = Setup(position: view, measured: nil, manual: true, camera: camera,
-          hasAim: view == .behind || camera.matStart != nil)
+          hasAim: view == .behind || camera.matStart != nil, leadOptics: leadOptics)
         guard let original = try? snapshot.resolve(refined: p), let aim = original.forward,
           abs(original.fx - space.fx) < 1e-5, abs(original.height - space.height) < 1e-5,
           simd_distance(original.up, space.up) < 1e-5, simd_distance(aim, heading) < 1e-5,
@@ -86,6 +111,7 @@ struct LiveBall3D: Codable {
     // An omitted first point means the second tap was explicitly made
     // relative to the floor under the ball. An aim must never be synthesized.
     let hasAim: Bool
+    var leadOptics: LeadOptics? = nil
 
     func resolve(refined: Pixel? = nil) throws -> SwingSpace {
       guard camera.foam == nil, abs(camera.readout) <= 1.0 / 240,
@@ -93,6 +119,13 @@ struct LiveBall3D: Codable {
         (-0.5...959.5).contains(camera.ball.x), (-0.5...539.5).contains(camera.ball.y),
         abs(simd_length(camera.up) - 1) < 0.025
       else { throw Issue("3D setup incomplete. Recheck the lens, tee and ball.") }
+      if let leadOptics {
+        guard position == .lead, leadOptics.validForUltraWide,
+          manual || measured?.trial.ballSetup?.leadOptics?.sameMount(as: leadOptics) == true
+        else { throw Issue("Repeat Lead setup with the same 0.5× lens and frame rate.") }
+      } else if measured?.trial.ballSetup?.leadOptics != nil {
+        throw Issue("The lens changed after setup. Repeat Lead setup.")
+      }
       var base: SwingSpace
       if let measured, !manual {
         guard measured.position == position, measured.trial.recordOnly != true,
@@ -108,7 +141,7 @@ struct LiveBall3D: Codable {
           camera.k1 == 0, camera.height > camera.tee + radius
         else { throw Issue("Set the lens height or repeat camera setup.") }
         let up = simd_normalize(camera.up)
-        let ray = camera.ray(camera.ball)
+        let ray = leadOptics?.ray(camera.ball) ?? camera.ray(camera.ball)
         let rise = camera.tee + radius
         let down = -simd_dot(up, ray)
         guard down > 0.01 else { throw Issue("Place the resting ball below the horizon.") }
@@ -116,7 +149,8 @@ struct LiveBall3D: Codable {
         guard simd_length(rest) <= 12, rest.z > 2 * radius else {
           throw Issue("Check the lens height and distance to the ball.")
         }
-        base = SwingSpace(fx: camera.focal, fy: camera.focal, cx: 479.5, cy: 269.5, up: up,
+        base = SwingSpace(fx: leadOptics?.fx ?? camera.focal, fy: leadOptics?.fy ?? camera.focal,
+          cx: leadOptics?.cx ?? 479.5, cy: leadOptics?.cy ?? 269.5, up: up,
           height: camera.height, origin: rest - rise * up, radius: radius, forward: nil, rest: rest)
       }
       if let refined {
@@ -146,15 +180,17 @@ struct LiveBall3D: Codable {
 
   /// Run the same angular sensitivity check at setup, before capturing a
   /// swing. Two independent marks need no assumed address or ball location.
-  static func checkAim(_ camera: Calibration, mount: StereoCalibration? = nil) throws {
+  static func checkAim(_ camera: Calibration, mount: StereoCalibration? = nil,
+    leadOptics: LeadOptics? = nil) throws {
+    if let leadOptics, !leadOptics.validForUltraWide { throw Issue("Check the Ultra Wide lens and frame rate.") }
     guard let start = camera.matStart else { throw Issue("Mark both ends of the target line.") }
     let lens = mount?.heightMeters == nil ? nil : mount?.lens
     let up = lens == nil ? camera.up : mount?.groundUp ?? camera.up
     guard abs(simd_length(up) - 1) < 0.025 else { throw Issue("Keep the stand steady.") }
-    let base = SwingSpace(fx: lens.map { $0.fx / 2 } ?? camera.focal,
-      fy: lens.map { $0.fy / 2 } ?? camera.focal,
-      cx: lens.map { ($0.cx - 0.5) / 2 } ?? 479.5,
-      cy: lens.map { ($0.cy - 0.5) / 2 } ?? 269.5, up: simd_normalize(up),
+    let base = SwingSpace(fx: lens.map { $0.fx / 2 } ?? leadOptics?.fx ?? camera.focal,
+      fy: lens.map { $0.fy / 2 } ?? leadOptics?.fy ?? camera.focal,
+      cx: lens.map { ($0.cx - 0.5) / 2 } ?? leadOptics?.cx ?? 479.5,
+      cy: lens.map { ($0.cy - 0.5) / 2 } ?? leadOptics?.cy ?? 269.5, up: simd_normalize(up),
       height: mount?.heightMeters ?? camera.height, origin: .zero,
       radius: radius, forward: nil, rest: .zero)
     _ = try direction(camera, start: start, in: base)
@@ -192,14 +228,17 @@ struct LiveBall3D: Codable {
     let source = setup.manual ? "Manual" : setup.measured?.trial.sourceName ?? "Missing"
     var space: SwingSpace?
     var observations = [SwingObservation]()
+    let temporal = setup.leadOptics != nil
+    var heads: [SwingObservation]? = temporal ? [] : nil
     var flight: AirborneTrack?
     var addressCheck: AddressCheck?
     func finish(_ message: String?) -> Self {
-      Self(model: version, position: setup.position, calibration: source,
+      Self(model: temporal ? temporalVersion : version, position: setup.position, calibration: source,
         trialID: setup.manual ? nil : setup.measured?.trial.id,
         event: event.isFinite ? event : 0, readout: setup.camera.readout.isFinite ? setup.camera.readout : 0,
         space: space, observations: observations, airborne: flight, issue: message, addressCheck: addressCheck,
-        weightsSHA256: FlightDetector.fingerprint, shotID: shotID)
+        weightsSHA256: temporal ? LeadTemporal.fingerprint : FlightDetector.fingerprint,
+        shotID: shotID, leadOptics: setup.leadOptics, clubObservations: heads)
     }
     if let blocked { return finish(blocked) }
     var geometry: SwingSpace
@@ -226,8 +265,18 @@ struct LiveBall3D: Codable {
       catch { return finish(error.localizedDescription) }
       space = geometry
     }
-    guard let detector = FlightDetector.installed else { return finish("3D ball detector unavailable.") }
-    observations = detector.observe(frames, in: geometry, readout: setup.camera.readout)
+    if temporal {
+      guard let detector = LeadTemporal.installed else {
+        return finish("Lead 0.5× model unavailable. Select Main or record a test video.")
+      }
+      guard frames.first!.time <= -0.025 else { return finish("Too little video before the swing.") }
+      let tracks = detector.observe(frames, in: geometry, readout: setup.camera.readout)
+      observations = tracks.ball
+      heads = tracks.club
+    } else {
+      guard let detector = FlightDetector.installed else { return finish("3D ball detector unavailable.") }
+      observations = detector.observe(frames, in: geometry, readout: setup.camera.readout)
+    }
     let result = AirborneTrack.assess(observations, in: geometry)
     flight = result.track
     if let issue = result.issue { return finish(issue.message) }
@@ -238,7 +287,7 @@ struct LiveBall3D: Codable {
   }
 
   var launch: Launch? {
-    guard model == Self.version, issue == nil, let airborne, !airborne.lowConfidence,
+    guard supportsLaunch, issue == nil, let airborne, !airborne.lowConfidence,
       let space, let v = space.world(space.origin + airborne.velocity),
       v.x > 0, v.z > 0, event + airborne.impactTime >= 0
     else { return nil }
@@ -274,7 +323,7 @@ struct LiveBall3D: Codable {
   func analysis(times: [Double], spin: SpinReading) -> Analysis {
     var result = Analysis(times: times, track: detections, launch: launch,
       status: issue ?? (spin.source == .unavailable ? spin.reason : "3D launch · \(calibration) height"),
-      spin: spin, detectorName: Self.version)
+      spin: spin, detectorName: model)
     result.live3D = self
     return result
   }
@@ -286,7 +335,7 @@ extension LiveBall3D {
     let placement = burst.placement
     var camera = Calibration.initial
     camera.up = burst.sensorUp
-    camera.focal = 480 / tan(burst.fov * .pi / 360)
+    camera.focal = burst.leadOptics?.fx ?? (480 / tan(burst.fov * .pi / 360))
     camera.height = Double(placement?.lensCM ?? 0) / 100
     camera.tee = Double(placement?.teeMM ?? 0) / 1000
     camera.readout = burst.assumedReadoutSeconds
@@ -294,7 +343,8 @@ extension LiveBall3D {
     camera.matStart = placement?.first
     if let target = placement?.second { camera.target = target }
     let setup = Setup(position: .lead, measured: burst.stereo, manual: manual,
-      camera: camera, hasAim: placement?.first != nil && placement?.second != nil)
+      camera: camera, hasAim: placement?.first != nil && placement?.second != nil,
+      leadOptics: burst.isUltraWideLead ? burst.leadOptics : nil)
     let index = burst.departure
     guard let rest, burst.frames.indices.contains(index), index >= 2,
       burst.frames[index - 1].time == rest.time, burst.width == 960, burst.height == 540
@@ -302,7 +352,8 @@ extension LiveBall3D {
       shotID: burst.id) }
     let event = burst.frames[index].time
     var frames = [FlightDetector.Frame]()
-    for frame in burst.frames[(index - 2)..<min(index + 25, burst.frames.count)] {
+    let preRoll = burst.isUltraWideLead ? 12 : 2
+    for frame in burst.frames[max(0, index - preRoll)..<min(index + 25, burst.frames.count)] {
       var luma = [UInt8](frame.pixels)
       if burst.videoRangeLuma == true, !expandVideoRange(&luma) {
         return measure(setup, event: event, frames: [], blocked: "Invalid launch frames.", shotID: burst.id)

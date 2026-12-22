@@ -282,17 +282,25 @@ struct SwingInputs {
       point(Pixel(value.x, value.y), at: value.time, event: event, readout: scan,
         confidence: 0.8, diameter: value.diameter.flatMap { $0 > 0 ? $0 : nil })
     }
-    let track = m.estimates.clubPoints ?? impact.recoveredHead(in: data)
+    // A missing temporal measurement must not trigger the historical
+    // single-lens club recovery on a new Ultra Wide capture.
+    if m.leadOptics?.isUltraWide == true, m.live3D?.model != LiveBall3D.temporalVersion {
+      throw Issue("The saved 0.5× measurement is missing.")
+    }
+    let track = m.live3D?.clubObservations != nil ? [] :
+      (m.estimates.clubPoints ?? impact.recoveredHead(in: data))
     let heads = track.compactMap {
       point(Pixel($0.x, $0.y), at: $0.time, event: event, readout: scan, confidence: 0.75)
     }
     let notes = scan == 0 ? [] : ["Burst row timing is an estimate."]
     if let live = m.live3D {
-      guard m.close != true, live.verifiedSpace(for: id, at: .lead, mount: mount) != nil,
+      guard m.close != true, live.leadOptics == (m.leadOptics?.isUltraWide == true ? m.leadOptics : nil),
+        live.verifiedSpace(for: id, at: .lead, mount: mount) != nil,
         abs(event - live.event) < 0.0001, abs(live.readout - scan) < 1e-6 else {
         throw Issue("The saved Lead measurement does not match this burst.")
       }
-      return Self(id: id, club: m.club ?? "", live: live, heads: heads, notes: notes)
+      return Self(id: id, club: m.club ?? "", live: live,
+        heads: live.clubObservations ?? heads, notes: notes)
     }
     guard let mount, mount.position == (m.close == true ? .closeTrail : .lead) else {
       throw Issue("Missing matching burst setup.")

@@ -341,10 +341,13 @@ final class StrikeTrackerTests: XCTestCase {
     address.cover(x: 320, y: 270, halfWidth: 23, halfHeight: 23)
     address.ball(x: 319.5, y: 269.5, diameter: 17.26)
     func replay(_ points: [(Double, Double, Double)], obstruction: Image? = nil,
-      returns: Bool = false, tilt: Double = 60, reviewOnly: Bool = false,
+      returns: Bool = false, tilt: Double = 60, reviewOnly: Bool = false, ultraWide: Bool = false,
       file: StaticString = #filePath, line: UInt = #line) -> [StrikeCapture] {
       let processor = StrikeProcessor()
-      let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1)
+      let aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, nativeFlight: ultraWide)
+      let format = MainCameraOptics.format(nominal: 106.2, corrected: nil)
+      let optics = ultraWide ? format.lead(format: format, ultraWide: true, width: 1920,
+        height: 1080, fps: 240, corrected: false) : nil
       var captures = [StrikeCapture]()
       var reviews = [Double]()
       for i in 0...56 {
@@ -355,8 +358,8 @@ final class StrikeTrackerTests: XCTestCase {
         }
         let update = image.data.withUnsafeBufferPointer { bytes in
           processor.observe(luma: bytes.baseAddress!, width: Image.width, height: Image.height,
-            stride: Image.pitch, time: Double(i) / 240, fov: 360 * atan(480.0 / 750) / .pi,
-            tilt: tilt, roll: 0, aim: aim, revision: 0)
+            stride: Image.pitch, time: Double(i) / 240, fov: optics?.fieldOfView ?? (360 * atan(480.0 / 750) / .pi),
+            tilt: tilt, roll: 0, aim: aim, revision: 0, leadOptics: optics)
         }
         if let burst = update?.burst { captures.append(burst) }
         if let time = update?.reviewTime { reviews.append(time) }
@@ -383,6 +386,14 @@ final class StrikeTrackerTests: XCTestCase {
     XCTAssertTrue(replay(Array(flight.prefix(1))).isEmpty)
     XCTAssertTrue(replay(Array(flight.prefix(2)), reviewOnly: true).isEmpty)
     XCTAssertTrue(replay(Array(flight.prefix(3)), reviewOnly: true).isEmpty)
+    // Only 0.5× retains a raw temporal window on short outward motion.
+    // None of the weak optical sightings may supply a launch directly.
+    let short = try XCTUnwrap(replay(Array(flight.prefix(2)), tilt: 39, ultraWide: true).first)
+    XCTAssertEqual(short.samples.count, 1)
+    XCTAssertNil(short.launch)
+    XCTAssertFalse(short.requestedLeadVideo)
+    XCTAssertTrue(replay(Array(flight.prefix(2)), returns: true, ultraWide: true).isEmpty)
+    XCTAssertTrue(replay([], ultraWide: true).isEmpty)
     XCTAssertTrue(replay(flight, tilt: 39).isEmpty)
     // A reflection with real motion but incompatible flight geometry.
     var glint = flight

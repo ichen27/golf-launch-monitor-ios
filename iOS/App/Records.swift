@@ -76,6 +76,7 @@ struct CaptureInfo: Codable {
   // Optional measurements from this mount only. Never used to set the shot calibration.
   var groundScan: [String: Double]?
   var stereo: StereoCalibration?
+  var leadOptics: LeadOptics?
   var lightWarning: Bool { (exposureOffset ?? 0) < -0.7 }
   var exposureSummary: String {
     String(format: "%d fps · %.3f ms · ISO %.0f", fps, exposure * 1000, iso)

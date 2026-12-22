@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 # These checks use synthetic inputs only. Camera weights and player videos
 # stay outside the hosted test bundle.
 camera_tests=(
+  -only-testing:SwingScopeTests/LeadTemporalTests
+  -only-testing:SwingScopeTests/LeadUltraWideTests
   -only-testing:SwingScopeTests/CameraLabTests
   -only-testing:SwingScopeTests/CameraLabCaptureTests
   -only-testing:SwingScopeTests/CameraLabWriterTests

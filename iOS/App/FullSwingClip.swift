@@ -383,6 +383,9 @@ struct FullSwingClip: Codable, Identifiable {
       return ["Record only", club, position, "\(capture.fps) fps"]
         .filter { !$0.isEmpty }.joined(separator: " · ")
     }
+    if impactPosition == .lead, let lens = capture.leadOptics {
+      return "\(club) · Lead · \(lens.label)"
+    }
     return "\(club) · \(impactPosition?.rawValue ?? mount.rawValue.capitalized)"
   }
 

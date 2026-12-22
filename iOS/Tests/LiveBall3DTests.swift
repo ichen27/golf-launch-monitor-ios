@@ -232,10 +232,12 @@ final class LiveBall3DTests: XCTestCase {
 extension LiveBall3DTests {
   // A geometrically valid flight is deliberately attached to a saved no-read.
   // Review must retain the original decision even when a new fit would work.
-  private func example() throws -> (Calibration, SwingSpace, [SwingObservation], AirborneTrack) {
-    let c = camera(.trail)
-    let space = try LiveBall3D.Setup(position: .trail, measured: nil, manual: true,
-      camera: c, hasAim: true).resolve()
+  private func example(lens: LeadOptics? = nil) throws -> (Calibration, SwingSpace, [SwingObservation], AirborneTrack) {
+    let position: StereoCalibration.Position = lens == nil ? .trail : .lead
+    var c = camera(position)
+    if let lens { c.focal = lens.fx }
+    let space = try LiveBall3D.Setup(position: position, measured: nil, manual: true,
+      camera: c, hasAim: true, leadOptics: lens).resolve()
     let forward = try XCTUnwrap(space.forward)
     let v = 21 * forward + 6 * space.up
     var observations = [SwingObservation]()
@@ -314,6 +316,135 @@ extension LiveBall3DTests {
   /// Drive the app's installed model from pixels, including the independent
   /// address check and the saved-shot validation. This is an idealized
   /// pinhole fixture, not a measurement of accuracy on a phone.
+  func testUltraWideRequiresTemporalWeightsAndOriginalLensOnReplay() throws {
+    var c = camera(.lead)
+    c.focal = 360
+    func optics(_ x: Double) -> LeadOptics {
+      LeadOptics(isUltraWide: true, width: 1920, height: 1080, fps: 240, fx: 360, fy: 361,
+        cx: x, cy: 267, focalSource: .frame, formatFOV: 106.2007, distortionCorrection: true)
+    }
+    let k = optics(482)
+    let id = UUID()
+    let setup = LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: c, hasAim: true, leadOptics: k)
+    var noRead = LiveBall3D.measure(setup, event: 1, frames: [], shotID: id)
+    XCTAssertNotNil(noRead.issue)
+    XCTAssertNil(noRead.launch)
+    XCTAssertEqual(noRead.model, LiveBall3D.temporalVersion)
+    XCTAssertEqual(noRead.clubObservations?.count, 0)
+    XCTAssertEqual(noRead.space?.cx, k.cx)
+    noRead.weightsSHA256 = nil
+    XCTAssertFalse(noRead.supportsLaunch)
+    noRead.weightsSHA256 = String(repeating: "a", count: 64)
+    let saved = try JSONDecoder().decode(LiveBall3D.self, from: JSONEncoder().encode(noRead))
+    XCTAssertNotNil(saved.verifiedSpace(for: id, at: .lead, mount: nil, camera: c))
+    noRead.leadOptics = optics(490)
+    XCTAssertNil(noRead.verifiedSpace(for: id, at: .lead, mount: nil, camera: c))
+    noRead.leadOptics = k
+    noRead.clubObservations = nil
+    XCTAssertFalse(noRead.supportsLaunch)
+    XCTAssertThrowsError(try LiveBall3D.Setup(position: .trail, measured: nil, manual: true,
+      camera: c, hasAim: true, leadOptics: k).resolve())
+  }
+
+  func testUltraWidePlayRequiresMatchingCaptureLensAndTemporalReading() throws {
+    func optics(_ center: Double) -> LeadOptics {
+      LeadOptics(isUltraWide: true, width: 1920, height: 1080, fps: 240,
+        fx: 360, fy: 360, cx: center, cy: 269, focalSource: .frame, formatFOV: 106.2,
+        distortionCorrection: true)
+    }
+    let lens = optics(481)
+    let (c, space, observations, fit) = try example(lens: lens)
+    let id = UUID()
+    let reading = LiveBall3D(model: LiveBall3D.temporalVersion, position: .lead,
+      calibration: "Manual", trialID: nil, event: 0.92, readout: c.readout, space: space,
+      observations: observations, airborne: fit, issue: nil, weightsSHA256: String(repeating: "a", count: 64),
+      shotID: id, leadOptics: lens, clubObservations: [])
+    let spin = SpinReading(source: .estimated, rpm: 4100, axisDegrees: -1, reason: "Test spin")
+    let flight = try XCTUnwrap(reading.projection(spin: spin))
+    let capture = CaptureInfo(fps: 240, width: 960, height: 540, exposure: 0.0004,
+      iso: 250, camera: lens.label, demo: false, leadOptics: lens)
+    var source = Shot(id: id, calibration: c, capture: capture, reference: Reference(club: "Driver"),
+      analysis: reading.analysis(times: observations.map { $0.time + reading.event }, spin: spin),
+      rangeFlight: flight)
+    source.impactCamera = .lead
+    var restored = try JSONDecoder().decode(Shot.self, from: JSONEncoder().encode(source))
+    XCTAssertNotNil(restored.launchForPlay)
+    restored.capture.leadOptics = optics(493)
+    XCTAssertNil(restored.launchForPlay)
+    restored.capture.leadOptics = nil
+    XCTAssertNil(restored.launchForPlay)
+    restored.capture.leadOptics = lens
+    restored.analysis?.live3D = nil
+    XCTAssertNil(restored.launchForPlay)
+    restored.capture.leadOptics = nil
+    XCTAssertNil(restored.launchForPlay)
+  }
+
+  func testUltraWideReplayKeepsRawTriggerSeparateFromObservedTracks() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let k = LeadOptics(isUltraWide: true, width: 1920, height: 1080, fps: 240,
+      fx: 360, fy: 360, cx: 481, cy: 269, focalSource: .frame, formatFOV: 106.2,
+      distortionCorrection: true)
+    let pixels = Data(repeating: 0, count: 960 * 540)
+    let frames = (0..<8).map { StrikeCapture.Frame(time: 1 + Double($0) / 240, pixels: pixels) }
+    let raw = [
+      StrikeSample(x: 250, y: 320, diameter: 13, time: frames[3].time),
+      StrikeSample(x: 291, y: 290, diameter: 12, time: frames[4].time),
+    ]
+    let event = frames[4].time
+    func hit(_ x: Double, _ y: Double, _ frame: Int) -> SwingObservation {
+      let offset = frames[frame].time - event + 0.003 * ((y + 0.5) / 540 - 0.5)
+      return SwingObservation(time: offset, pixel: Pixel(x, y), confidence: 0.9, diameter: 12)
+    }
+    for observed in [false, true] {
+      var burst = StrikeCapture(frames: frames, samples: raw, width: 960, height: 540,
+        fov: 106.2, tilt: 45, roll: 0, direction: 1, leadOptics: k)
+      burst.live3D = LiveBall3D(model: LiveBall3D.temporalVersion, position: .lead,
+        calibration: "Manual", trialID: nil, event: event, readout: 0.003, space: nil,
+        observations: observed ? [hit(328, 135, 5)] : [], airborne: nil, issue: "Too few frames",
+        weightsSHA256: String(repeating: "a", count: 64), shotID: burst.id, leadOptics: k,
+        clubObservations: observed ? [hit(167, 365, 2)] : [])
+      let attempt = StrikeAttempt(burst)
+      XCTAssertNil(attempt.launch)
+      try burst.save(in: root, readings: attempt.readings)
+      let saved = try SavedImpact.load(root.appendingPathComponent(burst.id.uuidString), name: "Strike")
+      XCTAssertEqual(saved.metadata.detections.map(\.x), [250, 291])
+      XCTAssertEqual(saved.metadata.estimates.clubPoints?.count, observed ? 1 : 0)
+      let legacy = SavedImpact.Point(time: frames[1].time, x: 120, y: 305, diameter: nil)
+      for trace in [ImpactTrace(attempt), ImpactTrace(saved, recoveredHead: [legacy])] {
+        XCTAssertEqual(trace.ball.map(\.x), observed ? [250, 328] : [250])
+        XCTAssertEqual(trace.ball.last?.time, frames[observed ? 5 : 3].time)
+        XCTAssertEqual(trace.head.map(\.x), observed ? [167] : [])
+        XCTAssertEqual(trace.head.first?.time, observed ? frames[2].time : nil)
+      }
+    }
+  }
+
+  func testBundledLeadTemporalUsesMeasuredOpticsOnAStationaryScene() throws {
+    try XCTSkipUnless(Bundle.main.url(forResource: "LeadTemporal", withExtension: "json") != nil,
+      "Supply the selected private temporal model for the device check.")
+    XCTAssertNotNil(LeadTemporal.installed)
+    var c = camera(.lead)
+    c.focal = 360
+    let k = LeadOptics(isUltraWide: true, width: 1920, height: 1080, fps: 240,
+      fx: 360, fy: 360, cx: 481, cy: 269, focalSource: .frame, formatFOV: 106.2,
+      distortionCorrection: true)
+    let setup = LiveBall3D.Setup(position: .lead, measured: nil, manual: true,
+      camera: c, hasAim: true, leadOptics: k)
+    let mat = [UInt8](repeating: 68, count: 960 * 540)
+    let frames: [FlightDetector.Frame] = (-12...24).map { (Double($0) / 240, mat) }
+    let id = UUID()
+    let shot = LiveBall3D.measure(setup, event: 1, frames: frames, shotID: id)
+    XCTAssertTrue(shot.supportsLaunch)
+    XCTAssertNotNil(shot.verifiedSpace(for: id, at: .lead, mount: nil, camera: c))
+    XCTAssertNil(shot.launch)
+    XCTAssertTrue(shot.observations.isEmpty)
+    XCTAssertEqual(shot.clubObservations?.count, 0)
+    XCTAssertEqual(shot.weightsSHA256, LeadTemporal.fingerprint)
+  }
+
   func testBundledBallDetectorThroughSavedLaunchInEveryPosition() throws {
     try XCTSkipUnless(Bundle.main.url(forResource: "FlightDetector", withExtension: "json") != nil,
       "Supply the private flight detector for the device build check.")

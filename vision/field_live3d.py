@@ -5,6 +5,7 @@ import csv
 import json
 import math
 import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 from uuid import UUID
@@ -12,6 +13,25 @@ from uuid import UUID
 POSITIONS = ("behind", "trail", "lead")
 COLUMNS = ["attempt", "position", "outcome", "capture"]
 MODEL = "ball-3d-v1"
+LEAD_MODEL = "lead-uw-temporal-v1"
+PAIRING = COLUMNS + [
+    "recorded_at_utc",
+    "club",
+    "tee_mm",
+    "lens",
+    "focal_source",
+    "calibration",
+    "result",
+    "burst_frames",
+    "burst_gaps",
+    "raw_luma",
+    "movie",
+    "movie_gaps",
+    "matched_frames",
+    "max_delta_ms",
+    "trackman_session_id",
+    "measurement_id",
+]
 
 
 def uid(value):
@@ -64,7 +84,105 @@ def launch_values(values):
     return values
 
 
-def evidence(root, key, position):
+def lead_movie(folder, clip, burst, row):
+    """Anchor the camera clocks at the last sighting, never at assumed contact."""
+    from .recorded_camera import probe_movie, video_clock
+
+    movie = folder / "swing.mov"
+    if clip and (clip.get("interrupted") or clip.get("mountChanged")):
+        return "interrupted"
+    if not clip or not movie.is_file():
+        return "missing" if burst.get("requestedClipID") else "not_requested"
+    if not burst:
+        return "no_burst"
+    if not clip.get("clock"):
+        return "missing_clock"
+    try:
+        video = video_clock("lead", clip, probe_movie(movie))
+    except subprocess.CalledProcessError:
+        return "unreadable"
+    if not video["verified_clock"]:
+        raise ValueError("Missing movie time stamps")
+    pts = video["pts"]
+    times = [(p - pts[0]) / video["timescale"] for p in pts]
+    reference = burst["detections"][0]["time"]
+    offset = clip["automatic"]["offsetSeconds"]
+    if reference not in burst["timesSeconds"] or not 0 <= offset <= times[-1]:
+        raise ValueError("Lead trigger lies outside the recording")
+    desired = [offset + (t - reference) for t in burst["timesSeconds"]]
+    errors = [min(abs(t - p) for p in times) for t in desired]
+    matched = sum(error <= 0.0005 for error in errors)
+    row.update(
+        matched_frames=matched,
+        movie_gaps=len(video["gap_after"]),
+        max_delta_ms=round(1000 * max(errors), 4),
+    )
+    return "aligned" if matched == len(errors) else "partial"
+
+
+def lead_evidence(root, key, native, burst, shot, clip, row):
+    lens = native.get("leadOptics") or {}
+    source = lens.get("focalSource")
+    if (
+        lens.get("isUltraWide") is not True
+        or (lens["width"], lens["height"], lens["fps"]) != (1920, 1080, 240)
+        or source not in {"frame", "format", "correctedFormat"}
+        or (burst and burst.get("leadOptics") != lens)
+        or (shot and shot["capture"].get("leadOptics") != lens)
+    ):
+        raise ValueError("Conflicting Lead optics")
+    counts = {"ultra_wide": 1, "focal_source:" + source: 1}
+    if burst.get("requestedClipID") and uid(burst["requestedClipID"]) != key:
+        raise ValueError("Wrong Lead movie request")
+    if clip:
+        c = clip["capture"]
+        k = c.get("leadOptics") or {}
+        if (
+            clip.get("mount") != "landscape"
+            or clip.get("impactPosition") != "Lead side"
+            or (c["width"], c["height"], c["fps"]) != (1920, 1080, 240)
+            or clip["automatic"].get("reviewOnly") is not True
+            or (burst and uid(clip["automatic"]["session"]) != uid(burst["sessionID"]))
+            or any(
+                k.get(x) != lens[x]
+                for x in (
+                    "isUltraWide",
+                    "width",
+                    "height",
+                    "fps",
+                    "distortionCorrection",
+                )
+            )
+            or any(not 0.99 < k[x] / lens[x] < 1.01 for x in ("fx", "fy"))
+            or any(not abs(k[x] - lens[x]) < 4 for x in ("cx", "cy"))
+        ):
+            raise ValueError("Wrong Lead companion movie")
+        counts["companion_metadata"] = 1
+    if row is None:
+        return counts
+    row.update(lens="0.5x", focal_source=source, calibration=native.get("calibration"))
+    if burst:
+        times = burst["timesSeconds"]
+        if (
+            (burst["width"], burst["height"]) != (960, 540)
+            or not 1 <= len(times) <= 52
+            or not all(math.isfinite(t) for t in times)
+            or any(t <= p for p, t in zip(times, times[1:]))
+        ):
+            raise ValueError("Invalid Lead burst clock or dimensions")
+        raw = root / "Strike" / key / "frames.gray"
+        complete = raw.is_file() and raw.stat().st_size == len(times) * 960 * 540
+        row.update(
+            burst_frames=len(times),
+            burst_gaps=sum(t - p > 1.5 / 240 for p, t in zip(times, times[1:])),
+            raw_luma="complete" if complete else "missing_or_partial",
+        )
+    row["movie"] = lead_movie(root / "FullSwings" / key, clip, burst, row)
+    counts["movie:" + row["movie"]] = 1
+    return counts
+
+
+def evidence(root, key, position, pairing=None):
     shot = load(root / "SwingScope" / key / "shot.json") or {}
     folder = root / "FullSwings" / key
     clip = load(folder / "capture.json")
@@ -72,8 +190,23 @@ def evidence(root, key, position):
     burst = load(root / "Strike" / key / "capture.json")
     if not any((shot, clip, side, burst)):
         return {"missing_metadata": 1}
-    if (clip or side) and position != "behind" or burst and position != "lead":
+    lead_clip = position == "lead" and (clip or {}).get("impactPosition") == "Lead side"
+    if (
+        (side or (clip and not lead_clip))
+        and position != "behind"
+        or burst
+        and position != "lead"
+    ):
         raise ValueError("Position conflicts with saved folder")
+    if pairing is not None and burst:
+        pairing.update(
+            recorded_at_utc=burst.get("recordedAt"),
+            club=burst.get("club"),
+            tee_mm=burst.get("teeMM"),
+            lens="1x"
+            if burst.get("leadOptics", {}).get("isUltraWide") is False
+            else "",
+        )
     if shot:
         if (shot.get("portraitClipID") is not None) != (position == "behind") or (
             shot.get("impactCamera") != ("lead" if position == "lead" else None)
@@ -115,9 +248,20 @@ def evidence(root, key, position):
     if (
         uid(native.get("shotID")) != key
         or native.get("position") != position
-        or native.get("model") != MODEL
+        or native.get("model")
+        not in ((MODEL, LEAD_MODEL) if position == "lead" else (MODEL,))
     ):
         raise ValueError("Wrong native shot, position or model")
+    if native["model"] == LEAD_MODEL:
+        counts.update(
+            lead_evidence(root, key, native, burst or {}, shot, clip, pairing)
+        )
+    elif (
+        lead_clip
+        or native.get("leadOptics")
+        or (burst or {}).get("leadOptics", {}).get("isUltraWide")
+    ):
+        raise ValueError("Wrong model for Lead camera")
     counts["live3D"] = 1
     if native.get("calibration") == "Ball":
         counts["ball_setup"] = 1
@@ -148,7 +292,7 @@ def evidence(root, key, position):
     return counts
 
 
-def audit(root, roster):
+def audit(root, roster, *, lead_rows=None):
     if not any((root / d).is_dir() for d in ("SwingScope", "FullSwings", "Strike")):
         raise ValueError("Expected a Dimple library root")
     attempts, captures = set(), set()
@@ -167,14 +311,27 @@ def audit(root, roster):
             raise ValueError("Unknown position or outcome")
         panel = result[position][outcome]
         panel["attempts"] += 1
+        pairing = None
+        if position == "lead" and lead_rows is not None:
+            pairing = dict(row)
+            lead_rows.append(pairing)
         if not capture:
             panel["unlinked"] += 1
+            if pairing is not None:
+                pairing["result"] = "unlinked"
             continue
         key = uid(capture)
         if key in captures:
             raise ValueError("Duplicate capture")
         captures.add(key)
-        panel.update(evidence(root, key, position))
+        counts = evidence(root, key, position, pairing)
+        panel.update(counts)
+        if pairing is not None:
+            pairing["result"] = next(
+                flag
+                for flag in ("missing_metadata", "read", "no_read", "unknown")
+                if flag in counts
+            )
     if not attempts:
         raise ValueError("Empty roster")
     return result
@@ -184,6 +341,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("library", type=Path)
     parser.add_argument("roster", type=Path)
+    parser.add_argument(
+        "--lead-pairing",
+        type=Path,
+        help="Check Lead movies with ffprobe and write a new TrackMan pairing worksheet",
+    )
     args = parser.parse_args()
+    lead_rows = [] if args.lead_pairing else None
     with args.roster.open(newline="", encoding="utf-8-sig") as stream:
-        print(json.dumps(audit(args.library, stream), indent=2, sort_keys=True))
+        report = audit(args.library, stream, lead_rows=lead_rows)
+    if args.lead_pairing:
+        with args.lead_pairing.open("x", newline="", encoding="utf-8") as output:
+            writer = csv.DictWriter(output, fieldnames=PAIRING)
+            writer.writeheader()
+            writer.writerows(lead_rows)
+    print(json.dumps(report, indent=2, sort_keys=True))

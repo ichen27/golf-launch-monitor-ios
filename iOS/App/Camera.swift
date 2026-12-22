@@ -19,12 +19,12 @@ extension ExposureLimit {
   }
 }
 
-/// Horizontal focal length in the 960-wide analysis image. Ball setup
-/// still assumes square pixels and a centered principal point. A single
-/// frame focal value does not constitute a measured stereo calibration.
+/// Intrinsics in the 960-wide analysis image. The Main setup uses horizontal
+/// focal length only. Lead Ultra Wide also preserves the principal point.
 struct MainCameraOptics {
   let focal: Double
   let source: StereoTrial.FocalSource
+  var frameK: (fy: Double, cx: Double, cy: Double)?
 
   var fieldOfView: Double { 360 / .pi * atan(480 / focal) }
 
@@ -53,7 +53,24 @@ struct MainCameraOptics {
     let k = matrix.withUnsafeBytes { $0.loadUnaligned(as: simd_float3x3.self) }
     let scaled = Double(k[0].x) * 960 / Double(width)
     guard (100...4000).contains(scaled), k[1].y.isFinite, k[1].y > 0 else { return self }
-    return Self(focal: scaled, source: .frame)
+    let scale = 960 / Double(width)
+    return Self(focal: scaled, source: .frame,
+      frameK: (Double(k[1].y) * scale, (Double(k[2].x) + 0.5) * scale - 0.5,
+        (Double(k[2].y) + 0.5) * scale - 0.5))
+  }
+
+  func lead(format: Self, ultraWide: Bool, width: Int, height: Int, fps: Int,
+    corrected: Bool) -> LeadOptics {
+    let measured = frameK.flatMap { k -> LeadOptics? in
+      guard abs(k.fy / focal - 1) < 0.025, abs(k.cx - 479.5) < 48,
+        abs(k.cy - 269.5) < 27, abs(fieldOfView - format.fieldOfView) <= 6 else { return nil }
+      return LeadOptics(isUltraWide: ultraWide, width: width, height: height, fps: fps,
+        fx: focal, fy: k.fy, cx: k.cx, cy: k.cy, focalSource: .frame,
+        formatFOV: format.fieldOfView, distortionCorrection: corrected)
+    }
+    return measured ?? LeadOptics(isUltraWide: ultraWide, width: width, height: height, fps: fps,
+      fx: format.focal, fy: format.focal, cx: 479.5, cy: 269.5, focalSource: format.source,
+      formatFOV: format.fieldOfView, distortionCorrection: corrected)
   }
 }
 
@@ -67,12 +84,15 @@ struct BallProbeReading {
   let focal: Double
   let cadence: StereoCadence
   var focalSource: StereoTrial.FocalSource?
+  var leadOptics: LeadOptics?
 
   static func landscape(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
-    cadence: StereoCadence) -> Self {
-    let fit = image.flatMap { BallSilhouette.landscapeFit($0, at: seed, up: up, focal: focal / 2) }
+    cadence: StereoCadence, leadOptics: LeadOptics? = nil) -> Self {
+    let fit = image.flatMap {
+      BallSilhouette.landscapeFit($0, at: seed, up: up, focal: focal / 2, leadOptics: leadOptics)
+    }
     return Self(height: fit?.drop, center: fit?.center ?? seed, time: time,
-      up: up, focal: focal, cadence: cadence)
+      up: up, focal: focal, cadence: cadence, focalSource: leadOptics?.focalSource, leadOptics: leadOptics)
   }
 
   static func measure(_ image: CGImage?, at seed: Pixel, time: Double, up: V3, focal: Double,
@@ -121,6 +141,9 @@ struct SideBallWindow {
     if readings.count == 6 { readings.removeFirst() }
     while !readings.allSatisfy({ previous in
       guard let drop = previous.height else { return false }
+      if let k = sample.leadOptics {
+        guard let prior = previous.leadOptics, prior.sameMount(as: k) else { return false }
+      } else if previous.leadOptics != nil { return false }
       return previous.cadence.first == sample.cadence.first && previous.focalSource == sample.focalSource
         && abs(height - drop) <= max(0.015, 0.015 * min(drop, height))
         && sample.center.distance(previous.center) <= 3 && abs(sample.focal - previous.focal) < 0.5
@@ -136,7 +159,8 @@ struct SideBallWindow {
     hint = "Check the camera angle and height. Keep the whole ball in view."
     let trial = StereoTrial.ballCalibration(heights: readings.compactMap(\.height),
       centers: readings.map(\.center), times: readings.map(\.time), up: sample.up,
-      focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource)
+      focal: sample.focal, cadence: sample.cadence, position: position, focalSource: sample.focalSource,
+      leadOptics: sample.leadOptics)
     accepted = trial != nil
     return trial
   }
@@ -992,8 +1016,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       // Never fit a silhouette on the 240 fps callback queue.
       if let seed = probe?.seed, let cadence {
         let fresh = motionTime.map { abs($0 - pts.seconds) <= 0.12 } ?? false
-        let fit = portraitFrame ? BallProbeReading.measure : BallProbeReading.landscape
-        var reading = fit(fresh ? native : nil, seed, pts.seconds, up, f * 2, cadence)
+        let frame = fresh ? native : nil
+        var reading = portraitFrame
+          ? BallProbeReading.measure(frame, at: seed, time: pts.seconds, up: up, focal: f * 2, cadence: cadence)
+          : BallProbeReading.landscape(frame, at: seed, time: pts.seconds, up: up, focal: f * 2, cadence: cadence)
         reading.focalSource = optics.source
         DispatchQueue.main.async { [weak probe, reading] in probe?.report(reading) }
       }
