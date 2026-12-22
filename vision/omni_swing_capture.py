@@ -40,7 +40,7 @@ def frame_name(t):
     return f"{int(t):03d}.png" if int(t) == t else f"{t:07.3f}.png"
 
 
-def load_scene(stage, root, name):
+def load_scene(stage, root, name, *, ball_keys=None):
     """Keep the saved cameras and set. Use explicit skinned points for RTX."""
     from pxr import Usd, UsdGeom
 
@@ -60,6 +60,15 @@ def load_scene(stage, root, name):
     src = Usd.Stage.Open(str(source.resolve()))
     original = UsdGeom.Sphere.Get(src, "/World/ShotBall")
     path = original.GetPrim().GetAttribute("xformOp:translate")
+    if ball_keys is not None:
+        # Session-only overrides leave the shared venue files unchanged.
+        # The anonymous session otherwise defaults to 24 Hz and the 240 Hz
+        # root layer stretches its samples by a factor of ten.
+        src.GetSessionLayer().timeCodesPerSecond = src.GetTimeCodesPerSecond()
+        with Usd.EditContext(src, src.GetSessionLayer()):
+            original.GetVisibilityAttr().Set(UsdGeom.Tokens.inherited)
+            for tick, center in ball_keys:
+                path.Set(tuple(center), float(tick))
     follow = src.GetPrimAtPath("/World/Follow")
     if follow:
         moving = follow.GetAttribute("xformOp:transform")
@@ -80,6 +89,8 @@ def load_scene(stage, root, name):
                 )
     stage.GetPrimAtPath("/World/Actor").SetActive(False)
     over = root / name / "Swing.usdc"
+    if not over.is_file() and (root / "physics.json").is_file():
+        raise ValueError(f"Missing coupled swing for {name}")
     opts = {"override": over} if over.is_file() else {}
     model, update, count = prepare(stage, root / "Rig", "Iron", **opts)
     if count != 593 or abs(ball.GetRadiusAttr().Get() - 0.021335) > 1e-8:

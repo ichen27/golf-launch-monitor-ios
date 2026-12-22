@@ -4,9 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from .omni_eval import fingerprint, preflight
 from .omni_pair import BG, FG, MINT, SUB, text
 from .omni_swing_capture import VIEWS, frame_name, ticks
-from .omni_swing_movies import _individual, _video
+from .omni_swing_movies import _comparison, _individual, _layout, _video
 
 
 def validate(folder, rig, venues, views, keys):
@@ -120,6 +121,70 @@ def flight_keys(arc):
     return sorted(set(range(arc["impact"], end, 8)) | {end})
 
 
+# The original captures predate scene receipts. Verify their actual render
+# buffers so an older lookalike with the same rig and clocks cannot enter.
+REFERENCE_PASSES = {
+    "divot": "8baa27378e42127a87f3a6d038aa8234d0acca5ca862d18d64cc05f533ff96a6",
+    "mats": "a46ec93f9f70dd1555f08775dba30ef84bf8f7ccc2b203d399c9ea9e3d3656b2",
+    "flight": "68a50b54d58291546524db806844f0678450345242f475496a55d716bf6abf62",
+}
+
+
+def gallery(scenes, source, out):
+    """Bundle the reference comparison with the matching physics follow pass."""
+    receipt = preflight(scenes)
+    source = source.resolve()
+    arc, level = [
+        json.loads((scenes / f).read_text()) for f in ("physics.json", "level.json")
+    ]
+    verify_flight(arc, level)
+    rig = receipt["rig"]
+    validate(source / "divot", rig, ["Fairway"], [*VIEWS, "Detail"], ticks(detail=True))
+    validate(source / "mats", rig, ["Home", "Bay", "Range"], VIEWS, ticks())
+    validate(source / "flight", rig, ["Fairway"], ["Follow"], flight_keys(arc))
+    for group, expected in REFERENCE_PASSES.items():
+        if fingerprint(source, (source / group).rglob("*.png")) != expected:
+            raise ValueError(f"Wrong reference frames in {group}")
+    out.mkdir(parents=True, exist_ok=False)
+    encode(scenes, source, out, ("divot", "mats", "flight"))
+    for view in VIEWS:
+        _video(
+            out / f"All-{view}.mp4",
+            _layout(view)[0],
+            _comparison(source, view, split_passes=True),
+        )
+    (out / "scene.json").write_text(
+        json.dumps(
+            dict(receipt, frames=REFERENCE_PASSES, flight=arc["summary"]), indent=2
+        )
+    )
+    html = Path(__file__).with_name("omni_swing_gallery.html").read_text()
+    if html.count("<body>") != 1 or "dataset.flight" not in html:
+        raise ValueError("Wrong gallery template")
+    (out / "index.html").write_text(
+        html.replace("<body>", '<body data-flight="Flight.mp4" data-compare="true">')
+    )
+
+
+def verify_flight(arc, level):
+    """Only switch views when the swings share their full airborne segment."""
+    summary = arc["summary"]
+    end = summary["rest_tick"]
+    first = arc["ground"]["contacts"][0]["t"]
+    last_air = arc["impact"] + int(first * arc["fps"])
+    if (
+        arc["fps"] != 240
+        or level["fps"] != arc["fps"]
+        or level["impact"] != arc["impact"]
+        or arc["impact"] != ticks()[40]
+        or not 0 < first < summary["rest_s"]
+        or first != summary["hang_s"]
+        or not last_air < end == len(arc["positions_m"]) - 1
+        or arc["positions_m"][: last_air + 1] != level["positions_m"][: last_air + 1]
+    ):
+        raise ValueError("Mismatched launch, landing or rest")
+
+
 def encode(scenes, source, out, passes):
     rig = json.loads((scenes / "venues.json").read_text())["rig_id"]
     arc = json.loads((scenes / "physics.json").read_text())
@@ -165,5 +230,23 @@ if __name__ == "__main__":
     for name in ["scenes", "source", "out"]:
         p.add_argument(name, type=Path)
     p.add_argument("--passes", nargs="+", default=["flight", "divot", "mats", "master"])
+    p.add_argument(
+        "--gallery",
+        action="store_true",
+        help="Rebuild the coupled reference replay with full flight",
+    )
+    p.add_argument(
+        "--full-shot",
+        action="store_true",
+        help="Build the fixed-camera replay through indoor rebound or outdoor landing",
+    )
     args = p.parse_args()
-    encode(args.scenes, args.source, args.out, args.passes)
+    if args.full_shot:
+        from .venue_replay import extend
+
+        gallery(args.scenes, args.source, args.out)
+        extend(args.scenes, args.source, args.out)
+    elif args.gallery:
+        gallery(args.scenes, args.source, args.out)
+    else:
+        encode(args.scenes, args.source, args.out, args.passes)

@@ -9,7 +9,6 @@ import { pathToFileURL } from 'node:url'
 const air = { density: 1.184, windFactor: () => 1 }
 const settings = physics => ({ ...physics.initial, engine: 'Dimple', wind: 0, surface: 'Fairway' })
 const lastRigTick = 592
-const club = '7 Iron'
 
 function checkTiming({ fps, impact }) {
   if (fps !== 240 || !Number.isInteger(impact) || impact < 0 || impact >= lastRigTick)
@@ -189,6 +188,9 @@ function checkContact(result, d) {
 // Pass the combined exports of src/physics.js and packages/physics/ground.js.
 export function bakeImpact(physics, impactModule, shot, delivery, contact) {
   checkTiming(shot)
+  const club = delivery.club === undefined ? '7 Iron' : delivery.club
+  if (!['7 Iron', 'Pitching wedge'].includes(club) || !impactModule.profiles[club])
+    throw RangeError('Unsupported impact profile')
   const { club_speed_mps, attack_deg, path_deg, face_deg, dynamic_loft_deg,
     toe_mm, high_mm, effective_mass_kg, prior_work_j = 0 } = delivery
   const data = { club_speed_mps, attack_deg, path_deg, face_deg, dynamic_loft_deg,
@@ -198,7 +200,7 @@ export function bakeImpact(physics, impactModule, shot, delivery, contact) {
   // The Arc solver owns its profile mass and off-center reduction. Reject a
   // contradictory input rather than changing its calibration or charging twice.
   if (effective_mass_kg !== impactModule.profiles[club][0])
-    throw RangeError('Expected the Arc Lab 7 Iron head mass before contact offset')
+    throw RangeError('Expected the selected Arc Lab head mass before contact offset')
   const availableJ = 0.5 * effective_mass_kg * club_speed_mps ** 2 - prior_work_j
   if (!(availableJ > 0)) throw RangeError('No kinetic energy left at impact')
   const speed = Math.sqrt(2 * availableJ / effective_mass_kg)
@@ -219,8 +221,8 @@ export function bakeImpact(physics, impactModule, shot, delivery, contact) {
   if (compliant) checkContact(result, flight.diagnostics)
   const trajectory = bakeFlight(physics, shot, flight, [ball[0], ball[2], ball[1]], {
     backspin_rpm: spin * Math.cos(axis * rad), sidespin_rpm: spin * Math.sin(axis * rad),
-    source: compliant ? 'Dimple finite-contact 7 Iron from supplied club delivery.'
-      : 'Arc Lab 7 Iron impact from supplied club delivery.',
+    source: compliant ? `Dimple finite-contact ${club} from supplied club delivery.`
+      : `Arc Lab ${club} impact from supplied club delivery.`,
   })
   if (compliant) {
     trajectory.model.impact_model = 'compliant_strike'

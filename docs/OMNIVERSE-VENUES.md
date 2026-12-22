@@ -1,6 +1,6 @@
 # One swing in four Omniverse environments
 
-For the later impact-driven export, see [From a seven-iron strike to a resting ball](FAIRWAY-DIVOT.md).
+This page documents the historical gravity-only export. For new comparisons use [the coupled four-scene reference](OMNI-FULL-SCENE.md) and its [impact and terrain study](FAIRWAY-DIVOT.md).
 
 The range, practice room, simulator bay and fairway use a shared OpenUSD layer for the right-handed golfer, hands, seven-iron, launch and three camera positions. All four use the same NVIDIA RTX path-tracing pass in Isaac Sim. Blender supplies the two indoor sets' geometry and UV coordinates. No Cycles frames or recorded iPhone pixels are used in the comparison.
 
