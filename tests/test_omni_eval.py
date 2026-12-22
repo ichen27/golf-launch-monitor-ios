@@ -1,6 +1,7 @@
 """Protect the coupled seven-iron path from mixed or stale reference scenes."""
 
 import copy
+import hashlib
 import json
 import os
 import unittest
@@ -13,7 +14,14 @@ from unittest.mock import patch
 import numpy as np
 
 from tests.test_continuous_camera import fixture
-from vision import app_rtx, omni_eval, physics_review
+from vision import (
+    app_rtx,
+    expansion_rtx,
+    omni_eval,
+    omni_swing_capture,
+    physics_review,
+    sweep_rtx,
+)
 from vision.camera_movie import profile_note
 from vision.continuous_camera import profile
 from vision.venue_contact import distance, indoor_contact
@@ -87,6 +95,68 @@ class SceneGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing coupled"):
                 app_rtx.main()
         self.assertFalse(out.exists())
+
+    def test_deprecated_scene_fails_before_any_output_or_gpu(self):
+        (self.root / "physics.json").unlink()
+        out = self.root / "capture"
+        with patch("sys.argv", ["omni_swing_capture", str(self.root), str(out)]):
+            with self.assertRaisesRegex(ValueError, "physics.json"):
+                omni_swing_capture.main()
+        self.assertFalse(out.exists())
+        with self.assertRaisesRegex(ValueError, "physics.json"):
+            omni_swing_capture.load_scene(None, self.root, "Bay")
+        with self.assertRaisesRegex(ValueError, "physics.json"):
+            expansion_rtx.setup(None, self.root, "Bay", {})
+
+    def test_rewritten_plan_cannot_approve_an_older_launch(self):
+        base = self.root / "package"
+        variants = base / "Variants"
+        variants.mkdir(parents=True)
+        file = variants / "iron_a-flight.json"
+        file.write_bytes(b"coupled flight")
+        plan = variants / "plan.json"
+        scene = omni_eval.preflight(self.root)
+
+        def write_plan():
+            plan.write_text(
+                json.dumps(
+                    dict(
+                        scene=scene,
+                        shots=[dict(id="iron_a")],
+                        files=omni_eval.fingerprint(variants, [file]),
+                    )
+                )
+            )
+            return hashlib.sha256(plan.read_bytes()).hexdigest()
+
+        pin = write_plan()
+        with patch.object(omni_eval, "preflight", return_value=scene):
+            self.assertEqual(omni_eval.checked_plan(base, {pin})[:2], (scene, pin))
+            file.write_bytes(b"gravity only")
+            with self.assertRaisesRegex(ValueError, "Mixed"):
+                omni_eval.checked_plan(base, {pin})
+            self.assertNotEqual(pin, write_plan())
+            with self.assertRaisesRegex(ValueError, "Unapproved"):
+                omni_eval.checked_plan(base, {pin})
+            # Neither renderer can bless a newly generated plan on its own.
+            with self.assertRaisesRegex(ValueError, "Unapproved"):
+                expansion_rtx.inputs(base)
+            with self.assertRaisesRegex(ValueError, "Unapproved"):
+                sweep_rtx.checked(base)
+            with self.assertRaisesRegex(ValueError, "Unapproved"):
+                sweep_rtx.checked(base, lead=True)
+
+    def test_supplemental_tees_are_lead_only(self):
+        with patch.object(
+            omni_eval, "checked_plan", return_value=({}, "", [])
+        ) as verify:
+            for lead in (False, True):
+                with self.assertRaises(ValueError):
+                    sweep_rtx.checked(self.root, lead=lead)
+                self.assertEqual(
+                    set(verify.call_args.args[1]),
+                    set(omni_eval.BAG_OFFSETS) if lead else {omni_eval.SWEEP_PLAN},
+                )
 
     def test_reject_borrowed_clocks_and_wrong_views(self):
         src = self.root / "input.json"

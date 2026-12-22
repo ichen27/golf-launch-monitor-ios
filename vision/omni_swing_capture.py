@@ -1,6 +1,6 @@
 """Render a single synchronized iron swing through three RTX camera products.
 
-Use Isaac Sim Python. Place this file beside video_club_render.py and
+Use Isaac Sim Python. Place this file beside video_club_render.py, omni_eval.py and
 shared_rig.py, or invoke it as a module. No source footage is required.
 """
 
@@ -13,10 +13,10 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
-    from .shared_rig import verify
+    from .omni_eval import preflight
     from .video_club_render import png, prepare
 else:
-    from shared_rig import verify
+    from omni_eval import preflight
     from video_club_render import png, prepare
 
 VENUES = ("Range", "Home", "Bay", "Fairway")
@@ -42,6 +42,9 @@ def frame_name(t):
 
 def load_scene(stage, root, name, *, ball_keys=None):
     """Keep the saved cameras and set. Use explicit skinned points for RTX."""
+    preflight(root)
+    if name not in VENUES:
+        raise ValueError("Expected a coupled venue")
     from pxr import Usd, UsdGeom
 
     source = root / name / "Views.usda"
@@ -89,10 +92,9 @@ def load_scene(stage, root, name, *, ball_keys=None):
                 )
     stage.GetPrimAtPath("/World/Actor").SetActive(False)
     over = root / name / "Swing.usdc"
-    if not over.is_file() and (root / "physics.json").is_file():
+    if not over.is_file():
         raise ValueError(f"Missing coupled swing for {name}")
-    opts = {"override": over} if over.is_file() else {}
-    model, update, count = prepare(stage, root / "Rig", "Iron", **opts)
+    model, update, count = prepare(stage, root / "Rig", "Iron", override=over)
     if count != 593 or abs(ball.GetRadiusAttr().Get() - 0.021335) > 1e-8:
         raise ValueError("Unexpected swing or ball diameter")
 
@@ -245,6 +247,7 @@ def main():
     p.add_argument("--probe", action="store_true")
     p.add_argument("--spp", type=int, default=12)
     args = p.parse_args()
+    receipt = preflight(args.root)
     args.out.mkdir(exist_ok=True, parents=True)
     if (
         any(args.out.iterdir())
@@ -262,8 +265,6 @@ def main():
     info = json.loads((args.root / "venues.json").read_text())
     if any(view.lower() not in info["cameras"] for view in args.views):
         p.error("Camera missing from scene package")
-    if verify(args.root / "Rig")["id"] != info["rig_id"]:
-        raise ValueError("Actor identity mismatch")
     from isaacsim import SimulationApp
 
     app = SimulationApp(
@@ -281,6 +282,7 @@ def main():
     )
     try:
         result = run(args, app, info)
+        result["scene"] = receipt
         (args.out / "complete.json").write_text(
             json.dumps(result, indent=2, allow_nan=False)
         )

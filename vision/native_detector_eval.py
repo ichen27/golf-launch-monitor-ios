@@ -9,13 +9,15 @@ from pathlib import Path
 import numpy as np
 
 from . import flight_field, flight_observations, flight_optics, flight_study
-from .flight_optics import REST, TICKS, VIEWS, project
+from .flight_optics import VIEWS
 from .flight_score import angles
 from .flight_study import digest, geometry, write
+from .model_source import NATIVE, verify_model
 from .native_detector import bridge
 
 
 def evaluate(model, detector, solver, output, events):
+    verify_model(model, NATIVE)
     output.mkdir(parents=True)
     inputs = dict(model=digest(model), detector=digest(detector), solver=digest(solver))
     rows = []
@@ -80,29 +82,9 @@ def phone(root, markers):
 
 
 def synthetic(count, seeds=flight_study.DEVELOPMENT):
-    import cv2
+    from .scene_policy import deprecated
 
-    cv2.setNumThreads(1)
-    for seed in list(seeds)[:count]:
-        for view in VIEWS:
-            for light in flight_optics.LIGHTS:
-                control = seed % 5 == 0
-                camera, _, frames, _ = flight_optics.burst(
-                    seed, view, light, control=control
-                )
-                token = f"{seed}-{view}-{light}"
-                yield (
-                    dict(
-                        id=token,
-                        seed=seed,
-                        view=view,
-                        light=light,
-                        control=control,
-                        input=flight_observations.mount(token, camera, []),
-                        pts=(TICKS * 250).tolist(),
-                    ),
-                    np.stack(list(frames)),
-                )
+    deprecated("procedural native detector evaluation")
 
 
 def summary(rows):
@@ -135,29 +117,10 @@ def score(output, root=None):
 
 def statistics(rows, root=None):
     details = []
-    controls = []
     if root is None:
-        for row in rows:
-            fit = row["native"]
-            if row["control"]:
-                controls.append(
-                    dict(view=row["view"], light=row["light"], result=fit["result"])
-                )
-                continue
-            camera, pts, velocity = flight_optics.sample(row["seed"], row["view"])
-            target = project(camera, pts[:, 2])
-            review = {
-                int(t): p[:2]
-                for t, p in zip(TICKS, target, strict=True)
-                if t > 0
-                and 0 <= p[0] < 960
-                and 0 <= p[1] < 540
-                and np.linalg.norm(p[:2] - project(camera, REST)[:2]) > 4
-            }
-            reference = dict(
-                zip(flight_field.METRICS, map(str, angles(velocity)), strict=True)
-            )
-            details.append(dict(one(row, reference, review), light=row["light"]))
+        from .scene_policy import deprecated
+
+        deprecated("procedural native detector evaluation")
     else:
         with (root / "Shot-matches.csv").open() as f:
             matches = list(csv.DictReader(f))
@@ -181,17 +144,7 @@ def statistics(rows, root=None):
         key: summary([r for r in details if r["view"] == key or key == "all"])
         for key in (*VIEWS, "all")
     }
-    if root is None:
-        scores["controls"] = {
-            "attempts": len(controls),
-            "resolved": sum(c["result"] == "resolved" for c in controls),
-        }
-        scores["lighting"] = {
-            key: summary([r for r in details if r["light"] == key])
-            for key in flight_optics.LIGHTS
-        }
-    else:
-        scores["unfilmed"] = len(matches) - len(rows)
+    scores["unfilmed"] = len(matches) - len(rows)
     return scores, details
 
 
@@ -235,7 +188,12 @@ if __name__ == "__main__":
     source.add_argument(
         "--phone", type=Path, nargs=2, metavar=("RECORDINGS", "MARKERS")
     )
-    source.add_argument("--sensor", type=int, choices=range(1, 61))
+    source.add_argument(
+        "--sensor",
+        type=int,
+        choices=range(1, 61),
+        help="Deprecated optical test. Disabled.",
+    )
     args = parser.parse_args()
     events = phone(*args.phone) if args.phone else synthetic(args.sensor)
     evaluate(args.model, args.detector, args.solver, args.output, events)

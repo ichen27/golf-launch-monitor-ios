@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from vision import lead_video as video
+from vision import omni_eval
 
 
 class ArchiveTests(unittest.TestCase):
@@ -30,17 +31,48 @@ class ArchiveTests(unittest.TestCase):
             renderer="PathTracing",
             clock_hz=240,
             probe=False,
+            scene=dict(
+                release=omni_eval.RELEASE,
+                rig=omni_eval.RIG_ID,
+                components=omni_eval.PINNED,
+            ),
+            expansion_sha256=omni_eval.SWEEP_PLAN,
+            face_sha256=omni_eval.LEAD_FACE_HASH,
             clips=[
                 dict(
                     file=self.movie.name,
                     sha256=video.digest(self.movie),
                     ticks=video.TICKS,
                     venue="Bay",
+                    seed=omni_eval.VENUES.index("Bay"),
                     view="lead",
                 )
             ],
         )
         self.marker.write_text(json.dumps({**meta, **options}))
+        (self.batch / "manifest.json").write_bytes(self.marker.read_bytes())
+
+    def test_no_packaging_without_exact_scene_plan_and_seed_range(self):
+        self.movie.write_bytes(b"unmarked")
+        for option in (
+            dict(scene=None),
+            dict(scene={"release": omni_eval.RELEASE}),
+            dict(expansion_sha256="unreviewed"),
+            dict(
+                expansion_sha256=next(
+                    k for k, offset in omni_eval.BAG_OFFSETS.items() if offset
+                )
+            ),
+            dict(face_sha256="older"),
+        ):
+            self.write_marker(**option)
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                video.package(self.batch, self.root, 13)
+        self.write_marker()
+        (self.batch / "manifest.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            video.package(self.batch, self.root, 13)
+        self.assertFalse(self.archive.exists())
 
     def test_refuse_probes_damaged_data_and_wrong_clock(self):
         self.movie.write_bytes(b"unmarked")

@@ -59,24 +59,17 @@ def sensor_luma(rgb, setup, view, tick):
     return np.clip(np.rint(gray), 0, 255).astype(np.uint8)
 
 
-def checked(folder):
-    scene = r.omni_eval.preflight(folder / "Release")
-    variants = folder / "Variants"
-    path = variants / "plan.json"
-    plan = json.loads(path.read_bytes())
-    rows = plan["shots"]
+def checked(folder, *, lead=False):
+    approved = r.omni_eval.BAG_OFFSETS if lead else {r.omni_eval.SWEEP_PLAN}
+    scene, signature, rows = r.omni_eval.checked_plan(folder, approved)
     if (
-        scene != plan["scene"]
-        or plan["files"]
-        != r.omni_eval.fingerprint(
-            variants, [p for p in variants.iterdir() if p != path]
-        )
+        len(rows) != 52
         or len({row["id"] for row in rows}) != 52
         or len({row["club"] for row in rows}) != 13
         or any(row["max_wrist_gap_mm"] > 0.4 or row["min_sole_mm"] < 0 for row in rows)
     ):
         raise ValueError("Inconsistent motion family")
-    return scene, r.digest(path), rows
+    return scene, signature, rows
 
 
 def scenario(venue, index, rows):

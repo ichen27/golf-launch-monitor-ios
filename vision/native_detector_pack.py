@@ -1,8 +1,9 @@
 """Pack labelled components from a checked, unmarked renderer batch.
 
 Portable worker, independent of the app and the measurement or training data.
-Run beside the renderer with Python, NumPy and OpenCV. Training can transfer
-the small feature table and capture receipts instead of every frame. Retain
+Run with Python, NumPy and OpenCV. Include omni_eval.py and shared_rig.py
+beside this worker. Training can transfer the small feature table and capture
+receipts instead of every frame. Retain
 separate raw batches for exact sensor replay. All labels are computed after
 proposal generation. No track or launch estimate is used as a training label.
 """
@@ -14,6 +15,11 @@ import json
 from pathlib import Path
 
 import numpy as np
+
+if __package__:
+    from . import omni_eval
+else:
+    import omni_eval
 
 WIDTH, HEIGHT = 960, 540
 SCHEMA = "dimple-flight-rows-1"
@@ -211,8 +217,14 @@ def pack(manifest, output):
     cv2.setNumThreads(1)
     raw = manifest.read_bytes()
     data = json.loads(raw)
+    omni_eval.require_receipt(data.get("scene"))
+    plans = {
+        "dimple-rtx-sweep-v1": omni_eval.SWEEP_PLAN,
+        "dimple-rtx-expansion-v1": omni_eval.EXPANSION_PLAN,
+    }
     if (
-        data["schema"] not in ("dimple-rtx-sweep-v1", "dimple-rtx-expansion-v1")
+        data.get("schema") not in plans
+        or data.get("expansion_sha256") != plans[data["schema"]]
         or data["probe"] is not False
         or data["renderer"] != "PathTracing"
         or data["clock_hz"] != 240

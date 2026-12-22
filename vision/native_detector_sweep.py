@@ -1,30 +1,27 @@
 """Validate the packed RTX sweep before fitting native detector checkpoints.
 
 Keep the complete rig in a common family. Phase 3 supplies a related-motion
-diagnostic only. Selection uses independent optical development scenes. The
-comparison command accepts no footage, launch monitor data or sealed scores.
+diagnostic only. Legacy optical selection and test commands are deprecated.
+Only the checked RTX sources may enter training.
 """
 
 import argparse
 import io
 import json
 import re
-import shutil
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 
-from . import expansion_fit, flight_study, omni_eval, sweep_rtx
+from . import expansion_fit, omni_eval, sweep_rtx
 from . import native_detector as native
-from . import native_detector_eval as replay
 from . import native_detector_pack as pack
-from .flight_optics import LIGHTS, REST, TICKS, VIEWS
-from .flight_study import digest, write
+from .flight_optics import REST, TICKS, VIEWS
+from .flight_study import write
 from .measurement_splits import check
 
-# Fresh launch families for the final run after model selection. This is
-# independent of detector fitting and the previously seen optical seed range.
+# Historical optical holdout. Never use these IDs for fitting.
 SEALED = range(24668000, 24668050)
 SWEEP_LIMIT = 60000
 
@@ -177,24 +174,7 @@ def packed(data, folder, receipt, clips):
 
 
 def inventory(initial, extra, field):
-    rows = [r for r in flight_study.inventory() if r["dataset"] in ("patch", "sensor")]
-    for seed in SEALED:
-        for view in VIEWS:
-            for light in LIGHTS:
-                ident = f"optical-{seed}"
-                rows.append(
-                    dict(
-                        dataset="sensor",
-                        version="v2",
-                        family_id=ident,
-                        event_id=ident,
-                        split="test",
-                        modality="rendered",
-                        view=view,
-                        seed=seed,
-                        variant=light,
-                    )
-                )
+    rows = []
     for c in initial:
         rows.append(
             dict(
@@ -225,12 +205,12 @@ def inventory(initial, extra, field):
                 variant=str(c["seed"]),
             )
         )
-    optical = check(rows, three_views=True)
+    rendered = check(rows, three_views=True)
     phone = [json.loads(line) for line in field.read_text().splitlines()]
     if not phone or any(r["split"] != "dev" or r["modality"] != "phone" for r in phone):
         raise ValueError("Only development phone metadata may be registered")
     rows.extend(phone)
-    return rows, dict(check(rows), three_view_groups=optical["three_view_groups"])
+    return rows, dict(check(rows), three_view_groups=rendered["three_view_groups"])
 
 
 def sample(groups):
@@ -343,7 +323,7 @@ def checkpoint(binary, base, package, data, out, *, all_components=False):
     if not len(train) or not np.any(train[:, -1] > 0):
         raise ValueError("No supervised launches in the sweep yet")
     extra = [(r[1:-3], r[-3:] if r[-1] else None) for r in train]
-    native.train(binary, original, out, supplement=extra, fractions=fractions)
+    native._train(binary, original, out, supplement=extra, fractions=fractions)
     config = json.loads((out / "FlightDetector.json").read_bytes())
     with (out / "inventory.jsonl").open("x") as f:
         for row in rows:
@@ -389,41 +369,9 @@ def ranking(scores):
 
 
 def select(candidates, out):
-    """Check the complete fixture panel and restrict selection to synthetic development."""
-    runs = []
-    expected = {
-        (s, v, light)
-        for s in flight_study.DEVELOPMENT
-        for v in VIEWS
-        for light in LIGHTS
-    }
-    for model, folder in candidates:
-        model, folder = Path(model), Path(folder)
-        seal = json.loads((folder / "freeze.json").read_bytes())
-        rows = json.loads((folder / "predictions.json").read_bytes())
-        if (
-            len(rows) != len(expected)
-            or {(r["seed"], r["view"], r["light"]) for r in rows} != expected
-            or any(r["control"] != (r["seed"] % 5 == 0) for r in rows)
-            or digest(model) != seal["model"]
-            or digest(folder / "predictions.json") != seal["predictions"]
-        ):
-            raise ValueError("Expected a complete frozen optical development run")
-        scores, _ = replay.statistics(rows)
-        if scores != json.loads((folder / "score.json").read_bytes()):
-            raise ValueError("Scores changed since native replay")
-        runs.append((ranking(scores), model, seal))
-    if not runs or len({(r["solver"], r["detector"]) for _, _, r in runs}) != 1:
-        raise ValueError("Inconsistent scoring tools")
-    best, model, _ = max(runs, key=lambda r: r[0])
-    if best[0] != 0:
-        raise ValueError("No candidate rejected all stationary controls")
-    out.mkdir(parents=True)
-    shutil.copyfile(model, out / "FlightDetector.json")
-    write(
-        out / "selection.json",
-        dict(model=digest(model), candidates=[dict(r, rank=k) for k, _, r in runs]),
-    )
+    from .scene_policy import deprecated
+
+    deprecated("optical native detector selection")
 
 
 if __name__ == "__main__":
@@ -437,7 +385,7 @@ if __name__ == "__main__":
         action="store_true",
         help="Use all eligible components, weighting each burst equally",
     )
-    pick = commands.add_parser("select")
+    pick = commands.add_parser("select", help="Deprecated optical selection. Disabled.")
     pick.add_argument("output", type=Path)
     pick.add_argument(
         "--candidate",
@@ -446,7 +394,7 @@ if __name__ == "__main__":
         required=True,
         metavar=("WEIGHTS", "OPTICAL"),
     )
-    test = commands.add_parser("test")
+    test = commands.add_parser("test", help="Deprecated optical test. Disabled.")
     for key in ("selected", "detector", "solver", "output"):
         test.add_argument(key, type=Path)
     args = ap.parse_args()
@@ -462,19 +410,6 @@ if __name__ == "__main__":
     elif args.mode == "select":
         select(args.candidate, args.output)
     else:
-        seal = json.loads((args.selected / "selection.json").read_bytes())
-        model = args.selected / "FlightDetector.json"
-        if seal["model"] != digest(model) or any(
-            entry["detector"] != digest(args.detector)
-            or entry["solver"] != digest(args.solver)
-            for entry in seal["candidates"]
-        ):
-            raise ValueError("Model or native tool changed after selection")
-        replay.evaluate(
-            model,
-            args.detector,
-            args.solver,
-            args.output,
-            replay.synthetic(len(SEALED), seeds=SEALED),
-        )
-        replay.score(args.output)
+        from .scene_policy import deprecated
+
+        deprecated("optical native detector testing")

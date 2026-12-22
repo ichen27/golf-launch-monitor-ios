@@ -1,4 +1,4 @@
-"""Train a compact, portable observation model on unmarked RTX and optical images.
+"""Train a compact, portable observation model on unmarked coupled RTX images.
 
 Both the synthetic extractor and the deployment path run FlightDetector.swift.
 No camera labels or reviewed phone frames are accepted by the trainer. Keep
@@ -14,11 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
-from . import expansion_fit, flight_optics, flight_study, omni_eval
-from .flight_optics import REST, TICKS, VIEWS, project
+from . import expansion_fit, model_source, omni_eval
+from .flight_optics import REST, TICKS, project
 from .flight_study import digest, write
 
-SCHEMA = "dimple-flight-detector-1"
+SCHEMA = model_source.NATIVE
 FEATURES = 22
 
 
@@ -27,6 +27,7 @@ def bridge(binary, weights=None):
     """Send one bounded, unmarked luma burst at a time, withholding supervision."""
     command = [str(binary.resolve())]
     if weights is not None:
+        model_source.verify_model(weights)
         command.append(str(weights.resolve()))
     with subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE
@@ -81,31 +82,16 @@ def examples(candidates, target, rng):
     return positives + negatives
 
 
-def patches(measure):
-    rng = np.random.default_rng(132)
-    for seed in flight_study.DETECTOR:
-        for i, view in enumerate(VIEWS):
-            for j in (3, 5, 7, 9, 12, 16, 21, 26):
-                light = ("day", "dim", "dark", "day")[(seed + j + i) % 4]
-                pair = flight_optics.local_pair(seed, view, j, light)
-                if pair is not None:
-                    base, moving, target = pair
-                    (candidates,) = measure(np.stack((base, moving)), [-0.008, 0.004])
-                    yield from examples(candidates, target, rng)
-
-
 def manifest(folder, sha):
     raw = expansion_fit._bytes(folder / "complete.json", sha)
     m = json.loads(raw)
+    omni_eval.require_receipt(m.get("scene"))
     if (
         m["schema"] != "dimple-rtx-expansion-v1"
         or m["probe"] is not False
         or m["renderer"] != "PathTracing"
         or m["clock_hz"] != 240
-        or m["scene"]
-        != dict(
-            release=omni_eval.RELEASE, rig=omni_eval.RIG_ID, components=omni_eval.PINNED
-        )
+        or m.get("expansion_sha256") != omni_eval.EXPANSION_PLAN
         or not 0 < m["exposure_s"] <= 1 / 240
         or not m["clips"]
     ):
@@ -187,7 +173,13 @@ def component_weights(initial, count, fractions):
     return np.concatenate([np.ones(initial), (parts / parts.sum()) * initial])
 
 
-def train(binary, batches, out, *, supplement=(), augmentation=(), fractions=None):
+def train(binary, batches, out):
+    """Raw transfer manifests are the only user-supplied training data."""
+    _train(binary, batches, out)
+
+
+def _train(binary, batches, out, *, supplement=(), fractions=None):
+    """The sweep checkpoint adds verified rows from the pinned motion package."""
     import cv2
 
     cv2.setNumThreads(1)
@@ -214,22 +206,22 @@ def train(binary, batches, out, *, supplement=(), augmentation=(), fractions=Non
             print("RTX clips", len(receipts), "samples", len(rows), flush=True)
         if not receipts or not sum(c["disks"] for c in receipts):
             raise ValueError("Missing RTX supervision")
-        rows.extend(patches(measure))
     weights = None
     if fractions is not None:
-        if len(augmentation):
-            raise ValueError("Balanced training requires an unmodified baseline")
         weights = component_weights(len(rows), len(supplement), fractions)
     rows.extend(supplement)
-    rows.extend(augmentation)
     print("training rows", len(rows), flush=True)
     model = fit(rows, weights)
+    plans = [omni_eval.EXPANSION_PLAN]
+    if supplement:
+        plans.append(omni_eval.SWEEP_PLAN)
     file = out / "FlightDetector.json"
     file.write_text(json.dumps(model, separators=(",", ":"), allow_nan=False))
     write(
         out / "flight-detector-receipt.json",
         dict(
             schema=SCHEMA,
+            **model_source.provenance(plans),
             detector=digest(file),
             bridge=digest(binary),
             trainer=digest(Path(__file__)),
@@ -238,9 +230,7 @@ def train(binary, batches, out, *, supplement=(), augmentation=(), fractions=Non
             sweep_components=len(supplement),
             **({"weighting": "equal-bursts-half-total"} if weights is not None else {}),
             components=len(rows),
-            **({"augmentation_components": len(augmentation)} if augmentation else {}),
             matched=sum(y is not None for _, y in rows),
-            optical_seeds=[flight_study.DETECTOR.start, flight_study.DETECTOR.stop],
         ),
     )
     print(digest(file), file.stat().st_size, flush=True)

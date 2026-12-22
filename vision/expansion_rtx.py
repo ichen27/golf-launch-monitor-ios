@@ -40,18 +40,8 @@ def digest(path):
 
 def inputs(folder):
     root = folder / "Release"
-    variant = folder / "Variants"
-    scene = omni_eval.preflight(root)
-    manifest = variant / "plan.json"
-    plan = json.loads(manifest.read_bytes())
-    if (
-        plan["scene"] != scene
-        or [row["id"] for row in plan["shots"]] != list(IDS)
-        or plan["files"]
-        != omni_eval.fingerprint(
-            variant, [p for p in variant.iterdir() if p != manifest]
-        )
-    ):
+    scene, signature, shots = omni_eval.checked_plan(folder, {omni_eval.EXPANSION_PLAN})
+    if [row["id"] for row in shots] != list(IDS):
         raise ValueError("Unexpected swing, equipment or launch")
     views = json.loads((root / "venues.json").read_text())["cameras"]
     camera = views["behind"]
@@ -59,10 +49,13 @@ def inputs(folder):
     camera.update(
         width=960, height=540, matrix=np.array([-up, right, forward]).tolist()
     )
-    return scene, digest(manifest), plan["shots"], views
+    return scene, signature, shots, views
 
 
 def setup(stage, root, venue, views):
+    omni_eval.preflight(root)
+    if venue not in omni_eval.VENUES:
+        raise ValueError("Expected a coupled venue")
     from pxr import UsdGeom
 
     stage.GetRootLayer().subLayerPaths = [str((root / venue / "Views.usda").resolve())]

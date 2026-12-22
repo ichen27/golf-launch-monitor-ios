@@ -91,6 +91,14 @@ class AuditTests(unittest.TestCase):
             (self.root / file).write_text(json.dumps(manifest))
         return lead_rtx_audit.audit(self.root, verify, home=home)
 
+    def test_fit_rechecks_source_bytes_even_with_a_warm_feature_cache(self):
+        self.run_audit()
+        clips, _, audit = lead_temporal.training_inventory(self.root)
+        self.assertEqual(audit["plans"], [lead_temporal.BAG])
+        clips[0][1].write_bytes(b"replaced")
+        with self.assertRaises(ValueError):
+            lead_temporal.training_inventory(self.root)
+
     def test_home_requires_separate_inventory(self):
         for clip in self.clips:
             clip.update(

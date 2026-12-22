@@ -10,7 +10,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .lead_temporal import inventory
+from . import model_source
+from .flight_study import digest
+from .lead_temporal import training_inventory
 from .lead_temporal_score import play_status
 
 
@@ -84,7 +86,17 @@ def summarize(pairs):
 
 
 def simulation(root, frozen):
-    clips = {token: clip for token, _, clip in inventory(root)[0]}
+    items, _, audit = training_inventory(root)
+    freeze = json.loads((frozen.parent / "freeze.json").read_bytes())
+    source = model_source.provenance(audit["plans"])
+    if (
+        any(freeze.get(k) != v for k, v in source.items())
+        or freeze.get("audit") != audit
+        or freeze.get("baseline") is not False
+        or freeze.get("predictions") != digest(frozen)
+    ):
+        raise ValueError("Expected checked coupled Lead predictions for this inventory")
+    clips = {token: clip for token, _, clip in items}
     rows = json.loads(frozen.read_bytes())
     if len(set(r["id"] for r in rows)) != len(rows):
         raise ValueError("Repeated prediction")
