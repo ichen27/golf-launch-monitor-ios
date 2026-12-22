@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .app_shutter import plan, projected
+from .omni_eval import require_receipt
 from .phone_response import apply_response, fit_response
 from .temporal_real import crop_box, decode, digest
 
@@ -50,7 +51,13 @@ def cameras(behind, trail, scenes, behind_rest, trail_rest):
                 "iso",
             )
         }
-        out[view] = dict(**data, last_rest=last, observed=True)
+        out[view] = dict(
+            **data,
+            last_rest=last,
+            observed=True,
+            source_view=view,
+            clock_source="original_mov_pts",
+        )
         plan(out[view], 1, 1)
     lead = dict(scenes["cameras"]["lead"])
     if [lead["width"], lead["height"]] != [960, 540]:
@@ -174,9 +181,16 @@ def validate_render(capture, p, view):
             raise ValueError("Missing ball at setup or invalid stage visibility")
         pixel = r["uv"][view]
         if enabled:
-            uv = projected(p["camera"], r["ball_m"], anchor)
-            valid = np.shape(pixel) == (2,) and np.allclose(
-                pixel, uv, rtol=0, atol=1e-5
+            uv = projected(
+                p["camera"], r["ball_m"], anchor, allow_behind=i > 0 and pixel is None
+            )
+            valid = (
+                pixel is None
+                if uv is None
+                else (
+                    np.shape(pixel) == (2,)
+                    and np.allclose(pixel, uv, rtol=0, atol=1e-5)
+                )
             )
         else:
             valid = pixel is None
@@ -197,6 +211,7 @@ def movie(folder, profiles, view, target, writer, out, seed):
 
     cv2.setNumThreads(1)
     capture = load(folder / "complete.json")
+    require_receipt(capture.get("scene"))
     rows = capture["records"]
     p = profiles[view]
     before = validate_render(capture, p, view)
@@ -248,10 +263,16 @@ def movie(folder, profiles, view, target, writer, out, seed):
             summary,
             view=view,
             seed=seed,
-            derived_from_phone=p["observed"],
+            derived_from_phone=p.get(
+                "observed", p.get("clock_source") == "original_mov_pts"
+            ),
+            scene=capture["scene"],
+            development_only=p.get("development_only", False),
+            mount_changed=p.get("mount_changed"),
+            pose_verified=p.get("pose_verified", False),
             response=response,
             readout_measured=p["readout_s"] is not None,
-            acquisition_note=profile_note(view),
+            acquisition_note=profile_note(view, p),
             impact_time_s=(ticks[before - 1] + ticks[before]) / 120000,
             setup_native=rows[0]["uv"][view],
             source_manifest=digest(folder / "complete.json"),
@@ -260,7 +281,9 @@ def movie(folder, profiles, view, target, writer, out, seed):
     return summary
 
 
-def profile_note(view):
+def profile_note(view, profile):
+    if profile.get("development_only"):
+        return "Original movie timestamps and initial camera settings. The pose at impact is unverified."
     if view == "lead":
         return "Nominal Lead geometry with borrowed Trail exposure, response and timing. MOV is a preview."
     return "The app pose and clock are replayed around a synthetic strike. No phone pixels are embedded."

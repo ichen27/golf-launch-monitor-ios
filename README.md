@@ -22,7 +22,7 @@ A 48-tree classifier learned to recognize departure from changes in color, contr
 
 Dimple’s newer [three-position camera pipeline](docs/RTX-LIVE.md) combines image tracking with the [Omniverse refit](docs/RTX-REFIT.md). It runs by default when the private model pack is present. The 4-of-62 result above describes the earlier offline trigger.
 
-The [full-scene 3D evaluation](docs/OMNI-FULL-SCENE.md) adds an unteed calibration interval and synchronized full-resolution views with 3D ball, club and body references. It keeps fresh evaluation families separate from the impact detector study.
+The [full-shot scene review](docs/OMNI-FULL-SCENE.md) follows one seven-iron swing from Behind, Trail and Lead in four venues. It includes indoor rebounds, outdoor landings and a local check for mismatched scene versions. The replay is for visual review only.
 
 ### From a full swing to a camera frame
 

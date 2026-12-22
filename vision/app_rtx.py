@@ -10,15 +10,17 @@ import numpy as np
 
 if __package__:
     from .app_shutter import plan, projected, sensor_pose
+    from .omni_eval import preflight
     from .omni_exposure import integrate, schedule
     from .omni_swing_capture import load_scene
-    from .shared_rig import verify
+    from .venue_contact import install_room, keyed_centers, rebound
     from .video_club_render import png
 else:
     from app_shutter import plan, projected, sensor_pose
+    from omni_eval import preflight
     from omni_exposure import integrate, schedule
     from omni_swing_capture import load_scene
-    from shared_rig import verify
+    from venue_contact import install_room, keyed_centers, rebound
     from video_club_render import png
 
 VIEWS = ("behind", "trail", "lead")
@@ -104,14 +106,59 @@ def read(rep, app, products, settle):
     raise RuntimeError("No stable 1080p render buffer")
 
 
-def run(app, args):
+def check_inputs(args):
+    """Use the same scene, native shutter and camera checks on both hosts."""
+    scene = preflight(args.root)
+    profiles = json.loads(args.profiles.read_text())
+    clock = None
+    for view in args.views:
+        p = profiles[view]
+        if (
+            p.get("source_view") != view
+            or p.get("clock_source") != "original_mov_pts"
+            or p.get("observed") is False
+        ):
+            raise ValueError(f"Expected the {view} recording, not a substitute")
+        sensor_pose(p["camera"], [0, 0, 0.021335])
+        rows = plan(p, args.before, args.after, scale=args.samples_scale)
+        if clock is not None and clock != rows:
+            raise ValueError("Run views with different recorded clocks separately")
+        clock = rows
+    if args.probe and (args.before < 8 or args.after < 6):
+        raise ValueError("A probe requires at least eight frames before and six after")
+    return scene, profiles, clock
+
+
+def configure_stage(stage, args, profiles):
+    motion = rebound(args.root, args.venue) if args.venue in ("Home", "Bay") else None
+    model, pose = load_scene(
+        stage,
+        args.root,
+        args.venue,
+        ball_keys=keyed_centers(motion) if motion else None,
+    )
+    contact = None
+    if motion:
+        install_room(stage, motion)
+        contact = motion["contacts"][0]
+    pose(4.0)
+    if args.venue == "Bay":
+        bay_materials(stage)
+    sphere = stage.GetPrimAtPath("/World/ShotBall")
+    ball_pos = sphere.GetAttribute("xformOp:translate")
+    visibility = sphere.GetAttribute("visibility")
+    ball = list(ball_pos.Get())
+    for view in args.views:
+        set_camera(stage, view, profiles[view]["camera"], ball)
+    return model, pose, ball_pos, visibility, ball, contact
+
+
+def run(app, args, inputs):
     import carb.settings
     import omni.replicator.core as rep
     import omni.usd
 
-    info = json.loads((args.root / "venues.json").read_text())
-    if verify(args.root / "Rig")["id"] != info["rig_id"]:
-        raise ValueError("Incorrect actor assets")
+    scene, profiles, clock = inputs
     cfg = carb.settings.get_settings()
     cfg.set("/rtx/rendermode", "PathTracing")
     cfg.set("/rtx/domeLight/visibleInPrimaryRay", True)
@@ -121,25 +168,10 @@ def run(app, args):
     cfg.set("/rtx/post/motionblur/enabled", False)
     ctx = omni.usd.get_context()
     stage = ctx.get_stage()
-    model, pose = load_scene(stage, args.root, args.venue)
-    pose(4.0)
+    model, pose, ball_pos, visibility, ball, contact = configure_stage(
+        stage, args, profiles
+    )
     model.MakeInvisible()
-    if args.venue == "Bay":
-        bay_materials(stage)
-    profiles = json.loads(args.profiles.read_text())
-    clock = None
-    ball_pos = stage.GetPrimAtPath("/World/ShotBall").GetAttribute("xformOp:translate")
-    visibility = stage.GetPrimAtPath("/World/ShotBall").GetAttribute("visibility")
-    ball = list(ball_pos.Get())
-    for view in args.views:
-        p = profiles[view]
-        rows = plan(p, args.before, args.after, scale=args.samples_scale)
-        if clock is not None and clock != rows:
-            raise ValueError(
-                "Group only equal exposure clocks. Run unlike views separately."
-            )
-        clock = rows
-        set_camera(stage, view, p["camera"], ball)
     if args.probe:
         inds = sorted(
             {
@@ -152,10 +184,6 @@ def run(app, args):
                 args.before + 5,
             }
         )
-        if min(inds) < 0 or max(inds) >= len(clock):
-            raise ValueError(
-                "A probe requires at least eight frames before and six after"
-            )
     else:
         inds = range(len(clock))
     start = time.monotonic()
@@ -184,12 +212,14 @@ def run(app, args):
             pose(row["mid"])
             xyz = list(ball_pos.Get())
             enabled = visibility.Get() != "invisible"
-            uv = {
-                v: projected(profiles[v]["camera"], xyz, ball).tolist()
-                if enabled
-                else None
-                for v in args.views
-            }
+            uv = {}
+            for v in args.views:
+                pixel = (
+                    projected(profiles[v]["camera"], xyz, ball, allow_behind=True)
+                    if enabled
+                    else None
+                )
+                uv[v] = pixel.tolist() if pixel is not None else None
             for v in args.views:
                 p = profiles[v]
                 frames = samples[v]
@@ -217,7 +247,9 @@ def run(app, args):
             product.destroy()
     return dict(
         venue=args.venue,
-        rig=info["rig_id"],
+        rig=scene["rig"],
+        scene=scene,
+        indoor_contact=contact,
         renderer=cfg.get("/rtx/rendermode"),
         samples_per_pixel=cfg.get("/rtx/pathtracing/spp"),
         sensor_wh=[1920, 1080],
@@ -241,9 +273,27 @@ def main():
     ap.add_argument("--spp", type=int, default=4)
     ap.add_argument("--samples-scale", type=int, default=1)
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Validate locally without starting Isaac Sim",
+    )
     args = ap.parse_args()
     if len(set(args.views)) != len(args.views) or not 1 <= args.spp <= 128:
         ap.error("Expected unique views and 1–128 samples per pixel")
+    inputs = check_inputs(args)
+    if args.check_only:
+        print(
+            json.dumps(
+                dict(
+                    scene=inputs[0],
+                    venue=args.venue,
+                    views=args.views,
+                    frames=len(inputs[2]),
+                )
+            )
+        )
+        return
     args.out.mkdir(parents=True, exist_ok=False)
     from isaacsim import SimulationApp
 
@@ -261,7 +311,7 @@ def main():
         )
     )
     try:
-        result = run(app, args)
+        result = run(app, args, inputs)
         (args.out / "complete.json").write_text(
             json.dumps(result, indent=2, allow_nan=False)
         )
