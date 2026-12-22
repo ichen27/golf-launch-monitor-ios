@@ -93,6 +93,7 @@ struct PlayHome: View {
   @State private var tab: HomeTab = .play
   @State private var profile = false
   @State private var tour = false
+  @State private var cameraLab = false
   @State private var lab = CommandLine.arguments.contains("-openShotLab")
   @State private var camera: CameraEntry? =
     CommandLine.arguments.contains("-openFullSwing") ? CameraEntry(map: .range) : nil
@@ -131,6 +132,9 @@ struct PlayHome: View {
         .presentationBackground(ink).presentationCornerRadius(26)
     }
     .fullScreenCover(isPresented: $tour) { TourPractice() }
+    .fullScreenCover(isPresented: $cameraLab, onDismiss: { DimpleOrientation.apply(nil) }) {
+      CameraLabView(golfer: state.golferID)
+    }
     .fullScreenCover(isPresented: $lab) { ShotBuilder() }
     .fullScreenCover(item: $scanEntry, onDismiss: {
       // Wait for AR to release the camera and the cover to finish dismissing
@@ -299,6 +303,10 @@ struct PlayHome: View {
           SetupTitle(title: "More")
           gameRow("Record only", icon: "video", id: "fullSwing") {
             advance { sheet = .recording }
+          }
+          Divider()
+          gameRow("Camera Lab", icon: "camera.aperture", id: "cameraLab") {
+            advance { state.releaseTrailCameraForScan { cameraLab = true } }
           }
           Divider()
           gameRow("Arc Lab", icon: "slider.horizontal.3", id: "arcLab") {

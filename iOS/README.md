@@ -6,7 +6,7 @@ For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback 
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
 
-Open **More** for [**Record only**](#continuous-recording-for-field-tests), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
+Open **More** for [**Record only**](#continuous-recording-for-field-tests), [**Camera Lab**](#camera-lab), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
@@ -105,6 +105,20 @@ Version 5 records the selected position and whether the player was in Record onl
 Version 4 lets the visible floor and nearby features carry the check when a wall is blank. Matches must span two directions and include the lower view. A narrow stripe of detail is insufficient. The report records the spread, lower-view count, previous coverage decision and estimated shift at the image corner from scale or rotation. This last measurement can reject a crop change even if a small pan hides it on one side. Floor agreement, phone stillness and the return to the Main view are checked separately. No ruler is needed.
 
 Version 3 compares two sampling grids on the same pairs when resolution allows. The 32 × 28 grid includes the original 16 × 14 sites. Each pair gets an independent lens and height fit. Four additional fits each omit one region and predict its matches. Only `floor` can supply a candidate. The original `sparseFloor` grid serves as a control. Both can include `fits` with regional counts, omitted heights, prediction errors, lens corrections and residuals, even when a height is withheld.
+
+## Camera Lab
+
+Open **Play → More → Camera Lab**. The settings row above **Record video** shows the selected preview lens, position, resolution and requested rate. Tap it to set up a take. Camera Lab keeps its settings and results separate from Play and Record only.
+
+1. Choose **Behind** for an upright phone or **Trail** or **Lead** for a horizontal phone with the top edge to the left. Keep the stand fixed. Pick one rear lens or **Two cameras** for Main and Ultra Wide together. Dual mode uses the same resolution and frame rate on both lenses. Choose which lens supplies the preview and optional estimates.
+2. Choose an available 720p or 1080p format and frame rate. The app checks the hardware again when you apply the format. Check the actual fps and camera drops in the preview. Lower the rate or resolution if the pair exceeds the device budget. **Max exposure** limits shutter time to reduce blur. Try Auto first and 2 ms or 1 ms in bright light.
+3. Leave **Live reads** off to record immediately. For optional launch estimates, enable it at 60 fps or faster with the flight detector installed. Enter the height of the selected lens above the mat. Tap the center of a white regulation ball resting directly on the mat, then a point farther along the intended line on the same level surface. Use **Reset** to correct the marks.
+4. Tap **Record**. With live reads, wait for ball lock before swinging. Place each new ball at the same mark. The lab attempts ball speed, launch angle and signed direction on the preview feed. A weak track can return a reason without numbers. A missed trigger may create no entry. Count actual swings separately.
+5. Tap **Stop** to finish. Open **Takes** for playback, saved frame rates, drops and live results. **Share take and data** exports local files from the active golfer’s take. Each lens has a silent movie and a CSV of sample timestamps. Use the raw timestamps and offsets in `capture.json` to align the streams. Matching frame numbers do not imply simultaneous exposures. `take.json` records the test settings, initial gravity when available, optional calibration marks and results.
+
+Recording continues across missed shots. Leaving the foreground, a camera interruption, low storage or a writer failure can end a take early. Check each movie before counting it as complete. Camera Lab does not combine the two views into a stereo launch or change scores. The live detector uses a manual ground plane, nominal lens optics and a stationary-ball departure trigger. Its performance with real swings, especially at lower rates and on Ultra Wide, needs device testing.
+
+For a lens comparison, keep the mount, ball, club, lighting and target fixed. Record Main alone at 240 fps, Ultra Wide alone at 240 fps and the pair at its highest working rate. Repeat the marks for each lens. Log misses and matched reference values for every take.
 
 ## Continuous recording for field tests
 
