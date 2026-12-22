@@ -20,9 +20,30 @@ RATES = (1.10, 0.82, 1.32, 0.98)
 AIMS = (0.0, -4.0, 4.0, -2.25)
 
 
-def build(root, arc, out):
+def lead_tee(club, variant, *, high=False):
+    """Additional ground-to-ball gaps, restricted to checked face tangency."""
+    if club not in expansion_plan.CLUB_NAMES or variant not in range(len(RATES)):
+        raise ValueError("Unknown delivery")
+    if high and club in ("Driver", "3W", "5W"):
+        # Keep the original family IDs. Expose high tees on training motions
+        # without importing a single held-out pose or moving its split.
+        gaps = (23, 27, 12, 17) if club == "Driver" else (17, 19, 6, 11)
+        return gaps[variant] / 1000
+    if club == "Driver":
+        mm = (12, 17, 23, 27)
+    elif club in ("3W", "5W"):
+        mm = (5, 8, 10, 12)
+    else:
+        mm = (3, 5, 7, 8)
+    # Do not make height alone a predictor of the speed family.
+    return mm[(list(expansion_plan.CLUB_NAMES).index(club) + variant) % 4] / 1000
+
+
+def build(root, arc, out, *, lead_tees=False, lead_high_tees=False):
     from pxr import Usd
 
+    if lead_tees and lead_high_tees:
+        raise ValueError("Select one tee height schedule")
     if root.parent != out.parent or root.name != "Release":
         raise ValueError("Place the checked Release beside the output")
     receipt = omni_eval.preflight(root)
@@ -36,10 +57,15 @@ def build(root, arc, out):
         tool = out / (club + "_R.usdc")
         motion._wedge(base, tool, club)
         vertices = video_club_export.head_vertices(tool)
-        tee = TEE.get(club, 0)
-        ball = np.array(json.loads((rig / "shot.json").read_text())["ball_m"])
-        ball[1] += tee
+        rest = np.array(json.loads((rig / "shot.json").read_text())["ball_m"])
         for k, rate in enumerate(RATES):
+            tee = (
+                lead_tee(club, k, high=lead_high_tees)
+                if lead_tees or lead_high_tees
+                else TEE.get(club, 0)
+            )
+            ball = rest.copy()
+            ball[1] += tee
             aim = AIMS[(k + j) % len(AIMS)]
             ident = "s" + str(j).zfill(2) + "_" + str(k)
             path = out / (ident + ".usdc")
@@ -95,6 +121,23 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("package", type=Path)
     p.add_argument("checkout", type=Path)
+    options = p.add_mutually_exclusive_group()
+    options.add_argument(
+        "--lead-tees",
+        action="store_true",
+        help="Solve additional tee heights for Lead from the same motion families.",
+    )
+    options.add_argument(
+        "--lead-high-tees",
+        action="store_true",
+        help="Solve high tees on the two training deliveries for driver and woods.",
+    )
     args = p.parse_args()
     root = args.package.resolve()
-    build(root / "Release", args.checkout.resolve(), root / "Variants")
+    build(
+        root / "Release",
+        args.checkout.resolve(),
+        root / "Variants",
+        lead_tees=args.lead_tees,
+        lead_high_tees=args.lead_high_tees,
+    )
