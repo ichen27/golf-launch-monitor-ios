@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/896c5d7e4ccbaac9e82b5aaa91814e9cc099ec23/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/e7918ab6451d52180d3aef3a7de49a1cbca07896/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -78,6 +78,19 @@ ARC_MATERIAL_CHECKOUT="$ARC_LAB" node --test tests/material_replay.test.mjs
 COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests -p test_material_review.py
 ```
 
+Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
+review. Use a JSON object containing only the five numeric fields described
+in [the engine guide](https://github.com/ichen27/arc-lab/blob/feat/material-physics/docs/materials.md#optional-measured-properties-in-materials-v2).
+Keep the coefficients and the resulting layers private. This changes golf
+flight only. The foam profile rejects the override. The review records the
+source file hash and the layer includes the actual settings. The bridge uses
+the standard effective head mass because the scene lacks measured head inertia.
+
+The exporter reopens each saved layer and checks both frame rates, every key
+time and the matching ball center to 1e-9 m per axis. The review records the
+number of verified keys. This checks serialized replay at the recorded times.
+Exposure, image cadence and between-key motion require separate camera tests.
+
 Open Home.usda, Bay.usda, Fairway.usda or Range.usda in the new directory.
 Keep the relative link to the original release intact. Check review.json for the
 inputs, impact speed and spin vectors, impulses, energy losses and end condition.
@@ -86,7 +99,7 @@ with extra keys at exact contact times. A 30 fps capture advances eight time
 codes per frame for normal speed. Rendering time and exposure are separate.
 
 Dimple supplies authored scene geometry and the reference delivery. The adapter
-checks all five engine modules before loading them. It has no alternate solver.
+checks all six engine modules before loading them. It has no alternate solver.
 USD stores the positions and a descriptive `dimple:physics` attribute on
 `/World/ShotBall`. PhysX does not advance this ball. Recalculate after an edit.
 The original swing animation remains fixed even if the computed recoil changes.

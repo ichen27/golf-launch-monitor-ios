@@ -7,6 +7,7 @@ attribute neither drives PhysX nor enrolls these layers for model use.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -41,6 +42,24 @@ def _request(level, ball):
             height=d["high_mm"],
         ),
     )
+
+
+def _calibration(request, golf_aero):
+    if golf_aero is None:
+        return {"kind": "engine-default"}
+    if request["ball"] != "golf":
+        raise ValueError("A golf calibration cannot be used for foam")
+
+    def unique(items):
+        values = dict(items)
+        if len(values) != len(items):
+            raise ValueError("Duplicate golf calibration key")
+        return values
+
+    raw = Path(golf_aero).read_bytes()
+    # The pinned Arc Lab engine owns the schema and numeric limits.
+    request["golfAero"] = json.loads(raw, object_pairs_hook=unique)
+    return {"kind": "private-golf", "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _simulate(arc, request):
@@ -205,7 +224,26 @@ def _outdoor(stage, venue, origin, level, request, arc):
     return shot, []
 
 
-def _write(source, dest, origin, shot, panels):
+def _verify_keys(dest, expected):
+    """Check the serialized USD timeline, including every fractional contact."""
+    from pxr import Usd
+
+    stage = Usd.Stage.Open(str(dest))
+    stage.GetRootLayer().Reload(True)
+    path = stage.GetPrimAtPath(_BALL).GetAttribute("xformOp:translate")
+    times = path.GetTimeSamples()
+    if (
+        stage.GetTimeCodesPerSecond() != FPS
+        or stage.GetFramesPerSecond() != FPS
+        or times != list(expected)
+    ):
+        raise ValueError("USD ball timing does not match the engine")
+    values = np.array([path.Get(t) for t in times])
+    if not np.allclose(values, list(expected.values()), atol=1e-9, rtol=0):
+        raise ValueError("USD ball positions do not match the engine")
+
+
+def _write(source, dest, origin, shot, panels, aero_source):
     from pxr import Gf, Sdf, Usd, UsdGeom
 
     stage = Usd.Stage.CreateNew(str(dest))
@@ -224,13 +262,14 @@ def _write(source, dest, origin, shot, panels):
     ball.GetRadiusAttr().Set(shot["properties"]["ball"]["radiusM"])
     ball.GetVisibilityAttr().Set(UsdGeom.Tokens.inherited)
     path = ball.GetPrim().GetAttribute("xformOp:translate")
-    path.Set(Gf.Vec3d(*origin), 0)
-    for t, p in keys.items():
+    authored = {0: origin, **keys}
+    for t, p in authored.items():
         path.Set(Gf.Vec3d(*p), t)
     metadata = dict(
         engine=shot["engine"],
         source_sha256=shot["source_sha256"],
         properties=shot["properties"],
+        aero_source=aero_source,
         units="kg, m, s, rad. Vectors forward, right, up from impact. USD +Y is left.",
         mode="Baked review only. Illustrative properties. No live dynamics or model use.",
         summary=shot["summary"],
@@ -244,9 +283,11 @@ def _write(source, dest, origin, shot, panels):
         json.dumps(metadata, allow_nan=False, separators=(",", ":"))
     )
     layer.Save()
+    _verify_keys(dest, authored)
+    return len(authored)
 
 
-def export(scenes, arc, out, ball="golf"):
+def export(scenes, arc, out, ball="golf", golf_aero=None):
     scenes, arc, out = (Path(p).resolve() for p in (scenes, arc, out))
     if out.is_relative_to(scenes) or out.exists():
         raise ValueError("Choose a new review directory outside the release")
@@ -254,6 +295,7 @@ def export(scenes, arc, out, ball="golf"):
     from pxr import Usd, UsdGeom
 
     request = _request(json.loads((scenes / "level.json").read_text()), ball)
+    aero_source = _calibration(request, golf_aero)
     level = _simulate(arc, request)
     radius = level["properties"]["ball"]["radiusM"]
     report = dict(
@@ -261,6 +303,7 @@ def export(scenes, arc, out, ball="golf"):
         source=receipt,
         engine=level["engine"],
         source_sha256=level["source_sha256"],
+        aero_source=aero_source,
         ball=ball,
         fps=FPS,
         impact=IMPACT,
@@ -283,8 +326,8 @@ def export(scenes, arc, out, ball="golf"):
         overlays.append((source, out / f"{venue}.usda", origin, shot, panels))
         report["venues"][venue] = {k: shot[k] for k in ("launch", "events", "summary")}
     out.mkdir(parents=True)
-    for overlay in overlays:
-        _write(*overlay)
+    for venue, overlay in zip(VENUES, overlays, strict=True):
+        report["venues"][venue]["verified_keys"] = _write(*overlay, aero_source)
     (out / "review.json").write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n"
     )
@@ -297,8 +340,13 @@ def main():
     parser.add_argument("arc", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--ball", choices=("golf", "foam"), default="golf")
+    parser.add_argument(
+        "--golf-aero",
+        type=Path,
+        help="Private five-coefficient golf JSON for review only",
+    )
     args = parser.parse_args()
-    report = export(args.scenes, args.arc, args.out, args.ball)
+    report = export(args.scenes, args.arc, args.out, args.ball, args.golf_aero)
     print(f"{report['engine']} • {args.ball} • baked review only • {args.out}")
     for venue, item in report["venues"].items():
         if item["summary"]["restS"] is None:

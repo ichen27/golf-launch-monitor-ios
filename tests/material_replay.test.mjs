@@ -22,7 +22,7 @@ test('Refuse unpinned sources before loading code, with no fallback', async t =>
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = join(root, 'packages/physics')
   mkdirSync(dir, { recursive: true })
-  for (const name of ['engine', 'air', 'equipment', 'contact', 'terrain'])
+  for (const name of ['engine', 'air', 'equipment', 'contact', 'head', 'terrain'])
     writeFileSync(join(dir, name + '.js'), 'throw Error("loaded")')
   await assert.rejects(replay(root, shot), /Unexpected Arc Lab/)
 })
@@ -34,11 +34,30 @@ test('Playback uses the complete Arc Lab result for both balls', { skip: !checko
   for (const run of [golf, foam]) {
     assert.equal(run.review_only, true)
     assert.equal(run.fps, 240)
-    assert.equal(run.engine, 'arc-lab/materials-v1')
+    assert.equal(run.engine, 'arc-lab/materials-v2')
     assert.deepEqual(run.events.slice(0, 3).map(e => e.kind), ['club', 'barrier', 'ground'])
     assert.deepEqual(run.positions_m[0], [0, 0, 0])
     assert.equal(run.positions_m.length, Math.ceil(run.summary.restS * 240 - 1e-8) + 1)
     assert.ok(run.positions_m.every(([x]) => x <= 2 - run.properties.ball.radiusM + 1e-8))
   }
   assert.notEqual(golf.launch.speed, foam.launch.speed)
+})
+
+test('A golf calibration is forbidden on foam even before loading the engine', async () => {
+  await assert.rejects(replay('', { ...shot, ball: 'foam', golfAero: {} }), /foam/)
+})
+
+test('Only five bounded golf coefficients reach the pinned engine', { skip: !checkout }, async () => {
+  const golfAero = { dragBase: 0.23, dragSpin: 0.18, dragSlow: 0.1, liftSpin: 1.6, liftLimit: 3 }
+  for (const value of [null, [], { coefficients: Object.values(golfAero) },
+    { ...golfAero, spinDecayPerS: 0.1 }, { ...golfAero, dragBase: NaN },
+    { ...golfAero, liftLimit: Infinity }, { ...golfAero, dragSlow: -1 },
+    { ...golfAero, liftSpin: '1.6' }, { ...golfAero, dragSpin: 100 }])
+    await assert.rejects(replay(checkout, { ...shot, golfAero: value }), /Invalid golf calibration/)
+  const normal = await replay(checkout, shot)
+  const custom = await replay(checkout, { ...shot, golfAero })
+  assert.deepEqual(custom.properties.ball.aero, { ...normal.properties.ball.aero, ...golfAero })
+  assert.deepEqual(custom.launch, normal.launch)
+  assert.notDeepEqual(custom.positions_m, normal.positions_m)
+  assert.deepEqual((await replay(checkout, shot)).properties.ball, normal.properties.ball)
 })

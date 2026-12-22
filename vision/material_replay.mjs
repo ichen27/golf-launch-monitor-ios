@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'terrain.js']
-const revision = '730fc37d2ec956b19c1d4c8257b2fcc47382a20c60a9a281201d8856bd3ebe5a'
+const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js']
+const revision = 'd2c2092d1e6b859474672e420017a93871dc4dc5f7c312b0dd954001a83ee35f'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')
@@ -21,9 +21,12 @@ export async function replay(root, input) {
       !['fairway', 'mat', 'wood'].includes(input.surface) ||
       (input.barrier && !['pad', 'screen'].includes(input.barrier.material)))
     throw RangeError('Expected a 240 Hz material review with club inputs and known materials.')
+  if (input.golfAero !== undefined && input.ball !== 'golf')
+    throw RangeError('A golf calibration cannot be used for foam.')
   if (fingerprint(root) !== revision) throw Error('Unexpected Arc Lab material engine revision.')
-  const { simulateShot } = await import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
-  const { delivery, ball, surface, barrier, heightM, terrain, fps } = input
+  const { simulateShot, golfWithAero } = await import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
+  const { delivery, surface, barrier, heightM, terrain, fps } = input
+  const ball = input.golfAero === undefined ? input.ball : golfWithAero(input.golfAero)
   const result = simulateShot({ delivery, ball, surface, barrier, heightM, terrain, fps })
   return { ...result, source_sha256: revision, review_only: true }
 }

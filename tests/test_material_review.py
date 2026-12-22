@@ -1,5 +1,6 @@
 """Keep visualization time, coordinates and source trust separate from dynamics."""
 
+import hashlib
 import json
 import os
 import unittest
@@ -30,6 +31,46 @@ class MaterialReviewTests(unittest.TestCase):
         shot["summary"]["restS"] = 2.5 / 240
         with self.assertRaisesRegex(ValueError, "trajectory"):
             review._keys(shot, origin)
+
+    def test_private_calibration_provenance_and_scope(self):
+        request = {"ball": "golf"}
+        self.assertEqual(review._calibration(request, None), {"kind": "engine-default"})
+        self.assertNotIn("golfAero", request)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "private.json"
+            raw = b'{"dragBase":0.23,"dragSpin":0.18,"dragSlow":0.1,"liftSpin":1.6,"liftLimit":3}'
+            path.write_bytes(raw)
+            self.assertEqual(
+                review._calibration(request, path),
+                {"kind": "private-golf", "sha256": hashlib.sha256(raw).hexdigest()},
+            )
+            self.assertEqual(request["golfAero"], json.loads(raw))
+            with self.assertRaisesRegex(ValueError, "foam"):
+                review._calibration({"ball": "foam"}, path)
+            path.write_text('{"liftSpin":1,"liftSpin":2}')
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                review._calibration(request, path)
+
+    @unittest.skipUnless(find_spec("pxr"), "Requires USD")
+    def test_roundtrip_detects_changed_non_event_position_and_time(self):
+        from pxr import Gf, Usd, UsdGeom
+
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "test.usda"
+            stage = Usd.Stage.CreateNew(str(dest))
+            stage.SetTimeCodesPerSecond(240)
+            stage.SetFramesPerSecond(240)
+            sphere = UsdGeom.Sphere.Define(stage, "/World/ShotBall")
+            op = sphere.AddTranslateOp()
+            keys = {0: [0, 0, 0], 325: [1, 2, 3], 325.123456789: [2, 3, 4]}
+            for t, point in keys.items():
+                op.Set(Gf.Vec3d(*point), t)
+            stage.GetRootLayer().Save()
+            review._verify_keys(dest, keys)
+            with self.assertRaisesRegex(ValueError, "positions"):
+                review._verify_keys(dest, {**keys, 325: [1, 2, 4]})
+            with self.assertRaisesRegex(ValueError, "timing"):
+                review._verify_keys(dest, {**keys, 326: [3, 4, 5]})
 
     def test_edge_is_not_rest(self):
         shot = {
@@ -91,11 +132,16 @@ class MaterialReviewTests(unittest.TestCase):
                         get = sphere.GetPrim().GetAttribute
                         info = json.loads(get("dimple:physics").Get())
                         self.assertEqual(info["source_sha256"], report["source_sha256"])
+                        self.assertEqual(info["engine"], "arc-lab/materials-v2")
                         self.assertEqual(info["engine"], report["engine"])
+                        self.assertEqual(info["aero_source"], report["aero_source"])
                         self.assertEqual(info["summary"], entry["summary"])
                         radius = info["properties"]["ball"]["radiusM"]
                         self.assertEqual(radius, sphere.GetRadiusAttr().Get())
                         path = get("xformOp:translate")
+                        self.assertEqual(
+                            len(path.GetTimeSamples()), entry["verified_keys"]
+                        )
                         origin = np.asarray(path.Get(324))
                         self.assertAlmostEqual(origin[2], radius)
                         np.testing.assert_allclose(path.Get(0), origin)
