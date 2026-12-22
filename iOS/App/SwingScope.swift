@@ -32,7 +32,10 @@ import SwiftUI
 
 @main struct SwingScope: App {
   @UIApplicationDelegateAdaptor(DimpleOrientation.self) private var orientation
-  init() { Brand.prepare() }
+  init() {
+    Brand.prepare()
+    _ = SwingArchive.shared
+  }
   var body: some Scene {
     WindowGroup {
       #if targetEnvironment(simulator)

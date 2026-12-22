@@ -38,7 +38,7 @@ final class ImpactSessionTests: XCTestCase {
     return trial
   }
 
-  func testStereoImpactGeometrySurvivesNoReadArchive() throws {
+  func testStereoImpactGeometrySurvivesNoReadArchive() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     for close in [false, true] {
@@ -79,7 +79,22 @@ final class ImpactSessionTests: XCTestCase {
       XCTAssertEqual(address.teeMeters, 0.016, accuracy: 1e-9)
       XCTAssertEqual(simd_dot(address.groundMeters, burst.sensorUp), -height, accuracy: 1e-8)
       XCTAssertEqual(address.forward == nil, close, "The fixed Close yaw is not a measured target")
-      let metadata = try SavedImpact.linked(to: archived, root: root).metadata
+      let item = try SavedImpact.linked(to: archived, root: root)
+      let metadata = item.metadata
+      let input = try SwingInputs.impact(item, data: item.frames(), mount: evidence)
+      XCTAssertEqual(input.id, archived.id)
+      XCTAssertEqual(input.balls.first?.pixel, address.pixel960)
+      let space = try XCTUnwrap(SwingSpace.verified(evidence))
+      let report = SwingReconstruction.combine(input, frames: SwingFrames(), space: space)
+      XCTAssertNil(report.airborne)
+      XCTAssertEqual(report.target == nil, close)
+      let source = SwingSource.burst(item)
+      try JSONEncoder().encode(report).write(to: source.output, options: .atomic)
+      XCTAssertEqual(source.read()?.trialID, trial.id)
+      let resolved = try await source.resolve()
+      XCTAssertEqual(resolved.shotID, archived.id)
+      try FileManager.default.removeItem(at: item.id.appendingPathComponent("frames.gray"))
+      XCTAssertNil(source.read(), "Missing source frames must invalidate a cached report.")
       XCTAssertEqual(metadata.stereo?.trial.id, trial.id)
       XCTAssertEqual(metadata.stereo?.address?.pixel960, address.pixel960)
       XCTAssertEqual(metadata.lensCM, Int((height * 100).rounded()))

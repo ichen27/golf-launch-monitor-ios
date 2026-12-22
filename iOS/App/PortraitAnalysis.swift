@@ -589,9 +589,16 @@ struct PortraitAnalysis: Codable {
           return result
         }.value
         results[clip.id] = result
+        #if os(iOS)
+          SwingArchive.shared.enqueue(.clip(clip))
+        #endif
         completion?(.success(result))
       } catch {
         errors[clip.id] = error.localizedDescription
+        #if os(iOS)
+          // A trigger can still locate the body window after a ball no-read.
+          if clip.automatic?.offsetSeconds != nil { SwingArchive.shared.enqueue(.clip(clip)) }
+        #endif
         completion?(.failure(error))
       }
     }

@@ -88,7 +88,10 @@ struct ShotInspection: View {
               }
             case .data:
               InspectionData(shot: shot, reading: review)
-              if let mount = shot.capture.stereo { StereoDetails(mount: mount) }
+              if let mount = shot.capture.stereo {
+                SwingReviewButton(mount: mount) { try .saved(shot) }
+                StereoDetails(mount: mount)
+              }
             }
             if loading && page != .replay {
               ProgressView("Checking swing analysis…").font(.footnote)

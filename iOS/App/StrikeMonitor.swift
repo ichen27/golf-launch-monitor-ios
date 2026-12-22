@@ -828,6 +828,12 @@ final class StrikeConfig {
       do {
         if let error { throw Issue(error) }
         savedBurstID = attempt.burst.id
+        if !alreadySaved, attempt.burst.stereo?.address != nil {
+          let dir = library.appendingPathComponent(folder).appendingPathComponent(attempt.burst.id.uuidString)
+          if let saved = try? SavedImpact.load(dir, name: folder) {
+            SwingArchive.shared.enqueue(.burst(saved))
+          }
+        }
         if let id = sessionID {
           guard attempt.burst.sessionID == id, let onSavedImpact else {
             throw Issue("Check the current impact session.")

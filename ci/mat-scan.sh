@@ -10,6 +10,17 @@ camera_tests=(
   -only-testing:SwingScopeTests/StereoFloorTests
   -only-testing:SwingScopeTests/StereoHandoffTests
   -only-testing:SwingScopeTests/StereoTrialTests
+  -only-testing:SwingScopeTests/SwingReconstructionTests
+  -only-testing:SwingScopeTests/ClubTrack3DTests
+  -only-testing:SwingScopeTests/GolferTrackTests
+  -only-testing:SwingScopeTests/BallContinuationTests
+  -only-testing:SwingScopeTests/AirborneTrackTests/testFitsTimeAndReprojectsAfterGapsWithoutAimOrDiameter
+  -only-testing:SwingScopeTests/AirborneTrackTests/testLeftAndRightSideViewsKeepVelocitySign
+  -only-testing:SwingScopeTests/AirborneTrackTests/testUprightBehindUsesCameraGravityAndCanFitAfterTimeZero
+  -only-testing:SwingScopeTests/AirborneTrackTests/testToleratesBlurAndDropsAnIsolatedBadCenter
+  -only-testing:SwingScopeTests/AirborneTrackTests/testRejectsAmbiguousDepthEvenWithNearPerfectCenters
+  -only-testing:SwingScopeTests/AirborneTrackTests/testLowConfidenceReflectsDepthSensitivityEvenWhenTheFitIsExact
+  -only-testing:SwingScopeTests/AirborneTrackTests/testRejectsStaticMalformedAndInsufficientMotion
   -only-testing:SwingScopeTests/GameTests/testTrailStereoAppliesScaleWithoutSettingAimAndFreezesBeforeAnalysis
   -only-testing:SwingScopeTests/GameTests/testTrailStereoFailureManualOverrideRestartAndScanIsolation
   -only-testing:SwingScopeTests/ImpactSessionTests/testStereoImpactGeometrySurvivesNoReadArchive
@@ -36,8 +47,8 @@ run_tests() {
 import json, sys
 summary = json.load(sys.stdin)
 passed = summary["passedTests"]
-if passed < 65 or passed != summary["totalTestCount"]:
-    sys.exit(f"Expected the full camera suite (at least 65 passes), got {passed} passes")
+if passed < 100 or passed != summary["totalTestCount"]:
+    sys.exit(f"Expected the full camera suite (at least 100 passes), got {passed} passes")
 print(f"Camera tests passed: {passed}")
 '
 }

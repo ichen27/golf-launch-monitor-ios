@@ -154,7 +154,7 @@ struct StereoCalibration: Codable {
 
   /// The 240 fps format often supplies only nominal FOV. Use the measured
   /// Main setup matrix when the verified handoff established a common grid.
-  private var lens: StereoTrial.Lens? {
+  var lens: StereoTrial.Lens? {
     let camera = trial.measuredIntrinsics ? trial.highSpeed :
       (trial.handoff?.usedReferenceIntrinsics == true ? trial.pairs.last?.main : nil)
     guard let camera, camera.width == 1920, camera.height == 1080,

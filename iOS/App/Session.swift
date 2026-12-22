@@ -1238,6 +1238,8 @@ final class Session: ObservableObject {
       do {
         try shot.save()
         replace(shot)
+        let archived = shot
+        Task { @MainActor in SwingArchive.shared.enqueue(.trail(archived)) }
         let outcome: String
         if shot.error != nil { outcome = "analysis error" }
         else if shot.launchForPlay?.valid == true { outcome = "playable" }

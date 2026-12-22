@@ -270,6 +270,9 @@ struct ShotEditor: View {
               Label("Export shot", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
             }
           }.buttonStyle(ToolButton()).lineLimit(1).minimumScaleFactor(0.68)
+          if let mount = shot.capture.stereo {
+            SwingReviewButton(mount: mount) { try .saved(shot) }
+          }
           if shot.virtual {
             Text("Simulated flight video · no camera footage").font(.caption).foregroundStyle(quiet)
           }

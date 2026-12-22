@@ -33,6 +33,7 @@ struct SavedImpact: Identifiable {
     let club: String?
     let practiceBall: PracticeBall?
     let timesSeconds: [Double]
+    let assumedReadoutSeconds: Double?
     let detections: [Point]
     let estimates: Estimates
   }
@@ -98,7 +99,7 @@ struct SavedImpact: Identifiable {
     return item
   }
 
-  private static func load(_ dir: URL, name: String) throws -> SavedImpact {
+  static func load(_ dir: URL, name: String) throws -> SavedImpact {
     let props = try dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     guard props.isDirectory == true, props.isSymbolicLink != true else { throw Issue("Invalid impact directory.") }
     let data = try read(dir.appendingPathComponent("capture.json"), limit: 256 * 1024)
@@ -382,6 +383,7 @@ private struct ImpactPlayback: View {
       Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
       if let calibration = item.metadata.stereo {
+        SwingReviewButton(mount: calibration) { .burst(item) }
         if let height = calibration.heightMeters {
           Text(String(format: "Stereo lens height %.1f cm", height * 100))
             .font(.footnote).foregroundStyle(quiet)
