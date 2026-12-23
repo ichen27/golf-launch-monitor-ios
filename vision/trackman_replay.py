@@ -96,6 +96,8 @@ def compare(record, launch, club):
         delivery_loft_deg=delivery.get("dynamicLoft"),
         delivery_offset_mm=delivery.get("side"),
         delivery_height_mm=delivery.get("height"),
+        delivery_dynamic_lie_deg=delivery.get("dynamicLie"),
+        delivery_swing_radius_m=delivery.get("swingRadius"),
     )
     ref = columns(record["launch"], record["target"], record["total"])
     for label, values in (

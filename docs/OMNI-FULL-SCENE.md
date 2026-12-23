@@ -160,6 +160,21 @@ It skips course play and unsupported measurements. In Replay.csv, shot is the
 one-based attempt across input files, source is the file ordinal and row is
 the one-based stroke or CSV data record. Treat the outputs as private.
 
+For this TrackMan replay only, a private study may include
+`impactWithGeometry` alongside `impact`. Both must cover the same families
+with valid Arc Lab properties. The alternate calibration applies only when
+the raw club data includes both dynamic lie (20–90 degrees) and swing radius
+(0.25–3 metres). These bounds reject placeholders and apparent unit errors.
+The two values select a measurement group. They are not continuous physical
+inputs to the impulse. A missing pair uses the base profile. No date, record
+number, ball launch or target selects a profile. Both groups use the same
+engine and identical flight and ground settings. The launch replay ignores
+both impact profiles. Keep calibration JSON private alongside the report.
+
+Compare the two-group study with a shared-profile control. Different sensor
+coverage can coincide with equipment or venue changes. Any gain from this
+split requires independent validation before use on a new recording setup.
+
 Extract or copy the entire output folder. Choose an ID from Replay.csv, pad
 to four digits and open the corresponding .usdc file in an Omniverse viewer.
 Select the **/World/Follow** camera, rewind to zero and play in real time.

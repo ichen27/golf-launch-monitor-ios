@@ -39,6 +39,10 @@ _CLUB = {
     "impactOffset": ("impact_offset_mm", 0.001),
     "impactHeight": ("impact_height_mm", 0.001),
 }
+_GEOMETRY = {
+    "dynamicLie": ("dynamic_lie_deg", 1),
+    "swingRadius": ("swing_radius_m", 1),
+}
 _NAMES = {
     "Driver": "Driver",
     **{f"{n}Iron": f"{n} Iron" for n in range(4, 10)},
@@ -101,7 +105,7 @@ def _records(path):
                     {
                         "club": row["club"],
                         "measurement": {
-                            **_csv_fields(row, _CLUB),
+                            **_csv_fields(row, _CLUB | _GEOMETRY),
                             "playerDexterity": row.get("player_dexterity"),
                         },
                         "normalizedMeasurement": _csv_fields(row, _BALL, "normalized_"),
@@ -158,6 +162,11 @@ def _delivery(club, raw):
     # Converting metres to millimetres can overflow even for finite inputs.
     if not all(_finite(n) for n in values.values()):
         return None
+    # Optional study routing only. Use the raw degree/metre pair exclusively.
+    # The separate impactLocation object can report radians or zero placeholders.
+    lie, radius = raw.get("dynamicLie"), raw.get("swingRadius")
+    if _finite(lie) and 20 <= lie <= 90 and _finite(radius) and 0.25 <= radius <= 3:
+        values.update(dynamicLie=lie, swingRadius=radius)
     return {"club": club, **values}
 
 

@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import subprocess
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
@@ -12,7 +13,7 @@ from unittest.mock import patch
 import numpy as np
 
 from vision.trackman_kit import ticks
-from vision.trackman_replay import bake, forward
+from vision.trackman_replay import bake, compare, forward
 from vision.trackman_stage import motion, verify_stage
 
 
@@ -37,6 +38,18 @@ def example():
         target=dict(forward=131, right=7, peak=22, hang=5.4, descent=40),
         total=dict(forward=137, right=8),
     )
+
+
+def impact(restitution):
+    return {
+        "iron": dict(
+            depthM=0.004,
+            centerToeM=0,
+            centerUpM=0,
+            inertiaKgM2=[0.0002, 0.0003, 0.0004],
+            normalResponse=dict(restitution=restitution, ratePerMps=0.002),
+        )
+    }
 
 
 class ReplayTests(unittest.TestCase):
@@ -94,6 +107,95 @@ class ReplayTests(unittest.TestCase):
         self.assertIsNone(rejected)
         self.assertEqual(club["events"][0]["kind"], "club")
         self.assertEqual(launch["events"][0]["kind"], "ground")
+
+    @unittest.skipUnless(
+        os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
+    )
+    def test_geometry_switch_only_selects_a_delivery_profile(self):
+        arc = os.environ["ARC_MATERIAL_CHECKOUT"]
+        base = example()
+
+        def geometry(**fields):
+            return dict(base, delivery=dict(base["delivery"], **fields))
+
+        pair = geometry(dynamicLie=62, swingRadius=1.1)
+        rows = [
+            base,
+            pair,
+            geometry(dynamicLie=62),
+            geometry(swingRadius=1.1),
+            geometry(dynamicLie=1.08, swingRadius=1.1),
+            geometry(dynamicLie=62, swingRadius=1000),
+        ]
+        _, controls = forward(arc, [base, pair], {})
+        self.assertEqual(controls[0], controls[1])
+        regular, alternate = impact(0.8), impact(0.9)
+        _, ordinary = forward(arc, [base, pair], {"golfStudy": {"impact": regular}})
+        self.assertEqual(ordinary[0], ordinary[1])
+        _, special = forward(arc, [base], {"golfStudy": {"impact": alternate}})
+        self.assertNotEqual(ordinary[0][1]["launch"], special[0][1]["launch"])
+        study = dict(impact=regular, impactWithGeometry=alternate)
+        _, results = forward(arc, rows, {"golfStudy": study})
+        summary = compare(pair, *results[1])
+        self.assertEqual(summary["delivery_dynamic_lie_deg"], 62)
+        self.assertEqual(summary["delivery_swing_radius_m"], 1.1)
+        for i, (launch, club) in enumerate(results):
+            self.assertEqual(launch, controls[0][0])
+            self.assertEqual(club, special[0][1] if i == 1 else ordinary[0][1])
+
+    @unittest.skipUnless(
+        os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
+    )
+    def test_nonapproaching_aligned_strike_skips_only_one_club(self):
+        regular = impact(0.85)
+        regular["iron"]["strike"] = dict(
+            alignment=dict(faceDeg=1, loftDeg=1.5, faceDegPerMm=0.1, loftDegPerMm=0.1)
+        )
+        edge = example()
+        edge["delivery"].update(
+            face=20, path=-20, dynamicLoft=67, attack=-15, side=16, height=15.4
+        )
+        _, [(launch, skipped), (repeat, good)] = forward(
+            os.environ["ARC_MATERIAL_CHECKOUT"],
+            [edge, example()],
+            {"golfStudy": {"impact": regular}},
+        )
+        self.assertEqual(launch, repeat)
+        self.assertIsNone(skipped)
+        self.assertIsNotNone(good)
+
+    @unittest.skipUnless(
+        os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
+    )
+    def test_geometry_validation_precedes_even_empty_batches(self):
+        bridge = Path(__file__).resolve().parents[1] / "vision" / "trackman_forward.mjs"
+        for study, expected in (
+            (dict(impactWithGeometry=impact(0.9)), "requires a base impact"),
+            (
+                dict(
+                    impact=impact(0.8), impactWithGeometry={"wood": impact(0.9)["iron"]}
+                ),
+                "identical club families",
+            ),
+            (
+                dict(impact=impact(0.8), impactWithGeometry=impact(2)),
+                "Invalid golf impact",
+            ),
+            (
+                dict(impact=impact(2), impactWithGeometry=impact(0.9)),
+                "Invalid golf impact",
+            ),
+        ):
+            with self.subTest(expected=expected):
+                result = subprocess.run(
+                    ["node", bridge, os.environ["ARC_MATERIAL_CHECKOUT"]],
+                    input=json.dumps(dict(study=study, requests=[])),
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected, result.stderr)
 
     @unittest.skipUnless(
         find_spec("pxr")

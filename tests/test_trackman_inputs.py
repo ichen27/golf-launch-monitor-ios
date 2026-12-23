@@ -127,6 +127,33 @@ class TrackmanInputsTest(unittest.TestCase):
         self.assertIsNone(row["delivery"])
         json.dumps(row, allow_nan=False)
 
+    def test_only_valid_paired_raw_geometry_accompanies_delivery(self):
+        (base,) = read_exports([self.activity(stroke())])
+        for lie, radius, use in (
+            (62.5, 1.12, True),
+            (20, 0.25, True),
+            (90, 3, True),
+            (None, 1, False),
+            (62, None, False),
+            (1.08, 1, False),
+            (91, 1, False),
+            (62, 0, False),
+            (62, 1000, False),
+            (62, True, False),
+            (float("nan"), 1, False),
+            (62, float("inf"), False),
+        ):
+            with self.subTest(lie=lie, radius=radius):
+                item = stroke()
+                item["measurement"].update(dynamicLie=lie, swingRadius=radius)
+                item["normalizedMeasurement"].update(dynamicLie=65, swingRadius=1.3)
+                item["impactLocation"] = dict(dynamicLie=64, swingRadius=1.2)
+                (row,) = read_exports([self.activity(item)])
+                expected = dict(base["delivery"])
+                if use:
+                    expected.update(dynamicLie=lie, swingRadius=radius)
+                self.assertEqual(row, dict(base, delivery=expected))
+
     def test_optional_fields_are_never_guessed(self):
         a, b, c, d = [stroke(str(i)) for i in range(4)]
         a["measurement"]["playerDexterity"] = "Left"
@@ -172,6 +199,11 @@ class TrackmanInputsTest(unittest.TestCase):
             dynamic_loft_deg=15,
             impact_offset_mm=-6,
             impact_height_mm=0,
+            dynamic_lie_deg=58.75,
+            swing_radius_m=1.07,
+            impact_location_dynamic_lie_deg=1.02,
+            normalized_dynamic_lie_deg=65,
+            normalized_swing_radius_m=1.31,
         )
         with path.open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=list(record))
@@ -199,6 +231,8 @@ class TrackmanInputsTest(unittest.TestCase):
         self.assertAlmostEqual(row["delivery"]["clubSpeed"], 83)
         self.assertEqual(row["delivery"]["side"], -6)
         self.assertEqual(row["delivery"]["height"], 0)
+        self.assertEqual(row["delivery"]["dynamicLie"], 58.75)
+        self.assertEqual(row["delivery"]["swingRadius"], 1.07)
         self.assertNotIn("private-id", json.dumps(rows))
 
     def test_invalid_export_raises(self):
