@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js', 'turf.js']
-const revision = '5c30a4d0a393f8ae3b65c6f19a85c20dc891d83c12a60056336973e28071c811'
+const revision = '28d3f03b5c08b9459d5f8c842833ed684d7483ee3ea23d4de734f503323252b8'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')

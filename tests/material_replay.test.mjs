@@ -83,3 +83,25 @@ test('Study schema stays in Arc Lab and leaves the fairway control intact', { sk
   assert.notDeepEqual(custom.positions_m, before.positions_m)
   assert.deepEqual(await replay(checkout, outdoor), before)
 })
+
+test('Pair response, low-spin lift and shear remain separate in review exports', { skip: !checkout }, async () => {
+  const impact = { iron: { depthM: 0.005, centerToeM: 0, centerUpM: 0,
+    inertiaKgM2: [3e-4, 1.5e-4, 3e-4], normalResponse: { restitution: 0.87, ratePerMps: 0.004 } } }
+  const aero = { dragBase: 0.23, dragSpin: 0.18, dragSlow: 0.1, liftSpin: 1.6,
+    liftLimit: 3, liftLow: 2, liftScale: 0.03 }
+  const tee = { restitution: 0.5, ratePerMps: 0.02, rollLossPerMps: 0.04, friction: 0.5,
+    tangentialRestitution: 0.1, slipLossPerMps: 0.01, pitchPerMps: 0.02, shearPerMps2: 0.001 }
+  const run = golfStudy => replay(checkout, { ...outdoor, golfStudy })
+  const head = await run({ impact })
+  const flight = await run({ impact, aero })
+  const full = await run({ impact, aero, tee })
+  assert.deepEqual(head.properties.club.material.normalResponse, impact.iron.normalResponse)
+  assert.deepEqual(head.events[0], full.events[0])
+  assert.notEqual(head.summary.carryM, flight.summary.carryM)
+  for (const key of ['time', 'position', 'incoming', 'omegaIn'])
+    assert.deepEqual(flight.events[1][key], full.events[1][key])
+  assert.notDeepEqual(flight.events[1].outgoing, full.events[1].outgoing)
+  await assert.rejects(run({ aero: { ...aero, liftScale: 0 } }), RangeError)
+  await assert.rejects(run({ tee: { ...tee, shearPerMps2: -1 } }), RangeError)
+  await assert.rejects(run({ impact: { iron: { ...impact.iron, stiffnessNPerM: 1e6 } } }), RangeError)
+})

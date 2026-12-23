@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/d5078c1c649fc21815d883d9cacc1b5df81cbeb0/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/4c757672fb434754c6c3fa8ac76582946b679b1c/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -79,8 +79,8 @@ COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests
 ```
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
-review. Use a JSON object containing the five numeric fields and optional dragLimit described
-in [the engine guide](https://github.com/ichen27/arc-lab/blob/feat/material-physics/docs/materials.md#optional-measured-properties-in-materials-v2).
+review. Use a JSON object containing five required coefficients and the optional drag and low-spin lift terms described
+in [the engine guide](https://github.com/ichen27/arc-lab/blob/4c757672fb434754c6c3fa8ac76582946b679b1c/docs/materials.md#optional-measured-properties-in-materials-v2).
 Keep the coefficients and the resulting layers private. This changes golf
 flight only. The foam profile rejects the override. The review records the
 source file hash and the layer includes the actual settings. With this option, the bridge uses the standard effective head mass.
@@ -93,12 +93,20 @@ python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study 
 
 The study exports **Fairway and Range only**. Choose this option or the older
 air-only flag. Each study supplies at least one of `impact`, `aero` and `tee`.
-See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/feat/material-physics/docs/materials.md#golf-studies).
+See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/4c757672fb434754c6c3fa8ac76582946b679b1c/docs/materials.md#golf-studies).
 The pinned solver validates and applies each stage. Review the file hash and
 compare `requested_stages` with `stages` in `study_source`. A wood-only fit
 does not change the reference seven-iron strike. A tee profile substitutes
 a golf ball and tee turf contact response on the outdoor geometry. It keeps
 the fairway rolling resistance. This cannot establish fairway or rollout accuracy.
+
+A club family may specify a ball and face normal response in place of face
+stiffness. The seven-iron uses the iron family only. For low-spin flight,
+supply both `liftLow` and `liftScale`. The optional tee shear term increases
+damping with slip during compression. Use separate output folders to
+isolate club, air and turf changes. Changing flight should preserve every
+component of the initial launch. A range calibration needs independent
+course checks before adoption. Keep trial layers out of the approved release.
 
 The terrain sampler extends the incoming flight to find the first contact.
 The second pass can refine the subsequent track only beyond the two samples
