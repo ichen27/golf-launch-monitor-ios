@@ -139,3 +139,76 @@ in this review. The last supported sample ends the replay, with null rest and
 total fields. Treat all material coefficients and the 7 g foam profile as
 illustrative until measured independently. Do not infer rebound safety or
 accuracy from agreement between the engine and its exported positions.
+
+## Individual TrackMan flights in Omniverse
+
+Install the same OpenUSD bindings, Python 3.13 environment and pinned Arc Lab
+checkout used for the material review. Supply private TrackMan virtual range
+activity JSON files or a Trackman-Shots.csv containing raw and normalized
+columns. Use a fresh directory outside the release.
+
+```sh
+python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/flights" "$EXPORT"
+```
+
+Additional export paths can follow the first. Add `--golf-study "$PROFILE"` for
+a bounded private calibration. The default uses the shared solver defaults.
+The importer pairs raw and normalized measurements by ID and drops previously
+accepted IDs. Review Excluded.csv when present. The importer keeps unflagged
+range shots with a complete normalized launch and first-flight summary.
+It skips course play and unsupported measurements. In Replay.csv, shot is the
+one-based attempt across input files, source is the file ordinal and row is
+the one-based stroke or CSV data record. Treat the outputs as private.
+
+Extract or copy the entire output folder. Choose an ID from Replay.csv, pad
+to four digits and open the corresponding .usdc file in an Omniverse viewer.
+Select the **/World/Follow** camera, rewind to zero and play in real time.
+Each second spans 240 time codes. The ball is 42.67 mm in diameter. World
+axes are forward, left and up in metres. CSV lateral values are positive
+right. Heights are relative to the launch centre.
+
+| Folder | Inputs and endpoint | Interpretation |
+| --- | --- | --- |
+| Matched | Normalized launch plus reported peak, flight time, descent and first landing | Constrained playback to first touch. A spline uses the engine flight to estimate the intermediate path and apex time. Never score this as a prediction. |
+| Launch | Normalized launch speed, elevation, direction, spin rate and axis | Simulated flight, contact and roll to rest. |
+| Club | Original supported club, club speed, attack, path, face, dynamic loft and strike offsets | Simulated impact through rest. No ball readings enter this simulation. Missing and out-of-bounds deliveries have no file. |
+
+To compare the trajectories together, open the matching **Compare** file
+and select **/World/Overview**. White follows Matched, cyan follows Launch
+and orange follows Club when present. The white ring indicates first landing.
+The gold ring marks the reported final position when available. The overview
+uses enlarged markers to make small differences visible. Read the raw
+right-handed delivery fields in Replay.csv, including offset and height in
+millimetres. The unmodified delivery is retained when it exceeds solver
+limits. No impact is inferred for missing readings.
+
+All three use the same Arc Lab material engine. The original training scene
+remains immutable. A static copy of the verified range extends level ground
+past the original outfield to match normalized shots. The release actor and
+swing are omitted because the shot summary supplies no swing animation.
+The two predictive tracks retain fractional contacts from the solver.
+TrackMan totals are references only. Surface response and bounce times are
+model assumptions. Check Review.json for calibration provenance. A profile
+may overlap the sessions being replayed. These layers are for private review,
+outside the approved model inputs.
+
+### Optional RTX verification
+
+Run with the Python launcher bundled with Isaac Sim 6.0.1 on an RTX system.
+Use a new output folder. Choose one stage per unique filename in a batch.
+The capture selects Follow for individual tracks and Overview for Compare.
+In the latter case the position receipt follows the white marker and holds
+it at landing while the other simulations finish.
+
+```sh
+"$ISAAC_SIM/python.sh" vision/trackman_kit.py "$OUT/probe" "$STAGE" --probe
+"$ISAAC_SIM/python.sh" vision/trackman_kit.py "$OUT/frames" "$STAGE"
+```
+
+The probe samples distinct start, peak, touchdown and final times. Full
+capture steps the Kit timeline by eight time codes at a time. The exact
+end key is included even if the last interval is shorter. A constant 30 fps
+movie rounds this partial interval up to the next display frame. Compare
+frames.json with the source positions, check the frame hashes and inspect
+the imagery. The stored motion drives rendering. Enabling a second dynamic
+ball simulation would invalidate the comparison.

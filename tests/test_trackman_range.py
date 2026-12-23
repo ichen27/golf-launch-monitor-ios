@@ -58,6 +58,10 @@ class TrackManRangeTests(unittest.TestCase):
                 "Field/Practice",
             ):
                 self.assertFalse(stage.GetPrimAtPath(f"{base}/{item}"))
+            apron = UsdGeom.Mesh.Get(stage, f"{base}/Field/Apron")
+            rear = np.asarray(apron.GetPointsAttr().Get())
+            self.assertLess(rear[:, 0].min(), -200)
+            self.assertTrue((rear[rear[:, 0] < 0, 2] < 0).all())
             for index in range(2):
                 turf = UsdGeom.Mesh.Get(stage, f"{base}/Field/Level{index}")
                 mat, _ = UsdShade.MaterialBindingAPI(

@@ -46,6 +46,19 @@ def _level(stage):
             uv[ids],
         )
 
+    # The overview looks back beyond the tee. Continue the turf underneath
+    # the station, below the hitting mat so the two surfaces never flicker.
+    rear = float(front) + np.arange(-64, 1) * (5 * 0.9144)
+    points, faces = _grid(rear, y, lambda x, y: np.where(x < front, -0.08, 0.0))
+    _mesh(
+        stage,
+        field + "/Apron",
+        points,
+        faces.reshape(-1, 4),
+        UsdShade.Material.Get(stage, field + "/Cut0"),
+        points[:, :2] / 1.43,
+    )
+
 
 def build_range(scenes: Path, output: Path) -> np.ndarray:
     """Write a portable venue into an empty directory and return the ball centre."""
