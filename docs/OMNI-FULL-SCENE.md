@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/4c757672fb434754c6c3fa8ac76582946b679b1c/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/c2c4ded91fc5cb6020d27af33abe8332962071be/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -80,7 +80,7 @@ COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
 review. Use a JSON object containing five required coefficients and the optional drag and low-spin lift terms described
-in [the engine guide](https://github.com/ichen27/arc-lab/blob/4c757672fb434754c6c3fa8ac76582946b679b1c/docs/materials.md#optional-measured-properties-in-materials-v2).
+in [the engine guide](https://github.com/ichen27/arc-lab/blob/c2c4ded91fc5cb6020d27af33abe8332962071be/docs/materials.md#optional-measured-properties-in-materials-v2).
 Keep the coefficients and the resulting layers private. This changes golf
 flight only. The foam profile rejects the override. The review records the
 source file hash and the layer includes the actual settings. With this option, the bridge uses the standard effective head mass.
@@ -92,8 +92,8 @@ python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study 
 ```
 
 The study exports **Fairway and Range only**. Choose this option or the older
-air-only flag. Each study supplies at least one of `impact`, `aero` and `tee`.
-See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/4c757672fb434754c6c3fa8ac76582946b679b1c/docs/materials.md#golf-studies).
+air-only flag. Each study supplies at least one of `impact`, `aero`, `tee` and `ballProperties`.
+See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/c2c4ded91fc5cb6020d27af33abe8332962071be/docs/materials.md#golf-studies).
 The pinned solver validates and applies each stage. Review the file hash and
 compare `requested_stages` with `stages` in `study_source`. A wood-only fit
 does not change the reference seven-iron strike. A tee profile substitutes
@@ -101,7 +101,9 @@ a golf ball and tee turf contact response on the outdoor geometry. It keeps
 the fairway rolling resistance. This cannot establish fairway or rollout accuracy.
 
 A club family may specify a ball and face normal response in place of face
-stiffness. The seven-iron uses the iron family only. For low-spin flight,
+stiffness. An exact `impact.byClub["7 Iron"]` entry takes precedence over the
+iron family. A `ballProperties` specification carries the same mass, radius,
+inertia and cover response throughout the shot. For low-spin flight,
 supply both `liftLow` and `liftScale`. The optional tee shear term increases
 damping with slip during compression. Use separate output folders to
 isolate club, air and turf changes. Changing flight should preserve every
@@ -160,9 +162,20 @@ It skips course play and unsupported measurements. In Replay.csv, shot is the
 one-based attempt across input files, source is the file ordinal and row is
 the one-based stroke or CSV data record. Treat the outputs as private.
 
+A private study can specify a single `ballProperties` object with all seven
+fields `massKg`, `radiusM`, `inertiaFactor`, `friction`, `stiffnessNPerM`,
+`restitution` and `ratePerMps`. Both simulations use that ball, including
+the launch used to reconstruct Matched. A club-specific head in
+`impact.byClub` takes precedence over its family. Use an exact engine name
+such as `7 Iron` and a complete head profile. The override can also supply
+head `massKg` and face `friction`. The club selection and ball category in
+an export cannot identify the physical equipment. Record measured properties
+and assumptions separately alongside the study.
+
 For this TrackMan replay only, a private study may include
 `impactWithGeometry` alongside `impact`. Both must cover the same families
-with valid Arc Lab properties. The alternate calibration applies only when
+and the same `byClub` names with valid Arc Lab properties.
+The alternate calibration applies only when
 the raw club data includes both dynamic lie (20–90 degrees) and swing radius
 (0.25–3 metres). These bounds reject placeholders and apparent unit errors.
 The two values select a measurement group. They are not continuous physical
@@ -178,8 +191,10 @@ split requires independent validation before use on a new recording setup.
 Extract or copy the entire output folder. Choose an ID from Replay.csv, pad
 to four digits and open the corresponding .usdc file in an Omniverse viewer.
 Select the **/World/Follow** camera, rewind to zero and play in real time.
-Each second spans 240 time codes. The ball is 42.67 mm in diameter. World
-axes are forward, left and up in metres. CSV lateral values are positive
+Each second spans 240 time codes. The default ball is 42.67 mm in diameter.
+The sphere, bounds and height above the mat use the engine radius recorded
+as `ball_radius_m` in Review.json. World axes are forward, left and up in metres.
+CSV lateral values are positive
 right. Heights are relative to the launch centre.
 
 | Folder | Inputs and endpoint | Interpretation |

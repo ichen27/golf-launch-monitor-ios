@@ -37,7 +37,7 @@ def _follow(stage, times, points):
     cam.CreateVerticalApertureAttr(20.25)
     cam.CreateFocalLengthAttr(32)
     cam.CreateClippingRangeAttr((0.03, 1500))
-    # A separate camera track keeps the ball at regulation scale. Start close
+    # A separate camera track keeps the ball at physical scale. Start close
     # to the mat and ease back as the ball climbs, leaving room for the horizon.
     translate = cam.AddTranslateOp()
     orientation = (
@@ -53,7 +53,7 @@ def _follow(stage, times, points):
         translate.Set(Gf.Vec3d(*eye), float(times[i]))
 
 
-def write_stage(path, mode, times, points):
+def write_stage(path, mode, times, points, radius=BALL_RADIUS):
     from pxr import Gf, Usd, UsdGeom, UsdShade
 
     if times[0] != 0 or np.any(np.diff(times) <= 0) or not np.isfinite(points).all():
@@ -70,8 +70,8 @@ def write_stage(path, mode, times, points):
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, "/World").GetPrim())
     sphere = UsdGeom.Sphere.Define(stage, _BALL)
-    sphere.CreateRadiusAttr(BALL_RADIUS)
-    sphere.CreateExtentAttr([Gf.Vec3f(-BALL_RADIUS), Gf.Vec3f(BALL_RADIUS)])
+    sphere.CreateRadiusAttr(radius)
+    sphere.CreateExtentAttr([Gf.Vec3f(-radius), Gf.Vec3f(radius)])
     mat = _material(stage, "/World/Cover", (0.92, 0.92, 0.90), 0.38)
     UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim()).Bind(mat)
     track = sphere.AddTranslateOp()
@@ -81,9 +81,9 @@ def write_stage(path, mode, times, points):
     layer.Save()
 
 
-def verify_stage(path, times, points):
+def verify_stage(path, times, points, radius=BALL_RADIUS):
     """Reopen the file and compare every key, including fractional contacts."""
-    from pxr import Usd, UsdGeom
+    from pxr import Gf, Usd, UsdGeom
 
     stage = Usd.Stage.Open(str(path))
     ball = UsdGeom.Sphere.Get(stage, _BALL)
@@ -91,7 +91,9 @@ def verify_stage(path, times, points):
         not ball
         or not UsdGeom.Camera.Get(stage, "/World/Follow")
         or not stage.GetPrimAtPath("/World/Venue/Set")
-        or abs(ball.GetRadiusAttr().Get() - BALL_RADIUS) > 1e-10
+        or ball.GetRadiusAttr().Get() != radius
+        or list(ball.GetExtentAttr().Get() or [])
+        != [Gf.Vec3f(-radius), Gf.Vec3f(radius)]
         or stage.GetTimeCodesPerSecond() != FPS
         or stage.GetFramesPerSecond() != FPS
         or stage.GetStartTimeCode() != 0

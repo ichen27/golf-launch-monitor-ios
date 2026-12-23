@@ -16,6 +16,16 @@ from vision.trackman_kit import ticks
 from vision.trackman_replay import bake, compare, forward
 from vision.trackman_stage import motion, verify_stage
 
+BALL = dict(
+    massKg=0.0457,
+    radiusM=0.0214,
+    inertiaFactor=0.4,
+    friction=0.44,
+    stiffnessNPerM=2e6,
+    restitution=0.88,
+    ratePerMps=0.003,
+)
+
 
 def example():
     return dict(
@@ -146,6 +156,41 @@ class ReplayTests(unittest.TestCase):
     @unittest.skipUnless(
         os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
     )
+    def test_shared_ball_and_matching_head_overrides(self):
+        arc = os.environ["ARC_MATERIAL_CHECKOUT"]
+        base = example()
+        pair = dict(base, delivery=dict(base["delivery"], dynamicLie=62, swingRadius=1))
+        head = dict(impact(0.85)["iron"], massKg=0.27, friction=0.48)
+        study = dict(
+            ballProperties=BALL,
+            impact=dict(impact(0.75), byClub={"7 Iron": head}),
+            impactWithGeometry=dict(
+                impact(0.75), byClub={"7 Iron": dict(head, massKg=0.28)}
+            ),
+        )
+        _, [(control, _)] = forward(arc, [base], {})
+        _, [(ball_only, _)] = forward(
+            arc, [base], {"golfStudy": {"ballProperties": BALL}}
+        )
+        _, paths = forward(arc, [base, pair], {"golfStudy": study})
+        self.assertEqual(control["launch"], ball_only["launch"])
+        self.assertNotEqual(
+            control["summary"]["carryM"], ball_only["summary"]["carryM"]
+        )
+        for (launch, club), mass in zip(paths, [0.27, 0.28], strict=True):
+            self.assertEqual(launch, ball_only)
+            ball = launch["properties"]["ball"]
+            self.assertEqual(ball, club["properties"]["ball"])
+            self.assertEqual(ball["radiusM"], BALL["radiusM"])
+            self.assertEqual(ball["massKg"], BALL["massKg"])
+            self.assertEqual(ball["material"]["friction"], BALL["friction"])
+            self.assertEqual(club["properties"]["club"]["massKg"], mass)
+            self.assertEqual(club["properties"]["club"]["material"]["friction"], 0.48)
+        self.assertNotEqual(paths[0][1]["launch"], paths[1][1]["launch"])
+
+    @unittest.skipUnless(
+        os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
+    )
     def test_nonapproaching_aligned_strike_skips_only_one_club(self):
         regular = impact(0.85)
         regular["iron"]["strike"] = dict(
@@ -169,6 +214,8 @@ class ReplayTests(unittest.TestCase):
     )
     def test_geometry_validation_precedes_even_empty_batches(self):
         bridge = Path(__file__).resolve().parents[1] / "vision" / "trackman_forward.mjs"
+        head = impact(0.8)["iron"]
+        custom = dict(impact(0.8), byClub={"7 Iron": head})
         for study, expected in (
             (dict(impactWithGeometry=impact(0.9)), "requires a base impact"),
             (
@@ -177,6 +224,18 @@ class ReplayTests(unittest.TestCase):
                 ),
                 "identical club families",
             ),
+            (
+                dict(impact=impact(0.8), impactWithGeometry=custom),
+                "identical club overrides",
+            ),
+            (
+                dict(
+                    impact=custom,
+                    impactWithGeometry=dict(impact(0.8), byClub={"8 Iron": head}),
+                ),
+                "identical club overrides",
+            ),
+            (dict(ballProperties={"radiusM": 0.0214}), "Invalid golf ball properties"),
             (
                 dict(impact=impact(0.8), impactWithGeometry=impact(2)),
                 "Invalid golf impact",
@@ -196,6 +255,42 @@ class ReplayTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(expected, result.stderr)
+
+    @unittest.skipUnless(
+        find_spec("pxr")
+        and os.environ.get("ARC_MATERIAL_CHECKOUT")
+        and os.environ.get("COUPLED_SCENES"),
+        "Requires pinned engine, USD and release",
+    )
+    def test_custom_ball_touches_the_mat_in_each_replay(self):
+        from pxr import Usd, UsdGeom
+
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "out"
+            study = Path(folder) / "study.json"
+            study.write_text(json.dumps({"ballProperties": BALL}))
+            report = bake(
+                os.environ["COUPLED_SCENES"],
+                os.environ["ARC_MATERIAL_CHECKOUT"],
+                dest,
+                [example()],
+                study,
+            )
+            radius = BALL["radiusM"]
+            self.assertEqual(report["ball_radius_m"], radius)
+            for mode in ("Matched", "Launch", "Club"):
+                path = dest / mode / "0009.usdc"
+                stage = Usd.Stage.Open(str(path))
+                mat = stage.GetPrimAtPath("/World/Venue/Set")
+                z = mat.GetAttribute("xformOp:translate").Get()[2]
+                ball = UsdGeom.Sphere.Get(stage, "/World/ShotBall")
+                self.assertEqual(ball.GetRadiusAttr().Get(), radius)
+                np.testing.assert_allclose(
+                    ball.GetExtentAttr().Get(), [[-radius] * 3, [radius] * 3]
+                )
+                motion = ball.GetPrim().GetAttribute("xformOp:translate")
+                for tick in (0, stage.GetEndTimeCode()):
+                    self.assertAlmostEqual(motion.Get(tick)[2] - z, radius, places=10)
 
     @unittest.skipUnless(
         find_spec("pxr")

@@ -29,8 +29,13 @@ if (study !== undefined) {
     for (const family of ['iron', 'wood'])
       if (Object.hasOwn(study.impact, family) !== Object.hasOwn(withGeometry.impact, family))
         throw Error('Impact profiles must cover identical club families.')
+    const { byClub: regular = {} } = study.impact
+    const { byClub: alternate = {} } = withGeometry.impact
+    if (Object.keys(regular).length !== Object.keys(alternate).length ||
+        Object.keys(regular).some((name) => !Object.hasOwn(alternate, name)))
+      throw Error('Impact profiles must cover identical club overrides.')
   }
-  for (const key of ['aero', 'tee']) if (key in study) flight[key] = study[key]
+  for (const key of ['aero', 'tee', 'ballProperties']) if (key in study) flight[key] = study[key]
 }
 
 // Match the raw input checks in trackman_inputs.py, also for direct bridge calls.

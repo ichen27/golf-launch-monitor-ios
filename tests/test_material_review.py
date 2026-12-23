@@ -95,6 +95,10 @@ class MaterialReviewTests(unittest.TestCase):
                 review._provenance(request, source, props)["study_source"]["stages"],
                 ["impact", "tee"],
             )
+            request["golfStudy"]["ballProperties"] = {"radiusM": 0.0214}
+            props["ball"] = {"radiusM": 0.021335, "material": {}}
+            with self.assertRaisesRegex(ValueError, "Engine ball differs"):
+                review._provenance(request, source, props)
 
     @unittest.skipUnless(find_spec("pxr"), "Requires USD")
     def test_roundtrip_detects_changed_non_event_position_and_time(self):
@@ -208,6 +212,51 @@ class MaterialReviewTests(unittest.TestCase):
                     data["properties"]["ground"]["material"]["teeResponse"], tee
                 )
                 self.assertNotIn("rotation", data["properties"]["club"])
+
+    @unittest.skipUnless(
+        os.environ.get("COUPLED_SCENES")
+        and os.environ.get("ARC_LAB")
+        and find_spec("pxr"),
+        "Requires the private coupled release, corresponding Arc Lab revision and USD",
+    )
+    def test_ball_study_preserves_contact_height_and_records_the_override(self):
+        from pxr import Usd, UsdGeom
+
+        ball = dict(
+            massKg=0.0457,
+            radiusM=0.0214,
+            inertiaFactor=0.4,
+            friction=0.44,
+            stiffnessNPerM=2e6,
+            restitution=0.88,
+            ratePerMps=0.003,
+        )
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "study.json"
+            path.write_text(json.dumps({"ballProperties": ball}))
+            out = Path(folder) / "out"
+            report = review.export(
+                os.environ["COUPLED_SCENES"],
+                os.environ["ARC_LAB"],
+                out,
+                golf_study=path,
+            )
+            info = report["study_source"]
+            self.assertEqual(info["requested_stages"], ["ballProperties"])
+            self.assertEqual(info["stages"], ["ballProperties"])
+            for venue in ("Fairway", "Range"):
+                stage = Usd.Stage.Open(str(out / f"{venue}.usda"))
+                sphere = UsdGeom.Sphere.Get(stage, "/World/ShotBall")
+                get = sphere.GetPrim().GetAttribute
+                self.assertEqual(
+                    json.loads(get("dimple:physics").Get())["study_source"], info
+                )
+                radius = ball["radiusM"]
+                self.assertEqual(sphere.GetRadiusAttr().Get(), radius)
+                np.testing.assert_allclose(
+                    sphere.GetExtentAttr().Get(), [[-radius] * 3, [radius] * 3]
+                )
+                self.assertAlmostEqual(get("xformOp:translate").Get(324)[2], radius)
 
     @unittest.skipUnless(
         os.environ.get("COUPLED_SCENES")

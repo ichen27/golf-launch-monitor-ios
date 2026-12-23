@@ -60,7 +60,7 @@ def _level(stage):
     )
 
 
-def build_range(scenes: Path, output: Path) -> np.ndarray:
+def build_range(scenes: Path, output: Path, radius=BALL_RADIUS) -> np.ndarray:
     """Write a portable venue into an empty directory and return the ball centre."""
     from pxr import Sdf, Usd, UsdGeom
 
@@ -95,4 +95,4 @@ def build_range(scenes: Path, output: Path) -> np.ndarray:
     _level(stage)
     offset = stage.GetPrimAtPath(_SET).GetAttribute("xformOp:translate").Get()
     stage.GetRootLayer().Save()
-    return np.asarray(offset) + [0, 0, BALL_RADIUS]
+    return np.asarray(offset) + [0, 0, radius]

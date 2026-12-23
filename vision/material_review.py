@@ -75,11 +75,17 @@ def _provenance(request, source, properties):
     if "golfStudy" not in request:
         return {"aero_source": source}
     study = request["golfStudy"]
+    if "ballProperties" in study:
+        ball = properties["ball"]
+        resolved = {**ball, **ball["material"]}
+        if any(resolved.get(k) != v for k, v in study["ballProperties"].items()):
+            raise ValueError("Engine ball differs from requested study properties")
     # The release swing uses an iron. A profile may only cover other clubs.
     applied = {
         "impact": "rotation" in properties["club"],
         "aero": "aero" in study,
         "tee": "teeResponse" in properties["ground"]["material"],
+        "ballProperties": "ballProperties" in study,
     }
     return {
         "aero_source": source if applied["aero"] else {"kind": "engine-default"},
@@ -278,13 +284,20 @@ def _outdoor(stage, venue, origin, level, request, arc):
     return shot, []
 
 
-def _verify_keys(dest, expected):
+def _verify_keys(dest, expected, radius=None):
     """Check the serialized USD timeline, including every fractional contact."""
     from pxr import Usd
 
     stage = Usd.Stage.Open(str(dest))
     stage.GetRootLayer().Reload(True)
-    path = stage.GetPrimAtPath(_BALL).GetAttribute("xformOp:translate")
+    sphere = stage.GetPrimAtPath(_BALL)
+    if radius is not None:
+        bounds = np.array([[-radius] * 3, [radius] * 3], dtype=np.float32)
+        if sphere.GetAttribute("radius").Get() != radius or not np.array_equal(
+            sphere.GetAttribute("extent").Get(), bounds
+        ):
+            raise ValueError("USD ball size does not match the engine")
+    path = sphere.GetAttribute("xformOp:translate")
     times = path.GetTimeSamples()
     if (
         stage.GetTimeCodesPerSecond() != FPS
@@ -313,7 +326,9 @@ def _write(source, dest, origin, shot, panels, provenance):
     UsdGeom.SetStageMetersPerUnit(stage, 1)
     install_room(stage, {"changed_objects": panels})
     ball = UsdGeom.Sphere.Get(stage, _BALL)
-    ball.GetRadiusAttr().Set(shot["properties"]["ball"]["radiusM"])
+    radius = shot["properties"]["ball"]["radiusM"]
+    ball.GetRadiusAttr().Set(radius)
+    ball.CreateExtentAttr([Gf.Vec3f(-radius), Gf.Vec3f(radius)])
     ball.GetVisibilityAttr().Set(UsdGeom.Tokens.inherited)
     path = ball.GetPrim().GetAttribute("xformOp:translate")
     authored = {0: origin, **keys}
@@ -342,7 +357,7 @@ def _write(source, dest, origin, shot, panels, provenance):
         json.dumps(metadata, allow_nan=False, separators=(",", ":"))
     )
     layer.Save()
-    _verify_keys(dest, authored)
+    _verify_keys(dest, authored, radius)
     return len(authored)
 
 

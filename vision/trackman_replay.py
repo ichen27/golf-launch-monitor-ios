@@ -126,25 +126,32 @@ def bake(scenes, arc, output, records, study=None):
     profile = {"ball": "golf"}
     source = _calibration(profile, None, study)
     output.mkdir(mode=0o700)
-    origin = build_range(scenes, output)
+    origin = None
     counts = Counter()
     rows = []
     for batch in batched(accepted, 12):
         revision, results = forward(arc, batch, profile)
+        # Positions are relative to the initial ball centre. Keep every path
+        # tangent to the same mat using the engine's resolved ball properties.
+        if origin is None:
+            radius = results[0][0]["properties"]["ball"]["radiusM"]
+            origin = build_range(scenes, output, radius)
         for record, (launch, club) in zip(batch, results, strict=True):
             row = compare(record, launch, club)
             modes = []
             for mode, sim in (("Matched", launch), ("Launch", launch), ("Club", club)):
                 if sim is None:
                     continue
+                if sim["properties"]["ball"]["radiusM"] != radius:
+                    raise ValueError("Inconsistent ball radius across TrackMan paths")
                 times, points = motion(
                     sim, origin, record["target"] if mode == "Matched" else None
                 )
                 folder = output / mode
                 folder.mkdir(exist_ok=True)
                 path = folder / f"{record['shot']:04d}.usdc"
-                write_stage(path, mode, times, points)
-                counts["verified_keys"] += verify_stage(path, times, points)
+                write_stage(path, mode, times, points, radius)
+                counts["verified_keys"] += verify_stage(path, times, points, radius)
                 counts[mode] += 1
                 modes.append(mode)
             compare_dir = output / "Compare"
@@ -166,6 +173,7 @@ def bake(scenes, arc, output, records, study=None):
         review_only=True,
         base=RELEASE,
         engine_sha256=revision,
+        ball_radius_m=radius,
         profile=source,
         counts=counts,
         excluded=Counter(r["reason"] for r in records if r["reason"]),
@@ -179,7 +187,7 @@ def bake(scenes, arc, output, records, study=None):
         "Open Compare/NNNN.usdc with /World/Overview to compare the paths.\n"
         "White is Matched, cyan is Launch, orange is Club when available.\n"
         "White and gold rings show the reported landing and final position when known.\n"
-        "Only the overview uses enlarged markers. The other views are regulation scale.\n"
+        f"Only the overview uses enlarged markers. Simulated ball diameter is {radius * 2000:g} mm.\n"
         "Matched uses normalized launch, peak, hang, descent and first landing.\n"
         "Apex time and intermediate positions are inferred. Playback stops at landing.\n"
         "Launch starts from normalized ball data. Club uses raw delivery alone when\n"
