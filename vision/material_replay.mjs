@@ -6,13 +6,18 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js', 'turf.js']
-const revision = '28d3f03b5c08b9459d5f8c842833ed684d7483ee3ea23d4de734f503323252b8'
+export const revision = '28d3f03b5c08b9459d5f8c842833ed684d7483ee3ea23d4de734f503323252b8'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')
   for (const name of modules)
     hash.update(name + '\0').update(readFileSync(resolve(root, 'packages/physics', name))).update('\0')
   return hash.digest('hex')
+}
+
+export async function loadEngine(root) {
+  if (fingerprint(root) !== revision) throw Error('Unexpected Arc Lab material engine revision.')
+  return import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
 }
 
 export async function replay(root, input) {
@@ -28,8 +33,7 @@ export async function replay(root, input) {
     throw RangeError('A golf calibration cannot be used for foam.')
   if (study && (input.surface !== 'fairway' || input.barrier != null))
     throw RangeError('Golf studies require outdoor fairway geometry without a barrier.')
-  if (fingerprint(root) !== revision) throw Error('Unexpected Arc Lab material engine revision.')
-  const { simulateShot, golfWithAero, golfStudy } = await import(pathToFileURL(resolve(root, 'packages/physics/engine.js')))
+  const { simulateShot, golfWithAero, golfStudy } = await loadEngine(root)
   const { delivery, surface, barrier, heightM, terrain, fps } = input
   const ball = input.golfAero === undefined ? input.ball : golfWithAero(input.golfAero)
   const options = { delivery, ball, surface, barrier, heightM, terrain, fps }

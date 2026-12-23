@@ -1,0 +1,216 @@
+"""Bake a private, review-only set of normalized range replays.
+
+python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--golf-study PROFILE]
+"""
+
+import argparse
+import csv
+import json
+import subprocess
+from collections import Counter
+from itertools import batched
+from pathlib import Path
+
+import numpy as np
+
+from .material_review import _calibration
+from .omni_eval import RELEASE
+from .trackman_compare import build_comparison
+from .trackman_inputs import read_exports
+from .trackman_range import build_range
+from .trackman_stage import motion, verify_stage, write_stage
+
+
+def forward(arc, records, profile):
+    # Build separate requests. Delivery simulations see no ball measurements.
+    requests = [{"launch": r["launch"]} for r in records]
+    requests.extend({"delivery": r["delivery"]} for r in records if r["delivery"])
+    payload = {"requests": requests}
+    if "golfStudy" in profile:
+        payload["study"] = profile["golfStudy"]
+    output = subprocess.run(
+        ["node", Path(__file__).with_name("trackman_forward.mjs"), arc],
+        input=json.dumps(payload, allow_nan=False),
+        text=True,
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=90,
+    )
+    result = json.loads(output.stdout)
+    sims = result["simulations"]
+    if len(sims) != len(requests) or any(s and s["fps"] != 240 for s in sims):
+        raise ValueError("Unexpected Arc Lab results")
+    clubs = iter(sims[len(records) :])
+    return result["revision"], [
+        (s, next(clubs) if r["delivery"] else None)
+        for r, s in zip(records, sims[: len(records)], strict=True)
+    ]
+
+
+def columns(launch, target, total):
+    return dict(
+        speed_mph=launch["speed"],
+        loft_deg=launch["loft"],
+        direction_deg=launch["direction"],
+        spin_rpm=launch["spin"],
+        axis_deg=launch["axis"],
+        forward_m=target["forward"],
+        right_m=target["right"],
+        peak_m=target["peak"],
+        hang_s=target["hang"],
+        descent_deg=target["descent"],
+        total_forward_m=total["forward"] if total else None,
+        total_right_m=total["right"] if total else None,
+    )
+
+
+def predicted(shot):
+    e = next(ev for ev in shot["events"] if ev["kind"] == "ground")
+    vx, vy, vz = e["incoming"]
+    x, y, _ = e["position"]
+    tx, ty, _ = shot["positions_m"][-1]
+    return columns(
+        shot["launch"],
+        dict(
+            forward=x,
+            right=y,
+            peak=shot["summary"]["apexM"],
+            hang=e["time"],
+            descent=np.degrees(np.arctan2(-vz, np.hypot(vx, vy))),
+        ),
+        dict(forward=tx, right=ty),
+    )
+
+
+def compare(record, launch, club):
+    row = {key: record[key] for key in ("shot", "source", "row", "club")}
+    row["club_status"] = (
+        "available" if club else ("out_of_bounds" if record["delivery"] else "missing")
+    )
+    delivery = record["delivery"] or {}
+    row.update(
+        delivery_speed_mph=delivery.get("clubSpeed"),
+        delivery_attack_deg=delivery.get("attack"),
+        delivery_path_deg=delivery.get("path"),
+        delivery_face_deg=delivery.get("face"),
+        delivery_loft_deg=delivery.get("dynamicLoft"),
+        delivery_offset_mm=delivery.get("side"),
+        delivery_height_mm=delivery.get("height"),
+    )
+    ref = columns(record["launch"], record["target"], record["total"])
+    for label, values in (
+        ("tm", ref),
+        ("launch", predicted(launch)),
+        ("club", predicted(club) if club else {}),
+    ):
+        row.update({f"{label}_{k}": values.get(k) for k in ref})
+    return row
+
+
+def table(path, rows):
+    with path.open("x", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def bake(scenes, arc, output, records, study=None):
+    accepted = [r for r in records if r["reason"] is None]
+    if not accepted:
+        raise ValueError("No eligible normalized range shots")
+    output = Path(output).resolve()
+    if output.is_relative_to(Path(scenes).resolve()):
+        raise ValueError("Keep review files outside the release")
+    profile = {"ball": "golf"}
+    source = _calibration(profile, None, study)
+    output.mkdir(mode=0o700)
+    origin = build_range(scenes, output)
+    counts = Counter()
+    rows = []
+    for batch in batched(accepted, 12):
+        revision, results = forward(arc, batch, profile)
+        for record, (launch, club) in zip(batch, results, strict=True):
+            row = compare(record, launch, club)
+            modes = []
+            for mode, sim in (("Matched", launch), ("Launch", launch), ("Club", club)):
+                if sim is None:
+                    continue
+                times, points = motion(
+                    sim, origin, record["target"] if mode == "Matched" else None
+                )
+                folder = output / mode
+                folder.mkdir(exist_ok=True)
+                path = folder / f"{record['shot']:04d}.usdc"
+                write_stage(path, mode, times, points)
+                counts["verified_keys"] += verify_stage(path, times, points)
+                counts[mode] += 1
+                modes.append(mode)
+            compare_dir = output / "Compare"
+            compare_dir.mkdir(exist_ok=True)
+            build_comparison(compare_dir / path.name, modes, origin, record["total"])
+            counts["Compare"] += 1
+            rows.append(row)
+    table(output / "Replay.csv", rows)
+    if len(accepted) < len(records):
+        table(
+            output / "Excluded.csv",
+            [
+                {k: r[k] for k in ("shot", "source", "row", "reason")}
+                for r in records
+                if r["reason"]
+            ],
+        )
+    report = dict(
+        review_only=True,
+        base=RELEASE,
+        engine_sha256=revision,
+        profile=source,
+        counts=counts,
+        excluded=Counter(r["reason"] for r in records if r["reason"]),
+        club_status=Counter(row["club_status"] for row in rows),
+    )
+    (output / "Review.json").write_text(json.dumps(report, indent=2) + "\n")
+    (output / "README.txt").write_text(
+        "Private range review. Extract the whole directory before opening a stage.\n"
+        "Pick a shot number from Replay.csv. Open Matched/NNNN.usdc in Omniverse,\n"
+        "choose /World/Follow and play from zero in real time (240 time codes/s).\n"
+        "Open Compare/NNNN.usdc with /World/Overview to compare the paths.\n"
+        "White is Matched, cyan is Launch, orange is Club when available.\n"
+        "White and gold rings show the reported landing and final position when known.\n"
+        "Only the overview uses enlarged markers. The other views are regulation scale.\n"
+        "Matched uses normalized launch, peak, hang, descent and first landing.\n"
+        "Apex time and intermediate positions are inferred. Playback stops at landing.\n"
+        "Launch starts from normalized ball data. Club uses raw delivery alone when\n"
+        "available. Both simulate through rest with the same Arc Lab material engine.\n"
+        "They assume a flat fairway. No measured bounce timing or actual swing is supplied.\n"
+        "The file stores positions. Leave dynamic rigid body simulation off.\n"
+        "Right is positive in CSV and negative Y in USD. Heights are above launch.\n"
+        "Results can overlap calibration data. Keep all layers out of training and evaluation.\n"
+        "See venue/SOURCES.md for material credits and Review.json for provenance.\n"
+    )
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("scenes", "arc", "output"):
+        parser.add_argument(key, type=Path)
+    parser.add_argument("exports", nargs="+", type=Path)
+    parser.add_argument("--golf-study", type=Path)
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            bake(
+                args.scenes,
+                args.arc,
+                args.output,
+                read_exports(args.exports),
+                args.golf_study,
+            ),
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
