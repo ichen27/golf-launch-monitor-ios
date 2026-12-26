@@ -192,6 +192,11 @@ Use the study radius and rotation assumptions with care. If the reported
 club speed already reflects turf drag, applying it again can double-count
 the loss. A simulated stop or separating contact skips that Club path only.
 
+For a separate synchronized 3D marker capture, use the
+[independent impact measurements](IMPACT-MEASUREMENT.md) to recover the
+incoming rate. Keep post-contact observations exclusively for calibration
+on other shots or for validation.
+
 When the engine reports any of these effects, `ClubContact.json` maps
 unpadded shot numbers from Replay.csv to the Club event's `contactStudy`
 values. Check `counts.ClubContact` in Review.json for coverage. These are
