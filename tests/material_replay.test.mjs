@@ -22,7 +22,9 @@ test('Refuse unpinned sources before loading code, with no fallback', async t =>
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dir = join(root, 'packages/physics')
   mkdirSync(dir, { recursive: true })
-  for (const name of ['engine', 'air', 'equipment', 'contact', 'head', 'terrain', 'turf'])
+  for (const name of [
+    'air', 'contact', 'engine', 'equipment', 'face', 'head', 'shaft', 'sole', 'terrain', 'turf',
+  ])
     writeFileSync(join(dir, name + '.js'), 'throw Error("loaded")')
   await assert.rejects(replay(root, shot), /Unexpected Arc Lab/)
 })

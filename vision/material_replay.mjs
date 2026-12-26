@@ -5,8 +5,11 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const modules = ['air.js', 'contact.js', 'engine.js', 'equipment.js', 'head.js', 'terrain.js', 'turf.js']
-export const revision = 'd9a3374b8062176b8238c086bd2425216669e97651b70c0235bc2c61a8a89481'
+const modules = [
+  'air.js', 'contact.js', 'engine.js', 'equipment.js', 'face.js',
+  'head.js', 'shaft.js', 'sole.js', 'terrain.js', 'turf.js',
+]
+export const revision = 'd1fa6d9b0e81d904ccf117b7825f0de2e75d0ad85323a597aab13a8b29b998f9'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')

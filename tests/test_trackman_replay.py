@@ -62,6 +62,30 @@ def impact(restitution):
     }
 
 
+def contact_study():
+    alternate = impact(0.85)
+    node = dict(stiffnessScale=1, restitutionScale=0.98, frictionScale=1)
+    alternate["iron"].update(
+        faceMap=dict(
+            sideMm=[-25, 25], heightMm=[-15, 15], nodes=[[node, node], [node, node]]
+        ),
+        sole=dict(
+            centerToSoleM=0.013,
+            radiusM=1.1,
+            stiffnessNPerM=35000,
+            resistanceNPerM=4000,
+        ),
+        shaft=dict(
+            contactTimeS=0.0005,
+            stiffnessNmPerRad=[50, 60, 35],
+            dampingNmsPerRad=[0.03, 0.04, 0.03],
+            inertiaKgM2=[0.004] * 3,
+            angularRatePerM=[0, -0.4, 0.1],
+        ),
+    )
+    return dict(impact=impact(0.85), impactWithGeometry=alternate)
+
+
 class ReplayTests(unittest.TestCase):
     def test_only_the_start_state_reaches_the_solver(self):
         r = example()
@@ -191,6 +215,36 @@ class ReplayTests(unittest.TestCase):
     @unittest.skipUnless(
         os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
     )
+    def test_contact_effects_are_delivery_only_and_rejections_are_local(self):
+        base = example()
+        delivery = dict(base["delivery"], dynamicLie=62, swingRadius=1, height=4)
+        paired = dict(base, delivery=delivery)
+        changed = dict(paired, launch=dict(base["launch"], speed=120), target={})
+        stopped = dict(delivery, clubSpeed=15, dynamicLoft=55, height=15)
+        separating = dict(
+            delivery, clubSpeed=15, side=30, height=0, headOmegaRadS=[0, 0, 500]
+        )
+        rows = [dict(base, delivery=d) for d in (stopped, separating)] + [
+            paired,
+            changed,
+        ]
+        _, [(first, no_hit), (second, missed), (launch, club), (other, same)] = forward(
+            os.environ["ARC_MATERIAL_CHECKOUT"], rows, {"golfStudy": contact_study()}
+        )
+        self.assertEqual(first, launch)
+        self.assertEqual(second, launch)
+        self.assertIsNone(no_hit)
+        self.assertIsNone(missed)
+        self.assertNotEqual(other, launch)
+        self.assertEqual(club, same)
+        self.assertNotIn("contactStudy", launch["events"][0])
+        contact = club["events"][0]["contactStudy"]
+        self.assertEqual(set(contact), {"faceMap", "sole", "shaft"})
+        self.assertGreater(contact["sole"]["lossJ"], 0)
+
+    @unittest.skipUnless(
+        os.environ.get("ARC_MATERIAL_CHECKOUT"), "Requires pinned engine"
+    )
     def test_nonapproaching_aligned_strike_skips_only_one_club(self):
         regular = impact(0.85)
         regular["iron"]["strike"] = dict(
@@ -262,6 +316,32 @@ class ReplayTests(unittest.TestCase):
         and os.environ.get("COUPLED_SCENES"),
         "Requires pinned engine, USD and release",
     )
+    def test_private_contact_report_only_contains_enabled_club_shots(self):
+        arc = os.environ["ARC_MATERIAL_CHECKOUT"]
+        base = example()
+        delivery = dict(base["delivery"], dynamicLie=62, swingRadius=1)
+        paired = dict(base, shot=10, delivery=delivery)
+        records = [base, paired, dict(base, shot=11, delivery=None)]
+        profile = contact_study()
+        _, [(_, club)] = forward(arc, [paired], {"golfStudy": profile})
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "out"
+            study = Path(folder) / "study.json"
+            study.write_text(json.dumps(profile))
+            report = bake(os.environ["COUPLED_SCENES"], arc, dest, records, study)
+            self.assertEqual(report["counts"]["Club"], 2)
+            self.assertEqual(report["counts"]["ClubContact"], 1)
+            self.assertEqual(
+                json.loads((dest / "ClubContact.json").read_text()),
+                {"10": club["events"][0]["contactStudy"]},
+            )
+
+    @unittest.skipUnless(
+        find_spec("pxr")
+        and os.environ.get("ARC_MATERIAL_CHECKOUT")
+        and os.environ.get("COUPLED_SCENES"),
+        "Requires pinned engine, USD and release",
+    )
     def test_custom_ball_touches_the_mat_in_each_replay(self):
         from pxr import Usd, UsdGeom
 
@@ -311,6 +391,8 @@ class ReplayTests(unittest.TestCase):
                 [r],
             )
             self.assertTrue(report["review_only"])
+            self.assertNotIn("ClubContact", report["counts"])
+            self.assertFalse((dest / "ClubContact.json").exists())
             with (dest / "Replay.csv").open() as f:
                 row = next(csv.DictReader(f))
             self.assertEqual(row["club_status"], "available")

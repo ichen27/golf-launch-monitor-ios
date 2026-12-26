@@ -129,6 +129,7 @@ def bake(scenes, arc, output, records, study=None):
     origin = None
     counts = Counter()
     rows = []
+    contacts = {}
     for batch in batched(accepted, 12):
         revision, results = forward(arc, batch, profile)
         # Positions are relative to the initial ball centre. Keep every path
@@ -138,6 +139,8 @@ def bake(scenes, arc, output, records, study=None):
             origin = build_range(scenes, output, radius)
         for record, (launch, club) in zip(batch, results, strict=True):
             row = compare(record, launch, club)
+            if club and "contactStudy" in club["events"][0]:
+                contacts[str(record["shot"])] = club["events"][0]["contactStudy"]
             modes = []
             for mode, sim in (("Matched", launch), ("Launch", launch), ("Club", club)):
                 if sim is None:
@@ -160,6 +163,15 @@ def bake(scenes, arc, output, records, study=None):
             counts["Compare"] += 1
             rows.append(row)
     table(output / "Replay.csv", rows)
+    contact_note = ""
+    if contacts:
+        counts["ClubContact"] = len(contacts)
+        (output / "ClubContact.json").write_text(
+            json.dumps(contacts, indent=2, allow_nan=False) + "\n"
+        )
+        contact_note = (
+            "ClubContact.json maps Replay.csv shots to simulated contact diagnostics.\n"
+        )
     if len(accepted) < len(records):
         table(
             output / "Excluded.csv",
@@ -196,6 +208,7 @@ def bake(scenes, arc, output, records, study=None):
         "The file stores positions. Leave dynamic rigid body simulation off.\n"
         "Right is positive in CSV and negative Y in USD. Heights are above launch.\n"
         "Results can overlap calibration data. Keep all layers out of training and evaluation.\n"
+        f"{contact_note}"
         "See venue/SOURCES.md for material credits and Review.json for provenance.\n"
     )
     return report

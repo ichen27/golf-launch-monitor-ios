@@ -63,7 +63,9 @@ const simulations = requests.map((request) => {
   } catch (error) {
     if (request.delivery && error instanceof RangeError &&
         ['Check club, strike and delivery inputs.',
-          'No forward contact. Reduce dynamic loft or steepness.'].includes(error.message)) return null
+          'No forward contact. Reduce dynamic loft or steepness.',
+          'Ground contact stopped the club before ball impact.',
+          'Contact requires an approaching sphere.'].includes(error.message)) return null
     throw error
   }
 })

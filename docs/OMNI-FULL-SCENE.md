@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/c2c4ded91fc5cb6020d27af33abe8332962071be/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/d5d661e4615c3e0914569808da031c23775a26cd/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -80,7 +80,7 @@ COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
 review. Use a JSON object containing five required coefficients and the optional drag and low-spin lift terms described
-in [the engine guide](https://github.com/ichen27/arc-lab/blob/c2c4ded91fc5cb6020d27af33abe8332962071be/docs/materials.md#optional-measured-properties-in-materials-v2).
+in [the engine guide](https://github.com/ichen27/arc-lab/blob/d5d661e4615c3e0914569808da031c23775a26cd/docs/materials.md#optional-measured-properties-in-materials-v2).
 Keep the coefficients and the resulting layers private. This changes golf
 flight only. The foam profile rejects the override. The review records the
 source file hash and the layer includes the actual settings. With this option, the bridge uses the standard effective head mass.
@@ -93,7 +93,7 @@ python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study 
 
 The study exports **Fairway and Range only**. Choose this option or the older
 air-only flag. Each study supplies at least one of `impact`, `aero`, `tee` and `ballProperties`.
-See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/c2c4ded91fc5cb6020d27af33abe8332962071be/docs/materials.md#golf-studies).
+See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/d5d661e4615c3e0914569808da031c23775a26cd/docs/materials.md#golf-studies).
 The pinned solver validates and applies each stage. Review the file hash and
 compare `requested_stages` with `stages` in `study_source`. A wood-only fit
 does not change the reference seven-iron strike. A tee profile substitutes
@@ -128,7 +128,7 @@ with extra keys at exact contact times. A 30 fps capture advances eight time
 codes per frame for normal speed. Rendering time and exposure are separate.
 
 Dimple supplies authored scene geometry and the reference delivery. The adapter
-checks all seven engine modules before loading them. It has no alternate solver.
+checks the pinned physics modules before loading them. It has no alternate solver.
 USD stores the positions and a descriptive `dimple:physics` attribute on
 `/World/ShotBall`. PhysX does not advance this ball. Recalculate after an edit.
 The original swing animation remains fixed even if the computed recoil changes.
@@ -183,6 +183,24 @@ inputs to the impulse. A missing pair uses the base profile. No date, record
 number, ball launch or target selects a profile. Both groups use the same
 engine and identical flight and ground settings. The launch replay ignores
 both impact profiles. Keep calibration JSON private alongside the report.
+
+A study head in either profile can include `faceMap` for local face response
+at the strike, `sole` for energy lost to ground contact before impact and
+`shaft` for head rotation and shaft response. The importer has no direct
+measurements of ground penetration, shaft deflection or head angular speed.
+Use the study radius and rotation assumptions with care. If the reported
+club speed already reflects turf drag, applying it again can double-count
+the loss. A simulated stop or separating contact skips that Club path only.
+
+When the engine reports any of these effects, `ClubContact.json` maps
+unpadded shot numbers from Replay.csv to the Club event's `contactStudy`
+values. Check `counts.ClubContact` in Review.json for coverage. These are
+simulated diagnostics for the selected head. Only the enabled effects appear.
+A replay with no such events omits both the file and the count.
+For example, the synthetic 80 mph iron test in `tests/test_trackman_replay.py`
+uses a 4 mm high strike and a 0.98 face restitution multiplier. Its
+`sole.lossJ` is about 1.13 J before ball contact. The separate `shaft.dampingJ`
+is about 0.005 J during contact. Neither value is a TrackMan reading.
 
 Compare the two-group study with a shared-profile control. Different sensor
 coverage can coincide with equipment or venue changes. Any gain from this
