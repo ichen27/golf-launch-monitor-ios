@@ -1,15 +1,18 @@
 // Each simulation sees either a launch or a delivery. No endpoints enter this bridge.
 import { readFileSync } from 'node:fs'
 import { loadEngine, revision } from './material_replay.mjs'
+import { equipmentStudy } from './equipment_study.mjs'
 
-const { createShot, golfStudy, simulateShot } = await loadEngine(process.argv[2])
+const engine = await loadEngine(process.argv[2])
+const { createShot, golfStudy, simulateShot } = engine
 const { requests, study: profile } = JSON.parse(readFileSync(0, 'utf8'))
 const defaults = { fps: 240, ball: 'golf', surface: 'fairway' }
+const select = equipmentStudy(engine, profile)
 let study = profile
 let withGeometry
 const flight = {}
 // Validate both profiles before any jobs, including launch-only batches.
-if (study !== undefined) {
+if (!select && study !== undefined) {
   const probe = {
     ...defaults,
     delivery: {
@@ -45,25 +48,36 @@ function hasGeometry(lie, radius) {
 }
 
 const simulations = requests.map((request) => {
-  const keys = Object.keys(request)
-  if (keys.length !== 1 || !['delivery', 'launch'].includes(keys[0]))
+  const { setupId, ...start } = request
+  const keys = Object.keys(start)
+  if (keys.length !== 1 || !['delivery', 'launch'].includes(keys[0]) || !start[keys[0]])
     throw Error('Supply a single launch or delivery.')
-  let options = { ...request, ...defaults }
+  if (!select && setupId !== undefined) throw Error('A setupId requires an equipment study.')
+  const setup = select?.(setupId, start.delivery?.club)
+  let options = { ...start, ...defaults }
   if (request.delivery) {
     // Arc Lab receives its usual delivery and a single validated impact law.
     const { dynamicLie, swingRadius, ...delivery } = request.delivery
     options.delivery = delivery
-    const chosen = withGeometry && hasGeometry(dynamicLie, swingRadius) ? withGeometry : study
+    const chosen = setup?.study ??
+      (withGeometry && hasGeometry(dynamicLie, swingRadius) ? withGeometry : study)
+    // TrackMan reports the local orientation at impact. Curvature recovers
+    // the center frame here. setupStudy compiled a detached copy.
+    if (setup) chosen.impact.byClub[setup.club].curvature.frame = 'strike'
     if (chosen !== undefined) options = golfStudy(options, chosen)
-  } else if (Object.keys(flight).length) {
-    options = golfStudy(options, flight)
+  } else if (setup || Object.keys(flight).length) {
+    options = golfStudy(options, setup?.flight ?? flight)
   }
   try {
-    return { ...simulateShot(options), velocity: createShot(options).state.velocity }
+    const result = simulateShot(options)
+    if (setup) result.setupId = setup.id
+    return { ...result, velocity: createShot(options).state.velocity }
   } catch (error) {
     if (request.delivery && error instanceof RangeError &&
         ['Check club, strike and delivery inputs.',
           'No forward contact. Reduce dynamic loft or steepness.',
+          'Incompatible face curvature and local loft.',
+          'Ball loading exceeds the compression curve.',
           'Ground contact stopped the club before ball impact.',
           'Contact requires an approaching sphere.'].includes(error.message)) return null
     throw error

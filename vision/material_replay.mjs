@@ -4,12 +4,13 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { equipmentStudy } from './equipment_study.mjs'
 
 const modules = [
-  'air.js', 'contact.js', 'engine.js', 'equipment.js', 'face.js',
-  'head.js', 'shaft.js', 'sole.js', 'terrain.js', 'turf.js',
+  'air.js', 'compression.js', 'contact.js', 'curvature.js', 'engine.js', 'equipment.js',
+  'face.js', 'head.js', 'setups.js', 'shaft.js', 'sole.js', 'terrain.js', 'turf.js',
 ]
-export const revision = 'd1fa6d9b0e81d904ccf117b7825f0de2e75d0ad85323a597aab13a8b29b998f9'
+export const revision = 'eef856239b8ebe65d33ea343e26bac33f57e0f2b4dadb8ff8d364b75b22e61fb'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')
@@ -36,11 +37,17 @@ export async function replay(root, input) {
     throw RangeError('A golf calibration cannot be used for foam.')
   if (study && (input.surface !== 'fairway' || input.barrier != null))
     throw RangeError('Golf studies require outdoor fairway geometry without a barrier.')
-  const { simulateShot, golfWithAero, golfStudy } = await loadEngine(root)
+  const engine = await loadEngine(root)
+  const { simulateShot, golfWithAero, golfStudy } = engine
+  const select = equipmentStudy(engine, input.golfStudy)
+  if (!select && Object.hasOwn(input, 'setupId'))
+    throw RangeError('A setupId requires an equipment study.')
+  const setup = select?.(input.setupId, input.delivery.club)
   const { delivery, surface, barrier, heightM, terrain, fps } = input
   const ball = input.golfAero === undefined ? input.ball : golfWithAero(input.golfAero)
   const options = { delivery, ball, surface, barrier, heightM, terrain, fps }
-  const result = simulateShot(study ? golfStudy(options, input.golfStudy) : options)
+  const result = simulateShot(study ? golfStudy(options, setup?.study ?? input.golfStudy) : options)
+  if (setup) result.setupId = setup.id
   return { ...result, source_sha256: revision, review_only: true }
 }
 

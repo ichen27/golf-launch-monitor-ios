@@ -1,6 +1,6 @@
 """Bake a private, review-only set of normalized range replays.
 
-python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--golf-study PROFILE]
+python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--golf-study PROFILE] [--setup-map CSV]
 """
 
 import argparse
@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .equipment_study import assign, registry, setup_metadata
 from .material_review import _calibration
 from .omni_eval import RELEASE
 from .trackman_compare import build_comparison
@@ -23,8 +24,17 @@ from .trackman_stage import motion, verify_stage, write_stage
 
 def forward(arc, records, profile):
     # Build separate requests. Delivery simulations see no ball measurements.
-    requests = [{"launch": r["launch"]} for r in records]
-    requests.extend({"delivery": r["delivery"]} for r in records if r["delivery"])
+    setups = registry(profile.get("golfStudy"))
+    records, _ = assign(records, setups)
+
+    def request(record, mode):
+        start = {mode: record[mode]}
+        if setups:
+            start["setupId"] = record["setupId"]
+        return start
+
+    requests = [request(r, "launch") for r in records]
+    requests.extend(request(r, "delivery") for r in records if r["delivery"])
     payload = {"requests": requests}
     if "golfStudy" in profile:
         payload["study"] = profile["golfStudy"]
@@ -40,6 +50,9 @@ def forward(arc, records, profile):
     sims = result["simulations"]
     if len(sims) != len(requests) or any(s and s["fps"] != 240 for s in sims):
         raise ValueError("Unexpected Arc Lab results")
+    for req, sim in zip(requests, sims, strict=True):
+        if setups and sim is not None and sim.get("setupId") != req["setupId"]:
+            raise ValueError("Engine selected different equipment")
     clubs = iter(sims[len(records) :])
     return result["revision"], [
         (s, next(clubs) if r["delivery"] else None)
@@ -88,6 +101,16 @@ def compare(record, launch, club):
         "available" if club else ("out_of_bounds" if record["delivery"] else "missing")
     )
     delivery = record["delivery"] or {}
+    if "setupId" in record:
+        row["setup_id"] = record["setupId"]
+        row["face_frame"] = "strike"
+        row["ball_radius_m"] = launch["properties"]["ball"]["radiusM"]
+        for axis, value in zip(
+            ("normal", "toe", "up"),
+            delivery.get("headOmegaRadS", [None] * 3),
+            strict=True,
+        ):
+            row[f"pre_{axis}_rad_s"] = value
     row.update(
         delivery_speed_mph=delivery.get("clubSpeed"),
         delivery_attack_deg=delivery.get("attack"),
@@ -116,7 +139,7 @@ def table(path, rows):
         writer.writerows(rows)
 
 
-def bake(scenes, arc, output, records, study=None):
+def bake(scenes, arc, output, records, study=None, setup_map=None):
     accepted = [r for r in records if r["reason"] is None]
     if not accepted:
         raise ValueError("No eligible normalized range shots")
@@ -125,8 +148,17 @@ def bake(scenes, arc, output, records, study=None):
         raise ValueError("Keep review files outside the release")
     profile = {"ball": "golf"}
     source = _calibration(profile, None, study)
+    setups = registry(profile.get("golfStudy"))
+    records, digest = assign(records, setups, setup_map, subset=True)
+    if setups:
+        accepted = [r for r in records if r["reason"] is None]
+        if not accepted:
+            raise ValueError("No eligible shots with matching equipment")
+        if digest:
+            source["setup_map_sha256"] = digest
     output.mkdir(mode=0o700)
-    origin = None
+    mat = None
+    radii = set()
     counts = Counter()
     rows = []
     contacts = {}
@@ -134,12 +166,21 @@ def bake(scenes, arc, output, records, study=None):
         revision, results = forward(arc, batch, profile)
         # Positions are relative to the initial ball centre. Keep every path
         # tangent to the same mat using the engine's resolved ball properties.
-        if origin is None:
-            radius = results[0][0]["properties"]["ball"]["radiusM"]
-            origin = build_range(scenes, output, radius)
+        if mat is None:
+            mat = build_range(scenes, output, 0)
         for record, (launch, club) in zip(batch, results, strict=True):
+            radius = launch["properties"]["ball"]["radiusM"]
+            radii.add(radius)
+            if len(radii) > 1 and not setups:
+                raise ValueError("Inconsistent ball radius across TrackMan paths")
+            origin = mat + [0, 0, radius]
             row = compare(record, launch, club)
-            if club and "contactStudy" in club["events"][0]:
+            if club and setups:
+                contacts[str(record["shot"])] = {
+                    "setupId": record["setupId"],
+                    "event": club["events"][0],
+                }
+            elif club and "contactStudy" in club["events"][0]:
                 contacts[str(record["shot"])] = club["events"][0]["contactStudy"]
             modes = []
             for mode, sim in (("Matched", launch), ("Launch", launch), ("Club", club)):
@@ -185,11 +226,31 @@ def bake(scenes, arc, output, records, study=None):
         review_only=True,
         base=RELEASE,
         engine_sha256=revision,
-        ball_radius_m=radius,
+        ball_radius_m=radius if len(radii) == 1 else None,
         profile=source,
         counts=counts,
         excluded=Counter(r["reason"] for r in records if r["reason"]),
         club_status=Counter(row["club_status"] for row in rows),
+    )
+    if setups:
+        used = Counter(row["setup_id"] for row in rows)
+        report["equipment"] = {
+            key: {
+                **setup_metadata(setups[key]),
+                "shots": n,
+                "ball_radius_m": setups[key]["ball"]["radiusM"],
+            }
+            for key, n in used.items()
+        }
+        report["face_frame"] = "strike"
+        contact_note += (
+            "Replay.csv setup_id identifies the equipment in Review.json. Evidence labels are user-supplied.\n"
+            "TrackMan face and loft refer to the strike. The setup uses this frame regardless of its original setting.\n"
+        )
+    size = (
+        f"Simulated ball diameter is {radius * 2000:g} mm."
+        if len(radii) == 1
+        else "See ball_radius_m in Replay.csv for each simulated ball."
     )
     (output / "Review.json").write_text(json.dumps(report, indent=2) + "\n")
     (output / "README.txt").write_text(
@@ -199,7 +260,7 @@ def bake(scenes, arc, output, records, study=None):
         "Open Compare/NNNN.usdc with /World/Overview to compare the paths.\n"
         "White is Matched, cyan is Launch, orange is Club when available.\n"
         "White and gold rings show the reported landing and final position when known.\n"
-        f"Only the overview uses enlarged markers. Simulated ball diameter is {radius * 2000:g} mm.\n"
+        f"Only the overview uses enlarged markers. {size}\n"
         "Matched uses normalized launch, peak, hang, descent and first landing.\n"
         "Apex time and intermediate positions are inferred. Playback stops at landing.\n"
         "Launch starts from normalized ball data. Club uses raw delivery alone when\n"
@@ -220,7 +281,12 @@ def main():
         parser.add_argument(key, type=Path)
     parser.add_argument("exports", nargs="+", type=Path)
     parser.add_argument("--golf-study", type=Path)
+    parser.add_argument(
+        "--setup-map", type=Path, help="Private source,row,setup_id CSV"
+    )
     args = parser.parse_args()
+    if args.setup_map and not args.golf_study:
+        parser.error("--setup-map requires --golf-study")
     print(
         json.dumps(
             bake(
@@ -229,6 +295,7 @@ def main():
                 args.output,
                 read_exports(args.exports),
                 args.golf_study,
+                args.setup_map,
             ),
             indent=2,
         )

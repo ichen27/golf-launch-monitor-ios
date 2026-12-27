@@ -3,7 +3,7 @@ import test from 'node:test'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { replay } from '../vision/material_replay.mjs'
+import { loadEngine, replay } from '../vision/material_replay.mjs'
 
 const shot = {
   fps: 240, ball: 'golf', surface: 'wood',
@@ -23,7 +23,8 @@ test('Refuse unpinned sources before loading code, with no fallback', async t =>
   const dir = join(root, 'packages/physics')
   mkdirSync(dir, { recursive: true })
   for (const name of [
-    'air', 'contact', 'engine', 'equipment', 'face', 'head', 'shaft', 'sole', 'terrain', 'turf',
+    'air', 'compression', 'contact', 'curvature', 'engine', 'equipment', 'face', 'head',
+    'setups', 'shaft', 'sole', 'terrain', 'turf',
   ])
     writeFileSync(join(dir, name + '.js'), 'throw Error("loaded")')
   await assert.rejects(replay(root, shot), /Unexpected Arc Lab/)
@@ -106,4 +107,30 @@ test('Pair response, low-spin lift and shear remain separate in review exports',
   await assert.rejects(run({ aero: { ...aero, liftScale: 0 } }), RangeError)
   await assert.rejects(run({ tee: { ...tee, shearPerMps2: -1 } }), RangeError)
   await assert.rejects(run({ impact: { iron: { ...impact.iron, stiffnessNPerM: 1e6 } } }), RangeError)
+})
+
+test('Equipment selection binds the entire delivery to one setup', { skip: !checkout }, async () => {
+  const { exampleSetups: setups } = await loadEngine(checkout)
+  const request = {
+    ...outdoor,
+    delivery: { ...outdoor.delivery, club: 'Driver', side: 12, height: 4 },
+    golfStudy: { setups },
+  }
+  const [a, b] = setups
+  const run = setupId => replay(checkout, { ...request, setupId })
+  const first = await run(a.id)
+  const second = await run(b.id)
+  assert.equal(first.setupId, a.id)
+  assert.equal(second.setupId, b.id)
+  assert.notEqual(first.launch.speed, second.launch.speed)
+  assert.deepEqual(first.properties.ball.material.compression, a.ball.compression)
+  assert.deepEqual(first.properties.club.rotation.shaft, a.shaft)
+  assert.deepEqual(first, await replay(checkout, { ...request, golfStudy: { setups: [a] } }))
+  await assert.rejects(replay(checkout, request), /matching equipment/)
+  await assert.rejects(run('unknown'), /matching equipment/)
+  await assert.rejects(replay(checkout, { ...outdoor, golfStudy: { setups }, setupId: a.id }), /matching equipment/)
+  await assert.rejects(replay(checkout, { ...outdoor, setupId: a.id }), /requires an equipment study/)
+  await assert.rejects(replay(checkout, {
+    ...request, setupId: a.id, golfStudy: { setups: [a, { ...b, ball: { ...b.ball, speed: 80 } }] },
+  }), /Invalid equipment/)
 })

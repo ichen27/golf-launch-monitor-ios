@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .equipment_study import registry, setup_metadata
 from .omni_eval import VENUES, preflight
 from .omni_fairway import _height
 from .venue_contact import FPS, IMPACT, _first_hit, _objects, _wall, install_room
@@ -70,11 +71,27 @@ def _calibration(request, golf_aero, golf_study=None):
     }
 
 
-def _provenance(request, source, properties):
+def _provenance(request, source, properties, setup_id=None):
     """Describe the overrides after the engine has accepted the profile."""
     if "golfStudy" not in request:
         return {"aero_source": source}
     study = request["golfStudy"]
+    setups = registry(study)
+    if setups is not None:
+        if setup_id not in setups:
+            raise ValueError("Engine returned an unknown setup")
+        selected = setups[setup_id]
+        if (
+            request.get("setupId", setup_id) != setup_id
+            or selected["club"] != request["delivery"]["club"]
+        ):
+            raise ValueError("Engine selected different equipment")
+        source = {**source, "equipment": setup_metadata(selected)}
+        study = {
+            **selected,
+            "impact": selected["head"],
+            "ballProperties": selected["ball"],
+        }
     if "ballProperties" in study:
         ball = properties["ball"]
         resolved = {**ball, **ball["material"]}
@@ -361,7 +378,9 @@ def _write(source, dest, origin, shot, panels, provenance):
     return len(authored)
 
 
-def export(scenes, arc, out, ball="golf", golf_aero=None, golf_study=None):
+def export(
+    scenes, arc, out, ball="golf", golf_aero=None, golf_study=None, setup_id=None
+):
     scenes, arc, out = (Path(p).resolve() for p in (scenes, arc, out))
     if out.is_relative_to(scenes) or out.exists():
         raise ValueError("Choose a new review directory outside the release")
@@ -370,8 +389,12 @@ def export(scenes, arc, out, ball="golf", golf_aero=None, golf_study=None):
 
     request = _request(json.loads((scenes / "level.json").read_text()), ball)
     calibration = _calibration(request, golf_aero, golf_study)
+    if setup_id is not None:
+        request["setupId"] = setup_id
     level = _simulate(arc, request)
-    provenance = _provenance(request, calibration, level["properties"])
+    provenance = _provenance(
+        request, calibration, level["properties"], level.get("setupId")
+    )
     radius = level["properties"]["ball"]["radiusM"]
     report = dict(
         review_only=True,
@@ -427,11 +450,20 @@ def main():
         type=Path,
         help="Private golf profile for Fairway and Range review only",
     )
+    parser.add_argument("--setup-id", help="Exact 7 Iron equipment ID in --golf-study")
     args = parser.parse_args()
+    if args.setup_id is not None and not args.golf_study:
+        parser.error("--setup-id requires --golf-study")
     if args.ball != "golf" and (args.golf_study or args.golf_aero):
         parser.error("A golf calibration cannot be used for foam")
     report = export(
-        args.scenes, args.arc, args.out, args.ball, args.golf_aero, args.golf_study
+        args.scenes,
+        args.arc,
+        args.out,
+        args.ball,
+        args.golf_aero,
+        args.golf_study,
+        args.setup_id,
     )
     print(f"{report['engine']} • {args.ball} • baked review only • {args.out}")
     if "study_source" in report:

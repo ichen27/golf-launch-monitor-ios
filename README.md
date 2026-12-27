@@ -8,6 +8,10 @@ Dimple is an experimental iPhone launch monitor and golf simulator. A single fix
 
 The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project. The Xcode project, scheme and bundle identifier still use SwingScope for compatibility. Gameplay requires a matching Unity export. Camera analysis needs [local model files](vision/models/README.md). An unconfigured checkout supports collection and replay. Live capture reliability and accuracy across phones, golfers and locations remain open questions.
 
+## Compare golf equipment
+
+[Run an equipment replay](docs/EQUIPMENT-REPLAY.md) to assign individual heads, shafts and balls to known TrackMan rows. Compare club-only motion with reference paths in OpenUSD and inspect the simulated compression, recoil and energy on the same timeline. These reviews use the pinned Arc Lab material solver.
+
 ## Training a shot detector with NVIDIA Omniverse
 
 **[Current model environment](docs/ENVIRONMENTS.md)** · Only verified `coupled-7i-1` footage and its approved motion variants can supply synthetic camera examples. See the [four-venue reference](docs/OMNI-FULL-SCENE.md), [Main detector](docs/NATIVE-DETECTOR.md) and [Ultra Wide Lead model](docs/LEAD-TEMPORAL.md).

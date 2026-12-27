@@ -59,7 +59,7 @@ Tests without the private release use small fixtures. The optional checks cover 
 ## Review a different ball or material
 
 Use the same verified source swing. For new material experiments the
-[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/d5d661e4615c3e0914569808da031c23775a26cd/packages/physics)
+[Arc Lab engine](https://github.com/ichen27/arc-lab/tree/8bb1343d38200f53cb545d0b5ed3716a3654a70f/packages/physics)
 owns the club impulse, aerodynamic forces, barrier, ground contact, skid and roll.
 The earlier indoor return calculation in `venue_contact.py` is deprecated for new
 material experiments. It remains available to reproduce the approved release.
@@ -80,7 +80,7 @@ COUPLED_SCENES="$SCENES" ARC_LAB="$ARC_LAB" python -m unittest discover -s tests
 
 Optionally supply `--golf-aero /path/to/coefficients.json` for a separate golf
 review. Use a JSON object containing five required coefficients and the optional drag and low-spin lift terms described
-in [the engine guide](https://github.com/ichen27/arc-lab/blob/d5d661e4615c3e0914569808da031c23775a26cd/docs/materials.md#optional-measured-properties-in-materials-v2).
+in [the engine guide](https://github.com/ichen27/arc-lab/blob/8bb1343d38200f53cb545d0b5ed3716a3654a70f/docs/materials.md#optional-measured-properties-in-materials-v2).
 Keep the coefficients and the resulting layers private. This changes golf
 flight only. The foam profile rejects the override. The review records the
 source file hash and the layer includes the actual settings. With this option, the bridge uses the standard effective head mass.
@@ -92,8 +92,10 @@ python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/study" --golf-study 
 ```
 
 The study exports **Fairway and Range only**. Choose this option or the older
-air-only flag. Each study supplies at least one of `impact`, `aero`, `tee` and `ballProperties`.
-See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/d5d661e4615c3e0914569808da031c23775a26cd/docs/materials.md#golf-studies).
+air-only flag. An [equipment library](EQUIPMENT-REPLAY.md) can select a complete
+seven-iron setup by ID with `--setup-id`. A stage-based study instead supplies
+at least one of `impact`, `aero`, `tee` and `ballProperties`.
+See [Arc Lab's golf study schema](https://github.com/ichen27/arc-lab/blob/8bb1343d38200f53cb545d0b5ed3716a3654a70f/docs/materials.md#golf-studies).
 The pinned solver validates and applies each stage. Review the file hash and
 compare `requested_stages` with `stages` in `study_source`. A wood-only fit
 does not change the reference seven-iron strike. A tee profile substitutes
@@ -162,7 +164,12 @@ It skips course play and unsupported measurements. In Replay.csv, shot is the
 one-based attempt across input files, source is the file ordinal and row is
 the one-based stroke or CSV data record. Treat the outputs as private.
 
-A private study can specify a single `ballProperties` object with all seven
+To identify specific heads, shafts and balls, use an
+[equipment library and optional source-row map](EQUIPMENT-REPLAY.md).
+This supports more than one driver under the same club name and records
+the selected setup on each shot.
+
+A stage-based study can specify a single `ballProperties` object with all seven
 fields `massKg`, `radiusM`, `inertiaFactor`, `friction`, `stiffnessNPerM`,
 `restitution` and `ratePerMps`. Both simulations use that ball, including
 the launch used to reconstruct Matched. A club-specific head in
@@ -197,7 +204,8 @@ For a separate synchronized 3D marker capture, use the
 incoming rate. Keep post-contact observations exclusively for calibration
 on other shots or for validation.
 
-When the engine reports any of these effects, `ClubContact.json` maps
+In stage-based studies, when the engine reports any of these effects,
+`ClubContact.json` maps
 unpadded shot numbers from Replay.csv to the Club event's `contactStudy`
 values. Check `counts.ClubContact` in Review.json for coverage. These are
 simulated diagnostics for the selected head. Only the enabled effects appear.
