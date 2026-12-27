@@ -2,6 +2,8 @@
 
 [Impact measurement](../vision/impact_measurement.py) reduces synchronized, calibrated **3D positions** from a lab capture to angular velocity, apparent normal restitution and energy transfer. This is a measurement step for [material studies](OMNI-FULL-SCENE.md). Arc Lab remains the only forward solver. The importer cannot reconstruct these tracks from scalar TrackMan data. It does not triangulate pixels or estimate launch from a phone video.
 
+For a controlled series, use the [two-date session guide](IMPACT-SESSION.md) to plan randomized strikes, register the center-frame axes, audit every attempt and compare paired replays.
+
 ## Capture
 
 1. Survey the head with the markers installed. Locate its mass center, measure mass and inertia about that center, and register at least four widely spaced, uniquely identified rigid markers. Include transverse and depth separation where possible. Register the actual strike and local face normal independently of the ball flight. Allow for face curvature. A shaft or hosel marker by itself cannot define a rigid head pose.

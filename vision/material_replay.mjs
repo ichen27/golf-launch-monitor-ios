@@ -10,7 +10,7 @@ const modules = [
   'air.js', 'compression.js', 'contact.js', 'curvature.js', 'engine.js', 'equipment.js',
   'face.js', 'head.js', 'setups.js', 'shaft.js', 'sole.js', 'terrain.js', 'turf.js',
 ]
-export const revision = 'eef856239b8ebe65d33ea343e26bac33f57e0f2b4dadb8ff8d364b75b22e61fb'
+export const revision = '10fd376e71557e7253e1f2c93ed52938b30ca98242de934b2f77954dcb0c71c8'
 
 export function fingerprint(root) {
   const hash = createHash('sha256')
@@ -43,10 +43,22 @@ export async function replay(root, input) {
   if (!select && Object.hasOwn(input, 'setupId'))
     throw RangeError('A setupId requires an equipment study.')
   const setup = select?.(input.setupId, input.delivery.club)
-  const { delivery, surface, barrier, heightM, terrain, fps } = input
+  const { delivery, surface, barrier, heightM, terrain, air, fps } = input
   const ball = input.golfAero === undefined ? input.ball : golfWithAero(input.golfAero)
-  const options = { delivery, ball, surface, barrier, heightM, terrain, fps }
-  const result = simulateShot(study ? golfStudy(options, setup?.study ?? input.golfStudy) : options)
+  const options = { delivery, ball, surface, barrier, heightM, terrain, air, fps }
+  const config = study ? golfStudy(options, setup?.study ?? input.golfStudy) : options
+  // A regular scene uses the library frame. A measurement can instead name
+  // its own frame on the detached head the solver compiled for this strike.
+  const shape = config.head?.curvature
+  if (input.faceFrame !== undefined) {
+    if (!['strike', 'center', 'flat'].includes(input.faceFrame))
+      throw RangeError('Invalid delivery faceFrame.')
+    if (input.faceFrame === 'flat') {
+      if (shape && (shape.bulgeM !== null || shape.rollM !== null))
+        throw RangeError('A curved head requires faceFrame "strike" or "center".')
+    } else if (shape) shape.frame = input.faceFrame
+  }
+  const result = simulateShot(config)
   if (setup) result.setupId = setup.id
   return { ...result, source_sha256: revision, review_only: true }
 }
