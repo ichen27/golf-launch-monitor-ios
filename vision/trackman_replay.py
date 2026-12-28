@@ -16,6 +16,7 @@ import numpy as np
 from .equipment_study import assign, registry, setup_metadata
 from .material_review import _calibration
 from .omni_eval import RELEASE
+from .review_output import review_output
 from .trackman_compare import build_comparison
 from .trackman_inputs import read_exports
 from .trackman_range import build_range
@@ -181,7 +182,13 @@ def bake(scenes, arc, output, records, study=None, setup_map=None, *, range_air=
             raise ValueError("No eligible shots with matching equipment")
         if digest:
             source["setup_map_sha256"] = digest
-    output.mkdir(mode=0o700)
+    with review_output(output) as staging:
+        return _write_reviews(
+            scenes, arc, staging, records, accepted, profile, source, setups
+        )
+
+
+def _write_reviews(scenes, arc, output, records, accepted, profile, source, setups):
     mat = None
     radii = set()
     counts = Counter()
@@ -230,7 +237,7 @@ def bake(scenes, arc, output, records, study=None, setup_map=None, *, range_air=
             rows.append(row)
     table(output / "Replay.csv", rows)
     contact_note = ""
-    if range_air is not None:
+    if "rangeAir" in profile:
         source["range_air_version"] = profile["rangeAir"]["version"]
         contact_note = (
             f"Optional {source['range_air_version']} adjusts air using each path's own launch. "

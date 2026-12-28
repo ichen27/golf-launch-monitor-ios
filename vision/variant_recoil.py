@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from . import omni_eval, swing_response
+from .review_output import review_output
 from .swing_fingers import WRISTS_MM
 from .venue_contact import FPS, IMPACT
 from .video_club_assets import _face
@@ -251,6 +252,12 @@ def export(package, output, shot_id=None):
         rows = [row for row in rows if row["id"] == shot_id]
         if len(rows) != 1:
             raise ValueError("Motion ID not in the verified plan")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with review_output(output) as staging:
+        return _write_reviews(package, staging, receipt, plan, rows)
+
+
+def _write_reviews(package, output, receipt, plan, rows):
     from pxr import Usd
 
     source = package / "Release"
@@ -259,7 +266,6 @@ def export(package, output, shot_id=None):
         @ TO_STAGE
     )
     variants = package / "Variants"
-    output.mkdir(mode=0o700, parents=True)
     results = []
     for row in rows:
         ident = row["id"]

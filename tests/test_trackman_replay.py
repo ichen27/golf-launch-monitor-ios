@@ -87,6 +87,23 @@ def contact_study():
 
 
 class ReplayTests(unittest.TestCase):
+    def test_incomplete_bake_does_not_publish_or_overwrite(self):
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            out = root / "review"
+            with patch(
+                "vision.trackman_replay.forward", side_effect=ValueError("bad air")
+            ):
+                with self.assertRaisesRegex(ValueError, "bad air"):
+                    bake(root / "release", "arc", out, [example()])
+            self.assertEqual(list(root.iterdir()), [])
+            out.mkdir()
+            sentinel = out / "preserve"
+            sentinel.write_text("original")
+            with self.assertRaises(FileExistsError):
+                bake(root / "release", "arc", out, [example()])
+            self.assertEqual(sentinel.read_text(), "original")
+
     def test_only_the_start_state_reaches_the_solver(self):
         r = example()
         with patch("vision.trackman_replay.subprocess.run") as run:

@@ -44,6 +44,26 @@ class VariantRecoilTests(unittest.TestCase):
             with self.subTest(list(bad)), self.assertRaisesRegex(ValueError, "flight"):
                 review._ball_keys(origin, shot | bad)
 
+    def test_rejected_review_leaves_no_layers_and_allows_retry(self):
+        def reject(package, folder, *args):
+            (folder / "bad.usdc").write_bytes(b"rejected")
+            raise ValueError("verification failed")
+
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            out = root / "views"
+            with patch.object(
+                review.omni_eval, "checked_plan", return_value=({}, "p", [])
+            ):
+                with patch.object(review, "_write_reviews", side_effect=reject):
+                    with self.assertRaisesRegex(ValueError, "verification"):
+                        review.export(root / "in", out)
+                self.assertEqual(list(root.iterdir()), [])
+                with patch.object(review, "_write_reviews", return_value={}) as write:
+                    review.export(root / "in", out)
+                self.assertEqual(write.call_args.args[1].parent, out.parent.resolve())
+                self.assertTrue(out.is_dir())
+
     def test_wrong_or_existing_package_does_not_get_output(self):
         with TemporaryDirectory() as td:
             root = Path(td)
