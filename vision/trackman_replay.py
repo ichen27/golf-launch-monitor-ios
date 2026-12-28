@@ -1,6 +1,6 @@
 """Bake a private, review-only set of normalized range replays.
 
-python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--golf-study PROFILE] [--setup-map CSV]
+python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--club-corrections CSV] [--golf-study PROFILE] [--setup-map CSV]
 """
 
 import argparse
@@ -139,6 +139,22 @@ def table(path, rows):
         writer.writerows(rows)
 
 
+def _correction_audit(records, rows):
+    """Account for corrected selections even if the equipment study skips them."""
+    status = {row["shot"]: row["club_status"] for row in rows}
+    return [
+        {
+            "shot": r["shot"],
+            "source": r["source"],
+            "row": r["row"],
+            **r["club_correction"],
+            "club_status": r["reason"] or status[r["shot"]],
+        }
+        for r in records
+        if "club_correction" in r
+    ]
+
+
 def bake(scenes, arc, output, records, study=None, setup_map=None):
     accepted = [r for r in records if r["reason"] is None]
     if not accepted:
@@ -232,6 +248,19 @@ def bake(scenes, arc, output, records, study=None, setup_map=None):
         excluded=Counter(r["reason"] for r in records if r["reason"]),
         club_status=Counter(row["club_status"] for row in rows),
     )
+    changes = _correction_audit(records, rows)
+    if changes:
+        table(output / "ClubCorrections.csv", changes)
+        report["club_corrections"] = {
+            "count": len(changes),
+            "club_status": Counter(r["club_status"] for r in changes),
+            "evidence": Counter(r["evidence"] for r in changes),
+            "map_sha256": sorted({r["map_sha256"] for r in changes}),
+        }
+        contact_note += (
+            "Replay.csv uses the corrected clubs. ClubCorrections.csv preserves "
+            "the original selections, evidence categories and replay status.\n"
+        )
     if setups:
         used = Counter(row["setup_id"] for row in rows)
         report["equipment"] = {
@@ -282,6 +311,11 @@ def main():
     parser.add_argument("exports", nargs="+", type=Path)
     parser.add_argument("--golf-study", type=Path)
     parser.add_argument(
+        "--club-corrections",
+        type=Path,
+        help="Private club selection CSV, see docs/TRACKMAN-CLUB-CORRECTIONS.md",
+    )
+    parser.add_argument(
         "--setup-map", type=Path, help="Private source,row,setup_id CSV"
     )
     args = parser.parse_args()
@@ -293,7 +327,7 @@ def main():
                 args.scenes,
                 args.arc,
                 args.output,
-                read_exports(args.exports),
+                read_exports(args.exports, club_corrections=args.club_corrections),
                 args.golf_study,
                 args.setup_map,
             ),

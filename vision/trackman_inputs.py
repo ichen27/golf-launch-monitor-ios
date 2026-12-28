@@ -1,12 +1,15 @@
 """Direct TrackMan range import for private replay, in forward/right coordinates.
 
-Only a normalized ball flight is paired with its normalized landmarks. Optional
-club delivery comes exclusively from the corresponding original measurement.
+Only a normalized ball flight is paired with its normalized landmarks. Delivery
+readings come from the original measurement. A separate equipment log can
+correct a selected club without changing any measured numbers.
 The returned record index is safe to use in filenames. Measurement IDs are
 compared in memory and never exported.
 """
 
 import csv
+import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -57,6 +60,62 @@ _NAMES = {
     "60Wedge": "Lob wedge",
 }
 _HYBRIDS = {f"{n}Hybrid": f"{n} Hybrid" for n in range(1, 10)}
+_CORRECTION_COLUMNS = (
+    "measurement_id",
+    "expected_club",
+    "replacement_club",
+    "evidence",
+)
+_EVIDENCE = {"equipment_log", "verified_video", "player_recollection"}
+
+
+def _read_corrections(path):
+    raw = Path(path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    reader = csv.DictReader(
+        io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True
+    )
+    if tuple(reader.fieldnames or ()) != _CORRECTION_COLUMNS:
+        raise ValueError("Unexpected club correction columns")
+    changes = {}
+    for row in reader:
+        if None in row or None in row.values():
+            raise ValueError("Incomplete club correction")
+        identity = row.pop("measurement_id")
+        if not identity or identity != identity.strip() or identity in changes:
+            raise ValueError("Expected unique nonempty correction IDs")
+        old, new = row["expected_club"], row["replacement_club"]
+        if old not in _NAMES or new not in _NAMES or _NAMES[old] == _NAMES[new]:
+            raise ValueError("Expected distinct supported clubs")
+        if row["evidence"] not in _EVIDENCE:
+            raise ValueError("Expected independent club evidence")
+        changes[identity] = dict(row, map_sha256=digest)
+    if not changes:
+        raise ValueError("Empty club correction map")
+    return changes
+
+
+def _correct_club(record, stroke, changes, applied):
+    # Check both IDs, even on rejected attempts. A second occurrence in a
+    # flagged or unpaired row makes a requested match ambiguous.
+    if not isinstance(stroke, dict):
+        return
+    for key in ("measurement", "normalizedMeasurement"):
+        data = stroke.get(key)
+        identity = data.get("id") if isinstance(data, dict) else None
+        if not isinstance(identity, str) or identity not in changes:
+            continue
+        if identity in applied or record["reason"] or not record["delivery"]:
+            raise ValueError("Club correction needs one eligible, complete delivery")
+        # _parse has verified a single, identical raw and normalized ID.
+        change = changes[identity]
+        if stroke.get("club") != change["expected_club"]:
+            raise ValueError("Club correction disagrees with the source selection")
+        record["club_correction"] = change
+        record["club"] = _NAMES[change["replacement_club"]]
+        record["delivery"]["club"] = record["club"]
+        applied.add(identity)
+        return
 
 
 def _unique(items):
@@ -241,8 +300,14 @@ def _parse(record, on_range, stroke, seen):
     return None
 
 
-def read_exports(paths: list[Path]) -> list[dict]:
-    """Return every attempt in source order, including rejected rows with reasons."""
+def read_exports(
+    paths: list[Path], *, club_corrections: Path | None = None
+) -> list[dict]:
+    """Keep all attempts. An optional private CSV corrects only named clubs."""
+    changes = (
+        _read_corrections(club_corrections) if club_corrections is not None else {}
+    )
+    applied = set()
     seen = set()
     result = []
     for source, path in enumerate(paths, 1):
@@ -258,5 +323,9 @@ def read_exports(paths: list[Path]) -> list[dict]:
                 total=None,
             )
             record["reason"] = _parse(record, on_range, stroke, seen)
+            if changes:
+                _correct_club(record, stroke, changes, applied)
             result.append(record)
+    if applied != changes.keys():
+        raise ValueError("Club correction references an absent measurement")
     return result
