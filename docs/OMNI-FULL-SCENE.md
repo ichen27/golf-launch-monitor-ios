@@ -4,7 +4,7 @@ Use the private **coupled-7i-1** export for full-scene work. It pairs the shared
 
 **Deprecated for all model use.** The [earlier four venues](OMNIVERSE-VENUES.md), the impact-zone training corpus and the procedural full-scene pilot are separate historical studies. The same golfer or folder names can appear in multiple exports with different physics. Never substitute a procedural actor, a generic club or an older flight when something is missing.
 
-See the [current model sources and approved motion packages](ENVIRONMENTS.md).
+See the [current model sources and approved motion packages](ENVIRONMENTS.md). For the expansion and bag plans, [check club recoil against the archived ball path](VARIANT-RECOIL.md) in a separate review layer.
 
 ## Check the source locally first
 

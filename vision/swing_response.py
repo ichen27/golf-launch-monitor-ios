@@ -4,6 +4,8 @@ The commanded joint path comes from UsdSkel. Only its phase is dynamic.
 Individual muscle forces and joint torques are not identifiable from this rig.
 """
 
+import os
+
 import numpy as np
 
 # Approximate adult segment mass fractions, with centre along proximal -> distal.
@@ -105,7 +107,7 @@ def response(
     return lag, flex[..., [0, 2, 1]]
 
 
-def _contact_tangents(equipment, ticks, times, flex, arc):
+def _contact_tangents(equipment, ticks, times, flex, arc, club="7i"):
     """Remove the piecewise USD interpolation kink either side of the strike.
 
     Keep every integer pose and set each one-sided contact velocity. A cubic
@@ -114,7 +116,7 @@ def _contact_tangents(equipment, ticks, times, flex, arc):
     from .video_club_assets import _face
 
     delivery = arc["delivery"]
-    center, (_, heel, up) = _face("7i", False)
+    center, (_, heel, up) = _face(club, False)
     point = center + (up * delivery["high_mm"] - heel * delivery["toe_mm"]) / 1000.0
     k = np.searchsorted(ticks, arc["impact"])
 
@@ -132,13 +134,30 @@ def _contact_tangents(equipment, ticks, times, flex, arc):
         flex += (w / w[k + side])[:, None] * delta
 
 
-def write_swing(original, path, arc, *, kg=78.0, work=0.0, soil_at=0.004):
+def write_swing(
+    original, path, arc, *, kg=78.0, work=0.0, soil_at=0.004, variant_club=None
+):
     """Retain the asset and finger contacts. Author a sparse USD override."""
     from pxr import Gf, Usd, UsdGeom, UsdSkel, Vt
 
     src = Usd.Stage.Open(str(original))
     s = Usd.Stage.CreateNew(str(path))
-    s.GetRootLayer().subLayerPaths = ["../Rig/animated/Iron.usdc"]
+    layer = s.GetRootLayer()
+    layer.subLayerPaths = [
+        "../Rig/animated/Iron.usdc"
+        if variant_club is None
+        else os.path.relpath(original, os.path.dirname(path))
+    ]
+    coupling = 0.004
+    detail = np.arange(-1, 10, 1 / 32)
+    if variant_club is not None:
+        # Review-only variants have much less sole clearance on the mat.
+        # Shorter assumed decay, with dense keys around contact only.
+        layer.customLayerData = {"reviewOnly": True}
+        coupling = 0.001
+        detail = np.r_[
+            np.arange(-1, 1, 1 / 16), np.arange(1, 5, 1 / 8), np.arange(5, 10, 1 / 2)
+        ]
     impact, fps = arc["impact"], arc["fps"]
     s.SetTimeCodesPerSecond(fps)
     s.SetFramesPerSecond(fps)
@@ -150,12 +169,17 @@ def write_swing(original, path, arc, *, kg=78.0, work=0.0, soil_at=0.004):
     ticks = np.unique(
         np.r_[
             np.arange(593),
-            impact + np.arange(-1, 10, 1 / 32),
+            impact + detail,
             impact + np.array([-1, 1]) / 128,
         ]
     )
     lag, flex = response(
-        (ticks - impact) / fps, arc["impact_result"], sum(parts.values()), work, soil_at
+        (ticks - impact) / fps,
+        arc["impact_result"],
+        sum(parts.values()),
+        work,
+        soil_at,
+        coupling_s=coupling,
     )
     times = ticks - lag * fps
     if not np.all(np.diff(times) > 0):
@@ -168,7 +192,7 @@ def write_swing(original, path, arc, *, kg=78.0, work=0.0, soil_at=0.004):
                     if tick == int(tick) or tick >= impact - 1:
                         target.Set(a.Get(key), tick)
     equipment = UsdGeom.Xformable(src.GetPrimAtPath("/Equipment"))
-    _contact_tangents(equipment, ticks, times, flex, arc)
+    _contact_tangents(equipment, ticks, times, flex, arc, variant_club or "7i")
     # Carry the axial part with the grip and shoulder girdle. A smoothstep
     # centreline of length L has excess arc length ~0.6*deflection^2/L.
     # Shorten its projection by this amount, avoiding axial shaft stretch.
@@ -232,7 +256,7 @@ def write_swing(original, path, arc, *, kg=78.0, work=0.0, soil_at=0.004):
         phase_lag_ms=1000 * lag[-1],
         peak_tip_mm=np.linalg.norm([d for _, d in local], axis=1).max() * 1000,
         peak_handle_mm=max(handle) * 1000,
-        coupling_ms=4,
+        coupling_ms=round(coupling * 1000),
         recovery_ms=65,
         soil_at_ms=soil_at * 1000,
         soil_work_j=work,
