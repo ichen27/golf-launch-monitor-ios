@@ -148,6 +148,8 @@ accuracy from agreement between the engine and its exported positions.
 
 ## Individual TrackMan flights in Omniverse
 
+Keep the source selections as a control. For separate studies, [apply documented club corrections](TRACKMAN-CLUB-CORRECTIONS.md) or [compare a normalized range air calibration](RANGE-AIR.md). Neither option changes the approved motion packages.
+
 Install the same OpenUSD bindings, Python 3.13 environment and pinned Arc Lab
 checkout used for the material review. Supply private TrackMan virtual range
 activity JSON files or a Trackman-Shots.csv containing raw and normalized

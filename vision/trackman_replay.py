@@ -1,6 +1,6 @@
 """Bake a private, review-only set of normalized range replays.
 
-python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--club-corrections CSV] [--golf-study PROFILE] [--setup-map CSV]
+python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--club-corrections CSV] [--golf-study PROFILE] [--range-air JSON] [--setup-map CSV]
 """
 
 import argparse
@@ -38,6 +38,8 @@ def forward(arc, records, profile):
     payload = {"requests": requests}
     if "golfStudy" in profile:
         payload["study"] = profile["golfStudy"]
+    if "rangeAir" in profile:
+        payload["rangeAir"] = profile["rangeAir"]
     output = subprocess.run(
         ["node", Path(__file__).with_name("trackman_forward.mjs"), arc],
         input=json.dumps(payload, allow_nan=False),
@@ -155,7 +157,7 @@ def _correction_audit(records, rows):
     ]
 
 
-def bake(scenes, arc, output, records, study=None, setup_map=None):
+def bake(scenes, arc, output, records, study=None, setup_map=None, *, range_air=None):
     accepted = [r for r in records if r["reason"] is None]
     if not accepted:
         raise ValueError("No eligible normalized range shots")
@@ -164,6 +166,13 @@ def bake(scenes, arc, output, records, study=None, setup_map=None):
         raise ValueError("Keep review files outside the release")
     profile = {"ball": "golf"}
     source = _calibration(profile, None, study)
+    if range_air is not None:
+        if study is None:
+            raise ValueError("Range air requires an explicit golf study")
+        air_request = {"ball": "golf"}
+        air_source = _calibration(air_request, range_air)
+        profile["rangeAir"] = air_request["golfAero"]
+        source["range_air_sha256"] = air_source["sha256"]
     setups = registry(profile.get("golfStudy"))
     records, digest = assign(records, setups, setup_map, subset=True)
     if setups:
@@ -221,12 +230,18 @@ def bake(scenes, arc, output, records, study=None, setup_map=None):
             rows.append(row)
     table(output / "Replay.csv", rows)
     contact_note = ""
+    if range_air is not None:
+        source["range_air_version"] = profile["rangeAir"]["version"]
+        contact_note = (
+            f"Optional {source['range_air_version']} adjusts air using each path's own launch. "
+            "It models normalized range outputs only.\n"
+        )
     if contacts:
         counts["ClubContact"] = len(contacts)
         (output / "ClubContact.json").write_text(
             json.dumps(contacts, indent=2, allow_nan=False) + "\n"
         )
-        contact_note = (
+        contact_note += (
             "ClubContact.json maps Replay.csv shots to simulated contact diagnostics.\n"
         )
     if len(accepted) < len(records):
@@ -311,6 +326,9 @@ def main():
     parser.add_argument("exports", nargs="+", type=Path)
     parser.add_argument("--golf-study", type=Path)
     parser.add_argument(
+        "--range-air", type=Path, help="Private normalized-range air response"
+    )
+    parser.add_argument(
         "--club-corrections",
         type=Path,
         help="Private club selection CSV, see docs/TRACKMAN-CLUB-CORRECTIONS.md",
@@ -330,6 +348,7 @@ def main():
                 read_exports(args.exports, club_corrections=args.club_corrections),
                 args.golf_study,
                 args.setup_map,
+                range_air=args.range_air,
             ),
             indent=2,
         )
