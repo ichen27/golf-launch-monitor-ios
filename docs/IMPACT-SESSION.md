@@ -69,6 +69,8 @@ python -m vision.impact_session compare "$OUT/check-audit" "$OUT/control" \
   "$OUT/rotation" "$OUT/scores"
 ```
 
+The frozen rotation protocol excludes `--range-air` and `--club-corrections`. Its plan pins only the original equipment library and row maps. Run any corrected or normalized-air comparison as a separate range study.
+
 `paired.json` checks the revision, library, row maps, equipment, original deliveries and reference fields before comparing the **club-only** paths. Both successful simulations are required for a pair. Inspect each arm's failed rows even when mean error improves. A missing lab outcome still permits a landing comparison. `landingYd` is distance to the normalized range first landing in yards. It is a virtual reference. The measured-launch paths never enter this score.
 
 The remaining errors use synchronized lab measurements. Rows report simulated minus observed values. Group metrics report mean absolute error and paired count. Inspect `trackmanMinusSurveyMm` for mismatched rows or offset conventions before interpreting a difference. The two components are toe and height. Ball speed in mph uses the independently observed 3D ball track. Head rates use the shaft's body-frame `headRadS` in normal, toe, up order, in rad/s. Approach and separation use m/s, ball translation energy uses joules, and restitution and energy fractions are dimensionless. Use the full energy fraction only where spin was measured. Check axis signs, surface survey, timing and head inertia before interpreting small changes. Reserve a new date for any subsequent revisions.

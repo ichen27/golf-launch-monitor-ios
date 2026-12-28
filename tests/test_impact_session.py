@@ -479,6 +479,26 @@ class CompareTests(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(reversed(table) if on else table)
 
+    def test_reject_extra_range_settings_outside_the_frozen_plan(self):
+        for folder in (self.control, self.rotation):
+            path = folder / "Review.json"
+            raw = path.read_bytes()
+            for key, value in (
+                ("range_air_version", "normalized-range-air-v1"),
+                ("range_air_sha256", "a" * 64),
+                ("club_corrections", {"map_sha256": ["a" * 64]}),
+            ):
+                review = json.loads(raw)
+                section = review if key == "club_corrections" else review["profile"]
+                section[key] = value
+                path.write_text(json.dumps(review))
+                with (
+                    self.subTest(arm=folder.name, field=key),
+                    self.assertRaisesRegex(ValueError, "does not pin"),
+                ):
+                    compare(self.session, self.control, self.rotation)
+                path.write_bytes(raw)
+
     def test_paired_landing_and_measured_errors_share_the_eligible_rows(self):
         out = self.session / "paired"
         main(
