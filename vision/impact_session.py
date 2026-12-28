@@ -356,8 +356,12 @@ def _review(folder, session, name, plan, mapped):
     if {
         "range_air_version",
         "range_air_sha256",
+        "impact_response_version",
+        "impact_response_sha256",
     } & profile.keys() or "club_corrections" in review:
-        raise ValueError("Impact protocol does not pin range air or club corrections")
+        raise ValueError(
+            "Impact protocol does not pin range air, impact response or club corrections"
+        )
     digest = hashlib.sha256((session / f"{name}.csv").read_bytes()).hexdigest()
     if (
         review["engine_sha256"] != plan["engineSha256"]

@@ -54,3 +54,7 @@ sign cannot affect the multipliers. The pinned solver checks the resulting
 aerodynamic properties and integrates at 480 Hz. There is no endpoint
 adjustment. The model is empirical and limited to calm, level range shots.
 Do not apply it to wind, terrain, foam balls or shots with barriers.
+
+For a separate contact study, see [Impact response](IMPACT-RESPONSE.md).
+With both settings enabled, the contact calibration runs first. Each path
+then evaluates air from its own outgoing ball state.

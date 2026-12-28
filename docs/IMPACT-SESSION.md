@@ -69,7 +69,7 @@ python -m vision.impact_session compare "$OUT/check-audit" "$OUT/control" \
   "$OUT/rotation" "$OUT/scores"
 ```
 
-The frozen rotation protocol excludes `--range-air` and `--club-corrections`. Its plan pins only the original equipment library and row maps. Run any corrected or normalized-air comparison as a separate range study.
+The frozen rotation protocol excludes `--range-air`, `--impact-response` and `--club-corrections`. Its plan pins only the original equipment library and row maps. Run any corrected or normalized-air comparison as a separate range study.
 
 `paired.json` checks the revision, library, row maps, equipment, original deliveries and reference fields before comparing the **club-only** paths. Both successful simulations are required for a pair. Inspect each arm's failed rows even when mean error improves. A missing lab outcome still permits a landing comparison. `landingYd` is distance to the normalized range first landing in yards. It is a virtual reference. The measured-launch paths never enter this score.
 

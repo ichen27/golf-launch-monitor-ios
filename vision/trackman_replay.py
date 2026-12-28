@@ -1,6 +1,6 @@
 """Bake a private, review-only set of normalized range replays.
 
-python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--club-corrections CSV] [--golf-study PROFILE] [--range-air JSON] [--setup-map CSV]
+python -m vision.trackman_replay RELEASE ARC NEW_DIR EXPORT... [--club-corrections CSV] [--golf-study PROFILE] [--range-air JSON] [--impact-response JSON] [--setup-map CSV]
 """
 
 import argparse
@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .equipment_study import assign, registry, setup_metadata
-from .material_review import _calibration
+from .material_review import _calibration, read_calibration
 from .omni_eval import RELEASE
 from .review_output import review_output
 from .trackman_compare import build_comparison
@@ -39,8 +39,9 @@ def forward(arc, records, profile):
     payload = {"requests": requests}
     if "golfStudy" in profile:
         payload["study"] = profile["golfStudy"]
-    if "rangeAir" in profile:
-        payload["rangeAir"] = profile["rangeAir"]
+    for field in ("rangeAir", "impactResponse"):
+        if field in profile:
+            payload[field] = profile[field]
     output = subprocess.run(
         ["node", Path(__file__).with_name("trackman_forward.mjs"), arc],
         input=json.dumps(payload, allow_nan=False),
@@ -158,7 +159,17 @@ def _correction_audit(records, rows):
     ]
 
 
-def bake(scenes, arc, output, records, study=None, setup_map=None, *, range_air=None):
+def bake(
+    scenes,
+    arc,
+    output,
+    records,
+    study=None,
+    setup_map=None,
+    *,
+    range_air=None,
+    impact_response=None,
+):
     accepted = [r for r in records if r["reason"] is None]
     if not accepted:
         raise ValueError("No eligible normalized range shots")
@@ -170,10 +181,13 @@ def bake(scenes, arc, output, records, study=None, setup_map=None, *, range_air=
     if range_air is not None:
         if study is None:
             raise ValueError("Range air requires an explicit golf study")
-        air_request = {"ball": "golf"}
-        air_source = _calibration(air_request, range_air)
-        profile["rangeAir"] = air_request["golfAero"]
-        source["range_air_sha256"] = air_source["sha256"]
+        profile["rangeAir"], source["range_air_sha256"] = read_calibration(range_air)
+    if impact_response is not None:
+        if study is None:
+            raise ValueError("Impact response requires an explicit golf study")
+        profile["impactResponse"], source["impact_response_sha256"] = read_calibration(
+            impact_response
+        )
     setups = registry(profile.get("golfStudy"))
     records, digest = assign(records, setups, setup_map, subset=True)
     if setups:
@@ -242,6 +256,12 @@ def _write_reviews(scenes, arc, output, records, accepted, profile, source, setu
         contact_note = (
             f"Optional {source['range_air_version']} adjusts air using each path's own launch. "
             "It models normalized range outputs only.\n"
+        )
+    if "impactResponse" in profile:
+        source["impact_response_version"] = profile["impactResponse"]["version"]
+        contact_note += (
+            "Club uses a bounded delivery-dependent calibration before contact. "
+            "Launch and Matched bypass this calibration.\n"
         )
     if contacts:
         counts["ClubContact"] = len(contacts)
@@ -336,6 +356,9 @@ def main():
         "--range-air", type=Path, help="Private normalized-range air response"
     )
     parser.add_argument(
+        "--impact-response", type=Path, help="Private single-setup contact response"
+    )
+    parser.add_argument(
         "--club-corrections",
         type=Path,
         help="Private club selection CSV, see docs/TRACKMAN-CLUB-CORRECTIONS.md",
@@ -356,6 +379,7 @@ def main():
                 args.golf_study,
                 args.setup_map,
                 range_air=args.range_air,
+                impact_response=args.impact_response,
             ),
             indent=2,
         )

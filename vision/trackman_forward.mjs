@@ -1,4 +1,5 @@
 // Each simulation sees either a launch or a delivery. No endpoints enter this bridge.
+import { checkImpactResponse, impactResponse } from './impact_response.mjs'
 import { checkRangeAir, rangeAir } from './range_air.mjs'
 import { readFileSync } from 'node:fs'
 import { loadEngine, revision } from './material_replay.mjs'
@@ -6,9 +7,10 @@ import { equipmentStudy } from './equipment_study.mjs'
 
 const engine = await loadEngine(process.argv[2])
 const { createShot, golfStudy, simulateShot } = engine
-const { requests, study: profile, rangeAir: airProfile } = JSON.parse(readFileSync(0, 'utf8'))
+const { requests, study: profile, rangeAir: airProfile, impactResponse: responseFile } = JSON.parse(readFileSync(0, 'utf8'))
 const defaults = { fps: 240, ball: 'golf', surface: 'fairway' }
 const coefficients = airProfile === undefined ? null : checkRangeAir(airProfile)
+const response = responseFile === undefined ? null : checkImpactResponse(profile, responseFile)
 const select = equipmentStudy(engine, profile)
 let study = profile
 let withGeometry
@@ -71,6 +73,7 @@ const simulations = requests.map((request) => {
     options = golfStudy(options, setup?.flight ?? flight)
   }
   try {
+    if (response && request.delivery) options = impactResponse(options, response)
     if (coefficients) options = rangeAir(engine, options, coefficients)
     const result = simulateShot(options)
     if (setup) result.setupId = setup.id

@@ -45,6 +45,19 @@ def _request(level, ball):
     )
 
 
+def read_calibration(path):
+    """Read a private JSON input, rejecting duplicate fields at every depth."""
+
+    def unique(items):
+        values = dict(items)
+        if len(values) != len(items):
+            raise ValueError("Duplicate golf calibration key")
+        return values
+
+    raw = Path(path).read_bytes()
+    return json.loads(raw, object_pairs_hook=unique), hashlib.sha256(raw).hexdigest()
+
+
 def _calibration(request, golf_aero, golf_study=None):
     if golf_aero is not None and golf_study is not None:
         raise ValueError("Choose a golf study or a separate aerodynamic calibration")
@@ -53,21 +66,13 @@ def _calibration(request, golf_aero, golf_study=None):
     if request["ball"] != "golf":
         raise ValueError("A golf calibration cannot be used for foam")
 
-    def unique(items):
-        values = dict(items)
-        if len(values) != len(items):
-            raise ValueError("Duplicate golf calibration key")
-        return values
-
     study = golf_study is not None
-    raw = Path(golf_study if study else golf_aero).read_bytes()
     # The pinned Arc Lab engine owns the schema and numeric limits.
-    request["golfStudy" if study else "golfAero"] = json.loads(
-        raw, object_pairs_hook=unique
-    )
+    profile, digest = read_calibration(golf_study if study else golf_aero)
+    request["golfStudy" if study else "golfAero"] = profile
     return {
         "kind": "private-golf-study" if study else "private-golf",
-        "sha256": hashlib.sha256(raw).hexdigest(),
+        "sha256": digest,
     }
 
 

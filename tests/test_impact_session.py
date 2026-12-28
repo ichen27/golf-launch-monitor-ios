@@ -484,6 +484,8 @@ class CompareTests(unittest.TestCase):
             path = folder / "Review.json"
             raw = path.read_bytes()
             for key, value in (
+                ("impact_response_version", "impact-response-v1"),
+                ("impact_response_sha256", "a" * 64),
                 ("range_air_version", "normalized-range-air-v1"),
                 ("range_air_sha256", "a" * 64),
                 ("club_corrections", {"map_sha256": ["a" * 64]}),
