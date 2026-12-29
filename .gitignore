@@ -49,3 +49,7 @@ iOS/Fixtures/PrecisionNet.bin
 
 # Local simulator test input with private movie paths and raw pixels
 /iOS/Tests/.rtx-replay
+
+# Private impact inventories and surveyed club geometry
+shots.jsonl
+surveys.json

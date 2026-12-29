@@ -25,3 +25,7 @@ Search the [Coastal Kit inventory](examples/kit/README.md) before building scene
 Apply [the scale guide](docs/GOLF-SCALE.md) to every new game mode, asset, replay and camera. Use metres for physical dimensions and convert once for yard-based scenes. The regulation ball stays 42.67 mm across throughout play. Use the tracer or a screen marker for visibility. Preserve the same distance per pixel on both map axes and in tap handling.
 
 Run `node --test course/unity.test.js` for scale changes. Use **SwingScope → Validate golf scale** in Unity to check the imported mesh and cameras. Every player build runs this validation. Add checks for new equipment and map formats. Document the measurement source and reason for any intentional change to the reference dimensions.
+
+## Shared simulator research
+
+Read [the impact protocol](docs/IMPACT-EVIDENCE.md) before changing physics, data selection or launch models. Use one input inventory and date split across Dimple and Arc Lab. Record the experiment, owner, files, data version and base revision before work, then hand off the actual results, failures and next dependency. Reconcile concurrent changes before publishing. Prior replay filters and universal clubface limits belong to historical baselines. Never use them to delete evidence or set the new learning population.
