@@ -23,6 +23,25 @@ OUTPUTS = (
 )
 
 
+def valid_launch(shots):
+    """Forward airborne domain of launch(), one boolean per shot."""
+    x = np.atleast_2d(np.asarray(shots, dtype=float))
+    if x.ndim != 2 or x.shape[1] != 5:
+        raise ValueError("Expected five launch inputs per shot")
+    speed, elevation, heading, rpm, tilt = x.T
+    return (
+        np.isfinite(x).all(1)
+        & (speed > 0)
+        & (speed <= 230)
+        & (elevation > 0)
+        & (elevation < 90)
+        & (abs(heading) < 90)
+        & (rpm >= 0)
+        & (rpm <= 16000)
+        & (abs(tilt) <= 180)
+    )
+
+
 def launch(shots):
     s = np.atleast_2d(np.asarray(shots, dtype=float))
     if s.ndim != 2 or s.shape[1] != 5 or not len(s) or not np.isfinite(s).all():
@@ -30,13 +49,7 @@ def launch(shots):
             "Expected finite rows of speed, elevation, direction, rpm, tilt"
         )
     speed, elevation, heading, rpm, tilt = s.T
-    if (
-        np.any((speed <= 0) | (speed > 230))
-        or np.any((elevation <= 0) | (elevation >= 90))
-        or np.any(abs(heading) >= 90)
-        or np.any((rpm < 0) | (rpm > 16000))
-        or np.any(abs(tilt) > 180)
-    ):
+    if not valid_launch(s).all():
         raise ValueError("Shot outside forward, airborne simulation bounds")
     a, b, c = np.deg2rad([elevation, heading, tilt])
     forward = np.array([np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a)])
@@ -132,9 +145,16 @@ def step(p, v, t, dt, axis, surface, params):
 
 
 def simulate(
-    shots, params=INITIAL, dt=0.01, trajectory=None, *, tee_m=0.0, include_forward=False
+    shots,
+    params=INITIAL,
+    dt=0.01,
+    trajectory=None,
+    *,
+    tee_m=0.0,
+    include_forward=False,
+    include_speed=False,
 ):
-    """Return OUTPUTS at first landing, optionally appending signed forward yards."""
+    """Return OUTPUTS at first landing, then optional forward yards and speed in m/s."""
     v, axis, surface = launch(shots)
     if isinstance(params, FoamAir):
         params = params.prepare(v.shape[1])
@@ -152,7 +172,7 @@ def simulate(
     if not np.all((p[2] >= 0) & (p[2] <= 0.09)):
         raise ValueError("Invalid height above level landing surface")
     n = v.shape[1]
-    result = np.zeros((n, 6 if include_forward else 5))
+    result = np.zeros((n, 5 + int(include_forward) + int(include_speed)))
     peak = p[2].copy()
     active = np.ones(n, bool)
     if trajectory is not None:
@@ -187,6 +207,8 @@ def simulate(
             if include_forward:
                 # A forward launch can still curve behind the starting line.
                 result[hit, 5] = end[0] / 0.9144
+            if include_speed:
+                result[hit, -1] = np.hypot(horizontal, speed[2])
             active[hit] = False
             if trajectory is not None:
                 trajectory.append(
