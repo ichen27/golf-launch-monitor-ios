@@ -1,5 +1,7 @@
 # From a measured club delivery to a Lead horizontal image sequence
 
+[Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). This page records the earlier synthetic pilot and its frozen inputs.
+
 This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5× Ultra Wide, 240 Hz**. It is designed to test a change in the physical response on the same source swing. Training and scoring use different snapshots. No camera weights, app defaults or approved detector inputs are replaced.
 
 ## What runs where

@@ -1,0 +1,11 @@
+#usda 1.0
+over "World" {
+    over "Venue" {
+        over "Set" {
+            over "Sun" {
+                float inputs:intensity = 2
+            }
+            over "Sky" (active = false) {}
+        }
+    }
+}
