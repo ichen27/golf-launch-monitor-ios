@@ -2,7 +2,7 @@
 
 Open [index.html](index.html) from a checkout for the interactive comparison. Use the divider or drag either close-up to move both. The [11-second drive](Drive.mp4) shows the previous course on the left and the revision on the right. First contact is at 7.5 seconds.
 
-**Previous** is the [near-turf study at e158c28](https://github.com/ichen27/golf-launch-monitor-ios/tree/e158c28/examples/range/turf). Both versions include its sharper landing grass. These are Unity Editor captures of the same simulated drive. No iPhone performance was measured.
+**Previous** is the [near-turf study at e158c28](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/e158c28/examples/range/turf). Both versions include its sharper landing grass. These are Unity Editor captures of the same simulated drive. No iPhone performance was measured.
 
 | View | Previous | Revised | What to look for |
 | --- | --- | --- | --- |

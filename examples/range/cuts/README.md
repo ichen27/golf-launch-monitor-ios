@@ -4,7 +4,7 @@
 
 For the full comparison, open [index.html](index.html). Choose a grass sample, move the divider, then drag either close-up to pan both images. [Watch the drive](Drive.mp4) to see the same shot from address to rest. First contact is at 7.5 seconds.
 
-The previous version is [the four-refinement study at cbcea09](https://github.com/ichen27/golf-launch-monitor-ios/tree/cbcea09/examples/range/refinements). Each pair uses the same location, ball dimensions, lighting setup and camera pose. The seven close-ups use inspection cameras and a regulation ball placed on the actual range mesh. Camera distance varies between lies, from 0.87 to 1.36 yards. The drive uses the existing [simulated camera and ball track](../turf/capture/frames.json) with 235.5 yards of carry and an illustrative roll to 247.4 yards.
+The previous version is [the four-refinement study at cbcea09](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cbcea09/examples/range/refinements). Each pair uses the same location, ball dimensions, lighting setup and camera pose. The seven close-ups use inspection cameras and a regulation ball placed on the actual range mesh. Camera distance varies between lies, from 0.87 to 1.36 yards. The drive uses the existing [simulated camera and ball track](../turf/capture/frames.json) with 235.5 yards of carry and an illustrative roll to 247.4 yards.
 
 | View | Key | Previous | Revised | Look for |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ The previous version is [the four-refinement study at cbcea09](https://github.co
 | Landing | 180 | [Image](before/landing.jpg) | [Image](after/landing.jpg) | First bounce at the end of the tracer |
 | Tee | 0 | [Image](before/tee.jpg) | [Image](after/tee.jpg) | Short grass between the markers |
 
-The comparison above preserves the first dense version at [245b74f](https://github.com/ichen27/golf-launch-monitor-ios/tree/245b74f/examples/range/cuts). The [background comparison](../distance/README.md) follows the grass farther away from the ball.
+The comparison above preserves the first dense version at [245b74f](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/245b74f/examples/range/cuts). The [background comparison](../distance/README.md) follows the grass farther away from the ball.
 
 ## How the grass works
 

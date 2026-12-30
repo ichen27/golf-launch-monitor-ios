@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-REPO = "ichen27/golf-launch-monitor-ios"
+REPO = "ichen27/physics-informed-ml-golf-sim"
 ORIGIN = f"https://github.com/{REPO}.git"
 STATE = Path(__file__).resolve().parent
 PENDING = STATE / "pending"

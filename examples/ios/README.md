@@ -10,11 +10,11 @@ Tap the club to open the picker. Tap a tile to select it and return to the camer
 
 [Open the tee height editor example](club-selection/tee.png). The 34 mm gap is an example for Driver. Use the measured height for your setup.
 
-Captured on Dimple iPhone 18 Pro in the simulator at [9680afb](https://github.com/ichen27/golf-launch-monitor-ios/commit/9680afb6579d3dcd4c19aa74e2ba122eb87f5b1a). The app binary, Unity framework UUID and scene data matched the build and export. These screens use simulated camera input. The isolated tee editor has a blank background.
+Captured on Dimple iPhone 18 Pro in the simulator at [9680afb](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/9680afb6579d3dcd4c19aa74e2ba122eb87f5b1a). The app binary, Unity framework UUID and scene data matched the build and export. These screens use simulated camera input. The isolated tee editor has a blank background.
 
 ## Play, Progress and Me
 
-Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launch-monitor-ios/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
+Portrait simulator captures from [a82a673](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
 
 | Play | Progress | Me | First practice |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Enter the camera height in decimal feet, choose a ball and follow [the setup gui
 | --- | --- | --- |
 | ![Regulation ball settings](cameras/behind-regulation.png) | ![Foam ball settings](cameras/behind-foam.png) | ![Hitting zone and marked mat line](cameras/behind-alignment.png) |
 
-Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/golf-launch-monitor-ios/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
+Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
 
 ## Earlier landscape screens
 
