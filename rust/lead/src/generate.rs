@@ -306,12 +306,34 @@ pub fn run(
     let text = String::from_utf8(checked(shots, &receipt["shots_sha256"])?)?;
     let fold_bytes = fs::read(folds)?;
     let (shots, counts) = source::read(&text, &serde_json::from_slice(&fold_bytes)?)?;
-    let bank = templates(pilot, package_dir, &receipt["fit_sha256"])?;
+    let historical = receipt["historical"] == true;
+    let mut template_hash = receipt["fit_sha256"].clone();
+    if historical {
+        checked(
+            &pilot.join("collection.json"),
+            &json!("8ff57ff9691bc35637a11c36cf712b7f0941e3bb2b45305a37c5a70e5fe6427e"),
+        )?;
+        checked(
+            folds,
+            &json!("f352eeb42b5652b591315c6a088305d08e4aec9f93557c87c006aec21229489c"),
+        )?;
+        template_hash = json!("c7372396aaf13ec0f7622cd799fed558d9b4f966d2d7320146a5a6d7ab51f802");
+    }
+    let mut bank = templates(pilot, package_dir, &template_hash)?;
+    if historical {
+        for template in bank.values_mut().flatten() {
+            template.scene["model_sha256"] = receipt["fit_sha256"].clone();
+        }
+    }
     fs::create_dir(root)?;
     fs::create_dir(root.join("scenes"))?;
     let mut cases = vec![];
     let mut rejects = vec![];
     for (n, shot) in shots.iter().enumerate() {
+        if historical && shot.fold == -1 {
+            continue;
+        }
+        let raised = raised || (historical && n % 4 >= 2);
         for &head in shot.heads {
             let options = bank
                 .get(&(head.to_owned(), shot.split.to_owned()))
@@ -330,7 +352,7 @@ pub fn run(
         }
     }
     let summary = json!({"schema":"dimple-lead-delivery-set-v2","review_only":true,
-        "split_scope":"synthetic vision only; the frozen generation model includes all historical dates",
+        "historical":historical,"split_scope":if historical {"vision development only, physics through Dec 15, omit transfer dates"} else {"synthetic vision only; the frozen generation model includes all historical dates"},
         "model_sha256":receipt["fit_sha256"],"shots_sha256":receipt["shots_sha256"],
         "folds_sha256":sha(&fold_bytes),"pilot_sha256":sha(&fs::read(pilot.join("collection.json"))?),
         "counts":counts,"cases":cases,"rejections":rejects});
@@ -344,5 +366,43 @@ pub fn run(
     if cases.is_empty() {
         return Err("no generated scenes, inspect rejections".into());
     }
+    Ok(())
+}
+
+// Assemble the same parameter layouts from the historical transfer freeze.
+// The existing camera pilot supplies only USD assets and camera placements.
+pub fn early(runs: &Path, fit_dir: &Path) -> Result<()> {
+    let read = |file: &str, hash: &str| -> Result<Value> {
+        Ok(serde_json::from_slice(&checked(
+            &runs.join(file),
+            &json!(hash),
+        )?)?)
+    };
+    let response = read(
+        "response-01/frozen.json",
+        "5508ec1c11ec5f1bc5d83cb900269ecbf967afbec5916ca4b12007f605d8a288",
+    )?;
+    let models = read(
+        "dec29-04/frozen.json",
+        "0edf1806add5cdd45b191928de0d8aea3ed1ef4ad31fba399dfa14ee2c0e771f",
+    )?;
+    let mut fit = json!({"schema":"dimple-lead-fit-v1","generation_only":true,"flight":{"air":models["models"]["air"],"ground":models["models"]["ground"],"through":models["last_date"]}});
+    for head in ["tsi3", "stealth_plus", "pro241"] {
+        let r = &response[head];
+        let iron = head == "pro241";
+        let variant = if iron { "residual_load" } else { "combined" };
+        fit["choices"][head] = json!(variant);
+        fit["heads"][head] = json!({"variant":variant,"base":r["base"],"parameters":r["maps"][if iron {"load"} else {"combined"}]});
+        if iron {
+            fit["heads"][head]["spin"] = r["spin"].clone();
+        }
+    }
+    fs::create_dir(fit_dir)?;
+    let digest = write_json(fit_dir.join("fit.json"), &fit)?;
+    write_json(
+        fit_dir.join("receipt.json"),
+        &json!({"fit_sha256":digest,"historical":true,
+        "shots_sha256":"a51fa8723083877ae52fffaccd8d398e080110b0eb2cc2c054d0096b2ba0fa4a"}),
+    )?;
     Ok(())
 }

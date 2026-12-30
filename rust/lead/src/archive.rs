@@ -122,7 +122,7 @@ fn check_frames(scene: &Value) -> Result<(bool, f64), String> {
     ))
 }
 
-fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
     if luma.len() != COUNT * WIDTH * HEIGHT {
         return Err("expected 37 full-range 960 × 540 luma frames".into());
     }

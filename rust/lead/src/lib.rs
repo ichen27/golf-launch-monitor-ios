@@ -1,7 +1,13 @@
 pub mod archive;
 pub mod camera;
+pub mod compact;
+pub mod field;
 pub mod flight;
+pub mod fusion;
 pub mod impact;
 pub mod motion;
 pub mod package;
+pub mod score;
+pub mod solve;
 pub mod source;
+pub mod tracker;

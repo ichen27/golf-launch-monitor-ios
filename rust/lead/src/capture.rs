@@ -220,9 +220,18 @@ pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
     fs::write(tmp.join("storm.usda"), include_str!("storm.usda"))?;
     fs::write(tmp.join("mask.usda"), include_str!("mask.usda"))?;
     let mut reviews = Vec::new();
-    for mut pool in groups.into_values() {
+    for ((split, head), mut pool) in groups {
         pool.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for j in samples(pool.len(), limit) {
+        let early = book["historical"] == true;
+        let count = if early && split == "dev" {
+            limit.min(4)
+        } else {
+            limit
+        };
+        for mut j in samples(pool.len(), count) {
+            if early && head == "stealth_plus" {
+                j = (j + 1) % pool.len();
+            }
             let item = pool[j].1;
             let dir = root.join("scenes").join(string(&item["id"])?);
             let mut scene: Value =
