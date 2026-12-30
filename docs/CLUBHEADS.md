@@ -2,6 +2,8 @@
 
 This opt-in [impact model](../vision/clubheads/model.py) tests the Titleist TSi3, a TaylorMade Stealth Plus scenario and the Mizuno Pro 241 **7-iron** on the same club deliveries as the [hybrid control](HYBRID-IMPACT.md). The driver scenarios are alternatives for the same observations. Neither the club label nor the measured delivery identifies a particular retail head. Keep the underlying shot records, fits and CT viewer captures private.
 
+[Contact response and solver comparison](CONTACT-RESPONSE.md) · [Lead horizontal generation and prospective scoring](LEAD-PHYSICS.md)
+
 ## Try a strike
 
 Use the [project environment](../README.md) and run this from the source root. It uses the mechanical prior without fitted weights. Outputs are ball speed in mph, launch and direction in degrees, spin in rpm and spin axis in degrees. The two drives have identical deliveries.
