@@ -128,39 +128,53 @@ fn studio(view: &Value, shot: &Value, key: usize, player: &str) -> Result<String
     let faces: Vec<_> = (0..50)
         .flat_map(|i| [0, 1, 3, 2].map(|k| 2 * i + k))
         .collect();
-    let mut out=String::from("#usda 1.0\n(\n defaultPrim = \"World\"\n metersPerUnit = 1\n upAxis = \"Z\"\n startTimeCode = 0\n endTimeCode = 0\n)\ndef Xform \"World\" {\ndef Scope \"Looks\" {\n");
+    // Align primitive definitions with usdcat's four-space hierarchy so the
+    // same geometry reader can inspect the authored and flattened layers.
+    let mut out = String::from(
+        r#"#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+    startTimeCode = 0
+    endTimeCode = 0
+)
+def Xform "World" {
+    def Scope "Looks" {
+"#,
+    );
     for (name, color, rough) in [
         ("Sweep", "(0.094,0.115,0.148)", 0.89),
         ("Ball", "(0.94,0.94,0.91)", 0.46),
     ] {
         writeln!(
             out,
-            r#"def Material "{name}" {{
- token outputs:surface.connect = </World/Looks/{name}/Surface.outputs:surface>
- def Shader "Surface" {{
-  uniform token info:id = "UsdPreviewSurface"
-  color3f inputs:diffuseColor = {color}
-  float inputs:roughness = {rough}
-  token outputs:surface
- }}
-}}"#
+            r#"        def Material "{name}" {{
+            token outputs:surface.connect = </World/Looks/{name}/Surface.outputs:surface>
+            def Shader "Surface" {{
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = {color}
+                float inputs:roughness = {rough}
+                token outputs:surface
+            }}
+        }}"#
         )
         .unwrap();
     }
-    out.push_str("}\n");
+    out.push_str("    }\n");
     for (name, intensity, rgb, a, tilt, yaw) in [
         ("Key", 1050, "(1,0.94,0.85)", 20, 46, -44),
         ("Rim", 545, "(0.72,0.86,1)", 29, 45, 136),
     ] {
         writeln!(
             out,
-            r#"def DistantLight "{name}" {{
- float inputs:intensity = {intensity}
- color3f inputs:color = {rgb}
- float inputs:angle = {a}
- float3 xformOp:rotateXYZ = ({tilt},0,{yaw})
- uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
-}}"#
+            r#"    def DistantLight "{name}" {{
+        float inputs:intensity = {intensity}
+        color3f inputs:color = {rgb}
+        float inputs:angle = {a}
+        float3 xformOp:rotateXYZ = ({tilt},0,{yaw})
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }}"#
         )
         .unwrap()
     }
@@ -170,34 +184,34 @@ fn studio(view: &Value, shot: &Value, key: usize, player: &str) -> Result<String
     };
     writeln!(
         out,
-        r#"def DomeLight "Fill" {{
- float inputs:intensity = 355
- color3f inputs:color = (0.82,0.91,1)
-}}
-def Mesh "Sweep" (prepend apiSchemas = ["MaterialBindingAPI"]) {{
- rel material:binding = </World/Looks/Sweep>
- point3f[] points = [{}]
- normal3f[] normals = [{}] (interpolation = "vertex")
- int[] faceVertexCounts = {:?}
- int[] faceVertexIndices = {faces:?}
- uniform token subdivisionScheme = "none"
- {}
-}}
-def Sphere "Ball" (prepend apiSchemas = ["MaterialBindingAPI"]) {{
- rel material:binding = </World/Looks/Ball>
- double radius = {RADIUS}
- {ball}
-}}
-def Camera "Camera" {{
- float horizontalAperture = {APERTURE}
- float verticalAperture = {APERTURE}
- token projection = "perspective"
- float2 clippingRange = (0.05,120)
- float fStop = 0
- float focalLength = {focal}
- {}
-}}
-{player}
+        r#"    def DomeLight "Fill" {{
+        float inputs:intensity = 355
+        color3f inputs:color = (0.82,0.91,1)
+    }}
+    def Mesh "Sweep" (prepend apiSchemas = ["MaterialBindingAPI"]) {{
+        rel material:binding = </World/Looks/Sweep>
+        point3f[] points = [{}]
+        normal3f[] normals = [{}] (interpolation = "vertex")
+        int[] faceVertexCounts = {:?}
+        int[] faceVertexIndices = {faces:?}
+        uniform token subdivisionScheme = "none"
+        {}
+    }}
+    def Sphere "Ball" (prepend apiSchemas = ["MaterialBindingAPI"]) {{
+        rel material:binding = </World/Looks/Ball>
+        double radius = {RADIUS}
+        {ball}
+    }}
+    def Camera "Camera" {{
+        float horizontalAperture = {APERTURE}
+        float verticalAperture = {APERTURE}
+        token projection = "perspective"
+        float2 clippingRange = (0.05,120)
+        float fStop = 0
+        float focalLength = {focal}
+        {}
+    }}
+    {player}
 }}"#,
         vertices(&points),
         vertices(&normals),
@@ -458,47 +472,51 @@ mod tests {
         for mode in ["front", "line", "angle"] {
             let view = &c["views"][mode];
             let source = studio(view, &shot, 79, "")?;
+            let check = |layer: &str| -> Result<()> {
+                let nodes = prims(layer)?;
+                let node = |name: &str| {
+                    nodes
+                        .iter()
+                        .find(|n| n.path == format!("/World/{name}"))
+                        .ok_or_else(|| format!("missing /World/{name} in {mode} studio"))
+                };
+                let src = node("Camera")?;
+                let m = DMat4::from_cols_array(&values(src.get("xformOp:transform")?)?);
+                let f = src.get("focalLength")?.parse::<f64>().map_err(error)?;
+                for [x, y, z] in [
+                    [0., 0., 0.],
+                    [0.1, 1.5, -0.2],
+                    [0.6, 0.5, 1.05],
+                    [-1.26, 1.69, 0.24],
+                ] {
+                    let q = m.inverse().transform_point3(V::new(x, -z, y));
+                    let expected = P::splat(400.) + P::new(q.x, -q.y) * 800. * f / (-36. * q.z);
+                    assert!(project(V::new(x, y, z), view, 800.)?.abs_diff_eq(expected, 2e-5))
+                }
+                let ground = node("Sweep")?;
+                let m = DMat4::from_cols_array(&values(ground.get("xformOp:transform")?)?);
+                for &p in numbers::<f64>(ground.get("points")?)?
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .take(4)
+                {
+                    assert!(m.transform_point3(V::from_array(p)).z.abs() < 1e-9)
+                }
+                assert_eq!(
+                    values::<3>(node("Ball")?.get("xformOp:translate")?)?,
+                    [0.1, -0.82, RADIUS]
+                );
+                Ok(())
+            };
+            check(&source)?;
             #[cfg(target_os = "macos")]
-            let source = {
+            {
                 let dir = tempfile::tempdir().map_err(error)?;
                 let path = dir.path().join("studio.usda");
                 export::save(&path, &source)?;
-                crate::local::geometry::flatten(&path)?
-            };
-            let nodes = prims(&source)?;
-            let node = |name: &str| {
-                nodes
-                    .iter()
-                    .find(|n| n.path == format!("/World/{name}"))
-                    .unwrap()
-            };
-            let src = node("Camera");
-            let m = DMat4::from_cols_array(&values(src.get("xformOp:transform")?)?);
-            let f = src.get("focalLength")?.parse::<f64>().map_err(error)?;
-            for [x, y, z] in [
-                [0., 0., 0.],
-                [0.1, 1.5, -0.2],
-                [0.6, 0.5, 1.05],
-                [-1.26, 1.69, 0.24],
-            ] {
-                let q = m.inverse().transform_point3(V::new(x, -z, y));
-                let expected = P::splat(400.) + P::new(q.x, -q.y) * 800. * f / (-36. * q.z);
-                assert!(project(V::new(x, y, z), view, 800.)?.abs_diff_eq(expected, 2e-5))
+                check(&crate::local::geometry::flatten(&path)?)?;
             }
-            let ground = node("Sweep");
-            let m = DMat4::from_cols_array(&values(ground.get("xformOp:transform")?)?);
-            for &p in numbers::<f64>(ground.get("points")?)?
-                .as_chunks::<3>()
-                .0
-                .iter()
-                .take(4)
-            {
-                assert!(m.transform_point3(V::from_array(p)).z.abs() < 1e-9)
-            }
-            assert_eq!(
-                values::<3>(node("Ball").get("xformOp:translate")?)?,
-                [0.1, -0.82, RADIUS]
-            );
             assert!(studio(view, &shot, 110, "")?.contains("visibility = \"invisible\""));
         }
         Ok(())
