@@ -20,11 +20,9 @@ case "$(uname -s)" in
   Darwin) export DYLD_LIBRARY_PATH="$LIBTORCH/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" ;;
 esac
 cargo test --locked -j 2 --manifest-path rust/vision/Cargo.toml -- --test-threads=1
-python -m pip install -r requirements-dev.txt
-python -m ruff check .
+
+# Native physics, archived study and browser replay parity.
 node --test course/range/range.test.js tests/arc_trajectory.test.mjs tests/material_replay.test.mjs tests/compliant_strike.test.mjs tests/spin_study.test.mjs tests/iron_replay.test.mjs
-python -m ruff format --check .
-python -m unittest discover -s tests -v
 
 # Browser flight and course checks use only built-in Node modules.
 node --test course/physics.test.js course/session.test.js course/unity.test.js

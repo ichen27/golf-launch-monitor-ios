@@ -530,14 +530,7 @@ fn only_immutable_regular_files_reach_an_export() -> Result<()> {
                 .env_clear()
                 .env("PATH", PATH)
                 .env("HOME", &root.0)
-                .args([
-                    "-c",
-                    "user.name=ichen27",
-                    "-c",
-                    "user.email=ivan27chen@gmail.com",
-                    "-c",
-                    "core.hooksPath=/dev/null",
-                ])
+                .args(["-c", "core.hooksPath=/dev/null"])
                 .args(args),
             15,
         )

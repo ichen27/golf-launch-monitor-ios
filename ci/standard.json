@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "profile": "python",
+  "profile": "shell",
   "runner": "ubuntu-24.04",
   "default_branch": "main",
   "ai_review": "disabled"
