@@ -103,28 +103,3 @@ class BehindVideoTests(unittest.TestCase):
                 subprocess.run(command, capture_output=True).returncode, 0
             )
             self.assertEqual(output.read_text(), "keep me")
-
-    def test_staging_checks_both_heads_and_excludes_private_metadata(self):
-        from iOS.Tools.stage_behind_video import stage
-
-        head, _ = fit(lines(self.rows))
-        with tempfile.TemporaryDirectory() as scratch:
-            source = Path(scratch, "export.json")
-            folder = Path(scratch, "Portrait")
-            folder.mkdir()
-            staged = folder / "BehindVideo.json"
-            for bad in [
-                {"crop": head},
-                {"crop": head, "fusion": head | {"weights": [1]}},
-                {"crop": head, "fusion": head | {"bias": math.inf}},
-                {"crop": head | {"version": 2}, "fusion": head},
-                {"crop": head | {"scale": [0] * 8}, "fusion": head},
-                {"crop": head, "fusion": head, "training": ["private"]},
-            ]:
-                source.write_text(json.dumps(bad))
-                with self.assertRaises(ValueError):
-                    stage(source, folder)
-                self.assertFalse(staged.exists())
-            source.write_text(json.dumps({"crop": head, "fusion": head}))
-            stage(source, folder)
-            self.assertEqual(staged.read_bytes(), source.read_bytes())

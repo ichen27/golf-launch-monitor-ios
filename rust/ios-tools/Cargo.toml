@@ -1,0 +1,21 @@
+[package]
+name = "dimple-ios-tools"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+archived-fixtures = []
+brand = ["dep:kurbo", "dep:sigilbuzz", "dep:sigilbuzz-subset", "dep:ttf2woff2", "dep:write-fonts"]
+
+[dependencies]
+csv = "1.4"
+ryu = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+sha2 = "0.10"
+kurbo = { version = "0.13", optional = true }
+sigilbuzz = { version = "0.24", optional = true }
+sigilbuzz-subset = { version = "0.14", optional = true }
+ttf2woff2 = { version = "0.14", default-features = false, optional = true }
+write-fonts = { version = "0.56", features = ["read"], optional = true }

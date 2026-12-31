@@ -335,10 +335,16 @@ The app is named Dimple. Its mark is an orange ball with seven dimples, and the 
 - **Type** — Headlines and large numbers use Fraunces Soft. Controls and body text use the iPhone system font, so they follow the text size chosen in Settings.
 - **Controls** — Controls over the camera or the course are frosted pills that let the scene show through. One orange button on a screen marks the next thing to do.
 
-To regenerate the bundled fonts, wordmark and mark, download the Fraunces, Fraunces Italic and Bricolage Grotesque variable fonts and install `fonttools`, `brotli` and `uharfbuzz`. Then run the generator and redraw the icon.
+To regenerate the bundled fonts, wordmark and mark, download the [Fraunces regular and italic](https://github.com/google/fonts/tree/main/ofl/fraunces) and [Bricolage Grotesque](https://github.com/google/fonts/tree/main/ofl/bricolagegrotesque) variable TTFs. Run the Rust generator from the repository root with a new output directory. Review the files under `brand-output/iOS` and `brand-output/course` before copying the approved assets into the corresponding source folders. Preserve the bundled license files.
 
 ```sh
-python iOS/Tools/brand.py Fraunces.ttf Fraunces-Italic.ttf BricolageGrotesque.ttf
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features brand -- \
+  brand Fraunces.ttf Fraunces-Italic.ttf BricolageGrotesque.ttf brand-output
+```
+
+After updating the source folders, regenerate the icon and course pages.
+
+```sh
 (cd iOS && swift Tools/Icon.swift)
 (cd course && npm ci && npm run build && npm run range)
 ```
