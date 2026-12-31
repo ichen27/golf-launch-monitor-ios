@@ -4,6 +4,8 @@ Dimple is an experimental iPhone launch monitor and golf simulator. A single fix
 
 **[See the iPhone app](examples/ios/README.md)** · [Build with Xcode and Unity](iOS/README.md#unity-graphics-in-swingscope) · [Omniverse training videos](#training-a-shot-detector-with-nvidia-omniverse) · [Try Physics Lab](iOS/Fixtures/PhysicsLab.html) · [Recent development](docs/DEVELOPMENT.md) · [Research and downloads](docs/RESULTS.md)
 
+The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to compare collision models on shared raw observations, preserve partial measurements and check strikes against a measured clubface. [Train and compare hybrid models](docs/HYBRID-TRAINING.md) for impact, flight and rollout, then score a fresh session before refitting.
+
 ![Simulated shot in flight over the course in the iPhone simulator](examples/ios/unity/course-flight.jpg)
 
 The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project. The Xcode project, scheme and bundle identifier still use SwingScope for compatibility. Gameplay requires a matching Unity export. Camera analysis needs [local model files](vision/models/README.md). An unconfigured checkout supports collection and replay. Live capture reliability and accuracy across phones, golfers and locations remain open questions.
@@ -20,9 +22,9 @@ The [Dimple app](iOS/README.md#brand) comes from the SwingScope research project
 
 **Did the golfer hit the ball, or did the club just hide it?** Watch the yellow ball in the middle panel. On the first pass it reappears on the tee. On the second it leaves the frame. The three synchronized views show the same two attempts from **Behind**, **Trail** and **Lead**, left to right.
 
-[![Two slow-motion pitching-wedge passes from three synchronized Omniverse training cameras](examples/omniverse/training/address.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4)
+[![Two slow-motion pitching-wedge passes from three synchronized Omniverse training cameras](examples/omniverse/training/address.gif)](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/training/address.mp4)
 
-[Watch both attempts · 14 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/address.mp4) · [Watch with extra obstruction · 14 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/training/cover.mp4) · [Full gallery and results](examples/omniverse/README.md)
+[Watch both attempts · 14 s](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/training/address.mp4) · [Watch with extra obstruction · 14 s](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/training/cover.mp4) · [Full gallery and results](examples/omniverse/README.md)
 
 For this offline experiment, Omniverse RTX rendered **126,360 views of the impact zone** in Isaac Sim. Each of 1,560 attempts has 27 poses across three cameras. The study covers 39 club labels, ground shots, teed shots, practice passes and misses. Keeping all views of a swing together prevented the model from seeing another angle of a test swing during training.
 
@@ -36,9 +38,9 @@ The [full-shot scene review](docs/OMNI-FULL-SCENE.md) follows one seven-iron swi
 
 **Deprecated for model input.** The following gallery documents earlier rendering work.
 
-[![A rendered seven-iron swing on the fairway with the impact interval slowed down](examples/omniverse/rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4)
+[![A rendered seven-iron swing on the fairway with the impact interval slowed down](examples/omniverse/rtx/swing.gif)](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/swing.mp4)
 
-[Full swing in 1080p](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/swing.mp4) · [Four-part RTX review · 18 s](https://raw.githubusercontent.com/ichen27/golf-launch-monitor-ios/main/examples/omniverse/rtx/review.mp4)
+[Full swing in 1080p](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/swing.mp4) · [Four-part RTX review · 18 s](https://raw.githubusercontent.com/ichen27/physics-informed-ml-golf-sim/main/examples/omniverse/rtx/review.mp4)
 
 The full-body renders below test lighting, club geometry and contact. The detector above trained on much smaller **192 × 192** crops. The distinction matters when a distant golfer looks convincing but the ball occupies only a few pixels.
 
@@ -97,8 +99,8 @@ The [December development guide](docs/DEVELOPMENT.md) separates the features abo
 | Calibration | [Screen alignment and sensor timing](docs/SCREEN-CHECK.md), [delivery and spin](docs/DELIVERY-CALIBRATION.md), [flight profiles](docs/FLIGHT-CALIBRATION.md), [field study](docs/FIELD-STUDY.md) |
 | Spin and club motion | [Frame-by-frame impact report](examples/motion/index.html), [simulation and training](docs/MOTION.md), [strike location](docs/SPIN-EVIDENCE.md), [balanced pilot](docs/SPIN-PILOT.md), [unmarked balls](docs/IMPACT-VIEWS.md) |
 | Camera placement | [36 placements](docs/PLACEMENT.md), [interactive report](examples/placement.html), [four-view video](examples/placement.mp4), [tracking replay](examples/tracking.mp4), [alignment example](examples/ios/setup.png) |
-| Deprecated training | [BallNet weights and data](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ballnet-shots-v0.1.0), [asset index](docs/BALLNET.md), [vision pipeline](docs/VISION.md), [coverage](docs/TRAINING-COVERAGE.md), [shot library](docs/SHOTS.md), [foam colors and lighting](docs/COLOR.md) |
-| Deprecated model comparisons | [Model design](docs/MODELS.md), [two-stage estimator](docs/TRAJECTORY.md), [scaling study](docs/SCALING.md), [22 temporal checkpoints](docs/TEMPORAL.md), [weights and predictions](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/temporal-launch-v1) |
+| Deprecated training | [BallNet weights and data](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/ballnet-shots-v0.1.0), [asset index](docs/BALLNET.md), [vision pipeline](docs/VISION.md), [coverage](docs/TRAINING-COVERAGE.md), [shot library](docs/SHOTS.md), [foam colors and lighting](docs/COLOR.md) |
+| Deprecated model comparisons | [Model design](docs/MODELS.md), [two-stage estimator](docs/TRAJECTORY.md), [scaling study](docs/SCALING.md), [22 temporal checkpoints](docs/TEMPORAL.md), [weights and predictions](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/temporal-launch-v1) |
 | Courses | [Unity project](Unity/README.md), [downloads](Unity/README.md#downloads), [inspect a green](Unity/README.md#inspect-a-green), [Tour Range for Mac](docs/TOUR-RANGE.md), [reusable golf assets](examples/kit/README.md) |
 | Browser demos | [Driving range](examples/range/range.html) and [controls](docs/RANGE.md), [tracer](examples/range/live-tracer.png), [Pebble Beach](examples/pebble/index.html) and [course data](docs/PEBBLE.md), [offline flight chart](examples/flight.html) |
 

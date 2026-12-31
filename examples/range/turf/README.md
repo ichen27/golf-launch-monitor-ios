@@ -17,7 +17,7 @@ The original shader fades two fine grass terms out by 13 and 15 yards. At first 
 
 ## What the comparison measures
 
-Unity 6000.3.12f1 rendered each pair on Metal in the Editor, with Gamma color, URP, a single sample per pixel and the mobile selection of 14 detailed trees. Each pair uses the same scene, camera, ball, tracer and time step. Only the terrain material changes. The [baseline](https://github.com/ichen27/golf-launch-monitor-ios/blob/10fc881/Unity/Assets/Tour/Links.shader) has a different shader name so the two can run together.
+Unity 6000.3.12f1 rendered each pair on Metal in the Editor, with Gamma color, URP, a single sample per pixel and the mobile selection of 14 detailed trees. Each pair uses the same scene, camera, ball, tracer and time step. Only the terrain material changes. The [baseline](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/10fc881/Unity/Assets/Tour/Links.shader) has a different shader name so the two can run together.
 
 The [camera track](capture/frames.json) follows a simulated drive with 235.5 yd of carry and an illustrative roll to 247.4 yd. The extra game camera view calls DrawSession with one contact sample at the same carry distance. It fills the frame without the iOS interface. All stills are 1920 × 1080. Video uses 1280 × 720 per side at 24 fps for 11 seconds, then repeats the last five seconds at 2× magnification. The frame rate controls playback.
 
@@ -27,7 +27,7 @@ The added sample, texture filtering and shading arithmetic need a device test. C
 
 ## Repeat the still capture
 
-For the exact turf-only frames, use a full checkout at [e158c28](https://github.com/ichen27/golf-launch-monitor-ios/tree/e158c28) with the baseline commit, a licensed Unity 6000.3.12f1 Mac Editor with graphics available, and an empty scratch directory. From the repository root, set UNITY to the Editor executable and SCRATCH to the scratch directory. Work in a disposable copy so the tree budget and editor hook stay out of the player.
+For the exact turf-only frames, use a full checkout at [e158c28](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/e158c28) with the baseline commit, a licensed Unity 6000.3.12f1 Mac Editor with graphics available, and an empty scratch directory. From the repository root, set UNITY to the Editor executable and SCRATCH to the scratch directory. Work in a disposable copy so the tree budget and editor hook stay out of the player.
 
 ```sh
 set -eu

@@ -8,18 +8,18 @@ For the camera, saved sessions and Shot Lab, [build the SwingScope iPhone app](.
 
 ## Arc Lab web replay
 
-[View the setup and flight](../docs/ARC-LAB.md#unity-replay) or [download the web player](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/arc-replay-v5). The Web build draws two supplied trajectories on a level version of the practice range. It has no standalone game controls. Use the separate [Arc Lab](https://github.com/ichen27/arc-lab) interface to load the player, play the swing, [visit Range and Closest to the Pin](../docs/ARC-LAB.md#explore-range-and-closest-to-the-pin) or [explore all 18 Pebble Beach holes](../docs/ARC-LAB.md#explore-pebble-beach) with a free camera.
+[View the setup and flight](../docs/ARC-LAB.md#unity-replay) or [download the web player](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/arc-replay-v5). The Web build draws two supplied trajectories on a level version of the practice range. It has no standalone game controls. Use the separate [Arc Lab](https://github.com/ichen27/arc-lab) interface to load the player, play the swing, [visit Range and Closest to the Pin](../docs/ARC-LAB.md#explore-range-and-closest-to-the-pin) or [explore all 18 Pebble Beach holes](../docs/ARC-LAB.md#explore-pebble-beach) with a free camera.
 
 ## Downloads
 
-[Version 0.6.0](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/unity-golf-v0.6.0) includes the following files.
+[Version 0.6.0](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/unity-golf-v0.6.0) includes the following files.
 
 | Archive | How to use it |
 | --- | --- |
-| [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
-| [Editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
-| [iOS export](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
-| [Checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside all downloads on the release page. |
+| [Mac player](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Mac.zip) | Unzip and open SwingScope Golf.app. Universal macOS build for local testing, ad hoc signed and unnotarized. |
+| [Editable project](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Project.zip) | Extract and open the Unity folder. Includes the course layers, generators and captures alongside the project. |
+| [iOS export](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SwingScope-Golf-iOS.zip) | Extract and open Unity-iPhone.xcodeproj in Xcode. Requires signing to install. |
+| [Checksums](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt) | Run `shasum -a 256 -c SHA256SUMS.txt` alongside all downloads on the release page. |
 
 ## Read the overhead map
 

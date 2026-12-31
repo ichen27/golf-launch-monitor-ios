@@ -43,7 +43,7 @@ jobs:
       - name: Verify a locally admitted result
         id: route
         if: >-
-          github.repository == 'ichen27/golf-launch-monitor-ios' &&
+          github.repository == 'ichen27/physics-informed-ml-golf-sim' &&
           (github.event_name == 'push' ||
            (github.event_name == 'pull_request' &&
             github.event.pull_request.head.repo.full_name == github.repository))

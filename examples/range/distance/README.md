@@ -1,6 +1,6 @@
 # Cypress Cove · Grass at a distance
 
-[Open the eight matched views](index.html) from a checkout, or [watch the two camera moves](Grass.mp4). The fescue pass starts at 0 seconds and the deep rough pass at 4 seconds. The left side is [the previous dense grass pass](https://github.com/ichen27/golf-launch-monitor-ios/tree/245b74f/examples/range/cuts). The same regulation ball stays in place while each camera moves. Use **Background 2×** or **4×** in the viewer and drag either image to move both.
+[Open the eight matched views](index.html) from a checkout, or [watch the two camera moves](Grass.mp4). The fescue pass starts at 0 seconds and the deep rough pass at 4 seconds. The left side is [the previous dense grass pass](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/245b74f/examples/range/cuts). The same regulation ball stays in place while each camera moves. Use **Background 2×** or **4×** in the viewer and drag either image to move both.
 
 | View | Key | Previous | Extended grass |
 | --- | --- | --- | --- |
