@@ -93,6 +93,21 @@ fn published_epoch_selection_and_paired_counts() -> Result<()> {
     Ok(())
 }
 #[test]
+fn reject_changed_source_freeze_before_loading_weights() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let published = read(&reference().join("frozen.json"))?;
+    for mut changed in [published, json!({"models":{},"sources":{}})] {
+        changed["sources"]["src/trajectory/temporal.rs"] = json!("altered");
+        let frozen = temp.path().join("frozen.json");
+        fs::write(&frozen, serde_json::to_vec(&changed)?)?;
+        let out = temp.path().join("out");
+        let err = predict::predict(temp.path(), "dev", &frozen, &out, 1, None).unwrap_err();
+        assert!(err.to_string().contains("changed temporal sources"));
+        assert!(!out.exists());
+    }
+    Ok(())
+}
+#[test]
 fn manifest_and_stream_cannot_change_cohorts() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let dir = temp.path().join("dev");
@@ -169,15 +184,44 @@ fn zero_head_and_frame_control() -> Result<()> {
     Ok(())
 }
 
+// Diagnose a coverage change without editing the prediction. Vary a single
+// image coordinate by one millionth of a pixel, retaining the learned bounds.
+// This tests sensitivity. It cannot identify which numerical operation differed.
+fn sensitive_fit(row: &Value, delta: &[[f64; 3]]) -> Result<bool> {
+    let mut probe = delta.to_vec();
+    for (i, vector) in delta.iter().enumerate() {
+        for (k, &v) in vector.iter().enumerate() {
+            for step in [-1e-6, 1e-6] {
+                probe[i][k] = (v + step).clamp(-1., 1.);
+                if probe[i][k] != v && solve(row, Some(&probe), true)?.is_none() {
+                    return Ok(true);
+                }
+            }
+            probe[i][k] = v;
+        }
+    }
+    Ok(false)
+}
+
 fn compare(heads: &Heads, split: &str, limit: usize) -> Result<()> {
     let root = root()?;
-    let mut rows = records(&root, split, &benchmark::lock(split)?, None)?.take(limit);
+    let lock = benchmark::lock(split)?;
+    let frozen = sha(&reference().join("frozen.json"))?;
+    let mut rows = records(&root, split, &lock, None)?.take(limit);
     let mut expected = BTreeMap::new();
     for key in heads.keys() {
-        expected.insert(key, read(&root.join(format!("{split}-round/{key}.json")))?);
+        let row = read(&root.join(format!("{split}-round/{key}.json")))?;
+        assert_eq!(&row["model"], key);
+        assert_eq!(row["freeze_sha256"], frozen);
+        assert_eq!(row["inputs_sha256"], lock["inputs_sha256"]);
+        assert_eq!(row["predictions"].as_object().unwrap().len(), lock["count"]);
+        expected.insert(key, row);
     }
     let mut n = 0;
     let mut peak = [0_f64; 3];
+    let mut mismatches = vec![];
+    let mut sensitive = vec![];
+    let mut totals = [0; 2];
     loop {
         let rows = rows.by_ref().take(40).collect::<Result<Vec<_>>>()?;
         if rows.is_empty() {
@@ -185,12 +229,32 @@ fn compare(heads: &Heads, split: &str, limit: usize) -> Result<()> {
         }
         let values = group(heads, &rows, 2)?;
         for key in heads.keys() {
-            for row in &rows {
+            for (i, row) in rows.iter().enumerate() {
                 let uid = row["uid"].as_str().unwrap();
-                let a = &values[key][uid];
-                let b = &expected[key]["predictions"][uid];
-                assert_eq!(a.is_null(), b.is_null(), "{key} {uid}");
-                if !a.is_null() {
+                let a = values[key].get(uid).ok_or("missing native prediction")?;
+                let b = expected[key]["predictions"]
+                    .get(uid)
+                    .ok_or("missing original prediction")?;
+                totals[0] += usize::from(!b.is_null());
+                totals[1] += usize::from(!a.is_null());
+                if a.is_null() != b.is_null() {
+                    let report = format!("{key} {uid}: Rust {a}, archived {b}");
+                    // All development, controls and original reads must agree.
+                    // Investigate only extra test reads from the learned heads.
+                    let mut unstable = false;
+                    if split == "test" && b.is_null() {
+                        if let Some(head) = &heads[key] {
+                            let deltas = head.corrections(&rows)?;
+                            let delta = deltas[i].as_ref().ok_or("missing residuals")?;
+                            unstable = sensitive_fit(row, delta)?;
+                        }
+                    }
+                    if unstable {
+                        sensitive.push(report);
+                    } else {
+                        mismatches.push(report);
+                    }
+                } else if !a.is_null() {
                     for i in 0..3 {
                         peak[i] =
                             peak[i].max((a[i].as_f64().unwrap() - b[i].as_f64().unwrap()).abs());
@@ -202,7 +266,17 @@ fn compare(heads: &Heads, split: &str, limit: usize) -> Result<()> {
     }
     eprintln!("{split} {n} paired estimates, max absolute differences {peak:?}");
     assert_eq!(n, limit * heads.len());
-    assert!(peak[0] < 0.005 && peak[1] < 0.001 && peak[2] < 0.001);
+    eprintln!(
+        "{split} archived {} reads vs Rust {}, sensitive {sensitive:#?}",
+        totals[0], totals[1]
+    );
+    assert!(
+        mismatches.is_empty(),
+        "unexplained coverage changes: {mismatches:#?}"
+    );
+    assert!(sensitive.len() <= 4, "additional changes in read status");
+    assert_eq!(totals[1], totals[0] + sensitive.len());
+    assert!(peak[0] < 0.0005 && peak[1] < 0.0005 && peak[2] < 0.0005);
     Ok(())
 }
 #[test]

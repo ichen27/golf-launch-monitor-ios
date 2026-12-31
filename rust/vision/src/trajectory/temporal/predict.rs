@@ -39,27 +39,39 @@ pub fn solve(r: &Value, delta: Option<&[[f64; 3]]>, foam: bool) -> Result<Option
     )
 }
 
-fn sources() -> Result<Value> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut result = json!({});
-    for name in [
+// Hash the inputs used to compile this executable. Reading a working tree
+// here could attest a different revision or fail for a relocated binary.
+fn sources() -> Value {
+    macro_rules! digests {
+        ($($path:literal),+ $(,)?) => {{
+            let mut files = json!({});
+            $(
+                let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $path));
+                files[$path] = json!(format!("{:x}", Sha256::digest(bytes)));
+            )+
+            files
+        }};
+    }
+    digests!(
+        "Cargo.lock",
         "src/trajectory/temporal.rs",
+        "src/trajectory/temporal/data.rs",
+        "src/trajectory/temporal/frontend.rs",
+        "src/trajectory/temporal/predict.rs",
+        "src/trajectory/temporal/training.rs",
         "src/trajectory.rs",
-        "src/model.rs",
         "src/trajectory/replay.rs",
+        "src/model.rs",
+        "src/detector.rs",
+        "src/weights.rs",
+        "src/weights/ordered.rs",
         "../lead/src/spin_evidence/simulation/trajectory.rs",
         "../lead/src/spin_evidence/simulation/images.rs",
+        "../lead/src/spin_evidence/delivery.rs",
+        "../lead/src/launch.rs",
+        "../lead/src/impact/kernel.rs",
         "../lead/src/impact/trust.rs",
-    ] {
-        result[name] = json!(sha(&root.join(name))?);
-    }
-    for path in fs::read_dir(root.join("src/trajectory/temporal"))? {
-        let path = path?.path();
-        if path.extension().is_some_and(|s| s == "rs") {
-            result[path.strip_prefix(root)?.to_str().ok_or("invalid source")?] = json!(sha(&path)?);
-        }
-    }
-    Ok(result)
+    )
 }
 pub fn freeze(root: &Path, seeds: &[u32]) -> Result<Value> {
     if seeds.is_empty() {
@@ -75,7 +87,7 @@ pub fn freeze(root: &Path, seeds: &[u32]) -> Result<Value> {
             models[&key] = json!(sha(&root.join(format!("{key}.pt")))?);
         }
     }
-    Ok(json!({"models":models,"sources":sources()?}))
+    Ok(json!({"models":models,"sources":sources()}))
 }
 pub fn load_models(root: &Path, manifest: &Value) -> Result<Heads> {
     let mut heads = Heads::from([("original".into(), None), ("baseline".into(), None)]);
@@ -212,7 +224,8 @@ pub fn predict(
     // match the installed Rust implementation.
     let published =
         raw == include_bytes!("../../../../../examples/temporal/frozen.json").as_slice();
-    if !published && sources()? != manifest["sources"] {
+    let compiled = sources();
+    if !published && compiled != manifest["sources"] {
         return Err("changed temporal sources, create a new freeze".into());
     }
     let heads = load_models(root, &manifest)?;
@@ -234,7 +247,13 @@ pub fn predict(
     }
     fs::create_dir(out)?;
     for key in heads.keys() {
-        let report = json!({"inputs_sha256":lock["inputs_sha256"],"freeze_sha256":format!("{:x}",Sha256::digest(&raw)),"model":key,"predictions":predictions[key]});
+        let report = json!({
+            "inputs_sha256":lock["inputs_sha256"],
+            "freeze_sha256":format!("{:x}",Sha256::digest(&raw)),
+            "replay":{"engine":"dimple-vision","published_checkpoints":published,"sources":compiled},
+            "model":key,
+            "predictions":predictions[key]
+        });
         serde_json::to_writer(
             fs::File::create_new(out.join(format!("{key}.json")))?,
             &report,
