@@ -13,13 +13,13 @@ const WRISTS: [DVec3; 2] = [
 ];
 
 #[derive(Clone, Copy)]
-struct Pose {
-    p: DVec3,
-    q: DQuat,
+pub(crate) struct Pose {
+    pub(crate) p: DVec3,
+    pub(crate) q: DQuat,
 }
 
 impl Pose {
-    fn point(self, v: DVec3) -> DVec3 {
+    pub(crate) fn point(self, v: DVec3) -> DVec3 {
         self.p + self.q * v
     }
 }
@@ -421,9 +421,9 @@ impl Motion {
 const PARENT: [usize; 21] = [
     0, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 15, 0, 17, 18, 19,
 ];
-type Body = [Pose; 21];
+pub(crate) type Body = [Pose; 21];
 
-fn read_body(src: &str) -> Result<Vec<Body>, String> {
+pub(crate) fn read_body(src: &str) -> Result<Vec<Body>, String> {
     let joints = src
         .lines()
         .find(|line| line.contains("token[] joints = "))
@@ -502,7 +502,7 @@ fn read_body(src: &str) -> Result<Vec<Body>, String> {
         .collect()
 }
 
-fn fk(local: &Body) -> Body {
+pub(crate) fn fk(local: &Body) -> Body {
     let mut world = *local;
     for i in 1..world.len() {
         let parent = world[PARENT[i]];

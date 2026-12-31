@@ -2,6 +2,13 @@
 use crate::{flight, motion::Motion};
 use glam::{DMat3, DMat4, DVec3};
 use serde_json::{json, Value};
+mod pilot;
+pub use pilot::{labels, sample, sampled_labels, visibility, Exposure};
+#[cfg(test)]
+mod tests;
+
+pub const FOCAL: f64 = 360.38961669234845;
+pub const HORIZONTAL_FOV: f64 = 106.20069885253906;
 pub const SIGN: DVec3 = DVec3::new(1., -1., 1.);
 pub struct Camera {
     eye: DVec3,
@@ -33,7 +40,8 @@ impl Camera {
             || v["clock_hz"] != 240
             || v["cx"] != 479.5
             || v["cy"] != 269.5
-            || (focal - 360.38961669234845).abs() > 1e-8
+            || (focal - FOCAL).abs() > 1e-8
+            || m.as_array().is_none_or(|rows| rows.len() != 3)
             || !eye.is_finite()
             || eye.min_element() <= 0.
             || axes.determinant() < 0.
@@ -57,20 +65,36 @@ impl Camera {
         &self,
         t: f64,
         scan: f64,
+        solver: RowSolver,
         position: impl Fn(f64) -> Result<[f64; 3], String>,
     ) -> Result<([f64; 3], [f64; 3], f64), String> {
+        // Preserve each version's fixed point stopping rule. One extra
+        // iteration changes the archived sensor time and landmark coordinates.
+        let (limit, tolerance) = match solver {
+            RowSolver::Pilot => (20, 1e-9),
+            RowSolver::Delivery => (24, 1e-11),
+        };
         let mut mid = t;
-        for _ in 0..24 {
+        for _ in 0..limit {
             let p = position(mid)?;
             let px = self.project(p);
+            if !p.iter().chain(&px).all(|x| x.is_finite()) {
+                return Err("nonfinite Lead landmark".into());
+            }
             let next = t + scan * (((px[1] + 0.5) / 540.).clamp(0., 1.) - 0.5);
-            if (mid - next).abs() < 1e-11 {
+            if (mid - next).abs() < tolerance {
                 return Ok((p, px, mid));
             }
             mid = next;
         }
         Err("row clock did not converge".into())
     }
+}
+
+#[derive(Clone, Copy)]
+enum RowSolver {
+    Pilot,
+    Delivery,
 }
 
 pub fn target(f: &Value, name: &str) -> bool {
@@ -101,7 +125,6 @@ pub fn target(f: &Value, name: &str) -> bool {
 }
 
 pub fn label(scene: &mut Value, motion: &Motion, trace: &Value) -> Result<(), String> {
-    let cam = Camera::new(&scene["camera"])?;
     let origin = xyz(&scene["club"]["tool_origin_usd_m"])?;
     let point = xyz(&scene["club"]["landmark_local_m"])?;
     let dt = number(&scene["exposure_s"])?;
@@ -115,38 +138,32 @@ pub fn label(scene: &mut Value, motion: &Motion, trace: &Value) -> Result<(), St
         ((DMat4::from_cols_array_2d(&motion.matrix(s)).transform_point3(point) - origin) * SIGN)
             .to_array()
     };
-    let mut frames = vec![];
+    let times: Vec<_> = (-12..=24)
+        .map(|tick| (tick as f64 - phase) / 240.)
+        .collect();
+    let frames = pilot::frames(
+        &scene["camera"],
+        &times,
+        |s| flight::position(trace, s.max(0.)),
+        |s| Ok(club(s)),
+        Exposure {
+            readout_s: scan,
+            exposure_s: dt,
+            hit: true,
+            first_contact_s: Some(stop),
+        },
+        RowSolver::Delivery,
+    )?;
     let mut transforms = vec![];
     let mut velocities = vec![];
-    for tick in -12..=24 {
-        let t = (tick as f64 - phase) / 240.;
-        let mut f = json!({"tick":tick,"time_s":t,"readout_s":scan,"exposure_s":dt,"hit":true,"first_contact_s":stop});
-        for name in ["ball", "club"] {
-            let (p, px, mid) = cam.row(t, scan, |s| {
-                if name == "club" {
-                    Ok(club(s))
-                } else {
-                    flight::position(trace, s.max(0.))
-                }
-            })?;
-            let inside = (-0.5..959.5).contains(&px[0]) && (-0.5..539.5).contains(&px[1]);
-            f[format!("{name}_m")] = json!(p);
-            f[format!("{name}_px")] = json!(&px[..if name == "ball" { 3 } else { 2 }]);
-            f[format!("{name}_row_s")] = json!(mid);
-            f[format!("{name}_in_frame")] = json!(inside);
-            f[format!("{name}_visible")] = if inside { Value::Null } else { json!(false) };
-            f[format!("{name}_target")] = json!(false);
-            if name == "club" {
-                transforms.push(motion.matrix(mid));
-                let h = 1e-5;
-                velocities.push(
-                    ((DVec3::from_array(club(mid + h)) - DVec3::from_array(club(mid - h)))
-                        / (2. * h))
-                        .to_array(),
-                );
-            }
-        }
-        frames.push(f);
+    for frame in &frames {
+        let mid = number(&frame["club_row_s"])?;
+        transforms.push(motion.matrix(mid));
+        let h = 1e-5;
+        velocities.push(
+            ((DVec3::from_array(club(mid + h)) - DVec3::from_array(club(mid - h))) / (2. * h))
+                .to_array(),
+        );
     }
     scene["frames"] = json!(frames);
     scene["club"]["club_local_to_usd"] = json!(transforms);
@@ -155,7 +172,7 @@ pub fn label(scene: &mut Value, motion: &Motion, trace: &Value) -> Result<(), St
 }
 
 #[cfg(test)]
-mod tests {
+mod row_tests {
     use super::*;
     #[test]
     fn row_and_visibility() {
@@ -165,7 +182,9 @@ mod tests {
             focal: 360.,
         };
         assert_eq!(c.project([0., 0., -1.]), [-10000.; 3]);
-        let (_, p, t) = c.row(0., 0.001, |s| Ok([0., 0.25 + s, 1.])).unwrap();
+        let (_, p, t) = c
+            .row(0., 0.001, RowSolver::Delivery, |s| Ok([0., 0.25 + s, 1.]))
+            .unwrap();
         assert!((t - 0.001 * ((p[1] + 0.5) / 540. - 0.5)).abs() < 1e-10 && t < 0.);
         let mut f = json!({"tick":1,"ball_row_s":0.0002,"hit":true,"ball_visible":true,"ball_px":[0,0,5],"exposure_s":0.0006});
         assert!(!target(&f, "ball"));

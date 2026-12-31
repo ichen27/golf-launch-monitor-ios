@@ -1,6 +1,6 @@
 //! Review-only v1 captures. A detector may read the NPZ alone. The camera and
 //! frame targets stay in a separate, independently hashed sidecar.
-use crate::camera::{target, Camera};
+use crate::camera::{target, Camera, Exposure, FOCAL, HORIZONTAL_FOV};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -13,6 +13,7 @@ pub(crate) const WIDTH: usize = 960;
 pub(crate) const HEIGHT: usize = 540;
 pub(crate) const HZ: f64 = 240.0;
 pub(crate) const IMPACT: usize = 12;
+pub(crate) const SCHEMA: &str = "dimple-lead-physics-review-v1";
 
 pub(crate) fn identifier(field: &Value) -> Result<&str, String> {
     let id = field.as_str().ok_or("missing capture ID")?;
@@ -61,10 +62,8 @@ pub(crate) fn review_frames(scene: &Value) -> Result<(bool, f64), String> {
 fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
     let cam = Camera::new(&scene["camera"])?;
     if scene["camera"]["world_axes"] != json!(["forward_m", "right_m", "up_m"])
-        || !scene["camera"]["matrix"]
-            .as_array()
-            .is_some_and(|m| m.len() == 3)
-        || scene["camera"]["horizontal_fov_deg"].as_f64() != Some(106.20069885253906)
+        || scene["camera"]["horizontal_fov_deg"].as_f64() != Some(HORIZONTAL_FOV)
+        || scene["camera"]["focal"].as_f64() != Some(FOCAL)
     {
         return Err("unexpected Lead axes or field of view".into());
     }
@@ -74,26 +73,27 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
         .ok_or("expected 37 frames")?;
     let hit = frames[0]["hit"].as_bool().ok_or("missing shot state")?;
     let wall = &frames[0]["first_contact_s"];
-    if !wall.is_null() && !wall.as_f64().is_some_and(|w| w > 0.) {
-        return Err("invalid first contact".into());
-    }
     let readout = frames[0]["readout_s"].as_f64().ok_or("missing readout")?;
     let exposure = frames[0]["exposure_s"].as_f64().ok_or("missing exposure")?;
-    let phase = frames[IMPACT]["time_s"].as_f64().ok_or("missing trigger")?;
-    if phase.abs() > 0.5 / HZ + 1e-10
-        || readout.abs() > 1. / HZ
-        || !(0.0..=1. / HZ).contains(&exposure)
-        || (instantaneous && (readout != 0. || exposure != 0.))
-    {
-        return Err("invalid Lead phase or exposure".into());
+    let times = frames
+        .iter()
+        .map(|f| crate::camera::number(&f["time_s"]))
+        .collect::<Result<Vec<_>, _>>()?;
+    Exposure {
+        readout_s: readout,
+        exposure_s: exposure,
+        hit,
+        first_contact_s: serde_json::from_value(wall.clone())
+            .map_err(|_| "invalid first contact")?,
     }
-    let mut previous: Option<f64> = None;
-    for (i, f) in frames.iter().enumerate() {
+    .validate(&times)?;
+    if instantaneous && (readout != 0. || exposure != 0.) {
+        return Err("expected instantaneous Storm capture".into());
+    }
+    for (i, (f, &t)) in frames.iter().zip(&times).enumerate() {
         let tick = i as i64 - IMPACT as i64;
-        let t = f["time_s"].as_f64().ok_or("missing frame clock")?;
         if f["tick"] != tick
             || (instantaneous && (t - tick as f64 / HZ).abs() > 1e-10)
-            || previous.is_some_and(|prev| (t - prev - 1. / HZ).abs() > 1e-10)
             || f["exposure_s"].as_f64() != Some(exposure)
             || f["readout_s"].as_f64() != Some(readout)
             || f["hit"] != hit
@@ -101,7 +101,6 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
         {
             return Err("expected consecutive consistent 240 Hz exposures".into());
         }
-        previous = Some(t);
         for (name, n) in [("ball", 3), ("club", 2)] {
             let field = |suffix: &str| {
                 f.get(format!("{name}_{suffix}"))
@@ -143,7 +142,7 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
             }
         }
     }
-    Ok((hit, -phase * HZ))
+    Ok((hit, -times[IMPACT] * HZ))
 }
 
 pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
@@ -182,10 +181,25 @@ fn digest(bytes: &[u8]) -> String {
 /// Write a fresh, self-contained review directory. The manifest is written last
 /// so a partial capture can never be mistaken for a complete one.
 pub fn write_clip(root: &Path, scene: &Value, luma: &[u8]) -> Result<(), String> {
+    write_review(
+        root,
+        scene,
+        luma,
+        "Storm instantaneous",
+        check_frames(scene)?,
+    )
+}
+
+pub(crate) fn write_review<T: serde::Serialize + ?Sized>(
+    root: &Path,
+    scene: &Value,
+    luma: &[u8],
+    renderer: &T,
+    (hit, tick): (bool, f64),
+) -> Result<(), String> {
     let id = identifier(&scene["clip_id"])?;
     let motion = identifier(&scene["motion_id"])?;
     check_split(motion, &scene["split"])?;
-    let (hit, tick) = check_frames(scene)?;
     let diagnostic = scene["diagnostic"]
         .as_bool()
         .ok_or("missing diagnostic flag")?
@@ -198,7 +212,7 @@ pub fn write_clip(root: &Path, scene: &Value, luma: &[u8]) -> Result<(), String>
     let labels = serde_json::to_vec(&json!({"camera":scene["camera"],"frames":scene["frames"]}))
         .map_err(|e| e.to_string())?;
     let manifest = json!({
-        "schema":"dimple-lead-physics-review-v1", "review_only":true, "renderer":"Storm instantaneous",
+        "schema":SCHEMA, "review_only":true, "renderer":renderer,
         "clip_id":id,"motion_id":motion,"split":scene["split"],"diagnostic":diagnostic,
         "clock_hz":240,"impact_s":hit.then_some(0.),"impact_tick":hit.then_some(tick),
         "pixels_sha256":digest(&pixels),"targets_sha256":digest(&labels),
