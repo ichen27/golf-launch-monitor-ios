@@ -64,7 +64,7 @@ fn main() -> Result<()> {
             capture::run(collection.as_ref(), output.as_ref(), cap.parse()?)
         }
         [op, shots, folds, fit, pilot, package, output]
-            if matches!(op.as_str(), "generate" | "generate-raised") =>
+            if matches!(op.as_str(), "generate" | "generate-raised" | "generate-near") =>
         {
             generate::run(
                 shots.as_ref(),
@@ -73,7 +73,11 @@ fn main() -> Result<()> {
                 pilot.as_ref(),
                 package.as_ref(),
                 output.as_ref(),
-                op == "generate-raised",
+                match op.as_str() {
+                    "generate-raised" => generate::Variant::Raised,
+                    "generate-near" => generate::Variant::Near,
+                    _ => generate::Variant::Standard,
+                },
             )
         }
         _ => Err(concat!(
@@ -82,7 +86,7 @@ fn main() -> Result<()> {
             "evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, ",
             "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
-            "generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
+            "generate[-raised|-near] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
             " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         )
         .into()),

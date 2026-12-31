@@ -55,6 +55,18 @@ pub fn configure(template: &Value) -> Result<Value, String> {
     Ok(out)
 }
 
+/// A closer physical stand position for the larger projected address balls
+/// in the Dec 20 take. Keep focal length, aim, tilt and time base unchanged.
+/// This never resizes a frame or substitutes for a new physical calibration.
+pub fn near(template: &Value) -> Result<Value, String> {
+    let mut camera = configure(template)?;
+    let eye = xyz(&camera["eye"])? * 0.775;
+    camera["eye"] = json!(eye.to_array());
+    camera["mount"] = json!("main-near");
+    require(&camera)?;
+    Ok(camera)
+}
+
 pub fn require(v: &Value) -> Result<(), String> {
     if v["profile"] != PROFILE || v["lens"] != "main" {
         return Err("expected a native Main capture".into());
@@ -108,6 +120,23 @@ mod tests {
         let layer = usd(&m, DVec3::ZERO).unwrap();
         assert!(layer.contains("float focalLength = 25.") && layer.contains("over \"Lead\""));
     }
+    #[test]
+    fn close_mount_changes_physical_distance_without_cropping() {
+        let m = configure(&old()).unwrap();
+        let close = near(&old()).unwrap();
+        let a = Camera::new(&m).unwrap().project([0.; 3]);
+        let b = Camera::new(&close).unwrap().project([0.; 3]);
+        assert_eq!(m["matrix"], close["matrix"]);
+        assert_eq!(m["focal"], close["focal"]);
+        assert_eq!(close["mount"], "main-near");
+        assert!((a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9);
+        assert!((a[2] - b[2] * 0.775).abs() < 1e-9);
+        assert_ne!(
+            usd(&m, DVec3::ZERO).unwrap(),
+            usd(&close, DVec3::ZERO).unwrap()
+        );
+    }
+
     #[test]
     fn reject_mixed_optics_and_downsampled_inputs() {
         assert!(require(&old()).is_err());

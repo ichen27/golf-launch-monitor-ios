@@ -42,6 +42,8 @@ mkdir "$RUN"
 "$b" train "$RUN" "$RUN/freeze"
 ```
 
+To test a closer mount, repeat the same generation command with `generate-near` in place of `generate` and use a fresh output directory. This moves the simulated camera to 77.5% of its original distance from the setup origin with the same optics and aim. It preserves delivery groups, tee schedule and splits. Scene IDs gain a `-near` suffix. Keep both versions of the same swing in one split. The first pilot used only the standard mount.
+
 Inspect the capture audit, class masks and `freeze/training.json`. This small review run uses four clips per head and split, plus perturbed synthetic trajectories for training. Keep its weights private. Freeze before opening real outcomes.
 
 For the retrospective replay, set `FIELD` to a directory with the original December 20 Lead `swing.mov` and `capture.json`. Link the reviewed Lead input file as `markers.json`, the frame-rate study's inputs as `geometry.json` and its timestamps as `clocks.json`. Set `MATCHES` to that day's Shot-matches.csv and `BASELINE` to the study's report/Replays.csv. The reader verifies the pinned inputs. Only the final scoring command reads reference values.
@@ -56,6 +58,24 @@ For a new regulation Shot Lab burst, point `STRIKE_DIRECTORY` at the folder cont
 ```sh
 "$b" burst "$RUN/freeze" "$STRIKE_DIRECTORY" "$RUN/burst.json"
 ```
+
+## First Main comparison
+
+The historical replay and the research model both saw the same physical 1× take. This comparison changes processing and image resolution together. It cannot establish which lens is more accurate.
+
+| Offline comparison | Earlier replay | Native research model |
+|---|---:|---:|
+| Ball flight readings | 19/32 | 25/32 |
+| Joint passes, including misses | 9/32 | 10/32 |
+| Speed MAE across each model's reads | 1.81 mph | 2.39 mph |
+| Speed MAE on 18 shared reads | 1.83 mph | 1.67 mph |
+| Elevation MAE on 18 shared reads | 0.62° | 0.60° |
+| Direction MAE on 18 shared reads | 1.79° | 1.85° |
+| Joint passes on 18 shared reads | 9/18 | 8/18 |
+
+The native model added seven readings and lost one. Speed error averaged 4.23 mph on the seven added readings. Speed was low on 24 of 25 reads, with a mean signed error of −1.87 mph. Club speed MAE was 6.70 mph on 22 matched readings, with 24 estimates and 28 reference values in 32 attempts. Spin MAE was 1,312 rpm on 24 of 32 attempts. Keep these experimental weights out of the app.
+
+The resting ball diameters inferred from the older mount geometry were 40.6–50.3 pixels. The first 184 eligible scenes projected 30.8–40.1 pixels. This observation motivated the separate near-mount experiment. Keep these 32 attempts as a diagnostic for that change. Use fresh sessions to assess any improvement.
 
 ## Evidence needed before deployment
 

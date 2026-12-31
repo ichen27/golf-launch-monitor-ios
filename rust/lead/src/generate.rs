@@ -213,9 +213,15 @@ fn generate(
     root: &Path,
     id: &str,
     raised: bool,
+    near: bool,
 ) -> Result<Value> {
     let mut scene = template.scene.clone();
-    scene["camera"] = camera_main::configure(&template.scene["camera"])?;
+    let source = &template.scene["camera"];
+    scene["camera"] = if near {
+        camera_main::near(source)?
+    } else {
+        camera_main::configure(source)?
+    };
     let head = string(&template.scene["head"])?;
     let d = shot.delivery.values();
     let launch = impact::predict(fit, head, d)?;
@@ -272,6 +278,13 @@ fn generate(
     )
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Variant {
+    Standard,
+    Raised,
+    Near,
+}
+
 pub fn run(
     shots: &Path,
     folds: &Path,
@@ -279,7 +292,7 @@ pub fn run(
     pilot: &Path,
     package_dir: &Path,
     root: &Path,
-    raised: bool,
+    variant: Variant,
 ) -> Result<()> {
     let receipt: Value = serde_json::from_slice(&fs::read(fit_dir.join("receipt.json"))?)?;
     let bytes = checked(&fit_dir.join("fit.json"), &receipt["fit_sha256"])?;
@@ -331,15 +344,17 @@ pub fn run(
         if historical && shot.fold == -1 {
             continue;
         }
-        let raised = raised || (historical && n % 4 >= 2);
+        let raised = variant == Variant::Raised || (historical && n % 4 >= 2);
+        let near = variant == Variant::Near;
         for &head in shot.heads {
             let options = bank
                 .get(&(head.to_owned(), shot.split.to_owned()))
                 .ok_or("missing head/split camera")?;
             let template = &options[n % options.len()];
             let suffix = if raised { "-raised" } else { "" };
-            let id = format!("{}-{head}-{n:05}{suffix}", shot.split);
-            match generate(template, shot, &fit, root, &id, raised) {
+            let mount = if near { "-near" } else { "" };
+            let id = format!("{}-{head}-{n:05}{suffix}{mount}", shot.split);
+            match generate(template, shot, &fit, root, &id, raised, near) {
                 Ok(row) => cases.push(row),
                 Err(e) if e.downcast_ref::<std::io::Error>().is_some() => return Err(e),
                 Err(e) => {
@@ -349,7 +364,7 @@ pub fn run(
             }
         }
     }
-    let summary = json!({"schema":camera_main::SET,"camera_profile":camera_main::PROFILE,"review_only":true,
+    let mut summary = json!({"schema":camera_main::SET,"camera_profile":camera_main::PROFILE,"review_only":true,
         "historical":historical,"split_scope":if historical {"vision development only, physics through Dec 15, omit transfer dates"} else if native {"synthetic vision only, check the training receipt for the inclusive cutoff"} else {"synthetic vision only; the frozen generation model includes all historical dates"},
         "model_sha256":receipt["fit_sha256"],"shots_sha256":receipt["shots_sha256"],
         "folds_sha256":sha(&fold_bytes),"pilot_sha256":sha(&fs::read(pilot.join("collection.json"))?),
@@ -360,6 +375,9 @@ pub fn run(
         cases.len(),
         rejects.len()
     );
+    if variant == Variant::Near {
+        summary["mount"] = json!("main-near");
+    }
     write_json(root.join("collection.json"), &summary)?;
     if cases.is_empty() {
         return Err("no generated scenes, inspect rejections".into());
