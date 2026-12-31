@@ -1,5 +1,7 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
 pub mod observed;
+mod pose_chart;
+pub mod pose_study;
 mod sensor;
 pub mod strike_review;
 use super::{

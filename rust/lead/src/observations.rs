@@ -3,6 +3,7 @@
 mod ball;
 mod club;
 mod intersection;
+pub mod pose;
 mod surface;
 pub mod truth;
 use crate::{field::Window, fusion::Prediction, solve};

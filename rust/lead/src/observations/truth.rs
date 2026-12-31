@@ -13,7 +13,8 @@ pub use first::fixtures;
 mod stage;
 #[cfg(test)]
 mod tests;
-use stage::Stage;
+pub(super) use first::sweep;
+pub(super) use stage::Stage;
 
 struct Head {
     axes: DMat3,
@@ -27,6 +28,9 @@ struct Head {
 
 impl Head {
     fn new(id: &str, d: Delivery) -> Result<Self, String> {
+        Self::with_offset(id, d.toe_mm, d.high_mm)
+    }
+    fn with_offset(id: &str, toe_mm: f64, high_mm: f64) -> Result<Self, String> {
         // These are the same right-handed visual proxies as motion::Face.
         let club = match id {
             "stealth_plus" | "tsi3" => "Driver",
@@ -36,7 +40,7 @@ impl Head {
         let spec = assets::spec(club)?;
         let (center, rows) = assets::face(club, false)?;
         let axes = rows.transpose();
-        let strike = center + axes * DVec3::new(0., -d.toe_mm, d.high_mm) * 0.001;
+        let strike = center + axes * DVec3::new(0., -toe_mm, high_mm) * 0.001;
         let base = 0.1 - spec.shaft_span_m;
         let rim: Vec<_> = if club == "Driver" {
             // Scaled driver front ring from motion::Face::envelope.
@@ -84,6 +88,29 @@ impl Head {
             butt,
         })
     }
+}
+
+/// Calibrated shape only. Neither the strike point nor the reference is a detection.
+pub(super) const NAMES: [&str; 6] = [
+    "heel",
+    "top_edge",
+    "toe",
+    "leading_edge",
+    "hosel",
+    "shaft_base",
+];
+pub(super) fn shape(id: &str) -> Result<[DVec3; 6], String> {
+    let h = Head::with_offset(id, 0., 0.)?;
+    let mut out = [DVec3::ZERO; 6];
+    for (p, name) in out.iter_mut().zip(NAMES) {
+        *p = h
+            .points
+            .iter()
+            .find(|v| v.0 == name)
+            .ok_or("missing shape point")?
+            .1;
+    }
+    Ok(out)
 }
 
 fn px(cam: &Camera, p: DVec3) -> Option<[f64; 2]> {

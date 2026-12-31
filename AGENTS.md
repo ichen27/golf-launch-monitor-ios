@@ -18,6 +18,8 @@ Run cargo test --locked --manifest-path rust/lead/Cargo.toml and bash ci/run.sh 
 
 Do not infer player identity from sessions, selected club or handedness. Report synthetic tests separately from device validation. Include no-reads in coverage and keep source measurements separate from normalized outputs.
 
+For [single-camera pose experiments](docs/LEAD-POSE.md), keep exact landmark coordinates, hidden stage transforms, measured image evidence and synthetic first-contact references separate. Never supply the strike point or true clock to the forecast. Report timing variants as repeated tests of the same motions. No device or model promotion follows from this geometric study.
+
 ## Full-scene Omniverse work
 
 Read [the full-shot guide](docs/OMNI-FULL-SCENE.md) and run `lead omni-eval "$SCENES"` locally before renting a GPU. Use the coupled-7i-1 reference for the four venues. Stop if any components differ. All other synthetic environments are deprecated. Keep them and their model exports out of training, augmentation, selection, evaluation and app builds. Preserve archived evidence for inspection. Check each position with `lead app-rtx "$SCENES" profiles.json probe --venue Bay --views behind --check-only` using the intended venue and view, then inspect rendered probe frames before scaling. Keep guides and review composites out of detector inputs. The reference covers one club and one swing.

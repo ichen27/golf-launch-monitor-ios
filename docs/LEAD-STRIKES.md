@@ -10,6 +10,8 @@ The offline [1× Lead Main pipeline](LEAD-OBSERVATIONS.md) preserves three diffe
 
 The solid line shows the shared wood proxy and the dashed line the iron. These outlines are for the generated examples. A real-shots sheet leaves the outline unspecified without verified equipment registration. The two driver identifiers use the same rendered shape. Neither is a production scan.
 
+The [single-camera reconstruction study](LEAD-POSE.md) tests which contacts can be recovered from ideal pre-impact landmarks. Its results are specific to the simulated equipment and camera model.
+
 ## Review and annotate
 
 Use the [Main build instructions](LEAD-MAIN.md#offline-reproduction) for the Rust binary. All output folders must be new. A private Main burst or replay can supply a strike sheet, even if the frozen model cannot return launch or club delivery. A separate scored report supplies paired monitor positions.

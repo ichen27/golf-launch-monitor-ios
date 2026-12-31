@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 820" width="1270" height="820" role="img" aria-labelledby="title desc">
+<title id="title">Synthetic 1× Lead strike accuracy · Standard mount</title>
+<desc id="desc">Bars show the fraction of all reference contacts reconstructed within five millimeters, including missed reads in each denominator. Strike and pose errors are shown separately.</desc>
+<rect width="1270" height="820" fill="#f6f5f0"/>
+<g font-family="Helvetica Neue, Arial, sans-serif" fill="#15332e" font-size="18">
+<text x="48" y="49" font-size="15" font-weight="bold" letter-spacing="2.5">DIMPLE   /   SYNTHETIC STUDY   /   1× LEAD</text>
+<text x="1222" y="49" text-anchor="end">Standard mount   ·   240 fps</text>
+<text x="46" y="105" font-size="41" font-weight="bold">How often was the strike within 5 mm?</text>
+<text x="48" y="143">274 projected scenes from 203 source groups. Only scenes with a simulated contact enter the comparison.</text>
+<rect x="44" y="172" width="1182" height="461" rx="18" fill="white"/>
+<path d="M68 216H778 M803 216H969 M995 216H1201" stroke="#c8d6d0"/>
+<g font-weight="bold">
+<text x="69" y="202">First contact</text>
+<text x="804" y="202">Strike error (mm)</text>
+<text x="995" y="202">Mean 3D pose error</text>
+</g>
+<g font-size="16" fill="#475f58">
+<text x="69" y="242">Landmarks or baseline</text>
+<text x="285" y="242">Within 5 mm</text>
+<g text-anchor="end">
+<text x="654" y="242">Hits / trials</text><text x="772" y="242">Reads</text>
+<text x="875" y="242">Mean</text><text x="964" y="242">90th pct.</text>
+<text x="1101" y="242">Center (mm)</text><text x="1198" y="242">Angle (°)</text>
+</g></g>
+<rect x="55" y="310" width="1160" height="50" rx="8" fill="#e7f4ed"/>
+<g transform="translate(0 281)">
+<text x="69" y="6">Exact at impact</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="154.00" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">100.0%</text><text x="654" y="6">252 / 252</text><text x="772" y="6">252</text>
+<text x="875" y="6">&lt;0.01</text>
+<text x="964" y="6">&lt;0.01</text>
+<text x="1101" y="6">&lt;0.01</text>
+<text x="1198" y="6">&lt;0.01</text>
+</g></g>
+<g transform="translate(0 335)">
+<text x="69" y="6">Exact before impact</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="151.86" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">98.6%</text><text x="654" y="6">994 / 1008</text><text x="772" y="6">1008</text>
+<text x="875" y="6">1.17</text>
+<text x="964" y="6">2.70</text>
+<text x="1101" y="6">2.33</text>
+<text x="1198" y="6">0.15</text>
+</g></g>
+<g transform="translate(0 389)">
+<text x="69" y="6">0.25 px noise</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="27.65" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">18.0%</text><text x="654" y="6">181 / 1008</text><text x="772" y="6">883</text>
+<text x="875" y="6">15.12</text>
+<text x="964" y="6">31.01</text>
+<text x="1101" y="6">21.93</text>
+<text x="1198" y="6">1.74</text>
+</g></g>
+<g transform="translate(0 443)">
+<text x="69" y="6">0.25 px + 3 bands</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="105.11" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">68.3%</text><text x="654" y="6">688 / 1008</text><text x="772" y="6">1007</text>
+<text x="875" y="6">4.47</text>
+<text x="964" y="6">9.38</text>
+<text x="1101" y="6">5.14</text>
+<text x="1198" y="6">1.00</text>
+</g></g>
+<g transform="translate(0 497)">
+<text x="69" y="6">1 px noise</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="7.94" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">5.2%</text><text x="654" y="6">52 / 1008</text><text x="772" y="6">423</text>
+<text x="875" y="6">21.49</text>
+<text x="964" y="6">39.98</text>
+<text x="1101" y="6">86.48</text>
+<text x="1198" y="6">6.93</text>
+</g></g>
+<g transform="translate(0 551)">
+<text x="69" y="6">Exact rim only</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="151.86" height="14" rx="4" fill="#15705a"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">98.6%</text><text x="654" y="6">994 / 1008</text><text x="772" y="6">1008</text>
+<text x="875" y="6">1.17</text>
+<text x="964" y="6">2.70</text>
+<text x="1101" y="6">2.33</text>
+<text x="1198" y="6">0.15</text>
+</g></g>
+<g transform="translate(0 605)">
+<text x="69" y="6">Guess face center</text>
+<rect x="285" y="-7" width="154" height="14" rx="4" fill="#e2e9e6"/>
+<rect x="285" y="-7" width="7.33" height="14" rx="4" fill="#937049"/>
+<g text-anchor="end">
+<text x="518" y="6" font-weight="bold">4.8%</text><text x="654" y="6">48 / 1008</text><text x="772" y="6">1008</text>
+<text x="875" y="6">16.53</text>
+<text x="964" y="6">28.57</text>
+<text x="1101" y="6">—</text>
+<text x="1198" y="6">—</text>
+</g></g>
+<g font-size="17" fill="#354e46">
+<text x="48" y="667">The first row uses a frame aligned to nominal impact. Forecasts reuse each motion at four timings, up to one frame before impact.</text>
+<text x="48" y="698">The camera, ball at rest and club shape are known. Noise is the standard deviation per pixel axis. The rim test omits the hosel and shaft.</text>
+<text x="48" y="729">The bands are three hypothetical shaft markers, each measured with the same 0.25 px noise when in frame.</text>
+<text x="48" y="760">Missed contacts count against the 5 mm score. Strike errors use returned locations. Pose errors use all fitted poses at reference contact.</text>
+<text x="48" y="791">These results test geometry with synthetic landmarks. Visibility, motion blur and accuracy on phone footage remain untested here.</text>
+</g></g></svg>
