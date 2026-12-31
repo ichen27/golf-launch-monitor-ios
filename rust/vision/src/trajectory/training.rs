@@ -196,3 +196,40 @@ fn grid_decode_optimizers_and_native_storage() -> Result<()> {
     assert!(training_data::<4>(temp.path(), Stage::Dense).is_err());
     Ok(())
 }
+
+#[test]
+fn detector_and_refinement_trials_have_disjoint_seeds() -> Result<()> {
+    let mut used = std::collections::BTreeSet::new();
+    for (split, count) in [
+        ("crop", 6240),
+        ("training", 2400),
+        ("development", 960),
+        ("holdout", 1000),
+    ] {
+        let ids = seeds(split)?;
+        assert_eq!(ids.len(), count);
+        for seed in ids {
+            assert!(used.insert(seed), "overlap in {split} at {seed}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn matching_frames_and_positive_local_uncertainty() -> Result<()> {
+    tch::set_num_threads(1);
+    let net = Model::new(Architecture::Precision, Device::Cpu);
+    let frames = vec![vec![104; 32 * 32 * 3]; 2];
+    let result = super::refine(&net, &frames, 32, 32, &vec![vec![]]);
+    assert!(result.unwrap_err().to_string().contains("proposal count"));
+    let input = Tensor::randint(256, [3, 32, 32, 6], (Kind::Uint8, Device::Cpu));
+    let output = net.forward(&input, false)?;
+    assert_eq!(output.size(), [3, 6]);
+    let delta = output.narrow(1, 0, 3);
+    assert_eq!(delta.size(), [3, 3]);
+    let scale = output.narrow(1, 3, 3).exp();
+    assert!(bool::try_from(
+        scale.isfinite().logical_and(&scale.gt(0.)).all()
+    )?);
+    Ok(())
+}
