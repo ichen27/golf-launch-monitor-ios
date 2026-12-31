@@ -9,7 +9,7 @@ Open **Sessions → Clips → Play swing → Motion** and tap the shaft and wris
 1. Require the normal 240 fps portrait analysis and a valid 16-frame impact window. The ball must have a launch and the approaching club and departing ball must support a contact time. Whiffs cannot become launches.
 2. Use the five observed head centers from six to two frames before nominal impact. All five must precede the estimated contact. On at least two of these same frames, a detected shaft must point from the head toward the visible grip. Its extended center line must pass within 1.5 apparent ball diameters of the head and 2.1 of the grip. The grip and head help locate the shaft, so the checks share evidence.
 3. Project the five points using the calibrated camera, tee height and scan timing. Run the frozen [club delivery network](PORTRAIT-CLUB-DELIVERY.md). Adjust only attack angle and horizontal strike offset. Clip the difference from the original reading to ±5° and ±8 mm, then apply 75% of that difference. These limits constrain large corrections. Strike location remains an inference.
-4. A separate **Earlier range data** section can show club speed, dynamic loft and spin rate from the [historical model](../vision/portrait_history.py). Require the identical recorded launch and agreement between the two club speed estimates within the larger of 10 mph and 20% of the historical estimate. Limit changes to 12 mph, 7° and 1,800 rpm. This gate is a heuristic. The clubhead network does not directly measure spin or replace the speed reading.
+4. A separate **Earlier range data** section can show club speed, dynamic loft and spin rate from the [historical model](../rust/lead/src/portrait/history.rs). Require the identical recorded launch and agreement between the two club speed estimates within the larger of 10 mph and 20% of the historical estimate. Limit changes to 12 mph, 7° and 1,800 rpm. This gate is a heuristic. The clubhead network does not directly measure spin or replace the speed reading.
 5. Preserve the original whenever a required input is unavailable. No alternate face, path, strike height, spin axis or ball launch is inferred. Foam and horizontal analyses are untouched.
 
 ## Frozen replay comparison
@@ -36,7 +36,7 @@ Using the alternative spin in the shared engine raised carry error from 8.60 to 
 
 Use the portrait station bursts and native baseline from [the station study](PORTRAIT-ACCURACY.md). Use the first 12 station fields before any experimental residual. Run the short-crop club tracker against the same input IDs with the same calibrated camera. No full-body data exists in these 192-row crops. This comparison assumes the video evidence checks would pass and tests only the numerical correction on launch-inferred readings with five visible head positions. It does not evaluate trigger, contact, pose or shaft coverage. No launch estimator changed.
 
-Development contained 500 strikes and 50 whiffs. The baseline read 498 strikes. On 34 eligible approaches the development blend selection used the [residual weight rule](../vision/portrait_residual.py), including the 90th percentile check. Freeze both weights before opening test labels. The 800 test strikes and 80 whiffs share no families with the 4,920 club-model fitting and development families. There were 795 readings, five missed strikes and no launches on whiffs.
+Development contained 500 strikes and 50 whiffs. The baseline read 498 strikes. On 34 eligible approaches the development blend selection used the [residual weight rule](../rust/lead/src/portrait/residual.rs), including the 90th percentile check. Freeze both weights before opening test labels. The 800 test strikes and 80 whiffs share no families with the 4,920 club-model fitting and development families. There were 795 readings, five missed strikes and no launches on whiffs.
 
 | Test subset | Attack MAE | Horizontal strike MAE |
 | --- | ---: | ---: |
@@ -55,9 +55,9 @@ On the Mac, place a copy of that model directory at private/motion/Portrait. Fre
 D=private/motion
 bash iOS/Tools/motion-audit.sh "$D/motion-audit"
 "$D/motion-audit" < "$D/observations.jsonl" > "$D/frozen.jsonl"
-python -m vision.portrait_motion_score --prediction "$D/frozen.jsonl" \
+lead portrait-motion-score --prediction "$D/frozen.jsonl" \
   --answers "$D/pairs.json" --flight "$D/Portrait/Flight.json" --output "$D/score.json"
-python -m unittest discover -s tests -p test_portrait_motion_score.py
+cargo test --locked --manifest-path rust/lead/Cargo.toml flight_calibration::portrait::
 ```
 
 The score file must be new. The evaluator validates the date, reference IDs, complete clip set, and which fields each method may change. Run SwingDeliveryTests and SwingPredictionTests alongside the [motion tests](SWING-MOTION.md#validation).

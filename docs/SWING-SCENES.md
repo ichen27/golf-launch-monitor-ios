@@ -18,6 +18,8 @@ The previews use sharp 960 × 540 Cycles frames at 3–5 samples per pixel with 
 
 ## How much variety is there?
 
+For new inspections use [the archived Rust stills API](../rust/lead/src/venue/omni_stage/review/stills.rs), `review::stills::render_archived(folder, mode, frames, port)`. The folder holds `plan.json`, `materials.json`, the HDR maps under `maps/` and either `impact.usdc` or `motion.usdc`. The `Sharp` mode schedules each exposure sample. `Look` uses the integer frames and `Motion` selects five swing poses by default. Each request needs a local [Kit service](LEAD-CAMERA.md). OpenUSD checks cover the time offsets, lighting and material overrides. Rendering on RTX hardware and appearance relative to the [original Cycles preview](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/vision/omni_cycles.py) remain unverified.
+
 The [schedule](../examples/omniverse/scenes/schedule.jsonl) contains 216 generated strikes and 36 paired practice swings. The [planned inventory](../examples/omniverse/scenes/planned.jsonl) keeps both members of a pair in the same split. These files describe intended captures. Only the six examples below were previewed. No model was trained.
 
 | Environment | Training | Development | Synthetic test | Possible surfaces |
@@ -52,38 +54,15 @@ The 7-iron experiment moves the transition earlier by 15–220 ms and lowers the
 
 ## Reproduce the examples
 
-Use Python 3.13 and the repository root. A fresh output directory prevents accidental overwrites. The six plans contain synthetic poses only. They can recreate the impact stages without a GPU, a motion dataset or an Arc Lab installation.
+The archived scene planner now lives in [Rust](../rust/lead/src/venue/omni_stage/scenes.rs). Node runs the original engine. The first command compares all 252 assignments with the published schedule and checks the split boundaries. The optional private comparison uses `MANIFEST` for the original HDF5 development CSV and `ARC_LAB_ROOT` for an Arc Lab checkout with Node dependencies installed.
 
 ```sh
-python -m pip install -r requirements.txt usd-core==26.11
-python - <<'PY'
-import json, zipfile
-from pathlib import Path
-from vision.omni_pilot import export_usd
-out = Path('private/scene-review')
-out.mkdir(parents=True, exist_ok=False)
-with zipfile.ZipFile('examples/omniverse/scenes/six-plans.zip') as archive:
-    for name in archive.namelist():
-        export_usd(json.loads(archive.read(name)), out / (Path(name).stem + '.usdc'))
-PY
-python -m vision.measurement_splits examples/omniverse/scenes/planned.jsonl
-python -m unittest discover -s tests -p 'test_omni*.py'
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::scenes::tests::
+node vision/omni_events.mjs > "$work/events.jsonl"
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-reference "$MANIFEST" "$work/reference-audit" --events "$work/events.jsonl" --arc "$ARC_LAB_ROOT"
 ```
 
-Rows are zero-based. The archive includes 0 (range driver), 7 (indoor 7 iron), 10 (9 iron in rough), 25 (bunker wedge), 34 (range whiff) and 71 (fairway 7 iron). Each plan includes 16 frame groups and eight sharp samples per group. For an authorized RTX run, follow the [Kit instructions](OMNIVERSE.md) and include `omni_golfer.py` with the other three renderer modules. Keep answers on the evaluation host. Only blinded RGB and allowed capture metadata may enter the detector.
-
-To build fresh plans, use Node 24 and [Arc Lab at 9087c1d](https://github.com/ichen27/arc-lab/tree/9087c1dcbf640d5dae9004cbb33840ba2e3c87f7) with its npm dependencies installed. Set `ARC_LAB_ROOT` to that checkout. The engine index range starts at 713856 and excludes trajectories shorter than 2.01 seconds. Run the reference audit only with a local manifest whose columns include `shot`, `golfer`, `front_impact_unix_s` and a relative `imc_file` path inside the dataset.
-
-```sh
-mkdir -p private
-node vision/omni_events.mjs > private/scene-events.jsonl
-python -m vision.omni_scenes private/scene-events.jsonl private/roster
-python -m vision.omni_scenes private/scene-events.jsonl private/fairway \
-  --row 71 --arc "$ARC_LAB_ROOT" --samples 8 --usd --motion
-python -m pip install h5py==3.16.0
-python -m vision.omni_reference "$MANIFEST" private/reference-audit \
-  --events private/scene-events.jsonl --arc "$ARC_LAB_ROOT"
-```
+Use an existing private working directory and a fresh output path. [The historical source](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364) records the older stage and motion export commands.
 
 ## Before scaling up
 

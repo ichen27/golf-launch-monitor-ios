@@ -1,9 +1,9 @@
 # Check measurement splits before fitting
 
-Make one private JSONL inventory for every source used for training, candidate selection or evaluation. Include pretraining and calibration data when available. Check them **together** from the repository root before generating crops or tuning thresholds. The basic check uses the standard Python library. It exits nonzero on a violation.
+Make one private JSONL inventory for every source used for training, candidate selection or evaluation. Include pretraining and calibration data when available. Check them **together** from the repository root before generating crops or tuning thresholds. Build the [Rust CLI](RUST-IMPACT.md). A split violation returns a nonzero status.
 
 ```sh
-python -m vision.measurement_splits private/train.jsonl private/dev.jsonl private/test.jsonl
+lead measurement-splits private/train.jsonl private/dev.jsonl private/test.jsonl
 ```
 
 For a runnable example using invented IDs, try the following.
@@ -16,7 +16,7 @@ cat > "$sample" <<'JSONL'
 {"dataset":"study","version":"v1","event_id":"b","family_id":"f2","split":"dev","modality":"phone","view":"close","day":"2026-03-10","participant_id":"p1","venue_id":"v1"}
 {"dataset":"study","version":"v1","event_id":"c","family_id":"f3","split":"test","modality":"phone","view":"trail","day":"2026-03-11","participant_id":"p2","venue_id":"v2"}
 JSONL
-python -m vision.measurement_splits "$sample"
+lead measurement-splits "$sample"
 rm "$sample"
 ```
 
@@ -49,7 +49,7 @@ For a new synthetic edition, assign independent delivery families before renderi
 Run this preflight on one complete edition at a time. Keep the combined lineage check across all sources as well.
 
 ```sh
-python -m vision.measurement_splits private/train.jsonl private/dev.jsonl private/test.jsonl \
+lead measurement-splits private/train.jsonl private/dev.jsonl private/test.jsonl \
   --check-holdout --three-views --require-hashes --exposed private/previous.jsonl
 ```
 
@@ -61,10 +61,10 @@ Use stable identifiers, check exact deliveries and trajectories in the source da
 
 ## Paired development example
 
-Use the full development roster produced by [paired_render](../vision/paired_render.py). The adapter projects only the attempt ID, family and render seed into the three planned camera views. Supply training inventories in the same invocation to catch overlap.
+Use the full development roster produced by [paired rendering](../rust/lead/src/spin_evidence/dual/paired_render.rs). The adapter projects only the attempt ID, family and render seed into the three planned camera views. Supply training inventories in the same invocation to catch overlap.
 
 ```sh
-python -m vision.measurement_splits --paired-roster private/paired/roster.json
+lead measurement-splits --paired-roster private/paired/roster.json
 ```
 
 The full spin-pilot-v1 run yielded 1,650 planned development rows, 550 events and 500 families. The schedule-only command has zero asset hashes. It cannot establish that the clips exist or that another inventory is independent.
@@ -72,7 +72,7 @@ The full spin-pilot-v1 run yielded 1,650 planned development rows, 550 events an
 When the full render is available, hash the actual assets before fitting or scoring.
 
 ```sh
-python -m vision.measurement_splits --paired-roster private/paired/roster.json --paired-assets --require-hashes
+lead measurement-splits --paired-roster private/paired/roster.json --paired-assets --require-hashes
 ```
 
 `--paired-assets` streams the bytes of `data/000/Behind.npz`, `Trail.npz`, and `Lead.npz` through `data/549/` next to the roster. It uses the zero-based **roster position**, including controls. Keep the original roster order. Missing files or duplicate bytes fail the check. Expect 1,650 hashed assets for the paired run alone. A digest covers the entire archive and cannot validate its contents or alignment to the roster.
@@ -82,10 +82,10 @@ Save the result with the model run. The manifest digest covers the input rows in
 
 ## Check the BallNet training files
 
-Use the vision environment and the same two directories passed to [BallNet training](../vision/detect.py). This additional preflight calls the existing full-frame coverage validator and compares the SHA-256 of every consumed NPZ, including supplemental files, against the exact set of `train` rows. List each consumed file once. An extra, missing, changed or duplicated training file fails. The trainer itself still supports historical workflows, so run this check on the immutable input snapshot before fitting.
+This option audits the archived BallNet inputs. It reconstructs the [bag-v3 schedule](../rust/lead/src/spin_evidence/simulation/curriculum.rs) from the original seeds, verifies the physical inputs, crop and paired burst lengths of all 928 coverage files, then compares the SHA-256 of every consumed NPZ, including supplemental files, against the exact set of `train` rows. List each consumed file once. An extra, missing, changed or duplicated training input fails. The audit does not certify a model for current use.
 
 ```sh
-python -m vision.measurement_splits private/ballnet.jsonl private/dev.jsonl private/test.jsonl --detector-train private/video/train private/coverage --require-hashes
+lead measurement-splits private/ballnet.jsonl private/dev.jsonl private/test.jsonl --detector-train private/video/train private/coverage --require-hashes
 ```
 
 For a broader lineage check include pretraining, upstream models and other sources in a second combined inventory without `--detector-train`. Verify the supplied identities against the source logs. Byte hashes cannot detect re-encoded copies.

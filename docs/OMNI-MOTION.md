@@ -2,59 +2,26 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-[Motion profiles](../vision/omni_motion.py) let the [synthetic golfer](SWING-SCENES.md) follow timing and body changes derived from grouped inertial motion records. Use `quick`, `measured` or `extended` to vary how long the hands take to descend from their highest point. All three use measurements. Passing `None` preserves the previous rig. The change is visible in the windup and downswing. The last 45 ms of the approach, contact, ball flight and follow-through stay on the original trajectory.
+[Motion profiles](../rust/lead/src/venue/omni_stage/motion.rs) let the [synthetic golfer](SWING-SCENES.md) follow timing and body changes derived from grouped inertial motion records. Use `quick`, `measured` or `extended` to vary how long the hands take to descend from their highest point. All three use measurements. Passing `None` preserves the previous rig. The change is visible in the windup and downswing. The last 45 ms of the approach, contact, ball flight and follow-through stay on the original trajectory.
 
 ## Run a comparison
 
-Install the [vision dependencies](VISION.md) and prepare [Arc Lab](https://github.com/ichen27/arc-lab) with its Node dependencies installed. Set `ARC_LAB_ROOT` to that checkout. The following example generates the shared synthetic roster and compares the same training strikes with the original and equipped 7 irons. No private files, rendering or GPU are needed.
+Rust reproduces the stored aggregate profiles from the original local HDF5 streams. Set `IMC_MANIFEST` to the private development manifest and `ARC_LAB_ROOT` to an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with Node dependencies installed. The final command adds an optional comparison with the modelled seven-iron training cohort.
 
 ```sh
-mkdir -p private
-node vision/omni_events.mjs > private/motion-events.jsonl
-python -m unittest discover -s tests -p test_omni_motion.py
-python - <<'PY'
-import os
-from pathlib import Path
-import numpy as np
-from vision.engine_video import read_events
-from vision.omni_equipment import equip
-from vision.omni_motion import load_profiles, wrap_swing
-from vision.omni_reference import _distribution, _measure_rig
-from vision.omni_scenes import assignments, setup
-
-events = read_events(Path("private/motion-events.jsonl"))
-by_id = {e["id"]: e for e in events}
-runs = {(club, name): [] for club in ("original", "equipped") for name in [None, *load_profiles()]}
-reach = {k: [] for k in runs}
-for row in assignments(events):
-    if row["split"] != "train" or row["club"] != "7i" or row["control"]:
-        continue
-    base, _ = setup(by_id[row["event"]], row, Path(os.environ["ARC_LAB_ROOT"]))
-    for club in ("original", "equipped"):
-        if club == "equipped":
-            equip(base, "7i")
-        for name in [None, *load_profiles()]:
-            swing = wrap_swing(base, name)
-            runs[club, name].append(_measure_rig(swing))
-            for t in np.linspace(-0.045, 0.05, 20):
-                np.testing.assert_array_equal(swing.motion(t), base.motion(t))
-            for t in np.linspace(-1, 0, 61):
-                joints, _ = swing.body(t)
-                for side in ("left", "right"):
-                    span = joints[side + "Shoulder"] - joints[side + "Wrist"]
-                    reach[club, name].append(np.linalg.norm(span) / (0.684 * swing.scale))
-for key, records in runs.items():
-    print(key, _distribution(records), "maximum reach ratio", max(reach[key]))
-PY
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::motion::
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::reference:: -- --nocapture
+node vision/omni_events.mjs > "$work/events.jsonl"
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-reference "$IMC_MANIFEST" "$work/reference" --events "$work/events.jsonl" --arc "$ARC_LAB_ROOT"
 ```
 
-For a preview, pass the returned swing to the existing `sample` function or `export_motion` along with the matching plan. Wrap each original swing once. A paired whiff should get the same profile as its strike. All derived poses must stay with their original family and split.
+Use a private working directory. `summary.json` is anonymous. `by-shot.json` must stay local. [The historical source](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364) retains the original reach study and its exact inputs.
 
 ## Where the curves came from
 
 [MultiSenseGolf v4](https://doi.org/10.7910/DVN/LCCLLW), published under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), supplied 200 selected indoor 7-iron swings across 23 golfer groups. See the [study methods](https://www.nature.com/articles/s41597-026-08648-4) for data collection. The recordings and per-person measurements stay private. This outcome-selected development sample cannot provide an independent accuracy test.
 
-The [reference screen](../vision/omni_reference.py) uses actual sample times and the approximate impact annotation from the front camera. It discards tied timestamps and rejects gaps or implausible motion. Of 189 accepted attempts, four more fell outside a 200–650 ms hand-peak window and nine failed the stance check. We required a median horizontal foot separation of 15–70 cm and at most 20 cm excursion of the foot-to-foot vector from its median. These are practical screening choices. The remaining **176 attempts represent all 23 groups**.
+The [reference screen](../rust/lead/src/venue/omni_stage/reference.rs) uses actual sample times and the approximate impact annotation from the front camera. It discards tied timestamps and rejects gaps or implausible motion. Of 189 accepted attempts, four more fell outside a 200–650 ms hand-peak window and nine failed the stance check. We required a median horizontal foot separation of 15–70 cm and at most 20 cm excursion of the foot-to-foot vector from its median. These are practical screening choices. The remaining **176 attempts represent all 23 groups**.
 
 For the second preceding impact, joint 0 represents the pelvis, 3 and 6 the feet, 12 a head proxy, and 16 and 20 the hands. The source uses centimetres with Y vertical. The median horizontal stance axis approximates the direction of play. The tilt and shift controls depend on this assumption. Only a right-handed output rig is supported.
 
@@ -66,17 +33,7 @@ Each source track is sampled at 17 instants. Eight intervals lead up to maximum 
 | measured | 300 to under 400 ms | 75 | 15 | 345 ms |
 | extended | 400 to 650 ms | 47 | 10 | 424 ms |
 
-To verify against a private copy of the same development selection, install `h5py` alongside NumPy and set `IMC_MANIFEST` to its CSV. Use the fields `shot`, `golfer`, `club`, `imc_file` and `front_impact_unix_s`. HDF5 files must reside under the manifest directory. The dataset stream is `pns-joint-root-relative-position/cm-values` with `time_s` and a 63-column `data` matrix. This check reads only the inertial records and their alignment metadata.
-
-```sh
-python - <<'PY'
-import os
-from vision.omni_motion import derive_profiles, load_profiles
-profiles, counts = derive_profiles(os.environ["IMC_MANIFEST"])
-assert profiles == load_profiles()
-print(counts)
-PY
-```
+The [reference test](../rust/lead/src/venue/omni_stage/reference.rs) checks all three profile medians, the counts before the stance screen and the four arrays of 17 control points per band. The CSV needs `shot`, `golfer`, `club`, `imc_file` and `front_impact_unix_s`.
 
 ## What the rig reproduces
 
@@ -105,7 +62,7 @@ The preceding table describes the rig **before** reach fitting. With the equippe
 
 Both wrist targets guide one rotation of the torso about the pelvis. A smooth ramp starts before the arm would straighten, so the solver can keep a small bend without an abrupt change of elbow direction. The pose limits are modeling choices. Added rotation is capped at 0.155 radians (8.9°) and each shoulder can slide toward its wrist by up to 4.5 cm scaled by stature. If this is insufficient the fit rejects the pose. No limb lengths are rescaled.
 
-We checked the ten equipped training strikes at 60 Hz from 1.8 seconds before to 1.2 seconds after impact. Results are maxima over 181 poses per swing and both arms. The baseline fit is a numerical comparison available through the Python function. The scene option requires a motion profile.
+We checked the ten equipped training strikes at 60 Hz from 1.8 seconds before to 1.2 seconds after impact. Results are maxima over 181 poses per swing and both arms. The baseline fit is a numerical comparison available through the Rust `motion::fit_reach` function. The scene option requires a motion profile.
 
 | Motion | Reach before | Reach after | Added rotation | Shoulder glide | Chest shift |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -119,5 +76,5 @@ All 7,240 checked poses preserved both arm segment lengths, wrist targets, pelvi
 Run the full roster check with the previously generated events and Arc Lab available.
 
 ```sh
-OMNI_MOTION_EVENTS=private/motion-events.jsonl python -m unittest discover -s tests -p test_omni_motion.py
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::mocap:: -- --nocapture
 ```

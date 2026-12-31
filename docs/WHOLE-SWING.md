@@ -4,36 +4,21 @@
 
 Use **Full swing** on Dimple's home screen. Pick **Side · Portrait** for a profile view from beside the trail arm looking toward the target or **Angled · Landscape** for the existing angled position. The game retains its landscape layout. The [capture guide](WHOLE-SWING-IOS.md) covers recording and review. The camera comparison uses manual clips with an approximate impact time. This paired study runs on a computer after export. The separate [portrait training and iPhone analysis](PORTRAIT-TRAINING.md) can analyze a take on the phone. Gameplay continues to use the installed release models.
 
-## Reproduce the experiment
+## Reproduce the historical comparisons
 
-Use the [vision prerequisites](VISION.md) with Python 3.13, Node 24, ffmpeg and ffprobe. Use a fresh private directory. Generate both corpora and fit the two detector pairs with [the same starting checkpoints](DUAL-BALL.md). Run the [historical launch calibration](WHOLE-FLIGHT.md) for a local `private/flight-study/candidate.json`. For synthetic-only study of a stock flight profile, write an empty JSON object to that settings file and record this choice.
+Use stable Rust and Node 24 from the repository root. The [paired camera library](../rust/lead/src/spin_evidence/dual.rs) preserves the retired study for offline regression. Its public tests use synthetic fixtures and require no detector weights.
 
 ```sh
-set -e
-D=private/dual
-P=private/pilot
-DEVICE=cpu
-fit_camera() {
-  for split in train dev; do
-    python -m vision.dual_features "$D/$1/inputs/$split" "$D/$1/features/$split" "$D/$1/models/ball" --device "$DEVICE"
-  done
-  python -m vision.dual_study "$D" fit "$1" "$P" private/flight-study/candidate.json
-}
-fit_camera portrait & p=$!
-fit_camera horizontal & h=$!
-wait "$p"
-wait "$h"
-for split in dev test; do
-  python -m vision.dual_study "$D" run portrait "$split" --device "$DEVICE" & p=$!
-  python -m vision.dual_study "$D" run horizontal "$split" --device "$DEVICE" & h=$!
-  wait "$p"
-  wait "$h"
-  python -m vision.dual_study "$D" score "$split" "$P"
-done
-python -m unittest discover -s tests -p 'test_dual*.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib spin_evidence::dual::
 ```
 
-Use `DEVICE=mps` for Apple GPU inference. Keep input files separate from the truth directories. Each event and its control belong to one split across both cameras. Check the pilot manifest, coverage and training hashes. Use a new directory when changing any component. Each fitted bundle contains two vision checkpoints, numeric forest arrays and a manifest with hashes, assumed flight settings and launch blending coefficients. Local model files and private footage stay out of Git.
+For an authorized historical replay, keep the input windows and answer files in separate directories. Preserve the pilot manifest, event families, matched whiffs and original train, development and test splits across both positions.
+
+1. Use `extract_folder` with the original detector for each position. Its callback receives batches of upright grayscale windows and returns per-frame detections in crop coordinates. Each detection is an array of center x, center y, apparent diameter and confidence. The [measurement code](../rust/lead/src/spin_evidence/dual/features.rs) fits launch with scan timing and extracts club silhouettes without consulting any answers.
+2. For a frozen bundle, call `Model::load` with the original position. This checks the manifest and hashes of the two checkpoints and the forest archive. For reproducing the archived fit, `fit_archived` uses the verified training data and chooses launch blending weights on development data. It trains spin on out-of-fold delivery predictions. Supply the original [flight settings](WHOLE-FLIGHT.md). A stock profile uses an empty JSON object.
+3. Use a fresh private directory for each comparison. Freeze both model bundles before any held-out predictions. Call `predict_folder` separately for each position, then `score` once with both sets of predictions. This checks pairing, includes missing reads, counts false launches on whiffs and writes the split report. Keep footage, fitted artifacts and per-shot results out of Git.
+
+These historical half-resolution views differ from the newer 1× Main capture target. No camera or weight promotion follows from this replay.
 
 ### What is measured
 
@@ -79,11 +64,10 @@ Within each station's reads, including estimated delivery and impact reduced axi
 
 The separate 4 s generator uses a local [Arc Lab](https://github.com/ichen27/arc-lab) checkout with its dependencies installed. The study used revision `098ca372bdab1d559f6352da9c213ef721191bdd`. Set `ARC_LAB_ROOT` to that checkout. Use complete trajectories from the training split.
 
+For the [original two views](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/WHOLE-SWING.md), read the first event from `private/pilot/train.jsonl`. On macOS with CGL and FFmpeg, pass that event and the Arc Lab directory to [`lead::venue::omni_render::whole::trial::trial`](../rust/lead/src/venue/omni_render/whole/trial.rs) twice. Start from `Settings::default()` with `readout = 0.0025` seconds. Use `&["hands"]` for the first output directory. Use `&["control"]` in a second directory with distance 1.86 m, height 0.89 m and tilt −16°. The full-body renderer remains an offline library.
+
 ```sh
-head -n 1 private/pilot/train.jsonl > private/example.jsonl
-python -m vision.whole_swing private/example.jsonl private/side --arc "$ARC_LAB_ROOT" --views hands --scan-ms 2.5
-python -m vision.whole_swing private/example.jsonl private/control --arc "$ARC_LAB_ROOT" --views control --distance 1.86 --height .89 --tilt -16 --scan-ms 2.5
-python -m unittest discover -s tests -p 'test_whole*.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::omni_render::whole::
 ```
 
 At each position both native windows share an optical center, aim and focal length. The solver interpolates Arc Lab's grip and club motion onto the impact state. A procedural rig supplies segment geometry, joint locations, velocities and elbow and knee flexion. The model uses approximate articulated motion without measured body forces. Body geometry is sampled at frame center. The moving club and ball use exposure and sensor scan. The unmarked white ball is the default.

@@ -45,20 +45,20 @@ The [generator](../course/bag_events.mjs) covers all 39 picker labels and intege
 
 The final share was 16.67%. Separate seeds define each split. Every view follows its parent shot. The inventory audit checked seeds, event IDs and SHA-256 digests of the underlying seven delivery coordinates, independent of club, clearance or output. It found zero repeated deliveries. The final split tests new shots within the same simulated grid. The same clubs and heights appear in training.
 
-The [numerical experiment](../vision/bag_flight.py) reuses the shared-v2 observation simulator's assumed noise, quality, visibility and missingness. It suppresses all ball channels and inferred fields. One row contains the club, supplied gap, view and available noisy speed, path, attack, face, loft and strike offsets, with quality and uncertainty. Each prediction uses one row independently. Seeds, paired views, true contact and ball outcomes remain outside inference.
+The [numerical experiment](../rust/lead/src/venue/iron/bag.rs) reuses the shared-v2 observation simulator's assumed noise, quality, visibility and missingness. It suppresses all ball channels and inferred fields. One row contains the club, supplied gap, view and available noisy speed, path, attack, face, loft and strike offsets, with quality and uncertainty. Each prediction uses one row independently. Seeds, paired views, true contact and ball outcomes remain outside inference.
 
 A 127-feature multi-output ridge regression with fixed penalty 12 learns residuals from the club median. Club medians, feature centers and weights use training alone. A frozen submission covers source, inputs, keys, model and inventory before either development or final inference. No development-based selection was performed. Predictions were saved before the scorer opened the corresponding target arrays.
 
 ## Reproduction
 
-From the repository root, use the project's Python environment with NumPy and Node on PATH. The recorded run used Python 3.10.12, NumPy 2.2.6 and Node 22.21.1. This example creates a fresh private directory. It reconstructs an **already evaluated** panel. Use a new independent seed namespace and version for any future confirmatory study.
+From the repository root, use Rust and Node. The portable tests validate the wire format, observations, model, paired intervals and all club, camera and clearance combinations. The optional private check reads the original **already evaluated** panel without modifying it. Use a new independent seed namespace and version for any future confirmatory study.
 
 ```sh
-python -m unittest discover -s tests -p test_bag_flight.py
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::iron::bag
 node --test course/bag_events.test.mjs
-umask 077
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-python -B -m vision.bag_flight --out "$HOME/private-experiments/bag-numeric-v1"
+# With the original private evidence directory
+LEAD_BAG_REPLAY="$HOME/private-experiments/bag-numeric-v1" \
+  cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::iron::bag::tests::archived_numeric_study -- --nocapture
 ```
 
 The private output contains the protocol, inventory, observation arrays, separate keys, model, freeze record, prediction files, summary JSON and per-group CSV. Each metrics CSV contains 1,120 combinations of label, camera and height band including aggregate groups. Empty errors indicate no reads. The manifest in `sha256.json` covers 19 artifacts. Its recorded SHA-256 was `c8c216c9cd9b2baf55f75c0469979ef422709f24ff7e18b734ed31e0ee543263`. The recorded model SHA-256 was `b67b553519a26ff8733b4d77ae1c4f54f2482474935e4f3e1016d065abbeed1f`. Numerical libraries and runtime versions may affect exact bytes. Keep model weights, labels, predictions and manifests outside Git.

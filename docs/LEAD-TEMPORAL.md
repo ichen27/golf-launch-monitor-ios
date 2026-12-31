@@ -20,19 +20,19 @@ The model runs on the two-dimensional camera images. The same [Swift bridge](../
 
 Follow the [environment policy](ENVIRONMENTS.md). Start with a new feature directory. Each cache must match the verified videos, detector and trainer. Keep the chosen export beside its original `fit.json`.
 
-Use Python 3.13, the dependencies in [requirements-vision.txt](../requirements-vision.txt), FFmpeg and Xcode on macOS. Follow the [render instructions](LEAD-RTX.md). Set `data` to a fixed set of complete batch folders, each with its own manifest and unmarked video or NPZ images. Do not mix raw and encoded copies of one shot. Keep the training data, model and field files private.
+Use the Lead CLI with [native LibTorch](../rust/vision/README.md), FFmpeg and Xcode on macOS. Follow the [render instructions](LEAD-RTX.md). Set `data` to a fixed set of complete batch folders, each with its own manifest and unmarked video or NPZ images. Do not mix raw and encoded copies of one shot. Keep the training data, model and field files private.
 
 ```bash
 run=$(mktemp -d)
 bash iOS/Tools/lead-temporal.sh "$run/temporal"
 bash iOS/Tools/flight-detector.sh "$run/original"
 bash iOS/Tools/flight-observations.sh iOS/Core "$run/geometry"
-python -m vision.lead_temporal extract "$data" "$run/temporal" "$run/features"
-python -m vision.lead_temporal fit "$data" "$run/temporal" "$run/features" \
+lead lead-temporal-extract "$data" "$run/temporal" "$run/features"
+cargo run --locked --release --manifest-path rust/vision/Cargo.toml --bin lead-temporal-fit -- "$data" "$run/temporal" "$run/features" \
   --epochs 35 --seed 5391 --output "$run/plain"
-python -m vision.lead_temporal_score "$data" "$run/temporal" \
+lead lead-temporal-score "$data" "$run/temporal" \
   "$run/plain/LeadTemporal.json" "$run/geometry" "$run/plain/dev" --assume-readout-ms 3
-python -m vision.lead_temporal_score "$data" "$run/original" \
+lead lead-temporal-score "$data" "$run/original" \
   "$original_weights" "$run/geometry" "$run/baseline-dev" --baseline --assume-readout-ms 3
 ```
 
@@ -43,9 +43,9 @@ python -m vision.lead_temporal_score "$data" "$run/original" \
 Keep the reference file on the local training computer. Set `monitor` to the 24-shot raw export from the December 15, 2026 Eastern visit. The historical December 20 Lead captures are reserved for transfer diagnostics. The trainer rejects other dates and reads only `measurement.ballSpeed` (m/s), `launchAngle` and `launchDirection` (degrees) for the weighting calculation.
 
 ```bash
-python -m vision.lead_temporal fit "$data" "$run/temporal" "$run/features" \
+cargo run --locked --release --manifest-path rust/vision/Cargo.toml --bin lead-temporal-fit -- "$data" "$run/temporal" "$run/features" \
   --epochs 35 --seed 5391 --monitor "$monitor" --scale-jitter --output "$run/weighted"
-python -m vision.lead_temporal_score "$data" "$run/temporal" \
+lead lead-temporal-score "$data" "$run/temporal" \
   "$run/weighted/LeadTemporal.json" "$run/geometry" "$run/weighted/dev" --assume-readout-ms 3
 ```
 

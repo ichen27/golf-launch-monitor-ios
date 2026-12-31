@@ -16,9 +16,10 @@ Use a private, frozen copy of the phone’s records. Each saved shot lives at `R
 Use `dev` or `test` and one row per event and view (`behind`, `trail`, `lead`, `close`). Replace the example UUID with the actual shot ID. An empty ID means no saved shot. A supplied ID must resolve to a matching regulation record. The export refuses duplicate IDs, extra index fields, demo or foam captures, and existing output files.
 
 ```sh
-python -m iOS.Tools.measurement_saved private/Records private/inputs.json private/saved.json --run build-1
-python -m vision.measurement_score private/roster.json private/saved.json
-python -m unittest tests.test_measurement_saved
+M=rust/ios-tools/Cargo.toml
+cargo run --locked --manifest-path "$M" -- measurement-saved private/Records private/inputs.json private/saved.json --run build-1
+cargo run --locked --manifest-path "$M" -- measurement-score private/roster.json private/saved.json
+cargo test --locked --manifest-path "$M" -- blind_
 ```
 
 Only the original [sharedImpact snapshot](../iOS/App/SharedImpactCapture.swift) contributes readings. Candidate predictions, separately saved optical checks, editable analyses, reference notes and game values stay out. Recorded estimated spin is inferred. Only Trail and Lead can supply recorded optical spin. Lead projections use `projected_face_deg` and `edge_mm`. Behind delivery marked inferred stays inferred. Other Behind delivery has unknown support because the frozen snapshot lacks `visibleClubFrames` and confidence can be nominal.

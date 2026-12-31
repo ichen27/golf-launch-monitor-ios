@@ -2,29 +2,22 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-[vision/omni_lens.py](../vision/omni_lens.py) uses the rear-camera settings observed in 14 private development recordings. It compares the decoded output of the [phone renderer](OMNI-PHONE.md) against image statistics from those recordings. Agreement on these summaries cannot establish physical lens calibration or swing measurement accuracy.
+[The Rust lens study](../rust/lead/src/venue/omni_stage/lens.rs) uses the rear-camera settings observed in 14 private development recordings. It compares the decoded output of the [phone renderer](OMNI-PHONE.md) against image statistics from those recordings. Agreement on these summaries cannot establish physical lens calibration or swing measurement accuracy.
 
 ## Use
 
-```python
-from vision.omni_lens import matched_profile
-from vision.omni_phone import PhoneCamera
-
-profile = matched_profile(samples=8)
-camera = PhoneCamera(profile, seed=17012)
-print(profile.focal_px, profile.exposure_s, camera.offsets)
-```
+`lead::venue::omni_stage::lens::matched_profile(samples)` constructs the archived camera settings. Pass the resulting profile to `phone::Camera::new` with a fixed seed. Each bin exposes its offset in seconds and weights across the scan axis.
 
 Set up projection and sharp render timestamps with this profile before generating subframes. The mode is 960 × 540 at 240 fps with 0.999 ms exposure, ISO 3432 and a setup focal estimate of 677.273 pixels. This uses half the recorded dimensions. The focal estimate implies a centered pinhole projection with square pixels. The capture metadata does not measure the principal point or independently establish focal length.
 
 The mode disables unverified radial and scan corrections, extra Gaussian blur and color bias. Zero correction leaves these effects unmodeled. The physical lens and sensor may still exhibit them. Gamma and noise parameters remain illustrative. For a timing sensitivity check, pass an explicit signed `readout_s` and regenerate the sharp poses and labels. Keep a matching profile for each run. Use a new `PhoneProfile` for other camera modes.
 
-Run the following in the vision environment. The first command reads only a decoded synthetic clip. The optional second command recomputes aggregates from the designated private development directory using ffmpeg. It checks each case's split before accessing shot metadata or video and filters by camera mode.
+Run the following from the repository root with FFmpeg on `PATH`. The first command reads only a decoded synthetic clip. The optional second command recomputes aggregates from the designated private development directory using ffmpeg. It checks each case's split before accessing shot metadata or video and filters by camera mode.
 
 ```sh
-python -m vision.omni_lens --decoded private/phone/decoded.npy
-python -m vision.omni_lens --development private/development
-python -m unittest discover -s tests -p test_omni_lens.py -v
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-lens --decoded private/phone/decoded.npy
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-lens --development private/development
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::lens::
 ```
 
 ## Reference measurements

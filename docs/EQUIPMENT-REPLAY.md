@@ -15,7 +15,7 @@ source,row,setup_id
 1,9,wide-soft
 1,11,compact-firm
 CSV
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/driver-check" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/driver-check" "$EXPORT" \
   --golf-study "$ARC_LAB/examples/equipment.json" --setup-map "$OUT/equipment.csv"
 ```
 
@@ -37,7 +37,7 @@ A delivery outside the supported domain, including a normal load beyond the supp
 For the fixed seven-iron release swing, use a library containing a compatible `7 Iron` setup. This review respects the setup's chosen face frame. Its input is a scene delivery. A driver setup cannot be substituted into the seven-iron animation.
 
 ```sh
-python -m vision.material_review "$SCENES" "$ARC_LAB" "$OUT/iron-check" \
+lead material-review "$SCENES" "$ARC_LAB" "$OUT/iron-check" \
   --golf-study "$LIBRARY" --setup-id "$IRON_SETUP_ID"
 ```
 
@@ -45,6 +45,6 @@ To run the routing, impact and OpenUSD checks with those dependencies installed,
 
 ```sh
 ARC_MATERIAL_CHECKOUT="$ARC_LAB" node --test tests/material_replay.test.mjs
-ARC_MATERIAL_CHECKOUT="$ARC_LAB" COUPLED_SCENES="$SCENES" \
-  python -m unittest discover -s tests -p test_equipment_study.py -v
+ARC_MATERIAL_CHECKOUT="$ARC_LAB" LEAD_PACKAGE="$(dirname "$SCENES")" \
+  cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor::material:: --include-ignored
 ```

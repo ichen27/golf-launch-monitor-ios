@@ -6,13 +6,13 @@ Both runs use a square with an 84 px half-width. Live setup fits a perspective f
 
 ## Run on a frozen development split
 
-Use the Python 3.13 project environment, FFmpeg and the native tools in the [training guide](LEAD-TEMPORAL.md). Set `data` to the unmodified Lead render archive, `run` to the training run directory, and `weights` to its selected `LeadTemporal.json` beside `fit.json`. Use the exact temporal executable recorded in that file. The example assumes the native solver is at `$run/geometry`.
+Use the Rust Lead CLI, FFmpeg and the native tools in the [training guide](LEAD-TEMPORAL.md). Set `data` to the unmodified Lead render archive, `run` to the training run directory, and `weights` to its selected `LeadTemporal.json` beside `fit.json`. Use the exact temporal executable recorded in that file. The example assumes the native solver is at `$run/geometry`.
 
 ```sh
 bash iOS/Tools/strike-audit.sh "$run/strike"
-python -m vision.lead_trigger_audit "$data" "$run/strike" "$run/triggers.json" --split dev
+lead lead-trigger-audit "$data" "$run/strike" "$run/triggers.json" --split dev
 shasum -a 256 "$run/triggers.json" > "$run/triggers.sha256"
-python -m vision.lead_trigger_replay "$data" "$run/triggers.json" "$run/strike" \
+lead lead-trigger-replay "$data" "$run/triggers.json" "$run/strike" \
   "$run/temporal" "$weights" "$run/geometry" "$run/trigger-replay" \
   --split dev --audit-sha256 "$(awk '{print $1}' "$run/triggers.sha256")"
 ```

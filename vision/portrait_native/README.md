@@ -1,6 +1,6 @@
 # Replay portrait bursts on macOS
 
-This command runs the iOS portrait Core ML models and Swift solver on a folder of calibrated trail-arm bursts. It reads no answer key. The build compiles the app's actual [asset loader](../../iOS/App/Analysis.swift), [detector](../../iOS/App/PortraitDetector.swift) and [solver](../../iOS/App/PortraitSolver.swift). Use macOS with Xcode, Python 3.13 and the [vision dependencies](../../requirements-vision.txt).
+This command runs the iOS portrait Core ML models and Swift solver on a folder of calibrated trail-arm bursts. It reads no answer key. The build compiles the app's actual [asset loader](../../iOS/App/Analysis.swift), [detector](../../iOS/App/PortraitDetector.swift) and [solver](../../iOS/App/PortraitSolver.swift). Use macOS with Xcode, Rust and Cargo.
 
 ## Build and run
 
@@ -11,10 +11,10 @@ INPUTS=private/trail-arm/portrait/inputs/dev
 MODELS=private/trail-arm/app
 OUTPUT=private/trail-arm/native-dev.jsonl
 bash vision/portrait_native/build.sh
-python -m vision.portrait_native.run "$INPUTS" "$MODELS" "$OUTPUT"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib portrait::native::
 ```
 
-To change the executable location, pass its path to `build.sh` and use `--binary PATH` with the Python command. The default is `private/native/portrait-burst`. The runner stages a temporary copy beside the output and links its `Portrait/` resources to the given model directory. Use a fresh output file on a local filesystem. The complete result is linked into place only after the Swift process exits successfully.
+The deprecated standalone launcher remains disabled. For the historical run, use the [Rust adapter](../../rust/lead/src/portrait/native.rs) with `lead::portrait::native::run(inputs, models, destination, binary)`. Each argument is a path. The build command produces `private/native/portrait-burst` by default. Pass a different path to `build.sh` to select a frozen runner. The runner stages a temporary copy beside the output and links its `Portrait/` resources to the given model directory. Use a fresh output file on a local filesystem. The complete result is linked into place only after the Swift process exits successfully.
 
 ## Interpretation
 

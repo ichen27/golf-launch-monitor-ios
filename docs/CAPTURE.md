@@ -63,14 +63,14 @@ In **Files → On My iPhone → Dimple**, the JSON lines in **Dimple-capture.jso
 
 Run the iOS suite with the player and fixtures described in the [recorder instructions](../iOS/README.md). FlightTests covers short stalls, overlap, audio agreement, limited history, delayed trimming, clip decoding, automatic logging without a placement, quiet and partial timelines, duplicate suppression, storage limits and existing foam and practice cases. RecorderTests/testStartWithEmptyZone checks the live recovery button in the simulator.
 
-Run these checks with the project’s Python development dependencies installed.
+Use stable Rust from the repository root. The [original impact comparison](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/CAPTURE.md) records the earlier test command.
 
 ```sh
-python -m unittest discover -s tests -p 'test_impact_signal.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- anchored_threshold_and_fit_see_only_the_training_block
 bash ci/run.sh
 ```
 
-For the offline comparison in [vision/impact_signal.py](../vision/impact_signal.py), center a 120 × 120 crop on the tee with the resting ball at (60, 90) in 960 × 540 analysis coordinates. Supply the final 116 frames of each saved 240 fps clip as RGB or BGR byte arrays. Call `changes(crop)` for each clip and `compare(training_traces, binary_labels, evaluation_traces)` for a chronological split. Keep evaluation labels outside fitting. The function returns binary flags for the pulse, logistic regression and a 64-tree ensemble. Only the pulse is used on the phone.
+For the offline comparison in [the Rust impact signal module](../rust/lead/src/venue/flight_study/movie/acquire/sweep/native/signal.rs), center a 120 × 120 crop on the tee with the resting ball at (60, 90) in 960 × 540 analysis coordinates. Supply the final 116 frames of each saved 240 fps clip as flattened RGB or BGR bytes. Call `changes(&crop)` for each clip and `compare(training_traces, binary_labels, evaluation_traces)` for a chronological split. Keep evaluation labels outside fitting. The function returns binary flags for the pulse, logistic regression and a 64-tree ensemble. Only the pulse is used on the phone.
 
 In one private development session, fitting on the first 67 clips and scoring the next 68 retained all 13 time-matched impacts with each method. The pulse and logistic model flagged one additional clip each. The tree model flagged none. On 35 previously readable foam examples the pulse retained 29, logistic regression 13 and trees 19. Those examples test retention only. The existing departure trigger stays active for soft shots. No experimental classifier weights or private recordings are distributed.
 

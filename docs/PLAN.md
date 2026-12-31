@@ -51,7 +51,7 @@ Nothing in these experiments establishes real-device accuracy.
   rendered simulation (Blender first, Omniverse optional) to pre-train ball and
   club detection, and real footage beside a TrackMan for truth. Accuracy is only
   ever reported from real footage.
-- **Languages.** Models are built and tuned in Python, then ported to Swift.
+- **Languages.** The [original proposal](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/PLAN.md) described training in Python. Use Rust for modeling, training, evaluation and tests, with Swift for iPhone integration.
 
 ## Phases
 

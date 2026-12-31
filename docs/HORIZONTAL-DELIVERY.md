@@ -46,7 +46,7 @@ Set absolute paths as Xcode build settings. A checkout without private exports s
 
 Without a pack, the existing `iOS/Fixtures` detector and spin exports remain available. BallNet can stand alone. DenseBall and PrecisionNet must be supplied together with BallNet. The legacy `SWINGSCOPE_EXPERIMENTS=YES` still selects `private/club-lab/Delivery.bin` when no directory is supplied. Explicit `NO` disables standalone `CLUB_MODEL_DIR` with a warning. The full pack is independent of this flag. Study assets still require both `DIMPLE_STUDY=YES` and `SWINGSCOPE_EXPERIMENTS=YES`.
 
-The build checks the repository exporters’ Core ML header signatures and JSON versions, dimensions and weights using Python 3. It copies only known files from the selected locations. Verify exported models on Apple hardware for compilation, numerical parity and camera accuracy. Keep private exports and training data outside Git.
+The build checks the repository exporters’ Core ML header signatures and JSON versions, dimensions and weights using the [Rust model verifier](../ci/camera/src/models.rs). It copies only known files from the selected locations. Verify exported models on Apple hardware for compilation, numerical parity and camera accuracy. Keep private exports and training data outside Git.
 
 ## Verification before release
 

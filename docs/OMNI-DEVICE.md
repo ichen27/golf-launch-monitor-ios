@@ -6,7 +6,7 @@
 
 ## Input and usage
 
-Start with an authorized landscape development recording containing `case.json`, `shot.json` and `swing.mov`. Verify provenance and checksums. Follow the [split preflight](MEASUREMENT-SPLITS.md) before comparing recordings. Use the repository's Python environment with ffmpeg and ffprobe.
+Start with an authorized landscape development recording containing `case.json`, `shot.json` and `swing.mov`. Verify provenance and checksums. Follow the [split preflight](MEASUREMENT-SPLITS.md) before comparing recordings. Use stable Rust with `ffmpeg` and `ffprobe` on your path.
 
 ```sh
 umask 077

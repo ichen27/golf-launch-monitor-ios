@@ -1,10 +1,8 @@
 # From an exported full swing to a prediction
 
-Use a frozen [paired model directory](WHOLE-SWING.md) and the [separate calibration fit](WHOLE-CALIBRATION.md) for the same mount. Export both original files from **Full swing → Clips**. Place `swing.mov` and `capture.json` together. Find impact in the video without looking at launch-monitor values. Supply its time in seconds on the native timeline from the first sample, within one frame. For example, a shot exactly two seconds after recording starts can be replayed with this command.
+This archived comparison uses a frozen [paired model directory](WHOLE-SWING.md) and the [separate calibration fit](WHOLE-CALIBRATION.md) for the same mount. Preserve the original `swing.mov` and `capture.json` from **Full swing → Clips**. Locate impact on the native timeline from the first sample, within one frame, without looking at launch-monitor values.
 
-```sh
-python -m vision.dual_study private/dual take private/take private/fit.json 2.000
-```
+The Rust [`dual::clip::read_take` function](../rust/lead/src/spin_evidence/dual/clip.rs) accepts a recording directory, the calibration JSON object and impact time in seconds. It uses `ffprobe` and `ffmpeg` on the executable search path and returns the crop metadata and 16 upright 464 × 192 grayscale frames. Pass those outputs and the detector candidates to [`dual::take`](../rust/lead/src/spin_evidence/dual/study.rs) with the paired model directory. It checks the selected model bundle and reports an experimental prediction or a missing read. The former standalone comparison command is retired.
 
 For portrait, mount the phone on the trail-arm side. Place the lens 2.50 m behind the ball, 48 cm toward the golfer’s feet and 90 cm above the surface. Aim parallel to the target line with about 3° of downward tilt. The ball sits to the right of center in this right-handed setup. The reader requires the `trailArm` viewpoint and verifies the measured camera position and orientation separately. A face-on clip or a lens pointed straight at the ball cannot substitute for this view. Landscape keeps the angled rear station at 18°, 1.86 m radius and 89 cm lens height.
 

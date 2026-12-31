@@ -4,7 +4,7 @@ This crate runs the camera studies in Rust with the native LibTorch C++ runtime.
 
 ## Build and test
 
-Use stable Rust, a C++17 compiler and **LibTorch 2.10.0**. The locked Rust binding is tch 0.23.0. Set LIBTORCH to the directory containing the native include and lib directories. A Python installation is unnecessary for this crate. The complete repository check still has legacy dependencies.
+Use stable Rust, a C++17 compiler and **LibTorch 2.10.0**. The locked Rust binding is tch 0.23.0. Set LIBTORCH to the directory containing the native include and lib directories. The study and CI commands use the C++ runtime directly. They require no Python installation.
 
 The commands below assume the repository root. On x86-64 Linux use the official CPU package pinned by [CI](../../.github/workflows/checks.yml).
 

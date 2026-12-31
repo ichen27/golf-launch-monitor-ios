@@ -20,14 +20,14 @@ Start with `smooth=1` and the other values at zero. Check the rig against its po
 
 ## Repeat the checks
 
-Use the Python environment and body library from [the club export](VIDEO-CLUBS.md). The example assumes a previous private export in `Before`, the reviewed inputs and matching assets in `Revised`, and a pinhole view file for the outdoor renders. Choose a fresh output folder so that the previous take remains available for comparison.
+Use the Rust tools and body library from [the club export](VIDEO-CLUBS.md). The example assumes a previous private export in `Before`, the reviewed inputs and matching assets in `Revised`, and a pinhole view file for the outdoor renders. Choose a fresh output folder so that the previous take remains available for comparison.
 
 ```sh
-python -m vision.video_club_export Motion/motions Revised/inputs/labels.csv Revised/inputs/cameras.json Revised/inputs/directions.json Revised
-python -m vision.video_club_validate --folder Revised --base Motion --out Revised/checks
-python -m vision.video_club_dynamics --folder Revised --out Revised/checks --name dynamics --compare Before/checks/dynamics.npz
-python -m vision.video_club_projection Before Revised Course/views.json Revised/checks
-python -m unittest discover -s tests -p 'test_video_club*.py'
+lead video-club-export Motion/motions Revised/inputs/labels.csv Revised/inputs/cameras.json Revised/inputs/directions.json Revised
+lead video-club-validate --folder Revised --base Motion --out Revised/checks
+lead video-club-dynamics --folder Revised --out Revised/checks --name dynamics --compare Before/checks/dynamics.npz
+lead video-club-projection Before Revised Course/views.json Revised/checks
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::
 ```
 
 To evaluate a separate render package, replace the second argument `Revised` with that package, change the output directory and pass `--fit Revised/inputs/directions.json`. The package must have its own `animated` directory and resolvable referenced assets. Use matching clip IDs, key indices and source crops in both versions.

@@ -4,33 +4,37 @@ This offline study separates two questions. First, does a measured delivery cont
 
 ## Reproduce
 
-Use Python 3.13 with the repository requirements and Node 24. Start with the [balanced numeric pilot](SPIN-PILOT.md). No private data is needed to generate the pilot or run the tests.
+Use stable Rust, Cargo and Node 24 from the repository root. The [Rust study](../rust/lead/src/spin_evidence.rs) calls the shared JavaScript first-landing solver. These public tests and the [balanced numeric pilot](SPIN-PILOT.md) require no private data.
 
 ```sh
 mkdir -p private
 node course/engine/spin-pilot.js private/pilot
-python -m unittest discover -s tests -p 'test_spin_evidence.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib spin_evidence::
 node --test course/engine/spin-pilot.test.js
 ```
 
-For the transfer study use local, authorized records. Keep all inputs, fitted parameters, videos and per-shot results private. Both commands require a new output path.
+To rebuild a paired session, use local, authorized records and a new output file. Keep all inputs, fitted parameters, videos and per-shot results private.
 
 ```sh
-python -m vision.spin_session private/Camera-readings.csv private/Shot-crosswalk.csv \
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- \
+  spin-session private/Camera-readings.csv private/Shot-crosswalk.csv \
   private/trackman.json private/dual-offline.npz private/session.npz
-OMP_NUM_THREADS=1 python -m vision.spin_evidence private/history.csv \
-  private/session.npz private/pilot private/study --hybrid
 ```
 
-The optional `--hybrid` refits the [earlier impact benchmark](../spin_transfer.py) from its original 217,500 synthetic training events. Add `--archive private/all-reference.npz` to compare an existing eight-input archive with arrays `x` and `y`. This archive is evaluation-only and can overlap the phone session. The default simulation check uses development rows. Reserve `--split test` for a fixed study after model selection. Never use a pilot event or alternate camera view in both training and evaluation.
+Use the session with [delivery calibration](DELIVERY-CALIBRATION.md) and [flight calibration](FLIGHT-CALIBRATION.md). The former spin-evidence and spin-transfer entry points remain retired under the [environment policy](ENVIRONMENTS.md). Their frozen comparisons are available as offline Rust library functions.
+
+- [`evaluate`](../rust/lead/src/spin_evidence/study.rs) takes the history path, loaded session, numeric pilot directory, split and optional previous-model predictions. `Study::save` writes the summary and aligned arrays to a new directory. Use `dev` for reproduction. Reserve `test` for a fixed study after model selection. Never use a pilot event or alternate camera view in both training and evaluation.
+- [`Hybrid::frozen`](../rust/lead/src/spin_evidence/transfer.rs) refits the earlier impact benchmark with 217,500 synthetic training events. `previous_model` supplies the optional predictions and diagnostics. Its optional eight-input archive holds `x` and `y` for evaluation only and can overlap the phone session.
 
 ## Session and history inputs
 
+The Rust replay matched the archived spin and first-landing predictions for every paired shot to within 0.000001 in stored units, including the same missing values. Independent refits on the earlier dates and the synthetic evaluation panel produced small aggregate differences. Across those panels, mean absolute error changed by at most 0.027 rpm and 0.00033° in the original Mac replay. Read counts and strict joint passes remained unchanged. The archived results below are preserved.
+
 - The crosswalk must identify the complete session with `Matched` and `Unmatched` opportunities, 1-based `trackman_no`, `tm_measurement_id`, and unique `dimple_no` for matches. Before-recording and phone-only events do not enter the opportunity count. Report the phone-only trigger count separately. Use chronologically ordered strokes with explicit time zones and primary measurements in SI units, degrees and rpm.
 - The camera CSV needs one row for every match, including recovered launches. Use the same shot numbers, `replay_` and `trackman_` columns for `ball_mph`, `elevation_deg`, `direction_deg`, `spin_rpm`, `axis_deg`, replay columns for `club_mph`, `attack_deg`, `path_deg`, and reference columns for `carry_yd`, `carry_side_yd`. Use empty motion fields for no-reads.
-- The frozen [pose fit](../vision/club_pose.py) supplies `launch` (N × 3), `pose` and `difference` (N × 18, in PARAMETERS order). Match rows by unique replay launch triples to five decimals. Use the bright fit for horizontal offset and the difference fit for vertical offset, speed, attack, path, loft and face. These are launch-regularized image estimates. They can exist when an independent club tracker abstains. No stored pose truth or reference club labels enter the predictors. A fitted rigid face can differ from the local contact normal of a curved wood.
+- The archived pose fit supplies `launch` (N × 3), `pose` and `difference` (N × 18, in PARAMETERS order). Match rows by unique replay launch triples to five decimals. Use the bright fit for horizontal offset and the difference fit for vertical offset, speed, attack, path, loft and face. These are launch-regularized image estimates. They can exist when an independent club tracker abstains. No stored pose truth or reference club labels enter the predictors. A fitted rigid face can differ from the local contact normal of a curved wood.
 - For another capture pipeline, provide the session NPZ directly. Include a local ISO date `day`, a scalar opportunity count `attempts`, unique `id` vector and row-aligned matrices. `phone` and `reference` have ten columns in the order below. `replay` and `truth` are spin rate and axis, `landing` is reference radial carry and signed rightward side, and `motion` is the independent phone club speed, attack and path. Missing estimates use NaN. Every evaluated row must have reference spin. Record additional missing attempts in the denominator.
-- [History screening](../evaluate.py) uses only complete unflagged primary contacts before the evaluation day, with right or unspecified handedness. Supply the raw CONTACT_FIELDS, shot key, activity date ET, player dexterity and reduced accuracy columns. Measurement IDs, when present, must be unique. This cohort deliberately requires the same fields for every model. Smaller or mixed-activity cohorts may fail to represent a new session. Never infer a player's identity from handedness.
+- [History screening](../rust/lead/src/impact/evaluation.rs) uses only complete unflagged primary contacts before the evaluation day, with right or unspecified handedness. Supply the raw launch, club, strike and spin fields, shot key, activity date ET, player dexterity and reduced accuracy columns. Measurement IDs, when present, must be unique. This cohort deliberately requires the same fields for every model. Smaller or mixed-activity cohorts may fail to represent a new session. Never infer a player's identity from handedness.
 
 ## What each estimator sees
 

@@ -36,7 +36,7 @@ For a reference session, hit one pilot shot first and play back the saved clip. 
 1. Select the actual club. Tap **Record 10 s**, take your stance and make one swing near the middle of the interval. Allow time for the follow-through. Use **Stop** to finish early. Manual takes stay separate from game scoring. With [portrait analysis](PORTRAIT-TRAINING.md) installed, mark both points before recording for automatic impact detection and launch, delivery, spin and flight estimates. Open **Review** to inspect the saved result or correct the impact frame. Other configurations save footage for offline review.
 2. Choose **Clips** to play a take or share its movie and JSON together. Both are saved under **Files → On My iPhone → Dimple → FullSwings → unique ID**. Plan for roughly 90 MB per ten seconds at 240 fps. The movies can show people and the room. Keep them private.
 3. Log the clip ID, monitor shot ID, actual mount position and light. Count missed swings and framing failures. Alternate mounts within each club and condition. Two swings made in sequence will differ. Only synchronized cameras or a paired simulation can compare the same swing.
-4. Keep the movie and sidecar together for the [offline camera calibration workflow](../vision/whole_calibration.py). Quarantine interrupted, short or invalid clips. Evaluate with a separate recording session before using a new model to score shots.
+4. Keep the movie and sidecar together for the [offline camera calibration workflow](WHOLE-CALIBRATION.md). Quarantine interrupted, short or invalid clips. Evaluate with a separate recording session before using a new model to score shots.
 
 ## Interpret the files
 

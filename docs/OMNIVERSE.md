@@ -30,7 +30,7 @@ Offset measures the distance between the center of the rendered ball mask, weigh
 
 The first driver run logged an asset-loading timeout during shader startup. The archive and video use a repeat capture. Across both captures the 16 mask arrays were byte-for-byte identical. The mean absolute difference in RGB was 0.317 on the 0–255 scale. Kit reported DLSS input resizing during the pilot. Treat 960 × 540 as the output dimensions, with no guarantee of native pixel sampling. The bay uses procedural geometry and lacks a golfer, realistic clutter and a measured phone response.
 
-Each ZIP contains `complete.json` and 16 NumPy packets. Use `np.load(path, allow_pickle=False)` and read `rgb` for observations. Reserve `coverage` for diagnostics. The report includes each archive’s SHA-256 digest and the exact image digest. Run `python -m unittest discover -s tests -p 'test_omni_examples.py'` to verify the downloads without Kit.
+Each ZIP contains `complete.json` and 16 NumPy packets. Use the typed [Rust NPZ reader](../rust/lead/src/npz.rs) to read `rgb` for observations. Reserve `coverage` for diagnostics. The report includes each archive’s SHA-256 digest and the exact image digest. Run `cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- distributed_rtx_frames_match_the_visibility_report` to verify the downloads without Kit.
 
 ## Earlier geometry preview
 
@@ -54,34 +54,24 @@ The ball leaves the tee on the driver shot and the mat on the 7 iron. A paired d
 
 ## Make a pair
 
-Use Python 3.13 with the [vision dependencies](VISION.md), OpenGL 3.3 and FFmpeg with libx264. Only the optional animated scene export needs the separate OpenUSD wheel. Start from an empty output directory for each run.
+The archived driver and 7-iron pairing now uses [the Rust pilot](../rust/lead/src/venue/omni_stage/pilot.rs). Its `prepare` function separates the anonymous pose plan from the local labels. `export_usd` authors a text OpenUSD layer. `baseline` needs the macOS OpenGL renderer. Run the focused checks from the repository root.
 
 ```sh
-python -m pip install -r requirements-vision.txt
-python -m pip install usd-core==26.11
-python -m vision.omni_pilot examples/engine-video/event.jsonl private/driver --baseline --usd
-python -m vision.omni_pilot examples/engine-video/event.jsonl private/whiff --baseline --usd --miss
-node course/engine/generate.js 13 > private/events.jsonl
-python -m vision.omni_pilot private/events.jsonl private/iron --index 6 --light warm --baseline --usd
-python -m unittest discover -s tests -p 'test_omni*.py'
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::pilot::
 ```
 
-Only generated **train** rows for Driver and 7 iron are accepted. Keep the whiff in the same family as its strike. The example uses a synthetic rear camera with 680 px focal length at 960 × 540, 35 mm tee for the driver and no tee for the iron. The timing assumptions are 240 fps, 1 ms exposure and 2.5 ms top-to-bottom readout. Change them with `--exposure-ms` and `--readout-ms`. Negative readout reverses the scan. No device timing was measured here.
+Only generated **train** rows for Driver and 7 iron are accepted. Keep the whiff in the same family as its strike. The example uses a synthetic rear camera with 680 px focal length at 960 × 540, 35 mm tee for the driver and no tee for the iron. The timing assumptions are 240 fps, 1 ms exposure and 2.5 ms top-to-bottom readout. Set `pilot::Settings.exposure` and `pilot::Settings.readout` in seconds. Negative readout reverses the scan. No device timing was measured here.
 
 Each directory has a render-only `plan.json`, local `answers.json`, optional local `baseline.npy` and optional `impact.usdc`. Open the latter in a USD viewer and select **/World/Camera**. Scrub frames 0–15. Contact or closest approach is near frame 6. A USD viewer can interpolate transforms differently from the exact temporal samples used by Replicator.
 
 ## Capture with NVIDIA Replicator
 
-Use an [RTX host supported by Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/requirements.html) and its bundled Python. Transfer only `vision/omni_render.py`, `vision/omni_exposure.py`, `vision/omni_stage.py` and the synthetic plan into a single working directory. The plan includes 3D poses, so keep it separate from model inputs. Do not transfer the repository, credentials, recorded videos or answer keys.
+[The historical source](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364) preserves the exact NVIDIA Replicator setup and the original packet review. The [Rust stage builder](../rust/lead/src/venue/omni_stage.rs) and [capture checks](../rust/lead/src/venue/omni_stage/capture.rs) exercise the geometry and local data contracts. These checks do not run the NVIDIA renderer. See [Lead camera](LEAD-CAMERA.md) for supported Kit integration and host requirements.
+
+Run [the packet review](../rust/lead/src/venue/omni_stage/review.rs) with FFmpeg available on `PATH`. The first directory contains the original plan, labels and baseline, and the second contains the returned packet. Keep the labels local.
 
 ```sh
-/isaac-sim/python.sh omni_render.py plan.json rtx
-```
-
-Retrieve the completed `rtx` folder. You can also unzip a matching example from the table into that folder, with `complete.json` directly inside. Run the following locally with the corresponding pilot directory.
-
-```sh
-python -m vision.omni_review private/driver private/driver/rtx private/driver/review
+cargo run --manifest-path rust/lead/Cargo.toml --locked --release -- omni-review private/pilot private/returned private/review
 ```
 
 The review requires matching plan digests, an RTX completion record and all 16 frame pairs. Each RTX file holds a byte RGB observation and a separate byte coverage array. Coverage channels in order are ball, clubhead and shaft. A value of 255 means visible for the full sampled exposure. Keep these masks and projected positions away from detector inputs. The review writes a 4 fps side-by-side movie, a departure image and per-frame visibility diagnostics. The displayed clock is relative to nominal contact at the middle sensor row. All pixel coordinates refer to pixel centers from the top left.

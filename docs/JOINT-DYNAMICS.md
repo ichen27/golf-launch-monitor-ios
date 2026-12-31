@@ -1,15 +1,15 @@
 # Whole-body inverse dynamics
 
-[The motion audit](../vision/joint_dynamics.py) reads the **exported** fairway skeleton and animated blade, including the shot's reaction to the ball and grass. It asks what net joint loads and foot support would reproduce that motion. The animation remains driven by the original joint trajectories and the [reaction model](../vision/swing_response.py). This analysis does not generate swing motion, infer muscles or predict spin.
+[The motion audit](../rust/lead/src/venue/variants/orbit/dynamics.rs) reads the **exported** fairway skeleton and animated blade, including the shot's reaction to the ball and grass. It asks what net joint loads and foot support would reproduce that motion. The animation remains driven by the original joint trajectories and the [reaction model](../rust/lead/src/venue/variants/response.rs). This analysis does not generate swing motion, infer muscles or predict spin.
 
 ## Reproduce
 
-Use the repository's Python requirements with `usd-core` for the scene and `h5py` for the optional motion study. Tested with usd-core 26.11 and h5py 3.16.0. Run from the repository root. Give each analysis a fresh output directory. Set `SHOT_BUNDLE` to an exported shot containing `physics.json` and the `Fairway` directory.
+Use a stable Rust toolchain, the native OpenUSD `usdcat` utility and the [Rust study commands](RUST-IMPACT.md) on PATH. The optional recording analysis reads HDF5 in Rust. Run from the repository root. Give each analysis a fresh output directory. Set `SHOT_BUNDLE` to an exported shot containing `physics.json` and the `Fairway` directory.
 
 ```sh
-python -m unittest discover -s tests -p test_joint_dynamics.py
-python -m vision.joint_dynamics "$SHOT_BUNDLE/Fairway/Swing.usdc" "$OUT/rig"
-python -m vision.joint_dynamics "$SHOT_BUNDLE/Fairway/Swing.usdc" "$OUT/comparison" \
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::variants::orbit::dynamics::
+lead joint-dynamics "$SHOT_BUNDLE/Fairway/Swing.usdc" "$OUT/rig"
+lead joint-dynamics "$SHOT_BUNDLE/Fairway/Swing.usdc" "$OUT/comparison" \
   --manifest "$MOTION/manifest.csv" --participants "$MOTION/Participant Metadata.csv" \
   --shot "$SHOT_ID"
 ```
@@ -22,7 +22,7 @@ The optional CSV indexes private local extracts of [MultiSenseGolf v4](https://d
 
 ## Physical assumptions
 
-1. Use the segment masses and center fractions in [swing_response.py](../vision/swing_response.py). Split the trunk between the lower and upper spine and use hip and shoulder widths for axial inertia. Each proxy has center mass plus a second moment of mass times squared span divided by 12. Limb twist about its own axis has no inertia in this approximation. Hands are point masses at the wrists.
+1. Use the segment masses and center fractions in [the swing response module](../rust/lead/src/venue/variants/response.rs). Split the trunk between the lower and upper spine and use hip and shoulder widths for axial inertia. Each proxy has center mass plus a second moment of mass times squared span divided by 12. Limb twist about its own axis has no inertia in this approximation. Hands are point masses at the wrists.
 2. Differentiate smoothed positions twice. Sum gravity-corrected linear and angular momentum rates. The effective club mass acts at the blade. Spread the ball and soil impulses over the same filter width, preserving impulse. Divide the resulting club wrench equally between wrists. Motion alone cannot identify grip sharing or millisecond peak forces. The recording has no synchronized blade track, so its body-only demand omits the club.
 3. Estimate normal force by projecting the required center of pressure onto the stance line. Shift the application points by up to 50 mm across and 130 mm along each assumed shoe. A toe below 40 mm or ankle below 100 mm enables support. Opposing shear supplies yaw. Each foot has nonnegative normal load, a friction coefficient of 0.7 and an effective torsion radius of 55 mm. These are scenario assumptions. This approximation does not search every feasible distribution.
 4. Propagate the remaining wrenches to both wrists, elbows, shoulders, ankles, knees, hips, the neck and mid-spine. Keys Hand, ForeArm, Arm, Foot, Leg and UpLeg denote those bilateral joints in order. Check the residual at the pelvis. Closure requires both force and moment residuals below 0.00001 in SI units. Failure shows the assumed contacts did not balance the motion. Success alone cannot verify actual foot loading.

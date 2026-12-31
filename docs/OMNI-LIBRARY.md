@@ -2,7 +2,7 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-A single indoor swing supplies two camera views and a 21-joint inertial recording. The [library builder](../vision/omni_library.py) keeps each attempt intact. It writes full source-rate body tracks and a separate table of timing landmarks. The [comparison](../vision/omni_library_check.py) transfers two landmarks to the [existing body and club](OMNI-MOCAP.md). Individual body positions remain available in the private tracks. A timed avatar does not reproduce the source golfer's whole motion.
+A single indoor swing supplies two camera views and a 21-joint inertial recording. The [library builder](../rust/lead/src/venue/omni_stage/library.rs) keeps each attempt intact. It writes full source-rate body tracks and a separate table of timing landmarks. The [comparison](../rust/lead/src/venue/omni_stage/library.rs) transfers two landmarks to the [existing body and club](OMNI-MOCAP.md). Individual body positions remain available in the private tracks. A timed avatar does not reproduce the source golfer's whole motion.
 
 ## Inputs and scope
 
@@ -12,17 +12,14 @@ Each CSV row needs unique `shot`, matching `group_id` and `golfer`, `club` of `7
 
 ## Reproduce the study
 
-Install [vision dependencies](VISION.md), SciPy and h5py. For stage export add OpenUSD Python bindings and scikit-image. Set the two input variables per [motion setup](OMNI-MOCAP.md). Choose a new, private output directory. The first two commands that process recordings run entirely on local files.
+Use the Rust toolchain and a private copy of the CSV and source files. Set `IMC_MANIFEST` to the CSV and `ARC_LAB_ROOT` to an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with Node dependencies installed. Rust reads the HDF5 streams directly.
 
-```bash
-work=$(mktemp -d)
-python -m vision.omni_library "$IMC_MANIFEST" "$work"
-node vision/omni_events.mjs > "$work/events.jsonl"
-python -m vision.omni_library_check "$work/events.jsonl" "$ARC_LAB_ROOT" "$IMC_MANIFEST" "$work"
-python -m unittest tests.test_omni_library tests.test_omni_mocap tests.test_omni_grasp
+```sh
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-library "$IMC_MANIFEST" "$work"
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::library:: -- --nocapture
 ```
 
-Choose a row marked `matched` in `timing.csv`. Repeat the check with `--stage "$SHOT"` for each chosen ID in one invocation. Open the resulting self-contained USDC files in a USD viewer, 0–720 at 240 time codes per second. Impact is tick 432. Each contains 199 authored poses. The procedural golfer wears the [smooth grip](OMNI-HANDS.md). This path requires no commercial scan. The [separate comparison workflow](OMNI-COMPARISON.md) accepts `--timing "$work/swings.csv" "$SHOT"` when authorized character assets and a device profile are available.
+The optional archive test rebuilds the library in a temporary directory and verifies the group, coverage and timing denominators. It uses [the timing comparison](../rust/lead/src/venue/omni_stage/library.rs) with development data only. [The historical source](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364) retains the original per-shot stage exports.
 
 ## What the data means
 

@@ -20,45 +20,37 @@ Both arms see RGB pixels. The single-row baseline has reference tracking and adj
 
 The six supervised states are setup or empty, stationary, address or obstruction, practice or whiff, strike confirmation, and early departure. They are phase labels. Address motion does not imply that every pixel of the ball is hidden. A notification fires at the first strike threshold crossing and suppresses repeats for 38 ticks. Development selection minimizes missed strikes plus three times unmatched alerts across both panels. No per-club calibration enters inference.
 
-The post-trigger [clock](../vision/temporal_clock.py) checks for a credible resting disk, outward observations and projected club approach. It can also accept calibrated PCM on a known camera clock with delay and propagation correction. The camera-only benchmark supplies no synthetic sound. One outgoing point requires corroboration. Conflicting or inadequate evidence produces a reason and no timestamp. The clock may look up to six frames beyond the trigger. Its uncertainty is a fit tolerance, with no calibrated probability attached.
+The post-trigger [clock](../rust/lead/src/venue/temporal/clock.rs) checks for a credible resting disk, outward observations and projected club approach. It can also accept calibrated PCM on a known camera clock with delay and propagation correction. The camera-only benchmark supplies no synthetic sound. One outgoing point requires corroboration. Conflicting or inadequate evidence produces a reason and no timestamp. The clock may look up to six frames beyond the trigger. Its uncertainty is a fit tolerance, with no calibrated probability attached.
 
 Match the first alert between two frames before and 32 frames after an independently known event. For recorded development clips use the optical interval and camera timestamps. Count unmatched alerts, duplicates, misses and timing abstentions. Timing error is measured only on accepted contact estimates. The proportion within one frame divides by **all** intended strikes. At 240 Hz one frame is about 4.17 ms. False alerts per hour extrapolate from total monitored camera time and are sensitive to how frequently the simulated golfer swings. A zero count during a short test cannot validate a one-per-hour requirement. Per-view family intervals account for the paired events within a view. See [the field roster and benchmark](TEMPORAL-REAL.md) for the seven engineering targets and coverage rules. The detector does not estimate launch speed, angles or spin. Those targets need separately supplied readings and references.
 
 ## Reproduction
 
-Follow the Python 3.13 setup in the README, install the development requirements and use Node for the shared delivery engine. Use a new, private edition directory. Preserve the exact inputs for reproducibility. The planner intentionally samples a new salt for each edition.
+Use the [Rust stream decoder, timing model and scorer](../rust/lead/src/venue/temporal.rs). Synthetic tests use generated motion, occlusion and acoustic cues. They require no private recordings. The [original run card](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/TEMPORAL-CAMERA.md#reproduction) preserves the dated renderer and capture environment. The replay uses saved video dictionaries and does not request renders.
 
 ```sh
-python -m unittest discover -s tests -p 'test_temporal*.py'
-python -m vision.temporal_plan "$EDITION"
-python -m vision.temporal_sequences "$EDITION" seal  # add --truth "$REPLAY/truth.json" for recorded development clips
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::temporal
 ```
 
-Run the [combined split audit](MEASUREMENT-SPLITS.md) against earlier exposures and development recordings before fitting. Check the training-only inputs where applicable. Do not fit BallNet or inspect test labels. Record the design, decisions, sources and limits in `protocol/RUN.md` using the [run card](../examples/measurement/RUN.md). The split checker cannot find unlisted duplicates.
-
-Copy only these renderer inputs to an authorized Isaac Sim installation. Use the repository's map files and retain their source notices. Run the final command on the RTX host.
+For an existing private edition, set `EDITION` to the archive root. Keep the keys, recordings and hashes in place. Run the [combined split audit](MEASUREMENT-SPLITS.md) against earlier exposures and development recordings before fitting. The split checker cannot detect unlisted duplicates. Record the design, decisions, sources and limits in `protocol/RUN.md` using the [run card](../examples/measurement/RUN.md).
 
 ```sh
-mkdir -p "$PACKAGE" "$CAPTURE"
-cp "$EDITION"/plans/club??.json "$PACKAGE/"
-cp vision/{temporal_capture,tee_capture,tee_registration,omni_stage,omni_venue,omni_contact,omni_equipment}.py "$PACKAGE/"
-cp -R examples/omniverse/fidelity/maps "$PACKAGE/"
-"$ISAAC_SIM/python.sh" "$PACKAGE/temporal_capture.py" "$PACKAGE" "$CAPTURE" --spp 4
+LEAD_TEMPORAL="$EDITION" LEAD_TEMPORAL_MODELS="$EDITION" LEAD_TEMPORAL_TRAIN="$EDITION" \
+  cargo test --release --locked --manifest-path rust/lead/Cargo.toml \
+  --lib venue::temporal -- --test-threads=1 --nocapture
 ```
 
-Verify checksums after transferring the 39 club archives into `captures/`. Materialize the measurements with no outcome information supplied to feature extraction. Each console command expects a fresh output location and refuses to replace an existing submission.
+The private checks verify the frozen manifest and recorded predictions, recompute scores, decode a pair of original and covered streams, compare measured features and timing, reconstruct training-state counts and recompute the full development threshold sweep. They do not rerun the renderer or retrain the complete forest.
+
+The trainer uses fixed training inputs and development data to select a threshold. Freeze the code, models and thresholds before scoring. Keep chronological inputs, their keys and shot-level decisions separate. Only score after a complete prediction receipt exists. Retire the test after the first comparison. The [inference API](../rust/lead/src/venue/temporal/infer.rs) accepts the inputs for previously exposed phone clips separately from the [scorer](../rust/lead/src/venue/temporal.rs) and its sealed truth file. Real continuous field validation requires an independent attempt count.
+
+For a frozen edition with completed returns and an unscored split, run the matching command below. The scorer verifies the frozen receipt, prediction hashes and references before creating the score directory. It refuses to replace an existing split.
 
 ```sh
-for i in {0..38}; do python -m vision.temporal_sequences "$EDITION" "$i" || exit 1; done
-python -m vision.temporal_sequences "$EDITION" audit
-python -m vision.temporal_model "$EDITION"
-python -m vision.temporal_infer "$EDITION" freeze
-python -m vision.temporal_infer "$EDITION" dev
-python -m vision.temporal_score "$EDITION" dev
-python -m vision.temporal_infer "$EDITION" test
-python -m vision.temporal_score "$EDITION" test
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- temporal-score "$EDITION" dev
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- temporal-score "$EDITION" test
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- temporal-score "$EDITION" real \
+  --truth "$EDITION/provenance/real/truth.json"
 ```
-
-The trainer uses fixed training inputs and development data to select a threshold. Freeze the code, models and thresholds before scoring. Keep chronological inputs, their keys and shot-level decisions separate. Only score after a complete prediction receipt exists. Retire the test after the first comparison. For previously exposed phone clips, run `python -m vision.temporal_infer "$EDITION" real --inputs "$REPLAY/inputs"` then `python -m vision.temporal_score "$EDITION" real --truth "$REPLAY/truth.json"`. Real continuous field validation requires an independent attempt count.
 
 Private results are in `scores/{dev,test,real}`. Each summary includes coverage per camera, club, clearance band and camera-by-club pair. The baseline and temporal thresholds are stored in `models/thresholds.json`. The fitted arrays, camera inputs, optical references, links to private recordings and per-shot results stay outside Git.

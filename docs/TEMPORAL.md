@@ -105,10 +105,9 @@ The original Python fit used regulation-ball aerodynamics for every burst. The c
 | predictions.zip | Development and test submissions for every checkpoint and both baselines, without test answers |
 | measurements.zip | Cached tracks and corresponding embeddings from benchmark inference. No launch labels. Use these files to rerun all heads without repeating the detector pass |
 
-Run `python examples/temporal/chart.py` to rebuild the comparison chart from the published test scores. From the repository root use Python 3.13 with the [vision dependencies](VISION.md). Use a new directory. Verify downloaded files against the checksum list before extraction. The following quickstart rescores the saved development predictions without loading model weights.
+Run `cargo run --locked --manifest-path rust/course/Cargo.toml --bin temporal-chart` to rebuild the comparison chart from the published test scores. Use stable Rust. The optional checkpoint replay requires native LibTorch 2.10. Use a new directory. Verify downloaded files against the checksum list before extraction. The following quickstart rescores the saved development predictions without loading model weights.
 
 ```sh
-python -m pip install -r requirements-dev.txt
 R=private/temporal-demo
 E=examples/temporal
 URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/temporal-launch-v1
@@ -116,40 +115,36 @@ mkdir -p "$R"
 curl -fLsS "$URL/predictions.zip" -o "$R/predictions.zip"
 grep '  predictions.zip$' "$E/SHA256SUMS" > "$R/checks"
 (cd "$R" && shasum -a 256 -c checks && unzip -q predictions.zip)
-python -m vision.launch_comparison "$R/dev-round" dev examples/benchmark/dev-answers.json "$E/frozen.json" > "$R/score.json"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- launch-comparison "$R/dev-round" dev examples/benchmark/dev-answers.json "$E/frozen.json" > "$R/score.json"
 cmp "$R/score.json" "$E/development.json"
 ```
 
 To rerun the trained heads, download the remaining archives and put their contents in the same directory. The comparison script checks file hashes, rejects incomplete rounds and requires the appropriate answer file. The [benchmark evaluator](LAUNCH-BENCHMARK.md) retains test references separately.
 
 ```sh
-python -m pip install -r requirements-vision.txt
 for name in checkpoints measurements training-features; do
   curl -fLsS "$URL/$name.zip" -o "$R/$name.zip"
 done
 cp "$E/SHA256SUMS" "$R/"
 (cd "$R" && shasum -a 256 -c SHA256SUMS && for name in checkpoints measurements training-features; do unzip -q "$name.zip"; done)
-python -m vision.temporal_predict "$R" dev "$E/frozen.json" --out "$R/replay"
-python -m vision.launch_comparison "$R/replay" dev examples/benchmark/dev-answers.json "$E/frozen.json"
+cargo run --locked --release --manifest-path rust/vision/Cargo.toml --bin camera-report -- temporal-dev "$R" "$R/replay"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- launch-comparison "$R/replay" dev examples/benchmark/dev-answers.json "$E/frozen.json"
 ```
 
-For a fresh training run, keep released checkpoints separate. The trainer skips existing completed files. Use --device cpu on platforms without MPS. Numerical results may vary across backends.
 
-```sh
-T=private/temporal-retrain
-mkdir -p "$T"
-unzip -q "$R/training-features.zip" -d "$T"
-for seed in 417 819; do python -m vision.temporal_train "$T" --seed "$seed" --device mps; done
-python -m vision.temporal_predict "$T" freeze "$T/frozen.json"
-```
+The [Rust archive implementation](../rust/vision/src/trajectory/temporal.rs) accepts the original release manifest byte for byte, checks each model digest and rejects changes to the sealed inputs. The dated reproduction uses the published 22 heads and two controls. New source freezes record the Rust files. To check the full archived development and test submissions locally, point `LEAD_TEMPORAL_V1` at the extracted folder containing all heads, observations and submissions and run `cargo test --locked --manifest-path rust/vision/Cargo.toml --lib complete_paired_observations -- --ignored`.
 
-To regenerate features from source, first [render the 100,000 training bursts](FIELD-STUDY.md) and [obtain the two original checkpoints](TRAJECTORY.md#try-one-shot-without-any-training-data). To regenerate the inference cache, unpack the [v1 development inputs](LAUNCH-BENCHMARK.md#run-inference) into a clean folder. Replace dev with test and use the separate test inputs only for a frozen evaluation. The optional stream mode reads completed cache entries in manifest order while detection runs.
+The retired synthetic training workflow remains isolated from the active model release. Its [aligned crops](../rust/vision/src/trajectory/temporal/data.rs), [training schedule](../rust/vision/src/trajectory/temporal/training.rs), [freeze and prediction](../rust/vision/src/trajectory/temporal/predict.rs) and [latency measurement](../rust/vision/src/trajectory/temporal/frontend.rs) remain available for historical comparisons. Retain seeds 417 and 819 and separate fresh output from released checkpoints. Timings vary across backends.
 
-```sh
-M=private/trajectory-demo
-python -m vision.temporal_data private/study/train "$M/precision.pt" private/new-features/train --device mps
-python -m vision.temporal_cache private/launch-dev dev "$M" private/new-features/dev --device mps
-python -m vision.launch_latency private/launch-dev "$M" "$R" "$E/frozen.json" --device mps
-```
+## Replay agreement
 
-Run `bash ci/run.sh` for the repository checks. Model tests use the optional vision dependencies. Keep private images, hardware calibration and personal launch records out of these experiments.
+The original submissions remain the record of the comparison. Reports from `camera-report temporal-dev` carry the release digest and a separate `replay` record with the source hashes compiled into the Rust executable. Only the release checkpoint set or a matching Rust freeze is accepted.
+
+The native CPU replay compared 22 heads and two controls on the original masked observations. Each clip appears 24 times. The counts therefore describe model outputs, not independent shots.
+
+| Split | Clips | Model outputs | Original reads | Rust reads | Largest paired speed difference | Largest paired angle difference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development | 400 | 9,600 | 8,568 | 8,568 | 0.000061 mph | 0.000136° |
+| Test | 2,000 | 48,000 | 43,028 | 43,032 | 0.000263 mph | 0.000174° |
+
+Rust retained every original read. Four test estimates on three clips changed from no-read to read. Two were from TCN 96k seed 417, one from hybrid 4k seed 417 and one from transformer 96k seed 819. Both controls retained identical coverage. In each of the four cases, shifting one corrected image coordinate by 0.000001 pixel could make the bounded fit abstain. This sensitivity check does not establish which numerical operation caused the change. The diagnostic runs only in tests. The solver still allows 100 evaluations, and scoring uses each prediction as returned. Extra reads do not establish better accuracy.

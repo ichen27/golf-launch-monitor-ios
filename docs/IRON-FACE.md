@@ -1,27 +1,15 @@
 # Standard Trail iron strike refinement
 
-The rear-oblique camera sees the back of a moving iron. The contact point on the front face is hidden. The [outline fit](../vision/iron_face.py) estimates a correction to an existing seven-iron pose using the upper lip, sole, toe and heel. Keep both outputs marked **inferred**. Dynamic loft, face angle, speed and attack are supplied estimates. This fit cannot independently identify loft.
+The rear-oblique camera sees the back of a moving iron. The contact point on the front face is hidden. The [outline fit](../rust/lead/src/spin_evidence/contrast/iron.rs) estimates a correction to an existing seven-iron pose using the upper lip, sole, toe and heel. Keep both outputs marked **inferred**. Dynamic loft, face angle, speed and attack are supplied estimates. This fit cannot independently identify loft.
 
 ## Replay a calibrated clip
 
-Install the [vision dependencies](VISION.md). Use a 1920 × 1080 landscape movie and the [burst setup file](CLUB-ROTATION.md#replay-one-phone-recording). The launch comes from the phone. For the delivery use [the seven-iron schema](IRON-SPIN.md) with camera estimates. Keep monitor measurements outside this step.
+Use stable Rust with FFmpeg and ffprobe on the path. Supply a 1920 × 1080 landscape movie, the [burst setup file](CLUB-ROTATION.md#replay-one-phone-recording) and [a seven-iron camera input](IRON-SPIN.md). The input contains the phone's `speed`, `loft` and `direction` in `phone` and the estimated `delivery`. Keep monitor measurements outside this step. A missing burst, missing launch or insufficient motion returns `null`.
 
-```python
-import json
-from pathlib import Path
-from vision.club_rotation import read_burst
-from vision.iron_face import refine
-
-setup = json.loads(Path("private/setup.json").read_text())
-inputs = json.loads(Path("private/camera-input.json").read_text())
-burst = read_burst("private/shot.mov", setup)
-phone = inputs["phone"]
-launch = [phone[k] for k in ("speed", "loft", "direction")]
-if burst is not None and all(x is not None for x in launch):
-    print(refine(*burst, launch, inputs["delivery"]))
+```sh
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- iron-face private/shot.mov private/setup.json private/camera-input.json
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib contrast::iron::
 ```
-
-Run `python -m unittest discover -s tests -p test_iron_face.py` for input checks, rejection of static and one-sided footage, and simulated signs and drift. The moving-contour test requires OpenCV.
 
 ## Interpreting results
 

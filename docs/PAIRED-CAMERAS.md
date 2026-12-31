@@ -10,28 +10,16 @@ Run the real Mac replay executables on three projections of each of 500 [spin pi
 
 ## Reproduce on macOS
 
-Use the Python 3.13 vision environment, FFmpeg with x264, Node, Xcode, an OpenGL 3.3 context and about 12 GB of scratch space. Set APP to a signed Dimple .app with complete Portrait, Fixtures and Experimental folders and OUT to a new absolute directory. Run from the checkout. Use the host build queue for heavy commands on a shared machine.
+The [Rust renderer](../rust/lead/src/spin_evidence/dual/paired_render.rs) retains `reproduce(root, Split::Dev, short, workers)` for historical comparisons on macOS. The short arm covers Lead only. The previous native runner was already retired. Keep the original native results, engine digest, private pack hashes and settings together. Set OUT to the original private archive, containing the development and training renders. Check the 1,650 assignments and 4,950 camera records, then score the saved native prediction files using a fresh report directory.
 
 ```sh
-mkdir -p "$OUT/native" "$OUT/render/events"
-cp -R "$APP/Portrait" "$APP/Experimental" "$APP/Fixtures" "$OUT/native/"
-(cd "$OUT/native" && find Portrait Experimental Fixtures -type f -exec shasum -a 256 {} + > ../packs.sha256)
-bash vision/paired_build.sh "$OUT/native"
-node --input-type=module - "$OUT/render/events" <<'JS'
-import {spinEvent} from './course/engine/spin-pilot.js'
-import {writeFileSync} from 'node:fs'
-for (let i=0; i<500; ++i)
-  writeFileSync(process.argv[2]+'/'+i+'.json', JSON.stringify(spinEvent('dev',i)), {flag:'wx'})
-JS
-python -m vision.paired_render "$OUT/render" --workers 2
-python -m vision.paired_native "$OUT/render/data" "$OUT/native" "$OUT/results"
-python -m vision.paired_score "$OUT/render" "$OUT/results" "$OUT/report"
-python -m vision.paired_render "$OUT/render" --short
-python -m vision.paired_native "$OUT/render/short" "$OUT/native" "$OUT/short" --views Lead
-python -m unittest tests.test_paired_score
+LEAD_PAIRED_ORIGINAL="$OUT" cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- --include-ignored paired_render::
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features archived-fixtures -- \
+  paired-score "$OUT/render" "$OUT/results" "$OUT/report"
+cargo test --locked --manifest-path rust/ios-tools/Cargo.toml --features archived-fixtures -- paired::
 ```
 
-Use fresh output folders. For a three-attempt smoke test add `--stop 3` to the runner and give it a separate results directory. Record the code revision, engine digest, asset hashes and settings with each run. The scorer requires every prediction. A process failure cannot count as a no-read. Only the renderer and scorer need labels. The runner reads camera metadata and JPEG packets, excluding the roster, truth and trajectory.
+The scorer requires every prediction. A process failure cannot count as a no-read. Only the renderer and scorer need labels. The runner reads camera metadata and JPEG packets, excluding the roster, truth and trajectory.
 
 ## Interpretation
 

@@ -14,33 +14,26 @@ The renderer casts rays against a spinning sphere, an inclined swinging shaft wi
 
 The experiment samples a launch first. It solves backward for a compatible clubface normal using the angular impulse of a uniform sphere and estimates a club speed from a normal restitution approximation. The face meets the ball at time zero, then the club slows and the flight integrator advances the ball. A missed swing is offset and leaves the ball stationary. This is an inverse construction for training images. It cannot predict arbitrary strikes from independently commanded club motion. There are no modeled hands, shaft flex, turf deformation, gear effect, ball compression, rolling shutter or net rebound. The club type is a visual proxy based on inferred loft. No historical club label or player ID is required.
 
-## Run the experiment
+## Reproduce the archived experiment
 
-Use Python 3.13 in the virtual environment from the README and a machine with OpenGL 3.3 support. Rendering was tested on Apple M4. Linux uses EGL. FFmpeg with libx264 is needed for the replay. Allow about 1 GB for the generated clips. Start in a fresh directory for each dataset. Existing clip folders with NPZ files are rejected.
+The [original release workflow](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/bb45c50610bfa54ae857bce4030c35ebca26aef2/docs/VISION.md) records the historical commands and parameter choices. New runs use the [Rust vision library](../rust/vision/README.md) with native LibTorch. The archived modules remain available for reproducing these controls. They do not supply the current app detector.
 
-```sh
-python -m pip install -r requirements-vision.txt
-mkdir -p private
-python -m vision.dataset private/clips --train 180 --test 80
-python -m vision.field_render private/panels train 928 --full
-python -m vision.field_render private/panels test 928
-python -m vision.detect private/clips/train private/ball.pt --epochs 18 --coverage private/panels
-python -m vision.score private/clips/test private/ball.pt private/initial.json --coverage private/panels
-python -m vision.calibrate private/clips/train private/ball.pt private/correction.npz --coverage private/panels
-python -m vision.dataset private/clips --benchmark --test 120
-python -m vision.score private/clips/benchmark private/ball.pt private/results.json --correction private/correction.npz --coverage private/panels
-python -m vision.replay private/clips/benchmark private/ball.pt private/correction.npz private/demo.mp4 0 3 10 19 24
-bash ci/run.sh
-```
+1. Prepare fresh folders outside the checkout. The [rear dataset](../rust/lead/src/spin_evidence/simulation/images/library/rear.rs) uses the original 180 training and 80 test clips and an independent 120-clip benchmark. A default `Pool` uses synthetic launches. For the mixed run, use `Pool::read` with an authorized [shot export](RESEARCH.md). Keep the date split fixed.
+2. Generate the matched training and test coverage panels using the [archived field renderer](../rust/lead/src/spin_evidence/simulation/images/field.rs). The original example requested 928 shots per panel. The current bag protocol has different coverage requirements. Do not mix them.
+3. Use [`white_archived` and `calibrate`](../rust/vision/src/ball/training.rs) with the training clips and coverage panel. The original run used 18 epochs. Use [`BallNet::rear`](../rust/vision/src/ball/score.rs) without correction on test and with the saved correction on the benchmark. Hardware and training can change the results.
 
-By default, the example above uses synthetic launches and initial flight coefficients. For the mixed-data run, add `--source private/shots.csv` to both dataset commands and use the [export schema](RESEARCH.md). Use only authorized data. Add `--device mps` to the detector training command for Apple GPU training. Hardware and training may change the results. Test data should stay separate from training. Standard CI exercises the geometry and tracking logic. Two additional tests run when the graphics and training dependencies are installed.
+The [Rust replay](../rust/vision/src/ball/historical/replay.rs) uses `dimple_vision::ball::historical::replay` with the benchmark folder, frozen checkpoint, correction NPZ, a new MP4 path and the clip indices `&[0, 3, 10, 19, 24]`. It detects the ball from the recorded synthetic rear frames. A separate OpenGL side view illustrates the known simulation around impact. Only the rear camera contributes to the estimate. The movie requires macOS OpenGL and FFmpeg with libx264.
+
+The original rear-camera generator uses libjpeg-turbo with 4:2:0 subsampling and the accurate integer DCT. On macOS install `jpeg-turbo` with Homebrew, or set `LEAD_TURBOJPEG_LIB` to the absolute path of the shared library. The explicit `portable` value selects the Rust JPEG encoder for exploratory renders. Compression can change detections at 10 cm, so use the original codec for comparisons. Scoring saved frames does not need the encoder.
+
+To check the [paired 10 cm replay](../rust/vision/src/ball/score/tests.rs), set `LEAD_ORIGINAL` to the private directory containing `ball.pt`, `adjust.npz`, `data/benchmark`, `verified.json` and `height_check.json`. With the Rust vision dependencies and macOS OpenGL available, run `cargo test --manifest-path rust/vision/Cargo.toml --locked --lib original_rear_height -- --ignored`. This samples five of the 120 synthetic comparisons, including indoor and outdoor shots, two practice swings and one low-camera failure.
 
 ## The boundary between images and labels
 
 - Each NPZ clip contains compressed image bytes and sizes, camera settings, simulation metadata and labels. The alpha channel measures visibility. It is discarded from the image before compression. Ground truth provides supervision during training and reference values during scoring.
 - A contrast filter proposes compact bright regions across the whole frame. A convolutional network consumes 32 × 32 RGB crops and predicts ball probability, center offsets and diameter. It has no access to club identity, launch numbers, point labels, visibility masks or scene pose.
 - A geometric tracker looks for a resting detection near the calibrated mat origin in the first five frames. It links ascending detections by position, diameter and motion continuity. It requires at least five flight points. The tracker is rule-based. A robust fit estimates speed, elevation, direction, contact time and tee height from centroids and apparent diameters. A trained ridge regression corrects systematic measurement errors from the observed track.
-- To run inference without labels, supply zero-padded PNG frames in time order and a camera.json with only eye and aim in meters, focal in pixels, width 960 and height 540. The launch site is the world origin with +X forward, +Y right, +Z up. Use 240 fps, at least five stationary frames and one swing per burst. Run `python -m vision.infer private/burst private/ball.pt private/correction.npz`. A null launch means no reading. Track entries are zero-based frame, image x, image y and diameter in pixels.
+- To run inference without labels, supply zero-padded PNG frames in time order and a camera.json with only eye and aim in meters, focal in pixels, width 960 and height 540. The launch site is the world origin with +X forward, +Y right, +Z up. Use 240 fps, at least five stationary frames and one swing per burst. Call [`BallNet::infer`](../rust/vision/src/ball.rs) with the burst directory and the rear correction loaded from the NPZ. A multiview adjustment is mutually exclusive with this correction. A null launch means no reading. Track entries are zero-based frame, image x, image y and diameter in pixels.
 
 ## What was tested
 

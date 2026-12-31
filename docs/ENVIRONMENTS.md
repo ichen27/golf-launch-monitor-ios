@@ -4,7 +4,7 @@
 
 ## What is current
 
-The [reference scene](OMNI-FULL-SCENE.md) binds the golfer, club, motion, contact, ball trajectory, venue overrides, camera and texture files. Fairway, Range, Home and Bay are four settings in this one release. [The validator](../vision/omni_eval.py) pins each component and the exact four-motion expansion and four bag plans, including the tee-height variants. Recomputing a local checksum after changing a plan does not enroll it.
+The [reference scene](OMNI-FULL-SCENE.md) binds the golfer, club, motion, contact, ball trajectory, venue overrides, camera and texture files. Fairway, Range, Home and Bay are four settings in this one release. [The validator](../rust/lead/src/venue/check.rs) pins each component and the exact four-motion expansion and four bag plans, including the tee-height variants. Recomputing a local checksum after changing a plan does not enroll it.
 
 | Model | Allowed data | Build setting | Required file beside the export |
 | --- | --- | --- | --- |

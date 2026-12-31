@@ -1,10 +1,10 @@
 # First-flight validation
 
-[The flight checker](../vision/flight_validation.py) compares Arc Lab’s prediction with observations acquired separately. It never retimes a trajectory or fits a launch to a landing. Keep reference files private.
+[The flight checker](../rust/lead/src/venue/flight_study/validation.rs) compares Arc Lab’s prediction with observations acquired separately. It never retimes a trajectory or fits a launch to a landing. Keep reference files private.
 
 ## Run a club-only check
 
-Use the Python environment from the repository README and Node 24. Point `ARC_MATERIAL_CHECKOUT` to the Arc Lab checkout matching the [engine revision](../vision/material_replay.mjs). The engine checks its source fingerprint before replay. Here is an illustrative strike and a **synthetic** reference for testing the file format.
+Build the [Rust CLI](RUST-IMPACT.md) and install Node 24. Point `ARC_MATERIAL_CHECKOUT` to the Arc Lab checkout matching the [engine revision](../vision/material_replay.mjs). The engine checks its source fingerprint before replay. Here is an illustrative strike and a **synthetic** reference for testing the file format.
 
 ```sh
 work=$(mktemp -d)
@@ -34,8 +34,8 @@ cat > "$work/reference.json" <<'JSON'
   }
 }
 JSON
-python -m vision.flight_validation "$ARC_MATERIAL_CHECKOUT" "$work/request.json" "$work/reference.json"
-python -m unittest discover -s tests -p test_flight_validation.py
+lead flight-validation "$ARC_MATERIAL_CHECKOUT" "$work/request.json" "$work/reference.json"
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::flight_study::validation
 ```
 
 The command reads the reference only after the pinned simulation finishes. Use right-handed club speed in mph, delivery angles in degrees and signed strike offsets in millimetres. The [equipment study](EQUIPMENT-REPLAY.md) can specify a frozen ball, shaft and head with independent pre-contact rotation. Leave measured ball launch, smash factor and all outcomes out of the request.
@@ -53,8 +53,8 @@ When a selected head has bulge or roll, set the top-level request field `"faceFr
 
 ## Read the result
 
-Declare `source` as `independent` for a separate measurement rig. Reserve `normalized` for monitor summaries. This label cannot authenticate a physical measurement. A normalized target supports only the five first-flight landmarks from [the range importer](../vision/trackman_inputs.py). Intervening positions in the Matched replay are inferred and cannot validate flight. Omit the entire `track` when no independently timed samples exist.
+Declare `source` as `independent` for a separate measurement rig. Reserve `normalized` for monitor summaries. This label cannot authenticate a physical measurement. A normalized target supports only the five first-flight landmarks from [the range importer](../rust/lead/src/flight/indoor/material/trackman/inputs.rs). Intervening positions in the Matched replay are inferred and cannot validate flight. Omit the entire `track` when no independently timed samples exist.
 
 Signed errors are predicted minus observed. The landing miss is horizontal distance in metres. The checker uses the maximum sampled height before first contact at 240 Hz, then reads the exact fractional landing event and incoming velocities. Peak height may differ slightly from the solver’s 480 Hz summary. A time series must be strictly increasing after launch through measured first contact. The checker linearly interpolates the simulated trajectory at the original timestamps. It counts observations after simulated landing separately. A zero overlap produces a count without a distance score. Check both coverage and hang error alongside mean, RMS and maximum 3D distances. Sample errors weight each observation equally.
 
-For a separate aerodynamic diagnostic, call `compare(shot, reference)` on each untouched simulation from [the pinned range bridge](../vision/trackman_replay.py). Keep the reported `supplied_launch` and `club` modes separate. Only the latter evaluates the whole club-to-flight calculation. Agreement with normalized monitor summaries alone cannot establish outdoor accuracy.
+For a separate aerodynamic diagnostic, call `compare(shot, reference)` on each untouched simulation from [the pinned range bridge](../rust/lead/src/flight/indoor/material/trackman.rs). Keep the reported `supplied_launch` and `club` modes separate. Only the latter evaluates the whole club-to-flight calculation. Agreement with normalized monitor summaries alone cannot establish outdoor accuracy.

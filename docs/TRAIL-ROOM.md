@@ -70,19 +70,14 @@ Blender cameras share the station poses, with the indoor ball placed on top of t
 
 ## Reproduce the study
 
-Use the Python dependencies from [the indoor study](INDOOR-FLIGHT.md), OpenCV, scikit-learn and FFmpeg. The room was built with Blender 5.2. The outdoor stage requires the existing matched range assets and an NVIDIA machine running Isaac Sim. Run commands from the repository root using a fresh private study directory.
+Use the private [indoor study](INDOOR-FLIGHT.md) assets and FFmpeg. To rescore a sealed replay, stage the inputs below in a new study directory and keep the key separate until scoring. The output `scores.json` must be absent.
 
 ```sh
-blender -b -t 4 -P vision/room_blender.py -- "$ROOT/room" --mode bank
-blender -b -t 4 -P vision/room_blender.py -- "$ROOT/room" --mode scene
-python -m vision.trail_room "$ROOT/room" "$ROOT/aug"
-python -m vision.trail_study "$ROOT" --workers 2
-python -m vision.trail_room_score "$ROOT" "$ROOT/keys.json"
-
-python -m vision.range_views "$MATCHED_STUDY" "$OUTDOOR"
-# In the Isaac Sim Python environment
-python -m vision.matched_capture "$OUTDOOR" "$FRAMES" --range-views trail lead behind --scale 2 --spp 4 --steps 1
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib venue::indoor::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- trail-room-score "$ROOT" "$ROOT/keys.json"
 ```
+
+The [historical implementation](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364) used Blender 5.2 and Cycles. Keep the original eight backgrounds for that baseline. The optional Rust `lead::venue::indoor::shared::review::room_archived` API uses a [shared room export](SHARED-GOLFER.md) and a local Kit service for fresh camera controls. Its lighting, surface shaders and rendered pixels can differ. The archived Rust APIs `indoor::bay::plates::generate_archived` and `indoor::trail::replay_archived` generate the room variations and refit both arms before blind replay.
 
 The private study needs these additional inputs.
 
@@ -91,7 +86,7 @@ The private study needs these additional inputs.
 * Fit and replay produce `replay/lock.json`. The scorer also needs `old/old.json` keyed by the same stems with previous point and motion objects, plus `old/lock.json` mapping that filename to its SHA-256. These are the frozen detailed arm of the prior study, extended with the same pinned model and grayscale replay for added clips.
 * Join only after sealing. `keys.json` maps every stem to center, address_unknown, status and bracket using the prior study convention. `scores.json` includes the per-movie results, denominators, joint gains and losses and hashes. Keep original media, keys, weights, room packages and player geometry private.
 
-Run `python -m unittest discover -s tests -p 'test_trail*.py'` plus the room and range camera tests. Install the optional render dependencies to exercise camera export and OpenCV tests.
+For the three archived outdoor cameras, use `lead::video_club::matched::stage::views(study, output)` and `matched::capture::matched` with `fixed_views` enabled and `STATIONS` in Trail, Lead, Behind order. These remain offline Rust APIs.
 
 Use a separate fresh experiment root with the same inputs for each follow-up. Pass `--refine` for the strict check or `--combined` for the additive rule with slow tracking. Verify tree hashes against the first fit. The local pickles are internal fit records. Scoring requires only their hashes, with no deserialization.
 

@@ -2,7 +2,7 @@
 
 > **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
 
-The [motion transfer](../vision/omni_mocap.py) drives a right-handed avatar from one indoor seven-iron swing in [MultiSenseGolf v4](https://doi.org/10.7910/DVN/LCCLLW). The inertial record supplies the body motion. Dimple supplies the club delivery and ball flight. The golfer in the phone recording, the source of the body track and the avatar are separate. This comparison cannot establish that a rendered swing matches a particular person's delivery.
+The [motion transfer](../rust/lead/src/venue/omni_stage/mocap.rs) drives a right-handed avatar from one indoor seven-iron swing in [MultiSenseGolf v4](https://doi.org/10.7910/DVN/LCCLLW). The inertial record supplies the body motion. Dimple supplies the club delivery and ball flight. The golfer in the phone recording, the source of the body track and the avatar are separate. This comparison cannot establish that a rendered swing matches a particular person's delivery.
 
 The dataset is listed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). See the [study methods](https://doi.org/10.1038/s41597-026-08648-4). The 200-attempt development selection was already screened by outcome. Its recordings, track identifiers and timestamps stay local. Render packages use derived avatar poses. Keep them separate from blind image inputs.
 
@@ -26,16 +26,13 @@ Time zero is the hand midpoint's downrange crossing of its address position near
 
 ## Reproduce locally
 
-Install the [vision dependencies](VISION.md) plus `h5py`. Prepare [Arc Lab](https://github.com/ichen27/arc-lab) with Node dependencies and set `ARC_LAB_ROOT` to the checkout. Set `IMC_MANIFEST` to the private development CSV with columns `club`, `license`, `clock_or_track_flags`, `imc_delta_max_ms`, `imc_file` and `front_impact_unix_s`. The chosen track must be unique and all input paths must remain inside the manifest directory. Without these inputs, the public tests can still exercise synthetic clocks and frame rotation.
+Set `IMC_MANIFEST` to the original private MultiSenseGolf development CSV and `ARC_LAB_ROOT` to an [Arc Lab](https://github.com/ichen27/arc-lab) checkout with Node dependencies installed. Without those paths, only synthetic track checks run.
 
 ```sh
-mkdir -p private
-export DIMPLE_OMNI_EVENTS=private/motion-events.jsonl
-node vision/omni_events.mjs > "$DIMPLE_OMNI_EVENTS"
-python -m unittest discover -s tests -p 'test_omni_mocap.py' -v
+cargo test --manifest-path rust/lead/Cargo.toml --locked --release --lib venue::omni_stage::mocap:: -- --nocapture
 ```
 
-Use `retarget(swing, load_track(manifest))` after equipment fitting, the [measured timing profile](OMNI-MOTION.md), lie checking and arm reach fitting. Supply seconds relative to contact in the interval −1.8 to +1.2. The returned rig keeps the standard `pose(t)`, `body(t)` and `motion(t)` interface. Its body solver replaces the preceding shoulder fit. The [comparison builder](../vision/omni_comparison.py) samples the resulting body for the camera and scene.
+Use `retarget(swing, load_track(manifest))` after equipment fitting, the [measured timing profile](OMNI-MOTION.md), lie checking and arm reach fitting. Supply seconds relative to contact in the interval −1.8 to +1.2. The returned rig keeps the standard `pose(t)`, `body(t)` and `motion(t)` interface. Its body solver replaces the preceding shoulder fit. The [comparison builder](../rust/lead/src/video_club/render/comparison.rs) samples the resulting body for the camera and scene.
 
 ## What was checked
 
@@ -45,7 +42,7 @@ A separate 721-pose check of row 71 at 240 Hz found maximum shoulder glide of 8.
 
 ## Room for the impact comparison
 
-Setting `room` in a scene plan chooses [a procedural room](../vision/omni_room.py). Four mat corners come from a floor projection through the [device camera](OMNI-DEVICE.md). The room beyond the mat, furniture, materials and lamp powers are visual estimates. The 6 mm mat sits on a wood floor. A desk, open laptop, chairs, bottles, door, blinds and games table use modeled geometry. The material maps are [Laminate Floor 02](https://polyhaven.com/a/laminate_floor_02) from Poly Haven and the existing turf and normal maps from the [scene package](SCENE-FIDELITY.md). No pixels from the private recording are used as a background or texture.
+Setting `room` in a scene plan chooses [a procedural room](../rust/lead/src/venue/omni_stage/room.rs). Four mat corners come from a floor projection through the [device camera](OMNI-DEVICE.md). The room beyond the mat, furniture, materials and lamp powers are visual estimates. The 6 mm mat sits on a wood floor. A desk, open laptop, chairs, bottles, door, blinds and games table use modeled geometry. The material maps are [Laminate Floor 02](https://polyhaven.com/a/laminate_floor_02) from Poly Haven and the existing turf and normal maps from the [scene package](SCENE-FIDELITY.md). No pixels from the private recording are used as a background or texture.
 
 The indoor comparison reuses row 71 with a separate mat lie and orange cover. The same sole brushes the original fairway but clears the shorter mat pile. The room is for inspecting the near-impact window only. The simulated ball would reach the rear wall about 88 ms after impact. No collision with that wall is modeled. The comparison stops before then.
 

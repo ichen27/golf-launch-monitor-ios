@@ -54,16 +54,14 @@ The decision rule required at least five percentage points more correct and time
 
 ## Run a private comparison
 
-Use Python 3.13, the repository requirements and OpenCV (the study used opencv-python-headless 5.1.0.95). FFmpeg decodes the movies. The light tests and synthetic dataset generation can run without the private inputs.
+Run the Rust tests from the repository root. For a private replay, use a fresh directory with the frozen inputs and withheld key. Scoring writes a new `scores.json` and refuses to replace an existing report.
 
 ```bash
-python -m unittest discover -s tests -p 'test_indoor*.py'
-python -m vision.indoor_samples "$ROOT/bays"
-python -m vision.measurement_splits "$ROOT/phone.jsonl" "$ROOT/bays/inventory.jsonl" --require-hashes --holdout-session
-python -m vision.indoor_study "$ROOT"
-python -m vision.indoor_replay "$ROOT"
-python -m vision.indoor_score "$ROOT" "$SEALED_KEY"
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib venue::indoor::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- indoor-score "$ROOT" "$SEALED_KEY"
 ```
+
+The archived Rust APIs in `lead::venue::indoor` are `bay::generate_archived` for the paired rasters, `study::indoor_archived` for the trees and blind locations, and `departure::replay_archived` for timing with FFmpeg. The optical controls use native Rust rasterization and JSON tree weights. Study results above are from the [frozen historical implementation](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364). Newly fitted detectors require their own comparison. Set `LEAD_INDOOR_STUDIES` to the private study parent for the archived inventory, projection and report checks.
 
 Use a new private ROOT for each study. In addition to the generated bays directory, prepare these files.
 

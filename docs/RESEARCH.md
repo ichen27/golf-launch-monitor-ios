@@ -51,7 +51,7 @@ Each error pair reports spin magnitude in rpm and shortest angular distance in d
 
 ## Spin transfer experiment
 
-Run `OMP_NUM_THREADS=2 python spin_transfer.py` in the project environment. Compare the JSON output to the [synthetic results](../examples/coverage/spin-transfer.json). The command fits offline models and leaves phone scoring unchanged.
+The former training command is retired. The [Rust benchmark](../rust/lead/src/spin_evidence/transfer.rs) preserves the historical model and separate six-input motion fits for offline comparison. To refit the 217,500 training events and check the development panel against the [synthetic results](../examples/coverage/spin-transfer.json), run `cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib synthetic_development -- --ignored`. This check leaves phone scoring unchanged.
 
 Generate 217,500 regulation impacts from the extended bag curriculum with seed 74101. Use 17,400 development shots (74151), the existing 870-shot spin prior evaluation (74102), the regulation side of the 43,500 transfer pairs (75101) and another 43,500 draws (74191). These are numeric impacts. The separate motion benchmark uses images. All numeric splits share a simulator and can share its biases.
 

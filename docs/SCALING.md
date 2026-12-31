@@ -33,7 +33,7 @@ All 180 regulation strikes count. A pass requires speed within 3 mph and both la
 
 ## A solver failure that survived scaling
 
-On fresh synthetic shot 6400288 the hybrid reported 186.2 mph for a 51.9 mph 3-iron. The six linked centers in frames 15–20 were all within 0.26 pixels of their true positions. The problem was when the track started. Impact happened at frame 6.51. The [Python solver](../vision/track.py) allowed impact at most five frames before the first linked point, so the true impact time was outside the permitted range. The fit landed on the earliest allowed time. A speed-limit check alone would have missed it.
+On fresh synthetic shot 6400288 the hybrid reported 186.2 mph for a 51.9 mph 3-iron. The six linked centers in frames 15–20 were all within 0.26 pixels of their true positions. The problem was when the track started. Impact happened at frame 6.51. The [Python solver](../rust/lead/src/spin_evidence/simulation/track.rs) allowed impact at most five frames before the first linked point, so the true impact time was outside the permitted range. The fit landed on the earliest allowed time. A speed-limit check alone would have missed it.
 
 In a **post hoc diagnostic**, allowing ten frames changed this shot to 52.3 mph. Across the same fresh set, D moved from 102 to 104 passes and 41 to 40 no-reads. Mean absolute speed error on readings fell from 5.06 to 2.01 mph. The worst speed error dropped from 134.3 to 23.3 mph. BallNet alone moved from 88 to 90 passes under the same adjustment. On the earlier set, D moved from 111 to 116 passes. These data informed the choice of ten frames. A new, independently collected test is required before adopting it. The Python default remains five frames and the iPhone solver is separate.
 
@@ -65,7 +65,7 @@ C and C1 match initialization, example order, architecture and optimizer setting
 
 ## Training and evaluation
 
-The [field renderer](../vision/field_render.py) supplied all imagery. The [published shot detector](BALLNET.md) stays frozen. The earlier field-study fine-tunes do not participate. No phone footage or paired launch monitor measurements enter this experiment.
+The [field renderer](../rust/lead/src/spin_evidence/simulation/images/field.rs) supplied all imagery. The [published shot detector](BALLNET.md) stays frozen. The earlier field-study fine-tunes do not participate. No phone footage or paired launch monitor measurements enter this experiment.
 
 | Split | Synthetic seed range | Purpose |
 | --- | --- | --- |
@@ -82,42 +82,19 @@ The shot reports include matched gains and losses relative to BallNet. The inter
 
 ## Reproduce the comparison
 
-Use Python 3.13 with the [vision dependencies](VISION.md). Use an empty study directory. The full run needs room for several gigabytes of inputs, model weights and optimizer state. The recorded run used an Apple M4 with 16 GB of unified memory. CPU execution is possible with `--device cpu` and will have different timing.
-
-The [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/video-scaling-v0.1.0) contains the exact input archive and one checkpoint per model. The ensemble uses the mean of the teachers and has no additional checkpoint. Each checkpoint contains the architecture name, epoch and model state. Load trusted files with [restore](../vision/scale_train.py). All inference here runs offline.
+Install stable Rust and native LibTorch 2.10. The [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/video-scaling-v0.1.0) contains the exact input archive and checkpoints. Allow several gigabytes for private inputs, activations and model weights. The published run used an M4 with 16 GB of unified memory. This replay runs on the CPU, so its timing will differ.
 
 ```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-vision.txt
 mkdir -p private/scaling
 gh release download video-scaling-v0.1.0 --dir private/scaling
 (cd private/scaling && shasum -a 256 -c SHA256SUMS && unzip -q scaling-inputs.zip)
-python -m vision.scale_study private/scaling private/replay --replay examples/scaling/training.json
+cargo run --locked --release --manifest-path rust/vision/Cargo.toml --bin camera-report -- scaling-replay private/scaling private/replay
 ```
 
-This verifies the checkpoint hashes and repeats the two evaluations and the timing benchmark. To retrain the sequence, extract just the input archive into a separate directory. The runner resumes after completed stages, so use a new directory if the input data or training code changes.
+The [study](../rust/vision/src/scaling.rs) checks every checkpoint against [the released manifest](../examples/scaling/training.json) and selects the two teachers by mean development pixel error. It then repeats the two evaluations, the D lookback diagnostic and the 20-crop timing benchmark. The output includes JSON and `comparison.svg`. Check the published chart, pairing, pass counts and intervals without downloading weights.
 
 ```sh
-unzip -q private/scaling/scaling-inputs.zip -d private/new-training
-python -m vision.scale_study private/new-training private/retrained
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib scaling::tests::reports_are_paired_and_chart_matches
 ```
 
-To regenerate every input from synthetic video, start from an empty directory and use the original detector. The renderer requires OpenGL. Results can vary with graphics drivers and hardware.
-
-```sh
-mkdir -p private/render
-gh release download ballnet-shots-v0.1.0 --dir private/render -p shots.pt
-python -m vision.field_render private/render train 13920
-python -m vision.field_render private/render test 1856
-python -m vision.scale_data private/render private/render/shots.pt private/from-video train dev regression fresh
-python -m vision.scale_study private/from-video private/new-results
-```
-
-To repeat the diagnostic and recreate the chart from a downloaded study, run the following after replay.
-
-```sh
-python -m vision.scale_score private/scaling fresh private/replay/fresh-10.json D --impact-lookback 10
-python -m vision.scale_score private/scaling regression private/replay/regression-10.json D --impact-lookback 10
-python -m vision.scale_chart private/replay
-```
+The archived [crop generator](../rust/vision/src/scaling/data.rs) authenticates the original RGB BallNet. It accepts bag-v3 clips from the 13,920 training and 1,856 test schedule. Only the published replay uses the earlier split with 12,000 training, 600 development and two 240-shot evaluation panels. The [trainer](../rust/vision/src/scaling/train.rs) and [paired scorer](../rust/vision/src/scaling/score.rs) remain research code. Never mix those panels or use the archived checkpoints in the current camera release.

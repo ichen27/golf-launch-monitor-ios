@@ -4,13 +4,12 @@ This is the descriptive scorer for the [measurement standard](MEASUREMENT-STANDA
 
 ## Try it without recordings
 
-Use the Python 3.13 development environment from the repository root.
+Use stable Rust from the repository root.
 
 ```sh
-python -m pip install -r requirements-dev.txt
 D=examples/measurement
-python -m vision.measurement_score "$D/roster.json" "$D/returns.json"
-python -m unittest discover -s tests -p 'test_measurement*.py'
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- measurement-score "$D/roster.json" "$D/returns.json"
+cargo test --locked --manifest-path rust/ios-tools/Cargo.toml --lib measurement
 ```
 
 The [toy roster](../examples/measurement/roster.json) and [returns](../examples/measurement/returns.json) have two strikes and one quiet control. One launch passes exactly on the limits and one is missing. Only one strike has contact labels. Its inferred contact passes, with **zero image-supported contact readings**. All inputs are invented.
@@ -33,7 +32,8 @@ Only the evaluator's roster adds `family_id`, `kind` (strike or control), `ball`
 Each prediction file adds a top-level `run` identifier. Rows contain only the pair, `values`, an optional `reason` and optional live-only boolean `triggered` when independently known. Each value carries a finite number and its source, for example `{"club_mph":{"value":78,"source":"image"}}`. Reserve `optical` for spin and `projected` for `projected_face_deg` and `edge_mm`. Omit missing values. Require a short non-identifying reason for every incomplete launch, including quiet controls. Missing processes, duplicate rows and missing files invalidate the run. Never relabel a crashed inference job as a camera rejection.
 
 ```sh
-python -m vision.measurement_score private/roster.json private/candidate.json --baseline private/current.json --by club --by scene
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- \
+  measurement-score private/roster.json private/candidate.json --baseline private/current.json --by club --by scene
 ```
 
 Run each model separately for its full report. Add `--baseline` to see read gains and losses and errors on identical returned pairs, plus joint pass gains and losses including abstentions. Modes, splits, stages, versions and event sets must match. Always check input hashes in the run card. The scorer's `roster_sha256` covers the **evaluation** document, including labels, with sorted object keys and original row order. Never pass this document to inference.
@@ -50,8 +50,8 @@ Run each model separately for its full report. Add `--baseline` to see read gain
 For [paired development renders](PAIRED-CAMERAS.md), run after the three native runners finish. Supply a fresh output directory. The adapter writes the roster, predictions and score. It maps native `mph` to `ball_mph` and `toe_mm` to `lateral_mm` by name.
 
 ```sh
-python -m vision.measurement_splits --paired-roster "$OUT/render/roster.json" --paired-assets --require-hashes
-python -m vision.measurement_replay "$OUT/render" "$OUT/results" "$OUT/measurements" --run native-1
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- measurement-splits --paired-roster "$OUT/render/roster.json" --paired-assets --require-hashes
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml --features archived-fixtures -- measurement-replay "$OUT/render" "$OUT/results" "$OUT/measurements" --run native-1
 ```
 
 The archived development run reproduced the following counts. Each view has 500 strikes and 50 whiffs with zero false launches. All 1,650 NPZ digests were distinct within this archive. The 550 events represent 500 families. This is aligned synthetic replay with raw estimates. Only Behind supplied physical contact estimates in these files. All returned spin values were inferred.

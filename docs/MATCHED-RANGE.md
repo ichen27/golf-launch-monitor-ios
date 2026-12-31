@@ -15,49 +15,36 @@ The 25-frame synthetic burst covers −50 to +50 ms with a 1 ms exposure at 240 
 
 ## Reproduce with authorized recordings
 
-Use the [range camera prerequisites](RANGE-CAMERA.md) and a fresh private directory in RUN. The regular interpreter needs OpenUSD for the scene export and geometry. Hardware capture needs the Isaac Sim Python environment on an RTX machine. The development run used Isaac Sim 6.0.1. Run these commands in Bash or Zsh from the repository root. Keep recordings, markup, fitted cameras, data and review output outside the checkout.
+Build the Rust `lead` binary with the [range camera prerequisites](RANGE-CAMERA.md). Use a fresh private directory in RUN. Keep recordings, markup, fitted cameras, data and review output outside the checkout. This is a historical comparison. See [current model sources](ENVIRONMENTS.md) for the active training path.
 
 Set RECORDINGS to a folder of upright or rotation-tagged .MP4 files at twice the table resolution. Supply two local JSON maps keyed by all four scene keys.
 
 - In markers.json use an array of an eight-character alphanumeric filename prefix and a reviewed source presentation timestamp in seconds for each value. Each prefix must identify exactly one file.
-- In landmarks.json supply the inputs of [fit](../vision/matched_camera.py) for each value. Mark the ball centre, apparent diameter, both ankles and both toe bases as the first four pose landmarks in world metres and image pixels, and mat edge directions. Use the upright table resolution. The world origin is under the ball. Dimple X is downrange, Y is right and Z is up. Image coordinates start at the top left pixel centre. The pinhole fit constrains the ball centre and regularizes the lens. A single image permits several plausible camera solutions.
+- In landmarks.json supply the inputs of [fit](../rust/lead/src/video_club/matched/camera.rs) for each value. Mark the ball centre, apparent diameter, both ankles and both toe bases as the first four pose landmarks in world metres and image pixels, and mat edge directions. Use the upright table resolution. The world origin is under the ball. Dimple X is downrange, Y is right and Z is up. Image coordinates start at the top left pixel centre. The pinhole fit constrains the ball centre and regularizes the lens. A single image permits several plausible camera solutions.
 
 ```sh
 umask 077
-mkdir -p "$RUN/input/animated" "$RUN/input/assets"
-cp Study/shot.json "$RUN/input/"
-cp Study/animated/Iron.usdc "$RUN/input/animated/"
-cp Study/assets/blue_R.usdc Study/assets/7i_R.usdc "$RUN/input/assets/"
-python -m vision.matched_reference "$RECORDINGS" "$RUN/markers.json" "$RUN/study"
-python -m vision.matched_camera "$RUN/landmarks.json" "$RUN/input/cameras.json"
-curl -fL https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/je_gray_park_2k.hdr -o "$RUN/park-source.hdr"
-python -c 'import sys; from vision.range_venue import prepare; prepare(sys.argv[1], hdr=sys.argv[2])' "$RUN/input" "$RUN/park-source.hdr"
-mv "$RUN/input/venue/range.hdr" "$RUN/input/venue/park.hdr"
-curl -fL https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/lythwood_field_2k.hdr -o "$RUN/input/venue/lythwood_field_2k.hdr"
-cp examples/omniverse/fidelity/maps/sunset_fairway_2k.hdr "$RUN/input/venue/"
-cp docs/MATCHED-MAPS.md "$RUN/input/venue/SOURCES.md"
-cp vision/{matched_capture,matched_venue,range_capture,range_venue,swing_stage,omni_stage,video_club_render,video_detail_course}.py "$RUN/input/"
-python -m vision.matched_stage "$RUN/input" "$RUN/study/Scene"
+mkdir -p "$RUN/input"
+lead matched-reference "$RECORDINGS" "$RUN/markers.json" "$RUN/study"
+lead matched-camera "$RUN/landmarks.json" "$RUN/input/cameras.json"
 ```
 
-The preset mats, unused tees, lighting, trays and dividers approximate the original four settings. For different recordings, review the landmarks and adjust [venue geometry and lighting](../vision/matched_venue.py) before capture. The daylight sky uses [J&E Gray Park](https://polyhaven.com/a/je_gray_park) and the two cloudier scenes use [Lythwood Field](https://polyhaven.com/a/lythwood_field). Both are [CC0 assets](https://polyhaven.com/license) by Greg Zaal. See [map sources](../examples/omniverse/fidelity/maps/SOURCES.md) for the sunset light and turf. Keep the scene directories together and select /World/Camera in each .usdc. The animation runs on a 240 Hz clock from 0 to 592.
+The preset mats, unused tees, lighting, trays and dividers approximate the original four settings. For different recordings, review the landmarks and adjust [venue geometry and lighting](../rust/lead/src/video_club/matched/venue.rs) before capture. The daylight sky uses [J&E Gray Park](https://polyhaven.com/a/je_gray_park) and the two cloudier scenes use [Lythwood Field](https://polyhaven.com/a/lythwood_field). Both are [CC0 assets](https://polyhaven.com/license) by Greg Zaal. See [map sources](../examples/omniverse/fidelity/maps/SOURCES.md) for the sunset light and turf. Keep the scene directories together and select /World/Camera in each .usdc. The animation runs on a 240 Hz clock from 0 to 592.
 
-Transfer just the synthetic input directory to the GPU. In that environment set INPUT to its absolute path and ISAAC_PYTHON to the Isaac Sim interpreter. Check the six probe frames per scene before the full pass. Use fresh output directories.
+The retired capture and scene commands remain available as [Rust library functions](../rust/lead/src/video_club/matched.rs) for reproducing the archived control. Use the original synthetic input package with shot.json, animated/Iron.usdc, assets/blue_R.usdc, assets/7i_R.usdc, cameras.json and the [licensed venue maps](MATCHED-MAPS.md).
+
+1. Use `venue::prepare` with the park panorama as the HDR override. Save its limited sky as venue/park.hdr beside lythwood_field_2k.hdr, sunset_fairway_2k.hdr and SOURCES.md. Call `stage::export(input, scene, true)` for the four editable stages.
+2. To reproduce the synthetic frames, `capture::matched` uses a local Kit render service on an RTX host. Set scale 2, four samples per pixel, one settling step and the four style names. Inspect the six probe frames per scene before a full run. The original study used Isaac Sim 6.0.1. The new path composes a fresh static pose for each exposure sample. The renderer and denoiser can change the pixels.
+3. With a full capture, `capture::process` checks the camera, shot and every sample time. It writes Render.mp4, Fast.mp4, burst.csv and metrics.json beside the private Phone.mp4 and reference.json. Copy cameras.json to the study root for the optional response fit.
+
+The archive for the review download should contain only synthetic scenes, clean renders and labels. Keep the phone clips and paired comparisons private.
 
 ```sh
-"$ISAAC_PYTHON" "$INPUT/matched_capture.py" "$INPUT" "$PWD/proof" --scale 2 --spp 4 --steps 1 --probe
-"$ISAAC_PYTHON" "$INPUT/matched_capture.py" "$INPUT" "$PWD/capture" --scale 2 --spp 4 --steps 1
-```
-
-Bring capture back to RUN. Complete the private review locally. The header download requires a Study.zip next to index.html. The last command creates a synthetic-only archive with the editable scenes, clean clips and labels. Keep the original phone clips and the annotated comparisons out of that package.
-
-```sh
-python -m vision.matched_export "$RUN/input" "$RUN/capture" "$RUN/study" --landmarks "$RUN/landmarks.json"
-python -m vision.matched_pair "$RUN/study"
-python -m vision.matched_review "$RUN/study" "$RUN/review"
+lead matched-pair "$RUN/study"
+lead matched-review "$RUN/study" "$RUN/review"
 cp "$RUN/study/Matched.jpg" "$RUN/review/"
 (cd "$RUN/study" && zip -qr ../review/Study.zip Scene */Render.mp4 */Fast.mp4 */burst.csv)
-python -m unittest discover -s tests -p 'test_matched*.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::matched::
 ```
 
 ## Interpret the evidence

@@ -6,11 +6,11 @@ The full seven-output regressor remains an offline diagnostic. [Motion estimates
 
 ## What the model sees
 
-The [delivery experiment](../vision/portrait_club_delivery.py) starts with a frozen locator's five pre-impact positions in a calibrated upright crop. It uses the address mark, tee height, camera pose, focal length, crop origin and sensor readout. The network receives no club selection, player history, launch, spin, post-impact pixels or reference measurements. Locating the time window is still a separate dependency. These results do not test the trigger.
+The [delivery experiment](../rust/lead/src/video_club/portrait/delivery.rs) starts with a frozen locator's five pre-impact positions in a calibrated upright crop. It uses the address mark, tee height, camera pose, focal length, crop origin and sensor readout. The network receives no club selection, player history, launch, spin, post-impact pixels or reference measurements. Locating the time window is still a separate dependency. These results do not test the trigger.
 
 Each point projects onto the plane through the ball perpendicular to the address ray. A quadratic fit accounts for the reversed row scan along upright x. The 25 inputs are distance, the three-component view direction, tee height, six quadratic coefficients, their three vector magnitudes, fit residual norm and ten plane coordinates. Depth variation is unobserved.
 
-The model standardizes inputs and outputs, uses two ReLU layers of 48 and 32 units, and returns seven estimates in [engine order](../vision/engine_video.py). Training used 4,130 accepted synthetic strikes. Early stopping used a subset of the training sample. On 492 qualifying development strikes, mean absolute errors were 2.29 mph for speed, 0.83° for path and 0.68° for attack. The exported network matched the fitted model on development inputs. It was frozen before scoring the test and phone data. The locator saw these training images, so training traces may be easier than new ones.
+The model standardizes inputs and outputs, uses two ReLU layers of 48 and 32 units, and returns seven estimates in [engine order](../rust/lead/src/video_club/portrait.rs). Training used 4,130 accepted synthetic strikes. Early stopping used a subset of the training sample. On 492 qualifying development strikes, mean absolute errors were 2.29 mph for speed, 0.83° for path and 0.68° for attack. The exported network matched the fitted model on development inputs. It was frozen before scoring the test and phone data. The locator saw these training images, so training traces may be easier than new ones.
 
 ## Held-out simulated delivery
 
@@ -48,19 +48,14 @@ Prioritize more independent sessions with measured timing and aim, explicitly an
 
 ## Reproduce privately
 
-Use Python 3.13 and the repository requirements. Arrange the native locator replay files as `train.jsonl`, `dev.jsonl` and `test.jsonl` under the study directory. The synthetic generator writes `extended/{train,dev,test}/answers/` and the base locator writes `cnn/fit.json`. Use a fresh destination. Keep all weights, clip-level predictions and labels private.
+Use stable Rust with Cargo from the repository root. The historical fitting command is retired. Arrange the native locator replay files as `train.jsonl`, `dev.jsonl` and `test.jsonl` under the study directory. The synthetic generator writes `extended/{train,dev,test}/answers/` and the base locator writes `cnn/fit.json`. Use a fresh destination. Keep all weights, clip-level predictions and labels private.
+
+The [offline trainer](../rust/lead/src/video_club/portrait/delivery/train.rs) exposes `fit_archived(root, destination)`. `delivery::score(root, destination, None)` checks the saved digest and field order before evaluating synthetic windows. The Rust regression suite includes no-read accounting and label isolation.
 
 ```sh
-D=private/club-study
-python -m vision.portrait_club_delivery fit "$D" "$D/delivery"
-python -m vision.portrait_club_delivery score "$D" "$D/delivery"
-python -m unittest discover -s tests -p test_portrait_club_delivery.py
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::portrait::
 ```
 
 The optional field comparison uses five files in order. Supply out-of-fold native traces including controls, a JSON object with `shots` containing numeric `clip` or null and a `ref` object keyed by delivery field, a native camera-aim replay with `id` and `values`, a center CSV with `id,k,x,y,extended_visible`, and a text file with one control ID per line. IDs use zero-padded clip numbers such as `04-0`. Missing measurements are null. Use the same camera metadata for both locators.
 
-```sh
-python -m vision.portrait_club_delivery score "$D" "$D/delivery" \
-  --phone "$D/adapted/crossfit.jsonl" "$D/score.json" "$D/current.jsonl" \
-    "$D/labels.csv" "$D/controls.txt" --alternate "$D/phone.jsonl"
-```
+Use `Some(Phone { traces, answers, current, centers, controls, alternate })` in the third argument to `score`. The [archived report test](../rust/lead/src/video_club/portrait/tests.rs) compares the frozen synthetic and phone scores, including learned-first fallback and the common-read subset.

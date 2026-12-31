@@ -43,26 +43,24 @@ The [stress tests](../examples/placement/stress.json) expose dependence on calib
 - **Environment.** The bay has a 2.5 m target distance, 6.9 m width and 3.6 m ceiling. The field has procedural trees, flags, turf and range markings. Both include a mat, shadows, spare balls and a simplified lower-body obstruction. These scenes have limited diversity and no measured room lighting. No net rebound is simulated.
 - **Lens.** The renderer uses perspective, first-order radial distortion, vignetting, five temporal samples per exposure, rolling row timing, optical softness, noise and JPEG compression. Frames are 960 × 540 at 240 fps. [Apple lists 1080p at up to 240 fps for the iPhone 16 Pro](https://support.apple.com/en-us/121031). This study uses a smaller working resolution and generic assumptions. Focal length is 805–925 pixels, row readout 1–3.6 ms and exposure 0.35–1.35 ms indoors or 0.18–0.8 ms outdoors. It does not reproduce a particular phone sensor, stabilization crop, autofocus, HDR or video codec.
 
-## Reproduce
+## Verify the archived confirmation set
 
-Use the environment in [the vision guide](VISION.md). Install FFmpeg with libx264 for the optional video. Use fresh folders and allow about 10 GB for clips. An optional authorized export can be supplied with `--source private/shots.csv` on **all three** placement commands to use the mixed-data design. Without that flag the run uses only synthetic inputs. The reported run used Apple M4 with `--device mps` on the detector command. Training and hardware can change which poses qualify.
+The original detector was fitted on an Apple M4 using a private training export and synthetic inputs. Hardware and fitting choices can affect which camera positions qualify. The published grid lets you check the original selection and counting rules without retraining.
 
 ```sh
-python -m vision.placement private/rig/train train 432
-python -m vision.field_render private/panels train 928 --full
-python -m vision.field_render private/panels test 928
-python -m vision.detect private/rig/train private/rig/ball.pt --epochs 22 --coverage private/panels
-python -m vision.placement private/rig/grid grid 60
-python -m vision.compare private/rig/grid private/rig/ball.pt private/rig/grid.json
-python -m vision.placement private/rig/confirm confirm 140 --poses $(python -m vision.shortlist private/rig/grid.summary.json)
-python -m vision.compare private/rig/confirm private/rig/ball.pt private/rig/confirm.json
-python -m vision.stress private/rig/confirm private/rig/ball.pt private/rig/stress.json
-python -m vision.report private/rig private/placement.html
-python -m vision.multiview private/rig private/placement.mp4
-bash ci/run.sh
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- analytics::frozen_grid_reconstructs_every_confirmation_pose analytics::camera_counts_include_missed_strikes
 ```
 
-For unlabeled inference use `python -m vision.infer private/burst private/rig/ball.pt` with the PNG format in the vision guide. Add `k1` for radial distortion and `readout` in seconds to camera.json. Both default to zero. Omit the older correction file. Private weights, original records and generated training clips remain outside Git.
+The [Rust checks](../rust/lead/src/analytics.rs) reconstruct all seven choices from the [36-position grid](../examples/placement/grid.summary.json). The confirmation uses the existing frozen weights. This historical experiment is outside the current Lead Main training protocol. See [environment policy](ENVIRONMENTS.md) for the approved paths.
+
+
+The [archived Rust comparison](../rust/vision/src/ball/historical/compare.rs) pairs each camera by seed, reference launch, room and control status. `dimple_vision::ball::historical::compare` scores the original crops at each position and repeats the fit with a 2% larger eye and aim offset. `stress` tests a 2% smaller offset, zero row readout and 80% RGB intensity. A no-read stays in the denominator. Run the archived checks with the native LibTorch configuration in [the environment guide](ENVIRONMENTS.md).
+
+```sh
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib ball::historical
+```
+
+With the original synthetic grid NPZ files, clip rows, both summary files and stress counts in one study directory, `historical::report` writes the self-contained HTML viewer. The two examples use 15 frames per camera. `historical::multiview` writes the four-angle movie for seven swings. These functions use the original study dimensions and a local WebP encoder or FFmpeg. Their labels and reference renders are for review only.
 
 ## Real-world test still required
 

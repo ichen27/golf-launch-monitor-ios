@@ -30,7 +30,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked -j 2
 ```
 
-The remaining commands use the authorized private snapshot. Set `LEAD_EVIDENCE` to its research root and `LEAD_PACKAGE` to the reviewed NativeSweep package. Keep the original package and pilot paths together. Use native OpenUSD `usdcat` and `usdrecord` with Storm plus FFmpeg. The reference platform was macOS with the system OpenUSD utilities. None of these Rust commands calls Python. The original research snapshots, historical fitting and scoring scripts, RTX adapter and older regression suite remain separate legacy dependencies. Preserve them as references. Port additional functionality to Rust before extending it.
+The remaining commands use the authorized private snapshot. Set `LEAD_EVIDENCE` to its research root and `LEAD_PACKAGE` to the reviewed NativeSweep package. Keep the original package and pilot paths together. Use native OpenUSD `usdcat` and `usdrecord` with Storm plus FFmpeg. The reference platform was macOS with the system OpenUSD utilities. The [original research snapshot](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/LEAD-DELIVERIES.md) preserves historical conventions. Keep the dated 0.5× pilot separate from current [1× Main capture](LEAD-MAIN.md).
 
 ```sh
 export LEAD_RUNS="$LEAD_EVIDENCE/runs"

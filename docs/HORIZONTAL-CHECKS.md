@@ -4,14 +4,14 @@
 
 ## Reproduce
 
-Use the repository Python 3.13 environment with NumPy, Swift 5.9 or later and Node. Run from the repository root.
+Use stable Rust, Swift 5.9 or later and Node. On macOS, the portable Swift tests require Xcode for XCTest. Run from the repository root.
 
 ```sh
 bash iOS/Tools/check-horizontal.sh
-python iOS/Tools/horizontal_replay.py --paired
+cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- horizontal-replay --paired
 ```
 
-The first command runs portable unit tests and a synthetic capture smoke test. The [Python scorer](../iOS/Tools/horizontal_replay.py) builds a separate [Swift executable](../iOS/Tools/HorizontalReplay.swift) using the app’s [delivery fit](../iOS/Core/HorizontalDelivery.swift). Omit `--paired` for the archived camera comparisons alone. The scorer keeps reference spin outside Swift. The executable receives the selected club and estimated inputs, including any original launch-only spin estimate. It never loads private weights.
+The first command runs portable unit tests and a synthetic capture smoke test. The [Rust scorer](../rust/ios-tools/src/replay.rs) builds a separate [Swift executable](../iOS/Tools/HorizontalReplay.swift) using the app’s [delivery fit](../iOS/Core/HorizontalDelivery.swift). Omit `--paired` for the archived camera comparisons alone. The scorer keeps reference spin outside Swift. The executable receives the selected club and estimated inputs, including any original launch-only spin estimate. It never loads private weights.
 
 A **joint pass** requires at most 300 rpm absolute rate error and at most 5° absolute wrapped axis error. Mean absolute errors (MAE) use returned readings. Matched comparisons use identical rows for both methods. Coverage denominators include every strike, including no-reads. Whiffs are reported separately. These are synthetic spin diagnostics with the ball launch held fixed. They do not evaluate the launch detector.
 

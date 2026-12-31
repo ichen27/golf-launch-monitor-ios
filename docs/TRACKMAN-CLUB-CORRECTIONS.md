@@ -18,7 +18,7 @@ example-c,Driver,3Wood,equipment_log
 ```
 
 - Copy the original club code exactly. Both club codes must map to distinct
-  supported profiles in [the importer](../vision/trackman_inputs.py).
+  supported profiles in [the importer](../rust/lead/src/flight/indoor/material/trackman/inputs.rs).
 - Use one of the three evidence categories shown above. Save the underlying
   log, identifiable footage or dated recollection privately. The importer
   checks the declaration only. Recollection can be wrong.
@@ -37,12 +37,12 @@ Use the same release, calibration, exports and file order for both runs. Keep
 the CSV, original exports and results outside Git and training directories.
 
 ```sh
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/selected" "$EXPORT"
-python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/corrected" "$EXPORT" \
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/selected" "$EXPORT"
+lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/corrected" "$EXPORT" \
   --club-corrections "$PRIVATE/club-corrections.csv"
 ```
 
-In Python, call `read_exports(paths, club_corrections=csv_path)`. The correction
+In Rust, call [`lead::flight::material::trackman::inputs::read_exports(paths, Some(csv_path))`](../rust/lead/src/flight/indoor/material/trackman/inputs.rs). The correction
 changes the replay club and retains the original selection under
 `club_correction`. The seven numerical club readings and normalized references
 stay unchanged. The club simulation receives the corrected club and delivery.
@@ -61,10 +61,10 @@ predictions. Compare like-for-like shots and report any change in coverage.
 Omitting the option preserves the original replay and produces no correction
 report.
 
-Run the synthetic import and routing checks with the project Python environment.
-Set `ARC_MATERIAL_CHECKOUT` and `COUPLED_SCENES` to the pinned Arc Lab checkout
-and verified release to include the OpenUSD test.
+Run the synthetic import and routing checks with stable Rust. The optional OpenUSD replay uses the pinned Arc Lab checkout in `ARC_MATERIAL_CHECKOUT` and a verified NativeSweep package containing `Release` in `LEAD_PACKAGE`.
 
 ```sh
-python -m unittest discover -s tests -p test_trackman_club_corrections.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- paired_exports_and_id_based_correction
+# Optional private replay
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib -- --ignored detached_range_replays_launch_and_delivery_independently
 ```

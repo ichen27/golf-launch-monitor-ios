@@ -23,16 +23,17 @@ depth, launch accuracy or a strike.
 
 ## Reproduce locally
 
-Use macOS with Xcode, Python 3.13 and the packages from
-[requirements-vision.txt](../requirements-vision.txt). The public unit
-tests use generated inputs. The commands below use Bash from the repository
-root. Use new output paths for each run.
+Build the [Rust CLI](RUST-IMPACT.md). The portable tests use generated inputs.
+On macOS with Xcode, use the Swift bridge to compare the Rust packer with
+the same candidate extractor that runs on the phone. The commands below use
+Bash from the repository root. Use new output paths for each run.
 
 ```bash
 run=$(mktemp -d)
 bash iOS/Tools/flight-detector.sh "$run/detector"
 bash iOS/Tools/flight-observations.sh iOS/Core "$run/geometry"
-FLIGHT_DETECTOR="$run/detector" python -m unittest discover -s tests -p test_native_detector.py
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::flight_study::movie::acquire::sweep::
+FLIGHT_DETECTOR="$run/detector" cargo test --locked --manifest-path rust/lead/Cargo.toml --lib swift_component_order_and_precision -- --ignored
 ```
 
 To train, set `base` to the approved four-venue expansion. It contains
@@ -47,21 +48,23 @@ while read -r status venue manifest_sha; do
   test "$status" = DONE || exit 1
   renders+=(--render "$base/batch/$venue" "$manifest_sha")
 done < "$base/manifest-digests.txt"
-python -m vision.native_detector "$run/detector" "$run/base" "${renders[@]}"
+lead native-detector "$run/detector" "$run/base" "${renders[@]}"
 ```
 
 ## Add an RTX sweep
 
-For each complete [camera batch](../vision/sweep_rtx.py), run the portable
-packer on the render host. Copy `omni_eval.py` and `shared_rig.py` alongside `native_detector_pack.py`. It requires NumPy and OpenCV. The example uses
+For the original three-view study, run [the Rust CLI](RUST-IMPACT.md) on the authorized render host with a local [Kit service](DIMPLE-CAPTURE.md). This reproduces the archived 960 × 540 sweep with its original camera settings. For new Lead work use [1× Main](LEAD-MAIN.md). The example uses
 one group of contiguous scenarios starting at index zero. A transfer only
 needs the resulting rows, the exact manifest bytes and both digests. Retain
 selected raw bursts separately to check the rendered images. Packed features
 cannot reproduce a raw-pixel evaluation.
 
 ```bash
+lead sweep-rtx "$package" "$run/probes" Home --size 1 --probe --kit-port "$PORT"
+# Inspect the probe before proceeding. Use a new group for each start index.
 group=Home-000000
-python vision/native_detector_pack.py "$data/$group/complete.json" "$data/$group/rows.npz"
+lead sweep-rtx "$package" "$data" Home --size 4 --start 0 --kit-port "$PORT"
+lead native-detector-pack "$data/$group/complete.json" "$data/$group/rows.npz"
 (cd "$data" && shasum -a 256 "$group/complete.json" "$group/rows.npz" >SHA256SUMS.next &&
   mv SHA256SUMS.next SHA256SUMS)
 ```
@@ -76,7 +79,7 @@ rejects missing views, altered payloads or inconsistent metadata. Set
 expansion's `Field/inventory.jsonl` supplies split metadata only.
 
 ```bash
-python -m vision.native_detector_sweep train "$run/detector" "$base" "$package" "$data" "$run/expanded"
+lead native-detector-sweep train "$run/detector" "$base" "$package" "$data" "$run/expanded"
 ```
 
 The packer attaches targets only after extracting pixel features. The target
@@ -98,7 +101,7 @@ and size refinement use only the weights of matched disks. The model input,
 architecture and evaluation procedure stay the same.
 
 ```bash
-python -m vision.native_detector_sweep train "$run/detector" "$base" "$package" "$data" \
+lead native-detector-sweep train "$run/detector" "$base" "$package" "$data" \
   "$run/balanced" --all-components
 ```
 
@@ -121,7 +124,7 @@ the recorded mount and no additional rolling-shutter correction. It does
 not test the live trigger, automatic setup or complete capture workflow.
 
 ```bash
-python -m vision.native_detector_eval "$run/balanced/FlightDetector.json" \
+lead native-detector-eval "$run/balanced/FlightDetector.json" \
   "$run/detector" "$run/geometry" "$run/field" --phone "$recordings" "$markers"
 ```
 

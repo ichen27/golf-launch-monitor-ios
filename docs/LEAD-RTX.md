@@ -27,63 +27,59 @@ Each package holds 52 related right-handed motions. The same underlying golfer a
 
 ## Prepare and verify privately
 
-Use the [Python setup](../README.md) with OpenUSD, NumPy and SciPy, plus the matching Arc Lab checkout and Node. Start with four fresh package directories each containing its own exact copy of the checked Release. Use the same source throughout. Keep private recordings, camera profiles, TrackMan data and weights off the GPU host.
+Build the [Rust Lead CLI](OMNI-FULL-SCENE.md) with native OpenUSD tools, plus the matching Arc Lab checkout and Node. Start with four fresh package directories each containing its own exact copy of the checked Release. Use the same source throughout. Keep private recordings, camera profiles, TrackMan data and weights off the GPU host.
 
 ```sh
-python -m vision.omni_eval "$BASE/Release"
-python -m vision.omni_eval "$RAISED/Release"
-python -m vision.omni_eval "$HIGH/Release"
-python -m vision.omni_eval "$DRIVER/Release"
+lead omni-eval "$BASE/Release"
+lead omni-eval "$RAISED/Release"
+lead omni-eval "$HIGH/Release"
+lead omni-eval "$DRIVER/Release"
 for venue in Fairway Range Home Bay; do
-  python -m vision.app_rtx "$BASE/Release" "$PROFILES" probe \
+  lead app-rtx "$BASE/Release" "$PROFILES" probe \
     --venue "$venue" --views lead --check-only
 done
-python -m vision.sweep_plan "$BASE" "$ARC"
-python -m vision.sweep_plan "$RAISED" "$ARC" --lead-tees
-python -m vision.sweep_plan "$HIGH" "$ARC" --lead-high-tees
-python -m vision.sweep_plan "$DRIVER" "$ARC" --lead-driver-tees
-python -m vision.lead_rtx "$BASE" probe Bay --size 4 --check-only
-LEAD_SCENE_PACKAGE="$BASE" python -m unittest tests.test_lead_rtx tests.test_lead_video tests.test_lead_rtx_audit
+lead sweep-plan "$BASE" "$ARC"
+lead sweep-plan "$RAISED" "$ARC" --lead-tees
+lead sweep-plan "$HIGH" "$ARC" --lead-high-tees
+lead sweep-plan "$DRIVER" "$ARC" --lead-driver-tees
+lead lead-rtx "$BASE" probe Bay --size 4 --check-only
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::flight_study::movie::acquire::sweep::lead:: venue::ultrawide::
 ```
 
 The camera-profile check uses the [historical Lead recording clock](DIMPLE-CAPTURE.md) locally. The training clock is synthetic. The renderer verifies the original scene, all variant file hashes, wrist gaps and sole heights. The committed face table holds nominal local sweet spots from `video_club_assets.sweet_spot(club, False)`. Rerun its consistency test after changes. The trainer and renderer pin the four variant manifests. A different digest requires an independent asset and trajectory review.
 
 ## Render and transfer
 
-For standalone video packaging keep `omni_eval.py` and `shared_rig.py` beside `lead_video.py`. Copy the authorized synthetic Release and Variants to each remote package. Put these files together beside the package directories on the Isaac Sim 6.0.1 worker.
+Copy the authorized synthetic Release and Variants to each remote package. Use the same Rust Lead build on an authorized NVIDIA Kit host. Set `KIT_PORT` to the existing local render service port. Use `--prepare` instead of `--kit-port "$KIT_PORT"` to prepare requests offline and `--from BATCH` to import completed responses.
+
+Point each process at one visible GPU and one venue. Inspect the sparse, unmarked PNGs for camera orientation, club approach, contact, ball motion, lighting and barriers before running a full batch. Probes are excluded from the training inventory.
 
 ```sh
-cp vision/{lead_rtx.py,lead_video.py,lead-faces.json,sweep_rtx.py,expansion_rtx.py,flight_optics.py,app_rtx.py,app_shutter.py,omni_eval.py,omni_exposure.py,omni_swing_capture.py,shared_rig.py,venue_contact.py,video_club_render.py} "$RUNNER/"
-```
-
-Use Isaac Sim's Python launcher. Point each process at one visible GPU and one venue. Inspect the sparse, unmarked PNGs for camera orientation, club approach, contact, ball motion, lighting and barriers before running a full batch. Probes are excluded from the training inventory.
-
-```sh
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$BASE" "$OUT/probes" Bay --size 1 --probe
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$RAISED" "$OUT/probes" Bay --start 10000 --size 1 --probe
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$HIGH" "$OUT/probes" Bay --indices 20303 --probe
+lead lead-rtx "$BASE" "$OUT/probes" Bay --size 1 --probe --kit-port "$KIT_PORT"
+lead lead-rtx "$RAISED" "$OUT/probes" Bay --start 10000 --size 1 --probe --kit-port "$KIT_PORT"
+lead lead-rtx "$HIGH" "$OUT/probes" Bay --indices 20303 --probe --kit-port "$KIT_PORT"
 # After visual verification of each venue and package
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$BASE" "$OUT/data" Bay --size 2 --groups 4 --rgb
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$RAISED" "$OUT/data" Bay --start 10000 --size 2 --groups 4 --rgb
-"$ISAAC/python.sh" "$RUNNER/lead_rtx.py" "$HIGH" "$OUT/data" Bay --indices 20303,20387,20609,20181,20780,20996 --rgb
+lead lead-rtx "$BASE" "$OUT/data" Bay --size 2 --groups 4 --rgb --kit-port "$KIT_PORT"
+lead lead-rtx "$RAISED" "$OUT/data" Bay --start 10000 --size 2 --groups 4 --rgb --kit-port "$KIT_PORT"
+lead lead-rtx "$HIGH" "$OUT/data" Bay --indices 20303,20387,20609,20181,20780,20996 --rgb --kit-port "$KIT_PORT"
 ```
 
 The renderer enforces indices 0–9999 for base, 10000–19999 for raised, 20000–29999 for high tees and 30000–39999 for the 35 and 40 mm Driver package. Use `--indices` with a comma-separated list or a quoted JSON array to generate one take per batch in the supplied order, all in one process. For contiguous groups, use `--start`, `--size` and `--groups`. Plan disjoint indices across all workers at a venue, including the interior of each contiguous group. Check the selected motion IDs and split with `--check-only` first.
 
 Each completion writes a digest and two identical files, manifest.json for inventory and complete.json as the final marker. NPZ holds lossless luma in `frames` and optional full-range BT.601 centered 4:2:0 CbCr in `chroma`. The sensor image contains no tracer, coordinate guide or reference mask.
 
-Use Python, NumPy and FFmpeg with libx264 for transport. Run the packer on a completed collection or use `--watch` while rendering. Creating a file named STOP in the output directory ends the watcher after its current set of batches.
+Use the Lead CLI and FFmpeg with libx264 for transport. Run the packer on a completed collection or use `--watch` while rendering. Creating a file named STOP in the output directory ends the watcher after its current set of batches.
 
 ```sh
-python vision/lead_video.py "$OUT/data" "$OUT/compressed" --qp 13 --workers 2
+lead lead-video "$OUT/data" "$OUT/compressed" --qp 13 --workers 2
 ```
 
 Each tar contains one batch of H.264 MP4 movies, their manifests, the original metadata and a receipt of movie and decoded Y hashes with compression error. At QP 13 the inputs are lossy. The packer uses full-range codes, measures every decoded movie and rejects excessive error. Keep the original tar digests separately. Transfer and verify them, extract into a fresh directory, and run the audit locally before training.
 
 ```sh
-python -m vision.lead_rtx_audit "$UNPACKED" "$OUT/coverage.json" --verify-video
+lead lead-rtx-audit "$UNPACKED" "$OUT/coverage.json" --verify-video
 # After candidate selection, when Home batches are present
-python -m vision.lead_rtx_audit "$UNPACKED" "$OUT/home.json" --home --verify-video
+lead lead-rtx-audit "$UNPACKED" "$OUT/home.json" --home --verify-video
 ```
 
 This checks source and video digests, frame dimensions, blank frames, disjoint motion families, camera transforms, frame and row times, projected ball and face positions, contact spacing, club speed and early-flight consistency. Each report counts only completed, retrieved captures. Default coverage includes Bay, Fairway and Range. The Home report contains only the held-back venue. Projected points passing the frame and time masks can still be occluded. Independent first-frame, contact and departure inspection remains important.

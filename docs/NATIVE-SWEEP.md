@@ -136,26 +136,15 @@ weights and input hashes and then hashes both submissions. The Mac replay
 tool now drains temporary camera buffers for each burst. After that change
 both development submissions were byte-identical to the original files.
 
-Use the [native build and fit commands](NATIVE-DETECTOR.md) and install
-[the vision dependencies](../requirements-vision.txt). Keep the original
-input archives and matching JSON manifest together under each split.
-Run inference in a directory without the private evaluator answers.
-
-```bash
-for split in dev test; do
-  python -m vision.native_benchmark "$split" "$inputs/$split" \
-    "$run/detector" "$run/geometry" "$run/base/FlightDetector.json" \
-    "$run/selected/FlightDetector.json" "$run/v1-$split"
-done
-```
+The [Rust archive reader](../rust/lead/src/spin_evidence/contrast/benchmark/native.rs) preserves the native detector handoff, row-time correction and manifest validation. The former launch-v1 inference command remains retired. Use the original frozen submissions for this historical comparison.
 
 Verify the hashes in each `freeze.json` before supplying the frozen
 submissions to the evaluator. Run the following in the scoring environment.
 
 ```bash
-python -m vision.benchmark_score dev examples/benchmark/dev-answers.json \
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score dev examples/benchmark/dev-answers.json \
   "$run/v1-dev/selected.json" --baseline "$run/v1-dev/baseline.json"
-python -m vision.benchmark_score test "$key" "$run/v1-test/selected.json" \
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- benchmark-score test "$key" "$run/v1-test/selected.json" \
   --baseline "$run/v1-test/baseline.json"
 ```
 

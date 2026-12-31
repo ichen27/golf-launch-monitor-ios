@@ -49,7 +49,7 @@ For a physical test, compare 18° with 12° in good light at the same height and
 
 ## Strike and spin
 
-The [projected edge tracker](CLUB-ROTATION.md) returned no complete rotation fits in the sweep. A second approach uses the whole moving silhouette. After subtracting the temporal median, [contact_motion](../vision/contact_motion.py) suppresses the resting ball and samples motion around a projected swing arc. It extrapolates horizontal and vertical residuals to the inferred impact time separately on each side. Each fit needs at least two observations 2–16.5 ms from contact, spanning at least 3 ms and reaching within 8 ms.
+The [projected edge tracker](CLUB-ROTATION.md) returned no complete rotation fits in the sweep. A second approach uses the whole moving silhouette. After subtracting the temporal median, [contact_motion](../rust/lead/src/spin_evidence/contrast/motion.rs) suppresses the resting ball and samples motion around a projected swing arc. It extrapolates horizontal and vertical residuals to the inferred impact time separately on each side. Each fit needs at least two observations 2–16.5 ms from contact, spanning at least 3 ms and reaching within 8 ms.
 
 The direct lateral estimate is the negative mean horizontal residual divided by the cosine of the camera angle. It assumes a centered head silhouette, a right-handed setup and small local changes in perspective. It abstains for missing fits or cosine below 0.4. A moving shadow, shaft or departing ball can shift the centroid. The vertical residual mixes head height, depth, timing and club geometry. There is no direct high/low estimate here.
 
@@ -74,43 +74,37 @@ The repeat is particularly revealing. At 12°, driver height averaged 3.78 mm er
 
 ### Does the silhouette help infer spin?
 
-The optional correction fits a separate ridge regression on four motion residuals for each club and view, using the [existing correction routine](../vision/rotation_replay.py). Four contiguous folds per club hold out whole swings. Baselines are center contact and the native spin estimate. Missing cues or insufficient training rows retain the baseline, and missing spin stays missing. At 18°, only 14 spins were adjusted. Average errors over 40 changed to 1,263 rpm and 12.74°. This exploratory fit cannot establish a useful spin improvement.
+The optional correction fits a separate ridge regression on four motion residuals for each club and view, using the [existing correction routine](../rust/lead/src/spin_evidence/replay.rs). Four contiguous folds per club hold out whole swings. Baselines are center contact and the native spin estimate. Missing cues or insufficient training rows retain the baseline, and missing spin stays missing. At 18°, only 14 spins were adjusted. Average errors over 40 changed to 1,263 rpm and 12.74°. This exploratory fit cannot establish a useful spin improvement.
 
 ## How to reproduce
 
-With Python 3.13, rescore the saved synthetic data from the repository root. This needs no footage, model files or Apple hardware.
+With stable Rust, rescore the saved synthetic data from the repository root. This needs no footage, model files or Apple hardware.
 
 ```sh
-python -m pip install -r requirements.txt
-python -m vision.view_score examples/impact-views/rows.json | cmp - examples/impact-views/summary.json
-python -m vision.view_score --repeat examples/impact-views/repeat-rows.json | cmp - examples/impact-views/repeat-summary.json
-python -m unittest tests.test_impact_views
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib portrait::views::
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- view-score examples/impact-views/rows.json
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- view-score examples/impact-views/repeat-rows.json --repeat
 ```
 
 [Rows](../examples/impact-views/rows.json) and [repeat rows](../examples/impact-views/repeat-rows.json) store one synthetic answer per swing and separate predictions per condition. The [summary](../examples/impact-views/summary.json) and [repeat summary](../examples/impact-views/repeat-summary.json) give counts, error columns, common-read comparisons, corrections and whiffs. Angles are degrees, time is seconds and contact is in millimeters. Empty fields indicate no reading. The four whiffs in each set have no physical launch or spin. Ignore their unused sampled shot parameters.
 
-To regenerate movies, install the [vision dependencies](VISION.md), OpenGL and FFmpeg with libx264. Native inference requires a Mac with Xcode and the private model files. Put BallNet.bin, DenseBall.bin, PrecisionNet.bin and SpinModels.json in private/native/Fixtures and Delivery.bin in private/native/Experimental. Their SHA-256 prefixes in that order were 0166f6aeec5f, aa4fdddef8f3, 6834321ac1a1, 82421ab0a18e and 371ddf3a22be. Start with unused output directories.
+To regenerate movies, use macOS, Rust, OpenGL and FFmpeg with libx264. Native inference requires a Mac with Xcode and the private model files. Put BallNet.bin, DenseBall.bin, PrecisionNet.bin and SpinModels.json in private/native/Fixtures and Delivery.bin in private/native/Experimental. Their SHA-256 prefixes in that order were 0166f6aeec5f, aa4fdddef8f3, 6834321ac1a1, 82421ab0a18e and 371ddf3a22be. Start with unused output directories.
+
+The [Rust rendering library](../rust/lead/src/portrait/views/render.rs) retains the archived panel generator. Use `panel(root, 0..52, &VIEWS)` and `panel(repeat, 52..104, &REPEAT)` with distinct directories. Build the frozen native tool with `bash iOS/Tools/build-impact-views.sh`. For each panel use [replay_views](../rust/lead/src/spin_evidence/contrast/motion.rs) on the clips directory, then `synthetic` on each clip folder and its predicted row. Save those two sets under `predictions/ID.json` and `features/ID.json`. Never pass the answers folder to the estimator.
 
 ```sh
-python -m pip install -r requirements-vision.txt
-bash iOS/Tools/build-impact-views.sh
-python -m vision.impact_views private/grid
-python -m vision.impact_views private/repeat --start 52 --stop 104 --views range narrow shutter
-for dir in private/grid private/repeat
-do
-  python -m vision.view_replay "$dir/clips" "$dir/predictions"
-  python -m vision.contact_motion grid "$dir/clips" "$dir/predictions" "$dir/features"
-done
-python -m vision.view_score private/grid --save-rows private/grid/rows.json
-python -m vision.view_score --repeat private/repeat --save-rows private/repeat/rows.json
-python -m vision.view_demo private/grid/clips private/grid/rows.json private/demo.mp4
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- view-score private/grid --save-rows private/grid/rows.json
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- view-score private/repeat --repeat --save-rows private/repeat/rows.json
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- view-demo private/grid/clips private/grid/rows.json private/demo.mp4
 ```
 
-For one phone clip, use `python -m vision.contact_motion phone private/shot.mov private/club.json` with the [calibrated replay inputs](CLUB-ROTATION.md#replay-one-phone-recording). Use original timestamps and camera-derived estimates. Never provide reference strike or delivery labels as crop hints.
+The four-view demo uses the same 28 moving frames and six held frames per swing at 6 fps. Label typography depends on the platform font. The data and video comparisons are historical controls.
+
+For one phone clip, use `cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- contact-motion phone private/shot.mov private/club.json` with the [calibrated replay inputs](CLUB-ROTATION.md#replay-one-phone-recording). Use original timestamps and camera-derived estimates. Never provide reference strike or delivery labels as crop hints.
 
 ## What the simulation controls
 
 - Each set contains 24 driver strikes, 24 iron strikes and four misses. The first five placements came first, then 12°, the two additional distant views and a shutter control on the same swings. The repeat uses fresh seeds. This is a placement experiment with frozen networks, separate from the [launch model benchmark](LAUNCH-BENCHMARK.md).
-- The [generator](../vision/impact_views.py) uses the free-head impulse solver with assumed world-axis inertia and an 8 ms damping time for post-impact angular velocity. Contact ranges span ±18 mm laterally and −10 to +10 mm vertically for driver or −6 to +5 mm for 7-iron. Head shapes, lighting, dimple shading and shaft response are approximations.
+- The [generator](../rust/lead/src/portrait/views.rs) uses the free-head impulse solver with assumed world-axis inertia and an 8 ms damping time for post-impact angular velocity. Contact ranges span ±18 mm laterally and −10 to +10 mm vertically for driver or −6 to +5 mm for 7-iron. Head shapes, lighting, dimple shading and shaft response are approximations.
 - The 42.67 mm white ball has no ink. A 1920 × 1080 camera samples at 240 fps with rolling readout, blur, noise and H.264 compression. Aim is 0.72 times the sine of the angle in meters downrange and 37 cm high. The comparison includes framing. Each clip has 35 pre-impact frames, 23 more frames and 30 copies of the final frame for the native replay window.
 - [Native replay](../iOS/Tools/ImpactViews.swift) sees a movie, selected club and ideal calibration including ball center, target, tee and height. It must estimate impact time. Answers stay separate until scoring. This bypasses live capture, alignment error and missed triggers. Synthetic coverage cannot predict on-device reliability.

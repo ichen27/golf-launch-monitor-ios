@@ -4,16 +4,16 @@
 
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
-**Status** · Development experiments. Independent iPhone accuracy remains unknown. The app retains its original detector and foam conversion weights. New captured swings use the same aerodynamic coefficients in the native chart and in the game. Course wind, terrain and rollout can still change the result. Saved game trajectories keep their original samples.
+**Status** · Development experiments. Independent iPhone accuracy remains unknown. These archived comparisons use the original detector and foam conversion weights. For current practice scoring, see [club-based scoring](FOAM-PHYSICS.md#club-based-scoring).
 
 ## Capture a calibration clip
 
 Use a fixed landscape phone, the rear wide lens and the same video format as the swings. In the manual recorder, film a rigid vertical boundary with black on the left and white on the right against a uniform background. Slide it horizontally across the central half of the frame in both directions, several times. Keep the edge parallel and avoid rotations. Aim for at least eight frames per direction moving three or more pixels per frame. Record under bright light. Export the original movie.
 
-With the [vision environment](VISION.md) active, run from the repository root.
+Install Rust and FFmpeg with `ffprobe` on your path. Run from the repository root.
 
 ```sh
-python -m vision.field_camera private/edge.mov
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- field-camera private/edge.mov
 ```
 
 The fit compares edge slant with horizontal speed. It subtracts constant tilt, rejects weak sweeps and reports signed full-frame row readout in milliseconds. The estimate assumes continuous frames and a single straight edge spanning the central 70% of the height. Repeat in both directions with a second recording. If the estimates disagree or the clip has dropped frames, leave correction off. In **Lens / tee → Sensor timing**, enter the repeatable signed value rounded to 0.05 ms. This setting is saved locally for that camera name, format and frame rate. Zero disables it. Recheck after device changes.
@@ -42,47 +42,45 @@ The exposure warning above 1.35 ms marks a training coverage concern. It is inde
 mkdir -p private/field/records
 cp examples/validation/attempts.csv private/field/attempts.csv
 # Fill the private roster and add exported shot folders before scoring.
-python -m vision.field_benchmark private/field/attempts.csv private/field/records private/field/report.json
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- field-benchmark private/field/attempts.csv private/field/records private/field/report.json
 ```
 
-The [scorer](../vision/field_benchmark.py) counts valid launch reads over all strikes, including untriggered shots. Controls have separate false capture and false launch counts. Errors use available pairs only and report sample size, signed bias, mean absolute error, 90th percentile and worst absolute error. Missing evidence stays null. Estimated spin is excluded from optical performance. Roll is compared only on matching surfaces. The scorer checks IDs, ball mode and split leakage. Independent measurements, frozen builds, complete logs and delivery matches require human verification.
+The [scorer](../rust/lead/src/spin_evidence/simulation/images/field/benchmark.rs) counts valid launch reads over all strikes, including untriggered shots. Controls have separate false capture and false launch counts. Errors use available pairs only and report sample size, signed bias, mean absolute error, 90th percentile and worst absolute error. Missing evidence stays null. Estimated spin is excluded from optical performance. Roll is compared only on matching surfaces. The scorer checks IDs, ball mode and split leakage. Independent measurements, frozen builds, complete logs and delivery matches require human verification.
 
 Proposed targets are 98% read coverage, mean absolute errors of 2 mph speed, 1° elevation, 1° direction, 300 rpm accepted optical spin, 5 yd regulation carry and 10 yd matched foam transfer. A mean inside a target is insufficient when coverage is poor. Inspect sample sizes and the tails. Collection goals are 500 empty backgrounds, 2,000 labeled real swing clips and 1,000 paired phone and monitor attempts. The paired set can overlap the labeled set. None are claimed here.
 
 ## Reproduce the synthetic experiments
 
-Use Python 3.13 with requirements-vision.txt, FFmpeg with libx264 and an OpenGL 3.3 context for rendering. Use a fresh private folder. Get shots.pt from the [BallNet release](BALLNET.md) as private/shots.pt. Render both splits. Allow about 12 GB for a full render and cache. Replace mps with cpu on other hardware.
+Use stable Rust and the [LibTorch setup](../rust/vision/README.md). The renderer uses macOS CGL. Timing tests require FFmpeg with libx264. These checks exercise the published controls without fitting a new app model.
 
 ```sh
-mkdir -p private/study
-python -m vision.field_render private/study train 100000
-python -m vision.field_render private/study test 928
-python -m vision.field_train private/study private/shots.pt private/comparison.json --device mps
-python -m vision.field_train private/study private/shots.pt private/smaller.json --device mps --count 10000
-python -m vision.field_timing private/study/test private/shots.pt
-python -m vision.field_timing private/study/test private/shots.pt --h264
-python -m vision.foam private/extended.json private/foam-audit.json --extended --pairs 500000
-python -m vision.field_physics
-bash ci/run.sh
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml --bin lead -- field-physics
+cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- spin_evidence::simulation::physics::
+cargo test --release --locked --manifest-path rust/vision/Cargo.toml --lib -- ball::training::tests:: ball::score::tests:: ball::timing::tests::
 ```
 
-To add empty room imagery, use `python -m vision.field_render private/local train 1000 --plates private/empty` with consented, empty, landscape 16:9 JPGs. This places the simulated golfer proxy, club and ball over each still. Camera pose, shadows and background depth are approximate. Keep the resulting composites private. Do not reuse training backgrounds for evaluation.
+The original trainers remain retired. To repeat the full offline study with the [BallNet release](BALLNET.md), use the Rust library calls below. Keep the prior weights, candidate weights, clip folders and caches private. Start with a fresh directory and at least 25 GiB free.
 
-The [renderer](../vision/field_render.py) uses a fixed 224 × 144 impact crop on a 960 × 540 virtual sensor for training and full frames for evaluation. Each archive contains compressed JPEG frames, frame sizes, metadata and separate ground truth. The fixed training crop retains scale and may lose the ball as it leaves. Exposure spans 0.15–4.15 ms indoors with a 4.038 ms stress condition, versus 0.15–1.1 ms outdoors. Row readout varies from 0.3 to 4.15 ms. The generator samples the [shot library](SHOTS.md) with fresh seeds. The 240 clips reuse the simulator and are a development comparison. They cannot validate a physical phone.
+1. Call [`lead::spin_evidence::simulation::images::field::reproduce_archived`](../rust/lead/src/spin_evidence/simulation/images/field.rs) with `(root, "train", 100000, false, None, 2)` and `(root, "test", 928, true, None, 2)`. To add consented stills of empty rooms, pass `Some(plates)` in a separate new training directory of 1,000 clips. Use 16:9 landscape JPEGs with a lowercase `.jpg` suffix. Camera pose, shadows and background depth are approximate. Keep training backgrounds out of evaluation.
+2. For each training count of 100,000 and 10,000, create [`dimple_vision::ball::training::Schedule::Field(count)`](../rust/vision/src/ball/training.rs). Call `collect(root, cache, 2, false)` and `reproduce_archived(cache, prior, output, device, 3)`. Give each count a distinct cache and output path. Use the original `shots.pt` as the prior for both fits.
+3. For the original weights and each candidate, call [`dimple_vision::ball::score::Study::exposure`](../rust/vision/src/ball/score.rs) with `(root, 928)`. Compare exposure groups with [`dimple_vision::ball::timing::score`](../rust/vision/src/ball/timing.rs) on the test folder, first with `h264` false and then true.
+4. To repeat the separate 500,000-pair comparison with the original default flight coefficients, use [`dimple_vision::foam::reproduce_archived`](../rust/vision/src/foam.rs) with `(true, Some(500000), lead::launch::INITIAL)`.
 
-The [training pass](../vision/field_train.py) samples at most one visible post-impact-time patch and one negative per clip. Whiffs can include a resting ball. Each candidate fine-tunes the published weights for three epochs. Full-frame evaluation counts missing reads as failures. The [timing comparison](../vision/field_timing.py) repeats the launch fit with row correction disabled on identical detections. An additional H.264 encode/decode approximates the phone's bit budget per pixel. It starts from JPEG frames, so it cannot duplicate the native camera pipeline.
+The [renderer](../rust/lead/src/spin_evidence/simulation/images/field.rs) uses a fixed 224 × 144 impact crop on a 960 × 540 virtual sensor for training and full frames for evaluation. Each archive contains compressed JPEG frames, frame sizes, metadata and separate ground truth. The fixed training crop retains scale and may lose the ball as it leaves. Exposure spans 0.15–4.15 ms indoors with a 4.038 ms stress condition, versus 0.15–1.1 ms outdoors. Row readout varies from 0.3 to 4.15 ms. The generator samples the [shot library](SHOTS.md) with fresh seeds. The 240 clips reuse the simulator and are a development comparison. They cannot validate a physical phone.
+
+The [training pass](../rust/vision/src/ball/training.rs) samples at most one visible post-impact-time patch and one negative per clip. Whiffs can include a resting ball. Each candidate fine-tunes the published weights for three epochs. Full-frame evaluation counts missing reads as failures. The [timing comparison](../rust/vision/src/ball/timing.rs) repeats the launch fit with row correction disabled on identical detections. An additional H.264 encode/decode approximates the phone's bit budget per pixel. It starts from JPEG frames, so it cannot duplicate the native camera pipeline.
 
 ## Flight and impact
 
-The app reads one bounded five-term profile from its local primary foam bundle or uses the standard defaults when that file is absent. The extended network changes the launch estimate only. Captures send the same coefficients to the offline course and range. Presets, standalone games and the Unity player keep their existing tuning. Flight coefficients are not included in exported game strokes. Model inputs outside the historical calibration range remain uncertain.
+The archived app read one bounded five-term profile from its local primary foam bundle and used the standard defaults when the file was absent. The extended network changed the launch estimate only. Captures sent the same coefficients to the offline course and range. Presets, standalone games and the Unity player kept their existing tuning. Exported game strokes omitted flight coefficients. Model inputs outside the historical calibration range remain uncertain.
 
-The [physics study](../vision/field_physics.py) reconstructs the KK ball drag and lift fits from figures 3b and 4b in [Lyu et al., 2018](https://doi.org/10.3390/proceedings2060238). It assumes kinematic viscosity 1.55 × 10⁻⁵ m²/s, blends overlapping drag regions and clamps the polynomial inputs. For 71.5 m/s, 6° and 3,000 rpm, carry is 266.7 m versus about 268 m in their figure 5 and 189.8 m for the defaults. This is a reconstruction of that paper's simulation. Its assumptions are unsuitable as universal game settings.
+The [physics study](../rust/lead/src/spin_evidence/simulation/physics.rs) reconstructs the KK ball drag and lift fits from figures 3b and 4b in [Lyu et al., 2018](https://doi.org/10.3390/proceedings2060238). It assumes kinematic viscosity 1.55 × 10⁻⁵ m²/s, blends overlapping drag regions and clamps the polynomial inputs. For 71.5 m/s, 6° and 3,000 rpm, carry is 266.7 m versus about 268 m in their figure 5 and 189.8 m for the defaults. This is a reconstruction of that paper's simulation. Its assumptions are unsuitable as universal game settings.
 
-The optional rigid-head [impact solver](../vision/impact.py) includes rotational inertia and contact offsets. The example uses illustrative head dimensions and inertia. A 20 mm offset reduces ball speed from 147.8 to 143.2 mph and reversing the offset reverses the vertical spin component. Conservation checks cover a free rigid head. They do not calibrate a real club, shaft, turf, deformation or ball. This solver is separate from the archived training recipe.
+The optional rigid-head [impact solver](../rust/lead/src/portrait/views.rs) includes rotational inertia and contact offsets. The example uses illustrative head dimensions and inertia. A 20 mm offset reduces ball speed from 147.8 to 143.2 mph and reversing the offset reverses the vertical spin component. Conservation checks cover a free rigid head. They do not calibrate a real club, shaft, turf, deformation or ball. This solver is separate from the archived training recipe.
 
 ## Results and downloads
 
-[Watch the exposure comparison](../examples/validation/exposure.mp4) at 4 frames per second or rebuild it with `python -m vision.field_demo`. These are centered crops of one rendered shot at identical times. Brightness is held roughly constant to isolate blur.
+[Watch the exposure comparison](../examples/validation/exposure.mp4) at 4 frames per second or rebuild it on macOS with the [Rust comparison](../rust/lead/src/spin_evidence/simulation/images/field/demo.rs) by passing a private output directory to `lead::spin_evidence::simulation::images::field::demo::compare`. These are centered crops of one rendered shot at identical times. Brightness is held roughly constant to isolate blur.
 
 ![Simulated ball at 0.5 and 4.038 ms exposure](../examples/validation/exposure.png)
 
@@ -94,7 +92,7 @@ From 100,000 rendered bursts, 99,752 supplied at least one crop. The fine-tuning
 | [10,000 clips](../examples/validation/field-10k.json) | 188 | 103 | 26 | 77 |
 | [100,000 clips](../examples/validation/field.json) | 190 | 102 | 30 | 72 |
 
-All three linked zero false tracks on the controls. Improvements on long exposures came with losses on short ones. Keep the published detector. These comparisons use the Python tracker and exclude live trigger timing. The longer-exposure set has different lighting and shots, so differences between columns cannot be attributed solely to blur.
+All three linked zero false tracks on the controls. Improvements on long exposures came with losses on short ones. Keep the published detector. These published comparisons used the historical Python tracker and excluded live trigger timing. The longer-exposure set has different lighting and shots, so differences between columns cannot be attributed solely to blur.
 
 On the same regulation frames, the published detector and [correct row timing](../examples/validation/timing.json) produced 101 passes versus 68 without correction. With [additional H.264 compression](../examples/validation/h264.json), the counts were 90 and 60. The actual sensor readout is still unknown.
 

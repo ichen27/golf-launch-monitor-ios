@@ -30,10 +30,11 @@ Four large heel-side misses contributed approximately half the remaining absolut
 
 ## Run
 
-Use the repository Python environment with the [vision dependencies](VISION.md) for pixel extraction and Node 22 or newer for impact. No private data are required for the synthetic tests.
+Use stable Rust for reconstruction, calibration and scoring, and Node 22 or newer for impact. The synthetic tests need no private data.
 
 ```sh
-python -m unittest discover -s tests -p 'test_iron*.py'
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib venue::iron
+cargo test --locked --manifest-path rust/ios-tools/Cargo.toml -- iron::tests
 node --test tests/iron_replay.test.mjs
 ```
 
@@ -51,16 +52,17 @@ Check each combined inventory before its fit. For the follow-up change all earli
 
 ```sh
 R=private/iron
-python -m vision.measurement_splits "$R/inventory.jsonl" --holdout-session
-python -m vision.iron_reconstruction "$R" "$R/frozen.json"
+M=rust/lead/Cargo.toml
+cargo run --locked --manifest-path "$M" -- measurement-splits "$R/inventory.jsonl" --holdout-session
+cargo run --locked --manifest-path "$M" -- iron-reconstruction "$R" "$R/frozen.json"
 node vision/iron_replay.mjs "$R" "$R/outputs.json"
-python -m vision.measurement_splits "$R/historical.jsonl" --holdout-session
+cargo run --locked --manifest-path "$M" -- measurement-splits "$R/historical.jsonl" --holdout-session
 mkdir "$R/second"
 cp "$R/blind.json" "$R/guarded.json" "$R/second/"
-python -m vision.iron_history "$R" "$R/second/frozen.json"
+cargo run --locked --manifest-path "$M" -- iron-history "$R" "$R/second/frozen.json"
 node vision/iron_replay.mjs "$R/second" "$R/second/outputs.json"
 for folder in "$R" "$R/second"; do
-  python -m vision.iron_replay_score "$R/labels.json" "$folder/outputs.json" "$folder/comparison.json"
+  cargo run --locked --manifest-path rust/ios-tools/Cargo.toml -- iron-replay-score "$R/labels.json" "$folder/outputs.json" "$folder/comparison.json"
 done
 ```
 

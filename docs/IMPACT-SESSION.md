@@ -2,7 +2,7 @@
 
 Use a single measured 7-iron, shaft, ball model and clean lie. The goal is to test whether **independently measured incoming head rotation** improves the existing Arc Lab solver. Capture the ball and head after contact for scoring. Do not derive an input from ball speed, spin, smash factor, restitution or the landing.
 
-The [batch reducer](../vision/impact_session.py) works with [calibrated 3D marker tracks](IMPACT-MEASUREMENT.md) and the [equipment replay](EQUIPMENT-REPLAY.md). It cannot infer those tracks from a TrackMan export. Keep recordings, physical surveys, row assignments, profiles and results together outside Git and training directories. Use the project Python environment and Node 24. Choose a new output directory for each command.
+The [batch reducer](../rust/lead/src/flight/indoor/material/session.rs) works with [calibrated 3D marker tracks](IMPACT-MEASUREMENT.md) and the [equipment replay](EQUIPMENT-REPLAY.md). It cannot infer those tracks from a TrackMan export. Keep recordings, physical surveys, row assignments, profiles and results together outside Git and training directories. Use stable Rust and Node 24. Choose a new output directory for each command.
 
 ## Freeze the pilot
 
@@ -11,7 +11,7 @@ Use a stable setup ID for the exact head, shaft and ball in the private equipmen
 For example, with the setup ID, library file and private output root set in the shell, plan one day as follows. The date, 25 and 35 m/s speeds and 10 mm offsets are illustrative targets. Choose feasible values before the first attempt.
 
 ```sh
-python -m vision.impact_session plan "$SETUP_ID" 2027-01-08 "$LIBRARY" "$OUT/pilot" \
+lead impact-session plan "$SETUP_ID" 2027-01-08 "$LIBRARY" "$OUT/pilot" \
   --arc "$ARC_LAB" --seed 818 --approach-mps 25 35 --offset-mm 10
 ```
 
@@ -33,7 +33,7 @@ Complete the generated `capture.json`. Keep `planSha256` unchanged and enter the
 Resolve coordinates before fitting. Reconstruct the rigid poses in right-handed coordinates. For an aligned local frame pointing normal, **heel**, up and a center frame pointing normal, **toe**, up, the matrix is `[[1,0,0],[0,-1,0],[0,0,1]]`. This example assumes coincident normal and up axes. Account for face curvature or roll before using it. The reducer applies the matrix to position and its determinant sign times the matrix to angular velocity. This preserves the sign of the rotational contribution to contact speed under a reflection. Do not mirror the rates manually a second time.
 
 ```sh
-python -m vision.impact_session audit "$OUT/pilot/plan.json" "$OUT/pilot/capture.json" \
+lead impact-session audit "$OUT/pilot/plan.json" "$OUT/pilot/capture.json" \
   "$LIBRARY" "$OUT/pilot-audit"
 ```
 
@@ -47,10 +47,10 @@ Fit any settings using the pilot alone. Save the candidate library separately wi
 
 ```sh
 PILOT="$OUT/pilot-audit/audit.json"
-python -m vision.impact_session plan "$SETUP_ID" 2027-01-15 "$CANDIDATE" "$OUT/check" \
+lead impact-session plan "$SETUP_ID" 2027-01-15 "$CANDIDATE" "$OUT/check" \
   --arc "$ARC_LAB" --seed 819 --approach-mps 25 35 --offset-mm 10 --after "$PILOT"
 # Collect the follow-up and complete its capture.json.
-python -m vision.impact_session audit "$OUT/check/plan.json" "$OUT/check/capture.json" \
+lead impact-session audit "$OUT/check/plan.json" "$OUT/check/capture.json" \
   "$CANDIDATE" "$OUT/check-audit" --after "$PILOT"
 ```
 
@@ -62,10 +62,10 @@ For the [verified release and pinned engine](OMNI-FULL-SCENE.md#individual-track
 
 ```sh
 for mode in control rotation; do
-  python -m vision.trackman_replay "$SCENES" "$ARC_LAB" "$OUT/$mode" "$EXPORT" \
+  lead trackman-replay "$SCENES" "$ARC_LAB" "$OUT/$mode" "$EXPORT" \
     --golf-study "$CANDIDATE" --setup-map "$OUT/check-audit/$mode.csv"
 done
-python -m vision.impact_session compare "$OUT/check-audit" "$OUT/control" \
+lead impact-session compare "$OUT/check-audit" "$OUT/control" \
   "$OUT/rotation" "$OUT/scores"
 ```
 
@@ -78,9 +78,9 @@ The remaining errors use synchronized lab measurements. Rows report simulated mi
 ## Check the workflow
 
 ```sh
-python -m unittest discover -s tests -p test_impact_session.py -v
-ARC_MATERIAL_CHECKOUT="$ARC_LAB" COUPLED_SCENES="$SCENES" \
-  python -m unittest discover -s tests -p test_impact_session.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor::material::session::
+ARC_MATERIAL_CHECKOUT="$ARC_LAB" LEAD_PACKAGE="$(dirname "$SCENES")" \
+  cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- flight::indoor::material:: --include-ignored
 ```
 
 The optional second run uses OpenUSD and the pinned engine with a fictional assembly and synthetic marker windows. It verifies the replay wiring. It cannot establish real collision accuracy.

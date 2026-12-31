@@ -37,38 +37,41 @@ The output is **Likely hit** at a score of 0.70 or higher, **Unlikely hit** at 0
 
 ### Reproduce a private fit
 
-Preflight the combined [source inventories](MEASUREMENT-SPLITS.md) with whole families, recording days and sessions kept together. Keep review data separate from training and all private artifacts outside the checkout. Use the project Python environment and a Mac with Xcode. Set `WORK` to a new private directory.
+Preflight the combined [source inventories](MEASUREMENT-SPLITS.md) with whole families, recording days and sessions kept together. Keep review data separate from training and all private artifacts outside the checkout. Use stable Rust and a Mac with Xcode. Set `WORK` to a new private directory.
 
 1. Run `bash iOS/Tools/behind-video-features.sh "$WORK/features"`. With no arguments, the executable reads consecutive passes on standard input. Each pass contains 16 frames of tightly packed 192 × 192 RGB bytes in chronological order, starting seven frames before the marker. Use the Behind orientation and crop from RTXCrop. Each output line is an eight-number vector or null. Match labels by verified manifest order.
-2. Each training line must contain exactly `id` (unique string), `day` (the string `rendered` for simulation, or a single ISO recording date for phone data), `features` (the vector or null) and `strike` (Boolean). Use paired hit, practice and whiff simulations to fit the local change model with `python -m vision.behind_video "$WORK/train-crop.jsonl" "$WORK/crop.json"`.
-3. Run `"$WORK/features" "$WORK/train-inputs.json" "$WORK/crop.json" > "$WORK/train-features.jsonl"`. The camera manifest is an array of objects with a string `id`, local `movie` path, `anchor` containing unrotated 960 × 540 pixel coordinates `x` and `y`, and `marker` in seconds after the first frame. Join the independent labels by ID after extraction, keeping absent features as null. Include all attempted clips in coverage. Fit the second model with `python -m vision.behind_video "$WORK/train-joined.jsonl" "$WORK/fusion.json"`.
+2. Each training line must contain exactly `id` (unique string), `day` (one ISO recording date for all rows), `features` (the vector or null) and `strike` (Boolean). The fitter rejects unverified rendered data. Use dated camera examples from both classes and fit the local change model with `cargo run --locked --manifest-path rust/lead/Cargo.toml -- behind-video "$WORK/train-crop.jsonl" "$WORK/crop.json"`.
+3. Run `"$WORK/features" "$WORK/train-inputs.json" "$WORK/crop.json" > "$WORK/train-features.jsonl"`. The camera manifest is an array of objects with a string `id`, local `movie` path, `anchor` containing unrotated 960 × 540 pixel coordinates `x` and `y`, and `marker` in seconds after the first frame. Join the independent labels by ID after extraction, keeping absent features as null. Include all attempted clips in coverage. Fit the second model with `cargo run --locked --manifest-path rust/lead/Cargo.toml -- behind-video "$WORK/train-joined.jsonl" "$WORK/fusion.json"`.
 4. Combine the two unmodified JSON objects under keys `crop` and `fusion` in `BehindVideo.json`. Freeze this export before evaluation. Supplying it instead of `crop.json` in step 3 returns a verdict for each clip. Report unavailable and unclear outcomes separately from incorrect predictions. Do not treat a pass on simulated misses as field verification.
 
-## Private build
+## Historical private export
 
-Start with the [iPhone build prerequisites](../iOS/README.md), including the correct Unity player and original models. Use a frozen [three-position refit archive](RTX-REFIT.md) and the project Python environment with PyTorch, OpenCV and coremltools on macOS. Set ARCHIVE to the archive root, WORK to an empty private output directory and PACK to a new directory outside the checkout. Keep exports and camera recordings private.
+Start with the [iPhone build prerequisites](../iOS/README.md), including the correct Unity player and original models. Use a frozen [three-position refit archive](RTX-REFIT.md) and the [Rust and native LibTorch environment](../rust/vision/README.md) on macOS. Set ARCHIVE to the archive root, WORK to an empty private output directory and PACK to a new directory outside the checkout. Keep exports and camera recordings private.
+
+The [Rust Core ML exporter](../rust/vision/src/coreml/zones.rs) verifies all twelve training and freeze hashes. In the historical build below, call `export_archived(archive, pack, false)` to stage the three zone bundles and `export_archived(archive, pack, true)` to stage the six native adapters. Both require macOS with Xcode and unused output folders.
+
+The retired [two-head model](../rust/vision/src/joint.rs) remains available through the Rust library functions `reproduce_archived` and `development`. Its [native Core ML export](../rust/vision/src/coreml/joint.rs) verifies both output maps. To check the frozen archive on macOS, set the paths below.
 
 ~~~sh
-python -m vision.rtx_joint "$ARCHIVE" "$WORK/joint" train
-python -m vision.rtx_joint "$ARCHIVE" "$WORK/joint" export
-python -m vision.rtx_joint "$ARCHIVE" "$WORK/joint" dev
-python -m vision.rtx_ball_export "$ARCHIVE" "$PACK"
-python -m vision.rtx_full_export "$ARCHIVE" "$PACK"
-python -m vision.rtx_measurement_export "$ARCHIVE" "$PACK"
-python -m vision.rtx_trigger_export "$ARCHIVE" "$PACK"
+LEAD_RTX="$ARCHIVE" LEAD_JOINT="$WORK/joint" cargo test --locked --manifest-path rust/vision/Cargo.toml --lib -- joint:: --include-ignored --test-threads=1
+cargo test --locked --manifest-path rust/vision/Cargo.toml --lib coreml::zones::
+LEAD_RTX="$ARCHIVE" LEAD_JOINT="$WORK/joint" LEAD_RTX_FIXTURES="$WORK/fixtures" \
+  cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- \
+  --include-ignored --test-threads=1 rtx_pack:: rtx_metrics::forest::export::
 cp "$WORK/joint/joint.bin" "$PACK/joint.bin"
 cp "$ARCHIVE/shared/model.json" "$PACK/SharedImpact.json"
-python3 iOS/Tools/stage_rtx.py --seal "$PACK"
+cargo test --locked --manifest-path rust/ios-tools/Cargo.toml -- archive::rtx
 ~~~
 
-Pass DIMPLE_RTX_DIR="$PACK" to xcodebuild along with the existing private build settings. Staging checks the exact 32-file list and its SHA-256 hashes. An absent directory setting removes stale exports. A specified, malformed pack fails the build. Keep the original models bundled to allow rollback.
+The [measurement exporter](../rust/lead/src/venue/rtx_metrics/forest/export.rs) and [trigger exporter](../rust/lead/src/venue/rtx_pack.rs) retain their respective `export_archived(root, dest)` functions. The tests write to temporary directories and require reference fixtures from the frozen archive. They compare each output against the native packs.
+
+Current iPhone builds reject the retired `DIMPLE_RTX_DIR` setting. The Rust parser regression tests check the 32-file list, SHA-256 hashes, removal of stale exports and malformed packs using isolated fixtures. The test command uses synthetic inputs and leaves `$PACK` untouched.
 
 ## Replaying the integration tests
 
-Run the RTX test classes in SwingScopeTests. With local research data, use the following optional simulator fixture step before running RTXCameraTests. Omit --phone to skip references to private phone movies. The output directory must be new and should remain outside version control.
+For the RTX test classes in SwingScopeTests, [fixtures::prepare](../rust/lead/src/venue/rtx_pack/fixtures.rs) accepts an archive root, a new private output directory and a Boolean for including private phone references. Keep the output outside version control. With the archived fixtures already present, the following links them to the simulator tests.
 
 ~~~sh
-python -m vision.rtx_replay_fixtures "$ARCHIVE" "$WORK/fixtures" --phone
 ln -s "$WORK/fixtures" iOS/Tests/.rtx-replay
 ~~~
 

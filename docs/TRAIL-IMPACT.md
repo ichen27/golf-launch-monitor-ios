@@ -22,7 +22,7 @@ This keeps the original landscape approach of using the known 42.67 mm ball, tim
 
 [TrailImpact](../iOS/App/TrailImpact.swift) masks the ball and compares each image with the resting background. It fits broad moving shapes on both sides of contact, downweights the shaft and compensates for row timing. It needs two observations on each side. Unknown shutters and exposures longer than 1/5000 s cannot contribute. A narrow field of view, a fast shot leaving too early, insufficient light or a missing calibration can prevent a reading. There is no center-hit substitution.
 
-[Calibration](../vision/trail_fit.py) compares a small regularized regression on raw launch alone with regressions that also use the measured club motion. Both controls and candidates have the same choice of regularization and spin representation. The development split selected two signed spin components per unit ball speed for both club motion models. The app converts these to rpm and axis. Motion must improve development mean absolute error by at least 5% for each output. Contact must beat both a center guess and launch alone or it stays blank. A per-club speed correction is fitted separately from training data.
+[Calibration](../rust/lead/src/portrait/views/trail/fit.rs) compares a small regularized regression on raw launch alone with regressions that also use the measured club motion. Both controls and candidates have the same choice of regularization and spin representation. The development split selected two signed spin components per unit ball speed for both club motion models. The app converts these to rpm and axis. Motion must improve development mean absolute error by at least 5% for each output. Contact must beat both a center guess and launch alone or it stays blank. A per-club speed correction is fitted separately from training data.
 
 ## Held-out simulation
 
@@ -51,22 +51,17 @@ The first motion fit predicted rate and angle directly. Replaying its frozen coe
 
 CSV columns starting with `truth_` are synthetic references. `read_` contains the Swift result. `control_` uses raw measured launch and the selected club. `previous_` replays the earlier motion regression on matched reads only. Empty fields are unavailable. Positive lateral contact is toward the toe, positive height is above center, and positive direction is right. The JSON contact `control_mae` uses center, with `launch_only_mae` reported separately. The JSON ball diagnostics use raw geometric launch as the control and a 3 mph, 1.5° elevation and 1.5° direction joint tolerance. This is a specialized impact study, separate from the general [launch benchmark](LAUNCH-BENCHMARK.md).
 
-## Reproduce the calibration
+## Reproduce the archived calibration
 
-Use a fresh private output folder on macOS with Xcode, Python 3.13 and the dependencies in `requirements-vision.txt`. Run from the repository root. Each block has 12 strikes and one whiff per club. Output commands refuse to overwrite existing files.
+The Close Trail experiment is retired. [Its archived commands and inputs](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/cec19469e8f970729d14cfdd648ba89f1b41f364/docs/TRAIL-IMPACT.md) describe the original experiment. Rust now implements the 60-frame renderer, Swift audit stream, regularized fit and matched [scoring](../rust/lead/src/portrait/views/trail/score.rs). Keep this calibration out of current builds.
 
-```bash
-mkdir -p private/trail
-bash iOS/Tools/strike-audit.sh private/trail/audit
-python -m vision.trail_audit private/trail/audit private/trail/train.jsonl train --blocks 38
-python -m vision.trail_audit private/trail/audit private/trail/dev.jsonl dev --blocks 12
-python -m vision.trail_fit private/trail/train.jsonl private/trail/dev.jsonl private/trail/TrailFit.json
-python -m vision.trail_audit private/trail/audit private/trail/test.jsonl test --first 8 --blocks 12 --model private/trail/TrailFit.json
-python -m vision.trail_score private/trail/test.jsonl private/trail/TrailFit.json
+Run the synthetic controls with stable Rust. On macOS, use the second command with the original private archive to compare the fit, all scores and camera geometry, then check rendered whiffs and strikes.
+
+```sh
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib portrait::views::trail::
+LEAD_TRAIL=/path/to/trail cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- portrait::views::trail:: --include-ignored
 ```
 
-Set the Xcode build setting `TRAIL_FIT` to the absolute path of `TrailFit.json` version 2. See [horizontal capture exports](HORIZONTAL-DELIVERY.md#horizontal-capture-exports). Without this setting, the app can save bursts and launch readings, but cannot score close Trail shots. The model file is private. The first eight test blocks were used to evaluate the first fit and excluded from this final panel. The second fit used 988 training clips and 312 development clips, including whiffs. The two clubs contributed 374 and 438 matched training strikes, then 103 and 140 development strikes.
-
-The [renderer](../vision/trail_scene.py) varies eye position by ±2 cm, aim by ±1.5 cm, tap by ±3 pixels, sensor sweep from 2.7 to 3.3 ms and focal length from 710 to 740 pixels. It uses six lighting presets, simplified club shapes, level roll, exact tilt and 1/6000 s exposure. It shares its collision assumptions across splits. Glare, mount drift, different head shapes, other phone lenses, exposure fluctuations and motion outside the brief window may all change the result.
+The [renderer](../rust/lead/src/portrait/views/trail.rs) varies eye position by ±2 cm, aim by ±1.5 cm, tap by ±3 pixels, sensor sweep from 2.7 to 3.3 ms and focal length from 710 to 740 pixels. It uses six lighting presets, simplified club shapes, level roll, exact tilt and 1/6000 s exposure. It shares its collision assumptions across splits. Glare, mount drift, different head shapes, other phone lenses, exposure fluctuations and motion outside the brief window may all change the result.
 
 Before relying on these estimates, compare the same swings against independent face marks, launch and measured spin on multiple days. Record the club, lighting, camera placement and every no-trigger or rejected attempt. Split by day, freeze the calibration before evaluation and compare matched returns against launch alone. In particular, check driver axis and the proportion of drivers that leave the frame too early.

@@ -41,7 +41,7 @@ Keep a companion private log keyed by attempt for actual observations. Fill stat
 attempt,utc_time,build,weights,device,light,setback_cm,right_cm,lens_cm,yaw_deg,pitch_deg,timing_ms,aim_reference,club,tee_mm,phone_status,club_source,observed_result,tm_carry_yd,tm_side_yd,tm_spin_axis_deg,tm_club_mph,tm_path_deg,tm_face_deg,tm_attack_deg,tm_dynamic_loft_deg,tm_strike_x_mm,tm_strike_y_mm,notes
 ```
 
-Use the [original roster definitions](FIELD-STUDY.md#collect-independent-references). Record raw launch fields and independently measured spin only. Keep monitor carry separate from observed first landing. Leave missing values empty. Record units and sign conventions for each export. Retain each portrait capture folder, movie, clock and analysis together. The roster has the exact 17-column schema. Send only attempted legacy rows and corresponding `shot.json` exports to `vision.field_benchmark`. Portrait sidecars need separate replay and comparison by ID.
+Use the [original roster definitions](FIELD-STUDY.md#collect-independent-references). Record raw launch fields and independently measured spin only. Keep monitor carry separate from observed first landing. Leave missing values empty. Record units and sign conventions for each export. Retain each portrait capture folder, movie, clock and analysis together. The roster has the exact 17-column schema. Send only attempted legacy rows and corresponding `shot.json` exports to [the `field-benchmark` command](FIELD-STUDY.md#collect-independent-references). Portrait sidecars need separate replay and comparison by ID.
 
 ## Decide from the frozen results
 

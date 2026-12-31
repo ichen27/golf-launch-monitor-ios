@@ -6,7 +6,7 @@ See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Pu
 
 [Open the offline report](../examples/motion/index.html) by downloading it and opening it in a browser. Pick a swing, change the camera and step through the frames. Blue points follow the head before impact. Green points follow the ball after launch. The replay uses compressed previews. The magnified details use crops from the original 1080p frames.
 
-This is a Python experiment on synthetic swings. The camera geometry is known, the clips are short and the dotted texture is custom. The iPhone prototype has no validated club or spin readings. Use the results to plan a physical test.
+This historical experiment used synthetic swings. Rust now replays the archived results. The camera geometry is known, the clips are short and the dotted texture is custom. The iPhone prototype has no validated club or spin readings. Use the results to plan a physical test.
 
 ## Full-frame findings
 
@@ -50,30 +50,21 @@ At 45°, 30 cm high and 2.5 m away, neither the generic small logo nor stripe pr
 
 ## Reproduce
 
-OpenGL 3.3 and Python 3.13 are required for rendering. Use the repository virtual environment, install the vision dependencies and allow about 7 GB of free space. All commands below run from the repository root. Use fresh output directories. The existing BallNet detector was frozen for this experiment. Train a local copy following [the placement study](PLACEMENT.md) or use authorized local weights. Its original run used a mixed training distribution. Retraining can change the numbers. No private checkpoints or TrackMan rows are in Git.
+Run from the repository root with Rust. Recompute both public scorecards from the frozen predictions and labels, without weights or private recordings. The small published panels predate the current split manifest. Only the two archived names select these bundled files. New evaluation keys must pass the full camera, delivery, coverage and split checks.
 
 ```sh
-python -m pip install -r requirements-vision.txt
-mkdir -p private/motion
-cp private/rig/ball.pt private/motion/ball.pt
-python -m vision.motion_data private/motion/train train 2200
-python -m vision.clubnet private/motion/train private/motion/club.pt --device mps
-python -m vision.spinnet private/motion/train private/motion/spin.pt
-python -m vision.motion_data private/motion/test test 870
 mkdir -p private/motion/report
-python -m vision.motion_study private/motion/test private/motion private/motion/report/optics.json
-python -m vision.motion_frames private/motion/confirm 928 --confirm
-python -m vision.motion_infer private/motion/confirm private/motion --batch private/motion/final.json
-python -m vision.motion_score private/motion/confirm/labels.json private/motion/final.json private/motion/report/results.json
-python -m vision.motion_frames private/motion/stress 928 --stress
-python -m vision.motion_infer private/motion/stress private/motion --batch private/motion/stress.json
-python -m vision.motion_score private/motion/stress/labels.json private/motion/stress.json private/motion/report/varied.json
-python -m vision.motion_report private/motion private/motion/report
-bash ci/run.sh
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib images::motion
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- motion-score --published confirm private/motion/report/results.json
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- motion-score --published stress private/motion/report/varied.json
 ```
 
-Use `--device cpu` without Apple GPU support. To score a single synthetic example without the reference key, run `python -m vision.motion_infer private/motion/confirm/001-45-high private/motion`. Input is 10–40 consecutive JPEG frames starting at 00.jpg plus setup.json containing only pose in degrees, meters and meters. This command assumes the simulator's lens, timing and aim. Club outputs are mph, path and attack in degrees. Spin outputs are rpm and signed axis tilt in degrees. Null means no read. Track coordinates use the 960 × 540 analysis grid. Spin is estimated relative to the launch frame, with positive tilt producing rightward lift.
+For the private offline viewer, supply the original `confirm/` gallery with `labels.json`, per-view JPEGs, the frozen `final.json` predictions, and the corresponding `report/optics.json` comparison. Install `cwebp` and run `cargo run --locked --manifest-path rust/lead/Cargo.toml -- motion-report private/motion private/motion/report`. Keep the resulting HTML private when its inputs are private.
 
-[Fixed camera results](../examples/motion/results.json) · [Randomized results](../examples/motion/varied.json) · [Controlled optics and baseline results](../examples/motion/optics.json). Each file contains counts, mean errors, and 90th percentile errors. The optics results include a training-median baseline and raw correlation passes. Standard CI runs the physics and reporting tests. Install vision dependencies for the optical tests.
+The historical [Rust camera and optical search](../rust/lead/src/spin_evidence/simulation/images/motion.rs) use macOS CGL for new simulated pixels. The [Rust model library](../rust/vision/src/motion.rs) uses native LibTorch. It retains the original checked burst panels and archived training, inference and marker comparison as library functions. Replaying the original detector needs an authorized frozen BallNet, ClubNet and SpinNet. The archived models remain excluded from current builds. To check the original checkpoints, set `LEAD_MOTION` to the private study root with its development windows and run `cargo test --locked --manifest-path rust/vision/Cargo.toml --lib motion:: -- --include-ignored --test-threads=1`.
+
+For a private simulated example without a scoring key, `motion::infer::Motion::infer` uses only the camera setup and the image sequence. Input is 10–40 consecutive JPEG frames starting at 00.jpg plus setup.json containing only pose in degrees, meters and meters. This study assumes the simulator's lens, timing and aim. Club outputs are mph, path and attack in degrees. Spin outputs are rpm and signed axis tilt in degrees. Null means no read. Track coordinates use the 960 × 540 analysis grid. Spin is estimated relative to the launch frame, with positive tilt producing rightward lift.
+
+[Fixed camera results](../examples/motion/results.json) · [Randomized results](../examples/motion/varied.json) · [Controlled optics and baseline results](../examples/motion/optics.json). Each file contains counts, mean errors, and 90th percentile errors. The optics results include a training-median baseline and raw correlation passes. Standard CI runs the physics and reporting tests. Run the optional rendering checks on macOS with `cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib -- --ignored known_rotation_from_pixels texture_and_crop`.
 
 Next, collect synchronized physical clips with verified spin references, measured timing, different balls and independent players. Compare exposure and blur before deciding whether the printed pattern is viable. Retain misses and report coverage at each site.

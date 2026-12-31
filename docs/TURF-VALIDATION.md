@@ -4,7 +4,7 @@ The experimental rebound improved **vertical velocity** on both test surfaces. H
 
 ## Measured first bounces
 
-[Biber et al. (2023), Online Resource 2](https://link.springer.com/article/10.1007/s12283-023-00442-4) provides the incoming and outgoing horizontal speed, vertical speed and spin of each filmed impact. The benchmark passes only incoming measurements to the [same Arc Lab rebound used on the course](../vision/course_contact.py). It also evaluates the earlier signed first-bounce formula from Arc Lab before either solver suppresses small hops. Both use the Fairway preset as a proxy. Neither surface is a measured match for that preset.
+[Biber et al. (2023), Online Resource 2](https://link.springer.com/article/10.1007/s12283-023-00442-4) provides the incoming and outgoing horizontal speed, vertical speed and spin of each filmed impact. The benchmark passes only incoming measurements to the [same Arc Lab rebound used on the course](../rust/lead/src/venue/variants/turf/course.rs). It also evaluates the earlier signed first-bounce formula from Arc Lab before either solver suppresses small hops. Both use the Fairway preset as a proxy. Neither surface is a measured match for that preset.
 
 | Campaign | Scored | Model | Mean 2D velocity error, m/s | Forward MAE, m/s | Up MAE, m/s | Outgoing spin MAE, rpm | Backward exits caught | False backward exits |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -35,13 +35,13 @@ These are indoor monitor projections on a previously selected sample. No outdoor
 
 ## Reproduce the comparisons
 
-Install the [vision dependencies](VISION.md), Node and [Arc Lab at revision 9087c1d](https://github.com/ichen27/arc-lab/tree/9087c1dcbf640d5dae9004cbb33840ba2e3c87f7). Extract [Online Resource 2](https://static-content.springer.com/esm/art%3A10.1007%2Fs12283-023-00442-4/MediaObjects/12283_2023_442_MOESM2_ESM.zip) outside the repository. The benchmark verifies the original CSV checksums and records the hashes of the Arc Lab sources in its output.
+Install stable Rust, Node and [Arc Lab at revision 9087c1d](https://github.com/ichen27/arc-lab/tree/9087c1dcbf640d5dae9004cbb33840ba2e3c87f7). Extract [Online Resource 2](https://static-content.springer.com/esm/art%3A10.1007%2Fs12283-023-00442-4/MediaObjects/12283_2023_442_MOESM2_ESM.zip) outside the repository. The benchmark verifies the original CSV checksums and records the hashes of the Arc Lab sources in its output.
 
 ```sh
 export ARC_LAB_ROOT=/path/to/arc-lab
 export BIBER_DATA=/path/to/ESM_2
-python -m vision.turf_validation benchmark "$ARC_LAB_ROOT" "$BIBER_DATA"
-python -m unittest discover -s tests -p test_turf_validation.py
+lead turf-validation benchmark "$ARC_LAB_ROOT" "$BIBER_DATA"
+DIMPLE_COURSE_ARC="$ARC_LAB_ROOT" cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::variants::turf::validation:: --include-ignored
 ```
 
 For the indoor diagnostic append `--monitor /path/to/manifest.csv` to the benchmark. It requires `shot,golfer,club,ball_mps,launch_deg,backspin_rpm,sidespin_rpm,carry_m,total_m` columns. Rows missing measurements stay in the attempt count. The selected manifest and third-party source files stay outside the repository.
@@ -49,9 +49,9 @@ For the indoor diagnostic append `--monitor /path/to/manifest.csv` to the benchm
 ## Collect a paired field set
 
 ```sh
-python -m vision.turf_validation templates /path/to/new-session
+lead turf-validation templates /path/to/new-session
 # Fill the three CSVs independently before scoring.
-python -m vision.turf_validation score /path/to/new-session
+lead turf-validation score /path/to/new-session
 ```
 
 1. Register every attempt before reviewing results in `roster.csv` with a globally unique event ID and session ID. Keep golfers and sessions separate from calibration. Record club, ball, weather, slope, surface, moisture and firmness alongside each session. Score different conditions separately.

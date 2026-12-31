@@ -8,7 +8,7 @@ Download and open the [interactive report](../examples/shots/trials.html) in a b
 
 BallNet learns whether an image crop contains a ball and estimates its center and diameter. The club and impact labels drive the renderer. The detector does not predict the shot name, strike location, club path, angle of attack or eventual carry. The flight integrator, spin models and foam conversion weights are unchanged.
 
-The [sampling code](../vision/shot_matrix.py) defines 890 combinations of 33 club profiles and 44 scenarios. Some shots only make sense with particular clubs. These are synthetic design choices, with no manufacturer or player calibration.
+The [sampling code](../rust/lead/src/portrait/matrix.rs) defines 890 combinations of 33 club profiles and 44 scenarios. Some shots only make sense with particular clubs. These are synthetic design choices, with no manufacturer or player calibration.
 
 - Driver, 2/3/4/5/7/9 woods, 2–7 hybrids, 2–9 irons, wedges every 2° from 44° to 64° and a putter. PW, GW, SW and LW stand for 46°, 50°, 56° and 60° in this experiment.
 - Full swings, 25%, 50%, 75% and shorter grips. Wedges also have 10%, 35%, 60% and 90% swings. A 50% swing halves the sampled full club speed. Choking down reduces effective shaft length by 25–85 mm and samples 62–91% speed. Neither prescribes distance.
@@ -41,21 +41,16 @@ The 48 training examples named 400-yard use 225.5–226.5 mph ball speed, about 
 
 ## Reproduce
 
-To train directly from the archived crops or score the supplied detector, follow the [BallNet download and training instructions](BALLNET.md). The steps below rebuild the synthetic imagery from scratch.
+The [BallNet release](BALLNET.md) and [original controls](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/176896f90815bb9222203a8adfaeb4d6b4e931ce/docs/SHOTS.md) preserve the reported 4,342 training clips and 979 test clips. The following Rust library calls rebuild the later study with the additional 928-clip coverage panel in each split. Keep those runs separate when comparing totals.
 
-Start with the [color checkpoint](COLOR.md#reproduce), vision environment and renderer. Use a fresh private directory. On a machine without MPS use the CPU option. The renderer, hardware and starting checkpoint can affect results. The published report is the archived run.
+1. Use the [Rust vision environment](../rust/vision/README.md), a Mac with CGL and a fresh study folder. Call [`lead::spin_evidence::simulation::images::library::shots`](../rust/lead/src/spin_evidence/simulation/images/library.rs) twice with the study’s `data` folder, the split `train` or `test`, and two workers.
+2. Use [`dimple_vision::ball::training::Schedule::Shots`](../rust/vision/src/ball/training.rs) with `collect(data, crops, 2, true)` where `crops` points to `data/crops`. Call `reproduce_archived(crops, prior, output, device, 7)` with the [color checkpoint](COLOR.md#reproduce) as the prior and a fresh `shots.pt` output.
+3. Run [`dimple_vision::ball::score::Study::matrix`](../rust/vision/src/ball/score.rs) on `data/test` once per detector. Save the results to `prior.json` and `final.json` in the study folder. Use `Study::color` for the separate confirmation regression. For replay fixtures, call [`images::practice::demos`](../rust/lead/src/spin_evidence/simulation/images/practice.rs) with the demo and fixture directories.
 
 ```sh
-root=private/matrix
-prior=private/colors/foam.pt
-python -m vision.shot_scenes "$root/data" --workers 5
-python -m vision.shot_train "$root/data" "$prior" "$root/shots.pt" --device mps
-python -m vision.shot_score "$root/data/test" "$prior" "$root/prior.json"
-python -m vision.shot_score "$root/data/test" "$root/shots.pt" "$root/final.json"
-python -m vision.color_score private/colors/data "$root/shots.pt" "$root/regress.json" --splits confirm --original private/rig/confirm --coverage private/panels
-python -m vision.shot_report "$root" "$root/trials.json"
-python -m vision.shot_replays "$root/demo" "$root/fixtures"
-python -m unittest discover -s tests -p test_shot_matrix.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- portrait::matrix::
+cargo run --release --locked --manifest-path rust/vision/Cargo.toml --bin camera-report -- \
+  shots private/matrix private/matrix/trials.json
 ```
 
 The report command writes JSON and sibling HTML. Each training row includes a seed, club, scenario, club speed in mph, face coordinates in mm and a launch array of ball speed in mph, elevation and direction in degrees, spin in rpm and axis in degrees. Whiffs have a null launch. Test rows contain paired results with the prior detector under `before`. The [iOS instructions](../iOS/README.md#enable-inference) cover export. Weights and large datasets are distributed through the GitHub release. The local render cache stays outside Git.

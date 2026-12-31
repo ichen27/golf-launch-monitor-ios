@@ -4,11 +4,11 @@ Check the [shared flight solver](../course/engine/flight.js) independently of ca
 
 ## Run locally
 
-Use Python 3.13 with the repository requirements, Node 24 and your own authorized launch-monitor export. Keep personal data and fitted parameters private. Choose a new destination and lock the development and test date boundaries before running. Example dates are illustrative.
+Build the [Rust CLI](RUST-IMPACT.md#build-and-check) and use Node 24 with your own authorized launch-monitor export. Keep personal data and fitted parameters private. Choose a new destination and lock the development and test date boundaries before running. Example dates are illustrative.
 
 ```sh
-python -m unittest discover -s tests -p test_whole_flight.py
-python -m vision.whole_flight private/history.csv private/flight-study \
+cargo test --locked --manifest-path rust/lead/Cargo.toml flight_calibration::chronology::
+lead whole-flight private/history.csv private/flight-study \
   --dev-from 2025-01-01 --test-from 2025-06-01
 ```
 
@@ -25,4 +25,4 @@ Only **Virtual range** rows enter the ledger. The comparison uses the same right
 - `summary.json` uses the intersection of valid predictions for each comparison. Carry is radial distance. Lateral distance is positive right. To measure two-dimensional miss the solver reconstructs forward distance as the positive square root of carry squared minus lateral distance squared. All three metrics refer to the first landing in yards. Roll is excluded.
 - `candidate.json` always contains the training fit. A better score can reflect the conditions of these sessions and does not identify physical aerodynamic coefficients. Report whether earlier work used those sessions before claiming independent validation.
 
-For a separate, downstream camera comparison call `vision.whole_flight.predict(rows, settings)` on an N × 5 matrix of speed in mph, elevation and direction in degrees, spin in rpm and signed axis in degrees. Omit settings for the default model or load the candidate JSON as a dictionary. The returned N × 2 array holds carry and signed side in yards. Unsupported launch rows return a pair of NaNs. Maintain separate metrics for these camera predictions and the measured-launch study.
+For a separate, downstream camera comparison call `lead::flight_calibration::chronology::predict(rows, settings)` on an N × 5 matrix of speed in mph, elevation and direction in degrees, spin in rpm and signed axis in degrees. Pass an empty JSON object for the default model or load the candidate JSON into a value. The returned N × 2 array holds carry and signed side in yards. Unsupported launch rows return a pair of NaNs. Maintain separate metrics for these camera predictions and the measured-launch study.

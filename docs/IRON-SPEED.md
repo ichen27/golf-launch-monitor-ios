@@ -4,18 +4,11 @@ This diagnostic estimates the speed of a visible iron edge immediately before co
 
 ## Replay one clip
 
-Use Python with the [vision dependencies](VISION.md) and the [club rotation setup](CLUB-ROTATION.md). Provide the original movie and its timestamps, calibration and resting ball coordinates. Use undistorted 1920 × 1080 frames at 240 Hz with a zero readout setting. Supply the actual frame times in seconds. The saved readout setting is an approximation when the physical camera has a rolling shutter.
+Use stable Rust, FFmpeg and ffprobe and the [club rotation setup](CLUB-ROTATION.md). Provide the original movie and its timestamps, calibration and resting ball coordinates. Use undistorted 1920 × 1080 frames at 240 Hz with a zero readout setting. Supply the actual frame times in seconds. The saved readout setting is an approximation when the physical camera has a rolling shutter.
 
 ```sh
-python - <<'PY'
-import json
-from pathlib import Path
-from vision.iron_speed import replay
-
-config = json.loads(Path("private/club.json").read_text())
-print(replay("private/shot.mov", config))
-PY
-python -m unittest discover -s tests -p 'test_iron_speed.py'
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- iron-speed private/shot.mov private/club.json
+cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib contrast::iron::
 ```
 
 ## How to read the result

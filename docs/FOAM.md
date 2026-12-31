@@ -43,14 +43,12 @@ Before using distances for club selection, measure foam rebound across speeds an
 
 ## Reproduce
 
-Follow the [vision setup](MOTION.md) and use the repository root. Install FFmpeg with libx264 for replay generation. Use a fresh folder for rendered clips.
+Follow the [Rust vision setup](../rust/vision/README.md), then run these checks from the repository root. The first command checks the paired-delivery physics, including compression and short shots. The second runs the historical predictors. The last fits the 36,000- and 72,000-pair controls and scores both with spin hidden and visible, before and after the rebound change.
 
 ```sh
-mkdir -p private/practice
-python -m vision.foam private/practice/FoamModel.json private/practice/report.json
-python -m vision.foam --extended private/practice/FoamExtended.json private/practice/extended-report.json
-python -m vision.ios_practice private/practice
-python -m unittest discover -s tests -p test_foam.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml --release --lib -- spin_evidence::simulation::curriculum::
+cargo test --locked --manifest-path rust/vision/Cargo.toml --release --lib -- foam::
+cargo test --locked --manifest-path rust/vision/Cargo.toml --release --lib -- --ignored foam::tests::two_training_panels_and_held_out_rebound_controls --nocapture
 ```
 
-The command uses the default flight coefficients. For calibrated flight add `--flight private/model.json` to the first Python command. The published report used a private regulation fit. See the [app setup](../iOS/README.md) for inference and validation. The source checkout includes the synthetic clips and omits private models.
+The replay tests use the default flight coefficients. The published report used a private regulation fit. To reproduce it with that fit, pass its five coefficients to [`dimple_vision::foam::reproduce_archived`](../rust/vision/src/foam.rs). That library function returns the historical model and report in memory. It never stages a phone model. The source checkout includes synthetic clips and omits private weights. See the [app setup](../iOS/README.md) for current inference and validation.

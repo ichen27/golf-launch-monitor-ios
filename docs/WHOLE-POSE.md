@@ -25,14 +25,14 @@ The CLI decodes the first video track, applies its display rotation or reflectio
 
 ## Compare matched synthetic views
 
-Use Python 3.13. Run blind extraction first, then supply the matching answer keys to the scorer. The scorer checks dimensions and sampling schedule. Preserve event-to-movie pairing when copying files. Shape and time checks cannot detect two mislabeled movies rendered with identical timing and framing.
+Build the [Rust Lead CLI](OMNI-FULL-SCENE.md). Run blind extraction first, then supply the matching answer keys to the scorer. The scorer checks dimensions and sampling schedule. Preserve event-to-movie pairing when copying files. Shape and time checks cannot detect two mislabeled movies rendered with identical timing and framing.
 
 ```sh
 private/pose/whole-pose private/portrait.mp4 > private/pose/portrait.json
 private/pose/whole-pose private/landscape.mp4 > private/pose/landscape.json
-python -m vision.whole_pose private/portrait-truth.json private/pose/portrait.json > private/pose/portrait-score.json
-python -m vision.whole_pose private/landscape-truth.json private/pose/landscape.json > private/pose/landscape-score.json
-python -m vision.whole_pose private/portrait-truth.json private/pose/portrait.json \
+lead whole-pose private/portrait-truth.json private/pose/portrait.json > private/pose/portrait-score.json
+lead whole-pose private/landscape-truth.json private/pose/landscape.json > private/pose/landscape-score.json
+lead whole-pose private/portrait-truth.json private/pose/portrait.json \
   --pair private/landscape-truth.json private/pose/landscape.json > private/pose/paired.json
 ```
 
@@ -49,8 +49,8 @@ This is a 2D estimator. Vision can infer hidden joints, swap sides or follow a s
 
 ## Verify
 
-The optional macOS test uses FFmpeg with libx264 and display-rotation support. It exercises a blank video with and without rotation metadata, checks its 60 Hz timestamps and retains all no-reads. The remaining tests need only Python.
+The optional macOS test uses FFmpeg with libx264 and display-rotation support. It exercises a blank video with and without rotation metadata, checks its 60 Hz timestamps and retains all no-reads. Use stable Rust for the tests below.
 
 ```sh
-WHOLE_POSE_BIN=private/pose/whole-pose python -m unittest discover -s tests -p 'test_whole_pose.py' -v
+WHOLE_POSE_BIN=private/pose/whole-pose cargo test --locked --manifest-path rust/lead/Cargo.toml --lib -- venue::omni_render::whole::pose:: --include-ignored
 ```

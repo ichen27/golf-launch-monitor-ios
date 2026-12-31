@@ -31,6 +31,12 @@ The [matched transfer evaluation](../examples/coverage/transfer.json) replays **
 
 The trial supports better aggregate coverage under the new simulation. The small soft 7-iron slice shows no improvement. The new candidates share the test simulator's assumptions. Real-world transfer and any advantage over previously deployed weights remain unverified.
 
+### Replaying the historical delivery audit
+
+The [short-game delivery audit](../examples/club-lab/delivery-audit.json) used seed 72104, separate from the transfer table above (seed 75101). Use [the Rust audit](../rust/vision/src/delivery/audit.rs) with each system's own Swift solver. Both reports count 5,250 fairway wood shots off the ground and 5,250 off a tee. Pitching wedges are a separate group.
+
+Across both systems the largest change in carry error was 0.000095 yd. One candidate 6-wood error moved from 9.99999992 to 10.00000485 yd. The Rust replay counted 20,069 of 43,500 within 10 yd compared with 20,070 originally. The earlier system stayed at 21,050. The scoring cutoff remains 10 yd. Preserve the published scores for historical comparisons.
+
 ## Example frames
 
 These are unmodified frame 8 JPEGs, numbered from zero, from the field evaluation clips. The model sees an impact window, with a simplified golfer and procedural scenery.
@@ -43,7 +49,7 @@ These are unmodified frame 8 JPEGs, numbered from zero, from the field evaluatio
 
 ## Coverage contract
 
-Each complete block includes every club crossed with every shot. Each camera block repeats the grid with both regulation and practice balls. Both numerical outcomes come from the same incoming delivery. The [sampler](../vision/paired_impact.py) changes speed, dynamic loft, face, path, angle of attack, impact position, contact response and downswing time. It samples the delivery before computing launch. No target carry is supplied.
+Each complete block includes every club crossed with every shot. Each camera block repeats the grid with both regulation and practice balls. Both numerical outcomes come from the same incoming delivery. The [sampler](../rust/lead/src/spin_evidence/simulation/curriculum/generate.rs) changes speed, dynamic loft, face, path, angle of attack, impact position, contact response and downswing time. It samples the delivery before computing launch. No target carry is supplied.
 
 | Clubs | Nominal lofts in degrees, in order |
 | --- | --- |
@@ -73,7 +79,7 @@ Iron values use midpoints of [Club Up Golf's published ranges](https://www.clubu
 | BallNet field adaptation | 928 clips in this run | 928 full-frame sequences |
 | DenseBall and PrecisionNet | 6,240 cropped and 2,400 full-frame clips | 960 development and 1,000 held out |
 
-The [shared checks](../vision/curriculum.py) require at least 435 paired deliveries, 870 motion swings or 928 detector clips. The extra 58 clips are no-contact controls. The audit checks spin-axis signs, hosel and edge contact, turf loss, open face, swing diversity and scene coverage. Camera seed ranges are disjoint. New caches identify their version and source seeds. Calibration and color training use a full-frame panel alongside the original auxiliary data. The scaling study uses 12,064 training, 1,856 development and two 928-clip evaluation splits. The temporal study validates its training prefixes and validation tail. The launch correction study uses at least 928 unique swings per split regardless of view count.
+The [shared checks](../rust/lead/src/spin_evidence/simulation/curriculum.rs) require at least 435 paired deliveries, 870 motion swings or 928 detector clips. The extra 58 clips are no-contact controls. The audit checks spin-axis signs, hosel and edge contact, turf loss, open face, swing diversity and scene coverage. Camera seed ranges are disjoint. New caches identify their version and source seeds. Calibration and color training use a full-frame panel alongside the original auxiliary data. The scaling study uses 12,064 training, 1,856 development and two 928-clip evaluation splits. The temporal study validates its training prefixes and validation tail. The launch correction study uses at least 928 unique swings per split regardless of view count.
 
 The counts describe **source attempts**. A short track, invisible ball or ambiguous rotation can prevent a supervised feature from being extracted. Keep these attempts in evaluation denominators. Never substitute an invented detection. The numeric models receive their normal features. Lighting and clutter affect simulated measurement error. Venue and color belong to camera rendering and grouping. They are excluded from model inputs. A historical launch record without video cannot establish camera or club coverage.
 
@@ -81,36 +87,22 @@ The [training sample](../examples/coverage/foam-train.csv) and [evaluation sampl
 
 ## Reproduce
 
-Use the [Python environment](../README.md). The first command only needs the default numerical dependencies. It checks all configured paired datasets and the first complete block of every camera split. Use a new directory for each run.
+The [Rust coverage module](../rust/lead/src/spin_evidence/simulation/coverage.rs) keeps the published bag-v3 table in `report_original_bag` with its original 32,768 delivery examples. `report_archived` checks the later short-game distribution and 65,536 training examples. Both functions take a fresh directory. Compare the published numerical labels and camera rosters using the regression test.
 
 ```sh
-python -m vision.coverage_report private/schedule
-python -m unittest discover -s tests -p test_curriculum.py
+cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib -- --include-ignored simulation::coverage:: simulation::curriculum::
 ```
 
-For actual image data install the [vision dependencies](VISION.md) and use a machine with OpenGL. Allow room for about 15 GB of outputs plus 25 GiB of free working space. The following run also validates the saved metadata, seed order and per-clip crop counts.
+The archived [video generator](../rust/lead/src/spin_evidence/simulation/images/field.rs), [trajectory generator](../rust/vision/src/trajectory/dataset.rs) and [motion generator](../rust/lead/src/spin_evidence/simulation/images/motion.rs) preserve the earlier study. Prepare 928 clips per field split, the crop, training, patch and extended development and holdout trajectory schedules, and 870 motion events per split. Keep room for about 15 GB of outputs plus 25 GiB of working space. On the saved dataset, check the metadata, seed order and per-clip crop counts.
 
 ```sh
 D=private/bag-v3
-python -m vision.field_render "$D/video" train 928
-python -m vision.field_render "$D/video" test 928
-python -m vision.field_train "$D/video" private/shots.pt "$D/field.json" --count 928 --test 928
-for split in crop training patches; do
-  python -m vision.trajectory_data "$D/trajectory" "$split"
-done
-for split in development holdout; do
-  python -m vision.trajectory_data "$D/trajectory" "$split" --extended
-done
-python -m vision.trajectory_detail "$D/trajectory"
-for split in train dev test; do
-  python -m vision.motion_data "$D/motion/$split" "$split" 870
-done
-python -m vision.coverage_report "$D/audit" --field "$D/video" --trajectory "$D/trajectory" --motion "$D/motion"
+cargo run --release --locked --manifest-path rust/lead/Cargo.toml -- coverage-report "$D/audit" --field "$D/video" --trajectory "$D/trajectory" --motion "$D/motion"
 ```
 
 For the common transfer panel, append `--compare-transfer old/FoamModel.json old/FoamExtended.json new/FoamModel.json new/FoamExtended.json` to the coverage command with your own exports. The script groups the files by curriculum version and records individual and fallback results. Use [the two-stage training commands](TRAJECTORY.md) and score each split using the final checkpoints. The checked-in evaluation contains aggregate statistics only.
 
-Use [the released BallNet checkpoint](BALLNET.md) for `private/shots.pt`. For the original detector and color baselines use a separate full-frame root with `vision.field_render --full` as shown in [the vision guide](VISION.md). Use [the model commands](../vision/models/README.md) for the delivery and fusion studies. Motion evaluation normally rotates camera settings across strikes. Add `--matched` to repeat each evaluation strike under every camera setting. This takes substantially more space.
+Use [the released BallNet checkpoint](BALLNET.md) for `private/shots.pt`. For the original detector and color baselines use a separate full-frame root with the full-frame option as shown in [the vision guide](VISION.md). Use [the model commands](../vision/models/README.md) for the delivery and fusion studies. Motion evaluation normally rotates camera settings across strikes. Add `--matched` to repeat each evaluation strike under every camera setting. This takes substantially more space.
 
 ## Limits and comparison policy
 
