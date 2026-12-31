@@ -64,3 +64,12 @@ def _landings(rows, air_model):
         :, -1
     ]
     return [dict(r, landing_speed_mps=s) for r, s in zip(rows, v, strict=True)]
+
+
+def controls():
+    return {
+        "models": {
+            stage: {"state": m.fit(m.NAMES[0], None, None, None)}
+            for stage, m in STAGES.items()
+        }
+    }
