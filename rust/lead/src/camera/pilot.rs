@@ -33,6 +33,8 @@ pub fn sample(mut uniform: impl FnMut() -> f64, tee_m: f64, close: bool) -> Resu
             eye: DVec3::from_array(eye),
             axes: basis.transpose(),
             focal: FOCAL,
+            width: WIDTH,
+            height: HEIGHT,
         };
         let [x, y, d] = cam.project([0., 0., RADIUS + tee_m]);
         let accepted = if close {
