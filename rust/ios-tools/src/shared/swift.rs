@@ -64,21 +64,31 @@ impl Tools {
     pub(crate) fn compile(targets: &[&str]) -> Result<Self> {
         let tools = Self::scratch()?;
         let work = &tools.0;
-        if cfg!(target_os = "linux") {
+        // The replay includes FoamFlight for its delivery type. Its import of
+        // JavaScriptCore needs the same portable module as the strike audit.
+        let portable: &[&str] = if !cfg!(target_os = "linux") {
+            &[]
+        } else if targets.contains(&"HorizontalReplay") {
+            &["simd", "JavaScriptCore"]
+        } else {
+            &["simd"]
+        };
+        for &module in portable {
             compile(
                 Command::new("swiftc")
                     .args([
                         "-O",
                         "-parse-as-library",
                         "-module-name",
-                        "simd",
+                        module,
                         "-emit-object",
                         "-emit-module",
                         "-emit-module-path",
                     ])
-                    .arg(work.join("simd.swiftmodule"))
-                    .args(["iOS/Tools/portable/simd.swift", "-o"])
-                    .arg(work.join("simd.o")),
+                    .arg(work.join(format!("{module}.swiftmodule")))
+                    .arg(format!("iOS/Tools/portable/{module}.swift"))
+                    .arg("-o")
+                    .arg(work.join(format!("{module}.o"))),
             )?;
         }
         for &name in targets {
@@ -91,8 +101,11 @@ impl Tools {
                 "-j",
                 "2",
             ]);
-            if cfg!(target_os = "linux") {
-                cmd.arg("-I").arg(work).arg(work.join("simd.o"));
+            if !portable.is_empty() {
+                cmd.arg("-I").arg(work);
+                for &module in portable {
+                    cmd.arg(work.join(format!("{module}.o")));
+                }
             }
             for stem in [
                 "Ball",
