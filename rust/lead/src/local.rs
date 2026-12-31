@@ -11,6 +11,8 @@ use std::path::Path;
 pub mod geometry;
 #[cfg(target_os = "macos")]
 mod gl;
+#[cfg(target_os = "macos")]
+pub(crate) use gl::optics::Raster;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -131,9 +133,24 @@ pub fn sensor_luma_with_noise(
 ) -> Vec<u8> {
     // The reference's view order is behind, trail, lead. Frame index here
     // starts at zero regardless of its signed capture tick relative to impact.
-    let mut rng = Rng::from_words([seed, 2, tick + 2, 722]);
+    sensor_codes(
+        total,
+        [seed, 2, tick + 2, 722],
+        read_noise,
+        0.018 * read_noise,
+    )
+}
+
+/// Apply a seeded sensor response after accumulating all exposure bins.
+pub(crate) fn sensor_codes(
+    total: &[[f32; 3]],
+    state: [u32; 4],
+    read_noise: f64,
+    shot_noise: f64,
+) -> Vec<u8> {
+    let mut rng = Rng::from_words(state);
     let read_variance = read_noise.powi(2) as f32;
-    let shot = (0.018 * read_noise) as f32;
+    let shot = shot_noise as f32;
     total
         .iter()
         .map(|&pixel| {

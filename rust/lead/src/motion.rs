@@ -7,7 +7,7 @@ use std::fmt::Write;
 const FPS: f64 = 240.;
 const RADIUS: f64 = 0.021335;
 const SIGN: DVec3 = DVec3::new(1., -1., 1.);
-const WRISTS: [DVec3; 2] = [
+pub(crate) const WRISTS: [DVec3; 2] = [
     DVec3::new(0.044, -0.066, 0.060),
     DVec3::new(-0.057, -0.046, 0.001),
 ];
@@ -418,12 +418,16 @@ impl Motion {
 
 // Read just the checked rig's two joint channels from native usdcat output.
 // Reject missing or re-ordered joints instead of binding a different character.
-const PARENT: [usize; 21] = [
+pub(crate) const PARENT: [usize; 21] = [
     0, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 15, 0, 17, 18, 19,
 ];
 pub(crate) type Body = [Pose; 21];
 
 pub(crate) fn read_body(src: &str) -> Result<Vec<Body>, String> {
+    read_body_range(src, 310, 41)
+}
+
+pub(crate) fn read_body_range(src: &str, first: usize, count: usize) -> Result<Vec<Body>, String> {
     let joints = src
         .lines()
         .find(|line| line.contains("token[] joints = "))
@@ -464,9 +468,9 @@ pub(crate) fn read_body(src: &str) -> Result<Vec<Body>, String> {
     let channel = |key: &str, n: usize| -> Result<Vec<Vec<f64>>, String> {
         let (_, rest) = src.split_once(key).ok_or("missing animation")?;
         let mut out = Vec::new();
-        for line in rest.lines().skip(1).skip(310).take(41) {
+        for line in rest.lines().skip(1).skip(first).take(count) {
             let (t, values) = line.trim().split_once(':').ok_or("missing rig sample")?;
-            if t.parse::<usize>().ok() != Some(310 + out.len()) {
+            if t.parse::<usize>().ok() != first.checked_add(out.len()) {
                 return Err("incorrect rig clock".into());
             }
             let nums = values
@@ -480,7 +484,7 @@ pub(crate) fn read_body(src: &str) -> Result<Vec<Body>, String> {
             }
             out.push(nums);
         }
-        if out.len() != 41 {
+        if out.len() != count {
             return Err("incomplete rig".into());
         }
         Ok(out)
