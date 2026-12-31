@@ -62,6 +62,61 @@ final class LeadUltraWideTests: XCTestCase {
     XCTAssertNotNil(StrikeProcessor.alignment(tilt: 45, roll: 2, ultraWide: true))
   }
 
+  @MainActor func testMainBallLockOpensGuidedAimAndMovementDiscardsIt() throws {
+    let pitch = 47 * Double.pi / 180
+    var cadence = StereoCadence()
+    for n in 0...144 { cadence.append(10 + Double(n) / 240) }
+    let setup = try XCTUnwrap(StereoTrial.ballCalibration(
+      heights: Array(repeating: 1.18, count: 6), centers: Array(repeating: Pixel(355, 329), count: 6),
+      times: (1...6).map { 10 + Double($0) / 10 }, up: V3(0, cos(pitch), -sin(pitch)),
+      focal: 1354, cadence: cadence, position: .lead, focalSource: .frame))
+    let monitor = StrikeMonitor(regulation: true)
+    monitor.openedCamera(rate: 240, ultraWide: false)
+    monitor.installStereo(setup)
+    monitor.observePose(tilt: 47, roll: 0)
+    XCTAssertTrue(monitor.drawingAim)
+    XCTAssertFalse(monitor.canStart)
+    let a = CGPoint(x: 160, y: 340), b = CGPoint(x: 790, y: 330)
+    monitor.drawAim(from: a, to: b)
+    XCTAssertEqual(monitor.target, b)
+    XCTAssertEqual(monitor.firstMark, a)
+    XCTAssertEqual(monitor.direction, 1)
+    XCTAssertFalse(monitor.marking)
+    monitor.observePose(tilt: 50, roll: 0)
+    XCTAssertNil(monitor.target)
+    XCTAssertNil(monitor.firstMark)
+    XCTAssertTrue(monitor.needsStereo)
+    XCTAssertFalse(monitor.canStart)
+
+    monitor.installStereo(setup)
+    monitor.observePose(tilt: 47, roll: 0)
+    monitor.drawAim(from: a, to: CGPoint(x: 225, y: 345))
+    XCTAssertNotNil(monitor.markError)
+    XCTAssertNil(monitor.target)
+    monitor.undoAim()
+    monitor.drawAim(from: b, to: b)
+    XCTAssertEqual(monitor.firstMark, b)
+    XCTAssertNil(monitor.target)
+    monitor.drawAim(from: a, to: a)
+    XCTAssertEqual(monitor.target, a)
+    XCTAssertEqual(monitor.direction, -1)
+  }
+
+  @MainActor func testMainHeightRequiresUsableBallSize() {
+    let pitch = 47 * Double.pi / 180
+    func check(_ height: Double?) -> LeadBallIssue? {
+      StrikeMonitor.ballSizeIssue(BallProbeReading(height: height, center: Pixel(355, 329),
+        time: 1, up: V3(0, cos(pitch), -sin(pitch)), focal: 1354, cadence: StereoCadence()))
+    }
+    XCTAssertNil(check(1.2))
+    XCTAssertEqual(check(0.65), .large)
+    XCTAssertEqual(check(2.25), .small)
+    XCTAssertNotNil(check(nil))
+    XCTAssertNotNil(check(.nan))
+    XCTAssertNil(LeadBallIssue.size(13))
+    XCTAssertNil(LeadBallIssue.size(26))
+  }
+
   @MainActor func testStoppedUltraWideKeepsSessionControlsUntilResume() throws {
     let monitor = StrikeMonitor(regulation: true)
     monitor.openedCamera(rate: 240, ultraWide: true)

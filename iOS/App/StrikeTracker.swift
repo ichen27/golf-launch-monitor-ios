@@ -14,6 +14,25 @@ final class StrikeTracker {
   private let zoneRadius: Int
   private var candidate: StrikeSample?
   var detected: StrikeSample? { placementError == nil ? locked : candidate }
+
+  // Only inspect the small setup area at preview cadence. The normal trigger
+  // ranks the closest candidate, which can hide a second ball from the player.
+  static func hasSecondBall(in luma: UnsafePointer<UInt8>, width: Int, height: Int,
+    stride: Int, x: Double, y: Double, radius: Int, beside ball: StrikeSample) -> Bool {
+    guard width == 960, height == 540, stride >= width, (0..<960).contains(x),
+      (0..<540).contains(y), (1...270).contains(radius) else { return true }
+    let frame = Frame(image: luma, width: width, height: height, pitch: stride, time: ball.time)
+    let u = Int(x), v = Int(y)
+    let levels = frame.localThresholds(x: u, y: v, radius: radius + 10)
+    func another(_ threshold: UInt8) -> Bool {
+      frame.find(x: (u - radius)...(u + radius), y: (v - radius)...(v + radius),
+        sizes: 9.0...40.0, threshold: threshold) { other in
+        let separation = hypot(other.x - ball.x, other.y - ball.y)
+        return separation > 0.6 * max(ball.diameter, other.diameter) ? separation : nil
+      } != nil
+    }
+    return another(levels.normal) || (levels.shade < levels.normal && another(levels.shade))
+  }
   private let foam: Bool
   private let ultraWide: Bool
   private var stableSince = 0.0

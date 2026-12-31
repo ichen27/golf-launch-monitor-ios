@@ -171,7 +171,7 @@ fn samples(n: usize, cap: usize) -> Vec<usize> {
     }
     (0..k).map(|j| j * (n - 1) / (k - 1)).collect()
 }
-pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
+pub fn run(root: &Path, out: &Path, limit: usize, compact: bool) -> Result<()> {
     if limit == 0 {
         return Err("expected a positive per-group limit".into());
     }
@@ -252,7 +252,14 @@ pub fn run(root: &Path, out: &Path, limit: usize) -> Result<()> {
             for k in ["phase", "readout_s", "exposure_s"] {
                 scene[k] = json!(0.)
             }
-            reviews.push(capture(&dir, &mut scene, out, &tmp)?);
+            let review = capture(&dir, &mut scene, out, &tmp)?;
+            if compact {
+                let clip = out.join("clips").join(string(&item["id"])?);
+                let manifest: Value =
+                    serde_json::from_slice(&fs::read(clip.join("manifest.json"))?)?;
+                lead::compact::pack_main_clip(&clip, string(&manifest["pixels_sha256"])?)?;
+            }
+            reviews.push(review);
         }
     }
     let audit = json!({"review_only":true,"camera_profile":camera_main::PROFILE,"collection_sha256":sha(&bytes),"renderer":"Storm instantaneous",

@@ -72,6 +72,9 @@ import XCTest
         let options = app.buttons[position == "trail" ? "trailHeightOptions" : "impactHeightOptions"]
         XCTAssertTrue(options.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["sideBallTarget"].waitForExistence(timeout: 5))
+        if position == "lead" {
+          XCTAssertTrue(app.descendants(matching: .any)["leadSetupProgress"].waitForExistence(timeout: 5))
+        }
         XCTAssertFalse(app.staticTexts["Scanning ground"].exists)
         capture(position + " automatic ball placement")
         options.tap()

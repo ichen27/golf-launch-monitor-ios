@@ -35,6 +35,26 @@ impl Camera {
         let eye = xyz(&v["eye"])?;
         let focal = number(&v["focal"])?;
         let (width, height, expected, fov) = match v["lens"].as_str() {
+            Some("main")
+                if v["profile"] == crate::camera_main::PROFILE && v["mount"] == "main-setup" =>
+            {
+                let fov = 2. * (960. / focal).atan().to_degrees();
+                let s = &v["sensor"];
+                if !(50.0..=85.).contains(&fov)
+                    || number(&s["fx"])? != focal
+                    || (number(&s["fy"])? / focal - 1.).abs() > 0.025
+                    || (number(&s["cx"])? - 959.5).abs() >= 96.
+                    || (number(&s["cy"])? - 539.5).abs() >= 54.
+                    || (number(&s["format_fov_deg"])? - fov).abs() > 6.
+                    || !v["distortion_correction"].is_boolean()
+                    || number(&v["readout_s"])?.abs() > 1. / 240.
+                    || !(0.0..=1. / 240.).contains(&number(&v["exposure_s"])?)
+                    || (number(&v["horizontal_fov_deg"])? - fov).abs() > 1e-8
+                {
+                    return Err("invalid Main setup intrinsics or clock".into());
+                }
+                (1920, 1080, focal, number(&v["horizontal_fov_deg"])?)
+            }
             Some("main") if v["profile"] == crate::camera_main::PROFILE => {
                 (1920, 1080, main_focal(), MAIN_FOV)
             }

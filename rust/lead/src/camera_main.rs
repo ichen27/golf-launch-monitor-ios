@@ -84,7 +84,7 @@ pub fn usd(camera: &Value, origin: DVec3) -> Result<String, String> {
     let u = row(xyz(&axes[1])? * SIGN, 0);
     let b = row(-xyz(&axes[2])? * SIGN, 0);
     let t = row(origin + xyz(&camera["eye"])? * SIGN, 1);
-    let f = main_focal() * 36. / WIDTH as f64;
+    let f = number(&camera["focal"])? * 36. / WIDTH as f64;
     Ok(format!(
         r#"    over "Lead" {{
         float focalLength = {f}

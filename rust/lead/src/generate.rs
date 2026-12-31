@@ -213,14 +213,18 @@ fn generate(
     root: &Path,
     id: &str,
     raised: bool,
-    near: bool,
+    variant: Variant<'_>,
 ) -> Result<Value> {
     let mut scene = template.scene.clone();
     let source = &template.scene["camera"];
-    scene["camera"] = if near {
-        camera_main::near(source)?
-    } else {
-        camera_main::configure(source)?
+    scene["camera"] = match variant {
+        Variant::Setup(cam) => {
+            scene["readout_s"] = cam["readout_s"].clone();
+            scene["exposure_s"] = cam["exposure_s"].clone();
+            cam.clone()
+        }
+        Variant::Near => camera_main::near(source)?,
+        _ => camera_main::configure(source)?,
     };
     let head = string(&template.scene["head"])?;
     let d = shot.delivery.values();
@@ -279,7 +283,8 @@ fn generate(
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Variant {
+pub enum Variant<'a> {
+    Setup(&'a Value),
     Standard,
     Raised,
     Near,
@@ -292,7 +297,7 @@ pub fn run(
     pilot: &Path,
     package_dir: &Path,
     root: &Path,
-    variant: Variant,
+    variant: Variant<'_>,
 ) -> Result<()> {
     let receipt: Value = serde_json::from_slice(&fs::read(fit_dir.join("receipt.json"))?)?;
     let bytes = checked(&fit_dir.join("fit.json"), &receipt["fit_sha256"])?;
@@ -345,16 +350,19 @@ pub fn run(
             continue;
         }
         let raised = variant == Variant::Raised || (historical && n % 4 >= 2);
-        let near = variant == Variant::Near;
+        let mount = match variant {
+            Variant::Setup(_) => "-setup",
+            Variant::Near => "-near",
+            _ => "",
+        };
         for &head in shot.heads {
             let options = bank
                 .get(&(head.to_owned(), shot.split.to_owned()))
                 .ok_or("missing head/split camera")?;
             let template = &options[n % options.len()];
             let suffix = if raised { "-raised" } else { "" };
-            let mount = if near { "-near" } else { "" };
             let id = format!("{}-{head}-{n:05}{suffix}{mount}", shot.split);
-            match generate(template, shot, &fit, root, &id, raised, near) {
+            match generate(template, shot, &fit, root, &id, raised, variant) {
                 Ok(row) => cases.push(row),
                 Err(e) if e.downcast_ref::<std::io::Error>().is_some() => return Err(e),
                 Err(e) => {
@@ -375,6 +383,10 @@ pub fn run(
         cases.len(),
         rejects.len()
     );
+    if let Variant::Setup(cam) = variant {
+        summary["mount"] = json!("main-setup");
+        summary["setup_sha256"] = json!(sha(&serde_json::to_vec(cam)?));
+    }
     if variant == Variant::Near {
         summary["mount"] = json!("main-near");
     }
