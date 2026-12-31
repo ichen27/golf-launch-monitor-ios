@@ -1,27 +1,8 @@
 use super::*;
+use crate::test_support::Temp;
 
 const HYBRID_PIN: &str = "6c00192854a26f871ecaed902903c8ac2486f60942af8d1d38a6a11495e3f850";
 const ARCH_PIN: &str = "9fe11036c887adf6a41647acd74713e0d33a49a143a4fed47ea1d9a1ca40dd63";
-
-struct Temp(PathBuf);
-impl Temp {
-    fn new() -> Result<Self> {
-        let root = std::env::temp_dir().join(format!(
-            "lead-study-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)?
-                .as_nanos()
-        ));
-        fs::create_dir(&root)?;
-        Ok(Self(root))
-    }
-}
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn export(i: usize) -> Value {
     let raw = json!({"id":format!("test-{i}"),"reducedAccuracy":null,"playerDexterity":"Right","clubSpeed":36.,"attackAngle":-3,"clubPath":0,"faceAngle":0,"dynamicLoft":24,"impactOffset":0,"impactHeight":0.002,"ballSpeed":48.0,"launchAngle":17,"launchDirection":1,"spinRate":4820,"spinAxis":3});

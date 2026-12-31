@@ -20,5 +20,7 @@ pub mod score;
 pub mod solve;
 pub mod source;
 pub mod streak;
+#[cfg(test)]
+mod test_support;
 pub mod tracker;
 pub mod transfer;

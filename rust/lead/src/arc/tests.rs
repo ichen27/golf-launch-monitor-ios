@@ -1,24 +1,6 @@
 use super::*;
-use std::time::{SystemTime, UNIX_EPOCH};
+use crate::test_support::Temp;
 use zip::{write::SimpleFileOptions, ZipWriter};
-
-struct Temp(PathBuf);
-impl Temp {
-    fn new() -> Result<Self> {
-        let path = std::env::temp_dir().join(format!(
-            "arc-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
-        ));
-        fs::create_dir(&path)?;
-        Ok(Self(path))
-    }
-}
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn array<const N: usize>(rows: &[[f64; N]], integer: bool) -> Vec<u8> {
     let dtype = if integer { "<i8" } else { "<f8" };

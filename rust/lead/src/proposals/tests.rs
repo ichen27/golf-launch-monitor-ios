@@ -1,8 +1,6 @@
 use super::*;
-use std::{
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use crate::test_support::Temp;
+use std::path::PathBuf;
 
 fn candidate(tick: usize, x: f64, y: f64, d: f64) -> Vec<f64> {
     let mut v = vec![0.; 107];
@@ -66,30 +64,9 @@ fn header_contains_only_capture_clock_and_supplied_address() {
     assert_eq!(&raw[4 + n..], pixels);
 }
 
-struct Temp(PathBuf);
-impl Temp {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "lead-proposals-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-}
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 #[test]
 fn never_open_held_frames_or_obstruction_diagnostics() {
-    let tmp = Temp::new();
+    let tmp = Temp::new().unwrap();
     let dir = tmp.0.join("clip");
     fs::create_dir(&dir).unwrap();
     let mut record = json!({"motion_id":"s00_3","clock_hz":240,"schema":"dimple-lead-physics-review-v1","review_only":true,"diagnostic":false,"clip_id":"clip","split":"test"});
@@ -138,7 +115,7 @@ fn pilot_matches_the_saved_proposals() {
     let expected = "4a803a8bfb63cdf4daec48f744a955e403181a9fb5573128cc7f19c94fc56e3e";
     assert_eq!(original["bridge_sha256"], expected);
     assert_eq!(digest(&fs::read(&binary).unwrap()), expected);
-    let tmp = Temp::new();
+    let tmp = Temp::new().unwrap();
     let report = tmp.0.join("components.json");
     let args =
         [pilot.join("clips"), binary, report.clone()].map(|p| p.to_str().unwrap().to_owned());
