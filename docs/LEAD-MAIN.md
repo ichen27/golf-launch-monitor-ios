@@ -5,8 +5,9 @@ New Lead recordings, rendered cameras, training and replay use the physical rear
 ## On the phone
 
 1. Select **Lead side** in **Shot Lab**. Mount the phone clear of the swing, slightly ahead of the ball, with its top edge to the left. Start at 47° down. The guide accepts 45–75° with roll within 1.5° of level.
-2. Set height with the phone in its final position. Use a white regulation ball resting on the mat, mark the target line and enter the actual tee gap. For rightward flight start with the ball about 37% across and 61% down the frame. Mirror the horizontal position for leftward flight. Check for both the approaching head and the first stretch of flight.
-3. Verify the saved burst in **Sessions**. Keep an attempt log including untriggered swings. Use **Record only** or **Camera Lab** for continuous clips when checking misses. Camera Lab's optional lower-resolution launch analysis is disabled for Lead. Use Shot Lab for measurements.
+2. Choose ball setup. Place **one white regulation ball directly on the mat** inside the guide. For rightward flight start about 37% across and 61% down the image. Mirror that horizontal position for leftward flight. Tap the ball if the camera misses it. Keep it still while the phone fits six stable outlines at native resolution. The app checks for multiple candidates and a useful image diameter (about 26–52 native pixels). Move the stand as directed if the ball looks too small or too large.
+3. Once height locks, **swipe along a straight mat edge toward the target** or tap two points in order. Confirm the arrow. A ball provides scale but has no preferred heading. Use an edge parallel to the intended shot. Add a tee now if needed, set the actual gap and check that the approaching club and early flight both fit. Repeat setup after moving the phone. A tilt can invalidate the lock automatically. Turning around vertical or sliding the stand can evade the motion check.
+4. Verify the saved burst in **Sessions**. Keep an attempt log including untriggered swings. Use **Record only** or **Camera Lab** for continuous clips when checking misses. Camera Lab's optional lower-resolution launch analysis is disabled for Lead. Use Shot Lab for measurements.
 
 The [iOS guide](../iOS/README.md#lead-at-1-and-240-fps) covers installation and capture. Stage the approved private Main proposal detector with `DIMPLE_FLIGHT_DETECTOR` and the spin model with `DIMPLE_SPIN_MODEL`. A missing ball detector blocks scored Lead games and leaves Shot Lab available for recording. The experiment below does not replace these exports. A spin estimate is not a measurement of the ball's rotation.
 
@@ -15,6 +16,8 @@ The [iOS guide](../iOS/README.md#lead-at-1-and-240-fps) covers installation and 
 The live trigger and proposals use a 960 × 540 image. The regulation Lead measurement pass refines ball and club observations on the original 1920 × 1080 brightness samples. Missing native evidence must not silently produce a native measurement. The preview, calibration and saved observations retain their existing coordinate grid. For either axis, `native = 2 × grid + 0.5` at pixel centers. Multiply lengths and focal lengths by two without the offset.
 
 A saved native burst includes `capture.json`, the existing `frames.gray` and `frames-1080.gray`. Keep all three together. Check the layout, frame timestamps, lens, frame intrinsics and distortion correction state. At 42 frames the two luma streams consume about 109 MB before any companion movie. On device, check dropped frames, memory, thermal load and write time over a full session.
+
+The optional [printed grid check](MAIN-GRID.md) is for engineering. It tests residual bending of the recorded image at the center and corners. It does not measure the rolling shutter clock. For a separate check of apparent ball size, the offline predictor fits six pre-departure contours directly on the original luma. Inspect `rest_diagnostic` for measured and predicted diameters, rejection reason and measured depth divided by setup depth. No prediction uses this ratio as a speed multiplier. A poor fit, a dirty or undersized ball, blur, focus, or bad setup geometry can all change the ratio.
 
 ## Synthetic camera
 
@@ -58,6 +61,36 @@ For a new regulation Shot Lab burst, point `STRIKE_DIRECTORY` at the folder cont
 ```sh
 "$b" burst "$RUN/freeze" "$STRIKE_DIRECTORY" "$RUN/burst.json"
 ```
+
+## Calibrated training
+
+Use the standard freeze above as a control. This example creates a second view from a **separate** Shot Lab setup. Choose a target-right development session. Keep evaluation sessions entirely outside scene generation. The OpenUSD camera uses the saved gravity, mat origin and aim to reconstruct the mount. The horizontal aperture and focal length give the centered render projection using the [Isaac Sim camera convention](https://docs.isaacsim.omniverse.nvidia.com/latest/ros2_tutorials/tutorial_series/tutorial_ros2_camera.html). Setup import reads the original camera settings and event timing. It ignores shot estimates and detected flight paths.
+
+```sh
+mkdir "$RUN/device"
+"$b" generate-setup "$SHOTS" "$RUNS/dec29-04/folds.json" "$RUN/fit" \
+  "$RUNS/lead-scenes-01" "$LEAD_PACKAGE" "$STRIKE_DIRECTORY" "$RUN/device/scenes"
+"$b" capture-compact "$RUN/device/scenes" "$RUN/device/captures" 2
+"$b" train-calibrated "$RUN" "$RUN/device" nominal "$RUN/device-freeze"
+```
+
+With a matching accepted [grid report](MAIN-GRID.md), replace `nominal` with its path and use a new output directory. The importer repeats the fit and acceptance check from the saved dots. It checks correction state, format and focal length. Use the same physical phone and focus conditions. Camera identity and focus equivalence cannot be inferred from those checks. Use the nominal run as a paired control. The grid term applies only to the saved mount.
+
+The [sensor transform](../rust/lead/src/experiment/sensor.rs) maps centered luma, the address ball and training landmarks to the device principal point and focal scales after rendering. It applies the optional residual radial term once. Edges use border replication. Visibility from the original masks can only decrease. A separate training-only copy tests small radial changes (alternating ±0.01 in the normalized coefficient). This magnitude is an assumption. The geometry solver remains a pinhole approximation. Focus range, median exposure and assumed readout are recorded where available. Storm pixels stay instantaneous. Rolling trajectory labels use the readout estimate separately.
+
+For the two-distance pilot, substitute the following commands for the device block. No grid or phone setup is required here. Both views of any one motion or source group must stay together. The second stand increases viewpoint diversity without supplying independent swings.
+
+```sh
+mkdir "$RUN/near"
+"$b" generate-near "$SHOTS" "$RUNS/dec29-04/folds.json" "$RUN/fit" \
+  "$RUNS/lead-scenes-01" "$LEAD_PACKAGE" "$RUN/near/scenes"
+"$b" capture-compact "$RUN/near/scenes" "$RUN/near/captures" 2
+"$b" train-calibrated "$RUN" "$RUN/near" nominal "$RUN/two-stands"
+"$b" replay "$RUN/two-stands" "$FIELD" "$RUN/predictions-two.json"
+"$b" score "$MATCHES" "$BASELINE" "$RUN/predictions-two.json" "$RUN/report-two.json"
+```
+
+`capture-compact` verifies byte-for-byte reconstruction before replacing each new pixel archive with lossless frame differences. The manifest still identifies the original pixels. The private training receipt records both collections, the original control on the same development views, the nine fusion candidates, and the selected model. Never use the historical real replay to select a candidate.
 
 ## First Main comparison
 

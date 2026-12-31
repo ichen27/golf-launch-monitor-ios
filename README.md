@@ -8,7 +8,7 @@ The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to co
 
 [Import TrackMan, fit the impact and flight models, and reproduce the comparisons in Rust](docs/RUST-IMPACT.md). Keep the fitted scene model separate from the evaluation split.
 
-**[Lead horizontal uses the physical 1× Main camera](docs/LEAD-MAIN.md)** at 1080p and 240 fps. Launch measurements use original image detail. The 0.5× experiments remain available for comparison.
+**[Lead horizontal uses the physical 1× Main camera](docs/LEAD-MAIN.md)** at 1080p and 240 fps. Launch measurements use original image detail. Set one ball on the mat and swipe toward the target. The [printed grid](docs/MAIN-GRID.md) is an optional engineering check. The 0.5× experiments remain available for comparison.
 
 [Generate Lead horizontal scenes in Rust](docs/LEAD-DELIVERIES.md) from a recorded delivery and strike. Inspect the synthetic camera labels and keep the fitted models and shot records private.
 

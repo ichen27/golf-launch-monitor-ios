@@ -146,7 +146,7 @@ fn validate(scene: &Value, instantaneous: bool) -> Result<(bool, f64), String> {
 pub(crate) fn npz(luma: &[u8]) -> Result<Vec<u8>, String> {
     write_npz(luma, WIDTH, HEIGHT)
 }
-fn write_npz(luma: &[u8], width: usize, height: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn write_npz(luma: &[u8], width: usize, height: usize) -> Result<Vec<u8>, String> {
     if luma.len() != COUNT * width * height {
         return Err(format!(
             "expected {COUNT} full-range {width} × {height} luma frames"

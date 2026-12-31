@@ -1,6 +1,6 @@
 //! Reversible on-disk representation of the new Lead training captures.
 //! The manifest still authenticates the original NPZ, independent of storage.
-use crate::archive::npz;
+use crate::{archive, camera_main};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
@@ -11,10 +11,28 @@ use std::{
 };
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
-const FRAME: usize = 960 * 540;
-const SIZE: usize = 37 * FRAME;
 const MODEL: &str = "2e825c40d1094189c11da5bc564a182474e4570090f377c273577a3a54d04f70";
-const ENTRY: &str = "lead-delta-v1.u8";
+
+#[derive(Clone, Copy)]
+struct Layout {
+    frame: usize,
+    header: &'static str,
+    entry: &'static str,
+    npz: fn(&[u8]) -> Result<Vec<u8>, String>,
+}
+
+const LEGACY: Layout = Layout {
+    frame: archive::WIDTH * archive::HEIGHT,
+    header: "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 540, 960), }",
+    entry: "lead-delta-v1.u8",
+    npz: archive::npz,
+};
+const MAIN: Layout = Layout {
+    frame: camera_main::WIDTH * camera_main::HEIGHT,
+    header: "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 1080, 1920), }",
+    entry: "lead-main-1080-delta-v1.u8",
+    npz: |pixels| archive::write_npz(pixels, camera_main::WIDTH, camera_main::HEIGHT),
+};
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -36,38 +54,20 @@ fn verify(bytes: &[u8], expected: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn decode(blob: &[u8], delta: bool) -> Result<Vec<u8>, String> {
-    decode_sized(
-        blob,
-        delta,
-        FRAME,
-        "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 540, 960), }",
-    )
+/// A Main delta stores a full sensor plane and 36 same-pixel differences.
+/// Both formats authenticate against the original Main NPZ in the manifest.
+pub fn read_main(dir: &Path, expected: &str) -> Result<Vec<u8>, String> {
+    read_clip(dir, expected, MAIN)
 }
 
-/// Native clips are independently hashed NPZs. The old delta format is
-/// deliberately restricted to its original byte stride.
-pub fn read_main(dir: &Path, expected: &str) -> Result<Vec<u8>, String> {
-    let path = dir.join("pixels.npz");
-    if !regular(&path)? || regular(&dir.join("pixels.delta"))? {
-        return Err("expected native Main NPZ".into());
-    }
-    let blob = fs::read(path).map_err(err)?;
-    verify(&blob, expected)?;
-    decode_sized(
-        &blob,
-        false,
-        crate::camera_main::WIDTH * crate::camera_main::HEIGHT,
-        "{'descr': '|u1', 'fortran_order': False, 'shape': (37, 1080, 1920), }",
-    )
-}
-fn decode_sized(blob: &[u8], delta: bool, frame: usize, header: &str) -> Result<Vec<u8>, String> {
-    let size = 37 * frame;
+fn decode(blob: &[u8], delta: bool, layout: Layout) -> Result<Vec<u8>, String> {
+    let frame = layout.frame;
+    let size = archive::COUNT * frame;
     let mut zip = ZipArchive::new(Cursor::new(blob)).map_err(err)?;
     if zip.len() != 1 {
         return Err("expected one pixel array".into());
     }
-    let name = if delta { ENTRY } else { "frames.npy" };
+    let name = if delta { layout.entry } else { "frames.npy" };
     let entry = zip.by_name(name).map_err(err)?;
     let n = if delta { size } else { size + 128 };
     if entry.size() != n as u64 {
@@ -90,7 +90,7 @@ fn decode_sized(blob: &[u8], delta: bool, frame: usize, header: &str) -> Result<
         // array of another dtype. Accept the pilot and current writer layout.
         if !pixels.starts_with(b"\x93NUMPY\x01\x00\x76\x00")
             || pixels[127] != b'\n'
-            || std::str::from_utf8(&pixels[10..127]).map(str::trim).ok() != Some(header)
+            || std::str::from_utf8(&pixels[10..127]).map(str::trim).ok() != Some(layout.header)
         {
             return Err("invalid Lead array header".into());
         }
@@ -99,18 +99,18 @@ fn decode_sized(blob: &[u8], delta: bool, frame: usize, header: &str) -> Result<
     Ok(pixels)
 }
 
-fn encode(mut pixels: Vec<u8>) -> Result<Vec<u8>, String> {
-    if pixels.len() != SIZE {
+fn encode(mut pixels: Vec<u8>, layout: Layout) -> Result<Vec<u8>, String> {
+    if pixels.len() != archive::COUNT * layout.frame {
         return Err("unexpected capture length".into());
     }
-    for i in (FRAME..SIZE).rev() {
-        pixels[i] = pixels[i].wrapping_sub(pixels[i - FRAME]);
+    for i in (layout.frame..pixels.len()).rev() {
+        pixels[i] = pixels[i].wrapping_sub(pixels[i - layout.frame]);
     }
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
         .compression_level(Some(1));
-    zip.start_file(ENTRY, options).map_err(err)?;
+    zip.start_file(layout.entry, options).map_err(err)?;
     zip.write_all(&pixels).map_err(err)?;
     Ok(zip.finish().map_err(err)?.into_inner())
 }
@@ -118,10 +118,14 @@ fn encode(mut pixels: Vec<u8>) -> Result<Vec<u8>, String> {
 /// Return 37 full-range luma images, authenticated against the original
 /// pixels_sha256. A corrupt delta is an error even if a redundant NPZ exists.
 pub fn read(dir: &Path, expected: &str) -> Result<Vec<u8>, String> {
+    read_clip(dir, expected, LEGACY)
+}
+
+fn read_clip(dir: &Path, expected: &str, layout: Layout) -> Result<Vec<u8>, String> {
     let delta = dir.join("pixels.delta");
     if regular(&delta)? {
-        let pixels = decode(&fs::read(delta).map_err(err)?, true)?;
-        verify(&npz(&pixels)?, expected)?;
+        let pixels = decode(&fs::read(delta).map_err(err)?, true, layout)?;
+        verify(&(layout.npz)(&pixels)?, expected)?;
         Ok(pixels)
     } else {
         let path = dir.join("pixels.npz");
@@ -130,11 +134,33 @@ pub fn read(dir: &Path, expected: &str) -> Result<Vec<u8>, String> {
         }
         let blob = fs::read(path).map_err(err)?;
         verify(&blob, expected)?;
-        decode(&blob, false)
+        decode(&blob, false, layout)
     }
 }
 
-fn pack_clip(dir: &Path, expected: &str) -> Result<(), String> {
+/// Compact one newly written Main review clip. This never scans an archive.
+/// A smaller delta replaces the NPZ only after exact reconstruction on disk.
+pub fn pack_main_clip(dir: &Path, expected: &str) -> Result<(), String> {
+    let manifest = dir.join("manifest.json");
+    if !dir.symlink_metadata().map_err(err)?.is_dir() || !regular(&manifest)? {
+        return Err("expected a completed Main clip directory".into());
+    }
+    let m: Value = serde_json::from_slice(&fs::read(manifest).map_err(err)?).map_err(err)?;
+    let id = archive::identifier(&m["clip_id"])?;
+    if m["schema"] != "dimple-lead-main-review-v1"
+        || m["review_only"] != true
+        || dir.file_name().and_then(|s| s.to_str()) != Some(id)
+        || m["pixels_sha256"] != expected
+    {
+        return Err("unexpected Main clip manifest".into());
+    }
+    if !regular(&dir.join("pixels.npz"))? {
+        return read_main(dir, expected).map(drop);
+    }
+    pack_clip(dir, expected, MAIN)
+}
+
+fn pack_clip(dir: &Path, expected: &str, layout: Layout) -> Result<(), String> {
     let path = dir.join("pixels.npz");
     let delta = dir.join("pixels.delta");
     if !regular(&path)? {
@@ -142,9 +168,9 @@ fn pack_clip(dir: &Path, expected: &str) -> Result<(), String> {
     }
     let blob = fs::read(&path).map_err(err)?;
     verify(&blob, expected)?;
-    let original = decode(&blob, false)?;
+    let original = decode(&blob, false, layout)?;
     if !regular(&delta)? {
-        let compressed = encode(original.clone())?;
+        let compressed = encode(original.clone(), layout)?;
         if compressed.len() >= blob.len() {
             return Ok(());
         }
@@ -156,17 +182,17 @@ fn pack_clip(dir: &Path, expected: &str) -> Result<(), String> {
                 .and_then(|_| file.sync_all())
                 .map_err(err)?;
             drop(file);
-            let restored = decode(&fs::read(&tmp).map_err(err)?, true)?;
+            let restored = decode(&fs::read(&tmp).map_err(err)?, true, layout)?;
             if restored != original {
                 return Err("lossless readback failed".into());
             }
-            verify(&npz(&restored)?, expected)?;
+            verify(&(layout.npz)(&restored)?, expected)?;
             fs::hard_link(&tmp, &delta).map_err(err)
         };
         let result = publish();
         fs::remove_file(&tmp).map_err(err)?;
         result?;
-    } else if read(dir, expected)? != original {
+    } else if read_clip(dir, expected, layout)? != original {
         return Err("existing delta differs".into());
     }
     if !regular(&delta)? || !regular(&path)? || fs::read(&path).map_err(err)? != blob {
@@ -232,7 +258,7 @@ pub fn pack(root: &Path) -> Result<(), String> {
             return Err(format!("unexpected manifest for {id}"));
         }
         let sha = m["pixels_sha256"].as_str().ok_or("missing pixel hash")?;
-        pack_clip(&dir, sha).map_err(|e| format!("{id}: {e}"))?;
+        pack_clip(&dir, sha, LEGACY).map_err(|e| format!("{id}: {e}"))?;
     }
     Ok(())
 }
@@ -241,6 +267,78 @@ pub fn pack(root: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    const FRAME: usize = LEGACY.frame;
+    const SIZE: usize = archive::COUNT * FRAME;
+
+    #[test]
+    fn main_preserves_every_native_byte_and_authenticates_the_original_npz() {
+        let tmp = crate::test_support::Temp::new().unwrap();
+        let dir = tmp.0.join("main");
+        fs::create_dir(&dir).unwrap();
+        let raw = dir.join("pixels.npz");
+        let delta = dir.join("pixels.delta");
+        let mut plane = vec![0_u8; MAIN.frame];
+        for (i, row) in plane
+            .as_chunks_mut::<{ camera_main::WIDTH }>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            row.fill((i % 251) as u8);
+        }
+        let mut pixels = plane.repeat(archive::COUNT);
+        pixels[MAIN.frame - 1] = 255;
+        pixels[2 * MAIN.frame - 1] = 0;
+        pixels[2 * MAIN.frame] = 254;
+        *pixels.last_mut().unwrap() = 172;
+        let blob = (MAIN.npz)(&pixels).unwrap();
+        let hash = format!("{:x}", Sha256::digest(&blob));
+        fs::write(&raw, &blob).unwrap();
+        let manifest = json!({"schema":"dimple-lead-main-review-v1","review_only":true,
+            "clip_id":"main","pixels_sha256":hash})
+        .to_string();
+        fs::write(dir.join("manifest.json"), &manifest).unwrap();
+        assert!(read_main(&dir, &hash).unwrap() == pixels);
+        assert!(read(&dir, &hash).is_err());
+        assert!(pack_main_clip(&dir, "wrong").is_err() && raw.is_file());
+        pack_main_clip(&dir, &hash).unwrap();
+        assert!(!raw.exists() && fs::metadata(&delta).unwrap().len() < blob.len() as u64);
+        assert_eq!(
+            fs::read_to_string(dir.join("manifest.json")).unwrap(),
+            manifest
+        );
+        assert!(read_main(&dir, &hash).unwrap() == pixels);
+        assert!(read(&dir, &hash).is_err());
+        assert!(read_main(&dir, "wrong").is_err());
+        // A stale or damaged delta must never authorize deleting a good NPZ.
+        fs::write(&raw, &blob).unwrap();
+        fs::write(&delta, b"partial").unwrap();
+        assert!(read_main(&dir, &hash).is_err());
+        assert!(pack_main_clip(&dir, &hash).is_err());
+        assert!(fs::read(raw).unwrap() == blob);
+    }
+
+    #[test]
+    fn main_rejects_unfinished_or_wrong_profile_before_compacting() {
+        let tmp = crate::test_support::Temp::new().unwrap();
+        let dir = tmp.0.join("main");
+        fs::create_dir(&dir).unwrap();
+        let manifest = dir.join("manifest.json");
+        let raw = dir.join("pixels.npz");
+        assert!(pack_main_clip(&dir, "missing").is_err());
+        let blob = archive::npz(&vec![0; SIZE]).unwrap();
+        let hash = format!("{:x}", Sha256::digest(&blob));
+        fs::write(&raw, &blob).unwrap();
+        let mut m = json!({"schema":"dimple-lead-physics-review-v1","review_only":true,
+            "clip_id":"main","pixels_sha256":hash});
+        fs::write(&manifest, m.to_string()).unwrap();
+        assert!(pack_main_clip(&dir, &hash).is_err());
+        m["schema"] = json!("dimple-lead-main-review-v1");
+        fs::write(manifest, m.to_string()).unwrap();
+        assert!(pack_main_clip(&dir, &hash).is_err());
+        assert!(!dir.join("pixels.delta").exists());
+        assert!(fs::read(raw).unwrap() == blob);
+    }
 
     #[test]
     fn verifies_before_replacing_only_completed_clips() {
@@ -272,7 +370,7 @@ mod tests {
         pixels[2 * FRAME - 1] = 255;
         pixels[3 * FRAME - 1] = 0;
         let npz_file = sample.join("pixels.npz");
-        let blob = npz(&pixels).unwrap();
+        let blob = archive::npz(&pixels).unwrap();
         let hash = format!("{:x}", Sha256::digest(&blob));
         fs::write(&npz_file, &blob).unwrap();
         assert_eq!(read(&sample, &hash).unwrap().len(), SIZE);
