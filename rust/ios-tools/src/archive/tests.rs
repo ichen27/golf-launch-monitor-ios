@@ -245,6 +245,18 @@ fn legacy_foam_trail_and_study_explicit_opt_in() -> Result<()> {
         profile
     );
     assert_eq!(fs::read(target.join("TrailFit.json"))?, fs::read(&fit)?);
+    env.remove("TRAIL_FIT");
+    stage(&env)?;
+    assert!(!target.join("TrailFit.json").exists());
+    env.insert("TRAIL_FIT".into(), pack.join("Missing.json"));
+    assert!(stage(&env).is_err());
+    env.insert("TRAIL_FIT".into(), fit.clone());
+    fs::write(&fit, r#"{"version":2}"#)?;
+    assert!(stage(&env).is_err());
+    v["version"] = json!(1);
+    fs::write(&fit, v.to_string())?;
+    assert!(stage(&env).is_err());
+    v["version"] = json!(2);
     v["driver"]["simple"]["columns"] = json!([0, 0]);
     fs::write(fit, v.to_string())?;
     assert!(stage(&env).is_err());

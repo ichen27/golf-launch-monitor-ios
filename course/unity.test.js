@@ -118,9 +118,9 @@ test("equipment and unit conversions match the reviewed dimensions in docs/GOLF-
   }
   assert.equal(scale.ballRadius, reference.ballDiameter / 2);
   const native = read("../iOS/Core/Calibration.swift").toString();
-  const physics = read("../flight.py").toString();
+  const physics = read("../rust/lead/src/launch.rs").toString();
   assert.equal(Number(native.match(/let radius = ([\d.]+)/)[1]), scale.ballRadius);
-  assert.equal(Number(physics.match(/^RADIUS = ([\d.]+)/m)[1]), scale.ballRadius);
+  assert.equal(Number(physics.match(/^pub const RADIUS: f64 = ([\d.]+)/m)[1]), scale.ballRadius);
 });
 
 test("the imported ball is regulation size on all three axes", () => {

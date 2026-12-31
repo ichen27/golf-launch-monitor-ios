@@ -2,7 +2,7 @@
 // scales are needed for an optional private replay.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { yard } from "../physics.js";
 import { flight } from "./flight.js";
 import { evaluate, inBounds, monitorClub } from "./evaluate.js";
@@ -23,22 +23,15 @@ const columns = [
   "carry_yd",
   "carry_side_yd",
 ];
-const csvReader = `
-import csv, json, sys
-with open(sys.argv[1], encoding="utf-8-sig", newline="") as f:
-    rows = csv.DictReader(f)
-    keys = sys.argv[2:]
-    if not set(keys).issubset(rows.fieldnames or []):
-        raise ValueError("Missing historical export columns")
-    print(json.dumps([{k: row[k] for k in keys} for row in rows],allow_nan=False))
-`;
-function historicalCsv(path) {
-  // Delegate quoted fields, multiline values and BOM handling to the standard library.
+export function historicalCsv(path) {
+  const lead = process.env.DIMPLE_LEAD;
+  const manifest = fileURLToPath(new URL("../../rust/lead/Cargo.toml", import.meta.url));
+  const cargo = ["run", "--locked", "--quiet", "-j", "2", "--manifest-path", manifest, "--"];
   const text = execFileSync(
-    "python3",
+    lead || "cargo",
     [
-      "-c",
-      csvReader,
+      ...(lead ? [] : cargo),
+      "calibration-csv",
       path,
       "shot_key",
       "activity_date_et",
