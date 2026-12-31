@@ -25,6 +25,8 @@ struct Capture {
     close: bool,
     practice_ball: Option<serde::de::IgnoredAny>,
     times_seconds: Vec<f64>,
+    #[serde(default)]
+    device_exposure_seconds: Vec<f64>,
     assumed_readout_seconds: f64,
     video_range_luma: bool,
     native_luma: Layout,
@@ -59,6 +61,7 @@ struct Optics {
     #[serde(rename = "formatFOV")]
     fov: f64,
     distortion_correction: bool,
+    focus_position: Option<f64>,
 }
 
 impl Optics {
@@ -218,15 +221,75 @@ fn window(c: &Capture) -> Result<(usize, Window), String> {
     ))
 }
 
-/// Decode a single saved Strike directory. Preserve actual PTS, with at most
-/// twelve frames before the trigger and 24 after it. Never pad or upsample.
-pub fn main_burst(root: &Path) -> Result<Window, String> {
+fn metadata(root: &Path) -> Result<Capture, String> {
     let file = File::open(root.join("capture.json")).map_err(|e| format!("capture.json: {e}"))?;
     if file.metadata().map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
         return Err("oversized Lead capture metadata".into());
     }
-    let c: Capture = serde_json::from_reader(BufReader::new(file))
-        .map_err(|e| format!("invalid capture.json or missing Main setup: {e}"))?;
+    serde_json::from_reader(BufReader::new(file))
+        .map_err(|e| format!("invalid capture.json or missing Main setup: {e}"))
+}
+
+/// Reproduce a mount from a real saved setup. No trajectory, frame pixels,
+/// estimated launch or reference outcome can enter the rendered view.
+pub fn scene_setup(root: &Path) -> Result<serde_json::Value, String> {
+    scene_camera(&metadata(root)?)
+}
+
+fn scene_camera(c: &Capture) -> Result<serde_json::Value, String> {
+    let (start, w) = window(c)?;
+    let s = &c.setup.space;
+    let up = DVec3::from_array(s.up);
+    let fwd = DVec3::from_array(s.forward);
+    let axes = DMat3::from_cols(fwd, up.cross(fwd), up);
+    // Flight scenes use the mat, not the center of a teed ball, as z=0.
+    let eye = -(axes.transpose() * DVec3::from_array(s.origin));
+    let mut cam = w.camera;
+    let focal = 2. * c.lead_optics.fx;
+    let sensor = &c.lead_optics;
+    let focus: Vec<_> = c.frame_optics[start..start + w.times.len()]
+        .iter()
+        .filter_map(|frame| frame.focus_position)
+        .collect();
+    if !focus.is_empty() {
+        if focus.len() != w.times.len() || focus.iter().any(|p| !(0.0..=1.).contains(p)) {
+            return Err("invalid Main focus telemetry".into());
+        }
+        let lo = focus.iter().copied().fold(1., f64::min);
+        let hi = focus.iter().copied().fold(0., f64::max);
+        cam["focus_range"] = json!([lo, hi]);
+    }
+    // The USD camera is centered with square pixels. The native sensor
+    // transform, including principal point, runs after the render and mask.
+    cam["mount"] = json!("main-setup");
+    cam["world_axes"] = json!(["forward_m", "right_m", "up_m"]);
+    cam["eye"] = json!(eye.to_array());
+    cam["focal"] = json!(focal);
+    cam["fy"] = json!(focal);
+    cam["cx"] = json!(959.5);
+    cam["cy"] = json!(539.5);
+    cam["horizontal_fov_deg"] = json!(2. * (960. / focal).atan().to_degrees());
+    cam["pitch_deg"] = json!((-up.z).clamp(-1., 1.).asin().to_degrees());
+    cam["roll_deg"] = json!(up.x.atan2(up.y).to_degrees());
+    cam["sensor"] = json!({"fx":focal,"fy":2.*sensor.fy,"cx":2.*sensor.cx+0.5,
+        "cy":2.*sensor.cy+0.5,"format_fov_deg":sensor.fov});
+    if c.device_exposure_seconds.len() != c.times_seconds.len() {
+        return Err("missing exposure log for device setup".into());
+    }
+    let mut values = c.device_exposure_seconds[start..start + w.times.len()].to_vec();
+    if values.iter().any(|t| !(*t > 0. && *t <= 1. / 240.)) {
+        return Err("invalid exposure for Main 240 fps".into());
+    }
+    values.sort_by(f64::total_cmp);
+    cam["exposure_s"] = json!(values[values.len() / 2]);
+    crate::camera_main::require(&cam)?;
+    Ok(cam)
+}
+
+/// Decode a single saved Strike directory. Preserve actual PTS, with at most
+/// twelve frames before the trigger and 24 after it. Never pad or upsample.
+pub fn main_burst(root: &Path) -> Result<Window, String> {
+    let c = metadata(root)?;
     let (start, mut w) = window(&c)?;
     let mut raw = File::open(root.join(FILE)).map_err(|e| format!("{FILE}: {e}"))?;
     if raw.metadata().map_err(|e| e.to_string())?.len() != (FRAME * c.times_seconds.len()) as u64 {
@@ -269,6 +332,38 @@ mod tests {
                   "height":0.961335,"rest":[-0.3,-0.05,1.5],"origin":[-0.3,-0.067068,1.512801]},
                 "airborne":{"ignore":true},"observations":["ignored"]},
             "estimates":"ignored","detections":"ignored"})
+    }
+
+    #[test]
+    fn setup_uses_floor_pose_and_never_shot_outputs() {
+        let mut data = example();
+        data["deviceExposureSeconds"] = json!(vec![1. / 6000.; 8]);
+        let read = |v: Value| scene_camera(&serde_json::from_value(v).unwrap());
+        let cam = read(data.clone()).unwrap();
+        assert!((cam["eye"][2].as_f64().unwrap() - 0.961335).abs() < 1e-8);
+        assert_eq!(cam["sensor"]["fy"], 1348.);
+        let [x, y, _] = crate::camera::Camera::new(&cam)
+            .unwrap()
+            .project([0., 0., 0.021335]);
+        assert!((x - 689.5).abs() < 1e-8 && (y - 584.5).abs() < 1e-8);
+        assert!(crate::camera_main::usd(&cam, DVec3::ZERO)
+            .unwrap()
+            .contains("focalLength = 25.3125"));
+        data["estimates"] = json!({"ball_speed_mph": 260.});
+        data["live3D"]["launch"] = json!([100., 2.]);
+        assert_eq!(read(data.clone()).unwrap(), cam);
+        data["frameOptics"][0]["focusPosition"] = json!(0.9);
+        assert!(read(data.clone()).is_err());
+        for f in data["frameOptics"].as_array_mut().unwrap() {
+            f["focusPosition"] = json!(0.8);
+        }
+        data["frameOptics"][2]["focusPosition"] = json!(0.81);
+        assert_eq!(
+            read(data.clone()).unwrap()["focus_range"],
+            json!([0.8, 0.81])
+        );
+        data["deviceExposureSeconds"][2] = json!(0.01);
+        assert!(read(data).is_err());
     }
 
     #[test]

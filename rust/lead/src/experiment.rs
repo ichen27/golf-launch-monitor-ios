@@ -1,4 +1,5 @@
 //! Three separate phases. Only scoring accepts the TrackMan results.
+mod sensor;
 use super::{
     generate::{checked, sha, string},
     Result,
@@ -9,12 +10,13 @@ use lead::{
     source::Delivery,
     tracker::Tracker,
 };
+use sensor::Sensor;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 const FIT: &str = "2e825c40d1094189c11da5bc564a182474e4570090f377c273577a3a54d04f70";
 const AREA: usize = camera_main::WIDTH * camera_main::HEIGHT;
@@ -131,8 +133,21 @@ fn perturb(scene: &Value, noise: &mut Noise) -> Result<Example> {
         }
         let px = &row[format!("{name}_px")];
         let amplitude = jitter * if obj == 0 { 1. } else { 2.5 };
+        // Preserve the recorded synthetic row instant when mapping a saved
+        // setup's landmarks. The solver adds the observed row offset once.
+        let frame_time = if cam["mount"] == "main-setup" {
+            let y = px[1].as_f64().ok_or("missing y")?;
+            let row_time = row[format!("{name}_row_s")]
+                .as_f64()
+                .ok_or("missing row observation time")?;
+            row_time
+                - cam["readout_s"].as_f64().ok_or("missing scan time")?
+                    * (((y + 0.5) / camera_main::HEIGHT as f64).clamp(0., 1.) - 0.5)
+        } else {
+            t
+        };
         tracks[obj].push([
-            t + shift,
+            frame_time + shift,
             px[0].as_f64().ok_or("x")? + amplitude * noise.signed(),
             px[1].as_f64().ok_or("y")? + amplitude * noise.signed(),
             px[2].as_f64().unwrap_or(0.) * (1. + 0.15 * noise.signed()),
@@ -243,78 +258,188 @@ fn check_groups(cases: &[Value]) -> Result<()> {
     }
     Ok(())
 }
-pub fn train(root: &Path, out: &Path) -> Result<()> {
-    let scenes = root.join("scenes");
-    let captures = root.join("captures");
-    let audit = json_file(&captures.join("audit.json"))?;
-    let bytes = checked(&scenes.join("collection.json"), &audit["collection_sha256"])?;
-    let book: Value = serde_json::from_slice(&bytes)?;
-    if book["schema"] != camera_main::SET
-        || book["camera_profile"] != camera_main::PROFILE
-        || audit["camera_profile"] != camera_main::PROFILE
-        || book["historical"] != true
-        || book["model_sha256"] != FIT
-        || !book["rejections"].as_array().is_some_and(Vec::is_empty)
-    {
-        return Err("expected historical pre-transfer collection".into());
+
+struct Collection {
+    scenes: PathBuf,
+    captures: PathBuf,
+    book: Value,
+    audit: Value,
+    hash: String,
+    grid: Option<Value>,
+}
+impl Collection {
+    fn load(root: &Path, grid: Option<Value>) -> Result<Self> {
+        let scenes = root.join("scenes");
+        let captures = root.join("captures");
+        let audit = json_file(&captures.join("audit.json"))?;
+        let bytes = checked(&scenes.join("collection.json"), &audit["collection_sha256"])?;
+        let book: Value = serde_json::from_slice(&bytes)?;
+        if book["schema"] != camera_main::SET
+            || book["camera_profile"] != camera_main::PROFILE
+            || audit["camera_profile"] != camera_main::PROFILE
+            || book["historical"] != true
+            || book["model_sha256"] != FIT
+            || !book["rejections"].as_array().is_some_and(Vec::is_empty)
+        {
+            return Err("expected historical pre-transfer collection".into());
+        }
+        if book["cases"].as_array().is_none_or(Vec::is_empty)
+            || audit["clips"].as_array().is_none_or(Vec::is_empty)
+        {
+            return Err("empty collection".into());
+        }
+        Ok(Self {
+            scenes,
+            captures,
+            book,
+            audit,
+            hash: sha(&bytes),
+            grid,
+        })
     }
-    let cases = book["cases"].as_array().ok_or("no cases")?;
-    check_groups(cases)?;
+    fn cases(&self) -> &[Value] {
+        self.book["cases"].as_array().unwrap()
+    }
+    fn scene(&self, c: &Value) -> Result<Value> {
+        let dir = self.scenes.join("scenes").join(string(&c["id"])?);
+        let scene: Value =
+            serde_json::from_slice(&checked(&dir.join("scene.json"), &c["sha256"])?)?;
+        camera_main::require(&scene["camera"])?;
+        if scene["camera"]["mount"].as_str() != Some(self.book["mount"].as_str().unwrap_or("main"))
+            || scene["clip_id"] != c["id"]
+            || scene["split"] != c["split"]
+            || scene["motion_id"] != c["motion"]
+        {
+            return Err("scene and collection disagree".into());
+        }
+        Ok(scene)
+    }
+    fn clip(&self, dir: &Path, c: &Value, n: usize, stress: f64) -> Result<Clip> {
+        let mut clip = read_clip(dir, c, n)?;
+        if clip.cam != self.scene(c)?["camera"] {
+            return Err("capture and camera disagree".into());
+        }
+        Sensor::new(&clip.cam, self.grid.as_ref(), stress)?.transform(&mut clip)?;
+        Ok(clip)
+    }
+}
+
+pub fn train(root: &Path, out: &Path) -> Result<()> {
+    fit(&[Collection::load(root, None)?], None, out)
+}
+
+pub fn train_calibrated(base: &Path, extra: &Path, lens: &str, out: &Path) -> Result<()> {
+    let grid = if lens == "nominal" {
+        None
+    } else {
+        let g = json_file(Path::new(lens))?;
+        lead::grid::validated_k1(&g)?;
+        Some(g)
+    };
+    let standard = Collection::load(base, None)?;
+    let second = Collection::load(extra, grid)?;
+    if !standard.book["mount"].is_null()
+        || !matches!(
+            second.book["mount"].as_str(),
+            Some("main-near" | "main-setup")
+        )
+        || second.grid.is_some() && second.book["mount"] != "main-setup"
+        || ["shots_sha256", "folds_sha256", "pilot_sha256"]
+            .iter()
+            .any(|k| standard.book[*k].as_str().is_none() || standard.book[*k] != second.book[*k])
+    {
+        return Err("expected matched standard and near or saved-setup collections".into());
+    }
+    let baseline = load_main(&base.join("freeze"))?;
+    if baseline.0.collection != standard.hash {
+        return Err("baseline trained on a different collection".into());
+    }
+    fit(&[standard, second], Some(baseline), out)
+}
+
+fn fit(runs: &[Collection], baseline: Option<(Weights, String)>, out: &Path) -> Result<()> {
+    let multi = runs.len() > 1;
+    let cases: Vec<_> = runs.iter().flat_map(Collection::cases).cloned().collect();
+    check_groups(&cases)?;
     let mut tracker = Tracker::new();
     let mut samples = vec![];
     let mut ids = BTreeSet::new();
     let mut train_groups = BTreeSet::new();
     let mut frames = 0;
     let mut clip_hashes = BTreeMap::new();
-    for (n, item) in audit["clips"]
-        .as_array()
-        .ok_or("missing audit")?
-        .iter()
-        .enumerate()
-    {
-        let id = string(&item["id"])?;
-        let case = cases.iter().find(|c| c["id"] == id).ok_or("unknown clip")?;
-        if case["diagnostic"] != false || case["split"] != item["split"] || !ids.insert(id) {
-            return Err("invalid or repeated clip".into());
+    let mut augmented = 0usize;
+    for run in runs {
+        let cases = run.cases();
+        let mut split_count = [0; 2];
+        for (n, item) in run.audit["clips"]
+            .as_array()
+            .ok_or("missing audit")?
+            .iter()
+            .enumerate()
+        {
+            let id = string(&item["id"])?;
+            let case = cases.iter().find(|c| c["id"] == id).ok_or("unknown clip")?;
+            if case["diagnostic"] != false || case["split"] != item["split"] || !ids.insert(id) {
+                return Err("invalid or repeated clip".into());
+            }
+            let dir = run.captures.join("clips").join(id);
+            clip_hashes.insert(id, sha(&fs::read(dir.join("manifest.json"))?));
+            if case["split"] == "train" {
+                split_count[0] += 1;
+                let clip = run.clip(&dir, case, n, 0.)?;
+                train_groups.insert(string(&case["source_group"])?);
+                frames += clip.times.len();
+                tracker.add(&clip.pixels, &clip.times, clip.address, &clip.labels)?;
+                if multi {
+                    let k = if augmented.is_multiple_of(2) {
+                        sensor::STRESS
+                    } else {
+                        -sensor::STRESS
+                    };
+                    let extra = run.clip(&dir, case, n, k)?;
+                    tracker.add(&extra.pixels, &extra.times, extra.address, &extra.labels)?;
+                    frames += extra.times.len();
+                    augmented += 1;
+                }
+            } else {
+                split_count[1] += 1
+            }
+            samples.push((case, dir, run, n));
         }
-        let dir = captures.join("clips").join(id);
-        clip_hashes.insert(id, sha(&fs::read(dir.join("manifest.json"))?));
-        if case["split"] == "train" {
-            let clip = read_clip(&dir, case, n)?;
-            train_groups.insert(string(&case["source_group"])?);
-            frames += clip.times.len();
-            tracker.add(&clip.pixels, &clip.times, clip.address, &clip.labels)?;
+        if split_count.contains(&0) {
+            return Err("each render needs training and development clips".into());
         }
-        samples.push((case, dir));
     }
     tracker.fit()?;
     let mut dev = vec![];
     let mut synthetic = vec![];
     let mut noise = Noise(20261230);
     let mut routed = 0;
-    for c in cases
-        .iter()
-        .filter(|c| c["diagnostic"] == false && c["split"] == "train")
-    {
-        let dir = scenes.join("scenes").join(string(&c["id"])?);
-        let scene: Value =
-            serde_json::from_slice(&checked(&dir.join("scene.json"), &c["sha256"])?)?;
-        camera_main::require(&scene["camera"])?;
-        for _ in 0..6 {
-            synthetic.push(perturb(&scene, &mut noise)?);
+    for run in runs {
+        for c in run
+            .cases()
+            .iter()
+            .filter(|c| c["diagnostic"] == false && c["split"] == "train")
+        {
+            let mut scene = run.scene(c)?;
+            let mut cam = scene["camera"].clone();
+            if cam["mount"] == "main-setup" {
+                Sensor::new(&cam, run.grid.as_ref(), 0.)?
+                    .labels(&mut cam, scene["frames"].as_array_mut().ok_or("no labels")?)?;
+                scene["camera"] = cam;
+            }
+            for _ in 0..6 {
+                synthetic.push(perturb(&scene, &mut noise)?);
+            }
+            routed += 1;
         }
-        routed += 1;
     }
     let mut quality = [Landmarks::default(), Landmarks::default()];
-    for (n, (case, dir)) in samples.iter().enumerate() {
-        let clip = read_clip(dir, case, n)?;
-        let scene: Value = serde_json::from_slice(&checked(
-            &scenes
-                .join("scenes")
-                .join(string(&case["id"])?)
-                .join("scene.json"),
-            &case["sha256"],
-        )?)?;
+    let mut control_dev = vec![];
+    let mut control_quality = [Landmarks::default(), Landmarks::default()];
+    for (case, dir, run, n) in &samples {
+        let clip = run.clip(dir, case, *n, 0.)?;
+        let scene = run.scene(case)?;
         let (ball, club) = tracker.predict(&clip.pixels, &clip.times, clip.address)?;
         let row = example(
             &scene,
@@ -322,6 +447,18 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
             clip.t0,
         )?;
         if case["split"] == "dev" {
+            if let Some((control, _)) = &baseline {
+                let (b, c) = control
+                    .tracker
+                    .predict(&clip.pixels, &clip.times, clip.address)?;
+                control_quality[0].add(&clip, "ball", &b);
+                control_quality[1].add(&clip, "club", &c);
+                control_dev.push(example(
+                    &scene,
+                    Input::new(&clip.cam, clip.address, &b, &c),
+                    clip.t0,
+                )?);
+            }
             quality[0].add(&clip, "ball", &ball);
             quality[1].add(&clip, "club", &club);
             dev.push(row);
@@ -350,15 +487,30 @@ pub fn train(root: &Path, out: &Path) -> Result<()> {
     let mut anchor = heads.clone();
     anchor.shrink = 0.;
     let geometry = validate(&dev, &anchor);
+    let inputs: Vec<_> = runs
+        .iter()
+        .map(|run| {
+            json!({
+                "collection":run.hash,"mount":run.book["mount"].as_str().unwrap_or("main"),
+                "grid_sha256":run.grid.as_ref().map(|v|sha(v.to_string().as_bytes())),
+                "k1":run.grid.as_ref().map(|v|&v["k1"]),
+            })
+        })
+        .collect();
     let weights = Weights {
         schema: MAIN_WEIGHTS.into(),
-        collection: sha(&bytes),
+        collection: if multi {
+            sha(&serde_json::to_vec(&inputs)?)
+        } else {
+            runs[0].hash.clone()
+        },
         tracker,
         heads,
     };
     fs::create_dir(out)?;
     let digest = save(&out.join("weights.json"), &weights)?;
-    let summary = json!({"camera_profile":camera_main::PROFILE,"sha256":digest,"physics_sha256":FIT,"manifest_hashes":clip_hashes,
+    let control=baseline.map(|(w,digest)|json!({"sha256":digest,"validation":validate(&control_dev,&w.heads),"dev_landmarks":{"ball":control_quality[0],"club":control_quality[1]}}));
+    let summary = json!({"inputs":inputs,"stress_clips":augmented,"train_only_k1_amplitude":if multi{sensor::STRESS}else{0.},"control":control,"camera_profile":camera_main::PROFILE,"sha256":digest,"physics_sha256":FIT,"manifest_hashes":clip_hashes,
         "rendered_train":samples.len()-dev.len(),"train_groups":train_groups.len(),"rendered_dev":dev.len(),
         "train_frames":frames,"projected_train":routed,"jitter_per_scene":6,
         "fusion_rows":synthetic.iter().filter(|r|r.input.geometry.launch.is_some()).count(),
@@ -398,6 +550,7 @@ fn predict(weights: &Weights, w: &field::Window) -> Result<Value> {
     pred["solve"] = json!(input.geometry);
     pred["ball_track"] = json!(ball);
     pred["club_track"] = json!(club);
+    pred["rest_diagnostic"] = lead::rest_main::inspect(w);
     pred["address"] = json!(w.address);
     Ok(pred)
 }

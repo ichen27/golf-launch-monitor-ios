@@ -4,7 +4,7 @@
 //! an event from the old replay. None is a continuous-session false positive test.
 mod burst;
 mod main_camera;
-pub use burst::main_burst;
+pub use burst::{main_burst, scene_setup};
 use glam::{DMat3, DVec3};
 pub use main_camera::{main_ids, main_load};
 use serde::Deserialize;

@@ -48,6 +48,22 @@ final class StrikeTrackerTests: XCTestCase {
     }
   }
 
+  func testLeadAutomaticSetupNeedsOneBallInsideTheSearchArea() {
+    var image = Image()
+    let ball = StrikeSample(x: 355, y: 329, diameter: 19, time: 0)
+    func crowded(_ image: Image) -> Bool {
+      image.data.withUnsafeBufferPointer { bytes in
+        StrikeTracker.hasSecondBall(in: bytes.baseAddress!, width: Image.width, height: Image.height,
+          stride: Image.pitch, x: 355, y: 329, radius: 84, beside: ball)
+      }
+    }
+    image.ball(x: 355, y: 329, diameter: 19)
+    image.ball(x: 651, y: 329, diameter: 19)
+    XCTAssertFalse(crowded(image))
+    image.ball(x: 408, y: 315, diameter: 19)
+    XCTAssertTrue(crowded(image))
+  }
+
   func testImpactGroundFollowsLensAndReprojectsTwoMatMarks() throws {
     let fov = 360 * atan(480.0 / 750) / Double.pi
     var aim = StrikeProcessor.Aim(x: 320, y: 270, direction: 1, zoneRadius: 84,

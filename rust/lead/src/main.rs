@@ -10,6 +10,7 @@ fn main() -> Result<()> {
         [op, ..] if matches!(op.as_str(),"pilot"|"pilot-check"|"pilot-render") => Ok(lead::pilot::run(&args)?),
         [op, rest @ ..] if op == "dataset" => lead::dataset::run(rest),
         [op, source, report] if op == "evaluate" => impact::evaluation::run(source.as_ref(), report.as_ref()),
+        [op, rest @ ..] if op == "grid" => Ok(lead::grid::run(rest)?),
         [op, rest @ ..] if op == "arc" => lead::arc::run(rest),
         [op, rest @ ..] if op == "grip" => lead::grip::run(rest),
         [op, rest @ ..] if op == "spin-study" => impact::spin::run(rest),
@@ -51,6 +52,7 @@ fn main() -> Result<()> {
         [op, csv, shots, fit, pred, out] if op == "score-archive" => {
             experiment::score(csv.as_ref(), shots.as_ref(), fit.as_ref(), pred.as_ref(), out.as_ref())
         }
+        [op, base, extra, lens, out] if op == "train-calibrated" => experiment::train_calibrated(base.as_ref(), extra.as_ref(), lens, out.as_ref()),
         [op, root, out] if op == "train" => experiment::train(root.as_ref(), out.as_ref()),
         [op, model, root, out] if op == "burst" => {
             experiment::burst(model.as_ref(),root.as_ref(),out.as_ref())
@@ -60,8 +62,12 @@ fn main() -> Result<()> {
         }
         [op, root] if op == "pack" => Ok(lead::compact::pack(root.as_ref())?),
         [op, runs, dir] if op == "early" => generate::early(runs.as_ref(), dir.as_ref()),
-        [op, collection, output, cap] if op == "capture" => {
-            capture::run(collection.as_ref(), output.as_ref(), cap.parse()?)
+        [op, collection, output, cap] if op == "capture" || op == "capture-compact" => {
+            capture::run(collection.as_ref(), output.as_ref(), cap.parse()?, op == "capture-compact")
+        }
+        [op, shots, folds, fit, pilot, package, strike, output] if op=="generate-setup" => {
+            let cam = lead::field::scene_setup(strike.as_ref())?;
+            generate::run(shots.as_ref(),folds.as_ref(),fit.as_ref(),pilot.as_ref(),package.as_ref(),output.as_ref(), generate::Variant::Setup(&cam))
         }
         [op, shots, folds, fit, pilot, package, output]
             if matches!(op.as_str(), "generate" | "generate-raised" | "generate-near") =>
@@ -81,13 +87,13 @@ fn main() -> Result<()> {
             )
         }
         _ => Err(concat!(
-            "expected historical pilot[-check|-render] PACKAGE FIT_DIR COLLECTION [OPTIONS], dataset audit|review-targets|review-score, rtx SCENE --check-only, ",
+            "expected grid PLAN NEW_REPORT, historical pilot[-check|-render] PACKAGE FIT_DIR COLLECTION [OPTIONS], dataset audit|review-targets|review-score, rtx SCENE --check-only, ",
             "arc saved|paired, grip [--grip FILE --club NAME], spin-study PRIMARY_CSV HELD_DATE [--exclude DATE], charts [EXAMPLES], evaluate CSV NEW_REPORT, preview MODEL NEW_HTML, proposals CLIPS SWIFT_BRIDGE NEW_REPORT, flight MPH ELEVATION HEADING RPM TILT [--model MODEL] [--trace PATH], hybrid|architecture train|score|predict, score-new FIT_DIR NEW_EVIDENCE NEW_REPORT, fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, ",
             "evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, ",
             "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
-            "generate[-raised|-near] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
-            " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
+            "generate-setup SHOTS FOLDS FIT_DIR PILOT PACKAGE STRIKE_DIRECTORY NEW_OUTPUT or generate[-raised|-near] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
+            " or capture[-compact] COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, train-calibrated BASE EXTRA nominal|GRID_REPORT NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         )
         .into()),
     }

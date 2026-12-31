@@ -2,6 +2,7 @@
 //! Input address and reported diameters use 960×540 pixel centers. The crop
 //! and edge search use the original 1920×1080 luma samples, never a JPEG.
 use glam::{DVec2, DVec3};
+use lead::rest_main::outline::{Shape, LEGACY};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -9,7 +10,6 @@ use std::{collections::BTreeMap, fs, io::Write, path::Path, process::Command};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const WIDTH: usize = 80;
 const SIZE: usize = WIDTH * WIDTH;
-const RAYS: usize = 120;
 const COUNT: usize = 9;
 
 #[derive(Deserialize)]
@@ -77,178 +77,6 @@ fn crop(file: &Path, corner: DVec2) -> Result<Vec<f64>> {
         })
         .collect())
 }
-fn sample(tile: &[f64], p: DVec2) -> f64 {
-    let x = p.x.floor() as usize;
-    let y = p.y.floor() as usize;
-    let a = p.x - x as f64;
-    let b = p.y - y as f64;
-    let row = |j| tile[j * WIDTH + x] * (1. - a) + tile[j * WIDTH + x + 1] * a;
-    row(y) * (1. - b) + row(y + 1) * b
-}
-#[derive(Clone, Copy)]
-struct Edge {
-    p: DVec2,
-    w: f64,
-}
-fn edges(tile: &[f64], seed: DVec2, r: f64, axis: DVec2, ratio: f64, span: f64) -> Vec<Edge> {
-    // Locate the steepest local transition from ball to background. The
-    // estimated radius bounds only a wide search annulus, not the fit.
-    let mut out = vec![];
-    for i in 0..RAYS {
-        let unit = DVec2::from_angle(std::f64::consts::TAU * i as f64 / RAYS as f64);
-        let expected = r / (1. - unit.dot(axis).powi(2) * (1. - 1. / ratio.powi(2))).sqrt();
-        let value = |t| sample(tile, seed + unit * t);
-        let gradient = |t: f64| value(t - span) - value(t + span);
-        let step = 0.25;
-        let mut peak = 0.;
-        let mut radius = 0.;
-        for j in -23..=23 {
-            let t = expected + step * f64::from(j);
-            let g = gradient(t);
-            if g > peak {
-                peak = g;
-                radius = t;
-            }
-        }
-        if peak < 18. || (radius - expected).abs() >= 5.75 {
-            continue;
-        }
-        let (left, right) = (gradient(radius - step), gradient(radius + step));
-        radius += 0.5 * step * (right - left) / (2. * peak - left - right).max(1e-8);
-        out.push(Edge {
-            p: (seed + radius * unit),
-            w: (peak / 50.).min(1.),
-        });
-    }
-    out
-}
-
-fn solve<const N: usize>(mut a: [[f64; N]; N], mut b: [f64; N]) -> Option<[f64; N]> {
-    for j in 0..N {
-        let pivot = a[j][j];
-        if !pivot.is_finite() || pivot < 1e-9 {
-            return None;
-        }
-        for x in &mut a[j] {
-            *x /= pivot;
-        }
-        b[j] /= pivot;
-        let row = a[j];
-        for i in 0..N {
-            if i == j {
-                continue;
-            }
-            let s = a[i][j];
-            for (t, v) in a[i].iter_mut().zip(row) {
-                *t -= s * v;
-            }
-            b[i] -= s * b[j];
-        }
-    }
-    Some(b)
-}
-
-struct Shape {
-    center: DVec2,
-    minor: f64,
-    major: f64,
-    quality: f64,
-    rms: f64,
-}
-fn fit(points: &[Edge], seed: DVec2, r: f64, axis: DVec2, ratio: f64, free: bool) -> Option<Shape> {
-    if points.len() < RAYS / 2 {
-        return None;
-    }
-    // Express each point in an orthogonal radial/tangential frame. Under
-    // pinhole projection of a sphere the major axis lies on the radial line.
-    // Divide out the predicted aspect ratio for the constrained circle.
-    let transform = |p: DVec2| DVec2::new(axis.dot(p - seed) / ratio, axis.perp_dot(p - seed)) / r;
-    let features = |u: DVec2| {
-        [
-            u.length_squared(),
-            u.x,
-            u.y,
-            if free { u.x * u.x - u.y * u.y } else { 0. },
-            if free { 2. * u.x * u.y } else { 0. },
-        ]
-    };
-    let mut coef = [1., 0., 0., 0., 0.];
-    let residual = |coef: [f64; 5], f: [f64; 5]| {
-        (f.into_iter().zip(coef).map(|(a, b)| a * b).sum::<f64>() - 1.) * r / 2.
-    };
-    for pass in 0..7 {
-        let mut normal = [[0.; 5]; 5];
-        let mut rhs = [0.; 5];
-        for e in points {
-            let f = features(transform(e.p));
-            let err = residual(coef, f);
-            let width = if pass == 0 { 2.5 } else { 0.9 };
-            let w = e.w / (1. + (err / width).powi(2));
-            for (j, &a) in f.iter().enumerate() {
-                rhs[j] += w * a;
-                for (v, &b) in normal[j].iter_mut().zip(&f) {
-                    *v += w * a * b;
-                }
-            }
-        }
-        if !free {
-            normal[3][3] = 1.;
-            normal[4][4] = 1.;
-        }
-        coef = solve(normal, rhs)?;
-    }
-    let [s, bx, by, u, v] = coef;
-    let (a, b, c) = ((s + u) / (ratio * ratio), v / ratio, s - u);
-    let determinant = a * c - b * b;
-    if determinant < 1e-5 || a <= 0. {
-        return None;
-    }
-    let linear = DVec2::new(bx / ratio, by);
-    let off =
-        -0.5 * DVec2::new(c * linear.x - b * linear.y, a * linear.y - b * linear.x) / determinant;
-    let height = 1. - linear.dot(off) * 0.5;
-    let spread = (a - c).hypot(2. * b);
-    let minor = 2. * r * (2. * height / (a + c + spread)).sqrt();
-    let major = 2. * r * (2. * height / (a + c - spread)).sqrt();
-    let center = seed + (axis * off.x + axis.perp() * off.y) * r;
-    let mut n = 0;
-    let mut sum = 0.;
-    for edge in points {
-        let err = residual(coef, features(transform(edge.p)));
-        if err.abs() < 1.6 {
-            n += 1;
-            sum += err * err;
-        }
-    }
-    if n < RAYS / 2
-        || !(18.0..=48.).contains(&minor)
-        || !(18.0..=55.).contains(&major)
-        || seed.distance(center) > 6.
-    {
-        return None;
-    }
-    Some(Shape {
-        center,
-        minor,
-        major,
-        quality: n as f64 / RAYS as f64,
-        rms: (sum / n as f64).sqrt(),
-    })
-}
-fn measure(
-    tile: &[f64],
-    seed: DVec2,
-    r: f64,
-    axis: DVec2,
-    ratio: f64,
-    span: f64,
-) -> Option<(Shape, Shape)> {
-    let p = edges(tile, seed, r, axis, ratio, span);
-    Some((
-        fit(&p, seed, r, axis, 1., true)?,
-        fit(&p, seed, r, axis, ratio, false)?,
-    ))
-}
 // For a pinhole camera the tangent ellipse's minor diameter d and the
 // optical-axis depth Z satisfy d=2fR/sqrt(Z²-R²). The center of its silhouette
 // lies slightly farther from the principal point than the ball center.
@@ -289,7 +117,7 @@ fn observe(root: &Path, record: &Record) -> Result<Value> {
         return Err("silhouette search would leave the image patch".into());
     }
     let run = |span| {
-        measure(
+        LEGACY.measure(
             &tile,
             seed,
             d,
@@ -308,11 +136,12 @@ fn observe(root: &Path, record: &Record) -> Result<Value> {
     let axis = radial.try_normalize().unwrap_or(DVec2::X);
     let u = DVec3::from_array(record.setup.up);
     let down = (DVec2::new(-u.x, u.y) + radial * u.z / record.setup.focal).normalize_or_zero();
-    let rim: Vec<_> = edges(&tile, seed, d, axis, ratio, 1.4)
+    let rim: Vec<_> = LEGACY
+        .edges(&tile, seed, d, axis, ratio, 1.4)
         .into_iter()
         .filter(|e| (e.p - seed).normalize().dot(down) < 0.5)
         .collect();
-    let upper = fit(&rim, seed, d, axis, ratio, false);
+    let upper = LEGACY.fit(&rim, seed, d, axis, ratio, false);
     let arc_height = upper.as_ref().map(|s| height(s, corner, &record.setup).0);
     let narrow = run(0.9).map(|(p, _)| p.minor / 2.);
     let wide = run(2.1).map(|(p, _)| p.minor / 2.);
@@ -412,7 +241,7 @@ mod tests {
                 90. + 125. / (1. + ((r - minor / 2.) / 0.7).exp())
             })
             .collect();
-        let (shape, sphere) = measure(&tile, seed, 14., axis, ratio, 1.4).unwrap();
+        let (shape, sphere) = LEGACY.measure(&tile, seed, 14., axis, ratio, 1.4).unwrap();
         assert!(shape.center.distance(center) < 0.15);
         assert!((shape.minor - minor).abs() < 0.25);
         assert!((shape.major - minor * ratio).abs() < 0.25);
@@ -421,6 +250,8 @@ mod tests {
     }
     #[test]
     fn uniform_luma_cannot_calibrate() {
-        assert!(measure(&vec![80.; SIZE], DVec2::splat(40.), 15., DVec2::X, 1.1, 1.4).is_none());
+        assert!(LEGACY
+            .measure(&vec![80.; SIZE], DVec2::splat(40.), 15., DVec2::X, 1.1, 1.4)
+            .is_none());
     }
 }
