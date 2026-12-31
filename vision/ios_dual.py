@@ -1,5 +1,8 @@
 """Export private paired grayscale detectors for upright 464 × 192 impact crops."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

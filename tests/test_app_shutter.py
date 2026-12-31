@@ -108,6 +108,8 @@ class SensorTests(unittest.TestCase):
         rows[-1]["ball_enabled"] = True
         with self.assertRaisesRegex(ValueError, "behind camera"):
             validate_render(render, p, "trail")
+        rows[-1]["uv"]["trail"] = None
+        self.assertEqual(validate_render(render, p, "trail"), 2)
 
     def test_invalid_inputs(self):
         for key, val in [

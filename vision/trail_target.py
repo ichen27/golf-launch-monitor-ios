@@ -57,6 +57,12 @@ def examples(rgb, view, center):
 
 
 def train(packs):
+    from vision.scene_policy import deprecated
+
+    deprecated("trail_target.train")
+
+
+def _train_archived(packs):
     # Keep the real budget fixed. Transfer half the rendered weight to the room.
     real = (0.5, packs["real"])
     return {

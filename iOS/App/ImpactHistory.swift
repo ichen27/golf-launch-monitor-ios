@@ -26,17 +26,26 @@ struct SavedImpact: Identifiable {
     let horizontalFOVDegrees, downTiltDegrees, rollDegrees, direction: Double?
     let sessionID: UUID?
     let groundScan: [String: Double]?
+    let stereo: StereoCalibration?
+    var leadOptics: LeadOptics?
+    var live3D: LiveBall3D?
+    let lensCM, teeMM: Int?
+    let matAimPixels: [[Double]]?
     let close: Bool?
     let club: String?
     let practiceBall: PracticeBall?
     let timesSeconds: [Double]
+    let assumedReadoutSeconds: Double?
     let detections: [Point]
     let estimates: Estimates
   }
 
   let id: URL
   let metadata: Metadata
-  var camera: String { metadata.close == true ? "Trail side" : "Lead side" }
+  var camera: String {
+    if metadata.close == true { return "Trail side" }
+    return metadata.leadOptics.map { "Lead · " + $0.label } ?? "Lead side"
+  }
   var equipment: String {
     [metadata.club, metadata.practiceBall == nil ? "Regulation" : "Foam"]
       .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -95,7 +104,7 @@ struct SavedImpact: Identifiable {
     return item
   }
 
-  private static func load(_ dir: URL, name: String) throws -> SavedImpact {
+  static func load(_ dir: URL, name: String) throws -> SavedImpact {
     let props = try dir.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     guard props.isDirectory == true, props.isSymbolicLink != true else { throw Issue("Invalid impact directory.") }
     let data = try read(dir.appendingPathComponent("capture.json"), limit: 256 * 1024)
@@ -141,7 +150,8 @@ struct SavedImpact: Identifiable {
   func recoveredHead(in data: Data) -> [Point] {
     let times = metadata.timesSeconds
     let size = 960 * 540
-    guard metadata.estimates.clubPoints == nil, metadata.width == 960, metadata.height == 540,
+    guard metadata.leadOptics?.isUltraWide != true, metadata.live3D?.clubObservations == nil,
+      metadata.estimates.clubPoints == nil, metadata.width == 960, metadata.height == 540,
       data.startIndex == 0, data.count == times.count * size,
       let fov = metadata.horizontalFOVDegrees, let tilt = metadata.downTiltDegrees,
       let roll = metadata.rollDegrees, let direction = metadata.direction,
@@ -376,8 +386,24 @@ private struct ImpactPlayback: View {
     let m = item.metadata.estimates
     return VStack(alignment: .leading, spacing: 10) {
       Text(item.reading).font(.title.bold())
-      Text("\(max(0, item.metadata.detections.count - 1)) airborne detections")
+      let count = item.metadata.live3D?.observations.count ?? max(0, item.metadata.detections.count - 1)
+      Text("\(count) airborne detections")
         .font(.subheadline).foregroundStyle(quiet)
+      if let k = item.metadata.leadOptics, k.isUltraWide {
+        let source = k.focalSource == .frame ? "Frame lens data" : "Estimated lens data"
+        Text(String(format: "%@ · %.1f° field of view", source, k.fieldOfView))
+          .font(.footnote).foregroundStyle(quiet)
+      }
+      SwingReviewButton(mount: item.metadata.stereo, live3D: item.metadata.live3D) { .burst(item) }
+      if let calibration = item.metadata.stereo {
+        if let height = calibration.heightMeters {
+          Text(calibration.trial.sourceName + String(format: " lens height %.1f cm", height * 100))
+            .font(.footnote).foregroundStyle(quiet)
+        } else {
+          let fallback = item.metadata.close == true ? "Fixed mount" : "Entered height"
+          Text(fallback + " · " + calibration.setupFailure).font(.footnote).foregroundStyle(quiet)
+        }
+      }
       if let ball = item.metadata.practiceBall {
         Text(ball.summary).font(.footnote)
       } else {
@@ -424,19 +450,45 @@ struct ImpactTrace {
   let times: [Double]
   let ball, head: [Point]
 
+  private static func point(_ s: StrikeSample) -> Point {
+    Point(time: s.time, x: s.x, y: s.y, diameter: s.diameter)
+  }
+
   init(_ attempt: StrikeAttempt) {
-    func point(_ s: StrikeSample) -> Point {
-      Point(time: s.time, x: s.x, y: s.y, diameter: s.diameter)
-    }
-    times = attempt.burst.frames.map(\.time)
-    ball = attempt.burst.samples.map(point)
-    head = attempt.replayHead.map(point)
+    let burst = attempt.burst
+    self.init(times: burst.frames.map(\.time), trigger: burst.samples.map(Self.point),
+      legacyHead: attempt.replayHead.map(Self.point), lens: burst.leadOptics,
+      live: burst.live3D, id: burst.id)
   }
 
   init(_ item: SavedImpact, recoveredHead: [Point] = []) {
-    times = item.metadata.timesSeconds
-    ball = item.metadata.detections
-    head = item.metadata.estimates.clubPoints ?? recoveredHead
+    let m = item.metadata
+    self.init(times: m.timesSeconds, trigger: m.detections,
+      legacyHead: m.estimates.clubPoints ?? recoveredHead, lens: m.leadOptics,
+      live: m.live3D, id: UUID(uuidString: item.id.lastPathComponent))
+  }
+
+  private init(times: [Double], trigger: [Point], legacyHead: [Point], lens: LeadOptics?,
+    live: LiveBall3D?, id: UUID?) {
+    self.times = times
+    guard lens?.isUltraWide == true || live?.clubObservations != nil else {
+      ball = trigger
+      head = legacyHead
+      return
+    }
+    // The first trigger point marks address. After that, only show observed
+    // temporal detections, including gaps and shots with no launch estimate.
+    guard let rest = trigger.first, let live, let id, live.shotID == id, live.supportsLaunch,
+      live.leadOptics == lens, let heads = live.clubObservations,
+      let departure = times.first(where: { $0 > rest.time }), abs(departure - live.event) < 0.0001
+    else {
+      ball = Array(trigger.prefix(1))
+      head = []
+      return
+    }
+    let flight = live.replaySamples(live.observations, times: times).filter { $0.time > rest.time }
+    ball = [rest] + flight.map(Self.point)
+    head = live.replaySamples(heads, times: times).map(Self.point)
   }
 
   var lastObservation: Int? {

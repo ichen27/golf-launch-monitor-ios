@@ -1,7 +1,8 @@
-"""Validate the optional Behind review classifier before copying it into Portrait."""
+"""Deprecated. Regression fixtures only. Validate the optional Behind review classifier before copying it into Portrait."""
 
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -40,4 +41,8 @@ def stage(source, folder):
 
 
 if __name__ == "__main__":
+    if not os.environ.get("DIMPLE_PARSER_FIXTURE_ROOT") or os.environ.get(
+        "PLATFORM_NAME"
+    ):
+        raise SystemExit("Deprecated. See docs/ENVIRONMENTS.md for current models.")
     stage(Path(sys.argv[1]), Path(sys.argv[2]))

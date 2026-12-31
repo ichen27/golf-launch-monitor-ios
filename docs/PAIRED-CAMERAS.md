@@ -1,5 +1,7 @@
 # Paired camera development replay
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 [Compare camera accuracy improvements](CAMERA-ACCURACY.md) across Behind, Trail and Lead using separate training and confirmation swings.
 
 Use the [measurement scorecard](MEASUREMENT-SCORE.md#use-existing-runs) to check the full asset inventory and separate evidence sources on this replay.

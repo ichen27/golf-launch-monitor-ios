@@ -1,5 +1,8 @@
 """Stream training crops and compare candidate weights on separate full frames."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import time
@@ -110,6 +113,12 @@ def collect(root, count, workers):
 
 
 def train(root, count, prior, target, device):
+    from vision.scene_policy import deprecated
+
+    deprecated("field_train.train")
+
+
+def _train_archived(root, count, prior, target, device):
     import torch
 
     from vision.detect import load, optimize

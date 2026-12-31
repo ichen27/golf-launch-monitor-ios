@@ -1,4 +1,4 @@
-"""Join frozen predictions with separate point and event references."""
+"""Deprecated archive. Join frozen predictions with separate point and event references."""
 
 import argparse
 import json

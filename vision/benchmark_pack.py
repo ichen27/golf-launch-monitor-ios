@@ -1,5 +1,8 @@
 """Publish identical, label-free inputs and commit to a separate answer key."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import io
 import json

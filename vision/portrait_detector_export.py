@@ -1,5 +1,8 @@
 """Export grayscale trail-arm models as Core ML data and check numerical parity."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

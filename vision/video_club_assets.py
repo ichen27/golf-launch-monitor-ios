@@ -40,7 +40,16 @@ def wrist_offsets(lefty):
 
 
 def _face(club, lefty):
-    span, height = _HEADS[club]
+    # Other measured bag lengths share a family head envelope, with their
+    # own loft, shaft, lie and sole geometry. These are visual approximations.
+    family = (
+        "7i"
+        if club.endswith("i")
+        else "3W"
+        if club.endswith("W") and club[0].isdigit()
+        else "PW"
+    )
+    span, height = _HEADS.get(club, _HEADS[family])
     spec = club_spec(club)
     lie, loft = np.deg2rad([spec["lie_deg"], spec["loft_deg"]])
     sign = -1 if lefty else 1
@@ -446,7 +455,7 @@ def _band(count, sides):
 
 def _shaft(stage, club, paints):
     length = club_spec(club)["shaft_span_m"]
-    wood = club in ("Driver", "3W")
+    wood = club in ("Driver", "3W", "5W")
     base = 0.100 - length
     angle = 2 * np.pi * np.arange(48) / 48
     radial = np.stack((np.cos(angle), np.sin(angle)), axis=1)
@@ -521,7 +530,7 @@ def _head(stage, club, lefty, paints):
             faces = [list(reversed(f)) for f in faces]
         _mesh(stage, name, origin + np.asarray(points) @ basis, faces, paints[paint])
 
-    if club in ("Driver", "3W"):
+    if club in ("Driver", "3W", "5W"):
         # Truncate the crown at the face and carry the tail back horizontally.
         t = np.linspace(np.arccos(0.041 / 0.064), np.pi - 0.015, 20)[:, None]
         a = 2 * np.pi * np.arange(48) / 48
@@ -550,7 +559,7 @@ def _head(stage, club, lefty, paints):
     else:
         _forged_head(club, emit, "Steel", "Chrome", "Graphite", True)
         levels = np.arange(-2, 9) * 0.0031
-        width = 0.029 if club == "7i" else 0.026
+        width = 0.029 if club.endswith("i") else 0.026
     # Flush score lines sit 35 microns above the striking plane.
     grooves = np.array(
         [

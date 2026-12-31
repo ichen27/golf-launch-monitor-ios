@@ -1,10 +1,16 @@
 # SwingScope research
 
-Use Rust instead of Python for all new work, including experiments, data processing and tests. Port existing Python functionality to Rust when working on it and verify parity. Do not add Python wrappers. Keep old studies reproducible. Pass this rule to all agents. Use [the Rust delivery pipeline](docs/LEAD-DELIVERIES.md) for Lead horizontal generation. The following file locations describe the legacy reference implementations. Flight integration and input conventions belong in flight.py. Keep camera projection and estimation in camera.py and dataset screening and date holdouts in evaluate.py. Keep the browser chart numerically consistent with the integrator. The image-based pipeline lives under vision/. Preserve the separation between pixels, camera calibration and labels. Read docs/VISION.md before running training.
+Use Rust for new implementations, experiments, scripts, data processing and tests. Port every remaining Python component to Rust, verify equivalent behavior and switch its active entry point. Pass this direction to all contributors. Keep historical studies reproducible and do not add Python wrappers. Use the [Rust delivery pipeline](docs/LEAD-DELIVERIES.md) for Lead horizontal generation.
+
+The historical baselines are flight.py for flight and input conventions, camera.py for projection and estimation, and evaluate.py for screening and date holdouts. Keep the browser chart numerically consistent with the integrator. The image pipeline lives under vision/. Separate pixels, camera calibration and labels. Read [the environment policy](docs/ENVIRONMENTS.md) and [vision guide](docs/VISION.md) before training or scoring.
 
 Run cargo test --locked --manifest-path rust/lead/Cargo.toml and bash ci/run.sh before opening or updating a PR. Use topic branches, review the diff and wait for current checks and required reviews before any authorized merge. Never commit private data, calibrated models or credentials.
 
 Do not infer player identity from sessions, selected club or handedness. Report synthetic tests separately from device validation. Include no-reads in coverage and keep source measurements separate from normalized outputs.
+
+## Full-scene Omniverse work
+
+Read [the full-shot guide](docs/OMNI-FULL-SCENE.md) and run `python -m vision.omni_eval "$SCENES"` locally before renting a GPU. Use the coupled-7i-1 reference for the four venues. Stop if any components differ. All other synthetic environments are deprecated. Keep them and their model exports out of training, augmentation, selection, evaluation and app builds. Preserve archived evidence for inspection. Check each position with `python -m vision.app_rtx "$SCENES" profiles.json probe --venue Bay --views behind --check-only` using the intended venue and view, then inspect rendered probe frames before scaling. Keep guides and review composites out of detector inputs. The reference covers one club and one swing.
 
 ## iOS simulator previews
 
@@ -14,7 +20,7 @@ Use the [SwingScope build guide](iOS/README.md#unity-graphics-in-swingscope) fro
 
 ## Launch model evaluation
 
-Use docs/LAUNCH-BENCHMARK.md for all post-shot launch model comparisons. Reserve v1 development and test seeds from training. Select candidates on development, freeze them before test scoring and keep the held-out answer key separate from inference. Report all four panels, include no-reads, and label any change to the tracker or solver as a system comparison.
+Follow [the model environment policy](docs/ENVIRONMENTS.md). The old launch v1 and optical benchmark environments are deprecated. Freeze candidates before opening held-out observations. Report each position with no-reads and keep simulation, phone replay and live measurement separate.
 
 ## Reusable golf graphics
 

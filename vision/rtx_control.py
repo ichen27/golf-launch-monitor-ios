@@ -6,6 +6,9 @@ The control has no access to pixels or model predictions. Join the two
 frozen sets of predictions only when scoring common held-out strike reads.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 
@@ -37,6 +40,12 @@ def design(params, ids, model):
 
 
 def train(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_control.train")
+
+
+def _train_archived(root):
     truth = data.labels(root, "train")
     params = data.settings(root, "train")
     if truth.keys() != params.keys() or any(

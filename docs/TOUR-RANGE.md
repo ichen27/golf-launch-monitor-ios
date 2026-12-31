@@ -4,13 +4,13 @@ Practice offline with simulated shots on five coastal greens. Select **Tour Rang
 
 The [shared scenery guide](../Unity/README.md#shared-scenery) explains how the other maps use the Tour renderer. The downloadable 0.6.0 players and screenshots below predate the shared physics integration. Build the current checkout to use it.
 
-Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **G** to inspect the sand and flag up close and **Space** to hit from the tee. Compare the [previous tee view](https://github.com/ichen27/golf-launch-monitor-ios/blob/tour-range-v0.2.2/examples/tour/tee.png) from the same camera.
+Headland focuses on the 160-yard green. Press **H** for an unobstructed view, **G** to inspect the sand and flag up close and **Space** to hit from the tee. Compare the [previous tee view](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/tour-range-v0.2.2/examples/tour/tee.png) from the same camera.
 
 ![Headland tee with five practice greens](../examples/tour/tee.png)
 
 ## Coastal Kit
 
-[Searchable library and editable sources](../examples/kit/README.md) · [Unity package](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/CoastalKit.unitypackage) · [Offline gallery](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/Coastal-Kit.html)
+[Searchable library and editable sources](../examples/kit/README.md) · [Unity package](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/CoastalKit.unitypackage) · [Offline gallery](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/Coastal-Kit.html)
 
 Open the gallery and filter by **Trees**. Select a tree and click **Show original** or **Show updated** to compare the 0.4 and 0.5 models at either camera angle. Use **Keep** or **Revise**, then **Export notes** to save your review. **Export list** saves the filtered inventory with its source paths. The project components include additional terrain, vegetation, lighting and camera systems used in the game.
 
@@ -39,7 +39,7 @@ For a fresh gallery, run the built player with `-tourSmoke -tourLibrary -logFile
 
 ## Play
 
-Unzip the [Mac player](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
+Unzip the [Mac player](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SwingScope-Tour-Range-Mac.zip) and open **Tour Range.app**. It is a universal, ad hoc signed build for testing, without Apple notarization.
 
 Press **Tab** to scout the landing area, then press **Space** or click **HIT**. The starting 7-iron at 95% carries about 160 yards in calm air. Press **R** to watch the same shot again. Try a fade with the same settings and compare the landing marks. Replays leave your shot count unchanged.
 
@@ -60,7 +60,7 @@ Press **Tab** to scout the landing area, then press **Space** or click **HIT**. 
 
 ## How the scene works
 
-[Daylight Warmth](../Unity/README.md#shared-scenery) controls the shared sun, turf, tree and sky palette. The terrain, pins, markers and ball share one 3D world. The [overhead map](../Unity/README.md#read-the-overhead-map) captures the same planting, bunker contours and ocean. Click a yardage or a dot to switch targets. The camera turns with your aim and can follow a shot all the way to its resting point. The wind moves the grass and flags, and waves break around the rocks. The distant headlands are meshes. A panoramic sky follows the viewing direction. The ocean surface uses animated wave shading and shoreline foam. The [earlier version](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/tour-range-v0.1.0) is available for comparison.
+[Daylight Warmth](../Unity/README.md#shared-scenery) controls the shared sun, turf, tree and sky palette. The terrain, pins, markers and ball share one 3D world. The [overhead map](../Unity/README.md#read-the-overhead-map) captures the same planting, bunker contours and ocean. Click a yardage or a dot to switch targets. The camera turns with your aim and can follow a shot all the way to its resting point. The wind moves the grass and flags, and waves break around the rocks. The distant headlands are meshes. A panoramic sky follows the viewing direction. The ocean surface uses animated wave shading and shoreline foam. The [earlier version](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/tour-range-v0.1.0) is available for comparison.
 
 The same height function shapes the mesh and feeds the flight model for impacts and roll. Suggested power is calibrated for a straight shot in calm air from the elevated tee. The range is fictional. Trees and shoreline rocks are decorative, the overhead map is illustrative and the distances are simulated. The standalone sample has no live sensor feed or persistent shot log. Dimple also embeds this scene for practice on iPhone.
 
@@ -82,7 +82,7 @@ Refresh the [course fixtures and player](../Unity/README.md#rebuild-the-layers-a
 
 ## The 160-yard shot
 
-[View from the tee](../examples/tour/address.png) · [Greenside inspection](../examples/tour/green.png) · [Side-by-side replay with Clear Coast](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/tour-range-v0.3.0/Tour-Range-Comparison.mp4)
+[View from the tee](../examples/tour/address.png) · [Greenside inspection](../examples/tour/green.png) · [Side-by-side replay with Clear Coast](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/tour-range-v0.3.0/Tour-Range-Comparison.mp4)
 
 The seven cypresses closest to the tee and practice greens use rotated and scaled instances of the kit model. The distant grove still shares two meshes for bark and foliage. Each near tree uses the same wind motion and cutout silhouette in its lighting and shadow passes. Distant shadows are projected onto the terrain grid. The bunkers have modeled sand faces and raised collars. Changing their shape affects ground contact near the lips. The high-detail planting is concentrated around the tee and 160-yard target.
 
@@ -100,7 +100,7 @@ The following files under `Unity/Assets/CoastalKit` (sky and bark) and `Unity/As
 
 ## Edit, build and verify
 
-The [editable project](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Project.zip) includes Unity sources, course inputs and sample captures. Download all release files and the [checksums](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
+The [editable project](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SwingScope-Golf-Project.zip) includes Unity sources, course inputs and sample captures. Download all release files and the [checksums](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/unity-golf-v0.6.0/SHA256SUMS.txt) together to verify with `shasum -a 256 -c SHA256SUMS.txt`.
 
 Open the extracted Unity folder in an activated Unity 6000.3.12f1 Editor with Mac build support. Let the package manager resolve URP 17.3.0. Open Assets/Tour/TourRange.unity and enter Play Mode. For a standalone build, close the Editor and run these commands from the directory containing Unity. Set UNITY_EDITOR to your Unity.app path for a custom installation.
 

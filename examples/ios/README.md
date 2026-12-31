@@ -10,11 +10,23 @@ Tap the club to open the picker. Tap a tile to select it and return to the camer
 
 [Open the tee height editor example](club-selection/tee.png). The 34 mm gap is an example for Driver. Use the measured height for your setup.
 
-Captured on Dimple iPhone 18 Pro in the simulator at [9680afb](https://github.com/ichen27/golf-launch-monitor-ios/commit/9680afb6579d3dcd4c19aa74e2ba122eb87f5b1a). The app binary, Unity framework UUID and scene data matched the build and export. These screens use simulated camera input. The isolated tee editor has a blank background.
+Captured on Dimple iPhone 18 Pro in the simulator at [9680afb](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/9680afb6579d3dcd4c19aa74e2ba122eb87f5b1a). The app binary, Unity framework UUID and scene data matched the build and export. These screens use simulated camera input. The isolated tee editor has a blank background.
 
-## Play, Progress and Me
+## Progress
 
-Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launch-monitor-ios/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
+Choose a club and a date range to see average carry, the latest shot and how tightly the shots group. Scroll down for the challenge, club distances, weekly goal and calendar. Practice days count across clubs. [How Progress works](../../iOS/README.md#play-and-progress) explains the scoring rules.
+
+| Flight paths and consistency | Challenge, distances and practice |
+| --- | --- |
+| ![Seven iron with 14 of 20 shots within five yards of average](progress/combined-carry.png) | ![Seven iron challenge, four clubs and eight days played](progress/combined-practice.png) |
+
+With [no shots](progress/empty.png), Progress offers a shortcut to Range. With [three shots](progress/three-shots.png), it shows the individual carries and how many more shots will unlock the challenge.
+
+Captured on Dimple iPhone 18 Pro in the simulator at [34dd99f](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/34dd99f24e3e25b9f02ef88123b12c28a38f093d), build 122132. The installed binary, Unity framework UUID and scene data matched the build and export. Run `GolferUITests/testPlayAndProgress` and `GolferUITests/testProgressBeforeFiveShots` in the SwingScope scheme to reproduce these screens with simulated shots. The calendar follows the test date.
+
+## Earlier Play, Progress and Me screens
+
+Portrait simulator captures from [a82a673](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/a82a673) on Dimple iPhone 18 Pro. The application binary, embedded Unity framework UUID and scene data matched the simulator build and export. The first two screens use the same illustrative golfer and generated flights. The last two show an account created through the profile form with no practice history. All account details and distances here are examples.
 
 | Play | Progress | Me | First practice |
 | --- | --- | --- | --- |
@@ -22,7 +34,7 @@ Portrait simulator captures from [a82a673](https://github.com/ichen27/golf-launc
 
 Open the avatar to edit [your profile](../../iOS/README.md#your-golf-profile). Select a club on Progress to feature it on Play. [How days, distances and challenges are counted](../../iOS/README.md#play-and-progress) explains qualifying shots and the limits of the estimates.
 
-To reproduce these views on the simulator, run `GolferUITests/testPlayAndProgress` and `GolferUITests/testCreateEditBagAndSignIn` in the SwingScope scheme. The sample launch argument `-practiceDashboardFixture` is available on the simulator only. The fixture is in memory and leaves saved activities unchanged.
+To reproduce these earlier views on the simulator, check out the linked revision and run `GolferUITests/testPlayAndProgress` and `GolferUITests/testCreateEditBagAndSignIn` in the SwingScope scheme. The sample launch argument `-practiceDashboardFixture` is available on the simulator only. The fixture is in memory and leaves saved activities unchanged.
 
 ## Behind camera setup
 
@@ -32,7 +44,7 @@ Enter the camera height in decimal feet, choose a ball and follow [the setup gui
 | --- | --- | --- |
 | ![Regulation ball settings](cameras/behind-regulation.png) | ![Foam ball settings](cameras/behind-foam.png) | ![Hitting zone and marked mat line](cameras/behind-alignment.png) |
 
-Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/golf-launch-monitor-ios/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
+Captured on the Dimple Mat Alignment simulator at [7333514](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/733351400c98f231f8b212b01439892457e85056). The installed Unity framework and scene data matched the simulator export. The synthetic preview shows the target line before a live ball lock. The foam values are an example profile.
 
 ## Earlier landscape screens
 

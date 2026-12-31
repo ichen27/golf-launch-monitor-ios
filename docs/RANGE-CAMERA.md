@@ -1,5 +1,7 @@
 # Inspect a seven-iron delivery from a phone camera
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 This development study holds one [neutral golfer and swing](SWING-AXIS.md) fixed in a synthetic practice bay. Five daylight presets and four shutter settings give 20 views of the same strike. Use the inspector to see when the face obscures the ball, when the club blurs and whether a projected position lines up with the image. The 20 variations share one motion and belong in the same dataset split.
 
 ## Make a private study

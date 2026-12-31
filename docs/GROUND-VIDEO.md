@@ -2,6 +2,8 @@
 
 This offline experiment asks whether a measured camera pose helps recognize contact. It uses an independent hit or non-hit label. It has no effect on Dimple's capture, launch estimation, review or scoring. There are no fitted field weights or measured performance claims here.
 
+The [Play calibration](../iOS/README.md#optional-3d-mat-scan) separately verifies an AR view against high-speed Main and can use that geometry for 3D review. The offline classifier still reads the original `groundScan` fields. Their presence does not indicate a verified transfer or a reconstructed swing.
+
 ## Inputs
 
 Use the [project Python environment](../README.md) with `requirements.txt`. Keep camera files, manifests, labels, results and models private.

@@ -199,3 +199,21 @@ test('CLI pins contact profile and solver bytes and keeps legacy launch modes se
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+test('selects a wedge impact profile and rejects inconsistent equipment', () => {
+  const club = 'Pitching wedge'
+  const wedge = { ...delivery, club, effective_mass_kg: 0.291 }
+  const model = {
+    ...impactStub,
+    profiles: { ...impactStub.profiles, [club]: [0.291] },
+    impactShot(settings, request, simulate) {
+      assert.equal(request.club, club)
+      return impactStub.impactShot(settings, request, simulate)
+    },
+  }
+  const shotPW = bakeImpact(stub, model, shot, wedge)
+  assert.match(shotPW.launch.source, /Pitching wedge/)
+  assert.equal(shotPW.impact_result.effective_mass_kg, 0.291)
+  for (const invalid of [{ ...delivery, club }, { ...delivery, club: 'Driver' }])
+    assert.throws(() => bakeImpact(stub, model, shot, invalid), RangeError)
+})

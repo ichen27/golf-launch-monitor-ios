@@ -1,5 +1,7 @@
 # Learning from rendered golf swings
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 [Watch five examples](../examples/tracking.mp4). The left panel is the actual 960 × 540 rear view with detections drawn after inference. The right panel shows a separate side camera for inspection and a magnified crop from the rear camera. It includes a practice swing and a failed driver reading. Slow motion holds camera frames while the side view advances between exposures. Times on the side view are relative to simulated contact or closest approach. Measurements appear after processing the burst.

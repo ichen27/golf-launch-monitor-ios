@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-STAGE = Path(__file__).resolve().parents[1] / "iOS/Tools/stage-models.sh"
+STAGE = Path(__file__).resolve().parents[1] / "tests/archived-stage-fixtures.sh"
 
 
 class HorizontalStagingTests(unittest.TestCase):

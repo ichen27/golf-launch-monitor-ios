@@ -4,6 +4,9 @@ Each split has its own seeds. This is a different placement experiment from
 launch benchmark v1. The executable never receives the renderer or answers.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import os
@@ -125,6 +128,12 @@ def club_cues(row):
 
 
 def fit(rows):
+    from vision.scene_policy import deprecated
+
+    deprecated("strike_benchmark.fit")
+
+
+def _fit_archived(rows):
     """Fit nested predictors. A missing club or edge never becomes a zero label."""
     if not rows or any(
         r["split"] != "train" or r["ref"]["panel"] != "core" for r in rows

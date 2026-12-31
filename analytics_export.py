@@ -1,5 +1,8 @@
 """Summarize historical model tests and score fallback on synthetic strikes."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path

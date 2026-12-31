@@ -238,6 +238,9 @@ enum SharedImpactCapture {
 
 extension Shot {
   mutating func freezeTrailImpact(study: StudyOptions) {
+    #if os(iOS)
+      guard analysis?.live3D == nil else { return }
+    #endif
     guard sharedImpact == nil, calibration.foam == nil, impactCamera == nil,
       portraitClipID == nil, game == nil, stagedGame == nil else { return }
     if let l = launchForPlay, l.valid {
@@ -250,6 +253,9 @@ extension Shot {
   }
 
   mutating func freezePortraitImpact(_ result: PortraitAnalysis, clip: FullSwingClip) {
+    #if os(iOS)
+      guard analysis?.live3D == nil, result.live3D == nil else { return }
+    #endif
     guard result.clipID == id, clip.id == id, portraitClipID == id, sharedImpact == nil,
       !result.manual, !clip.mountChanged, !clip.interrupted, clip.automatic?.reviewOnly != true
     else { return }
@@ -269,6 +275,9 @@ extension Shot {
   mutating func applySharedFlight(
     model: SharedImpact.Model? = .bundled, calibration profile: IronCalibration? = .bundled
   ) {
+    #if os(iOS)
+      guard analysis?.live3D == nil else { return }
+    #endif
     guard let impact = sharedImpact, impact.selected == nil, impact.motionReview == nil, !capture.demo,
       calibration.foam == nil, calibration.opticalOnly != true, error == nil,
       !capture.slowShutter, game == nil, stagedGame == nil,

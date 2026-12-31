@@ -1,5 +1,8 @@
 """Train on chronological measured RGB features. Export plain numerical trees."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import numpy as np
 from sklearn.ensemble import ExtraTreesClassifier
 
@@ -156,6 +159,12 @@ class Forest:
 
 
 def fit(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("temporal_model.fit")
+
+
+def _fit_archived(root):
     protocol = root / "protocol"
     if read(protocol / "coverage.json")["test_fraction"] != 0.15:
         raise ValueError("Expected a verified 15% holdout")

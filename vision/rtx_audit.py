@@ -1,4 +1,4 @@
-"""Verify RTX video bundles and split history without opening answer keys.
+"""Deprecated archive. Verify RTX video bundles and split history without opening answer keys.
 
 The container hash authenticates the encoded bytes against the packing receipt.
 The entry hashes identify pre-encoding RGB clips, not lossy decoded pixels.

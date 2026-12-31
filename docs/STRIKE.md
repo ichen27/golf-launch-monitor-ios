@@ -1,5 +1,7 @@
 # Lead-side close-up
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Choose **Lead side** for Range, Course, Closest to the Pin or Shot Lab. It tracks a white regulation ball and the approaching clubhead, then replays a short sequence around departure. Select **Foam** for a placement check and burst replay with a white or orange practice ball. Foam keeps visible clubhead points for replay. It leaves launch, club delivery and spin estimates blank. The camera is across from the player and a little ahead of the ball, looking down at the mat. For full-body replay, select [Behind](WHOLE-SWING-IOS.md).
 
 See [neural refinement and its paired results](STRIKE-NEURAL.md) for the optional ball, club, optical confidence, speed and spin models. The original geometric and ridge baseline is documented below.

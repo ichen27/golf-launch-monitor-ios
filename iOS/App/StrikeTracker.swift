@@ -15,6 +15,7 @@ final class StrikeTracker {
   private var candidate: StrikeSample?
   var detected: StrikeSample? { placementError == nil ? locked : candidate }
   private let foam: Bool
+  private let ultraWide: Bool
   private var stableSince = 0.0
   private var lastTime: Double?
   private var threshold: UInt8 = 0
@@ -22,6 +23,7 @@ final class StrikeTracker {
   var restingLuma: [UInt8] { background }
   private var frameWidth = 0
   private var partialFrames = 0
+  private var framesSinceRest = 0
   private var lastCover: Double?
   private var leadCandidate: Double?
   private var delayedByCue = false
@@ -36,8 +38,10 @@ final class StrikeTracker {
   private(set) var locked: StrikeSample?
   private(set) var placementError: String?
 
-  init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false) {
+  init(seedX: Double, seedY: Double, direction: Double, zoneRadius: Int = 32, foam: Bool = false,
+    ultraWide: Bool = false) {
     self.foam = foam
+    self.ultraWide = ultraWide && !foam
     self.zoneRadius = max(1, min(270, zoneRadius))
     self.seedX = seedX
     self.seedY = seedY
@@ -87,6 +91,7 @@ final class StrikeTracker {
     let partial = !sameBall && frame.hasRestingRim(rest, threshold: threshold, reference: background)
     partialFrames = partial ? partialFrames + 1 : 0
     if sameBall || partialFrames >= 3 || (foam && frame.hasRestingPatch(rest, threshold: threshold)) {
+      framesSinceRest = 0
       lastCover = nil
       leadCandidate = nil
       delayedByCue = false
@@ -96,6 +101,7 @@ final class StrikeTracker {
       locked = StrikeSample(x: rest.x, y: rest.y, diameter: rest.diameter, time: time)
       return nil
     }
+    framesSinceRest += 1
     let absence = time - rest.time
     if !foam && closeFOV == nil {
       // A temporal vote starts an additional short optical search. The ball
@@ -120,11 +126,15 @@ final class StrikeTracker {
         if absence < 0.075, let point = coveredBall(frame, rest: rest) {
           coveredTrack.append(point)
         }
-        exposedFrames = !partial && frame.exposed(at: rest, reference: background)
+        exposedFrames = !partial && frame.exposed(at: rest, reference: background,
+          smallBall: ultraWide, corroborated: ultraWide && max(outgoing.count, coveredTrack.count) >= 4)
           ? exposedFrames + 1 : 0
       }
     }
-    if absence >= 0.075 {
+    // The first missing frame is tick 0, so the temporal window through
+    // tick +24 needs 25 samples after rest. Cap the wait on dropped frames.
+    let ready = ultraWide ? (framesSinceRest >= 25 || absence >= 0.120) : absence >= 0.075
+    if ready {
       // A moving reflection on the head can resemble a flight. After cover
       // require the spot to stay clear and at least two outgoing sightings.
       // Otherwise hold the lock briefly for a resting ball to reappear.
@@ -156,13 +166,22 @@ final class StrikeTracker {
         // that never separated enough to measure a moving foreground disk.
         let track = coveredTrack.count >= 4 ? coveredTrack
           : Array(outgoing.prefix { $0.time - rest.time < 0.075 })
+        let separation = ultraWide ? max(6 * rest.diameter, Double(width) * 0.10) : Double(width) * 0.20
         if exposedFrames >= 3, track.count >= 4, let last = track.last,
-          (last.x - rest.x) * direction > Double(width) * 0.20 {
+          (last.x - rest.x) * direction > separation {
           let result = [rest] + track
           recoveredCover = true
           confirmedLeadCue = leadCandidate
           reset()
           return result
+        }
+        // A short, corroborated departure qualifies only as a trigger on
+        // Ultra Wide. Give the temporal model the video and true address.
+        // These weak motion samples must never become launch observations.
+        if ultraWide, reviewRest != nil {
+          recoveredCover = true
+          reset()
+          return [rest]
         }
         reset()
         return nil
@@ -193,6 +212,7 @@ final class StrikeTracker {
     coveredTrack.removeAll(keepingCapacity: true)
     exposedFrames = 0
     partialFrames = 0
+    framesSinceRest = 0
     leadCandidate = nil
     delayedByCue = false
     lastCover = nil
@@ -224,11 +244,13 @@ final class StrikeTracker {
     placementError = nil
     let x = Int(seedX)
     let y = Int(seedY)
+    // Blur and sensor sampling can shrink the measured contour of a 7 px ball.
+    let sizes = ultraWide ? 6.25...40.0 : 9.0...84.0
     let levels = frame.localThresholds(x: x, y: y, radius: max(65, zoneRadius + 10))
     func find(_ level: UInt8) -> StrikeSample? {
       frame.find(
         x: (x - zoneRadius)...(x + zoneRadius), y: (y - zoneRadius)...(y + zoneRadius),
-        sizes: 9...84, threshold: level
+        sizes: sizes, threshold: level
       ) { ball in
         // Reject each candidate before ranking. A bright ball in an excluded
         // corner must never hide another ball inside the projected boundary.
@@ -240,16 +262,29 @@ final class StrikeTracker {
     // Retry only the proposal threshold. Rim, size and stability still have to pass.
     threshold = levels.normal
     var found = find(threshold)
-    if found == nil, levels.shade < threshold {
+    let distance = found.map { hypot($0.x - seedX, $0.y - seedY) } ?? .infinity
+    if found == nil || (ultraWide && distance > 8), levels.shade < threshold,
+      let shaded = find(levels.shade), hypot(shaded.x - seedX, shaded.y - seedY) < distance {
       threshold = levels.shade
-      found = find(threshold)
+      found = shaded
+    }
+    // A bright edge can join a small ball to the surrounding turf. Check
+    // the tapped center with the same measured rim and stability tests.
+    if ultraWide, (found.map { hypot($0.x - seedX, $0.y - seedY) } ?? .infinity) > 8 {
+      for radius in [3.5, 4.5, 5.5, 7, 8] {
+        if let ball = frame.measure(x: seedX, y: seedY, radius: radius),
+          sizes.contains(ball.diameter), inZone?(ball) != false {
+          found = ball
+          break
+        }
+      }
     }
     // Bright turf can merge with the ball in both threshold masks. A recent
     // proposal gives us a center at which to measure this frame directly.
     // Require the same silhouette, zone and stability checks as a fresh find.
     if found == nil, !foam, closeFOV == nil, let candidate,
       let ball = frame.measure(x: candidate.x, y: candidate.y, radius: candidate.diameter / 2),
-      (9...84).contains(ball.diameter), inZone?(ball) != false
+      sizes.contains(ball.diameter), inZone?(ball) != false
     {
       threshold = levels.normal
       found = ball
@@ -291,7 +326,7 @@ final class StrikeTracker {
     let last = coveredTrack.last ?? rest
     let dt = frame.time - last.time
     let d = rest.diameter
-    guard dt > 0, dt <= 0.018, (12...40).contains(d) else { return nil }
+    guard dt > 0, dt <= 0.018, ((ultraWide ? 6.25 : 12.0)...40).contains(d) else { return nil }
     let reach = min(16 * d, 110 * dt * max(last.diameter, d) / 0.04267)
     var x = last.x + direction * reach / 2, y = last.y
     var rx = reach / 2, ry = reach
@@ -303,11 +338,12 @@ final class StrikeTracker {
       rx = 0.6 * d + 0.25 * hypot(x - last.x, y - last.y)
       ry = rx
     }
-    return frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background) { p in
+    return frame.movingDisk(x: x, y: y, rx: rx, ry: ry, rest: rest, reference: background,
+      smallBall: ultraWide) { p in
       let dx = direction * (p.x - last.x)
       let dy = p.y - last.y
       guard dx > 0.38 * d, hypot(dx, dy) <= reach, abs(dy) <= 1.8 * dx,
-        (p.x - rest.x) * direction > d, abs(p.diameter - last.diameter) < 0.32 * d
+        (p.x - rest.x) * direction > d, abs(p.diameter - last.diameter) < (ultraWide ? 0.48 : 0.32) * d
       else { return nil }
       if !coveredTrack.isEmpty {
         let ax = last.x - rest.x, ay = last.y - rest.y
@@ -374,7 +410,7 @@ extension StrikeTracker {
 
     // A textured patch similar to the surrounding mat must replace the
     // bright ball. Reject dark or uniform occluders and a returning ball.
-    func exposed(at rest: StrikeSample, reference: [UInt8]) -> Bool {
+    func exposed(at rest: StrikeSample, reference: [UInt8], smallBall: Bool, corroborated: Bool) -> Bool {
       var center = 0, surroundings = 0, old = 0, squares = 0, count = 0
       var rim = 0, rimSquares = 0
       for v in Self.rays {
@@ -397,27 +433,31 @@ extension StrikeTracker {
         rimSquares += edge * edge
         count += 1
       }
+      // A 7–12 px address samples far less turf. On the wide trigger only,
+      // allow lower texture while requiring a stronger disappearance.
+      let texture = smallBall && old - center >= 35 * count ? (corroborated ? 1 : 2) : 9
       return count >= 16 && old - center >= 20 * count && abs(surroundings - center) < 25 * count
-        && count * squares - center * center >= 9 * count * count
-        && count * rimSquares - rim * rim >= 9 * count * count
+        && count * squares - center * center >= texture * count * count
+        && count * rimSquares - rim * rim >= texture * count * count
     }
 
     // On a bright mat the outline can merge into the turf. Use foreground
     // pixels brighter than the stored frame, never a predicted position.
     func movingDisk(x: Double, y: Double, rx: Double, ry: Double, rest: StrikeSample,
-      reference: [UInt8], score: (StrikeSample) -> Double?) -> StrikeSample? {
+      reference: [UInt8], smallBall: Bool, score: (StrikeSample) -> Double?) -> StrikeSample? {
       let d = rest.diameter
       let half = Int(d * 1.3)
       let white = Int(reference[Int(rest.y) * width + Int(rest.x)])
       // A fixed threshold makes the same blurred disk appear to shrink as
       // it crosses from bright mat to dark floor. Use local half contrast.
-      let step = max(3, Int(d / 3))
+      let step = smallBall ? max(2, Int(d / 4)) : max(3, Int(d / 3))
       let left = max(half, Int(x - rx)), right = min(width - 1 - half, Int(x + rx))
       let top = max(half, Int(y - ry)), bottom = min(height - 1 - half, Int(y + ry))
       guard left <= right, top <= bottom else { return nil }
       func foreground(_ u: Int, _ v: Int) -> Bool {
         let value = Int(image[v * pitch + u])
         let old = Int(reference[v * width + u])
+        if smallBall { return value >= 50 && value - old > 18 && 4 * value >= white + 3 * old }
         return value >= 90 && value - old > 16 && 2 * value >= white + old
       }
       var best: StrikeSample?
@@ -445,8 +485,8 @@ extension StrikeTracker {
           // A filled disk has mean squared radius d²/8. A streak or
           // disconnected reflections spread farther around their centroid.
           let variance = Double(square) / area - dx * dx - dy * dy
-          guard diameter > 0.72 * d, diameter < 1.65 * d,
-            variance < 1.4 * diameter * diameter / 8 else { continue }
+          guard diameter > (smallBall ? 0.55 : 0.72) * d, diameter < 1.65 * d,
+            variance < (smallBall ? 1.9 : 1.4) * diameter * diameter / 8 else { continue }
           let ball = StrikeSample(x: Double(i) + dx, y: Double(j) + dy,
             diameter: diameter, time: time)
           if let value = score(ball), value < cost {

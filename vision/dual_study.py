@@ -1,5 +1,8 @@
 """Freeze both camera variants before opening paired synthetic test scores."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -55,6 +58,12 @@ def examples(folder, split):
 
 
 def fit(folder, source, flight_path):
+    from vision.scene_policy import deprecated
+
+    deprecated("dual_study.fit")
+
+
+def _fit_archived(folder, source, flight_path):
     verify_rows(source, folder, ("train", "dev"))
     x, y = examples(folder, "train")
     dev, reference = examples(folder, "dev")

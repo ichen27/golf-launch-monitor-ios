@@ -6,6 +6,9 @@ estimated, with unknown error scales. Spin, carry, offline, camera poses and
 simulator timing are never input features. No approximate club mappings.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -171,6 +174,12 @@ def fit_shared(records, truth, folds):
 
 
 def train(root):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_shared.train")
+
+
+def _train_archived(root):
     import cv2
 
     cv2.setNumThreads(1)

@@ -1,5 +1,7 @@
 # Does a bigger model improve launch accuracy?
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 **The 37M hybrid returned the most accurate launches on fresh synthetic shots.** Model D passed 102 of 180 regulation strikes (56.7%). BallNet alone passed 88 (48.9%). The largest transformer passed 95. The hybrid improved 16 of the baseline failures and lost two passes. Its paired 95% bootstrap interval for the improvement was 3.3 to 12.2 percentage points. These results measure one short training run per design on one simulator.
@@ -82,7 +84,7 @@ The shot reports include matched gains and losses relative to BallNet. The inter
 
 Use Python 3.13 with the [vision dependencies](VISION.md). Use an empty study directory. The full run needs room for several gigabytes of inputs, model weights and optimizer state. The recorded run used an Apple M4 with 16 GB of unified memory. CPU execution is possible with `--device cpu` and will have different timing.
 
-The [research release](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/video-scaling-v0.1.0) contains the exact input archive and one checkpoint per model. The ensemble uses the mean of the teachers and has no additional checkpoint. Each checkpoint contains the architecture name, epoch and model state. Load trusted files with [restore](../vision/scale_train.py). All inference here runs offline.
+The [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/video-scaling-v0.1.0) contains the exact input archive and one checkpoint per model. The ensemble uses the mean of the teachers and has no additional checkpoint. Each checkpoint contains the architecture name, epoch and model state. Load trusted files with [restore](../vision/scale_train.py). All inference here runs offline.
 
 ```sh
 python3.13 -m venv .venv

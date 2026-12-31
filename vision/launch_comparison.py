@@ -1,4 +1,4 @@
-"""Score a complete, frozen round together. Output aggregate metrics only."""
+"""Deprecated archive. Score a complete, frozen round together. Output aggregate metrics only."""
 
 import argparse
 import json

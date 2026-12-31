@@ -1,5 +1,7 @@
 # Using video swing animations
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 A motion ID selects a body movement independently of the character, environment, lens and light. The [timing study](OMNI-LIBRARY.md) changes the clock on an existing swing. This path instead fits each visible golfer to a common 21-joint skeleton. It does not modify the iPhone tracker, physics model or training inputs.
 
 For paired hands and a moving club on the reference rig, use the [club animation and comparison workflow](VIDEO-CLUBS.md).

@@ -1,4 +1,4 @@
-"""Time sustained loss of the detected ball. No strike labels or trigger times."""
+"""Deprecated archive. Time sustained loss of the detected ball. No strike labels or trigger times."""
 
 import argparse
 import json

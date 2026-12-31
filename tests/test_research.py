@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from camera import predict, project, sample, train
+from camera import _train_archived as train
+from camera import predict, project, sample
 from evaluate import INPUTS, estimate_spin, read_records
 from flight import INITIAL, OUTPUTS, simulate
 

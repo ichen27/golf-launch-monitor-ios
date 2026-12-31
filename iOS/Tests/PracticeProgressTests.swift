@@ -23,6 +23,43 @@ final class PracticeProgressTests: XCTestCase {
     XCTAssertEqual(club.withinFive, stats.withinFive)
   }
 
+  func testRecentTensUseOneUnroundedWindowAverage() throws {
+    // All twenty recent carries average 150.25. The older carry shifts the
+    // full-window mean to 151.25, making only the latest ten in range.
+    let newest = (0..<10).map { shot(-$0, 155.25) }
+    let previous = (10..<20).map { shot(-$0, 145.25) }
+    let shots = newest + previous
+    let partial = ClubCarry(id: iron, shots: Array(shots.prefix(19)))
+    XCTAssertNil(partial.comparison)
+    XCTAssertEqual(partial.recentCarries.map(\.date), partial.shots.reversed().map(\.date))
+    let exact = ClubCarry(id: iron, shots: shots)
+    XCTAssertEqual(exact.comparison?.previous, 10)
+    XCTAssertEqual(exact.comparison?.latest, 10)
+    let result = PracticeProgress(shots + [shot(-20, 171.25), shot(0, 100, foam: true)],
+      weeks: 4, now: monday, calendar: calendar)
+    let club = try XCTUnwrap(result.clubs.first)
+    XCTAssertEqual(club.average, 151.25)
+    XCTAssertEqual(club.recentCarries.map(\.date), shots.reversed().map(\.date))
+    XCTAssertEqual(club.comparison?.previous, 0)
+    XCTAssertEqual(club.comparison?.latest, 10)
+  }
+
+  func testMissingLatestTraceNeverHighlightsAnOlderShot() {
+    func traced(_ day: Int, _ end: CGPoint) -> PracticeShot {
+      PracticeShot(date: shot(day).date, club: iron, yards: 150, range: true,
+        path: [.zero, CGPoint(x: 60, y: 12), end])
+    }
+    let valid = traced(-1, CGPoint(x: 135, y: -2))
+    let broken = traced(-2, CGPoint(x: CGFloat.nan, y: 0))
+    let history = [shot(0), valid, broken] + (3...19).map { shot(-$0) } + [traced(-20, .zero)]
+    let club = ClubCarry(id: iron, shots: history)
+    XCTAssertFalse(club.latestHasFlight)
+    XCTAssertEqual(club.recentFlights.map(\.date), [valid.date])
+    XCTAssertEqual(club.recentCarries.count, 20)
+    XCTAssertTrue(ClubCarry(id: iron, shots: [valid]).latestHasFlight)
+    XCTAssertEqual(club.withinFive, 21)
+  }
+
   func testConsecutiveWeeksGraceAndDistinctLocalDays() {
     let prior = [-28, -14, -7, -7, -1].map { shot($0) }
     let before = PracticeProgress(prior, weeks: 4, now: monday, calendar: calendar)

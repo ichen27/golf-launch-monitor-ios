@@ -4,7 +4,7 @@
 
 ![Dimple Unity WebGL and Unreal Editor 5.9 at address](media/address.jpg)
 
-The left view is the [Dimple Unity WebGL range](Unity/README.md) at revision [10fc881](https://github.com/ichen27/golf-launch-monitor-ios/tree/10fc881). The right view is a **native Unreal Editor 5.9.0 capture** of a separately authored range on Apple M4 with Metal SM6. Differences in artwork, lighting, rendering path and capture resolution affect the result. This comparison cannot isolate engine quality or predict iPhone performance. Dimple gameplay remains unchanged.
+The left view is the [Dimple Unity WebGL range](Unity/README.md) at revision [10fc881](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/10fc881). The right view is a **native Unreal Editor 5.9.0 capture** of a separately authored range on Apple M4 with Metal SM6. Differences in artwork, lighting, rendering path and capture resolution affect the result. This comparison cannot isolate engine quality or predict iPhone performance. Dimple gameplay remains unchanged.
 
 Open [the gallery](media/index.html) from a checkout to play the synchronized video, step between shot phases and inspect full-size images. The complete media directory also works offline.
 
@@ -24,7 +24,7 @@ The 158 mph synthetic driver carries 235.5 yd. Its sampled 5.40 seconds of fligh
 
 [Course construction](course.py) and [the six plant models](vegetation.py) keep the artwork separate from the game. Review both angles of every piece before placing the scene. Check each tree's silhouette and branching, plant scale, sand lips, collars around the greens, shoreline, equipment dimensions and the distinction between short and long grass. Isolated models are framed individually. Connected terrain regions are reviewed in place without the rest of the scenery.
 
-The first pass led to changes to the cup rim, shoreline rocks, sand edges and mowing patterns. The second composition opened the Pacific horizon, spread the distant trees and softened the water. The first component sheets use [OpenGL](look.frag). The assembled Unreal scene uses [native materials](unreal/finishes.py), 19 editable terrain patches, two water surfaces, a headland and 11 instanced designs. The [Unreal guide](unreal/README.md) describes their assembly and the capture settings. The public archive supplies the full translated geometry and a script to build the level in the editor. The original OpenGL comparison is preserved at [52ec4b4](https://github.com/ichen27/golf-launch-monitor-ios/tree/52ec4b4/studies/cove).
+The first pass led to changes to the cup rim, shoreline rocks, sand edges and mowing patterns. The second composition opened the Pacific horizon, spread the distant trees and softened the water. The first component sheets use [OpenGL](look.frag). The assembled Unreal scene uses [native materials](unreal/finishes.py), 19 editable terrain patches, two water surfaces, a headland and 11 instanced designs. The [Unreal guide](unreal/README.md) describes their assembly and the capture settings. The public archive supplies the full translated geometry and a script to build the level in the editor. The original OpenGL comparison is preserved at [52ec4b4](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/52ec4b4/studies/cove).
 
 ## Reproduce
 

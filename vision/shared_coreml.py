@@ -5,6 +5,9 @@ encoded feature vectors and emit raw residuals. Keep preprocessing, the Swift
 collision calculation between networks and acceptance checks in the caller.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import sys
 from pathlib import Path

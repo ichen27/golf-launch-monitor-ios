@@ -20,7 +20,7 @@ These are 1748 × 804 Unity Editor renders at the iPhone 17 aspect ratio with in
 
 ## Reproduce the phone rendering pass
 
-The existing app uses [the course selection host at 4528d6a](https://github.com/ichen27/golf-launch-monitor-ios/tree/4528d6a). For this install its audio, detection assets, shot presets, shared flight solver and interface were retained. The renderer is from this branch. Keep signing, personal models and device artifacts outside the repository.
+The existing app uses [the course selection host at 4528d6a](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/4528d6a). For this install its audio, detection assets, shot presets, shared flight solver and interface were retained. The renderer is from this branch. Keep signing, personal models and device artifacts outside the repository.
 
 The [saved inputs](../capture/poses.json) contain 112 synthetic display messages from the bundled course and practice pages at that host revision. The harness intercepted the display messages at address, first contact, end of roll and next shot, using the preset club in calm daylight at sea level. Hole 4 adds driver shots aimed 4° and 5° left. Tour runs its own solver in Unity. The [session fixture](../capture/SessionProof.cs) adds 19 frames, including two shots aimed 3° left at 88% and 103% power.
 

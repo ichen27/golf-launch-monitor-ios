@@ -1,5 +1,7 @@
 # Measuring launch from a single calibrated camera
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 See [training coverage](TRAINING-COVERAGE.md) for current split requirements. Published results and archives use their original generators.
 
 **727 of 766 held-out regulation strikes passed (94.9%).** This is a synthetic benchmark with a calibrated camera and a known ball position. Real iPhone accuracy is unknown. The result covers launch speed and two angles. It does not establish carry, spin, distance or foam-ball accuracy.
@@ -10,7 +12,7 @@ A regulation strike passes only when **all three** absolute errors are within th
 
 ## Results
 
-The weights and solver were fixed at [0515974](https://github.com/ichen27/golf-launch-monitor-ios/commit/0515974) before scoring the reserved set. All three holdout runs use the same shots. The interval is a 95% Wilson interval over binary outcomes within this simulated shot mix. It cannot account for a gap between the simulator and real cameras.
+The weights and solver were fixed at [0515974](https://github.com/ichen27/physics-informed-ml-golf-sim/commit/0515974) before scoring the reserved set. All three holdout runs use the same shots. The interval is a 95% Wilson interval over binary outcomes within this simulated shot mix. It cannot account for a gap between the simulator and real cameras.
 
 | Evaluation | Passes | Rate | 95% interval | No-reads |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,7 +54,7 @@ python -m vision.ios_trajectory "$D" iOS/Fixtures
 
 ## Try one shot without any training data
 
-Use Python 3.13 from the repository root. This downloads two state dictionaries and one synthetic burst from the [research release](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/trajectory-v0.1.0).
+Use Python 3.13 from the repository root. This downloads two state dictionaries and one synthetic burst from the [research release](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/trajectory-v0.1.0).
 
 ```sh
 python3.13 -m venv .venv
@@ -60,7 +62,7 @@ source .venv/bin/activate
 python -m pip install -r requirements-vision.txt
 D=private/trajectory-demo
 mkdir -p "$D"
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/trajectory-v0.1.0
+URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/trajectory-v0.1.0
 for f in dense-15.pt precision.pt burst.zip; do
   curl -fLsS "$URL/$f" -o "$D/$f"
 done

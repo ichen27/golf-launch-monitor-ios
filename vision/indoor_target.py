@@ -127,6 +127,12 @@ def examples(rgb, view, center):
 
 
 def fit(packs):
+    from vision.scene_policy import deprecated
+
+    deprecated("indoor_target.fit")
+
+
+def _fit_archived(packs):
     """Train the same classifier and seed schedule on all three mixtures."""
     models = {}
     for arm in ARMS:

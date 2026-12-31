@@ -77,10 +77,25 @@ struct MatStrip {
   }
 
   // CGImage is always in raw sensor coordinates. Rotate only the samples
-  // and the vanishing point for Behind. All returned marks stay raw.
+  // and the projected heading. All returned marks stay raw.
   static func fitPortrait(_ frame: CGImage, calibration c: Calibration, forward: V3) -> MatStrip? {
     guard c.up.x < -0.7, let gray = pixels(frame) else { return nil }
-    return search(c, forward: forward, portrait: true) { x, y in Int(gray[(539 - x) * 960 + y]) }
+    return search(c, forward: forward, scan: .behind) { x, y in Int(gray[y * 960 + x]) }
+  }
+
+  /// For Lead, rotate only the scan so the tapped direction runs toward
+  /// decreasing rows. The camera can face across or even slightly into play.
+  static func fitLead(_ frame: CGImage, calibration c: Calibration, forward: V3) -> MatStrip? {
+    guard c.up.y > 0.2, c.up.z < 0, let first = c.matStart,
+      abs(c.target.x - first.x) >= 90, let gray = pixels(frame) else { return nil }
+    let scan: Scan = c.target.x > first.x ? .leadRight : .leadLeft
+    guard let strip = search(c, forward: forward, scan: scan, level: { x, y in
+      Int(gray[y * 960 + x])
+    }) else { return nil }
+    let dx = strip.center.far.x - strip.center.near.x
+    guard abs(dx) >= 90, abs(strip.center.far.y - strip.center.near.y) <= abs(dx) * 0.6
+    else { return nil }
+    return strip
   }
 
   private static func pixels(_ frame: CGImage) -> [UInt8]? {
@@ -95,7 +110,7 @@ struct MatStrip {
 
   static func fit(_ c: Calibration, level: (Int, Int) -> Int) -> MatStrip? {
     guard let pose = try? c.solve(), pose.sensitivity <= 2,
-      let strip = search(c, forward: pose.forward, portrait: false, level: level)
+      let strip = search(c, forward: pose.forward, scan: .trail, level: level)
     else { return nil }
     var candidate = c
     candidate.matStart = strip.center.near
@@ -104,21 +119,41 @@ struct MatStrip {
     return strip
   }
 
+  private enum Scan {
+    case trail, behind, leadRight, leadLeft
+
+    func upright(_ p: Pixel) -> Pixel {
+      switch self {
+      case .trail: return p
+      case .behind, .leadLeft: return Pixel(539 - p.y, p.x)
+      case .leadRight: return Pixel(p.y, 959 - p.x)
+      }
+    }
+
+    func raw(_ p: Pixel) -> Pixel {
+      switch self {
+      case .trail: return p
+      case .behind, .leadLeft: return Pixel(p.y, 539 - p.x)
+      case .leadRight: return Pixel(959 - p.y, p.x)
+      }
+    }
+  }
+
   private static func search(
-    _ c: Calibration, forward: V3, portrait: Bool, level: (Int, Int) -> Int
+    _ c: Calibration, forward: V3, scan: Scan, level: (Int, Int) -> Int
   ) -> MatStrip? {
     guard c.matStart != nil, c.screenEdge != true, c.k1 == 0,
       (0...959).contains(c.ball.x), (0...539).contains(c.ball.y),
       (100...4000).contains(c.focal), abs(simd_length(forward) - 1) < 0.01,
-      abs(simd_length(c.up) - 1) < 0.02 else { return nil }
-    func upright(_ p: Pixel) -> Pixel { portrait ? Pixel(539 - p.y, p.x) : p }
-    func raw(_ p: Pixel) -> Pixel { portrait ? Pixel(p.y, 539 - p.x) : p }
-    let anchor = upright(c.ball)
+      abs(simd_length(c.up) - 1) < 0.02, abs(simd_dot(c.up, forward)) < 0.001 else { return nil }
+    let anchor = scan.upright(c.ball)
     let across = simd_normalize(simd_cross(c.up, forward))
-    let width = portrait ? 540 : 960
-    let jump = portrait ? 2 : 3
+    let width = scan == .trail ? 960 : 540
+    let height = scan == .trail ? 540 : 960
+    let jump = scan == .trail ? 3 : (scan == .behind ? 2 : 5)
     let half = Double(30 * jump)
-    let top = min(portrait ? 839 : 359, max(0, Int(anchor.y) - (portrait ? 60 : 25)))
+    let offset = scan == .trail || scan == .behind ? 25 : 30 * jump
+    let top = min(height - 1 - 60 * jump, max(0, Int(anchor.y) - offset))
     let middle = Double(top) + half
     // The broad step tolerates textured turf. A narrower step localizes
     // high-contrast edges that otherwise give several headings the same
@@ -126,18 +161,26 @@ struct MatStrip {
     var contrast = [Int](repeating: 0, count: 61 * width)
     var sum = [Int](repeating: 0, count: width + 1)
     for row in 0...60 {
-      for x in 0..<width { sum[x + 1] = sum[x] + level(x, top + jump * row) }
+      for x in 0..<width {
+        let p = scan.raw(Pixel(Double(x), Double(top + jump * row)))
+        sum[x + 1] = sum[x] + level(Int(p.x), Int(p.y))
+      }
       for x in 10...(width - 10) {
         let change = (sum[x + 10] - sum[x + 2]) - (sum[x - 2] - sum[x - 10])
         let local = (sum[x + 3] - sum[x]) - (sum[x] - sum[x - 3])
         contrast[width * row + x] = max(-240, min(240, change)) + max(-180, min(180, local))
       }
     }
-    func vanishingPoint(_ degrees: Double) -> Pixel? {
+    // Project a direction homogeneously. Its vanishing point is infinite
+    // for a perfectly side-on shot. Dividing by axis.z would lose that case.
+    let principal = scan.upright(Pixel(479.5, 269.5))
+    func projected(_ degrees: Double) -> V3? {
       let axis = forward + across * tan(degrees * .pi / 180)
-      guard axis.z > 0.1 else { return nil }
-      let p = upright(c.project(axis))
-      return p.y < Double(top) - 10 ? p : nil
+      let offset = scan.upright(Pixel(479.5 + c.focal * axis.x, 269.5 - c.focal * axis.y))
+      let dx = offset.x - principal.x + principal.x * axis.z
+      let dy = offset.y - principal.y + (principal.y - middle) * axis.z
+      guard dy < -(half + 10) * abs(axis.z), dy < -1 else { return nil }
+      return V3(dx, dy, axis.z)
     }
     func edge(_ x: Double, _ slope: Double, _ degrees: Double) -> Edge {
       Edge(near: Pixel(x + slope * half, middle + half),
@@ -147,9 +190,9 @@ struct MatStrip {
     var bestLeft = 0, bestRight = 0
     for halfDegrees in -24...24 {
       let degrees = Double(halfDegrees) / 2
-      guard let vp = vanishingPoint(degrees) else { continue }
+      guard let vp = projected(degrees) else { continue }
       for x in stride(from: 12.0, through: Double(width - 12), by: 3.0) {
-        let slope = (x - vp.x) / (middle - vp.y)
+        let slope = (vp.x - x * vp.z) / vp.y
         guard x - abs(slope) * half >= 10, x + abs(slope) * half <= Double(width - 10) else { continue }
         let offset = x + slope * (anchor.y - middle) - anchor.x
         guard abs(offset) >= 15 else { continue }
@@ -175,11 +218,11 @@ struct MatStrip {
       abs(left.degrees) < 12, abs(right.degrees) < 12,
       right.far.x - left.far.x >= 60, right.near.x - left.near.x >= 60 else { return nil }
     let degrees = (left.degrees + right.degrees) / 2
-    guard let vp = vanishingPoint(degrees) else { return nil }
+    guard let vp = projected(degrees) else { return nil }
     let x = (left.near.x + left.far.x + right.near.x + right.far.x) / 4
-    let center = edge(x, (x - vp.x) / (middle - vp.y), degrees)
+    let center = edge(x, (vp.x - x * vp.z) / vp.y, degrees)
     func sensor(_ e: Edge) -> Edge {
-      Edge(near: raw(e.near), far: raw(e.far), degrees: e.degrees)
+      Edge(near: scan.raw(e.near), far: scan.raw(e.far), degrees: e.degrees)
     }
     return MatStrip(left: sensor(left), right: sensor(right), center: sensor(center), original: c)
   }

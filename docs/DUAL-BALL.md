@@ -1,5 +1,7 @@
 # Ball tracking for two camera positions
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 The [paired detector](../vision/dual_ball.py) adapts DenseBall and PrecisionNet to short grayscale impact windows from two physical camera positions. Portrait shows the golfer’s trail-arm profile. The nominal lens position is 2.50 m behind the ball, 0.48 m toward the player and 0.90 m above the hitting surface. Aim downrange parallel to the target line with a 3° downward tilt. Horizontal looks downrange from about 18° off the target line. The positions change alongside the sensor orientation. A difference in shot accuracy cannot be attributed to rotation alone.
 
 ## Run a paired experiment

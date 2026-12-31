@@ -1,5 +1,8 @@
 """Compatibility imports for vision.models.experimental.clubnet."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 from vision.models.experimental.clubnet import (
     CENTER,
     SPREAD,

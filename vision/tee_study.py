@@ -1,5 +1,8 @@
 """Plan independent, paired regulation-ball impact windows for the whole picker."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import hashlib
 import json

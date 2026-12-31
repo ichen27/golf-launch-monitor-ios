@@ -5,6 +5,9 @@ same header and pixel buffers. No seed, reference data or marking flag is sent
 to inference. Optical spin is disabled for both to isolate the marks' effect.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import os

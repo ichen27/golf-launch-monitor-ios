@@ -1,5 +1,8 @@
 """ClubNet. Localize the head before impact, then learn delivery from its timed track."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 from pathlib import Path
 
@@ -105,6 +108,12 @@ def training_data(folder):
 
 
 def train(folder, out, device, epochs):
+    from vision.scene_policy import deprecated
+
+    deprecated("clubnet.train")
+
+
+def _train_archived(folder, out, device, epochs):
     torch.manual_seed(73)
     torch.set_num_threads(3)
     x, center, rows = training_data(folder)

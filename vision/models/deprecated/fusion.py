@@ -1,5 +1,8 @@
 """Deprecated. Foam-to-regulation fusion using predicted delivery on separate synthetic swings."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 from pathlib import Path
@@ -31,6 +34,12 @@ def sample(club, n, seed):
 
 
 def train(out):
+    from vision.scene_policy import deprecated
+
+    deprecated("fusion.train")
+
+
+def _train_archived(out):
     club = load_club(out)
     inputs, y, anchor = sample(club, *PAIRS["fusion-train"][:2])
     test, ref, prior = sample(club, *PAIRS["fusion-test"][:2])

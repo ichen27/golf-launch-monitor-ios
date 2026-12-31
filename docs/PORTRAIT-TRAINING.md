@@ -1,5 +1,7 @@
 # Trail-arm portrait analysis in Dimple
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 For current capture, follow [Behind setup](../iOS/README.md#remember-camera-settings) and choose the club during play. [Record only](../iOS/README.md#continuous-recording-for-field-tests) saves a continuous take without waiting for a trigger. The following training and replay procedures describe the earlier detector. The [three-position camera pack](RTX-LIVE.md) adds another path when installed.
 
 ## Training setup

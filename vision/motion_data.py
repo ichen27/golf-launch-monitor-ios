@@ -1,5 +1,8 @@
 """Matched native sensor windows. Training, development and evaluation use separate swings."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import copy
 import json

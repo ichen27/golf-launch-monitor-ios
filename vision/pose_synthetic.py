@@ -5,6 +5,9 @@ All conditions share the same images and known calibration. The label is the
 sampled contact in the renderer face frame. This tests pose only, not spin.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import json
 
 import numpy as np

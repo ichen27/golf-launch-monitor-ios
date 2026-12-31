@@ -1,5 +1,7 @@
 # Validate shared impact on held-out phone shots
 
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
 Use this offline scorer to check a frozen model against independent measurements from the **same physical strikes**. It reads a local CSV and the selected `shot.json` files. It does no training, inference or networking. Keep the recordings, roster and reports private.
 
 ## Collect and pair

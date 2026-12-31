@@ -1,7 +1,7 @@
 """Fit one Behind video head from a preflighted, training-only JSONL file.
 
 Check the source inventories together with vision.measurement_splits first.
-Use separate files and exports for rendered passes and real camera sessions.
+Only dated camera sessions are accepted. Unverified rendered rows are deprecated.
 """
 
 import argparse
@@ -57,10 +57,15 @@ def _training_rows(source):
                 raise ValueError("Expected a unique nonempty string id")
             seen.add(key)
             stamp = row["day"]
-            if not isinstance(stamp, str) or (
-                stamp != "rendered" and date.fromisoformat(stamp).isoformat() != stamp
+            if stamp == "rendered":
+                from vision.scene_policy import deprecated
+
+                deprecated("unverified Behind renders")
+            if (
+                not isinstance(stamp, str)
+                or date.fromisoformat(stamp).isoformat() != stamp
             ):
-                raise ValueError("Expected a YYYY-MM-DD day or rendered")
+                raise ValueError("Expected a YYYY-MM-DD day")
             if day is not None and day != stamp:
                 raise ValueError("Mixed training days")
             day = stamp

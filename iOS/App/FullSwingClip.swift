@@ -314,6 +314,9 @@ struct FullSwingClip: Codable, Identifiable {
     // For a sustained cover, the reveal is a search hint. Retain the
     // interval back to the last visible ball, relative to the same clock.
     var coverSeconds: Double?
+    // Set only by the live ball tracker after the locked ball has gone
+    // and the exposed mat stays clear. Older clips have no such evidence.
+    var observedDeparture: Bool?
     // Microphone peak minus the trigger hint on the capture session clock.
     // The clip stores no waveform, host timestamp or inferred contact label.
     var soundDeltaSeconds: Double?
@@ -336,6 +339,8 @@ struct FullSwingClip: Codable, Identifiable {
     // The writer reports progress roughly once a second. This is a
     // review bookmark, never a frame-accurate change in calibration.
     var lastProgressBeforeMountChange: Double?
+    // Also retained here for readers of the original continuous-take schema.
+    var stereoTrial: StereoTrial?
   }
   var continuous: Continuous?
 
@@ -345,7 +350,9 @@ struct FullSwingClip: Codable, Identifiable {
     guard recording, !mountChanged, continuous == nil || up != .zero else { return }
     mountChanged = true
     capture.groundScan = nil
+    capture.stereo?.invalidate("Mount changed during capture.")
     if continuous != nil {
+      continuous?.stereoTrial?.invalidated = true
       let progress = continuous?.timing?.seconds ?? 0
       continuous?.lastProgressBeforeMountChange = progress
     }
@@ -378,6 +385,9 @@ struct FullSwingClip: Codable, Identifiable {
     if continuous != nil {
       return ["Record only", club, position, "\(capture.fps) fps"]
         .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    if impactPosition == .lead, let lens = capture.leadOptics {
+      return "\(club) · Lead · \(lens.label)"
     }
     return "\(club) · \(impactPosition?.rawValue ?? mount.rawValue.capitalized)"
   }

@@ -1,6 +1,8 @@
 # SwingScope launch benchmark v1
 
-[Download the clips and calibration files](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/launch-benchmark-v1) · [File hashes](../examples/benchmark/SHA256SUMS) · [Development results](../examples/benchmark/dev-scores.json) · [Held-out coverage](../examples/benchmark/test-lock.json)
+> **Deprecated for model use.** The historical environments, model exports and commands below are archived. Use the [current model sources and build instructions](ENVIRONMENTS.md).
+
+[Download the clips and calibration files](https://github.com/ichen27/physics-informed-ml-golf-sim/releases/tag/launch-benchmark-v1) · [File hashes](../examples/benchmark/SHA256SUMS) · [Development results](../examples/benchmark/dev-scores.json) · [Held-out coverage](../examples/benchmark/test-lock.json)
 
 Use these exact clips for every new post-shot launch comparison. A model sees a calibrated 240 fps burst from a single fixed camera. Its job is to return initial ball speed, elevation and signed horizontal direction, or abstain. A missed reading costs a strike. Giving a reading on a practice swing counts as a false launch.
 
@@ -55,7 +57,7 @@ Install the [vision requirements](VISION.md) and the two [released checkpoints](
 python -m pip install -r requirements-vision.txt
 D=private/launch-dev
 mkdir -p "$D"
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/launch-benchmark-v1
+URL=https://github.com/ichen27/physics-informed-ml-golf-sim/releases/download/launch-benchmark-v1
 for name in dev-inputs.json dev-1.zip; do curl -fLsS "$URL/$name" -o "$D/$name"; done
 grep '  dev-' examples/benchmark/SHA256SUMS > "$D/checks"
 (cd "$D" && shasum -a 256 -c checks && unzip -qo dev-1.zip)

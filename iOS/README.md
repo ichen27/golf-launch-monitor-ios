@@ -1,16 +1,18 @@
 # SwingScope recorder
 
+**[Current camera and spin exports](../docs/ENVIRONMENTS.md)** supersede older packaging examples. All other synthetic environments and their model files are deprecated.
+
 The app appears on the iPhone as **Dimple**. See [Brand](#brand) for the mark, colors and type.
 
-For the Behind, Trail and Lead models, follow the [Omniverse setup and rollback instructions](../docs/RTX-LIVE.md). Set `DIMPLE_RTX_DIR` at build time to the sealed private pack and keep the original models available. Builds without the pack use the original camera path.
+**Deprecated.** The older [three-camera RTX pack](../docs/RTX-LIVE.md) and its fallback exports cannot be included in current builds.
 
 On **Play**, choose **Range**, **Play a Course**, **Closest to the Pin** or **Shot Lab**. For a course, preview holes and set the round options before tapping **Choose position**. Under **Position**, choose where the phone will be mounted. For the upright **Behind** view use the [guided camera setup](#remember-camera-settings). The [horizontal instructions](#play-a-swing) cover Trail and Lead.
 
-Open **More** for [**Record only**](#continuous-recording-for-field-tests), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
+Open **More** for [**Record only**](#continuous-recording-for-field-tests), [**Camera Lab**](#camera-lab), **Settings** and **Arc Lab**. Export a shot through the share sheet and import it into [Arc Lab](../docs/ENGINE.md).
 
 Use a fixed iPhone to play **Range**, **Play a Course** or **Closest to the Pin**. The camera estimates the launch. The app simulates the rest of the flight, including carry, lateral movement and roll. Camera accuracy, trigger reliability and end-to-end latency still need real-device measurements.
 
-[Active models and club tracking](../vision/models/README.md) · Set `SWINGSCOPE_EXPERIMENTS=YES` with a local Delivery.bin export to enable club-based foam scoring and club review. Without it foam launches are saved unscored.
+The earlier [Delivery model](../vision/models/README.md) is deprecated. Its club-based foam scoring and review are unavailable without a validated replacement. Foam shots can still be recorded.
 
 [Browse the simulator screenshots](../examples/ios/README.md)
 
@@ -28,17 +30,122 @@ The greeting and handicap come from the current profile. Guest has no assumed na
 
 Choose four, eight or twelve calendar weeks including this week on **Progress**. Tap a club to feature it on **Play**. Averages use that window, with regulation and projected foam carries listed separately. Play highlights the newest flight in orange and shows up to eleven older paths in gray. After five qualifying shots, the consistency line counts carries within five yards of the unrounded mean.
 
+**Progress** shows the latest estimated carry alongside the average. The flight chart uses available traces from the latest 20 qualifying shots. When the latest trace is missing, earlier traces stay gray. Tap the chart for coverage and dated carries. A missing trace does not remove an otherwise valid carry from the statistics.
+
+**Carry consistency** shows up to 20 shots from oldest to newest. Filled orange dots fall within five yards of the selected club and ball average for the whole date window. The count covers all qualifying shots in that window. At 20 shots, compare the latest ten and the preceding ten against that same average. Tap for details. A change between two small groups does not establish lasting improvement.
+
+Scroll down for your challenge and club distances. Tap a club to bring its charts back into view. The weekly goal, streak and calendar count practice across all clubs. Tap the calendar to see qualifying shot counts by day.
+
 A qualifying shot belongs to the current library, has a known club and a valid captured launch and carry. The summary omits preview sessions, examples, manual or imported launches, mulligans, pending strokes, failed captures and review-only attempts. Counts can be lower than the totals in Me or Sessions. These are model estimates and can include different playing conditions.
 
 **Start challenge** fixes the selected club’s rounded mean as the target. Select the same club and ball in Range. The next ten qualifying Range carries after confirmation count across sessions, even if you leave setup and return later. Aim for eight within five yards of the target. Check progress or end the challenge on **Progress**. Only one challenge per library is active. This practice drill does not establish five-yard measurement accuracy.
 
+## Automatic ball calibration in Play
+
+1. Open a Play mode and choose **Behind**, **Trail** or **Lead**. Tap **Set up with ball** and use **Regulation**. In Behind, mount the phone upright with the charging port down. In either side view, turn the top edge left and follow the level. The specialized Close Trail mount and foam mode use different setup instructions.
+2. Place one white regulation ball directly on a level mat **without a tee**. Use the dashed guide. In Behind, tap the mat to move the box. In the side views, tap the ball center if the solid ring misses. Stabilize the stand and wait for six consistent measurements.
+3. Behind asks you to confirm **Use height and align target**. The side views apply the measured height automatically. Confirm the source reads **Ball**, then mark both ends of the same long mat edge pointing downrange. Use **Check mat edges** if both edges are visible. Check that both yellow lines follow the correct edges before accepting.
+4. Move the ball within the box or set a tee for the shot. Choose the actual club and tee setting. Restart setup after moving the phone. For field collection and interpretation, see [Live 3D capture](../docs/LIVE-3D.md) and [ball height and mat direction](../docs/SIDE-CALIBRATION.md).
+
+The same 240 fps camera supplies setup and shot video. The app uses a 42.67 mm diameter, the observed outline and gravity to estimate the vertical drop to the bottom of the ball. A tee under the calibration ball makes the result too low. Six samples must agree within 10 mm for Behind or the larger of 15 mm and 1.5% for the sides. This checks repeatability. Version 12 (Behind), 13 (Main on the sides) and 14 (Lead Ultra Wide) save numeric evidence in `capture.stereo.trial.ballSetup`. The app discards setup images.
+
+For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode build setting `DIMPLE_FLIGHT_DETECTOR` pointing to the private export. Older packs and regressors are deprecated and excluded from builds. **Record only** continues recording independently of shot detection.
+
+## Lead at 0.5× and 240 fps
+
+See [measured coverage and limitations](../docs/LEAD-RESULTS.md) and the [first-session guide](../docs/FIELD-LIVE-3D.md#first-session-with-the-ultra-wide-camera).
+
+Regulation **Lead** in Play requests the physical Ultra Wide lens at 1920 × 1080 and 240 fps. If that format is unavailable, setup shows **1× Main**. You can also choose Main for comparison. Changing lenses clears aim and calibration. Stereo, AR and foam use Main.
+
+- Start in **Shot Lab**. Turn the top edge left, mount the phone across from you clear of the swing and shot, aim about 45° down and level the long edge. Leave about two thirds of the view open toward the target. Use bright, even light.
+- Start with a white regulation ball directly on the mat. Once the height locks, align the target, set the club and enter the tee gap for the shot in **Setup**. During a session, select the club first, reopen the club picker and use **Tee → Apply** to change its saved gap. Wait for **Ready**. The camera shortens its exposure for motion once armed. Add light if the image becomes too dark. Try high-contrast colored balls after checking white.
+- To compare with TrackMan, follow the [field attempt log and pairing check](../docs/FIELD-LIVE-3D.md#pair-lead-attempts-with-trackman). Keep an ordered record of the club, ball color, tee gap, time and reference result for **every** attempt. Include missed triggers and no-reads in the count. Start with a short set and check that the videos open before continuing.
+- In **Sessions**, open the filmstrip for the 960 × 540 impact frames and the play icon for the matching color clip when available. A triggered burst requests a 1080p review movie from the compressed video buffer even on a no-read. A missed trigger creates no burst. Video storage can fail independently of the burst. Check **Clips** for saved movies.
+
+Set `DIMPLE_LEAD_TEMPORAL=/private/path/LeadTemporal.json` when building with Xcode. A missing model leaves 0.5× available for collecting unscored attempts in Shot Lab. Scored modes require the model and a spin estimate. Accuracy on real Ultra Wide swings needs independent testing.
+
+The 0.5× setup uses the frame lens matrix when available. Otherwise it estimates focal length from the active format's field of view and assumes a centered principal point. The `leadOptics` field records the source, format, distortion correction state and intrinsics in unrotated 960 × 540 pixel centers. Burst metadata includes `frameOptics`, sensor timestamps, shutter duration, ISO, exposure offset and the source of the rolling-shutter estimate. The 3 ms readout is a prior. The color clip and burst share a UUID in separate `FullSwings` and `Strike` directories. The burst's `requestedClipID` records the request. Verify the corresponding `swing.mov` and its clock before training.
+
+## Stereo calibration in Play
+
+1. For a separate height measurement choose **Other ways to set height → Use stereo** on the side, or **Cancel** then **Stereo check** in Behind. The [AR mat scan](#optional-3d-mat-scan) and manual height are also available. Behind foam and Close Trail still offer their original stereo setup.
+2. Mount the phone in its final position with the hitting surface visible. Leave the stand still while the phone checks Main and Ultra Wide, then returns to Main at 240 fps. A ruler and an AR sweep are optional. The check samples the visible surface beyond the hitting box. A small foreground object can be an outlier. A broad second surface, reflections or low texture can make the result unreliable.
+3. Check the stereo height, place the hitting zone and complete the position’s usual target alignment. Close Trail still requires the specified mount and forward angle. If calibration fails, retry or use manual setup. Stereo never replaces your remembered manual height.
+4. Leave the stand in place for the session. Each saved live attempt gets its own copy of the current calibration evidence. Repeat setup after moving the phone, even if tilt and roll look unchanged. Gravity cannot detect a level slide or a pan.
+
+In horizontal Play setup, turn the top edge of the phone to the left. Follow the arrow over the preview. Two arrows adjust downward tilt. A single arrow identifies the end to raise. When the bar turns green, keep the stand still. A green level means the phone angle is ready. Wait for the measured stereo height before aiming. **Use manual height** switches to manual setup.
+
+Lead with Main accepts 45–75° down. Lead with Ultra Wide accepts 33–75° down. Close Trail needs 52.38° down within 3°. Both use a ±1.5° roll limit. Standard Trail uses its own more upright camera position. Each guide uses that position’s capture rules.
+
+The setup uses three synchronized pairs and checks surface agreement across frames and regions. It then checks the 1080p Main view against setup landmarks, gravity and a short measurement of delivered frame times. A matched view alone cannot supply a height. Verified height and focal length set the scale of the camera geometry. The existing impact models and their training ranges still apply. A single high-speed view cannot directly measure every airborne depth, club point or body joint.
+
+### Reviewing and exporting a shot
+
+Open **Data → Stereo calibration** on a saved shot or view the calibration in Behind clip review. The check ID links the shot to a numeric report under `Documents/StereoChecks`. Stereo setup images and audio are discarded. The saved video or burst remains the source for replay. A missing trigger can still leave a swing unsaved. Use [continuous recording](#continuous-recording-for-field-tests) when measuring detection coverage.
+
+- `capture.stereo` on shots and clips and `stereo` in impact metadata contain the position, original manual height when available, trial, capture gravity and any invalidation reason. The trial includes the paired lens matrices, relative rotations, baseline, timestamps, floor fits, image agreement and Main cadence. Older and non-stereo records can omit this field.
+- When a resting ball is localized, `address` stores its 960 × 540 sensor pixel, tee clearance, radius, estimated center and ground point in meters relative to the camera. The axes point right, up and forward in the unrotated sensor frame. The raw paired camera transforms use a downward image Y axis. Target axes require a known heading. Missing observations stay absent.
+- A rejected or expired trial is useful for measuring failure rates. Do not treat a height inside a failed fit as applied calibration. Compare independent remounts and reference measurements before relying on absolute accuracy.
+
+### Review in 3D
+
+Use **Play → Range** and complete ball, stereo or AR setup and target alignment. Select the actual club. Frame one golfer with both feet, hands, club and ball visible. Leave the stand fixed and save a swing. Close the live camera, then open the saved shot in **Data → Review in 3D**. The same review is available from the shot editor, individual Behind clips and Saved impacts. Drag to orbit, select a fixed view or scrub the slider. **Near impact** slows the launch window. **Full window** shows the available motion up to 850 ms before and 480 ms after the event. A short impact burst covers much less time.
+
+A saved attempt needs a camera setup, a resting ball, original frames and usable timing. New 3D records can also retain an explicitly entered height. The report labels that source as manual. Automatic analysis runs one attempt at a time after camera release while the app is active. Reopening review can build a missing report after a restart. Skipped setup, continuous takes and video without a located event can lack a reconstruction. A no-read may still have usable measurements. Retain missing tracks when evaluating coverage.
+
+- **White ball** uses timed image centers and a gravity model anchored at the resting center. Behind may follow the ball beyond the original crop while the images agree. The path ends at the supported samples. A dashed path means depth is sensitive to small image errors. The review withholds launch values for those fits. A solid path can still be wrong if the setup is wrong.
+- **Orange shaft** connects a detected clubhead to a grip inferred from both wrists. It assumes a straight shaft with a grip-to-head length based on club selection. Competing depths, an unknown club or hidden wrists can leave the shaft unavailable. The tracker never forces contact.
+- **Teal joints** combine single-person 3D pose, 2D visibility and repeated foot support. Body scale assumes a planted ankle center 8 cm above the mat. A raised heel is allowed. Close views often omit the feet.
+
+Use the share icon in the 3D sheet to export the numeric `swing-3d-v1.json` saved beside the source. This contains no frames. Keep it with the recording and its calibration metadata using `shotID` and `trialID`. The source image observations use unrotated 960 × 540 pixel centers. Times are seconds relative to the event on the source clock. The event can be a trigger or departure frame. Fitted contact can differ. Observation confidence is a detector score or a tracking weight, including fixed weights of 0.75 for archived head points and 0.8 for burst ball points. It does not measure depth accuracy.
+
+Camera XYZ is in meters right, up and optical forward from the active lens. When an independent aim exists, `target` also expresses each track in meters downrange, right and above the mat, with zero on the floor under the resting ball. Without aim the replay is camera-relative. Use `flightDepthUncertain`, `notes`, sampling counts and fit diagnostics when interpreting results. Stereo uses two cameras during setup. AR tracks the chosen surface during a sweep. Each swing uses one high-speed stream. Review does not change scoring, carry, spin or the flight used by the game.
+
+For regression checks run `bash ci/mat-scan.sh` on a Mac with Xcode and an iPhone simulator runtime. To reproduce the optional diagnostic, set `DIMPLE_AIRBORNE_SWEEP=1` in the test process and run `AirborneTrackTests/testSyntheticViewSweep`. The sweep uses synthetic center noise, gaps and mild drag with exact geometry for four viewpoints. Of 384 launches, 335 met all three development limits with 50 ms available and 226 did so with 23 ms. The limits are 3 mph for speed and 1.5° each for direction and elevation. All Behind fits triggered the sensitivity warning in this sweep. These results measure the solver on constructed inputs. Validate real camera coverage, delivery and timing separately using independent remounts, launch monitor readings and a calibrated second view.
+
+### What the check measures
+
+If Main supplies its 240 fps intrinsic matrix, the check uses that measurement. With only a nominal field of view, it tests whether the pixels agree with the fixed 1× Main view measured at setup. This requires stable setup optics and matched 1080p framing, with tighter motion limits and landmarks near the edges. No image shift or zoom is fitted. Reports from version 2 onward keep the nominal comparison in `nominalHandoff` for diagnosis. The `measuredIntrinsics` flag stays false in this case.
+
+Version 8 uses the same Main camera exposure policy as Behind when checking the 240 fps view in all positions. The default setup limit is 2 ms. A selected 1 ms limit stays in effect. After the comparison, the camera restores the shot exposure, including the short shutter used for impact tracking. The report includes measured shutter duration and ISO for the comparison frame when available.
+
+If Main starts at 240 fps but its initial timing window misses the required rate, the check can measure one more complete window. The first window remains in the report as `startupCadence`. A slow second window, a 120 fps format or corrupt timestamps still fail. The floor estimate is applied only when the view and timing checks pass.
+
+Version 7 resets the exposure limit during horizontal 30 fps setup. If automatic exposure keeps reporting an adjustment, both lenses must show stable shutter duration and ISO over ten readings spanning at least 290 ms. The `stableExposurePairs` counter shows how many pairs required that check. The 240 fps camera reapplies its own exposure limit.
+
+For a downward Standard Trail view with a dense grid, the fit can correct up to 0.4% relative horizontal image scale. It also checks for abrupt disparity changes across adjacent bands, since a step can look like a change in camera height. The sparse control retains the original fit. A smooth or untextured change in floor height can still be hard to distinguish from optics. The selected surface and physical accuracy require separate verification.
+
+Version 6 adds numeric frame counts, pairing delays and reasons for discarded samples to the setup report. During stationary setup at 30 fps, Main and Ultra Wide frames may differ by up to 17 ms. The matcher retains up to two frames per lens and consumes each frame at most once. The timing of moving shots, floor agreement and high-speed view checks are unchanged. Older reports omit the new fields.
+
+Version 5 records the selected position and whether the player was in Record only, including on failed checks. At 20° down or more on standard Trail, the check samples more rows through the center of the mat and fewer columns at the sides. Main-lens Lead needs 45–75° down and a level long edge. When 240 fps supplies only an assumed center, a difference within 1% of each image dimension can proceed to the fixed-grid image check. The limit on measured median displacement remains 2.5 pixels.
+
+Version 4 lets the visible floor and nearby features carry the check when a wall is blank. Matches must span two directions and include the lower view. A narrow stripe of detail is insufficient. The report records the spread, lower-view count, previous coverage decision and estimated shift at the image corner from scale or rotation. This last measurement can reject a crop change even if a small pan hides it on one side. Floor agreement, phone stillness and the return to the Main view are checked separately. No ruler is needed.
+
+Version 3 compares two sampling grids on the same pairs when resolution allows. The 32 × 28 grid includes the original 16 × 14 sites. Each pair gets an independent lens and height fit. Four additional fits each omit one region and predict its matches. Only `floor` can supply a candidate. The original `sparseFloor` grid serves as a control. Both can include `fits` with regional counts, omitted heights, prediction errors, lens corrections and residuals, even when a height is withheld.
+
+## Camera Lab
+
+Open **Play → More → Camera Lab**. The settings row above **Record video** shows the selected preview lens, position, resolution and requested rate. Tap it to set up a take. Camera Lab keeps its settings and results separate from Play and Record only.
+
+1. Choose **Behind** for an upright phone or **Trail** or **Lead** for a horizontal phone with the top edge to the left. Keep the stand fixed. Pick one rear lens or **Two cameras** for Main and Ultra Wide together. Dual mode uses the same resolution and frame rate on both lenses. Choose which lens supplies the preview and optional estimates.
+2. Choose an available 720p or 1080p format and frame rate. The app checks the hardware again when you apply the format. Check the actual fps and camera drops in the preview. Lower the rate or resolution if the pair exceeds the device budget. **Max exposure** limits shutter time to reduce blur. Try Auto first and 2 ms or 1 ms in bright light.
+3. Leave **Live reads** off to record immediately. For optional launch estimates, enable it at 60 fps or faster with the flight detector installed. Enter the height of the selected lens above the mat. Tap the center of a white regulation ball resting directly on the mat, then a point farther along the intended line on the same level surface. Use **Reset** to correct the marks.
+4. Tap **Record**. With live reads, wait for ball lock before swinging. Place each new ball at the same mark. The lab attempts ball speed, launch angle and signed direction on the preview feed. A weak track can return a reason without numbers. A missed trigger may create no entry. Count actual swings separately.
+5. Tap **Stop** to finish. Open **Takes** for playback, saved frame rates, drops and live results. **Share take and data** exports local files from the active golfer’s take. Each lens has a silent movie and a CSV of sample timestamps. Use the raw timestamps and offsets in `capture.json` to align the streams. Matching frame numbers do not imply simultaneous exposures. `take.json` records the test settings, initial gravity when available, optional calibration marks and results.
+
+Recording continues across missed shots. Leaving the foreground, a camera interruption, low storage or a writer failure can end a take early. Check each movie before counting it as complete. Camera Lab does not combine the two views into a stereo launch or change scores. The live detector uses a manual ground plane, nominal lens optics and a stationary-ball departure trigger. Its performance with real swings, especially at lower rates and on Ultra Wide, needs device testing.
+
+For a lens comparison, keep the mount, ball, club, lighting and target fixed. Record Main alone at 240 fps, Ultra Wide alone at 240 fps and the pair at its highest working rate. Repeat the marks for each lens. Log misses and matched reference values for every take.
+
 ## Continuous recording for field tests
 
-1. Choose **Play → … → Record only**. Select **Behind** for upright video, or **Trail** or **Lead** for landscape video with the top edge left. Tap **Set up camera**. When the preview is live, **Record without setup** starts immediately. For a calibrated take, enter the camera height in feet, frame the hitting zone, tap **Align target** and mark two points on a straight mat edge toward the target. Both options work on an empty mat without a detection model.
+1. Choose **Play → … → Record only**. Select **Behind** for upright video, or **Trail** or **Lead** for landscape video with the top edge left. Tap **Set up camera**. When the preview is live, **Record without setup** starts immediately. For a calibrated take, tap **Stereo check** and wait for a verified height or enter a manual height in feet, frame the hitting zone, tap **Align target** and mark two points on a straight mat edge toward the target. Both options work on an empty mat without a detection model.
 2. For the calibrated option, tap **Start recording**. In either mode, check that the red border appears and the elapsed time and frame count advance. Swing as many times as you like. The camera saves everything between swings, including practice swings, setup motions and missed detections. There is no game, scoring, automatic trimming or ten-second limit.
 3. Leave Dimple open. Tap **Stop recording** and wait for **Saved in Clips**. Open **Record only → … → Clips** to play or share the movie and camera data. Start a new take if the phone moves. **… → Record 10 s** remains a separate timed option in Camera setup.
 
 Budget about 540 MB/min at 240 fps or 270 MB/min at 120 fps. Actual file size varies. The screen stays awake while recording. Moving to the background, low storage or a sustained camera stall stops capture and the app tries to finish the partial movie. A write failure or force quit can still lose footage. Verify a short pilot take before a long session.
+
+With an active check, the take includes the trial in `continuous.stereoTrial` as well as the calibration record in `capture.stereo`. A quick recording can retain that report without a target line. Check actual frame times separately from the setup cadence.
 
 Each take includes a silent H.264 `swing.mov` and `capture.json`. Guest saves in **Files → On My iPhone → Dimple → FullSwings → unique ID**. For signed-in golfers use **Clips** in the same profile and share both files. Keep both files together. For offline splitting, use the movie’s frame presentation timestamps. The sidecar stores the start request time, camera and ball settings, position and orientation. **Record without setup** omits height, tee, zone and aim. For an aligned take the saved zone and target line use the original sensor coordinates. Initial equipment settings may differ from individual swings. Record club changes and reference times separately.
 
@@ -48,15 +155,31 @@ New continuous takes include optional `continuous.timing.poseSamples`. Each entr
 
 ## Optional 3D mat scan
 
-In a new game or **Record only**, choose **Behind**, **Trail** or **Lead** and tap **Scan mat in 3D**. For Close Trail, select the closer mount first and choose the club from the scan button. **Set up camera** opens ordinary setup directly. **Skip scan** also takes you there at any time.
+In a new game or **Record only**, choose **Behind**, **Trail** or **Lead** and tap **Optional AR mat scan**. For Close Trail, select the closer mount first and choose the club from the scan button. A completed AR scan starts a comparison with the 240 fps Main view. Keep the phone still through this step. **Skip scan** returns to camera setup.
 
 1. Point the phone at the hitting mat. Reach forward and back or move sideways while sweeping across a well-lit edge. The bar measures 25 cm of horizontal travel. Turning in place cannot establish the distance. You can stay planted.
 2. A blue grid shows the horizontal surfaces ARKit has detected. Aim the crosshair at the top of the mat and tap **Use this surface**, or tap the grid there. The selection turns orange. Watch for the floor or a table at a different height. Use the restart arrow to start over.
-3. Put the phone in its final stand, upright for Behind or top edge left for Trail and Lead. Follow the level and hold bar, check the estimated lens height, then tap **Continue to camera**. The point can leave the frame. Leave the phone in place through handoff. Complete the usual height and aim checks before playing.
+3. Put the phone in its final stand, upright for Behind or top edge left for Trail and Lead. Follow the level and hold bar, check the estimated lens height, then tap **Continue to camera**. The point can leave the frame. Leave the phone in place through handoff. Check for the **AR** height label and align your target before playing. If the check fails, rescan or choose manual height. Manual height alone cannot enable 3D review.
+
+Brief tracking gaps preserve your selection and movement progress. A dim grid means tracking is recovering. Keep a well-lit edge in view and let the hold bar refill. If tracking restarts or the surface stays lost for more than 1.5 seconds, select the mat again.
 
 **Optional Behind comparison.** Choose **Add point B for comparison** after selecting a recognizable A. Mark B on the same mat at least 40 cm away. Keep both visible from the stand, then tap **Compare in camera**. Tap the same points in order in the high-speed view. Orange rings show projected points, crosses show your taps, and distances are in 960 × 540 sensor pixels. **Use height only** returns to the one-surface path during scanning. In the comparison, enter decimal feet under **Tape measure** to see the height difference. **Continue to setup** discards those comparison inputs.
 
-The mesh estimates a surface boundary. It does not certify every square was observed, identify the mat material or reconstruct the room. Tracking loss may require another sweep. No AR images, room map, tapped coordinates or tape-measure entry are saved. New camera clips and impact records can carry [ground geometry alongside video](../docs/GROUND-VIDEO.md). A gravity mismatch of 2° or more invalidates the measurement. Gravity alone cannot detect panning or moving the stand without changing tilt or roll. Rescan after moving it. Scan estimates never replace calibration, select a club or change a score.
+The mesh estimates a surface boundary. It does not certify every square was observed, identify the mat material or reconstruct the room. Tracking loss may require another sweep. No AR images, room map, tapped coordinates or tape-measure entry are saved. New camera clips and impact records can carry [ground geometry alongside video](../docs/GROUND-VIDEO.md). A gravity mismatch of 2° or more invalidates the measurement. Gravity alone cannot detect panning or moving the stand without changing tilt or roll. Rescan after moving it. Legacy scan metadata alone never supplies 3D scale. A verified AR mount can supply height and lens geometry to the same live measurement and replay paths as stereo. Existing shot and club restrictions still apply. Continuous takes preserve calibration evidence for later processing and do not automatically produce per-swing replays.
+
+### Verifying the AR transfer
+
+Dimple keeps the height, orientation and lens information from the final steady AR frame. It compares that image with five Main frames spanning 100–200 ms near the end of a continuous 240 fps timing check. Focus changes and timing retries reset the sample window. The setup images stay in memory only. A scan left waiting expires after 12 seconds.
+
+When Main supplies measured intrinsics, Dimple uses them directly. Otherwise the format field of view gives a starting estimate. Dimple accounts for a centered crop and estimates one scale about the sensor center from alternating regions of an 8 × 6 grid. It applies the same scale to focal length and the optical center's offset. The resulting focal length must be within 2% of the nominal Main value. Dimple never fits a translation or rotation to absorb a pan. An actual axial camera move in a flat scene can resemble a scale change. Keep the stand fixed.
+
+The five images are smoothed and averaged for landmark matching. With an estimated scale, at least seven spatially distributed regions must agree on the fit. The other 24 regions are reserved for verification. At least nine and at least half of the textured verification regions must match, including evidence near the edges and on the mat side. Dimple checks residual drift, coverage and consistency across the view, then tests the same independent landmarks in each individual frame. A brief camera movement can invalidate the comparison even if the average looks steady.
+
+With a steady Core Motion reading at the final AR frame, version 11 compares that sensor with gravity readings at the five Main images. The AR plane still defines the floor. Four agreeing images including the last, at least three distinct sensor timestamps and all five visual checks are required. A marginal isolated reading can be excluded. Missing baseline data keeps the original version 10 check. The report retains image diagnostics on motion failures.
+
+In **Data**, open **AR calibration** to inspect the check ID, frame count, landmark count and accepted focal length. Version 10 of the trial in the capture field `stereo` preserves the original `ar` measurement, nominal or measured `highSpeed` lens and numeric `arMapping` evidence. Rejected fits are diagnostic only. A verified correction supplies Main geometry to 3D reconstruction, using the scanned plane and retaining motion measurements separately. The exported review names its source in `conventions.calibrationSource`. The independent `groundScan` features, previous version 9 trials and dual-camera stereo trials retain their original interpretation.
+
+To test on a phone, repeat one setup with each method at the same mount. Record the pass rate and check the reported height against an independent measurement. With each successful mount, save two swings from different resting positions and verify the check ID stays the same while ball coordinates change. Move the stand, confirm a rescan is required after a tilt, and align the target again. A check passing cannot establish launch accuracy or detect every sideways slide.
 
 On a Mac with Xcode and an iPhone simulator, `bash ci/mat-scan.sh` checks the scanner against the device SDK and exercises geometry, saved metadata, simulated surfaces, camera navigation and fallback in a temporary test host without Unity. For physical validation, repeat each position across independent remounts. Include failed scans, check the height against a tape measure, and confirm a saved clip after handoff. Hardware accuracy cannot be established in the simulator.
 
@@ -64,7 +187,7 @@ On a Mac with Xcode and an iPhone simulator, `bash ci/mat-scan.sh` checks the sc
 
 For **Behind**, tap the ball below the preview to choose **Regulation** or **Foam**. Expand the foam profile to check diameter and mass. A resumed round keeps its original ball. New sessions remember your last valid club. Pick or change it in the session before swinging. If the club is blank, the monitor waits for a selection.
 
-Tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
+For manual setup, tap **Enter camera height**. Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet, for example **3.5** for 3 ft 6 in. The field accepts 0.98–5.25 ft and up to three decimal places. Dimple remembers the height for future sessions. Tap the ball below the preview to update it if you move the phone. Older setups need a first entry because their stored heights could have been defaults.
 
 Tap **Frame hitting zone**. Move the box over the hitting area, or drag a corner to resize it. Tap **Align target**, then tap two points on a straight mat line parallel to play, near end first and 1–2 m apart. Use **Undo** if the first point is misplaced. You can start with an empty box. Repeat alignment after moving the phone.
 
@@ -125,14 +248,14 @@ The Unity export, compiled frameworks, local inference weights and device signin
 
 For **Trail** and **Lead**, turn the top edge left. Both let you start on an empty mat. For **Behind**, see [upright setup](#remember-camera-settings).
 
-1. **Enter camera height** — Measure vertically from the hitting mat to the center of the rear lens. Enter decimal feet. Dimple remembers a separate height for each position. For Trail (0.33–5.25 ft), use the in-app placement guide. For right-handed play, start 1.77 m behind the ball and 57 cm right when facing the target. Keep the downward tilt under 45°. For Lead (1.64–8.2 ft), mount high across from you, just ahead of the ball. Tilt down 45°–75° with roll within ±1.5°. Keep the stand clear of the swing and shot.
+1. **Camera height** — Use automatic ball setup or measure vertically from the hitting mat to the center of the active lens and enter decimal feet. Dimple remembers separate manual heights for each position and Lead lens. For Trail (0.33–5.25 ft), use the in-app placement guide. For right-handed play, start 1.77 m behind the ball and 57 cm right when facing the target. Keep the downward tilt under 45°. For Lead (1.64–8.2 ft), mount high across from you, just ahead of the ball. Tilt down 33°–75° for 0.5× or 45°–75° for 1×, with roll within ±1.5°. Keep the stand clear of the swing and shot.
 2. **Hitting zone** — Choose the ball type. Tap the mat to move the box, leaving room for early flight. Trail also allows dragging the box. Keep the ball away from the striped edges. For a scored Lead round use a regulation ball.
 3. **Align target** — Tap the near end of a mat edge parallel to play, then a second point farther along it toward the target. Use **Undo** for a misplaced first point. Trail also supports **Screen edge**. Tap the ends of the physical bottom edge from left to right, below the horizon. If setup needs a correction, follow the instruction above the button. Tap **Start round** on a course or the corresponding start button in another mode. Wait for Ready before swinging.
 
 If Start is unavailable, keep the measured height and follow the live instructions for the selected position.
 
 - **Trail** checks the box against the ground visible from the camera. If you see **Move box lower** or **Move box higher**, tap it to try an in-range part of the picture. Confirm that the box covers the real hitting spot. The suggestion is based on geometry and cannot identify the mat. If the second aim mark is rejected, tap a different point without redoing the first. Use **Undo** to replace the first mark.
-- **Lead** shows both tilt and roll when the camera needs adjustment. Aim for about 58° down and 0° roll. Any tilt from 45° to 75° and roll within ±1.5° passes this check. Correcting the height entry cannot fix these angles.
+- **Lead** shows both tilt and roll when the camera needs adjustment. Aim about 45° down at 0.5× or 58° down at 1×. Keep roll within ±1.5°. Correcting the height entry cannot fix these angles.
 - If the phone moves enough to reset the box and aim, place the box again and mark the target. Check the height if the lens moved vertically. A slide or rotation about the vertical axis can change aim without triggering a warning.
 
 **Check mat edges** is optional in Trail and Behind setup after you mark a mat line. Place the box inside a darker hitting strip with both long edges visible against lighter turf. The app looks for two boundaries that point the same way on the floor. Check both yellow lines against the live image. Choose **Use strip aim** only if both follow the strip and the strip is parallel to your target. **Keep my marks** preserves your line. If the camera moves or the edges disagree, check placement and mark again. The app cannot tell where a simulator is aimed.
@@ -238,38 +361,11 @@ For manual analysis in the simulator choose **Range → Preview controls → Rec
 
 ## Enable inference
 
-For the archived detector, download [BallNet.bin](https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ballnet-shots-v0.1.0/BallNet.bin) from the [training release](../docs/BALLNET.md), verify its SHA-256 digest and place it in `iOS/Fixtures/` before building. This skips the detector training and export steps. Spin and club delivery require separate exports.
-
-A source checkout without `Fixtures/BallNet.bin` supports capture, playback, alignment and export in collection mode. It withholds estimates. To enable detection, follow the [shot library recipe](../docs/SHOTS.md#reproduce) including its color checkpoint. In that Python environment on macOS, run from the repository root before rebuilding the app.
-
-```sh
-python -m pip install 'coremltools==9.0' 'protobuf==5.29.5'
-python -m vision.ios_export private/matrix/shots.pt iOS/Fixtures
-```
-
-The exporter checks a sample against PyTorch. For spin, train [SpinNet](../docs/MOTION.md) and provide a local launch monitor CSV in the format used by evaluate.py. An optional private `Fixtures/FlightProfile.json` contains the five regulation flight coefficients as a JSON array. For older local setups, the build extracts just these coefficients from `FoamModel.json` using Python 3. Without either file it uses the default coefficients.
-
-```sh
-python -m vision.ios_spin private/motion/spin.pt private/shots.csv iOS/Fixtures/SpinModels.json
-```
-
-Rebuild after export. Keep local weights and real recordings out of Git. The ten included 240 fps clips are synthetic. Their JSON files supply camera parameters and alignment only. To make another replay, use FFmpeg with libx264 and run `python -m vision.ios_fixture path/to/synthetic.npz private/replay` from the repository root.
+Use the Xcode settings in [the model guide](../docs/ENVIRONMENTS.md). Main requires `DIMPLE_FLIGHT_DETECTOR`, Ultra Wide Lead uses `DIMPLE_LEAD_TEMPORAL` and real-only spin uses `DIMPLE_SPIN_MODEL`. Each setting points to one private file with its original receipt beside it. No private exports belong in Fixtures. The bundled example videos are for offline replay only.
 
 ## Automatic trajectory detection
 
-For automatic 240 fps shots, install BallNet as described above and add the two [Core ML models](https://github.com/ichen27/golf-launch-monitor-ios/releases/tag/ios-trajectory-v0.1.0) before building. Run from the repository root on macOS.
-
-```sh
-URL=https://github.com/ichen27/golf-launch-monitor-ios/releases/download/ios-trajectory-v0.1.0
-for model in DenseBall.bin PrecisionNet.bin; do
-  curl -fLsS "$URL/$model" -o "iOS/Fixtures/$model"
-done
-(cd iOS/Fixtures && shasum -a 256 -c ../../examples/trajectory/ios-SHA256SUMS)
-```
-
-DenseBall finds candidates in 33 frames around the trigger. PrecisionNet refines the center and diameter before the native tracker estimates launch. Both models run on the phone for regulation and foam balls. The shot details show the detector used for new analyses. Reopening an older missed automatic shot can recover a trace for playback without changing the saved score.
-
-BallNet handles setup, manual clips and 120 fps shots. It also retries an automatic shot when the pair is missing, fails or yields no valid launch. Both paths can return a no-read. See [training, export and validation limits](../docs/TRAJECTORY.md).
+**Deprecated.** The BallNet, DenseBall and PrecisionNet build paths and the prior spin ranker are excluded. Use [native 3D observations](../docs/NATIVE-DETECTOR.md) for current Main camera work.
 
 ## Record a paired shot
 
@@ -283,7 +379,7 @@ See the [optional camera, spin and flight comparison](../docs/IOS-STUDY.md) for 
 
 ## Interpretation and tests
 
-The solver uses gravity, field of view and entered heights to intersect rays with a level plane. It fits launch speed in mph, elevation and signed direction in degrees (positive right) from detected ball positions, apparent size and sample times. The experimental learned correction is disabled. Manual reference fields remain independent of automatic readings. A weak track, high aim sensitivity or detected tilt change can suppress a reading. Yaw and translation can go unnoticed. Live lens distortion defaults to zero. Sensor readout defaults to zero until measured for this camera and format. Check timing gaps, exposure and device orientation on hardware before using any result.
+The solver uses gravity, field of view and calibrated heights to intersect rays with a level plane. It fits launch speed in mph, elevation and signed direction in degrees (positive right) from detected ball positions, apparent size and sample times. The experimental learned correction is disabled. Manual reference fields remain independent of automatic readings. A weak track, high aim sensitivity or detected tilt change can suppress a reading. Yaw and translation can go unnoticed. Live lens distortion defaults to zero. Sensor readout defaults to zero until measured for this camera and format. Check timing gaps, exposure and device orientation on hardware before using any result.
 
 First build the simulator player as described above. Run from this directory using an installed simulator name. To regenerate project files after changing project.yml, use XcodeGen.
 

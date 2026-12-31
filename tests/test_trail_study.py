@@ -12,7 +12,8 @@ import numpy as np
 from vision.indoor_study import save
 from vision.trail_room import sample
 from vision.trail_room_score import evaluate, sealed, summarize
-from vision.trail_study import fit, on_movie, verify
+from vision.trail_study import _fit_archived as fit
+from vision.trail_study import on_movie, verify
 from vision.trail_target import cap_support, consensus, cover_scores, extract, locate
 from vision.transfer_study import digest
 

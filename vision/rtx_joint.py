@@ -5,6 +5,9 @@ World coordinates are used by the training and development labeler only.
 This recipe does not access the retired test videos, labels or predictions.
 """
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import time
 from pathlib import Path
@@ -170,6 +173,12 @@ def objective(pred, points, grid):
 
 
 def fit(root, dest, device):
+    from vision.scene_policy import deprecated
+
+    deprecated("rtx_joint.fit")
+
+
+def _fit_archived(root, dest, device):
     import torch
 
     torch.manual_seed(SEED)

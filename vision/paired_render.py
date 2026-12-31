@@ -1,5 +1,8 @@
 """Render Dimple's spin-pilot-v1 development events or disjoint calibration events in matched multi-view sets. No learning or fitting."""
 
+if __name__ == "__main__":
+    raise SystemExit("Deprecated. Use coupled-7i-1. See docs/ENVIRONMENTS.md.")
+
 import argparse
 import json
 import subprocess
