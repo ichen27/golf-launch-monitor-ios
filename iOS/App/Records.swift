@@ -77,6 +77,9 @@ struct CaptureInfo: Codable {
   var groundScan: [String: Double]?
   var stereo: StereoCalibration?
   var leadOptics: LeadOptics?
+  // Lens actuator position when the clip metadata was sampled, not distance.
+  var focusPosition: Double?
+  var frameDuration: Double?
   var lightWarning: Bool { (exposureOffset ?? 0) < -0.7 }
   var exposureSummary: String {
     String(format: "%d fps · %.3f ms · ISO %.0f", fps, exposure * 1000, iso)

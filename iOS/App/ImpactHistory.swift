@@ -151,6 +151,7 @@ struct SavedImpact: Identifiable {
     let times = metadata.timesSeconds
     let size = 960 * 540
     guard metadata.leadOptics?.isUltraWide != true, metadata.live3D?.clubObservations == nil,
+      metadata.live3D?.model != LiveBall3D.mainVersion,
       metadata.estimates.clubPoints == nil, metadata.width == 960, metadata.height == 540,
       data.startIndex == 0, data.count == times.count * size,
       let fov = metadata.horizontalFOVDegrees, let tilt = metadata.downTiltDegrees,

@@ -298,12 +298,12 @@ struct SessionDetail: View {
         if items.isEmpty { Text("No shots yet").foregroundStyle(quiet) }
         ForEach(filtered) { s in
           HStack {
-            if s.capture.leadOptics?.isUltraWide == true,
+            if s.impactCamera == .lead, s.capture.leadOptics != nil,
               let clip = recordings.first(where: { $0.id == s.id }) {
               Button { clipReplay = clip } label: {
                 Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(accent)
                   .frame(width: 44, height: 44).contentShape(Rectangle())
-              }.accessibilityLabel("Replay 0.5× video").accessibilityIdentifier("sessionLeadMovie")
+              }.accessibilityLabel("Replay Lead video").accessibilityIdentifier("sessionLeadMovie")
             }
             if SavedImpact.hasFrames(for: s) {
               Button { frames = s } label: {

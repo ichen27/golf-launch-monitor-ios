@@ -17,7 +17,8 @@ extension LiveBall3D {
 
 /// One camera attempt. Scoring is a separate decision by the active game turn.
 struct StrikeAttempt {
-  let burst: StrikeCapture
+  private(set) var burst: StrikeCapture
+  mutating func releaseSavedSensorPlanes() { burst.releaseSavedSensorPlanes() }
   #if os(iOS)
     var rtx: RTXReading?
   #endif
@@ -168,7 +169,12 @@ struct StrikeAttempt {
               frame.time > rest.time else { return nil }
             return StrikeSample(x: hit.pixel.x, y: hit.pixel.y, diameter: hit.diameter, time: frame.time)
           }
-          observed.samples = [rest] + samples
+          let measured: StrikeSample
+          if native.model == LiveBall3D.mainVersion, let fit = native.addressCheck {
+            measured = StrikeSample(x: fit.fitted.x, y: fit.fitted.y,
+              diameter: fit.fittedDiameter, time: rest.time)
+          } else { measured = rest }
+          observed.samples = [measured] + samples
         }
         if let heads = native.clubObservations {
           replayHead = native.replaySamples(heads, times: burst.frames.map(\.time))

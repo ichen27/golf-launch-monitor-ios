@@ -43,8 +43,9 @@ extension StrikeAttempt {
     }
     let period = intervals.isEmpty ? 0 : intervals[intervals.count / 2]
     let fps = period >= 0.001 ? Int((1 / period).rounded()) : 0
+    let main = burst.hasNativeLead
     var capture = CaptureInfo(
-      fps: fps, width: burst.width, height: burst.height,
+      fps: fps, width: main ? 1920 : burst.width, height: main ? 1080 : burst.height,
       exposure: burst.frames[burst.departure].exposure, iso: burst.frames[burst.departure].iso,
       camera: burst.leadOptics?.label ?? camera.label, demo: false,
       groundScan: MatScanSnapshot.validatedFeatures(
@@ -56,7 +57,8 @@ extension StrikeAttempt {
     config.up = burst.sensorUp
     config.focal = burst.stereo?.focalPixels.map { $0 * Double(burst.width) / 1920 }
       ?? Double(burst.width) / (2 * tan(burst.fov * .pi / 360))
-    if burst.isUltraWideLead, let k = burst.leadOptics { config.focal = k.fx }
+    if burst.isUltraWideLead || (main && burst.stereo?.heightMeters == nil),
+      let k = burst.leadOptics { config.focal = k.fx }
     config.height = burst.stereo?.heightMeters
       ?? Double(burst.placement?.lensCM ?? (burst.close ? 120 : 160)) / 100
     config.tee = Double(burst.placement?.teeMM ?? 0) / 1000

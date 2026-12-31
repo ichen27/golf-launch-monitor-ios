@@ -123,7 +123,7 @@ extension FullSwingViewpoint {
 
   func suggestedZone() -> PortraitZone {
     if self == .trailArm { return .suggested(low: true) }
-    let center = self == .lead ? Pixel(320, 270) : Pixel(480, 385)
+    let center = self == .lead ? MainCameraOptics.leadAddress : CGPoint(x: 480, y: 385)
     let half = self == .lead ? 84 : 100
     return PortraitZone(minX: Int(center.x) - half, maxX: Int(center.x) + half - 1,
       minY: Int(center.y) - half, maxY: Int(center.y) + half - 1)
@@ -1223,7 +1223,8 @@ struct BallHeightWindow {
         let limit = viewpoint == .trailArm ? preferred.setupLimit : preferred
         let pendingAR = groundScan.flatMap { $0.hasReference ? $0 : nil }
         if pendingAR != nil { stereoProgress = "Checking the AR scan against Main at 240 fps…" }
-        camera.start(exposureLimit: limit, scanPreview: false, stereoCheck: stereoProgress != nil) {
+        camera.start(exposureLimit: limit, scanPreview: false, stereoCheck: stereoProgress != nil,
+          leadRecording: viewpoint == .lead) {
           [weak self] frame, up, f, scan, samples, info in
           guard let self, self.requested, self.startID == id else { return }
           self.preview = frame

@@ -19,16 +19,11 @@ final class LeadUltraWideTests: XCTestCase {
   }
 
   func testPhysicalFormatAndFrameIntrinsicsStayInSensorCoordinates() throws {
-    XCTAssertTrue(StrikeCamera.supportedUltraWide(width: 1920, height: 1080,
-      minimum: 1, maximum: 240, fov: formatFOV))
-    XCTAssertFalse(StrikeCamera.supportedUltraWide(width: 1920, height: 1080,
-      minimum: 1, maximum: 120, fov: formatFOV))
-    XCTAssertFalse(StrikeCamera.supportedUltraWide(width: 1280, height: 720,
-      minimum: 1, maximum: 240, fov: formatFOV))
-    XCTAssertFalse(StrikeCamera.supportedUltraWide(width: 1920, height: 1080,
-      minimum: 1, maximum: 240, fov: 69))
-    XCTAssertEqual(StrikeCamera.exposureLimit(foam: false, ultraWide: true).seconds,
-      0.0005, accuracy: 1e-8)
+    XCTAssertTrue(MainCameraOptics.supportsLead(width: 1920, height: 1080, minimum: 1, maximum: 240))
+    XCTAssertFalse(MainCameraOptics.supportsLead(width: 1920, height: 1080, minimum: 1, maximum: 120))
+    XCTAssertFalse(MainCameraOptics.supportsLead(width: 1280, height: 720, minimum: 1, maximum: 240))
+    XCTAssertFalse(MainCameraOptics.supportsLead(width: 1920, height: 1080, minimum: 300, maximum: 480))
+    XCTAssertEqual(StrikeCamera.exposureLimit(foam: false).seconds, 1.0 / 6000, accuracy: 1e-8)
     let base = MainCameraOptics.format(nominal: formatFOV, corrected: nil)
     func measurement(_ x: Float) -> LeadOptics {
       var m = matrix_identity_float3x3
@@ -54,14 +49,13 @@ final class LeadUltraWideTests: XCTestCase {
     XCTAssertFalse(measured.sameMount(as: fallback))
   }
 
-  @MainActor func testOnlyRegulationLeadRequestsUltraWideAndAllowsShallowerViews() {
+  @MainActor func testNewLeadUsesMainAnglesAndPreservesHistoricalWideAlignment() {
     let monitor = StrikeMonitor(regulation: true)
-    XCTAssertTrue(monitor.requestedUltraWide)
-    monitor.selectLeadLens(ultraWide: false)
-    XCTAssertFalse(monitor.requestedUltraWide)
-    monitor.selectLeadLens(ultraWide: true)
-    XCTAssertTrue(monitor.requestedUltraWide)
-    XCTAssertFalse(StrikeMonitor(close: true, regulation: true).requestedUltraWide)
+    XCTAssertFalse(monitor.ultraWide)
+    XCTAssertEqual(monitor.zoneCenter, CGPoint(x: 355, y: 329))
+    XCTAssertEqual(MainCameraOptics.leadTiltDegrees, 47)
+    XCTAssertEqual(monitor.leadAngleRange, "45°–75°")
+    XCTAssertEqual(monitor.leadBallRange, 13.0...26.0)
     XCTAssertNil(StrikeProcessor.alignment(tilt: 39, roll: 0, ultraWide: true))
     XCTAssertNotNil(StrikeProcessor.alignment(tilt: 39, roll: 0))
     XCTAssertNotNil(StrikeProcessor.alignment(tilt: 32, roll: 0, ultraWide: true))

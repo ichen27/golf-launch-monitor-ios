@@ -300,39 +300,16 @@ final class StrikeConfig {
   @Published private(set) var stripNote: String?
   @Published private(set) var status: String?
   @Published private(set) var rate = 0
-  @Published private(set) var prefersUltraWide = true
   @Published private(set) var ultraWide = false
   var leadAngleRange: String { ultraWide ? "33°–75°" : "45°–75°" }
   var leadBallRange: ClosedRange<Double> { ultraWide ? 7.0...22.0 : 13.0...26.0 }
-  var requestedUltraWide: Bool { !close && !useFoam && prefersUltraWide }
-  var canChangeLens: Bool {
-    !close && !useFoam && !watching && !keeping && !checkingStereo && !marking
-      && !reviewing && !captureLocked && !saveFailed && !unsaved
-  }
-
-  func selectLeadLens(ultraWide: Bool) {
-    guard canChangeLens, ultraWide != prefersUltraWide, config.beginEdit() else { return }
-    prefersUltraWide = ultraWide
-    restartLens()
-  }
-
-  private func restartLens() {
-    let restart = active || status != nil
-    stop()
-    clearAim()
-    stereo = nil
-    wantsStereo = true
-    reportWarning = nil
-    if restart { start() }
-  }
   @Published private(set) var update: StrikeProcessor.Update?
   private(set) var ground: StrikeGround?
   private(set) var surface = SurfaceMap()
   @Published private(set) var lensCM: Int
   @Published private(set) var lensHeight: SideLensHeight?
 
-  // Load a manual entry only after the physical camera is known. A device
-  // can supply Main even when the requested 240 fps Ultra Wide is missing.
+  // Historical Ultra Wide heights are never usable on the Main lens.
   func openedCamera(rate: Int, ultraWide: Bool) {
     self.rate = rate
     self.ultraWide = ultraWide
@@ -374,10 +351,6 @@ final class StrikeConfig {
   @Published var useFoam: Bool {
     didSet {
       SetupBallPreference.save(useFoam ? SetupBallPreference.foamProfile() : nil)
-      if !close, prefersUltraWide, useFoam != oldValue, active {
-        restartLens()
-        return
-      }
       camera.setFoamExposure(useFoam)
       if useFoam && (ballSetupActive || ballCalibrated) {
         cancelBallSetup()
@@ -417,12 +390,7 @@ final class StrikeConfig {
     self.close = close
     let selected = scan?.position == (close ? .trail : .lead) ? scan : nil
     pendingScan = selected
-    _prefersUltraWide = Published(initialValue: !close && selected == nil)
     #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
-      // The existing camera-free setup fixture supplies a Main-lens preview.
-      if CommandLine.arguments.contains("-testImpactSetup") {
-        _prefersUltraWide = Published(initialValue: false)
-      }
       wantsStereo = selected?.hasReference == true || CommandLine.arguments.contains("-ballGuideFixture")
     #else
       wantsStereo = selected == nil || selected?.hasReference == true
@@ -432,7 +400,7 @@ final class StrikeConfig {
     lensCM = close ? 120 : (measured?.centimeters ?? 160)
     teeMM = close ? (initialClub == "Driver" ? 35 : 0)
       : ClubBag.TeeSetup.lead.height(initialClub, defaults: defaults)
-    zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
+    zoneCenter = close ? CGPoint(x: 400, y: 335) : MainCameraOptics.leadAddress
     camera = StrikeCamera(close: close)
     let trigger = close ? nil : RTXPack.temporalDirectory.flatMap { try? RTXTrigger(directory: $0, view: "lead") }
     let processor = StrikeProcessor(close: close, closeDriver: closeDriver,
@@ -469,7 +437,7 @@ final class StrikeConfig {
           switch result {
           case .success:
             let message = companionID == nil ? "Possible swing saved in Clips · review only"
-              : "0.5× video saved in Clips"
+              : "Lead video saved in Clips"
             self.historyStatus = message
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
               if self?.historyStatus == message { self?.historyStatus = "" }
@@ -524,8 +492,8 @@ final class StrikeConfig {
       self?.previewTime = time
       self?.preview = frame
     }
-    camera.onRate = { [weak self] rate, wide in
-      self?.openedCamera(rate: rate, ultraWide: wide)
+    camera.onRate = { [weak self] rate in
+      self?.openedCamera(rate: rate, ultraWide: false)
     }
     camera.onStatus = { [weak self] error in
       guard let self else { return }
@@ -567,7 +535,7 @@ final class StrikeConfig {
       }
       pendingScan = nil
     }
-    camera.start(preferUltraWide: requestedUltraWide)
+    camera.start()
     camera.setHistoryEnabled(watching)
     camera.setStereo(stereo)
   }
@@ -625,7 +593,6 @@ final class StrikeConfig {
   func acceptMatScan(_ scan: MatScanSnapshot) {
     guard !active, scan.position == (close ? .trail : .lead) else { return }
     pendingScan = scan
-    prefersUltraWide = false
     stereo = nil
     wantsStereo = scan.hasReference
     reportWarning = nil
@@ -639,7 +606,6 @@ final class StrikeConfig {
 
   func checkStereo() {
     guard canCheckStereo, config.beginEdit() else { return }
-    prefersUltraWide = false
     beginCheck(ar: false)
     stereoCheck.run(horizontal: true, release: camera.releaseForScan, startMain: { [weak self] in
       self?.camera.start()
@@ -692,7 +658,7 @@ final class StrikeConfig {
       }
     }
     pendingScan = nil
-    if calibration.heightMeters != nil, trial.ballSetup?.leadOptics?.isUltraWide == true,
+    if !close, calibration.heightMeters != nil,
       let ball = trial.ballSetup?.centers.last {
       // A fresh automatic lock can be offset from the initial search box.
       // Prefer the measured ball over unrelated bright circles when arming.
@@ -736,7 +702,7 @@ final class StrikeConfig {
     markError = nil
     direction = 1
     placedZone = false
-    zoneCenter = close ? CGPoint(x: 400, y: 335) : CGPoint(x: 320, y: 270)
+    zoneCenter = close ? CGPoint(x: 400, y: 335) : MainCameraOptics.leadAddress
   }
 
   // Aim points are raw sensor pixels. They cannot survive a change of mount.
@@ -803,7 +769,7 @@ final class StrikeConfig {
       tilt = "Tilt \(angles.tilt) in range"
     } else {
       let action = pose.x < limits.lowerBound ? "Tilt down" : "Reduce tilt"
-      tilt = "\(action) to \(ultraWide ? 45 : 58)° · now \(angles.tilt)"
+      tilt = "\(action) to \(ultraWide ? 45 : MainCameraOptics.leadTiltDegrees)° · now \(angles.tilt)"
     }
     // With the phone's top edge left, positive roll puts the left end lower.
     let end = pose.y > 0 ? "left" : "right"
@@ -821,7 +787,6 @@ final class StrikeConfig {
     if needsStereo {
       if let mountIssue { return mountIssue }
       if ballSetupActive { return ballSetupNote }
-      if ultraWide { return "Recheck the ball on 0.5× or enter the lens height." }
       if stereo != nil { return "Retry stereo, scan the mat with AR or use manual height." }
       return "Hold still with the floor in view for stereo setup."
     }
@@ -1154,6 +1119,9 @@ final class StrikeConfig {
           try onSavedImpact(attempt)
         }
         saveStatus = "Saved in Sessions → Saved impacts"
+        if self.attempt?.burst.id == attempt.burst.id, attempt.burst.hasNativeLead {
+          self.attempt?.releaseSavedSensorPlanes()
+        }
       } catch {
         saveFailed = true
         let saved = savedBurstID == attempt.burst.id
@@ -1185,7 +1153,7 @@ final class StrikeConfig {
       }
       if ball.diameter > leadBallRange.upperBound { return "Ball locked · Move back for more flight" }
       if ball.diameter < leadBallRange.lowerBound { return "Ball locked · Move closer for detail" }
-      if ultraWide, (update.exposureOffset ?? 0) < -0.7 { return "Ready · Add light for clearer motion" }
+      if !close, !useFoam, (update.exposureOffset ?? 0) < -0.7 { return "Ready · Add light for clearer motion" }
       return "Ball locked · Ready"
     }
     return useFoam ? "Place the foam ball in the box · Keep the club clear"

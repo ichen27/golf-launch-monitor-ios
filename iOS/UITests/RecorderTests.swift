@@ -327,7 +327,7 @@ final class RecorderTests: XCTestCase {
       XCTAssertTrue(lead.waitForExistence(timeout: 5))
       lead.tap()
       XCTAssertTrue(lead.isSelected)
-      XCTAssertTrue(app.staticTexts["leadNotice"].exists)
+      XCTAssertTrue(app.staticTexts["leadNotice"].label.contains("1× Main"))
       XCTAssertTrue(app.buttons["shotDelay"].exists)
       capture("Lead side")
       app.buttons["setUpCamera"].tap()

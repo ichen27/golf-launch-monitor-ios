@@ -21,6 +21,14 @@ final class CameraLabCaptureTests: XCTestCase {
     XCTAssertEqual(pairs.map(\.indices), [[29, 29], [26, 26]])
   }
 
+  func testLeadMainAcceptsFractional240AndRejectsSlowerFormats() {
+    let fractional = format(1, 240_000.0 / 1001)
+    let slow = format(2, 239)
+    let available = LabCapturePlan.available([.main: [slow, fractional]], paired: false)
+    XCTAssertEqual(available.first(where: { $0.config == .lead })?.indices, [1])
+    XCTAssertFalse(LabCapturePlan.available([.main: [slow]], paired: false).contains { $0.config == .lead })
+  }
+
   func testDualCaptureRequiresDevicePairAndCommonResolutionAndRate() {
     let main = [format(1, 60, multiCam: true), format(2, 120, height: 720)]
     let ultra = [format(3, 30, multiCam: true), format(4, 60, height: 720, multiCam: true)]

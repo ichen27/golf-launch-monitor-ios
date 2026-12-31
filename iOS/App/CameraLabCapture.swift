@@ -22,7 +22,11 @@ struct LabCapturePlan {
           let indices = lenses.compactMap { lens -> Int? in
             // Prefer the least demanding format that can deliver this exact rate.
             formats[lens]?.filter {
-              $0.width == width && $0.height == height && ($0.multiCam || lenses.count == 1)
+              if lenses == [.main] && height == 1080 && rate == 240 {
+                return MainCameraOptics.supportsLead(width: $0.width, height: $0.height,
+                  minimum: $0.minimum, maximum: $0.maximum)
+              }
+              return $0.width == width && $0.height == height && ($0.multiCam || lenses.count == 1)
                 && $0.minimum <= Double(rate) && $0.maximum >= Double(rate)
             }.min { $0.maximum < $1.maximum }?.index
           }
@@ -139,6 +143,7 @@ final class CameraLabCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
       // attached. Check both devices after commit, before publishing the setup.
       for lens in config.lenses {
         guard let device = devices[lens] else { throw Issue("Rear camera disconnected.") }
+        if config == .lead { try MainCameraOptics.verifyLead(device) }
         let dimensions = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
         let rate = Double(config.fps)
         guard Int(dimensions.width) == config.width, Int(dimensions.height) == config.height,
@@ -158,7 +163,8 @@ final class CameraLabCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     let input = try AVCaptureDeviceInput(device: device)
     guard session.canAddInput(input) else { throw Issue("Cannot add that rear camera.") }
     session.addInputWithNoConnections(input)
-    let interval = CMTime(value: 1, timescale: CMTimeScale(config.fps))
+    let interval = try config == .lead ? MainCameraOptics.leadDuration(format)
+      : CMTime(value: 1, timescale: CMTimeScale(config.fps))
     try device.lockForConfiguration()
     do {
       defer { device.unlockForConfiguration() }
@@ -205,7 +211,9 @@ final class CameraLabCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     let fieldOfView = MainCameraOptics.format(device).fieldOfView
     guard fieldOfView > 0, fieldOfView < 180 else { throw Issue("Missing camera field of view.") }
     let stream = LabStream(lens: lens, width: config.width, height: config.height, fps: config.fps,
-      fieldOfView: fieldOfView)
+      fieldOfView: fieldOfView, distortionCorrection: device.isGeometricDistortionCorrectionEnabled,
+      focusPositionAtOpen: Double(device.lensPosition), zoomFactor: Double(device.videoZoomFactor),
+      frameDurationAtOpen: device.activeVideoMinFrameDuration.seconds)
     streams[ObjectIdentifier(output)] = stream
     output.setSampleBufferDelegate(self, queue: queue)
     return stream

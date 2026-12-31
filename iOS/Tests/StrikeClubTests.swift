@@ -3,6 +3,28 @@ import XCTest
 @testable import SwingScope
 
 final class StrikeClubTests: XCTestCase {
+  func testLeadMainClubApproachIsMeasuredOnSensorPlane() throws {
+    let lens = LeadOptics(isUltraWide: false, width: 1920, height: 1080, fps: 240,
+      fx: 750, fy: 750, cx: 479.5, cy: 269.5, focalSource: .frame, formatFOV: 65.24,
+      distortionCorrection: false)
+    let blank = Data(repeating: 28, count: 960 * 540)
+    let frames: [StrikeCapture.Frame] = (0...9).map { n in
+      var sensor = Data(repeating: 28, count: 1920 * 1080)
+      if (4...8).contains(n) {
+        let x = 609 - 100 * (8 - n)
+        for y in 504...574 {
+          for col in (x - 24)...x { sensor[y * 1920 + col] = 210 }
+        }
+      }
+      return .init(time: Double(n) / 240, pixels: blank, optics: lens, nativeLuma: sensor)
+    }
+    let burst = StrikeCapture(frames: frames, samples: scene().samples, width: 960, height: 540,
+      fov: lens.fieldOfView, tilt: 60, roll: 0, direction: 1, leadOptics: lens)
+    let track = StrikeClub.replayPoints(burst, launch: nil)
+    XCTAssertGreaterThanOrEqual(track.count, 3)
+    XCTAssertEqual(try XCTUnwrap(track.last).x, 304.5, accuracy: 0.01)
+  }
+
   func testTrailExposureRejectsMissingAndBlurredFrames() {
     XCTAssertTrue(TrailImpact.usableExposure(1.0 / 6000))
     for exposure in [0, -0.1, .nan, .infinity, 1.0 / 2000] {
