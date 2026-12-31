@@ -9,6 +9,8 @@ The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to co
 
 [Train and evaluate the four Lead horizontal models](docs/LEAD-FOUR.md) in Rust. This offline comparison keeps the recorded reference labels separate from predictions.
 
+[Calibrate Lead horizontal ball speed](docs/LEAD-CALIBRATION.md) from the resting ball, mat edges and motion blur. Compare the optical result with a separate TrackMan-assisted test.
+
 
 ![Simulated shot in flight over the course in the iPhone simulator](examples/ios/unity/course-flight.jpg)
 

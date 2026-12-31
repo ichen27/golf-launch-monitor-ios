@@ -1,5 +1,5 @@
-//! Offline evaluation only. This is the only stage that reads the archived
-//! TrackMan references and old estimates. Never pass them back into inference.
+//! Offline evaluation only. Never pass evaluation targets back into
+//! inference. Reference-assisted calibration uses its own disjoint splits.
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -247,21 +247,21 @@ fn parse(text: &str, predictions: &Value, n: usize) -> Result<Vec<Shot>, String>
 }
 
 #[derive(Default)]
-struct Metric {
+pub struct Metric {
     labels: usize,
     estimates: usize,
     signed: Vec<f64>,
 }
 
 impl Metric {
-    fn add(&mut self, est: Option<f64>, label: Option<f64>) {
+    pub fn add(&mut self, est: Option<f64>, label: Option<f64>) {
         self.labels += usize::from(label.is_some());
         self.estimates += usize::from(est.is_some());
         if let (Some(v), Some(y)) = (est, label) {
             self.signed.push(v - y);
         }
     }
-    fn report(&self, tolerance: Option<f64>) -> Value {
+    pub fn report(&self, tolerance: Option<f64>) -> Value {
         let n = self.signed.len();
         let mut abs: Vec<f64> = self.signed.iter().map(|x| x.abs()).collect();
         abs.sort_by(f64::total_cmp);
