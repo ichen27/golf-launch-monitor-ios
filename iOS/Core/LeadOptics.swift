@@ -11,6 +11,9 @@ struct LeadOptics: Codable, Equatable {
   let focalSource: FocalSource
   let formatFOV: Double
   let distortionCorrection: Bool
+  // Per-frame focus telemetry is optional for historical and simulated clips.
+  // This is a normalized lens position, never a distance in metres.
+  var focusPosition: Double? = nil
 
   var label: String { isUltraWide ? "0.5× Ultra Wide" : "1× Main" }
   var fieldOfView: Double { 360 / .pi * atan(480 / fx) }

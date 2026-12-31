@@ -251,13 +251,14 @@ struct StrikeView: View {
             .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
             .accessibilityIdentifier("strikeGuidance")
         } else if monitor.ballSetupActive {
-          Text("Keep the phone still. Align the target after height locks.")
+          Text(monitor.ballSetupNote)
             .font(.subheadline.bold()).multilineTextAlignment(.center)
+            .foregroundStyle(monitor.ballSetupIssue == nil ? linen : caution)
             .lineLimit(2).minimumScaleFactor(0.8).accessibilityIdentifier("strikeGuidance")
         } else {
           Text(monitor.watching ? monitor.guidance : (startIssue ?? monitor.guidance))
             .font(.subheadline.bold()).monospacedDigit()
-            .foregroundStyle(monitor.ready ? accent : linen)
+            .foregroundStyle(monitor.markError != nil ? caution : (monitor.ready ? accent : linen))
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
             .accessibilityIdentifier("strikeGuidance")
         }
@@ -347,9 +348,16 @@ struct StrikeView: View {
         .foregroundStyle(caution).frame(minHeight: 44)
         .accessibilityElement(children: .combine).accessibilityIdentifier("impactSetupIssue")
       } else if monitor.ballSetupActive {
-        Label(monitor.ballSetupPoint == nil ? "Finding the ball" : "Checking ball height",
-          systemImage: "scope").font(.headline).foregroundStyle(accent).frame(minHeight: 44)
+        Label(monitor.ballSetupIssue != nil ? "Adjust setup" :
+          (monitor.ballSetupPoint == nil ? "Finding the ball" : "Checking ball height"),
+          systemImage: monitor.ballSetupIssue != nil ? "exclamationmark.circle" : "scope")
+          .font(.headline).foregroundStyle(monitor.ballSetupIssue == nil ? accent : caution)
+          .frame(minHeight: 44)
           .accessibilityIdentifier("impactBallWaiting")
+      } else if monitor.stereo?.trial.isBall == true {
+        Button("Recheck ball", action: monitor.checkBallSetup)
+          .buttonStyle(GoButton()).disabled(!monitor.canScanMat)
+          .accessibilityIdentifier("impactBallSetup")
       } else if monitor.stereo != nil {
         Button("Retry stereo") { monitor.checkStereo() }
           .buttonStyle(GoButton()).disabled(!monitor.canCheckStereo)
@@ -519,7 +527,9 @@ struct StrikeView: View {
 
   private var setup: some View {
     VStack(alignment: .leading, spacing: 6) {
-      if !monitor.close && !monitor.marking {
+      if monitor.guidedLead {
+        leadSteps
+      } else if !monitor.close && !monitor.marking {
         Label("1× Main · 1080p · 240 fps", systemImage: "camera")
           .font(.caption.bold()).foregroundStyle(accent).accessibilityIdentifier("leadLens")
       }
@@ -528,8 +538,30 @@ struct StrikeView: View {
       #else
         if !monitor.marking { stereoControls }
       #endif
-      SetupBallPicker(useFoam: $monitor.useFoam)
-        .disabled(linked || monitor.checkingStereo).accessibilityIdentifier("strikeBall")
+      if !monitor.drawingAim {
+        SetupBallPicker(useFoam: $monitor.useFoam)
+          .disabled(linked || monitor.checkingStereo).accessibilityIdentifier("strikeBall")
+      }
+      if !monitor.ballSetupActive { setupDetails }
+    }
+  }
+
+  private var leadSteps: some View {
+    HStack(spacing: 6) {
+      Label("Ball", systemImage: monitor.ballCalibrated ? "checkmark.circle.fill" : "1.circle.fill")
+        .foregroundStyle(monitor.ballCalibrated ? .mint : accent)
+      Image(systemName: "chevron.right").font(.caption2)
+      Label("Aim", systemImage: monitor.target == nil ? "2.circle.fill" : "checkmark.circle.fill")
+        .foregroundStyle(monitor.target != nil ? .mint : (monitor.ballCalibrated ? accent : quiet))
+      Image(systemName: "chevron.right").font(.caption2)
+      Text("Start").foregroundStyle(startIssue == nil ? accent : quiet)
+    }
+    .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+    .accessibilityElement(children: .combine).accessibilityIdentifier("leadSetupProgress")
+  }
+
+  private var setupDetails: some View {
+    VStack(alignment: .leading, spacing: 6) {
       if let strip = monitor.stripPreview {
         Text(String(format: "Mat edges point %.1f° %@ of your line.",
           abs(strip.center.degrees), strip.center.degrees >= 0 ? "right" : "left"))
@@ -538,9 +570,19 @@ struct StrikeView: View {
         Button("Keep my marks", action: monitor.cancelStrip)
           .frame(minHeight: 44).accessibilityIdentifier("impactKeepMarks")
       } else if monitor.marking {
-        Text(monitor.firstMark == nil
-          ? "Choose a long, straight mat edge parallel to the shot."
-          : "Follow the same edge all the way toward the target.")
+        if monitor.drawingAim {
+          Label(lensDisplay, systemImage: "checkmark.circle.fill").foregroundStyle(.mint)
+          Text("Aim along the mat")
+            .font(.headline).foregroundStyle(linen).accessibilityIdentifier("leadAimInstruction")
+          Text(monitor.firstMark == nil
+            ? "Choose an edge parallel to your shot. Swipe toward the target, or tap both ends in order."
+            : "Tap near the other end of the same edge, toward the target.")
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+          Text(monitor.firstMark == nil
+            ? "Choose a long, straight mat edge parallel to the shot."
+            : "Follow the same edge all the way toward the target.")
+        }
         if monitor.firstMark != nil {
           Button("Undo") { monitor.undoAim() }.frame(minHeight: 44)
         }
@@ -583,6 +625,12 @@ struct StrikeView: View {
           .accessibilityIdentifier("impactTeeHeight")
         Text("Enter the gap under the ball, or 0 mm on the mat.")
       }
+      if !monitor.drawingAim { captureDetails }
+    }
+  }
+
+  private var captureDetails: some View {
+    VStack(alignment: .leading, spacing: 6) {
       cameraReadout
       Toggle("Save every burst", isOn: monitor.useFoam ? $monitor.autoSave : .constant(true))
         .disabled(!monitor.useFoam).font(.caption.bold())
@@ -620,8 +668,15 @@ struct StrikeView: View {
       if monitor.checkingStereo {
         Text("Keep the stand still and the floor clear.")
       } else if monitor.ballSetupActive {
-        Text("Automatic ball setup").font(.headline)
-        Text(monitor.ballSetupNote).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        Text("1× Main · 240 fps").font(.caption.bold()).foregroundStyle(quiet)
+        Text("Automatic ball setup").font(.headline).foregroundStyle(linen)
+        if monitor.ballSetupIssue == nil {
+          Text("Keep the ball flat on the mat. Add a tee after setup.")
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+          Text("Tap the center of a single ball to recheck.").foregroundStyle(caution)
+            .fixedSize(horizontal: false, vertical: true)
+        }
         Menu("Other ways to set height") {
           Button("Use stereo",
             action: monitor.checkStereo).disabled(!monitor.canCheckStereo)
@@ -631,7 +686,7 @@ struct StrikeView: View {
         }.font(.subheadline.bold()).foregroundStyle(accent).frame(minHeight: 44)
           .accessibilityIdentifier("impactHeightOptions")
       } else if monitor.needsStereo {
-        if !monitor.close && !monitor.useFoam {
+        if !monitor.close && !monitor.useFoam && monitor.stereo?.trial.isBall != true {
           Button("Calibrate with ball", action: monitor.checkBallSetup).frame(minHeight: 44)
         }
         if let issue = monitor.stereoIssue {
@@ -959,6 +1014,7 @@ struct SideBallGuide: View {
   let zone: Pixel
   let ball: Pixel?
   let stableCount: Int
+  var warning: LeadBallIssue? = nil
   let mark: (Pixel) -> Void
 
   var body: some View {
@@ -972,16 +1028,17 @@ struct SideBallGuide: View {
         let radius = ball == nil ? min(58, h * 0.16) : max(18, h * 0.068)
         ZStack {
           Circle().stroke(.black.opacity(0.55), lineWidth: 4)
-          Circle().stroke(ball == nil ? Color.white : accent,
+          Circle().stroke(warning != nil ? caution : (ball == nil ? Color.white : accent),
             style: StrokeStyle(lineWidth: 2, dash: ball == nil ? [6, 5] : []))
-          if ball != nil && stableCount > 0 {
+          if warning == nil && ball != nil && stableCount > 0 {
             Circle().trim(from: 0, to: CGFloat(stableCount) / 6)
               .stroke(.mint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
               .rotationEffect(.degrees(-90))
           }
         }.frame(width: radius * 2, height: radius * 2).position(x: x, y: y)
-        Label(ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust",
-          systemImage: "scope")
+        Label(warning.map { $0 == .crowded ? "One ball only" : ($0 == .small ? "Move closer" : "Move back") }
+          ?? (ball == nil ? "Ball on mat · No tee" : "Hold still · Tap ball to adjust"),
+          systemImage: warning == nil ? "scope" : "exclamationmark.circle")
           .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
           .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8)
           .background(.black.opacity(0.76), in: Capsule())
@@ -1085,6 +1142,7 @@ struct StereoMountGuide: View {
 
 struct StrikePreview: View {
   @ObservedObject var monitor: StrikeMonitor
+  @GestureState private var aimingDrag: DragGesture.Value?
 
   var body: some View {
     Color.black.aspectRatio(16.0 / 9, contentMode: .fit).overlay {
@@ -1105,7 +1163,8 @@ struct StrikePreview: View {
           if monitor.ballSetupActive {
             SideBallGuide(level: monitor.mountLevel,
               zone: Pixel(monitor.zoneCenter.x, monitor.zoneCenter.y), ball: monitor.ballSetupPoint,
-              stableCount: monitor.ballSetupCount, mark: monitor.markSetupBall)
+              stableCount: monitor.ballSetupCount, warning: monitor.ballSetupIssue,
+              mark: monitor.markSetupBall)
           } else if monitor.showMountGuide {
             StereoMountGuide(
               level: monitor.mountLevel,
@@ -1115,13 +1174,21 @@ struct StrikePreview: View {
           } else {
             guides(in: box.size).allowsHitTesting(false)
             Color.clear.contentShape(Rectangle()).gesture(
-              DragGesture(minimumDistance: 0).onEnded { drag in
+              DragGesture(minimumDistance: 0).updating($aimingDrag) { drag, state, _ in
+                if monitor.drawingAim { state = drag }
+              }.onEnded { drag in
                 guard !monitor.watching, monitor.preview != nil, w > 0, h > 0 else { return }
-                monitor.mark(CGPoint(
-                  x: min(959, max(0, drag.location.x * 960 / w - 0.5)),
-                  y: min(539, max(0, drag.location.y * 540 / h - 0.5))))
+                func raw(_ p: CGPoint) -> CGPoint {
+                  CGPoint(x: min(959, max(0, p.x * 960 / w - 0.5)),
+                    y: min(539, max(0, p.y * 540 / h - 0.5)))
+                }
+                if monitor.drawingAim {
+                  monitor.drawAim(from: raw(drag.startLocation), to: raw(drag.location))
+                } else { monitor.mark(raw(drag.location)) }
               }
-            ).accessibilityElement().accessibilityLabel("Hitting zone").accessibilityIdentifier("strikeZone")
+            ).accessibilityElement().accessibilityLabel(monitor.drawingAim
+              ? "Swipe along a mat edge toward the target" : "Hitting zone")
+              .accessibilityIdentifier("strikeZone")
           }
         }
       }
@@ -1137,7 +1204,9 @@ struct StrikePreview: View {
     let end = monitor.target.map(project)
     let detected = monitor.update?.detected
     return ZStack {
-      if let ground = monitor.ground {
+      if monitor.drawingAim {
+        aimGuide(in: size, start: start)
+      } else if let ground = monitor.ground {
         GroundOverlay(guide: ground.following(detected), portrait: false,
           locked: detected != nil && monitor.update?.placementError == nil,
           surface: monitor.surface)
@@ -1150,6 +1219,7 @@ struct StrikePreview: View {
         if let end {
           Path { line in line.move(to: start); line.addLine(to: end) }
             .stroke(accent, lineWidth: 2)
+          if monitor.guidedLead { aimArrow(start, end) }
           Text("2").font(.caption.bold()).foregroundStyle(ink)
             .frame(width: 22, height: 22).background(accent, in: Circle()).position(end)
         }
@@ -1170,6 +1240,31 @@ struct StrikePreview: View {
           .position(project(CGPoint(x: head.x, y: head.y)))
       }
     }.frame(width: size.width, height: size.height)
+  }
+
+  private func aimGuide(in size: CGSize, start: CGPoint?) -> some View {
+    ZStack {
+      if let drag = aimingDrag {
+        let a = start ?? drag.startLocation
+        let b = drag.location
+        Path { line in line.move(to: a); line.addLine(to: b) }
+          .stroke(accent, style: StrokeStyle(lineWidth: 3, dash: [7, 4]))
+        if hypot(b.x - a.x, b.y - a.y) > 28 { aimArrow(a, b) }
+      } else {
+        Label(start == nil ? "Swipe along a mat edge toward the target" : "Tap the far end toward the target",
+          systemImage: start == nil ? "hand.draw" : "hand.tap")
+          .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
+          .padding(.horizontal, 12).padding(.vertical, 8).background(.black.opacity(0.76), in: Capsule())
+          .position(x: size.width / 2, y: (start?.y ?? size.height) > size.height / 2 ? 26 : size.height - 26)
+      }
+    }
+  }
+
+  private func aimArrow(_ a: CGPoint, _ b: CGPoint) -> some View {
+    Image(systemName: "arrow.right").font(.body.bold()).foregroundStyle(ink)
+      .padding(5).background(accent, in: Circle())
+      .rotationEffect(.radians(atan2(b.y - a.y, b.x - a.x)))
+      .position(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
   }
 
   private func ring(_ ball: StrikeSample, in size: CGSize) -> some View {

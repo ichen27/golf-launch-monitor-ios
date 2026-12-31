@@ -508,6 +508,9 @@ final class StrikeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let height = CVPixelBufferGetHeight(pixel)
     leadOptics = closeMode ? nil : optics.lead(format: formatOptics, ultraWide: false,
       width: width, height: height, fps: rate, corrected: corrected)
+    if let focus = lens?.lensPosition, (0...1).contains(focus) {
+      leadOptics?.focusPosition = Double(focus)
+    }
     if !closeMode && (width != 1920 || height != 1080 || rate != 240 ||
       connection.activeVideoStabilizationMode != .off || connection.videoRotationAngle != 0) {
       fail(MainCameraOptics.leadRequirement, id: id)

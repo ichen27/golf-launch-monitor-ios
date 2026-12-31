@@ -56,7 +56,9 @@ For Main, stage the [native detector](../docs/NATIVE-DETECTOR.md) with the Xcode
 Use [1× Main](../docs/LEAD-MAIN.md) in landscape. Lead requires the physical rear Main lens at 1920 × 1080 and nominal 240 fps. The 0.5× setup is historical. Its recordings retain their original calibration.
 
 - In **Shot Lab** select **Lead side**, regulation ball and ball setup. Place the phone clear of the swing across from you, slightly ahead of the ball, with its top edge left. Start at about 47° down and level the long edge.
-- Place a white regulation ball directly on the mat. After the height locks, mark the intended target direction along a straight edge. Choose the club and tee gap. Check that the incoming club and early flight both fit.
+- Put one white regulation ball directly on the mat in the search area. Let the camera find it. Tap the ball if necessary. Keep the phone and ball still for six valid observations. If prompted, remove extra balls or adjust distance.
+- After height locks, swipe along a straight mat edge parallel to play, toward the target. Two taps work too. Check the arrow. Set the club and actual tee gap after setup. Confirm that the approach and early flight fit in the picture.
+- Redo height and direction whenever the phone moves. A sideways shift or a turn around vertical can leave gravity unchanged. The [grid](../docs/MAIN-GRID.md) is for engineering checks. Golfers need no printout.
 - After a swing, check **Sessions** for the impact burst and **Clips** for any companion movie. Keep untriggered swings in a separate attempt log. Recording can fail independently of a valid estimate.
 - The trigger and displayed coordinates use a 960 × 540 grid. The native measurement pass uses full-size pixels saved in `frames-1080.gray`. Budget up to 109 MB per regulation burst before video, with less for short windows. **Record only** is preferable for continuous footage when triggers are being evaluated.
 
