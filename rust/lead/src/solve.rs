@@ -1,8 +1,10 @@
 //! Lead reconstruction from detections. Right and up are positive in the
 //! address frame. Times are frame midpoints in seconds relative to a trigger,
 //! which is only a search window, never the assumed time of contact.
+mod trajectory;
 use glam::{DMat3, DMat4, DVec2, DVec3, DVec4};
 use serde_json::Value;
+pub use trajectory::trace;
 
 const MPH: f64 = 0.44704;
 const DIAMETER: f64 = 0.04267;
@@ -438,7 +440,7 @@ impl Club<'_> {
         (best, p, self.cost(p, accel, None).1)
     }
 
-    fn estimate(&self) -> Option<[f64; 3]> {
+    fn estimate(&self) -> Option<ArcFit> {
         if self.data.len() < 2
             || self.data.last()?.t < -0.014
             || self.data.last()?.t - self.data.first()?.t < 0.0025
@@ -447,8 +449,12 @@ impl Club<'_> {
         }
         // Allow tangential acceleration relative to v²/r. The nominal arc
         // has constant speed and remains preferred for sparse observations.
-        let (_, p, count) = (-4..=5)
-            .map(|i| self.fit(i as f64 * 0.2))
+        let (_, p, count, accel) = (-4..=5)
+            .map(|i| {
+                let accel = i as f64 * 0.2;
+                let (loss, p, count) = self.fit(accel);
+                (loss, p, count, accel)
+            })
             .min_by(|a, b| a.0.total_cmp(&b.0))?;
         let result = metrics(p.truncate());
         (count >= 2
@@ -457,16 +463,43 @@ impl Club<'_> {
             && p.x < 69.
             && result[1].abs() < 30.
             && result[2].abs() < 35.)
-            .then_some(result)
+            .then_some(ArcFit { p, accel, count })
     }
+}
+struct ArcFit {
+    p: DVec4,
+    accel: f64,
+    count: usize,
+}
+struct Reconstruction {
+    camera: Camera,
+    flight: Fit,
+    moving: Vec<Sample>,
+    approach: Vec<Sample>,
+    arc: Option<ArcFit>,
 }
 
 /// Address = [u, v, diameter] at rest. Each detection = [time, u, v, diameter,
 /// confidence]. Supply frame times, not already row-corrected timestamps.
 pub fn solve(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64; 5]]) -> Estimate {
-    let Some(c) = Camera::parse(camera, address) else {
+    let Some(fit) = reconstruct(camera, address, ball, club) else {
         return Estimate::default();
     };
+    Estimate {
+        launch: Some(metrics(fit.flight.v)),
+        impact_s: Some(fit.flight.time),
+        delivery: fit.arc.map(|a| metrics(a.p.truncate())),
+        residual_px: Some(fit.flight.residual),
+    }
+}
+
+fn reconstruct(
+    camera: &Value,
+    address: [f64; 3],
+    ball: &[[f64; 5]],
+    club: &[[f64; 5]],
+) -> Option<Reconstruction> {
+    let c = Camera::parse(camera, address)?;
     let rest = c.rest.truncate() / c.rest.z;
     let moving: Vec<_> = c
         .samples(ball)
@@ -475,13 +508,11 @@ pub fn solve(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64;
             ((s.ray - rest) * DVec2::new(c.focal, c.fy)).length() > 5. && s.t > -0.025 && s.t < 0.1
         })
         .collect();
-    let Some(fit) = (Ball {
+    let fit = (Ball {
         c: &c,
         data: &moving,
     })
-    .estimate() else {
-        return Estimate::default();
-    };
+    .estimate()?;
     let data = c
         .samples(club)
         .into_iter()
@@ -491,13 +522,16 @@ pub fn solve(camera: &Value, address: [f64; 3], ball: &[[f64; 5]], club: &[[f64;
         })
         .filter(|s| (-0.027..=-0.0008).contains(&s.t))
         .collect();
-    let delivery = Club { c: &c, data }.estimate();
-    Estimate {
-        launch: Some(metrics(fit.v)),
-        impact_s: Some(fit.time),
-        delivery,
-        residual_px: Some(fit.residual),
-    }
+    let model = Club { c: &c, data };
+    let arc = model.estimate();
+    let approach = model.data;
+    Some(Reconstruction {
+        camera: c,
+        flight: fit,
+        moving,
+        approach,
+        arc,
+    })
 }
 
 #[cfg(test)]
@@ -558,6 +592,24 @@ mod tests {
             assert!((launch[i] - reference[i]).abs() < 1.5, "{result:?}");
         }
         assert!(result.delivery.is_none());
+    }
+
+    #[test]
+    fn trace_uses_corrected_times_and_reports_arc_sparsity() {
+        let ball = flight();
+        let params = DVec4::new(28., 0.7, -1.3, 0.01);
+        let club = [0.018, 0.014, 0.010, 0.006, 0.002]
+            .map(|lag| observation(-lag, Club::position(params, lag, 0.)));
+        let result = solve(&camera(), ADDRESS, &ball, &club);
+        let t = trace(&camera(), ADDRESS, &ball, &club);
+        let a = result.delivery.unwrap();
+        assert_eq!(t["club"]["attack_deg"], a[1]);
+        assert_eq!(t["club"]["club_path_deg"], a[2]);
+        assert_eq!(t["ball"]["launch_angle_deg"], result.launch.unwrap()[1]);
+        assert_eq!(t["club"]["frames"].as_array().unwrap().len(), 5);
+        let event = t["ball"]["frames"][0]["row_time_s"].as_f64().unwrap();
+        assert!((event - (HIT + 1. / 240.)).abs() < 1e-9);
+        assert!(trace(&camera(), ADDRESS, &ball, &club[..1])["club"].is_null());
     }
 
     #[test]

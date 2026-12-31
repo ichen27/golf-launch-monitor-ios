@@ -167,7 +167,7 @@ pub struct Heads {
     fusion: Regression,
     pub shrink: f64,
 }
-#[derive(Serialize, Debug, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct Prediction {
     pub launch: Option<[f64; 3]>,
     pub club: Option<[f64; 7]>,

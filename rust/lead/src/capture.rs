@@ -171,12 +171,11 @@ fn samples(n: usize, cap: usize) -> Vec<usize> {
     }
     (0..k).map(|j| j * (n - 1) / (k - 1)).collect()
 }
-pub fn run(root: &Path, out: &Path, limit: usize, compact: bool) -> Result<()> {
+/// Recreate capture order before scoring. It also fixes the per-clip crop.
+pub(super) fn selected<'a>(root: &Path, book: &'a Value, limit: usize) -> Result<Vec<&'a Value>> {
     if limit == 0 {
         return Err("expected a positive per-group limit".into());
     }
-    let bytes = fs::read(root.join("collection.json"))?;
-    let book: Value = serde_json::from_slice(&bytes)?;
     if book["review_only"] != true
         || book["schema"] != camera_main::SET
         || book["camera_profile"] != camera_main::PROFILE
@@ -219,14 +218,7 @@ pub fn run(root: &Path, out: &Path, limit: usize, compact: bool) -> Result<()> {
     if groups.is_empty() {
         return Err("no candidate scenes".into());
     }
-    fs::create_dir(out)?;
-    for child in ["clips", "preview", "layers"] {
-        fs::create_dir(out.join(child))?
-    }
-    let tmp = out.join("layers");
-    fs::write(tmp.join("storm.usda"), include_str!("storm.usda"))?;
-    fs::write(tmp.join("mask.usda"), include_str!("mask.usda"))?;
-    let mut reviews = Vec::new();
+    let mut cases = Vec::new();
     for ((split, head), mut pool) in groups {
         pool.sort_by(|a, b| a.0.total_cmp(&b.0));
         let early = book["historical"] == true;
@@ -239,28 +231,44 @@ pub fn run(root: &Path, out: &Path, limit: usize, compact: bool) -> Result<()> {
             if early && head == "stealth_plus" {
                 j = (j + 1) % pool.len();
             }
-            let item = pool[j].1;
-            let dir = root.join("scenes").join(string(&item["id"])?);
-            let mut scene: Value =
-                serde_json::from_slice(&checked(&dir.join("scene.json"), &item["sha256"])?)?;
-            checked(&dir.join("scene.usda"), &scene["stage_sha256"])?;
-            let instant: Value = serde_json::from_slice(&checked(
-                &dir.join("instant.json"),
-                &item["instant_sha256"],
-            )?)?;
-            scene["frames"] = instant["frames"].clone();
-            for k in ["phase", "readout_s", "exposure_s"] {
-                scene[k] = json!(0.)
-            }
-            let review = capture(&dir, &mut scene, out, &tmp)?;
-            if compact {
-                let clip = out.join("clips").join(string(&item["id"])?);
-                let manifest: Value =
-                    serde_json::from_slice(&fs::read(clip.join("manifest.json"))?)?;
-                lead::compact::pack_main_clip(&clip, string(&manifest["pixels_sha256"])?)?;
-            }
-            reviews.push(review);
+            cases.push(pool[j].1);
         }
+    }
+    Ok(cases)
+}
+
+pub fn run(root: &Path, out: &Path, limit: usize, compact: bool) -> Result<()> {
+    let bytes = fs::read(root.join("collection.json"))?;
+    let book: Value = serde_json::from_slice(&bytes)?;
+    let cases = selected(root, &book, limit)?;
+    fs::create_dir(out)?;
+    for child in ["clips", "preview", "layers"] {
+        fs::create_dir(out.join(child))?
+    }
+    let tmp = out.join("layers");
+    fs::write(tmp.join("storm.usda"), include_str!("storm.usda"))?;
+    fs::write(tmp.join("mask.usda"), include_str!("mask.usda"))?;
+    let mut reviews = Vec::new();
+    for item in cases {
+        let dir = root.join("scenes").join(string(&item["id"])?);
+        let mut scene: Value =
+            serde_json::from_slice(&checked(&dir.join("scene.json"), &item["sha256"])?)?;
+        checked(&dir.join("scene.usda"), &scene["stage_sha256"])?;
+        let instant: Value = serde_json::from_slice(&checked(
+            &dir.join("instant.json"),
+            &item["instant_sha256"],
+        )?)?;
+        scene["frames"] = instant["frames"].clone();
+        for k in ["phase", "readout_s", "exposure_s"] {
+            scene[k] = json!(0.)
+        }
+        let review = capture(&dir, &mut scene, out, &tmp)?;
+        if compact {
+            let clip = out.join("clips").join(string(&item["id"])?);
+            let manifest: Value = serde_json::from_slice(&fs::read(clip.join("manifest.json"))?)?;
+            lead::compact::pack_main_clip(&clip, string(&manifest["pixels_sha256"])?)?;
+        }
+        reviews.push(review);
     }
     let audit = json!({"review_only":true,"camera_profile":camera_main::PROFILE,"collection_sha256":sha(&bytes),"renderer":"Storm instantaneous",
                      "per_group_limit":limit,"clips":reviews});
