@@ -56,7 +56,7 @@ fn pose(mut rows: [f64; 16]) -> Result<DMat4, String> {
     Ok(m)
 }
 
-pub(super) struct Stage {
+pub(in crate::observations) struct Stage {
     balls: BTreeMap<i32, [f64; 3]>,
     poses: BTreeMap<i32, DMat4>,
     pub origin: DVec3,

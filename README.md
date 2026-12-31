@@ -12,7 +12,7 @@ The [physics-informed impact study](docs/IMPACT-EVIDENCE.md) describes how to co
 
 [Generate Lead horizontal scenes in Rust](docs/LEAD-DELIVERIES.md) from a recorded delivery and strike. Inspect the synthetic camera labels and keep the fitted models and shot records private.
 
-[Train and evaluate the four Main camera models](docs/LEAD-MAIN.md#offline-reproduction) in Rust. This offline comparison keeps the recorded reference labels separate from predictions. [See which flight features can be tracked](docs/LEAD-OBSERVATIONS.md) and how the estimates compare with TrackMan. [Review strike locations and off-face contacts](docs/LEAD-STRIKES.md) with a wide map and editable notes.
+[Train and evaluate the four Main camera models](docs/LEAD-MAIN.md#offline-reproduction) in Rust. This offline comparison keeps the recorded reference labels separate from predictions. [See which flight features can be tracked](docs/LEAD-OBSERVATIONS.md) and how the estimates compare with TrackMan. [Review strike locations and off-face contacts](docs/LEAD-STRIKES.md) with a wide map and editable notes. The [single-camera pose experiment](docs/LEAD-POSE.md) measures 3D club tracking and strike error with perfect and perturbed synthetic landmarks.
 
 [Review the historical 0.5× calibration](docs/LEAD-CALIBRATION.md) from the resting ball, mat edges and motion blur. Compare the optical result with a separate TrackMan-assisted test.
 

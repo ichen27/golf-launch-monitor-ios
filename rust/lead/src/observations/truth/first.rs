@@ -9,7 +9,11 @@ use serde_json::{json, Value};
 // gap is a conservative step in the local ball path, even for a thin shaft
 // which the ball would completely cross between consecutive camera frames.
 const TOL: f64 = 0.000005;
-fn sweep(club: &Club, a: DVec3, b: DVec3) -> Result<Option<(f64, Contact)>, String> {
+pub(in crate::observations) fn sweep(
+    club: &Club,
+    a: DVec3,
+    b: DVec3,
+) -> Result<Option<(f64, Contact)>, String> {
     let len = a.distance(b);
     if !len.is_finite() {
         return Err("invalid sweep".into());

@@ -7,7 +7,7 @@ const USAGE:&str=concat!(
             "expected grid PLAN NEW_REPORT, historical pilot[-check|-render] PACKAGE FIT_DIR COLLECTION [OPTIONS], dataset audit|review-targets|review-score, rtx SCENE --check-only, ",
             "arc saved|paired, grip [--grip FILE --club NAME], spin-study PRIMARY_CSV HELD_DATE [--exclude DATE], charts [EXAMPLES], evaluate CSV NEW_REPORT, preview MODEL NEW_HTML, proposals CLIPS SWIFT_BRIDGE NEW_REPORT, flight MPH ELEVATION HEADING RPM TILT [--model MODEL] [--trace PATH], hybrid|architecture train|score|predict, score-new FIT_DIR NEW_EVIDENCE NEW_REPORT, fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, ",
             "evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, ",
-            "impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
+            "pose-study COLLECTION PROJECTED NEW_DIR, impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, ",
             "fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, ",
             "generate-setup SHOTS FOLDS FIT_DIR PILOT PACKAGE STRIKE_DIRECTORY NEW_OUTPUT or generate[-raised|-near] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
             " or capture[-compact] COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, train-calibrated BASE EXTRA nominal|GRID_REPORT NEW_MODEL, burst MODEL STRIKE_DIRECTORY NEW_JSON, replay MODEL FIELD NEW_PREDICTIONS, strike-review REPORT NEW_DIR [NOTES_CSV], strike-frames FIELD REPLAY NEW_DIR, strike-controls NEW_JSON, label-geometry COLLECTION NEW_DIR, observe-scenes MODEL RUN NEW_JSON, score MATCHES BASELINE PREDICTIONS NEW_REPORT, score-archive CSV SHOTS FIT PREDICTIONS NEW_REPORT"
@@ -120,6 +120,9 @@ fn main() -> Result<()> {
             )
         }
         [op, out] if op == "strike-controls" => experiment::observed::controls_report(out.as_ref()),
+        [op, root, labels, out] if op == "pose-study" => {
+            experiment::pose_study::run(root.as_ref(), labels.as_ref(), out.as_ref())
+        }
         [op, root, out] if op == "label-geometry" => {
             experiment::observed::export(root.as_ref(), out.as_ref())
         }

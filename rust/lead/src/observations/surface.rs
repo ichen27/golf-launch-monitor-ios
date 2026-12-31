@@ -136,7 +136,6 @@ impl Club {
             [0., 0.25].map(|t| project(V::Z * (self.socket_z + t))),
         )
     }
-    #[cfg(test)]
     pub fn face_center(&self) -> V {
         self.center
     }
