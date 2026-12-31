@@ -150,7 +150,7 @@ float3 outputs:rgb"#
         let grade = if normal {
             grade.or(Some(([2.; 3], [-1.; 3])))
         } else if projection && !srgb {
-            Some(([200.; 3], [0.; 3]))
+            grade.or(Some(([200.; 3], [0.; 3])))
         } else {
             grade
         };

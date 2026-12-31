@@ -1,6 +1,7 @@
 //! Compare the 16 original synthetic exposures to an externally returned
 //! burst. Check the transport identity before opening any image.
 use super::pilot;
+pub mod stills;
 use crate::{
     impact::evidence::parse,
     npz,
@@ -390,6 +391,58 @@ mod tests {
         writeln!(baseline, "{header:<117}")?;
         baseline.set_len((128 + N * H * W * 3) as u64)?;
         assert!(Burst::open(root, root)?.frame(root, 0).is_err());
+        Ok(())
+    }
+    #[test]
+    fn synthetic_review_preserves_every_frame() -> Result<()> {
+        if std::env::var_os("LEAD_RUNS").is_none() {
+            return Ok(());
+        }
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let other = root.join("returned");
+        fs::create_dir(&other)?;
+        let plan = json!({"frames":vec![json!([]);N]});
+        let digest = plan_hash(&plan)?;
+        let frames = (0..N)
+            .map(|i| json!({"seconds":(i as f64-6.)/240.,"ballXYDiameter":[480.,270.,12.]}))
+            .collect::<Vec<_>>();
+        json_file(&root.join("plan.json"), &plan)?;
+        json_file(
+            &root.join("answers.json"),
+            &json!({"planHash":digest,"frames":frames}),
+        )?;
+        json_file(
+            &other.join("complete.json"),
+            &json!({"planHash":digest,"frames":N,"classes":CLASSES}),
+        )?;
+        let mut baseline = fs::File::create_new(root.join("baseline.npy"))?;
+        baseline.write_all(b"\x93NUMPY\x01\x00\x76\x00")?;
+        let header = "{'descr': '|u1', 'fortran_order': False, 'shape': (16, 540, 960, 3), }";
+        writeln!(baseline, "{header:<117}")?;
+        baseline.set_len((128 + N * H * W * 3) as u64)?;
+        let i = (270 * W + 480) * 3;
+        let mut raw = vec![50_u8; W * H * 3];
+        raw[i] = 200;
+        let mut mask = vec![0_u8; W * H * 3];
+        mask[i..i + 3].fill(255);
+        let first = other.join("000.npz");
+        let mut packet = npz::Writer::create(&first)?;
+        packet.bytes("rgb", &[H, W, 3], &raw)?;
+        packet.bytes("coverage", &[H, W, 3], &mask)?;
+        packet.finish()?;
+        for k in 1..N {
+            fs::hard_link(&first, other.join(format!("{k:03}.npz")))?;
+        }
+        let out = root.join("review");
+        review(root, &other, &out)?;
+        let metrics = read(&out.join("visibility.json"))?;
+        let rows = metrics.as_array().ok_or("expected frame visibility list")?;
+        assert_eq!(rows.len(), N);
+        assert!(rows.iter().all(|row| row["offsetPixels"] == 0.));
+        assert!(out.join("review.mp4").metadata()?.len() > 1024);
+        assert!(out.join("departure.jpg").metadata()?.len() > 1024);
+        assert!(review(root, &other, &out).is_err());
         Ok(())
     }
 }

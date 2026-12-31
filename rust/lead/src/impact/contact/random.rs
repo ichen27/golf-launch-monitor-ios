@@ -2,6 +2,9 @@
 //! This is a statistical sampler for repeatable fits and date resampling.
 
 use std::sync::OnceLock;
+#[path = "random/mt.rs"]
+mod mt;
+pub use mt::Mt19937;
 
 pub struct Rng {
     state: u128,

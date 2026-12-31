@@ -46,16 +46,16 @@ impl Sums {
         }
     }
 }
-struct Builder<'a> {
+struct Builder<'a, const F: usize, const L: usize, const D: usize> {
     classify: bool,
     rows: &'a [Row],
     y: &'a [Sums],
     rng: u32,
-    attributes: [usize; N],
-    constants: [usize; N],
+    attributes: [usize; F],
+    constants: [usize; F],
     tree: Tree,
 }
-impl Builder<'_> {
+impl<const F: usize, const L: usize, const D: usize> Builder<'_, F, L, D> {
     fn random(&mut self) -> usize {
         self.rng = self.rng.max(1);
         self.rng ^= self.rng << 13;
@@ -112,11 +112,11 @@ impl Builder<'_> {
         let mut best = f64::NEG_INFINITY;
         let mut last = None;
         let mut constants = known;
-        if n >= 2 * LEAF && depth < DEPTH && !self.pure(ids, total, mean) {
-            // The classifier offers floor(sqrt(22)) features per split.
+        if n >= 2 * L && depth < D && !self.pure(ids, total, mean) {
+            // The classifier offers floor(sqrt(F)) features per split.
             // The regressor offers all nonconstant features.
-            let cap = if self.classify { 4 } else { N };
-            let (mut end, mut visited, mut drawn) = (N, 0, 0);
+            let cap = if self.classify { F.isqrt() } else { F };
+            let (mut end, mut visited, mut drawn) = (F, 0, 0);
             while end > constants && (visited < cap || visited <= drawn + constants - known) {
                 visited += 1;
                 let mut i = drawn + self.random() % (end - drawn - (constants - known));
@@ -147,7 +147,7 @@ impl Builder<'_> {
                     cut = low as f64;
                 }
                 let pivot = self.partition(ids, j, cut);
-                if pivot < LEAF || n - pivot < LEAF {
+                if pivot < L || n - pivot < L {
                     continue;
                 }
                 let left = if pivot <= n - pivot {
@@ -200,7 +200,16 @@ fn draw(rng: &mut Mt19937) -> u32 {
 }
 
 fn head(rows: &[Row], weights: Option<&[f64]>, classify: bool) -> Vec<Tree> {
-    let mut master = Mt19937::new(412);
+    train::<N, LEAF, DEPTH>(rows, weights, classify, 412, TREES)
+}
+fn train<const F: usize, const L: usize, const D: usize>(
+    rows: &[Row],
+    weights: Option<&[f64]>,
+    classify: bool,
+    seed: u32,
+    count: usize,
+) -> Vec<Tree> {
+    let mut master = Mt19937::new(seed);
     let ids = rows
         .iter()
         .enumerate()
@@ -223,17 +232,17 @@ fn head(rows: &[Row], weights: Option<&[f64]>, classify: bool) -> Vec<Tree> {
             Sums { weight, sums }
         })
         .collect::<Vec<_>>();
-    (0..TREES)
+    (0..count)
         .map(|_| {
             let rng = draw(&mut Mt19937::new(draw(&mut master)));
-            let mut builder = Builder {
+            let mut builder = Builder::<F, L, D> {
                 rows,
                 y: &y,
                 classify,
                 rng,
                 tree: Tree::default(),
                 attributes: std::array::from_fn(|i| i),
-                constants: [0; N],
+                constants: [0; F],
             };
             builder.build(&mut ids.clone(), 0, 0);
             builder.tree
@@ -241,6 +250,39 @@ fn head(rows: &[Row], weights: Option<&[f64]>, classify: bool) -> Vec<Tree> {
         .collect()
 }
 
+pub(super) fn pulse(train_rows: &[[f64; 7]], labels: &[bool], test: &[[f64; 7]]) -> Vec<bool> {
+    let rows = train_rows
+        .iter()
+        .zip(labels)
+        .map(|(x, &label)| {
+            let mut row = [0.; 26];
+            row[1..8].copy_from_slice(&x.map(|v| v as f32));
+            row[25] = u8::from(label) as f32;
+            row
+        })
+        .collect::<Vec<_>>();
+    let trees = train::<7, 2, { usize::MAX }>(&rows, None, true, 27, 64);
+    test.iter()
+        .map(|row| {
+            trees
+                .iter()
+                .map(|tree| {
+                    let mut node = 0;
+                    while tree.feature[node] >= 0 {
+                        let f = tree.feature[node] as usize;
+                        node = if row[f] as f32 as f64 <= tree.threshold[node] {
+                            tree.left[node]
+                        } else {
+                            tree.right[node]
+                        } as usize;
+                    }
+                    tree.value[node]
+                })
+                .sum::<f64>()
+                > trees.len() as f64 / 2.
+        })
+        .collect()
+}
 pub(super) fn component_weights(initial: usize, count: usize, weights: &[f64]) -> Result<Vec<f64>> {
     let sum = weights.iter().sum::<f64>();
     if initial == 0

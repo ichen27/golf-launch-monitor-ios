@@ -355,6 +355,51 @@ pub fn pilot(events: &[Value], arc: &Path, manifest: &Path) -> Result<(Value, Sc
     Ok((plan, mocap::retarget(base, mocap::load_track(manifest)?)?))
 }
 
+/// Historical timing audit. Each selected stage gets a new instance of the
+/// same retargeted swing so no fitted clock can carry over to another shot.
+pub fn check_archived(
+    events: &[Value],
+    arc: &Path,
+    capture: &Path,
+    folder: &Path,
+    stages: &[String],
+) -> Result<Vec<Value>> {
+    let (_, rows) = manifest(&folder.join("swings.csv"))?;
+    let mut targets = BTreeSet::new();
+    for name in stages {
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            || !targets.insert(name)
+            || rows.iter().filter(|r| r.get("shot") == Some(name)).count() != 1
+        {
+            return Err("invalid or non-unique take".into());
+        }
+    }
+    let (_, swing) = pilot(events, arc, capture)?;
+    let checks = compare(&swing, &rows)?;
+    let timing = folder.join("timing.csv");
+    if timing.exists() {
+        return Err("expected a new timing report".into());
+    }
+    if !targets.is_empty() {
+        let dest = folder.join("stages");
+        fs::create_dir(&dest)?;
+        crate::venue::variants::grip::legacy::prepare(&dest.join("grasp.npz"))?;
+        for name in stages {
+            let row = rows
+                .iter()
+                .find(|r| r.get("shot") == Some(name))
+                .ok_or("unknown take")?;
+            let (plan, swing) = pilot(events, arc, capture)?;
+            let driven = mocap::match_timing(swing, &json!(row))?;
+            scenes::export_motion(&plan, &driven, &dest.join(format!("{name}.usdc")))?;
+        }
+    }
+    write_table(&timing, &checks)?;
+    Ok(checks)
+}
 #[cfg(test)]
 mod tests {
     use super::super::V;

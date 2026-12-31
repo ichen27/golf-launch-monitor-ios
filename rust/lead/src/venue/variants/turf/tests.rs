@@ -278,6 +278,23 @@ fn arc_bounce_energy_and_all_course_samples() -> Result<()> {
     assert!(worst < 1e-7);
     Ok(())
 }
+// The USD blade and orientation are float32. Bound the integrated error
+// by a half-micron layer over the archived footprint, including edge cells.
+// Event times, pass counts, footprint endpoints and fragment counts stay exact.
+fn integrated_tolerance(old: &Value, key: &str, base: f64) -> Result<f64> {
+    if !matches!(key, "volume_cm3" | "grams") {
+        return Ok(base);
+    }
+    let x = number(&old["forward_mm"][1])? - number(&old["forward_mm"][0])?;
+    let y = number(&old["width_mm"])?;
+    let cell = cut::DX * 1000.;
+    let volume_cm3 = (x + cell) * (y + cell) * 0.0005 / 1000.;
+    Ok(base.max(if key == "grams" {
+        volume_cm3 * 1.15
+    } else {
+        volume_cm3
+    }))
+}
 #[test]
 #[ignore = "requires DIMPLE_DIVOT and OpenUSD"]
 fn reconstructed_iron_cuts_and_measured_fragment_budget() -> Result<()> {
@@ -306,7 +323,10 @@ fn reconstructed_iron_cuts_and_measured_fragment_budget() -> Result<()> {
             "volume_cm3",
         ] {
             let shift = (number(&m[key])? - number(&old[key])?).abs();
-            assert!(shift < 0.001, "{key} shift {shift}");
+            assert!(
+                shift < integrated_tolerance(old, key, 0.001)?,
+                "{key} shift {shift}"
+            );
         }
     }
     Ok(())
@@ -478,7 +498,10 @@ fn dynamic_fairway_stage_matches_first_contact_and_pass_count() -> Result<()> {
         }
         for key in ["depth_mm", "grams", "work_j", "volume_cm3"] {
             let delta = (number(&report[name][key])? - number(&release[name][key])?).abs();
-            assert!(delta < 0.002, "{name} {key} delta {delta}");
+            assert!(
+                delta < integrated_tolerance(&release[name], key, 0.002)?,
+                "{name} {key} delta {delta}"
+            );
         }
     }
     let view = target.join("Fairway/Views.usda");

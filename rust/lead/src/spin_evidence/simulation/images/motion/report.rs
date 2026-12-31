@@ -10,7 +10,8 @@ use std::{
 fn read(path: &Path) -> Result<Value> {
     serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
 }
-fn image(data: &[u8], width: u32, height: u32, quality: u8) -> Result<String> {
+/// Embed an RGB review frame as a WebP data URL.
+pub fn image(data: &[u8], width: u32, height: u32, quality: u8) -> Result<String> {
     let mut png = vec![];
     {
         let mut encoder = png::Encoder::new(&mut png, width, height);

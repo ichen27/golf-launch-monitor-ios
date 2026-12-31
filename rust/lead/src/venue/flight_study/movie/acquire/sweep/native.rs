@@ -81,6 +81,7 @@ impl Drop for Bridge {
     }
 }
 
+pub mod signal;
 mod trees;
 use crate::venue::flight_study::{
     expansion as base,

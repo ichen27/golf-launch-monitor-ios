@@ -168,7 +168,7 @@ fn save_json(path: &Path, v: &Value) -> Result<()> {
     .map_err(error)
 }
 pub mod camera;
-mod color;
+pub mod color;
 pub mod rig;
 
 pub mod motion;

@@ -212,19 +212,23 @@ fn pinned_wind_terrain_and_supplied_launch() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn pinned_curved_face_requires_a_frame_before_observations() -> Result<()> {
-    let Some(path) = std::env::var_os("ARC_MATERIAL_CHECKOUT") else {
-        return Ok(());
-    };
-    let arc = Path::new(&path);
+pub(crate) fn example_equipment(arc: &Path) -> Result<Value> {
     let setups=Command::new("node").args(["--input-type=module","-e",
         "const {loadEngine}=await import(process.argv[2]); const {exampleSetups}=await loadEngine(process.argv[3]); console.log(JSON.stringify({setups:exampleSetups}))", "read-fixture"])
         .arg(Path::new(VISION).join("material_replay.mjs")).arg(arc).output()?;
     if !setups.status.success() {
         return Err(String::from_utf8_lossy(&setups.stderr).to_string().into());
     }
-    let study: Value = serde_json::from_slice(&setups.stdout)?;
+    Ok(serde_json::from_slice(&setups.stdout)?)
+}
+
+#[test]
+fn pinned_curved_face_requires_a_frame_before_observations() -> Result<()> {
+    let Some(path) = std::env::var_os("ARC_MATERIAL_CHECKOUT") else {
+        return Ok(());
+    };
+    let arc = Path::new(&path);
+    let study = example_equipment(arc)?;
     let req = json!({"ball":"golf","surface":"fairway","fps":240,"setupId":"wide-soft","golfStudy":study,"delivery":{"club":"Driver","clubSpeed":96,"side":19,"height":6,"attack":2,"path":0,"face":2,"dynamicLoft":17}});
     let tmp = tempfile::tempdir()?;
     let reference = tmp.path().join("reference.json");

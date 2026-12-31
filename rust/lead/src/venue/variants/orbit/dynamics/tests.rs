@@ -261,6 +261,11 @@ fn archived_motion_screening_and_relative_pressure() -> Result<()> {
                 assert_eq!(pressure["status"], a["pressure"]["status"]);
                 if pressure["status"] == "paired" {
                     paired += 1;
+                    assert_eq!(pressure["sample_count"], a["pressure"]["sample_count"]);
+                    close(
+                        pressure["adc_range"].as_f64().unwrap(),
+                        a["pressure"]["adc_range"].as_f64().unwrap(),
+                    );
                     close(
                         pressure["signed_r"].as_f64().unwrap(),
                         a["pressure"]["signed_r"].as_f64().unwrap(),

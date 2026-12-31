@@ -100,6 +100,23 @@ pub(super) fn recording(times: &[f64], poses: &[Position], kg: f64) -> Result<In
     })
 }
 
+// Archived insole maps are float32. A reduction in f64 changes the
+// left-minus-right residual after subtracting two large sensor means.
+fn pressure_mean(a: &[f64; 240], single: bool) -> f64 {
+    if !single {
+        return a.iter().sum::<f64>() / 240.;
+    }
+    let block = |values: &[f64]| {
+        let mut lane = [0f32; 8];
+        for row in values.as_chunks::<8>().0 {
+            for (sum, &v) in lane.iter_mut().zip(row) {
+                *sum += v as f32
+            }
+        }
+        ((lane[0] + lane[1]) + (lane[2] + lane[3])) + ((lane[4] + lane[5]) + (lane[6] + lane[7]))
+    };
+    f64::from((block(&a[..120]) + block(&a[120..])) / 240.)
+}
 fn trace(
     capture: &Capture,
     impact: f64,
@@ -123,13 +140,16 @@ fn trace(
     {
         return Err("invalid_insole");
     }
+    let single = capture
+        .is_float32(&key, "data")
+        .map_err(|_| "invalid_insole")?;
     Ok((
         t,
         pressure
             .as_chunks::<240>()
             .0
             .iter()
-            .map(|a| a.iter().sum::<f64>() / 240.)
+            .map(|a| pressure_mean(a, single))
             .collect(),
     ))
 }

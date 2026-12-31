@@ -342,5 +342,6 @@ pub fn simulated(n: usize, seed: u32) -> Result<Simulation> {
     Ok(out)
 }
 pub mod images;
+pub mod physics;
 pub mod track;
 pub mod trajectory;

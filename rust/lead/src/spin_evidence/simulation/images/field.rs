@@ -3,6 +3,9 @@
 use super::*;
 use crate::spin_evidence::contrast::benchmark::Trial;
 use curriculum::{verify_row, video_split, Revision, COLORS, LIGHTS, MIN_VIDEO, VIDEO};
+pub mod benchmark;
+pub mod camera;
+pub mod demo;
 
 pub fn profile(seed: u32, inside: bool) -> f64 {
     let mut r = Rng::new(seed as u64);
@@ -223,10 +226,45 @@ fn require_storage(folder: &Path) -> Result<()> {
         .nth(1)
         .and_then(|s| s.split_whitespace().nth(3))
         .and_then(|s| s.parse::<u64>().ok());
-    if !status.status.success() || free.is_none_or(|n| n < 25 * 1024 * 1024) {
+    reserve(free.filter(|_| status.status.success()))
+}
+fn reserve(free_kib: Option<u64>) -> Result<()> {
+    if free_kib.is_none_or(|n| n < 25 * 1024 * 1024) {
         return Err("field batch requires 25 GiB of free storage".into());
     }
     Ok(())
+}
+#[test]
+fn storage_reserve_rejects_unknown_and_short_volumes() {
+    const MINIMUM: u64 = 25 * 1024 * 1024;
+    assert!(reserve(None).is_err());
+    assert!(reserve(Some(MINIMUM - 1)).is_err());
+    assert!(reserve(Some(MINIMUM)).is_ok());
+}
+/// The locked launch benchmark uses its own shuffled trials, rather than
+/// ordinary bag-v3 job IDs. Keep dev and test folders distinct and fresh.
+pub fn render_benchmark_archived(root: &Path, split: &str, workers: usize) -> Result<()> {
+    use crate::spin_evidence::contrast::benchmark::plan;
+    if workers == 0 {
+        return Err("expected workers".into());
+    }
+    let key = match split {
+        "dev" => "example".to_owned(),
+        "test" => fs::read_to_string(root.join("key")).map_err(err)?,
+        _ => return Err("expected dev or test split".into()),
+    };
+    if key.trim().is_empty() {
+        return Err("empty benchmark key".into());
+    }
+    let trials = plan(split, key.trim())?;
+    fs::create_dir_all(root.join("raw")).map_err(err)?;
+    let folder = root.join("raw").join(split);
+    fs::create_dir(&folder).map_err(err)?;
+    super::library::generate(&trials, workers, true, |renderer, t| {
+        let mut request = Request::new(t.seed.try_into().map_err(err)?, true);
+        request.trial = Some(t);
+        request.write(renderer, &folder.join(format!("{}.npz", t.seed)))
+    })
 }
 pub fn reproduce_archived(
     root: &Path,

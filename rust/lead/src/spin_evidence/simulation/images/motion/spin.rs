@@ -44,11 +44,11 @@ fn detail(image: &[u8], diameter: f64) -> Vec<f32> {
         .collect()
 }
 fn bilinear(image: &[f32], x: f32, y: f32) -> f32 {
-    let x = (32. * x).round_ties_even() as i32;
-    let y = (32. * y).round_ties_even() as i32;
-    let dx = (x & 31) as f32 / 32.;
-    let dy = (y & 31) as f32 / 32.;
-    let (x, y) = (x >> 5, y >> 5);
+    // Preserve the original floating-point remap weights. Quantizing the
+    // fractions to 1/32 pixel changes a competing spin-axis peak.
+    let dx = x - x.floor();
+    let dy = y - y.floor();
+    let (x, y) = (x.floor() as i32, y.floor() as i32);
     let at = |u: i32, v: i32| {
         if (0..WIDTH as i32).contains(&u) && (0..WIDTH as i32).contains(&v) {
             image[v as usize * WIDTH + u as usize]
@@ -76,15 +76,13 @@ fn texture(frame: &[u8], camera: &Camera, [x, y, d, u, v]: [f64; 5], sphere: &[V
     sphere
         .iter()
         .map(|&normal| {
-            let weight = ((normal.dot(f) - 0.39) * 4.).clamp(0., 1.);
+            // Accumulate in single precision up to the texture lookup.
+            let dot = |a: Vec3| normal.z.mul_add(a.z, normal.y.mul_add(a.y, normal.x * a.x));
+            let weight = ((dot(f) - 0.39) * 4.).clamp(0., 1.);
             if weight == 0. {
                 return 0.;
             }
-            let value = bilinear(
-                &image,
-                normal.dot(ex) * d2 + u as f32,
-                normal.dot(ey) * d2 + v as f32,
-            );
+            let value = bilinear(&image, dot(ex) * d2 + u as f32, dot(ey) * d2 + v as f32);
             (weight * value) as f64
         })
         .collect()
@@ -249,6 +247,14 @@ pub fn evidence(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn subpixel_texture_preserves_floating_weights_and_zero_border() {
+        let mut input = vec![0.; PIXELS];
+        input[0] = 1.;
+        input[1] = 8.;
+        assert!((bilinear(&input, 0.1, 0.) - 1.7).abs() < 1e-6);
+        assert!((bilinear(&input, -0.1, 0.) - 0.9).abs() < 1e-6);
+    }
     #[test]
     fn rejects_blank_and_non_monotone_bursts() -> Result<()> {
         let mut burst = SpinBurst {

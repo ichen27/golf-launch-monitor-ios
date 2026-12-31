@@ -23,9 +23,11 @@ use std::{
 type Result<T> = dimple_ios_tools::Result<T>;
 pub mod equipment;
 mod scene;
+pub mod session;
 mod terrain;
 #[cfg(test)]
 mod tests;
+pub mod trackman;
 pub use scene::keys;
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -156,6 +158,9 @@ fn provenance(
 /// Keep private profiles off the command line. The two checked-in JS
 /// entry points pin the engine's source digest and validate its response.
 fn engine(arc: &Path, script: &str, payload: &Value, seconds: u64) -> Result<Value> {
+    engine_request(arc, script, &serde_json::to_vec(payload)?, seconds)
+}
+fn engine_request(arc: &Path, script: &str, request: &[u8], seconds: u64) -> Result<Value> {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../vision")
         .join(script);
@@ -167,10 +172,9 @@ fn engine(arc: &Path, script: &str, payload: &Value, seconds: u64) -> Result<Val
         .spawn()?;
     let mut input = child.stdin.take().ok_or("missing engine input")?;
     let mut output = child.stdout.take().ok_or("missing engine output")?;
-    let request = serde_json::to_vec(payload)?;
     let deadline = Instant::now() + Duration::from_secs(seconds);
     std::thread::scope(|scope| -> Result<Value> {
-        let sender = scope.spawn(move || input.write_all(&request));
+        let sender = scope.spawn(move || input.write_all(request));
         let reader = scope.spawn(move || {
             let mut bytes = Vec::new();
             output.read_to_end(&mut bytes).map(|_| bytes)

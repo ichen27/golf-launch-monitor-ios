@@ -306,10 +306,36 @@ pub fn prepare_scene(
         "launch":if swing.miss{None}else{Some(&event["launch"])}});
     Ok((plan, answers, swing))
 }
-pub fn inspection_motion(plan: &Value, swing: &SceneSwing) -> Result<Value> {
+fn wide_camera(plan: &Value) -> Result<Value> {
     let mut camera = plan["camera"].clone();
     let eye = V::from_array(serde_json::from_value(camera["eye"].clone())?);
     camera["matrix"] = json!(aim(eye, 1.10).transpose().to_cols_array_2d());
+    Ok(camera)
+}
+/// Three seconds for visual inspection. Use the wider lens direction
+/// independently of the labeled impact camera.
+pub fn export_motion(plan: &Value, swing: &SceneSwing, path: &Path) -> Result<()> {
+    let mut playback = plan.clone();
+    playback["camera"] = wide_camera(plan)?;
+    playback["rigid_playback"] = json!(plan["smooth_grip"] == true);
+    let samples = (0..=720)
+        .filter(|k| k % 4 == 0 || (420..=444).contains(k))
+        .map(|k| {
+            Ok((
+                k as f64,
+                swing.sample((k - 432) as f64 / pilot::FPS, &plan["scene"]["golfer"])?,
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let assets = path.parent().ok_or("missing motion directory")?;
+    if path.exists() {
+        return Err("expected new motion output".into());
+    }
+    let layer = crate::venue::omni_render::build_scene(&playback, assets, &samples)?;
+    Ok(crate::video_club::export::save(path, &layer)?)
+}
+pub fn inspection_motion(plan: &Value, swing: &SceneSwing) -> Result<Value> {
+    let camera = wide_camera(plan)?;
     let ticks = (80..416)
         .step_by(8)
         .chain(416..449)

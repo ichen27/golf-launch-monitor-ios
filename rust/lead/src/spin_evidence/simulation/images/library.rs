@@ -240,7 +240,7 @@ fn fresh(folder: &Path) -> Result<()> {
     }
     Ok(())
 }
-fn generate<T: Sync>(
+pub(super) fn generate<T: Sync>(
     items: &[T],
     workers: usize,
     detailed: bool,
@@ -291,4 +291,4 @@ pub fn shots(root: &Path, split: &str, workers: usize) -> Result<()> {
     })
 }
 mod rear;
-pub use rear::{placement, rear, Pool, AUDIT, GRID_ANGLES, GRID_HEIGHTS};
+pub use rear::{placement, rear, rear_height, Pool, AUDIT, GRID_ANGLES, GRID_HEIGHTS};

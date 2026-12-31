@@ -44,6 +44,13 @@ impl Capture {
     pub(crate) fn group_exists(&self, key: &str) -> bool {
         self.0.group(&format!("/{key}")).is_ok()
     }
+    pub(crate) fn is_float32(&self, key: &str, column: &str) -> Result<bool> {
+        let ds = self.0.dataset(&format!("/{key}/{column}"))?;
+        Ok(matches!(
+            ds.dtype(),
+            hdf5_reader::Datatype::FloatingPoint { size: 4, .. }
+        ))
+    }
     pub(crate) fn values(&self, key: &str, column: &str) -> Result<(Vec<usize>, Vec<f64>)> {
         let ds = self.0.dataset(&format!("/{key}/{column}"))?;
         if let Ok(data) = ds.read_array::<f64>() {

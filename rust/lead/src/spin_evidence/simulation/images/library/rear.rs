@@ -81,7 +81,7 @@ fn launch(pool: &Pool, rng: &mut Rng, split: &str, i: usize, placement: bool) ->
         false,
     )
 }
-fn rear_clip(pool: &Pool, split: &str, i: usize, renderer: &Renderer) -> Result<Clip> {
+pub(super) fn rear_clip(pool: &Pool, split: &str, i: usize, renderer: &Renderer) -> Result<Clip> {
     let seed = match split {
         "train" => 1000,
         "test" => 300000,
@@ -118,11 +118,52 @@ fn rear_clip(pool: &Pool, split: &str, i: usize, renderer: &Renderer) -> Result<
         samples: 3,
         ..Frame::default()
     };
-    let mut rng = Rng::new(seed.into());
+    let info = json!({"seed":seed,"inside":indoor,"club":CLUBS[swing.club as usize],"shot":shot,"miss":miss,"camera":lens.metadata(),"offset":offset,"start":start,"exposure":exposure,"params":pool.params,"empirical":empirical});
+    render_rear(renderer, frame, &lens, &swing, info)
+}
+/// Re-render the same event at a lower station, including the historical
+/// noise stream and JPEG channel convention. Do not change the saved clip.
+pub fn rear_height(renderer: &Renderer, source: &Value, height: f64) -> Result<Clip> {
+    if !height.is_finite() || height <= 0. {
+        return Err("invalid rear height".into());
+    }
+    let mut info = source.clone();
+    info["camera"]["eye"][2] = json!(height);
+    let lens = Lens::parse(&info["camera"])?;
+    let shot = serde_json::from_value(info["shot"].clone()).map_err(err)?;
+    let params = serde_json::from_value(info["params"].clone()).map_err(err)?;
+    let swing = Swing::inferred(
+        shot,
+        Air::Regulation(params),
+        info["miss"].as_bool().ok_or("missing miss")?,
+        false,
+    )?;
+    let frame = Frame {
+        seed: serde_json::from_value(info["seed"].clone()).map_err(err)?,
+        indoor: info["inside"].as_bool().ok_or("missing venue")?,
+        exposure: number(&info, "exposure")?,
+        ..Frame::default()
+    };
+    render_rear(renderer, frame, &lens, &swing, info)
+}
+fn render_rear(
+    renderer: &Renderer,
+    frame: Frame,
+    lens: &Lens,
+    swing: &Swing,
+    info: Value,
+) -> Result<Clip> {
+    let start: i32 = serde_json::from_value(info["start"].clone()).map_err(err)?;
+    let offset = number(&info, "offset")?;
+    if !(-240..=0).contains(&start) || !(0.0..1.).contains(&offset) {
+        return Err("bad rear timing".into());
+    }
+    let indoor = frame.indoor;
+    let mut rng = Rng::new(frame.seed.into());
     let sigma = uniform(&mut rng, 0.35, 0.82);
     let quality = 77 + rng.index(21) as u8;
     let mut out = Clip {
-        info: json!({"seed":seed,"inside":indoor,"club":CLUBS[swing.club as usize],"shot":shot,"miss":miss,"camera":lens.metadata(),"offset":offset,"start":start,"exposure":exposure,"params":pool.params,"empirical":empirical}),
+        info,
         ..Clip::default()
     };
     for k in start..if indoor { 12 } else { 20 } {
@@ -131,7 +172,7 @@ fn rear_clip(pool: &Pool, split: &str, i: usize, renderer: &Renderer) -> Result<
         if (indoor && pos.x + RADIUS >= 2.5) || pos.z < RADIUS {
             break;
         }
-        let mut data = renderer.frame(&lens.camera, &swing, t, frame)?;
+        let mut data = renderer.frame(&lens.camera, swing, t, frame)?;
         let [x, y, d] = lens.project(pos);
         let fraction =
             crate::spin_evidence::dual::engine::visible_fraction(data.iter().map(|p| p[3]), d);

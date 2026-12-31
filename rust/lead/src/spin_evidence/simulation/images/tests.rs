@@ -162,3 +162,38 @@ fn archived_field_video() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "macOS CGL rendering and image codecs"]
+fn private_plate_preserves_labels_and_full_frame_lens() -> Result<()> {
+    let dir = tempfile::tempdir().map_err(err)?;
+    let plate = dir.path().join("empty.jpg");
+    fs::write(
+        &plate,
+        pixels::encode(&[180, 60, 30].repeat(960 * 540), 960, 540, 95)?,
+    )
+    .map_err(err)?;
+    let mut req = Request::new(6_100_003, false);
+    req.plate = Some(&plate);
+    let renderer = Renderer::new(224, 144, true)?;
+    let a = req.render(&renderer)?;
+    let file = dir.path().join("private.npz");
+    a.write(&file)?;
+    let a = Clip::read(&file)?;
+    req.plate = None;
+    let b = req.render(&renderer)?;
+    assert_eq!(a.info["private_plate"], true);
+    // The camera is outdoors for this seed even with a private plate.
+    assert_eq!(a.info["inside"], false);
+    let inside = a.info["inside"].as_bool().unwrap();
+    assert_eq!(a.info["exposure"], field::profile(6_100_003, inside));
+    assert_eq!(Lens::parse(&a.info["camera"])?.camera.width, 960);
+    let (_, w, h) = decode(&a.frames[0])?;
+    assert_eq!((w, h), (224, 144));
+    assert_ne!(a.frames[0], b.frames[0]);
+    assert_eq!(a.truth.len(), b.truth.len());
+    for (u, v) in a.truth.iter().zip(&b.truth) {
+        assert_eq!(u[..3], v[..3]);
+    }
+    Ok(())
+}

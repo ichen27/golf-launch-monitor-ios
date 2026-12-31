@@ -19,7 +19,7 @@ pub mod golfer;
 pub mod pathtrace;
 pub mod scan;
 mod scene;
-pub use scene::build_scene;
+pub use scene::{binding_manifest, build_scene};
 pub mod tailor;
 pub mod whole;
 
@@ -40,7 +40,7 @@ fn array(v: &Value) -> Result<&[Value]> {
 pub const CLASSES: [&str; 3] = ["ball", "head", "shaft"];
 /// Archived engine-video plans retain the v1 float and Unicode spelling,
 /// but unlike the evidence reports they use compact separators.
-struct PlanFormat;
+pub(crate) struct PlanFormat;
 impl serde_json::ser::Formatter for PlanFormat {
     fn write_string_fragment<W: ?Sized + std::io::Write>(
         &mut self,
@@ -179,6 +179,60 @@ pub fn capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn distributed_rtx_frames_match_the_visibility_report() -> Result<()> {
+        use std::io::Read;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/omniverse");
+        let report: Value = serde_json::from_slice(&fs::read(root.join("rtx-report.json"))?)?;
+        assert_eq!(report["scenes"].as_object().unwrap().len(), 3);
+        let mut count = 0;
+        let temp = tempfile::tempdir()?;
+        let npz = temp.path().join("frame.npz");
+        for name in ["driver", "7-iron", "whiff"] {
+            let row = &report["scenes"][name];
+            let file = format!("rtx-{name}.zip");
+            assert_eq!(row["filename"], file);
+            let bytes = fs::read(root.join(file))?;
+            assert_eq!(
+                row["archiveSHA256"],
+                format!("{:x}", Sha256::digest(&bytes))
+            );
+            let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes))?;
+            let complete: Value = serde_json::from_reader(zip.by_name("complete.json")?)?;
+            assert_eq!(complete["classes"], json!(CLASSES));
+            assert_eq!(complete["frames"], 16);
+            assert_eq!(complete["planHash"], row["planHash"]);
+            assert_eq!(array(&row["visibility"])?.len(), 16);
+            for (i, stats) in array(&row["visibility"])?.iter().enumerate() {
+                let mut bytes = Vec::new();
+                zip.by_name(&format!("{i:03}.npz"))?
+                    .read_to_end(&mut bytes)?;
+                fs::write(&npz, &bytes)?;
+                let mut packet = crate::npz::Reader::open(&npz)?;
+                assert!(packet.keys_exact(&["rgb", "coverage"]));
+                let (shape, rgb) = packet.bytes("rgb")?;
+                assert_eq!(shape, [540, 960, 3]);
+                assert!(rgb.iter().max().unwrap() - rgb.iter().min().unwrap() > 10);
+                let (shape, mask) = packet.bytes("coverage")?;
+                assert_eq!(shape, [540, 960, 3]);
+                let mut area = [0_u64; 3];
+                for pixel in mask.as_chunks::<3>().0 {
+                    for i in 0..3 {
+                        area[i] += u64::from(pixel[i])
+                    }
+                }
+                for (k, sum) in CLASSES.into_iter().zip(area) {
+                    assert!(sum > 0);
+                    assert!(
+                        (sum as f64 / 255. - number(&stats["coveragePixels"][k])?).abs() < 1e-7
+                    );
+                }
+                count += 1;
+            }
+        }
+        assert_eq!(report["frameCount"], count);
+        Ok(())
+    }
     #[test]
     fn coverage_is_exposure_weighted_and_ids_are_read_per_slot() -> Result<()> {
         let tmp = tempfile::tempdir()?;

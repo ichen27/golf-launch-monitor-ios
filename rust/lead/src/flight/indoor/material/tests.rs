@@ -1,4 +1,10 @@
 use super::*;
+pub(super) fn driver_record(row: usize) -> Value {
+    json!({"shot":row,"source":1,"row":row,"reason":null,"club":"Driver",
+        "launch":{"speed":130,"loft":14,"direction":2,"spin":3000,"axis":1},
+        "delivery":{"club":"Driver","clubSpeed":92,"attack":2,"path":0,"face":0,"dynamicLoft":14,"side":13,"height":-2},
+        "target":{"forward":195,"right":8,"peak":24,"hang":5.7,"descent":34},"total":null})
+}
 #[test]
 fn subframe_contacts_and_incoming_section() -> Result<()> {
     let mut shot = json!({"positions_m":[[0,0,0],[1,2,3],[2,3,4]],"events":[{"time":0.5/240.,"position":[2,1,3]}],"summary":{"restS":1.5/240.}});

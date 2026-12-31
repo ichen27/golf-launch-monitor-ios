@@ -83,6 +83,31 @@ pub(crate) fn hand_motion(samples: &[(f64, Value)], length: f64) -> Result<Strin
 mod tests {
     use super::*;
     #[test]
+    fn private_rig_keeps_the_grip_mount() -> dimple_ios_tools::Result<()> {
+        use crate::venue::omni_stage::{library, scenes};
+        use std::path::Path;
+        let (Ok(arc), Ok(capture)) = (std::env::var("ARC_LAB_ROOT"), std::env::var("IMC_MANIFEST"))
+        else {
+            return Ok(());
+        };
+        let (plan, swing) =
+            library::pilot(&scenes::events()?, Path::new(&arc), Path::new(&capture))?;
+        let mut keys = Vec::new();
+        for tick in (0..=720).filter(|k| k % 4 == 0 || (420..=444).contains(k)) {
+            let v = swing.sample((tick - 432) as f64 / 240., &plan["scene"]["golfer"])?;
+            keys.push((tick as f64, v));
+        }
+        assert_eq!(keys.len(), 199);
+        let length = plan["length"].as_f64().ok_or("missing fitted length")?;
+        let [_, head, shaft] = club(&keys, length, false)?;
+        let hand = hand_motion(&keys, length)?;
+        let body = |s: String| s.split("matrix4d").next().unwrap().to_owned();
+        let shared = body(hand);
+        assert_eq!(body(head), shared);
+        assert_eq!(body(shaft), shared);
+        Ok(())
+    }
+    #[test]
     fn rotating_grip_and_fixed_mount() -> Result<()> {
         let a = DMat4::from_rotation_y(10_f64.to_radians());
         let b = DMat4::from_rotation_y(100_f64.to_radians());

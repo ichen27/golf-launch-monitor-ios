@@ -276,6 +276,16 @@ fn hand_asset(layer: &mut Layer, plan: &Value, assets: &Path) -> Result<String> 
     Ok(result)
 }
 
+fn has_cloth(plan: &Value) -> bool {
+    plan["venue"].as_str().is_some_and(|s| !s.is_empty())
+        || plan["venue"].is_object()
+        || plan["venue"] == true
+}
+fn cloth_uv(vertices: usize) -> Vec<[f64; 2]> {
+    (0..vertices)
+        .map(|i| [(i % 20) as f64 / 20., (i / 20) as f64 / 12.])
+        .collect()
+}
 fn pose_geometry(
     plan: &Value,
     pose: &Value,
@@ -286,10 +296,7 @@ fn pose_geometry(
     if plan["tailored"] == true {
         tailor::reshape(&mut strips)?;
     }
-    let extra = if plan["venue"].as_str().is_some_and(|s| !s.is_empty())
-        || plan["venue"].is_object()
-        || plan["venue"] == true
-    {
+    let extra = if has_cloth(plan) {
         let scale = apparel::tailor(&mut strips)?;
         let apparel::Panels {
             points,
@@ -312,13 +319,18 @@ fn pose_geometry(
         hands.refit_forearms(ends, &mut points, &mut normals)?;
     }
     let (faces, materials) = golfer::topology(&strips, hands.is_some());
+    let uv = if extra.is_some() {
+        cloth_uv(points.len())
+    } else {
+        vec![]
+    };
     Ok((
         Mesh {
             points,
             faces,
             materials,
             normals,
-            uv: vec![],
+            uv,
         },
         extra,
     ))
@@ -362,6 +374,11 @@ pub fn build_scene(plan: &Value, assets: &Path, samples: &[(f64, Value)]) -> Res
     }
     let ends: Vec<usize> = if procedural {
         paint(&mut layer, &plan["scene"]["golfer"])?;
+        if has_cloth(plan) {
+            for name in ["GolferShirt", "GolferTrousers", "GolferCollar", "GolferCap"] {
+                layer.texture(name, omni_stage::MAPS[7], true, false, None);
+            }
+        }
         serde_json::from_value(samples[0].1["golfer"]["ends"].clone())?
     } else {
         vec![]
@@ -428,4 +445,79 @@ pub fn build_scene(plan: &Value, assets: &Path, samples: &[(f64, Value)]) -> Res
         layer.world.push_str("}\n");
     }
     Ok(layer.finish(begin, end))
+}
+
+/// Record primitive material bindings for the historical detached import.
+/// Mesh bindings, including fabric and scan subsets, travel with the USD.
+pub fn binding_manifest(path: &Path) -> Result<Value> {
+    use crate::{
+        local::geometry::{prims, vector},
+        pilot::tool::usdcat,
+    };
+    let flat = usdcat(path, Some("/World"))?;
+    let nodes = prims(&flat)?;
+    let shaders = nodes
+        .iter()
+        .filter_map(|n| n.path.strip_suffix("/Surface").map(|p| (p, n)))
+        .collect::<BTreeMap<_, _>>();
+    let mut result = serde_json::json!({});
+    for node in &nodes {
+        if !matches!(node.kind, "Cylinder" | "Cube" | "Sphere" | "BasisCurves") {
+            continue;
+        }
+        let mut current = Some(node);
+        let mut target = None;
+        while let Some(n) = current {
+            if let Some(value) = n.fields.get("material:binding") {
+                target = Some(
+                    value
+                        .trim()
+                        .trim_start_matches('<')
+                        .split('>')
+                        .next()
+                        .ok_or("missing material target")?,
+                );
+                break;
+            }
+            current = n.parent.map(|p| &nodes[p]);
+        }
+        let Some(mat) = target else { continue };
+        let shader = shaders
+            .get(mat)
+            .ok_or_else(|| format!("missing material shader on {}", node.path))?;
+        let color = vector::<3>(shader.get("inputs:diffuseColor")?)?;
+        let metal = shader
+            .fields
+            .get("inputs:metallic")
+            .map_or(Ok(0.), |s| s.parse::<f64>())?;
+        let rough = shader.get("inputs:roughness")?.parse::<f64>()?;
+        if !metal.is_finite() || !rough.is_finite() {
+            return Err("non-finite material".into());
+        }
+        let name = node.path.rsplit('/').next().unwrap();
+        result[name] = serde_json::json!([mat.rsplit('/').next().unwrap(), color, metal, rough]);
+    }
+    crate::venue::flight_study::write(&path.with_file_name("materials.json"), &result)?;
+    Ok(result)
+}
+#[test]
+fn archived_cloth_projection_and_primitive_bindings() -> Result<()> {
+    let uv = cloth_uv(13 * 20);
+    assert_eq!(uv[0], [0., 0.]);
+    assert_eq!(uv[259], [0.95, 1.]);
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("scene.usda");
+    let mut layer = Layer::default();
+    layer.paint("Bark", [0.5, 0.4, 0.3], 0.84, 0.1);
+    layer.world.push_str("def Xform \"Stand\" (prepend apiSchemas = [\"MaterialBindingAPI\"]) {\nrel material:binding = </World/Looks/Bark>\ndef Cylinder \"Pole\" {}\ndef Cube \"Base\" {}\ndef Mesh \"Ground\" {}\n}\n");
+    fs::write(&source, layer.finish(0., 1.))?;
+    let bindings = binding_manifest(&source)?;
+    assert_eq!(bindings.as_object().unwrap().len(), 2);
+    assert_eq!(
+        bindings["Base"],
+        serde_json::json!(["Bark", [0.5, 0.4, 0.3], 0.1, 0.84])
+    );
+    assert_eq!(bindings["Base"], bindings["Pole"]);
+    assert!(binding_manifest(&source).is_err());
+    Ok(())
 }

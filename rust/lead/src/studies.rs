@@ -4,6 +4,18 @@ use lead::{flight_calibration, portrait, spin_evidence, venue, video_club};
 
 type Handler = fn(&str, &[String]) -> Result<()>;
 const COMMANDS: &[(&[&str], Handler)] = &[
+    (&["impact-session"], |_, rest| {
+        lead::flight::material::session::run(rest)
+    }),
+    (&["field-physics"], |_, rest| {
+        Ok(spin_evidence::simulation::physics::run(rest)?)
+    }),
+    (&["trackman-kit"], |_, rest| {
+        lead::flight::material::trackman::kit::run(rest)
+    }),
+    (&["trackman-replay"], |_, rest| {
+        lead::flight::material::trackman::run(rest)
+    }),
     (&["omni-review"], |_, rest| {
         venue::omni_stage::review::run(rest)
     }),
@@ -56,6 +68,14 @@ const COMMANDS: &[(&[&str], Handler)] = &[
         &["behind-video", "ground-video", "field-live3d"],
         venue::capture::run,
     ),
+    (&["field-camera"], |_, rest| {
+        Ok(spin_evidence::simulation::images::field::camera::run(rest)?)
+    }),
+    (&["field-benchmark"], |_, rest| {
+        Ok(spin_evidence::simulation::images::field::benchmark::run(
+            rest,
+        )?)
+    }),
     (&["club-library"], |_, rest| {
         Ok(video_club::library::run(rest)?)
     }),

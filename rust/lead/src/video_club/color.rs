@@ -139,7 +139,8 @@ impl Api {
         }
     }
 }
-pub(super) fn frames(
+/// Stream sensor-order BGR24 through the selected native color converter.
+pub fn frames(
     path: &Path,
     start: usize,
     count: usize,

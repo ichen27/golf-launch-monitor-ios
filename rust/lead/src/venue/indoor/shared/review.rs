@@ -34,14 +34,14 @@ fn request(
  "ptmb_fso":0.,"ptmb_fsc":0.,"output_folder":out.canonicalize()?,"file_name":"still","file_name_num_pattern":".####","file_type":".png",
  "save_alpha":false,"hdr_output":false,"overwrite_existing_frames":false},"render_start_delay":3,"bad_frame_size_threshold":0,"max_bad_frame_threshold":0}))
 }
-struct CameraFrame<'a> {
-    view: &'a str,
-    tick: usize,
-    size: [usize; 2],
-    samples: usize,
+pub(in crate::venue) struct CameraFrame<'a> {
+    pub(in crate::venue) view: &'a str,
+    pub(in crate::venue) tick: usize,
+    pub(in crate::venue) size: [usize; 2],
+    pub(in crate::venue) samples: usize,
 }
 impl CameraFrame<'_> {
-    fn capture(&self, kit: &Service, stage: &Path, file: &Path) -> Result<()> {
+    pub(in crate::venue) fn capture(&self, kit: &Service, stage: &Path, file: &Path) -> Result<()> {
         let out = tempfile::tempdir_in(file.parent().ok_or("missing output parent")?)?;
         let params = request(
             stage,

@@ -120,15 +120,32 @@ pub fn score(key: &Value, predictions: &Value) -> Result<Value> {
     }
     Ok(result)
 }
+// The published 60- and 100-swing studies predate the checked split
+// manifest. Never apply their exception to caller-supplied label paths.
+fn published(split: &str) -> Result<Value> {
+    if !matches!(split, "confirm" | "stress") {
+        return Err("unknown published motion panel".into());
+    }
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/analytics/trials");
+    let load = |kind: &str| -> Result<Value> {
+        let bytes = fs::read(directory.join(format!("motion-{split}-{kind}.json"))).map_err(err)?;
+        serde_json::from_slice(&bytes).map_err(err)
+    };
+    score(&load("labels")?, &load("predictions")?)
+}
 pub fn run(args: &[String]) -> Result<()> {
     let [labels, predictions, report] = args else {
-        return Err("motion-score LABELS.json PREDICTIONS.json REPORT.json".into());
+        return Err("motion-score LABELS.json PREDICTIONS.json REPORT.json or motion-score --published confirm|stress REPORT.json".into());
     };
-    let key = checked_key(Path::new(labels))?;
-    let result = score(
-        &key,
-        &serde_json::from_slice(&fs::read(predictions).map_err(err)?).map_err(err)?,
-    )?;
+    let result = if labels == "--published" {
+        published(predictions)?
+    } else {
+        let key = checked_key(Path::new(labels))?;
+        score(
+            &key,
+            &serde_json::from_slice(&fs::read(predictions).map_err(err)?).map_err(err)?,
+        )?
+    };
     fs::write(report, format!("{result:#}\n")).map_err(err)?;
     println!("{result:#}");
     Ok(())
@@ -158,6 +175,18 @@ mod tests {
     }
     #[test]
     fn public_study_counts() -> Result<()> {
+        assert!(published("../not-a-panel").is_err());
+        for (split, report) in [("confirm", "results"), ("stress", "varied")] {
+            let bytes = fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(format!("../../examples/motion/{report}.json")),
+            )
+            .map_err(err)?;
+            assert_eq!(
+                published(split)?,
+                serde_json::from_slice::<Value>(&bytes).map_err(err)?
+            );
+        }
         let report: Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../examples/motion/results.json"

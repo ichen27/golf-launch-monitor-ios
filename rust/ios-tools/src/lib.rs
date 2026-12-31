@@ -13,12 +13,10 @@ pub mod paired;
 mod saved;
 pub mod schema;
 pub mod shared;
-// Keep the dated NumPy-compatible study streams identical in both tools.
-// This command uses normal draws and paired-bootstrap indices.
+/// Reproduce the same dated study streams in iOS, course and lead replays.
 #[rustfmt::skip]
-#[allow(dead_code,reason="Shared sampler also supports unrelated training and image sensor draws")]
 #[path = "../../lead/src/impact/contact/random.rs"]
-mod random;
+pub mod random;
 mod replay;
 mod smoke;
 #[cfg(test)]
