@@ -18,11 +18,22 @@ pub(super) fn sample() -> Value {
 pub(super) fn scene() -> Value {
     json!({"camera":rig(327)["trail"],"club":"Driver","tee":0.035,"length":1.135,"light":"warm"})
 }
-fn reopen(src: &str) -> Result<String> {
+pub(super) fn has_usd() -> bool {
+    !matches!(
+        std::process::Command::new("usdcat").arg("--help").output(),
+        Err(e) if e.kind()==std::io::ErrorKind::NotFound
+    )
+}
+// Always inspect the actual authored layer. On OpenUSD hosts, require that
+// the same assertions also hold after a native read and write.
+fn stages(src: String) -> Result<Vec<String>> {
+    if !has_usd() {
+        return Ok(vec![src]);
+    }
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let file = dir.path().join("stage.usda");
-    std::fs::write(&file, src).map_err(|e| e.to_string())?;
-    usdcat(&file, None)
+    std::fs::write(&file, &src).map_err(|e| e.to_string())?;
+    Ok(vec![src, usdcat(&file, None)?])
 }
 #[test]
 fn mirrored_basis_projects_to_the_camera_including_roll() -> dimple_ios_tools::Result<()> {
@@ -148,7 +159,7 @@ fn complete_picker_and_integer_support() -> dimple_ios_tools::Result<()> {
     Ok(())
 }
 #[test]
-fn openusd_reopens_the_motion_and_blade() -> Result<()> {
+fn motion_and_blade_in_authored_and_available_native_layers() -> Result<()> {
     let mut p = scene();
     let samples = [0., 0.5, 1.].map(|t| {
         let mut q = sample();
@@ -157,21 +168,24 @@ fn openusd_reopens_the_motion_and_blade() -> Result<()> {
     });
     for club in ["Driver", "7i"] {
         p["club"] = json!(club);
-        let stage = reopen(&build_animated(&p, &samples)?)?;
-        assert!(stage.contains("metersPerUnit = 1") && stage.contains("timeCodesPerSecond = 240"));
-        assert_eq!(
-            stage
-                .matches("matrix4d xformOp:transform.timeSamples")
-                .count(),
-            3
-        );
-        assert_eq!(stage.matches("0.5: (").count(), 3);
-        assert!(stage.contains(if club == "Driver" {
-            "def Mesh \"Crown\""
-        } else {
-            "def Mesh \"Blade\""
-        }));
-        assert!(stage.contains("double radius = 0.021335"));
+        for stage in stages(build_animated(&p, &samples)?)? {
+            assert!(
+                stage.contains("metersPerUnit = 1") && stage.contains("timeCodesPerSecond = 240")
+            );
+            assert_eq!(
+                stage
+                    .matches("matrix4d xformOp:transform.timeSamples")
+                    .count(),
+                3
+            );
+            assert_eq!(stage.matches("0.5: (").count(), 3);
+            assert!(stage.contains(if club == "Driver" {
+                "def Mesh \"Crown\""
+            } else {
+                "def Mesh \"Blade\""
+            }));
+            assert!(stage.contains("double radius = 0.021335"));
+        }
     }
     assert!(build_animated(&p, &[(0., sample()), (0., sample())]).is_err());
     Ok(())
@@ -183,41 +197,43 @@ fn independent_room_and_photographic_range() -> Result<()> {
     p["tee"] = json!(0.);
     p["scene"] =
         json!({"ball":"orange","finish":"satin","environment":"simulator","disturbance":"none"});
-    let stage = reopen(&build_stage(&p)?)?;
-    for key in [
-        "def Mesh \"Towel\"",
-        "def BasisCurves \"PowerLead\"",
-        "maps/wood.jpg",
-        "def Xform \"Ball\"",
-        "def RectLight \"SideFill\"",
-    ] {
-        assert!(stage.contains(key), "missing {key}")
-    }
-    for key in [
-        "def Xform \"Head\"",
-        "def Xform \"Shaft\"",
-        "def Cylinder \"Tee\"",
-    ] {
-        assert!(!stage.contains(key))
+    for stage in stages(build_stage(&p)?)? {
+        for key in [
+            "def Mesh \"Towel\"",
+            "def BasisCurves \"PowerLead\"",
+            "maps/wood.jpg",
+            "def Xform \"Ball\"",
+            "def RectLight \"SideFill\"",
+        ] {
+            assert!(stage.contains(key), "missing {key}")
+        }
+        for key in [
+            "def Xform \"Head\"",
+            "def Xform \"Shaft\"",
+            "def Cylinder \"Tee\"",
+        ] {
+            assert!(!stage.contains(key))
+        }
     }
     p["room_only"] = json!(false);
     p["scene"] = json!({"seed":201,"environment":"range","ground":"tee-grass","lighting":"overcast","finish":"black","tee_mm":0,"ball":"yellow","disturbance":"none"});
     p["lie"] = json!({"variant":"original","support_m":0.});
     p["venue"] = json!("photographic-v1");
     p["equipment"] = json!(spec("Driver")?);
-    let stage = reopen(&build_stage(&p)?)?;
-    for key in [
-        "def Mesh \"SurfaceGrass\"",
-        "def Mesh \"Crown\"",
-        "def Cylinder \"Port\"",
-        "def Mesh \"Fringe\"",
-        "def Mesh \"TurfTips\"",
-        "def Cylinder \"BayPost0\"",
-        "def Sphere \"Spare0_0\"",
-        "def BasisCurves \"Cord\"",
-        "maps/limpopo_golf_course_2k.hdr",
-    ] {
-        assert!(stage.contains(key), "missing {key}")
+    for stage in stages(build_stage(&p)?)? {
+        for key in [
+            "def Mesh \"SurfaceGrass\"",
+            "def Mesh \"Crown\"",
+            "def Cylinder \"Port\"",
+            "def Mesh \"Fringe\"",
+            "def Mesh \"TurfTips\"",
+            "def Cylinder \"BayPost0\"",
+            "def Sphere \"Spare0_0\"",
+            "def BasisCurves \"Cord\"",
+            "maps/limpopo_golf_course_2k.hdr",
+        ] {
+            assert!(stage.contains(key), "missing {key}")
+        }
     }
     p["tee"] = json!(0.02);
     assert!(build_stage(&p).is_err());
@@ -309,7 +325,7 @@ fn excessive_immersion_is_reported_without_adjusting_the_motion() -> Result<()> 
     Ok(())
 }
 #[test]
-fn openusd_contact_visibility_and_mark_progression() -> Result<()> {
+fn contact_visibility_and_mark_progression() -> Result<()> {
     let mut plan = scene();
     plan["club"] = json!("7i");
     plan["interaction"] = pass("fairway", -0.012, -0.002, 0.)?;
@@ -323,16 +339,17 @@ fn openusd_contact_visibility_and_mark_progression() -> Result<()> {
             (i as f64, p)
         })
         .collect::<Vec<_>>();
-    let stage = reopen(&build_animated(&plan, &frames)?)?;
-    let spray = stage
-        .split("def Mesh \"Spray\"")
-        .nth(1)
-        .ok_or("no ejected particles")?;
-    for (i, name) in ["invisible", "inherited", "inherited", "invisible"]
-        .into_iter()
-        .enumerate()
-    {
-        assert!(spray.contains(&format!("{i}: \"{name}\"")));
+    for stage in stages(build_animated(&plan, &frames)?)? {
+        let spray = stage
+            .split("def Mesh \"Spray\"")
+            .nth(1)
+            .ok_or("no ejected particles")?;
+        for (i, name) in ["invisible", "inherited", "inherited", "invisible"]
+            .into_iter()
+            .enumerate()
+        {
+            assert!(spray.contains(&format!("{i}: \"{name}\"")));
+        }
     }
     let response = contact::response(&plan["interaction"])?;
     let end = |t| {

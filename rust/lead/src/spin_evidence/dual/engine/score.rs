@@ -1,5 +1,41 @@
-use super::{json, number, BTreeMap, BTreeSet, Result, Value};
+use super::{error, fs, json, number, BTreeMap, BTreeSet, Path, Result, Value};
 use crate::spin_evidence::delivery::median;
+
+/// Evaluate a frozen prediction directory. Only the evaluator opens the
+/// answer key. A missing file is different from an explicit no-read.
+pub fn score_split(key: &Path, folder: &Path) -> Result<Value> {
+    let answers = fs::read_to_string(key)
+        .map_err(error)?
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<std::result::Result<Vec<Value>, _>>()
+        .map_err(error)?;
+    let mut predictions = serde_json::Map::new();
+    for entry in fs::read_dir(folder).map_err(error)? {
+        let file = entry.map_err(error)?.path();
+        if file.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        let id = file
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or("invalid prediction filename")?;
+        let data = fs::read(&file).map_err(error)?;
+        let row =
+            serde_json::from_slice(&data).map_err(|e| format!("invalid prediction {id}: {e}"))?;
+        predictions.insert(id.to_owned(), row);
+    }
+    score(&answers, &Value::Object(predictions))
+}
+
+pub fn run(args: &[String]) -> Result<()> {
+    let [key, folder] = args else {
+        return Err("engine-video-score ANSWERS.jsonl PREDICTIONS_DIR".into());
+    };
+    let report = score_split(Path::new(key), Path::new(folder))?;
+    println!("{report:#}");
+    Ok(())
+}
 
 pub fn score(answers: &[Value], predictions: &Value) -> Result<Value> {
     let expected = answers
@@ -32,7 +68,13 @@ pub fn score(answers: &[Value], predictions: &Value) -> Result<Value> {
     };
     for answer in answers {
         let shot = &pred[answer["id"].as_str().unwrap()];
+        if !shot.is_object() {
+            return Err("expected a prediction object for each clip".into());
+        }
         let launch = &shot["launch"];
+        if !launch.is_null() && !launch.is_object() {
+            return Err("expected a launch object or null".into());
+        }
         let found = launch.as_object().is_some_and(|v| !v.is_empty());
         if answer["miss"].as_bool().ok_or("missing contact status")? {
             false_launches += i32::from(found);
@@ -43,6 +85,11 @@ pub fn score(answers: &[Value], predictions: &Value) -> Result<Value> {
             continue;
         }
         reads += 1;
+        for key in ["mph", "elevation", "direction", "impactSeconds"] {
+            if launch.get(key).is_none() {
+                return Err(format!("missing launch field {key}"));
+            }
+        }
         let truth = &answer["launch"];
         let speed = compare("speedMph", &launch["mph"], &truth["speed"], 1.)?;
         let loft = compare("elevationDeg", &launch["elevation"], &truth["loft"], 1.)?;
@@ -67,7 +114,7 @@ pub fn score(answers: &[Value], predictions: &Value) -> Result<Value> {
             ] {
                 compare(
                     metric,
-                    &shot["club"][field],
+                    shot["club"].get(field).ok_or("missing club field")?,
                     &answer["delivery"][target],
                     1.,
                 )?;

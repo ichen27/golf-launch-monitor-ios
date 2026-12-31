@@ -13,7 +13,7 @@ use std::{
 pub(crate) mod render;
 pub use render::{generate, render, Recipe, Render};
 mod score;
-pub use score::score;
+pub use score::{run as run_score, score, score_split};
 
 const CLOCK: f64 = 60000.;
 const WIDTH: usize = 1920;

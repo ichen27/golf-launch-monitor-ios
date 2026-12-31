@@ -1,5 +1,5 @@
-//! Read-only reproduction of the paired optical and field studies. The
-//! original detector training and prediction commands remain retired.
+//! Reproduction of the paired optical and field studies. Refitting is
+//! library-only. Original training and prediction commands remain retired.
 use super::{point, read, P, RADIUS, V};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -11,6 +11,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+pub mod archive;
 pub mod bearings;
 pub mod continuous;
 pub mod expansion;

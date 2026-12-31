@@ -51,7 +51,11 @@ pub(super) fn samples(keys: &[(f64, V)]) -> Result<String> {
 }
 pub(super) fn verify(dest: &Path, expected: &[(f64, V)], radius: f64) -> Result<()> {
     let source = usdcat(dest, Some("/World/ShotBall"))?;
-    let nodes = prims(&source)?;
+    verify_layer(&source, expected, radius)
+}
+
+pub(super) fn verify_layer(source: &str, expected: &[(f64, V)], radius: f64) -> Result<()> {
+    let nodes = prims(source)?;
     let sphere = nodes
         .iter()
         .find(|p| p.path == "/World/ShotBall" && p.kind == "Sphere")

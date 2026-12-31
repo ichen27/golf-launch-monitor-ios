@@ -309,3 +309,25 @@ fn realized_coverage_and_bad_labels_fail_closed() -> Test {
     assert!(check_cache("old", &[1, 1], &[1, 2], 2, 2).is_err());
     Ok(())
 }
+
+#[test]
+fn paired_foam_probe_keeps_inputs_when_delivery_labels_are_requested() -> Test {
+    let options = Options {
+        extended: true,
+        allow_partial: true,
+        ..Options::default()
+    };
+    let original = generate(64, 71234, options)?;
+    let labeled = generate(64, 71234, options)?;
+    let labels: Vec<[f64; 3]> = labeled.iter().map(Trial::delivery).collect();
+    assert_eq!((original.len(), labels.len()), (64, 64));
+    for ((a, b), delivery) in original.iter().zip(labeled).zip(labels) {
+        assert_eq!(a.observation, b.observation);
+        assert_eq!(a.regulation, b.regulation);
+        assert_eq!(a.grams, b.grams);
+        assert_eq!(a.diameter, b.diameter);
+        assert_eq!(a.assignment.material, b.assignment.material);
+        assert_eq!(delivery, [a.speed * a.loss, a.path, a.attack]);
+    }
+    Ok(())
+}

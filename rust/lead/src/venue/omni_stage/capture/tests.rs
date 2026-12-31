@@ -80,10 +80,13 @@ fn path_tracing_requests_and_composed_camera_motion_stay_local() -> dimple_ios_t
     let base = crate::venue::omni_stage::tests::scene();
     write(&tmp.path().join("base.usda"), &build_stage(&base)?)?;
     write(&dir.join("scene.usda"), &src)?;
-    let composed = crate::pilot::tool::usdcat(
-        &dir.join("scene.usda"),
-        Some("/World/Tee,/World/Head,/World/lead,/World/behind,/World/trail"),
-    )?;
+    let mut layers = vec![src];
+    if crate::venue::omni_stage::tests::has_usd() {
+        layers.push(crate::pilot::tool::usdcat(
+            &dir.join("scene.usda"),
+            Some("/World/Tee,/World/Head,/World/lead,/World/behind,/World/trail"),
+        )?);
+    }
     for v in VIEWS {
         let req = request(&dir, v, s.slots.len(), 4)?;
         assert!(req["usd_file"]
@@ -93,10 +96,14 @@ fn path_tracing_requests_and_composed_camera_motion_stay_local() -> dimple_ios_t
         assert_eq!(req["render_settings"]["camera"], format!("/World/{v}"));
         assert_eq!(req["render_settings"]["end_frame"], 30);
         assert_eq!(req["render_settings"]["ptmb_fsc"], 0.);
-        assert!(composed.contains(&format!("def Camera \"{v}\"")));
     }
-    assert!(composed.contains("token visibility = \"invisible\""));
-    assert!(composed.contains("xformOp:transform.timeSamples"));
+    for layer in layers {
+        for v in VIEWS {
+            assert!(layer.contains(&format!("def Camera \"{v}\"")));
+        }
+        assert!(layer.contains("token visibility = \"invisible\""));
+        assert!(layer.contains("xformOp:transform.timeSamples"));
+    }
     Ok(())
 }
 #[test]

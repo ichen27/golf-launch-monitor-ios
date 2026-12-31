@@ -174,7 +174,7 @@ function simulate(
   let highest = base;
   const record = () => trace.push([t, ...world(), p[2]]);
   record();
-  // SwingScope flight.py, default coefficients. Wind changes air-relative velocity.
+  // Dimple launch.rs, default coefficients. Wind changes air-relative velocity.
   const k = (0.5 * 1.184 * Math.PI * 0.021335 ** 2) / 0.04593;
   let a = -ss * sa,
     b = -cs,

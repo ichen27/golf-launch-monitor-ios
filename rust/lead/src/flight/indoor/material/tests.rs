@@ -125,6 +125,43 @@ fn equipment_map_is_unique_and_preimpact_only() -> Result<()> {
 }
 
 #[test]
+fn flat_scene_verifies_native_clock_ball_size_positions_and_subframes() -> Result<()> {
+    let src = r#"#usda 1.0
+(
+    framesPerSecond = 240
+    timeCodesPerSecond = 240
+)
+def Xform "World"
+{
+    def Sphere "ShotBall"
+    {
+        double radius = 0.021335
+        float3[] extent = [(-0.021335, -0.021335, -0.021335), (0.021335, 0.021335, 0.021335)]
+        double3 xformOp:translate.timeSamples = {
+            0: (0, 0, 0),
+            324.5: (1, -2, 3),
+        }
+    }
+}
+"#;
+    let track = [(0., V::ZERO), (324.5, V::new(1., -2., 3.))];
+    scene::verify_layer(src, &track, R)?;
+    for (before, after) in [
+        ("324.5:", "324.4:"),
+        ("240", "60"),
+        ("-2, 3", "-2, 3.1"),
+        ("radius = 0.021335", "radius = 0.0214"),
+        ("(-0.021335", "(-0.02"),
+    ] {
+        assert!(scene::verify_layer(&src.replace(before, after), &track, R).is_err());
+    }
+    let tmp = tempfile::tempdir()?;
+    assert!(destination(&tmp.path().join("in-place"), tmp.path()).is_err());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires native OpenUSD composition with usdcat"]
 fn composed_scene_detects_edited_timing_or_positions() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let base = tmp.path().join("base.usda");

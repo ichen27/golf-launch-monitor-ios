@@ -197,3 +197,39 @@ fn fractional_visibility_and_anonymous_replay_score() -> Result<()> {
     assert!(s["absoluteError"].get("opticalRpm").is_none());
     Ok(())
 }
+
+#[test]
+fn split_scorer_requires_one_prediction_per_published_input() -> Result<()> {
+    let key = root().join("capture/answers/train.jsonl");
+    let dir = tempfile::tempdir().map_err(error)?;
+    let lines = fs::read_to_string(&key).map_err(error)?;
+    let names = lines
+        .lines()
+        .map(|line| {
+            let row: Value = serde_json::from_str(line).unwrap();
+            dir.path()
+                .join(format!("{}.json", row["id"].as_str().unwrap()))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(names.len(), 2);
+    let evaluate = || score_split(&key, dir.path());
+    fs::write(&names[0], br#"{"launch":null}"#).map_err(error)?;
+    assert!(evaluate().is_err());
+    fs::write(&names[1], b"{}").map_err(error)?;
+    fs::write(dir.path().join("notes.txt"), b"not a prediction").map_err(error)?;
+    let report = evaluate()?;
+    assert_eq!(report["shots"], 1);
+    assert_eq!(report["whiffs"], 1);
+    assert_eq!(report["launchReads"], 0);
+    assert_eq!(report["falseLaunches"], 0);
+    let extra = dir.path().join("extra.json");
+    fs::write(&extra, b"{}").map_err(error)?;
+    assert!(evaluate().is_err());
+    fs::remove_file(extra).map_err(error)?;
+    for malformed in ["null", "[]", "{", "{\"launch\":{\"impactSeconds\":0.5}}"] {
+        fs::write(&names[0], malformed).map_err(error)?;
+        assert!(evaluate().is_err(), "{malformed}");
+    }
+    assert!(run_score(&[]).is_err());
+    Ok(())
+}

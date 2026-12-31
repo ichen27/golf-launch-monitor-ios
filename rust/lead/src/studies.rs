@@ -1,9 +1,13 @@
 //! The help text and dispatcher share one list of enabled study commands.
 use super::Result;
 use lead::{flight_calibration, portrait, spin_evidence, venue, video_club};
+mod archive;
 
 type Handler = fn(&str, &[String]) -> Result<()>;
 const COMMANDS: &[(&[&str], Handler)] = &[
+    (&["omni-lie"], archive::lie),
+    (&["rtx-audit"], archive::audit),
+    (&["temporal-score"], archive::temporal_score),
     (&["impact-session"], |_, rest| {
         lead::flight::material::session::run(rest)
     }),
@@ -78,6 +82,9 @@ const COMMANDS: &[(&[&str], Handler)] = &[
     }),
     (&["club-library"], |_, rest| {
         Ok(video_club::library::run(rest)?)
+    }),
+    (&["engine-video-score"], |_, rest| {
+        Ok(spin_evidence::dual::engine::run_score(rest)?)
     }),
     (&["motion-score"], |_, rest| {
         Ok(spin_evidence::simulation::images::motion::score::run(rest)?)
@@ -413,5 +420,17 @@ fn unique_routes() {
     let routes = names.lines().map(str::trim).collect::<Vec<_>>();
     assert!(routes.windows(2).all(|p| p[0] < p[1]));
     assert!(routes.contains(&"view-demo") && routes.contains(&"flight-calibration"));
+    assert!(routes.contains(&"engine-video-score"));
+    for disabled in [
+        "engine-video",
+        "motion-infer",
+        "motion-study",
+        "multiview",
+        "rear-height",
+        "range-capture",
+        "matched-stage",
+    ] {
+        assert!(run(disabled, &[]).is_none());
+    }
     assert!(!routes.contains(&"rtx-setup"));
 }

@@ -293,7 +293,7 @@ pub fn prims(flat: &str) -> Result<Vec<Prim<'_>>> {
 }
 
 pub fn flatten(stage: &Path) -> Result<String> {
-    let output = Command::new("/usr/bin/usdcat")
+    let output = Command::new("usdcat")
         .arg("--flatten")
         .arg(stage.canonicalize().map_err(|e| e.to_string())?)
         .output()

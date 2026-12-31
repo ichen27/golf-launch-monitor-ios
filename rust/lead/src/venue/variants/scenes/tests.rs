@@ -23,7 +23,7 @@ fn shared_clock_and_range_placement() -> Result<()> {
     Ok(())
 }
 #[test]
-#[cfg_attr(not(target_os = "macos"), ignore = "requires native OpenUSD")]
+#[ignore = "requires native OpenUSD composition with usdcat"]
 fn four_venue_composition_uses_one_actor_and_one_clock() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path();

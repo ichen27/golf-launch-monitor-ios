@@ -121,8 +121,11 @@ pub fn training_plan(split: &str) -> Result<Vec<Job>> {
         .into_iter()
         .find(|p| p.0 == key)
         .ok_or("missing curriculum split")?;
-    for seed in start..start + curriculum::MIN_VIDEO as u32 {
-        let row = curriculum::scenario(&key, seed)?;
+    // The supplemental panel is exactly the first complete camera block.
+    // Keep its sampled order and avoid redrawing 928 siblings for each row.
+    for (index, trial) in curriculum::block(&key, 0)?.iter().enumerate() {
+        let seed = start + index as u32;
+        let row = trial.scenario(&key, seed);
         jobs.push((
             seed,
             row["club"].as_str().ok_or("no club")?.to_owned(),

@@ -268,16 +268,23 @@ fn legacy_foam_trail_and_study_explicit_opt_in() -> Result<()> {
     env.insert("DIMPLE_STUDY_DIR".into(), pack.clone());
     env.insert("DIMPLE_STUDY".into(), "YES".into());
     assert!(stage(&env).is_err());
+    env.insert("SWINGSCOPE_EXPERIMENTS".into(), "NO".into());
+    assert!(stage(&env).is_err());
     env.insert("SWINGSCOPE_EXPERIMENTS".into(), "YES".into());
     stage(&env)?;
     assert_eq!(fs::read_dir(&target)?.count(), 7);
-    env.remove("DIMPLE_STUDY");
+    for name in STUDY.into_iter().chain(["Delivery.bin"]) {
+        assert_eq!(fs::read(target.join(name))?, fs::read(pack.join(name))?);
+    }
+    env.insert("DIMPLE_STUDY".into(), "NO".into());
     stage(&env)?;
     assert_eq!(fs::read_dir(&target)?.count(), 1);
+    assert!(target.join("Delivery.bin").is_file());
     fs::remove_file(pack.join("StudyFlight.json"))?;
     env.insert("DIMPLE_STUDY".into(), "YES".into());
     assert!(stage(&env).is_err());
     assert_eq!(fs::read_dir(&target)?.count(), 1);
+    assert!(target.join("Delivery.bin").is_file());
     Ok(())
 }
 #[test]
@@ -322,5 +329,81 @@ fn portrait_heads_and_private_metadata() -> Result<()> {
     stage(&env)?;
     assert!(portrait.join("PortraitShadow.bin").exists());
     assert!(portrait.join("ClubDelivery.json").exists());
+    Ok(())
+}
+
+#[test]
+fn historical_stage_script_rejects_app_builds_before_running_cargo() -> Result<()> {
+    use std::process::Command;
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/archived-stage-fixtures.sh");
+    assert!(Command::new("bash")
+        .arg("-n")
+        .arg(&script)
+        .status()?
+        .success());
+    let (tmp, env, _) = setup()?;
+    for key in ["PLATFORM_NAME", "XCODE_PRODUCT_BUILD_VERSION", "project"] {
+        let mut runner = Command::new("bash");
+        runner.arg(&script).env_clear().envs(&env);
+        if key == "project" {
+            fs::create_dir(tmp.0.join("SwingScope.xcodeproj"))?;
+        } else {
+            runner.env(key, "1");
+        }
+        let result = runner.output()?;
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("cannot be used for an app build"));
+        assert!(!tmp.0.join("App").exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_standalone_delivery_never_installs_private_checkpoints() -> Result<()> {
+    let (tmp, mut env, pack) = setup()?;
+    let fixtures = tmp.0.join("Fixtures");
+    let target = tmp.0.join("App/Experimental");
+    let bundle = tmp.0.join("App/Fixtures");
+    fs::create_dir_all(&target)?;
+    fs::create_dir_all(&bundle)?;
+    for name in ["Fusion.json", "tcn.pt"] {
+        fs::write(pack.join(name), name)?;
+    }
+    fs::write(target.join("Fusion.json"), "stale")?;
+    for name in ["FoamModel.json", "FoamExtended.json"] {
+        fs::write(bundle.join(name), "stale")?;
+    }
+    let profile = json!([0.21, 0.18, 0.10, 1.6, 3.]);
+    let old = fixtures.join("FoamModel.json");
+    fs::write(
+        &old,
+        json!({"coefficients":profile,"layers":["retired"]}).to_string(),
+    )?;
+    env.insert("CLUB_MODEL_DIR".into(), pack.clone());
+    env.insert("SWINGSCOPE_EXPERIMENTS".into(), "YES".into());
+    stage(&env)?;
+    assert_eq!(fs::read_dir(&bundle)?.count(), 1);
+    assert_eq!(data::load(&bundle.join("FlightProfile.json"))?, profile);
+    fs::remove_file(old)?;
+    fs::remove_file(pack.join("Fusion.json"))?;
+    stage(&env)?;
+    assert_eq!(fs::read_dir(&target)?.count(), 1);
+    assert_eq!(
+        fs::read(target.join("Delivery.bin"))?,
+        fs::read(pack.join("Delivery.bin"))?
+    );
+    env.insert("SWINGSCOPE_EXPERIMENTS".into(), "NO".into());
+    stage(&env)?;
+    assert_eq!(fs::read_dir(&bundle)?.count(), 0);
+    assert_eq!(fs::read_dir(&target)?.count(), 0);
+    let unapproved = fixtures.join("experiment.pt");
+    fs::write(&unapproved, b"unapproved")?;
+    assert!(stage(&env).is_err());
+    fs::remove_file(unapproved)?;
+    fs::remove_file(pack.join("Delivery.bin"))?;
+    env.insert("SWINGSCOPE_EXPERIMENTS".into(), "YES".into());
+    assert!(stage(&env).is_err());
+    assert_eq!(fs::read_dir(&target)?.count(), 0);
     Ok(())
 }

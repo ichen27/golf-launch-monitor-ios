@@ -242,7 +242,7 @@ mod tests {
     }
     #[test]
     fn native_overrides_reopen_with_shifted_keys() -> Result<()> {
-        if !Path::new("/usr/bin/usdcat").is_file() {
+        if !crate::venue::omni_stage::tests::has_usd() {
             return Ok(());
         }
         let tmp = tempfile::tempdir()?;

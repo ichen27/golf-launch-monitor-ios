@@ -199,6 +199,33 @@ fn predictions_never_receive_landing_or_record_identifiers() -> Result<()> {
     Ok(())
 }
 #[test]
+fn comparison_tracks_keep_their_own_terminal_subframe() -> Result<()> {
+    for (name, last) in [("Matched", 500.5), ("Launch", 600.5), ("Club", 700.5)] {
+        let source = format!(
+            r#"def Xform "World"
+{{
+    def Sphere "{name}"
+    {{
+        double3 xformOp:translate.timeSamples = {{
+            0: (1, -2, 0.021335),
+            240: (51, -3, 20.021335),
+            {last}: (121, -6, 0.021335),
+        }}
+    }}
+}}
+"#
+        );
+        let track = stage::read_track(&source, name)?;
+        assert_eq!(track.len(), 3);
+        assert_eq!(track[2], (last, V::new(121., -6., 0.021335)));
+        assert!(stage::read_track(&source.replace("240:", "0:"), name).is_err());
+        assert!(stage::read_track(&source, "Missing").is_err());
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires native OpenUSD composition with usdcat"]
 fn comparison_references_physical_tracks_and_holds_shorter_clocks() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let dir = temp.path();

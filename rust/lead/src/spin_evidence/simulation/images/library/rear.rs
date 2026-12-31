@@ -4,6 +4,7 @@ use crate::{
     launch::{Coefficients, INITIAL},
 };
 use std::collections::BTreeSet;
+mod jpeg;
 pub const GRID_HEIGHTS: [u32; 6] = [5, 10, 20, 30, 50, 90];
 pub const GRID_ANGLES: [u32; 6] = [0, 15, 30, 45, 60, 90];
 pub const AUDIT: [(u32, u32); 5] = [(10, 0), (90, 0), (30, 45), (90, 60), (65, 37)];
@@ -159,6 +160,7 @@ fn render_rear(
         return Err("bad rear timing".into());
     }
     let indoor = frame.indoor;
+    let mut codec = jpeg::Encoder::open()?;
     let mut rng = Rng::new(frame.seed.into());
     let sigma = uniform(&mut rng, 0.35, 0.82);
     let quality = 77 + rng.index(21) as u8;
@@ -187,7 +189,8 @@ fn render_rear(
                     .map(|&v| (v as i16 + noise).clamp(0, 255) as u8),
             );
         }
-        out.frames.push(pixels::encode(&bytes, 960, 540, quality)?);
+        out.frames
+            .push(jpeg::encode(codec.as_mut(), &bytes, quality)?);
         out.truth.push([x, y, d, fraction, t]);
     }
     Ok(out)

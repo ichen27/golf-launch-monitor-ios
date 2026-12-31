@@ -197,3 +197,57 @@ fn private_plate_preserves_labels_and_full_frame_lens() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "all 400 original development clips and launch-v1 observations"]
+fn launch_v1_exposure_schedule_and_observations() -> Result<()> {
+    use crate::spin_evidence::contrast::benchmark::plan;
+    let root = std::path::PathBuf::from(std::env::var("LEAD_ROUNDS").map_err(err)?)
+        .join("benchmark-v1/raw/dev");
+    let mut labels = 0;
+    let mut maximum = 0f64;
+    let trials = plan("dev", "example")?;
+    assert_eq!(trials.len(), 400);
+    for trial in &trials {
+        let mut source = Reader::open(&root.join(format!("{}.npz", trial.seed)))?;
+        let info: Value = serde_json::from_str(&source.string("info")?).map_err(err)?;
+        let mut request = Request::new(trial.seed as u32, true);
+        request.trial = Some(trial);
+        let sequence = request.prepare()?;
+        for key in [
+            "club", "kind", "miss", "foam", "light", "inside", "marking", "start", "color", "mat",
+            "angle", "cm",
+        ] {
+            assert_eq!(sequence.info[key], info[key], "{} {key}", trial.seed);
+        }
+        let lens = Lens::parse(&info["camera"])?;
+        let actual = &sequence.lens;
+        assert!(actual.aim.abs_diff_eq(lens.aim, 1e-12));
+        assert!(actual.camera.eye.abs_diff_eq(lens.camera.eye, 1e-12));
+        for (a, b) in [
+            (actual.camera.focal, lens.camera.focal),
+            (actual.camera.readout, lens.camera.readout),
+            (actual.k1, lens.k1),
+            (sequence.frame.exposure, number(&info, "exposure")?),
+        ] {
+            assert!((a - b).abs() < 1e-12);
+        }
+        for (i, row) in source.rows::<5>("truth")?.iter().enumerate() {
+            let clock = ((sequence.start + i as i32) as f64 + sequence.offset) / 240.;
+            let [x, y, d, t] = actual.observation(&sequence.swing, clock);
+            for (a, b) in [
+                (x, row[0]),
+                (y, row[1]),
+                (d * sequence.swing.radius / RADIUS, row[2]),
+                (t, row[4]),
+            ] {
+                maximum = maximum.max((a - b).abs());
+            }
+            labels += 1;
+        }
+    }
+    eprintln!("{labels} projected launch-v1 labels, peak difference {maximum}");
+    assert_eq!(labels, 12167);
+    assert!(maximum < 1e-9);
+    Ok(())
+}

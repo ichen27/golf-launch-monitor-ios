@@ -450,12 +450,15 @@ pub fn build_scene(plan: &Value, assets: &Path, samples: &[(f64, Value)]) -> Res
 /// Record primitive material bindings for the historical detached import.
 /// Mesh bindings, including fabric and scan subsets, travel with the USD.
 pub fn binding_manifest(path: &Path) -> Result<Value> {
-    use crate::{
-        local::geometry::{prims, vector},
-        pilot::tool::usdcat,
-    };
-    let flat = usdcat(path, Some("/World"))?;
-    let nodes = prims(&flat)?;
+    let flat = crate::pilot::tool::usdcat(path, Some("/World"))?;
+    let result = bindings(&flat)?;
+    crate::venue::flight_study::write(&path.with_file_name("materials.json"), &result)?;
+    Ok(result)
+}
+
+fn bindings(flat: &str) -> Result<Value> {
+    use crate::local::geometry::{prims, vector};
+    let nodes = prims(flat)?;
     let shaders = nodes
         .iter()
         .filter_map(|n| n.path.strip_suffix("/Surface").map(|p| (p, n)))
@@ -497,14 +500,55 @@ pub fn binding_manifest(path: &Path) -> Result<Value> {
         let name = node.path.rsplit('/').next().unwrap();
         result[name] = serde_json::json!([mat.rsplit('/').next().unwrap(), color, metal, rough]);
     }
-    crate::venue::flight_study::write(&path.with_file_name("materials.json"), &result)?;
     Ok(result)
 }
 #[test]
-fn archived_cloth_projection_and_primitive_bindings() -> Result<()> {
+fn archived_cloth_projection_and_inherited_primitive_materials() -> Result<()> {
     let uv = cloth_uv(13 * 20);
     assert_eq!(uv[0], [0., 0.]);
     assert_eq!(uv[259], [0.95, 1.]);
+    let layer = r#"def Xform "World"
+{
+    def Scope "Looks"
+    {
+        def Material "Bark"
+        {
+            def Shader "Surface"
+            {
+                color3f inputs:diffuseColor = (0.5, 0.4, 0.3)
+                float inputs:roughness = 0.84
+                float inputs:metallic = 0.1
+            }
+        }
+    }
+    def Xform "Stand"
+    {
+        rel material:binding = </World/Looks/Bark>
+        def Cylinder "Pole"
+        {
+        }
+        def Cube "Base"
+        {
+        }
+        def Mesh "Ground"
+        {
+        }
+    }
+}
+"#;
+    let colors = bindings(layer)?;
+    assert_eq!(colors.as_object().unwrap().len(), 2);
+    assert_eq!(
+        colors["Base"],
+        serde_json::json!(["Bark", [0.5, 0.4, 0.3], 0.1, 0.84])
+    );
+    assert_eq!(colors["Pole"], colors["Base"]);
+    assert!(bindings(&layer.replace("/World/Looks/Bark", "/World/Looks/Missing")).is_err());
+    Ok(())
+}
+#[test]
+#[ignore = "requires native OpenUSD composition with usdcat"]
+fn archived_cloth_projection_and_primitive_bindings() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let source = dir.path().join("scene.usda");
     let mut layer = Layer::default();

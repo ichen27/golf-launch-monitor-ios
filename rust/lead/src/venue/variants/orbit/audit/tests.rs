@@ -19,7 +19,7 @@ fn inclusive_ranges_and_relative_milliseconds() {
 }
 
 #[test]
-#[cfg_attr(not(target_os = "macos"), ignore = "requires native OpenUSD")]
+#[ignore = "requires native OpenUSD composition with usdcat"]
 fn crossings_are_findings_but_clock_mismatch_is_fatal() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path();

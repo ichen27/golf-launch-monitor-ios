@@ -5,9 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn ordered_jobs_and_all_frozen_training_labels() -> Result<()> {
-    let archive: Value =
-        serde_json::from_reader(fs::File::open("../../examples/shots/trials.json").map_err(err)?)
-            .map_err(err)?;
+    let archive: Value = serde_json::from_reader(
+        fs::File::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/shots/trials.json"
+        ))
+        .map_err(err)?,
+    )
+    .map_err(err)?;
     let expected = cases().into_iter().collect::<BTreeSet<_>>();
     assert_eq!(expected.len(), 890);
     assert_eq!(MATRIX.len(), 33);
@@ -212,5 +217,64 @@ fn joint_contact_preserves_delivery_and_hosel_clearance() -> Result<()> {
     for seed in [8000000, 10000100] {
         assert!(sample("7i", "full", seed, false, None, Some("centered")).is_err());
     }
+    Ok(())
+}
+
+#[test]
+fn supplemental_camera_rows_keep_their_original_split_and_order() -> Result<()> {
+    for split in ["train", "test"] {
+        let base = plan(split)?;
+        let expanded = training_plan(split)?;
+        assert!(expanded.starts_with(&base));
+        let extras = &expanded[base.len()..];
+        assert_eq!(extras.len(), curriculum::MIN_VIDEO);
+        let key = format!("shots-{split}");
+        for (i, (seed, club, kind, foam)) in extras.iter().enumerate() {
+            assert_eq!(*seed, extras[0].0 + i as u32);
+            if i == 0 || i == extras.len() - 1 || i == extras.len() / 2 {
+                let expected = curriculum::scenario(&key, *seed)?;
+                assert_eq!(expected["club"], *club);
+                assert_eq!(expected["kind"], *kind);
+                assert_eq!(expected["foam"], *foam);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn specialty_ball_overrides_and_original_seeded_texture() -> Result<()> {
+    for (club, kind) in [
+        ("Driver", "400-yard"),
+        ("Driver", "long-drive"),
+        ("Putter", "tap-in"),
+        ("Putter", "lag"),
+    ] {
+        let original = sample(club, kind, 42, false, None, None)?;
+        assert_eq!(sample(club, kind, 42, true, None, None)?, original);
+        assert_eq!(original["grams"], 45.93);
+        assert!(sample(club, kind, 42, true, Some(7.), None).is_err());
+    }
+    for weight in [4., 7., 9., 13.] {
+        let s = sample("7i", "full", 42, true, Some(weight), None)?;
+        assert_eq!(s["grams"], weight);
+        assert_eq!(s["foam"], true);
+    }
+    assert!(sample("7i", "full", 42, true, Some(8.), None).is_err());
+    assert!(sample("7i", "full", 42, false, Some(7.), None).is_err());
+    assert!(sample("Putter", "full", 42, false, None, Some("centered")).is_err());
+    assert!(sample("7i", "full", 42, false, None, Some("invalid")).is_err());
+    let r = sample("7i", "full", 42, false, None, None)?;
+    let swing = Swing::matrix(&r)?;
+    // Original MT Gaussian stream, x/y/z/w quaternion convention.
+    let q = glam::DQuat::from_xyzw(
+        0.4967141530112327,
+        -0.13826430117118466,
+        0.6476885381006925,
+        1.5230298564080254,
+    )
+    .normalize();
+    let expected = glam::DMat3::from_quat(q);
+    assert!(swing.pose(0.).turn.abs_diff_eq(expected, 1e-12));
     Ok(())
 }

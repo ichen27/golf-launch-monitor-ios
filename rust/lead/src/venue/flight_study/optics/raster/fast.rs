@@ -8,7 +8,8 @@ use crate::venue::flight_study::{
     read, DETECTOR,
 };
 use glam::DVec3 as V;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use sweep::{components::FEATURES, pack::Row};
 
 pub const SHUTTERS: [f64; 8] = [0.0005, 0.0008, 0.001, 0.0012, 0.0014, 0.0017, 0.002, 0.0028];
 
@@ -101,14 +102,27 @@ fn pinned(snapshot: &transfer::Receipts, current: &transfer::Receipts) -> Result
     }
     Ok(())
 }
-/// Verify the original capped selection and return counts only. A legacy
-/// optical receipt cannot enter the coupled-only native detector trainer.
-pub fn audit_checkpoint(
-    base: &Path,
-    package: &Path,
-    data: &Path,
-    checkpoint: &Path,
-) -> Result<(usize, usize)> {
+/// Read-only reconstruction of the original capped selection. The burst
+/// index is intentionally never a detector feature. The historical receipt
+/// is not accepted by the coupled-only native detector trainer.
+pub struct Sources {
+    pub original: Vec<(PathBuf, String)>,
+    rows: Vec<Row>,
+}
+
+impl Sources {
+    pub fn examples(
+        &self,
+    ) -> impl ExactSizeIterator<Item = ([f32; FEATURES], Option<[f32; 3]>)> + '_ {
+        self.rows.iter().map(|r| {
+            let x = std::array::from_fn(|i| r[i + 1]);
+            let y = (r[25] != 0.).then_some([r[23], r[24], r[25]]);
+            (x, y)
+        })
+    }
+}
+
+pub fn sources(base: &Path, package: &Path, data: &Path, checkpoint: &Path) -> Result<Sources> {
     let config = read(&checkpoint.join("sweep.json"))?;
     let provenance = read(&checkpoint.join("flight-detector-receipt.json"))?;
     let hashes = transfer::expansion_manifests(base)?;
@@ -136,7 +150,23 @@ pub fn audit_checkpoint(
     {
         return Err("inconsistent RTX training sample".into());
     }
-    Ok((selection.train.len(), disks))
+    Ok(Sources {
+        original: hashes,
+        rows: selection.train,
+    })
+}
+
+pub fn audit_checkpoint(
+    base: &Path,
+    package: &Path,
+    data: &Path,
+    checkpoint: &Path,
+) -> Result<(usize, usize)> {
+    let src = sources(base, package, data, checkpoint)?;
+    Ok((
+        src.rows.len(),
+        src.examples().filter(|(_, y)| y.is_some()).count(),
+    ))
 }
 #[cfg(test)]
 mod tests {
@@ -177,6 +207,22 @@ mod tests {
         assert_eq!(cases.len(), 4);
         assert_eq!(long, BTreeSet::from(["lead", "trail"]));
         Ok(())
+    }
+    #[test]
+    fn checkpoint_examples_separate_detector_features_from_targets() {
+        let mut row = [1.; 26];
+        row[0] = 9.;
+        row[23..].copy_from_slice(&[0.05, -0.25, 1.1]);
+        let mut negative = row;
+        negative[23..].fill(0.);
+        let source = Sources {
+            original: vec![],
+            rows: vec![row, negative],
+        };
+        assert_eq!(
+            source.examples().collect::<Vec<_>>(),
+            [([1.; 22], Some([0.05, -0.25, 1.1])), ([1.; 22], None),]
+        );
     }
     #[test]
     fn checkpoint_ignores_new_groups_and_rejects_replacements() -> Result<()> {

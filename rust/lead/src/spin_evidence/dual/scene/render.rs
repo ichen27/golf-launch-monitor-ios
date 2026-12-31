@@ -401,7 +401,9 @@ impl Renderer {
             r.vectors(c"axes", poses.map(|p| p.shaft));
             r.draw()
         } else {
-            let mut sum = vec![[0_u16; 3]; self.width * self.height];
+            // The historical sensor accumulated the full RGBA image. The
+            // alpha label measures visibility over the entire exposure.
+            let mut sum = vec![[0_u16; 4]; self.width * self.height];
             let mut out = vec![];
             for i in 0..frame.samples {
                 let t = time + ((i as f64 + 0.5) / frame.samples as f64 - 0.5) * frame.exposure;
@@ -412,17 +414,17 @@ impl Renderer {
                 r.matrices(c"face", [pose.face]);
                 r.vectors(c"shaft", [pose.shaft]);
                 let layer = r.draw()?;
-                for (rgb, pixel) in sum.iter_mut().zip(&layer) {
-                    for k in 0..3 {
-                        rgb[k] += pixel[k] as u16;
+                for (rgba, pixel) in sum.iter_mut().zip(&layer) {
+                    for k in 0..4 {
+                        rgba[k] += pixel[k] as u16;
                     }
                 }
-                if i == frame.samples / 2 {
+                if i + 1 == frame.samples {
                     out = layer;
                 }
             }
-            for (pixel, rgb) in out.iter_mut().zip(sum) {
-                pixel[..3].copy_from_slice(&rgb.map(|x| (x / frame.samples as u16) as u8));
+            for (pixel, rgba) in out.iter_mut().zip(sum) {
+                *pixel = rgba.map(|x| (x / frame.samples as u16) as u8);
             }
             Ok(out)
         }
