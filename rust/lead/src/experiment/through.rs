@@ -1,5 +1,7 @@
 //! Private 1× Lead replay. Keep the original detections separate from the
 //! visible head estimates. The physical delivery and strike models are unchanged.
+mod ball;
+mod center;
 mod render;
 mod track;
 use super::{camera_main, field, fs, json, save, sha, Path, Result, Value};
@@ -61,17 +63,31 @@ pub fn run(root: &Path, input: &Path, font: &Path, out: &Path) -> Result<()> {
     }
     let face = fs::read(font)?;
     let mut shots = json!({});
-    let mut total = [[0usize; 4]; 2];
+    let mut total = [[0usize; 4]; 5];
     fs::create_dir(out)?;
     for id in &ids {
         let w = field::main_load(root, id)?
             .pop()
             .ok_or("missing Main window")?;
-        let (prior, ball) = inputs(&w, &data["shots"][id]["marked"])?;
-        let head = track::follow(&w, &prior, &ball);
+        let (prior, old_ball) = inputs(&w, &data["shots"][id]["marked"])?;
+        // Keep the previous run reproducible without feeding either of its
+        // output tracks into the updated pair.
+        let old_head = track::follow(&w, &prior, &old_ball);
+        let ball = ball::follow(&w);
+        let mut head = track::follow(&w, &prior, &ball);
+        center::refine(&w, &mut head, &ball);
         let file = format!("shot-{id}.mp4");
         render::video(&out.join(&file), &face, id, &w, &head, &ball)?;
-        let windows = [coverage(&prior), coverage(&head)];
+        let paired = format!("compare-{id}.mp4");
+        render::comparison(
+            &out.join(&paired),
+            &face,
+            id,
+            &w,
+            (&old_head, &old_ball),
+            (&head, &ball),
+        )?;
+        let windows = [&prior, &head, &old_head, &old_ball, &ball].map(|v| coverage(v));
         for (counts, values) in total.iter_mut().zip(windows) {
             for (count, present) in counts.iter_mut().zip(values) {
                 *count += usize::from(present);
@@ -79,14 +95,18 @@ pub fn run(root: &Path, input: &Path, font: &Path, out: &Path) -> Result<()> {
             counts[3] += usize::from(values.iter().all(|v| *v));
         }
         shots[id] = json!({"file":file,"address_px":w.address,"frame_times_s":w.times,"previous_px":prior,
+            "comparison_file":paired,"before_club_px":old_head,"before_ball_px":old_ball,
             "club_px":head,"ball_px":ball,"previous_window":windows[0],"club_window":windows[1]});
-        println!("shot {id}  {:?} -> {:?}", windows[0], windows[1]);
+        println!(
+            "shot {id}  head {:?} -> {:?}  ball {:?} -> {:?}",
+            windows[2], windows[1], windows[3], windows[4]
+        );
     }
     let stats = json!({"swings":ids.len(),"columns":["before","departure","after","all_three"],
-        "previous":total[0],"club":total[1]});
+        "previous":total[0],"club":total[1],"before_club":total[2],"before_ball":total[3],"ball":total[4]});
     save(
         &out.join("tracks.json"),
-        &json!({"schema":"lead-impact-replay-v1",
+        &json!({"schema":"lead-impact-replay-v2",
         "input_sha256":sha(&bytes),"marked_departure":true,"camera_profile":camera_main::PROFILE,
         "coverage":stats,"shots":shots}),
     )?;
