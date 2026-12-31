@@ -28,7 +28,7 @@ pub mod run;
 pub mod scene_fit;
 pub mod spin;
 pub mod study;
-mod trust;
+pub(crate) mod trust;
 pub mod turf;
 const BALL: f64 = 0.04593;
 const RADIUS: f64 = 0.021335;

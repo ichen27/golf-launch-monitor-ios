@@ -10,27 +10,81 @@ const MAX_DEPTH: usize = 8;
 const LEAF: usize = 4;
 const TREES: usize = 40;
 
-// The historical forest draws one signed 31-bit seed per tree from MT19937,
-// then re-seeds that generator to initialize each tree's xorshift splitter.
-// The first 227 outputs cover both the 40- and 120-tree studies.
-fn seeds(seed: u32) -> impl Iterator<Item = u32> {
-    let mut p = [0u32; 624];
-    p[0] = seed;
-    for i in 1..624 {
-        p[i] = (p[i - 1] ^ (p[i - 1] >> 30))
-            .wrapping_mul(1812433253)
-            .wrapping_add(i as u32);
+// Full MT19937 state is needed for the validation permutations of the
+// histogram-based spin benchmark, as well as the shorter forest seed stream.
+pub(crate) struct Mt19937 {
+    state: [u32; 624],
+    at: usize,
+}
+impl Mt19937 {
+    /// MT's init_by_array seeds the historical scene scheduler from the
+    /// little-endian words of an integer. Forest seeds use new() below.
+    pub(crate) fn from_words(words: &[u32]) -> Self {
+        let mut rng = Self::new(19_650_218);
+        let mut i = 1;
+        let words = if words.is_empty() { &[0][..] } else { words };
+        for (n, multiplier) in [(624.max(words.len()), 1_664_525), (623, 1_566_083_941)] {
+            for j in 0..n {
+                let last = rng.state[i - 1];
+                let value = rng.state[i] ^ (last ^ (last >> 30)).wrapping_mul(multiplier);
+                rng.state[i] = if n == 623 {
+                    value.wrapping_sub(i as u32)
+                } else {
+                    let k = j % words.len();
+                    value.wrapping_add(words[k]).wrapping_add(k as u32)
+                };
+                i += 1;
+                if i == 624 {
+                    rng.state[0] = rng.state[623];
+                    i = 1;
+                }
+            }
+        }
+        rng.state[0] = 0x80000000;
+        rng
     }
-    (0..227).filter_map(move |i| {
-        let pair = (p[i] & 0x80000000) | (p[i + 1] & 0x7fffffff);
-        let mut y = p[i + 397] ^ (pair >> 1) ^ if pair & 1 == 0 { 0 } else { 0x9908b0df };
+    pub(crate) fn new(seed: u32) -> Self {
+        let mut state = [0u32; 624];
+        state[0] = seed;
+        for i in 1..624 {
+            let a = state[i - 1];
+            state[i] = (a ^ (a >> 30))
+                .wrapping_mul(1_812_433_253)
+                .wrapping_add(i as u32);
+        }
+        Self { state, at: 0 }
+    }
+    pub(crate) fn draw(&mut self) -> u32 {
+        let i = self.at;
+        self.at = (i + 1) % 624;
+        let pair = (self.state[i] & 0x80000000) | (self.state[self.at] & 0x7fffffff);
+        let mut y =
+            self.state[(i + 397) % 624] ^ (pair >> 1) ^ if pair & 1 != 0 { 0x9908b0df } else { 0 };
+        self.state[i] = y;
         y ^= y >> 11;
         y ^= (y << 7) & 0x9d2c5680;
         y ^= (y << 15) & 0xefc60000;
-        y ^= y >> 18;
-        let v = y & 0x7fffffff;
-        (v != i32::MAX as u32).then_some(v)
-    })
+        y ^ (y >> 18)
+    }
+    pub(crate) fn permute(&mut self, x: &mut [usize]) {
+        for i in (1..x.len()).rev() {
+            let mask = u32::MAX >> (i as u32).leading_zeros();
+            loop {
+                let j = (self.draw() & mask) as usize;
+                if j <= i {
+                    x.swap(i, j);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// The historical forest draws one signed 31-bit seed per tree from MT19937,
+// then re-seeds that generator to initialize each tree's xorshift splitter.
+fn seeds(seed: u32) -> impl Iterator<Item = u32> {
+    let mut rng = Mt19937::new(seed);
+    std::iter::repeat_with(move || rng.draw() & 0x7fffffff).filter(|&v| v != i32::MAX as u32)
 }
 
 struct Splitter<'a, const N: usize> {
@@ -45,6 +99,7 @@ struct Splitter<'a, const N: usize> {
     leaf_size: usize,
     depth_limit: usize,
     candidate_count: usize,
+    fused_squares: bool,
 }
 
 impl<const N: usize> Splitter<'_, N> {
@@ -149,13 +204,19 @@ impl<const N: usize> Splitter<'_, N> {
                 }
                 sum
             };
-            let l = left.iter().map(|v| v * v).sum::<f64>();
-            let r = total
-                .iter()
-                .zip(left)
-                .map(|(a, b)| (a - b).powi(2))
-                .sum::<f64>();
-            let candidate = l / pos as f64 + r / (n - pos) as f64;
+            // Several random thresholds can partition exactly the same rows.
+            // The archived camera fits accumulated squared sums using FMA.
+            // Preserve that arithmetic for tie-breaking, and keep the earlier
+            // contact and launch baselines on their original operations.
+            let squared = |values: [f64; 3]| {
+                if self.fused_squares {
+                    values.into_iter().fold(0., |sum, v| v.mul_add(v, sum))
+                } else {
+                    values.into_iter().map(|v| v * v).sum::<f64>()
+                }
+            };
+            let right = from_fn(|j| total[j] - left[j]);
+            let candidate = squared(left) / pos as f64 + squared(right) / (n - pos) as f64;
             if candidate > score {
                 best = Some((j, cut, pos));
                 score = candidate;
@@ -213,6 +274,7 @@ pub(super) fn fit(x: &[Features], y: &[Launch], seed: u64) -> Result<Forest> {
                 leaf_size: LEAF,
                 depth_limit: MAX_DEPTH,
                 candidate_count: WIDTH * 8 / 10,
+                fused_squares: false,
             };
             tree.build(&mut ids.clone(), 0, 0);
             trees.push(tree.tree);
@@ -293,43 +355,166 @@ pub(crate) fn spin_components<const N: usize>(
     targets: &[[f64; 2]],
     test: &[[f64; N]],
 ) -> Result<Vec<[f64; 2]>> {
-    if train.is_empty() || train.len() != targets.len() {
-        return Err("missing or mismatched spin training rows".into());
-    }
-    let features: Vec<_> = train.iter().map(|a| a.map(|v| v as f32)).collect();
-    let targets: Vec<_> = targets.iter().map(|&[a, b]| [a, b, 0., 0., 0.]).collect();
-    const SIZE: usize = 120;
+    spin_forest(train, targets, test, 120, 42, 5, false)
+}
+
+/// The spin evidence and launch studies fit the same vector-valued
+/// regression trees, with separate frozen counts, seeds and leaf sizes.
+pub(crate) fn spin_forest<const N: usize>(
+    train: &[[f64; N]],
+    targets: &[[f64; 2]],
+    test: &[[f64; N]],
+    size: usize,
+    seed: u32,
+    leaf_size: usize,
+    fused_squares: bool,
+) -> Result<Vec<[f64; 2]>> {
     let mut sums = vec![[0.; 2]; test.len()];
-    for seed in seeds(42).take(SIZE) {
-        let mut tree = Splitter {
-            x: &features,
-            y: &targets,
-            start: 0,
-            cols: 2,
-            seed: seeds(seed).next().unwrap(),
-            features: from_fn(|i| i),
-            constants: [0; N],
-            tree: Tree::default(),
-            leaf_size: 5,
-            depth_limit: train.len(),
-            candidate_count: N,
-        };
-        tree.build(&mut (0..train.len()).collect::<Vec<_>>(), 0, 0);
+    ForestSpec {
+        size,
+        seed,
+        leaf_size,
+        depth: train.len(),
+        candidates: N,
+    }
+    .each_tree(train, targets, fused_squares, |tree| {
         for (sum, x) in sums.iter_mut().zip(test) {
-            let v = tree.tree.leaf(x, tree.tree.0.len())?;
+            let v = tree.leaf(x, tree.0.len())?;
             sum[0] += v[0];
             sum[1] += v[1];
         }
-    }
+        Ok(())
+    })?;
     Ok(sums
         .into_iter()
-        .map(|v| v.map(|n| n / SIZE as f64))
+        .map(|v| v.map(|n| n / size as f64))
         .collect())
+}
+
+pub(crate) struct ForestSpec {
+    pub(crate) size: usize,
+    pub(crate) seed: u32,
+    pub(crate) leaf_size: usize,
+    pub(crate) depth: usize,
+    pub(crate) candidates: usize,
+}
+
+impl ForestSpec {
+    fn each_tree<const N: usize, const M: usize>(
+        &self,
+        train: &[[f64; N]],
+        targets: &[[f64; M]],
+        fused_squares: bool,
+        mut consume: impl FnMut(Tree) -> Result<()>,
+    ) -> Result<()> {
+        if train.is_empty()
+            || train.len() != targets.len()
+            || train.iter().flatten().any(|&v| !(v as f32).is_finite())
+            || targets.iter().flatten().any(|v| !v.is_finite())
+        {
+            return Err("missing or invalid tree training rows".into());
+        }
+        if self.size == 0
+            || self.leaf_size == 0
+            || !(1..=3).contains(&M)
+            || !(1..=N).contains(&self.candidates)
+        {
+            return Err("unsupported forest configuration".into());
+        }
+        let features: Vec<_> = train.iter().map(|a| a.map(|v| v as f32)).collect();
+        let targets: Vec<_> = targets
+            .iter()
+            .map(|row| {
+                let mut values = [0.; 5];
+                values[..M].copy_from_slice(row);
+                values
+            })
+            .collect();
+        for seed in seeds(self.seed).take(self.size) {
+            let mut tree = Splitter {
+                x: &features,
+                y: &targets,
+                start: 0,
+                cols: M,
+                seed: seeds(seed).next().unwrap(),
+                features: from_fn(|i| i),
+                constants: [0; N],
+                tree: Tree::default(),
+                leaf_size: self.leaf_size,
+                depth_limit: self.depth,
+                candidate_count: self.candidates,
+                fused_squares,
+            };
+            tree.build(&mut (0..train.len()).collect::<Vec<_>>(), 0, 0);
+            consume(tree.tree)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn fit<const N: usize, const M: usize>(
+        &self,
+        train: &[[f64; N]],
+        targets: &[[f64; M]],
+    ) -> Result<Regression<M>> {
+        let mut trees = Vec::with_capacity(self.size);
+        self.each_tree(train, targets, true, |tree| {
+            trees.push(tree);
+            Ok(())
+        })?;
+        Ok(Regression(trees))
+    }
+}
+
+pub(crate) struct Regression<const M: usize>(Vec<Tree>);
+
+pub(crate) struct Node<'a> {
+    pub(crate) feature: i32,
+    pub(crate) threshold: f64,
+    pub(crate) left: i32,
+    pub(crate) right: i32,
+    pub(crate) values: &'a [f64],
+}
+
+impl<const M: usize> Regression<M> {
+    pub(crate) fn predict(&self, x: &[f64]) -> Result<[f64; M]> {
+        let mut sum = [0.; M];
+        for t in &self.0 {
+            let values = t.leaf(x, t.0.len())?;
+            for (s, v) in sum.iter_mut().zip(values) {
+                *s += v;
+            }
+        }
+        Ok(sum.map(|x| x / self.0.len() as f64))
+    }
+
+    pub(crate) fn trees(&self) -> impl Iterator<Item = impl Iterator<Item = Node<'_>>> {
+        self.0.iter().map(|t| {
+            (0..t.0.len()).map(move |i| Node {
+                feature: t.0[i],
+                threshold: t.1[i],
+                left: t.2[i],
+                right: t.3[i],
+                values: &t.4[i],
+            })
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn historical_tree_and_validation_seeds() {
+        let mut rng = Mt19937::new(5489);
+        assert_eq!(
+            std::array::from_fn(|_| rng.draw()),
+            [3_499_211_612, 581_869_302, 3_890_346_734, 3_586_334_585]
+        );
+        let mut order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        Mt19937::new(42).permute(&mut order);
+        assert_eq!(order, [8, 1, 5, 0, 7, 2, 9, 4, 3, 6]);
+    }
 
     #[test]
     fn split_uses_single_precision_features_and_a_double_precision_threshold() {

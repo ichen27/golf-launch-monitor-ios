@@ -184,10 +184,10 @@ pub fn normalized_history(path: &Path) -> Result<Vec<Record<10>>> {
 }
 
 impl Record<10> {
-    pub(super) fn launch(&self) -> Shot {
+    pub(crate) fn launch(&self) -> Shot {
         self.values[..5].try_into().unwrap()
     }
-    pub(super) fn target(&self) -> Shot {
+    pub(crate) fn target(&self) -> Shot {
         self.values[5..].try_into().unwrap()
     }
 }

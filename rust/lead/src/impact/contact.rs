@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::array::from_fn;
 
-pub(super) mod forest;
+pub(crate) mod forest;
 mod gaussian;
 mod hybrid;
 mod network;
-pub(crate) mod random;
+pub mod random;
 #[cfg(test)]
 mod tests;
 

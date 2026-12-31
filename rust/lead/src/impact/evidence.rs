@@ -92,7 +92,7 @@ impl<'de> Deserialize<'de> for Unique {
         d.deserialize_any(Check)
     }
 }
-fn parse(data: &[u8]) -> Result<Value, String> {
+pub(crate) fn parse(data: &[u8]) -> Result<Value, String> {
     let payload = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
     serde_json::from_slice::<Unique>(payload)
         .map(|x| x.0)
@@ -583,7 +583,7 @@ pub fn verify(folder: &Path) -> Result<Value, String> {
 
 // Keep the v1 canonical wire format. Its SHA-256 identifies observations
 // across independently frozen studies, so even spaces between fields matter.
-struct V1Format;
+pub(crate) struct V1Format;
 impl serde_json::ser::Formatter for V1Format {
     fn begin_array_value<W: ?Sized + Write>(
         &mut self,
