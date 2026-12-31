@@ -27,7 +27,7 @@ Excluding the two flagged matches changes the phone spin-axis error from 19.67°
 
 ## Can earlier shots improve the phone estimates?
 
-The [history estimate](../vision/portrait_history.py) used 283 earlier shots for fitting and 112 later shots for development, both before the replay day. It used simulated measurement noise. This comparison keeps every camera launch fixed. Each alternate changes only rate, only axis, or both. No reference input goes into these flights.
+The [history estimate](../rust/lead/src/portrait/history.rs) used 283 earlier shots for fitting and 112 later shots for development, both before the replay day. It used simulated measurement noise. This comparison keeps every camera launch fixed. Each alternate changes only rate, only axis, or both. No reference input goes into these flights.
 
 | Floor-aligned input | Rate error, rpm | Axis error, degrees | Carry, yd | Lateral, yd | Landing, yd |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -52,11 +52,11 @@ The earlier profiles reproduce reference-driven flight better while giving worse
 
 ## Reproduce privately
 
-Use Python 3.13 with the repository development requirements and Node. Run the public fixtures without recordings.
+Build the [Rust CLI](RUST-IMPACT.md#build-and-check) and use Node for the course engine. Run the public fixtures without recordings.
 
 ```sh
-python -m unittest discover -s tests -p 'test_portrait_attribution.py'
-python -m vision.portrait_attribution --answers private/pairs.json \
+cargo test --locked --manifest-path rust/lead/Cargo.toml flight_calibration::portrait::
+lead portrait-attribution --answers private/pairs.json \
   --prediction private/frozen.jsonl --flight private/Flight.json \
   --output private/first-landing.json
 ```

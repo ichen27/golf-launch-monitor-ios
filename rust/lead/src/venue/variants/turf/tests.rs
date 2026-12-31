@@ -340,11 +340,37 @@ fn launch_plane_uses_forward_negative_right_and_vertical() -> Result<()> {
 }
 
 fn mock_surface() -> String {
-    let mut src=String::from("#usda 1.0\ndef Xform \"Fairway\"\n{\ndef Scope \"Looks\"\n{\n}\ndef Scope \"Terrain\"\n{\ndef Mesh \"CutAway\"\n{\npoint3f[] points = [(-0.2,0,0),(-0.2,0.25,0),(0,0,0),(0,0.25,0),(0.2,0,0),(0.2,0.25,0),(0.4,0,0),(0.4,0.25,0)]\nint[] faceVertexIndices = [0,2,3,1,2,4,5,3,4,6,7,5]\nint[] faceVertexCounts = [4,4,4]\n}\n}\ndef Scope \"Turf\"\n{\n");
-    for i in 0..3 {
-        src.push_str(&format!("def Mesh \"Blades{i}\"\n{{\npoint3f[] points = [(-0.001,0.1,-0.0005),(0.001,0.1,-0.0005),(0,0.1,0.005),(0.299,0.1,-0.0005),(0.301,0.1,-0.0005),(0.3,0.1,0.005)]\nint[] faceVertexIndices = [0,1,2,3,4,5]\nint[] faceVertexCounts = [3,3]\n}}\n"));
+    // `prims` consumes the four-space hierarchy emitted by native usdcat.
+    let mut src = String::from(
+        r#"#usda 1.0
+def Xform "Fairway"
+{
+    def Scope "Looks"
+    {
     }
-    src.push_str("}\n}\n");
+    def Scope "Terrain"
+    {
+        def Mesh "CutAway"
+        {
+            point3f[] points = [(-0.2,0,0),(-0.2,0.25,0),(0,0,0),(0,0.25,0),(0.2,0,0),(0.2,0.25,0),(0.4,0,0),(0.4,0.25,0)]
+            int[] faceVertexIndices = [0,2,3,1,2,4,5,3,4,6,7,5]
+            int[] faceVertexCounts = [4,4,4]
+        }
+    }
+    def Scope "Turf"
+    {
+"#,
+    );
+    for i in 0..3 {
+        src.push_str(&format!(r#"        def Mesh "Blades{i}"
+        {{
+            point3f[] points = [(-0.001,0.1,-0.0005),(0.001,0.1,-0.0005),(0,0.1,0.005),(0.299,0.1,-0.0005),(0.301,0.1,-0.0005),(0.3,0.1,0.005)]
+            int[] faceVertexIndices = [0,1,2,3,4,5]
+            int[] faceVertexCounts = [3,3]
+        }}
+"#));
+    }
+    src.push_str("    }\n}\n");
     src
 }
 #[test]
