@@ -4,6 +4,7 @@ mod pose_chart;
 pub mod pose_study;
 mod sensor;
 pub mod strike_review;
+pub mod through;
 use super::{
     generate::{checked, sha, string},
     Result,
