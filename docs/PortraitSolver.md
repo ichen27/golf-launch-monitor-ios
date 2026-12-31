@@ -7,7 +7,7 @@
 Each input contains 16 consecutive grayscale frames at 240 fps. The frame size is 464 × 192 pixels within an upright 540 × 960 image. Supply the crop origin in the full image, the address and candidates in crop pixels, the camera position in meters, a world-to-camera rotation, focal length in pixels, and exposure and scan durations in seconds. The selected club supplies a nominal loft, length and mass from [the shot design](../vision/shot_matrix.py). A driver uses a 35 mm tee. Other supported shots use a ground-level ball.
 
 1. The solver estimates the resting center from early detections near the address. It links outward detections using apparent diameter, confidence, travel, direction and velocity consistency. A persistent ball at rest in three of the final four frames vetoes a launch. The tracker scores each candidate by how closely its core brightness matches the resting ball, how uniform that core is and how it contrasts with a surrounding ring. This helps a short ball track win over a persistent club highlight. A valid path needs three detections, at least one ball diameter of travel and a start by frame 9, counting from zero.
-2. A bounded robust fit estimates velocity and impact time from the observed centers and diameters. A point at horizontal position `u` in the upright image has a scan-time adjustment of `scan × (0.5 − u / 540)`. The fit uses gravity and a short-time drag approximation over the impact window. The Swift implementation solves four scaled normal equations with a trust region and a soft L1 objective based on [the original Python fit](../vision/dual_features.py). Outside the 48 ± 8 cm camera offset band, the v3 solver initializes with the full fit and then refines center motion alone. This limits bias from a blurred ball diameter and avoids starting the center-only optimization at an implausibly low depth velocity. It rejects a mean fit residual of 3 or more or an absolute fitted direction of 45° or more.
+2. A bounded robust fit estimates velocity and impact time from the observed centers and diameters. A point at horizontal position `u` in the upright image has a scan-time adjustment of `scan × (0.5 − u / 540)`. The fit uses gravity and a short-time drag approximation over the impact window. The Swift implementation solves four scaled normal equations with a trust region and a soft L1 objective based on [the Rust reproduction of the original fit](../rust/lead/src/spin_evidence/dual/features.rs). Outside the 48 ± 8 cm camera offset band, the v3 solver initializes with the full fit and then refines center motion alone. This limits bias from a blurred ball diameter and avoids starting the center-only optimization at an implausibly low depth velocity. It rejects a mean fit residual of 3 or more or an absolute fitted direction of 45° or more.
 3. A four-frame background estimate isolates motion. In each of eight frames, the solver removes isolated noise and the stationary ball patch. It summarizes the largest remaining component near its lower edge. The 80 resulting features describe motion and brightness. A club reflection, body motion or poor lighting can still produce misleading features.
 4. Ten frozen forests estimate launch and delivery. The first three consume the 19 geometry and setup features. The other seven also use the 80 silhouette features. Launch estimates blend with the geometric fit using weights selected on development data. Spin rate and the sine and cosine of spin axis come from separate regressors using estimated launch, delivery and strike. These are inferred contact and spin values. Optical rotation and flight projection are separate stages.
 
@@ -17,15 +17,13 @@ For a v3 camera outside the offset band, speed and elevation come directly from 
 
 ## Export and validation
 
-Run from the repository root with the project's Python environment. Set `FROZEN` to the private directory containing `frozen.json`, `delivery.npz` and the matching detector checkpoints in `ball/`.
+The frozen trail-arm directory contains `frozen.json`, `delivery.npz` and the matching detector weights. Use `lead::portrait::export::export(folder, destination)` with a fresh destination for the private solver. The retired standalone fitting commands remain disabled. Run these checks from the repository root.
 
 ```sh
-FROZEN=private/trail-arm/portrait/models
-python -m vision.portrait_export "$FROZEN" private/trail-arm/app/PortraitSolver.bin
-python -m unittest discover -s tests -p 'test_portrait_export.py' -v
+cargo test --release --locked --manifest-path rust/lead/Cargo.toml --lib portrait::tests::
 ```
 
-The [exporter](../vision/portrait_export.py) checks the portrait station and hashes from the freeze manifest before packing the numeric trees. The `DTPS0001` format stores three launch blend weights, club profiles and 12 preorder forests in little-endian order. Splits use float32 features and float64 thresholds, as in [the trained Python models](../vision/dual_model.py). The launch-only spin control stays in Python for evaluation. Use the same detector checkpoints when exporting the Core ML assets. Keep all trained assets private.
+The [exporter](../rust/lead/src/portrait/export.rs) checks the portrait station and hashes from the freeze manifest before packing the numeric trees. The `DTPS0001` format stores three launch blend weights, club profiles and 12 preorder forests in little-endian order. Splits use float32 features and float64 thresholds, matching the original trained models. Keep the launch-only spin control separate for evaluation. Use the same detector checkpoints when exporting the Core ML assets. Keep all trained assets private.
 
 The synthetic fixture tests require no private data. On macOS, one compiles the actual solver and checks a moving ball, equal-area motion components, a stationary ball and an incomplete window. See the [native replay instructions](../vision/portrait_native/README.md) to run the complete detector and solver on a split.
 
@@ -37,22 +35,12 @@ This check measures implementation agreement. It uses localized bursts, known si
 
 ## V3 training and comparison
 
-Generate the [v2 inputs and baseline](PORTRAIT-TRAINING.md#reproduce-v2-with-authorized-inputs) first. Use the vision environment. The v3 recipe fits gradient-boosted trees on 4,938 training strikes, uses three-fold out-of-fold predictions for contact training and augments with 100,000 simulated training events. It perturbs club metadata on 20% of camera examples and half the launch-based delivery examples. This limits sensitivity to a stale selection. The player still needs to choose the club.
+Generate the [v2 inputs and baseline](PORTRAIT-TRAINING.md#reproduce-v2-with-authorized-inputs) first. The v3 recipe fits gradient-boosted trees on 4,938 training strikes, uses three-fold out-of-fold predictions for contact training and augments with 100,000 simulated training events. It perturbs club metadata on 20% of camera examples and half the launch-based delivery examples. This limits sensitivity to a stale selection. The player still needs to choose the club.
 
-The following commands keep weights and answer keys private. Build the baseline runner from revision `f0c6d4f` in its own checkout and set `BASE` to the resulting executable. Use an unused output directory. Both models use the same detectors and still-air flight profile. Use the complete v3 app folder as `PORTRAIT_MODEL_DIR` when building iOS.
+The Rust [archive trainers](../rust/lead/src/portrait/training.rs) retain `boost_archived` for the trained solver and zone pair and `render_archive` with the zone flag for the paired inputs. For the prior executable use revision `f0c6d4f` in a separate checkout. Run both binaries with [native::run](../rust/lead/src/portrait/native.rs) on identical fresh and zone splits. Keep answer directories out of the native process. Once both prediction files are sealed, run the comparison on each panel.
 
 ```sh
-D=private/trail-arm
-python -m vision.portrait_boost "$D/portrait" "$D/events" "$D/boost"
-cp -R "$D/app" "$D/app-v3"
-cp "$D/boost/PortraitSolver.bin" "$D/boost/PortraitZone.bin" "$D/app-v3/"
-python -m vision.portrait_training render "$D/events" "$D/zone" --zone
-bash vision/portrait_native/build.sh
-for panel in fresh zone; do
-  python -m vision.portrait_native.run "$D/$panel/inputs/test" "$D/app" "$D/$panel-before.jsonl" --binary "$BASE"
-  python -m vision.portrait_native.run "$D/$panel/inputs/test" "$D/app-v3" "$D/$panel-after.jsonl"
-  python -m vision.portrait_score "$D/$panel" "$D/$panel-score.json" "$D/$panel-after.jsonl" "$D/$panel-before.jsonl" "$D/app/Flight.json" --native-baseline
-done
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- portrait-score "$PANEL" "$REPORT" "$AFTER" "$BEFORE" "$FLIGHT" --native-baseline
 ```
 
 ### Paired synthetic system results

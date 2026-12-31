@@ -60,32 +60,23 @@ The native render did not reduce the edge-width gap. The 1080p and 540p samples 
 
 ## Reproduce a capture
 
-Start with the [vision environment](VISION.md) and the [OpenUSD dependencies](SCENE-FIDELITY.md#rebuild-an-impact-stage). For a rerender, use the following commands in Bash at the repository root. The input archive contains synthetic training examples only. No access to the original recordings or a model is required.
+Install `lead` with `cargo install --locked --path rust/lead`, OpenUSD and FFmpeg. For a rerender, use the following commands in Bash at the repository root. The input archive contains synthetic training examples only. No access to the original recordings or a model is required.
 
 ```bash
 mkdir -p private/rtx
 unzip -q examples/omniverse/rtx/inputs.zip -d private/rtx
 cp -R examples/omniverse/fidelity/maps private/rtx/
-cp vision/omni_{pathtrace,render,stage,exposure,equipment,contact,golfer,apparel,tailor,lie,venue}.py private/rtx/
-python - <<'PY'
-import json
-from pathlib import Path
-from vision.omni_lens import native_capture
-
-root = Path("private/rtx")
-plan = native_capture(json.loads((root / "71.json").read_text()))
-(root / "native.json").write_text(json.dumps(plan, allow_nan=False))
-PY
+lead omni-lens --native private/rtx/71.json >private/rtx/native.json
 ```
 
-Use an RTX host with Isaac Sim 6.0.1. Place the prepared folder at `/in` and use fresh writable paths under `/out`. From the Isaac Sim installation, render the selected cases. The [renderer](../vision/omni_pathtrace.py) starts a headless Kit session per call. Match the NVIDIA container digest in the manifest when possible. Renderer revisions, shader caches and hardware can change pixels.
+Use an RTX host with Isaac Sim 6.0.1. Place the prepared folder at `/in` and use fresh writable paths under `/out`. Install `lead` with `cargo install --locked --path rust/lead` and start the [Kit render service](LEAD-CAMERA.md). The [renderer](../rust/lead/src/venue/omni_render/pathtrace.rs) sends a request to that host’s loopback port. Use `--prepare` instead of `--kit-port` for offline staging, then `--from BATCH` to import completed renders. Match the NVIDIA container digest in the manifest when possible. Renderer revisions, shader caches and hardware can change pixels.
 
 ```bash
-export PYTHONPATH="/in:${PYTHONPATH:-}"
-./python.sh /in/omni_pathtrace.py /in/71.json /out/swing motion --motion /in/swing.json --spp 12 --scale 2 --sky 930
-./python.sh /in/omni_pathtrace.py /in/native.json /out/native burst --spp 12 --sky 930
-./python.sh /in/omni_pathtrace.py /in/71.json /out/camera burst --spp 12 --sky 930
-./python.sh /in/omni_pathtrace.py /in/80.json /out/bay look --spp 16 --scale 2 --sky 1.35 --projector 0.78 --panels 2.6
+: "${KIT_PORT:?Set KIT_PORT to the local Kit render service port}"
+lead omni-pathtrace /in/71.json /out/swing motion --motion /in/swing.json --spp 12 --scale 2 --sky 930 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/native.json /out/native burst --spp 12 --sky 930 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/71.json /out/camera burst --spp 12 --sky 930 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/80.json /out/bay look --spp 16 --scale 2 --sky 1.35 --projector 0.78 --panels 2.6 --kit-port "$KIT_PORT"
 ```
 
 | Other look captures | Row | Dome gain | Samples per pixel | Scale | Extra options |
@@ -100,8 +91,8 @@ The native plan doubles raster dimensions and focal pixels together. Its target 
 
 ```bash
 cp private/rtx/native.json private/returned/native/plan.json
-python -m vision.omni_phone private/returned/native private/decoded
-python -m unittest discover -s tests -p 'test_omni_pathtrace.py'
+lead omni-phone private/returned/native private/decoded
+cargo test --locked --manifest-path rust/lead/Cargo.toml omni_render::pathtrace
 ```
 
 For a fresh plan from the engine, follow [scene generation](SCENE-FIDELITY.md#generate-new-motion-and-labels) with `--review --fidelity --fit-reach`. Add `--motion-profile measured` on the 7 iron and `--motion` on the course swing to export `swing.json`. Exclude `answers.json` from the renderer and inference.

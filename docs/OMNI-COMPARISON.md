@@ -16,7 +16,11 @@ This is a private visual evaluation. The same recording helped set up the scene,
 
 ## Private reproduction
 
-Use a private working directory outside the checkout. Install the [vision environment](VISION.md), OpenUSD Python bindings, h5py, scikit-image, Pillow, OpenCV, FFmpeg with libx264, Blender and an RTX host with Isaac Sim 6.0.1. Prepare the [motion manifest and Arc Lab](OMNI-MOCAP.md) and a verified [device case](OMNI-DEVICE.md). Set `CASE`, `IMC_MANIFEST`, `ARC_LAB_ROOT` and `ASSET` to their local paths. Set `ASSET` to the directory containing the unpacked FBX and diffuse map. The rig import expects the 30017 skeleton and one texture atlas.
+Use the [Rust Lead CLI](OMNI-FULL-SCENE.md) to extract a Z-up rest mesh in metres. The importer uses ufbx, with no external texture or animation loading. It validates the skeleton, normalized weights, face-corner UVs and cuff trim before creating a private NPZ. Keep the source and all derivatives in the licensed workspace. The standard tests use an independent two-triangle synthetic sample after trimming. Only the opt-in test below uses the private package.
+
+The retired comparison generator is available for offline regression as [`render::comparison::archive`](../rust/lead/src/video_club/render/comparison.rs). Use the event file, Arc Lab path, screened manifest, device prescription and a fresh private folder to produce the six JSON plans before adding the room maps and rig. The optional timing input selects exactly one screened shot. The 205-key sequence preserves the archived camera and club clock. Install the Rust scorer and assembly commands with `cargo install --locked --path rust/lead`.
+
+Use a private working directory outside the checkout. Install OpenUSD, FFmpeg with libx264 and an RTX host with Isaac Sim 6.0.1. Prepare the [motion manifest and Arc Lab](OMNI-MOCAP.md) and a verified [device case](OMNI-DEVICE.md). Set `CASE`, `IMC_MANIFEST`, `ARC_LAB_ROOT` and `ASSET` to their local paths. Set `ASSET` to the directory containing the unpacked FBX and diffuse map. The rig import expects the 30017 skeleton and one texture atlas.
 
 ```sh
 umask 077
@@ -24,38 +28,34 @@ work=$(mktemp -d)
 pack="$work/package"
 mkdir -p "$pack/maps"
 node vision/omni_events.mjs > "$work/events.jsonl"
-python -m vision.omni_device "$CASE" > "$work/device.json"
-python -m vision.omni_pair "$work/device.json" "$CASE/swing.mov" "$work/check" --crop-check
-blender -b -t 2 --factory-startup --disable-autoexec --python-exit-code 1 \
-  -P vision/omni_scan_export.py -- "$ASSET/30017_w_Vivian.fbx" "$pack/rig.npz"
+lead omni-device "$CASE" > "$work/device.json"
+lead omni-pair "$work/device.json" "$CASE/swing.mov" "$work/check" --crop-check
+lead omni-scan-export "$ASSET/30017_w_Vivian.fbx" "$pack/rig.npz"
 cp "$ASSET/30017_w_Vivian_D_8k.jpg" "$pack/maps/albedo.jpg"
 cp examples/omniverse/fidelity/maps/{Grass005_1K-JPG_Color,Grass001_1K-JPG_NormalGL}.jpg "$pack/maps/"
 curl -fLsS https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/laminate_floor_02/laminate_floor_02_diff_2k.jpg -o "$pack/maps/wood.jpg"
-python -m vision.omni_grasp "$pack/grasp.npz"
-python -m vision.omni_comparison "$work/events.jsonl" "$ARC_LAB_ROOT" \
-  "$IMC_MANIFEST" "$work/device.json" "$pack"
-cp vision/omni_{pathtrace,render,stage,exposure,equipment,contact,lie,venue,hands,scan,room,grasp}.py "$pack/"
-DIMPLE_PRIVATE_RIG="$pack" python -m unittest discover -s tests -p 'test_omni_scan.py'
+lead omni-grasp "$pack/grasp.npz"
+DIMPLE_PRIVATE_RIG="$pack" cargo test --locked --release --manifest-path rust/lead/Cargo.toml --lib -- venue::omni_render::scan:: --include-ignored
 ```
 
 Inspect the crop sheet locally. Check that the fixed crop excludes bystanders in every selected frame. The chosen scene requires the pilot's indoor 7-iron setup. A different room, mat or camera needs its own geometry and crop review.
 
-Mount only the private package at `/in` and an empty results directory at `/out` on a single-user RTX machine under your control. Retain the phone footage, prescription, motion source, case metadata and labels locally. Run from the Isaac Sim directory.
+Mount only the private package at `/in` and an empty results directory at `/out` on a single-user RTX machine under your control. Retain the phone footage, prescription, motion source, case metadata and labels locally. Install `lead` on the renderer and start its [Kit render service](LEAD-CAMERA.md).
 
 ```sh
-export PYTHONPATH="/in:${PYTHONPATH:-}"
-./python.sh /in/omni_pathtrace.py /in/shot.json /out/first probe --spp 12
-./python.sh /in/omni_pathtrace.py /in/shot.json /out/course motion --motion /in/swing.json --spp 16 --scale 2 --panels 6
-./python.sh /in/omni_pathtrace.py /in/native.json /out/burst burst --spp 12 --panels 6
-./python.sh /in/omni_pathtrace.py /in/shot.json /out/grip motion --motion /in/grip.json --spp 32 --scale 2 --panels 6
+: "${KIT_PORT:?Set KIT_PORT to the local Kit render service port}"
+lead omni-pathtrace /in/shot.json /out/first probe --spp 12 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/shot.json /out/course motion --motion /in/swing.json --spp 16 --scale 2 --panels 6 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/native.json /out/burst burst --spp 12 --panels 6 --kit-port "$KIT_PORT"
+lead omni-pathtrace /in/shot.json /out/grip motion --motion /in/grip.json --spp 32 --scale 2 --panels 6 --kit-port "$KIT_PORT"
 ```
 
 Return the output folders to `$work/results` on the local machine. Check the render reports and video stream. The comparison includes 205 time samples, starting at 120 fps and rising to 240 fps through impact. Sixteen of those frames use the recorded presentation offsets, each with eight shutter samples integrated at 1920 × 1080 before H.264 encoding. Frames outside that narrow burst use sharp renders. The presentation itself is a 30 fps MP4 with holds and replays.
 
 ```sh
 cp "$pack/native.json" "$work/results/burst/plan.json"
-python -m vision.omni_phone "$work/results/burst" "$work/phone"
-python -m vision.omni_pair "$work/device.json" "$CASE/swing.mov" "$work/export" \
+cargo run --locked --manifest-path rust/lead/Cargo.toml -- omni-phone "$work/results/burst" "$work/phone"
+lead omni-pair "$work/device.json" "$CASE/swing.mov" "$work/export" \
   --folder "$work/results/course" --burst "$work/phone/decoded.npy"
 ffprobe -v error -show_streams "$work/export/comparison.mp4"
 ```
@@ -71,7 +71,8 @@ This setting reflects the scene, lighting, codec, sharpening and focus in one re
 ## Verification
 
 ```sh
-python -m unittest tests.test_omni_mocap tests.test_omni_scan tests.test_omni_hands tests.test_omni_device tests.test_omni_pair
+cargo test --locked --manifest-path rust/lead/Cargo.toml omni_stage::
+cargo test --locked --manifest-path rust/lead/Cargo.toml --lib video_club::render::
 bash ci/run.sh
 ```
 

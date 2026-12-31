@@ -14,18 +14,15 @@ A read contains rpm, signed axis in degrees and a model quality score. The sign 
 
 ## Training and evaluation
 
-Use the [spin pilot](SPIN-PILOT.md) train, development and test files. The optional detector check requires the original [portrait windows and detector pair](DUAL-BALL.md) in the same arrangement as the camera study. Use Python 3.13 and the vision dependencies in a virtual environment. Select fresh output paths.
+This retired study has a Rust archive API, [optical::reproduce_archived](../rust/vision/src/optical.rs). It takes the [spin pilot](SPIN-PILOT.md) train, development and test folder, a fresh output folder and an optional path to the original [portrait windows and detector pair](DUAL-BALL.md). Keep the generated Optical.json, private inputs and report outside source control. This experiment never changes the app bundle. Use native LibTorch 2.10 for the detector.
 
 ```sh
-python -m pip install -r requirements-vision.txt
 node course/engine/spin-pilot.js private/pilot
-python -m vision.portrait_optical_train private/pilot private/optical --portrait private/dual/portrait
-python -m unittest discover -s tests -p test_portrait_optical.py -v
+cargo test --locked --manifest-path rust/lead/Cargo.toml portrait::optical
+LEAD_SPIN_SESSION="$PWD/private" LEAD_OPTICAL="$PWD/private" LEAD_TRAIL_ARM_V1="$PWD/private/dual" cargo test --locked --manifest-path rust/vision/Cargo.toml --lib optical::original_pixel_detector -- --ignored
 ```
 
-Omit `--portrait` to train and evaluate the isolated rotation model without the detector check. Bundle the private `Optical.json` under `Portrait/` in the app. Keep the generated weights, development and test records, and `report.json` outside source control.
-
-The [training renderer](../vision/portrait_optical_train.py) uses the shared engine's flight paths and signed spin axes. It casts rays at the moving 42.67 mm sphere at five instants per exposure. Lighting, grain, optical blur, exposure, scan time, camera pose and initial dot orientation vary. The isolated experiment supplies noisy projected tracks with 0.22 px horizontal, 0.28 px vertical and 0.38 px diameter standard deviations. Launch angles also receive noise. These are assumed errors. They do not establish the accuracy of a detector on a marked ball.
+The [training renderer](../rust/lead/src/portrait/optical/render.rs) uses the shared engine's flight paths and signed spin axes. It casts rays at the moving 42.67 mm sphere at five instants per exposure. Lighting, grain, optical blur, exposure, scan time, camera pose and initial dot orientation vary. The isolated experiment supplies noisy projected tracks with 0.22 px horizontal, 0.28 px vertical and 0.38 px diameter standard deviations. Launch angles also receive noise. These are assumed errors. They do not establish the accuracy of a detector on a marked ball.
 
 The run used 5,000 training events, including 1,000 texture controls. Of 27,600 hypotheses, 1,082 were marked rotations within 300 rpm and 5° of the simulated answer. A 0.60 threshold was the first 0.10 step from 0.50 with zero control reads on development data. The threshold and coefficients were frozen before running the held-out test.
 
