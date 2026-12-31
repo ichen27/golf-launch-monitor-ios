@@ -4,7 +4,7 @@ This offline experiment asks whether measurements of a reference set and constru
 
 ## What enters the calculation
 
-The [catalog](../vision/equipment/reference.py) binds the following assumptions to club labels supported by the current reader. Construction groups let the data change a response curve. A material name alone supplies no numeric speed or spin advantage.
+The [catalog](../rust/lead/src/impact/equipment.rs) binds the following assumptions to club labels supported by the current reader. Construction groups let the data change a response curve. A material name alone supplies no numeric speed or spin advantage.
 
 | Reference | Evidence | Treatment |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ $$1/M_{eff}=1/M+s^2/I_{yaw}+h^2/I_{pitch}.$$
 
 This assumes the observed origin coincides with the projected center of gravity and the axes are principal axes. Where measurements are missing, use the original radii of gyration of 50 and 38 mm. This is a normal-response approximation, applied as a scalar in the reduced collision. It cannot resolve the full head, shaft or turf. The locked solver uses the mass ratio and angular coordinate $R\omega$. Scaling its head parameter by $m_{old}/m$ and rpm labels by $R/R_{old}$ preserves both. Reverse the rpm conversion on output. The ball inertia remains $0.4mR^2$.
 
-The [response model](../vision/equipment/model.py) learns two dimensionless terms. With incoming unit vector $u$, local face normal $n$, and $a=u\cdot n$, the prior velocity per unit club speed is
+The [response model](../rust/lead/src/impact/equipment.rs) learns two dimensionless terms. With incoming unit vector $u$, local face normal $n$, and $a=u\cdot n$, the prior velocity per unit club speed is
 
 $$v_0 = n (1+e)a/(1+m/M_{eff}) + g (u-a n)/(3.5+m/M_{eff}).$$
 
@@ -42,17 +42,7 @@ $$v_0 = n (1+e)a/(1+m/M_{eff}) + g (u-a n)/(3.5+m/M_{eff}).$$
 
 ## Reproduce the comparison
 
-Use the Python environment from the [training guide](HYBRID-TRAINING.md). Run synthetic checks without private files.
-
-```sh
-python -m unittest tests.test_equipment_impact tests.test_equipment_study tests.test_hybrid_impact
-```
-
-For a historical replay supply a completed hybrid run using the [baseline models](../vision/architecture/study.py), the same ordered list of original exports (one path per line), and a new private output directory outside the checkout.
-
-```sh
-python -m vision.equipment.study /private/hybrid-run /private/paths.txt /private/equipment-run
-```
+Follow the [private replay instructions](RUST-IMPACT.md#replay-a-frozen-comparison) with `equipment`.
 
 The study checks the source, reference outputs, shot inventory and fold map. It reproduces the control score, fits inside development folds and records coverage, tails, paired errors and groups. For the later replay it saves the development states, reloads them and uses identical frozen air physics on shared launches. Landing error is the horizontal distance between predicted and reference first landings, including the lateral miss. Report no-reads alongside errors. Keep the states and reports private. Comparing alternatives after inspecting a replay is exploratory.
 

@@ -1,24 +1,15 @@
 # How much does a measured clubhead change launch?
 
-This opt-in [impact model](../vision/clubheads/model.py) tests the Titleist TSi3, a TaylorMade Stealth Plus scenario and the Mizuno Pro 241 **7-iron** on the same club deliveries as the [hybrid control](HYBRID-IMPACT.md). The driver scenarios are alternatives for the same observations. Neither the club label nor the measured delivery identifies a particular retail head. Keep the underlying shot records, fits and CT viewer captures private.
+This opt-in [impact model](../rust/lead/src/impact/clubhead.rs) tests the Titleist TSi3, a TaylorMade Stealth Plus scenario and the Mizuno Pro 241 **7-iron** on the same club deliveries as the [hybrid control](HYBRID-IMPACT.md). The driver scenarios are alternatives for the same observations. Neither the club label nor the measured delivery identifies a particular retail head. Keep the underlying shot records, fits and CT viewer captures private.
 
 [Contact response and solver comparison](CONTACT-RESPONSE.md) · [Lead horizontal generation and prospective scoring](LEAD-PHYSICS.md)
 
 ## Try a strike
 
-Use the [project environment](../README.md) and run this from the source root. It uses the mechanical prior without fitted weights. Outputs are ball speed in mph, launch and direction in degrees, spin in rpm and spin axis in degrees. The two drives have identical deliveries.
+Run the [Rust impact checks](RUST-IMPACT.md) without private data. The center and mirrored strike test exercises the mechanical prior on all three heads. It checks normal recoil and compares heel and toe strikes at equal speed.
 
 ```sh
-python - <<'PY'
-from vision.clubheads.model import PROFILES, prior
-for key, head in PROFILES.items():
-    delivery = dict(club_mph=88, attack_deg=2, path_deg=0,
-                    face_deg=1, loft_deg=14, toe_mm=12, high_mm=4)
-    if head.club == "7Iron":
-        delivery.update(club_mph=72, attack_deg=-4, loft_deg=27)
-    shot = dict(club=head.club, hand="Right", delivery=delivery)
-    print(key, prior(key, [shot])[0].round(2))
-PY
+cargo test --locked --manifest-path rust/lead/Cargo.toml center_and_mirrored_strikes
 ```
 
 ## Measurements and limitations
@@ -62,14 +53,9 @@ The first inequality bounds normal restitution. The second includes translation,
 
 ## Reproduce on private evidence
 
-Supply the [frozen hybrid run](HYBRID-TRAINING.md) using the original control choices, a text list of the same source paths in order, and a fresh private directory outside the checkout.
+Follow the [private replay instructions](RUST-IMPACT.md#replay-a-frozen-comparison) with `clubhead`.
 
-```sh
-python -m unittest tests.test_clubhead_impact tests.test_clubhead_study tests.test_hybrid_impact
-python -m vision.clubheads.study /private/hybrid-run /private/paths.txt /private/head-replay
-```
-
-The [replay](../vision/clubheads/study.py) verifies the input, reference, fold and code hashes and reproduces the baseline development score. Earlier folds exclude whole dates. Each later scenario loads the same frozen flight model, pairs complete launches with the same normalized launch, and reports coverage, paired changes, tails, activity, date and strike region. Landing miss is the horizontal distance to the reference first landing, including lateral error. A negative paired delta is better. Inspect both the error and the number of readings. Do not sum the two driver samples.
+The [replay](../rust/lead/src/impact/clubhead_study.rs) verifies the sources, evidence, reference manifest and fold map and reproduces the baseline development score. Earlier folds exclude whole dates. Each later scenario loads the same frozen flight model, pairs complete launches with the same normalized launch, and reports coverage, paired changes, tails, activity, date and strike region. Landing miss is the horizontal distance to the reference first landing, including lateral error. A negative paired delta is better. Inspect both the error and the number of readings. Do not sum the two driver samples.
 
 | Trial | Question |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Estimating the response of the club and ball
 
-The [contact response](../vision/clubheads/response.py) extends the [measured clubhead study](CLUBHEADS.md) for the TSi3, a Stealth Plus scenario with a related scan and the Pro 241 7-iron. Given a right-handed delivery, the model predicts ball speed, elevation, bearing, spin rate and spin axis. These five numbers can initialize a [timed flight and ground track](LEAD-TRAJECTORY.md). A generated training scene represents a hypothesis about the collision. A historical driver label cannot establish which retail head or ball was used.
+The [contact response](../rust/lead/src/impact/response.rs) extends the [measured clubhead study](CLUBHEADS.md) for the TSi3, a Stealth Plus scenario with a related scan and the Pro 241 7-iron. Given a right-handed delivery, the model predicts ball speed, elevation, bearing, spin rate and spin axis. These five numbers can initialize a [timed flight and ground track](LEAD-TRAJECTORY.md). A generated training scene represents a hypothesis about the collision. A historical driver label cannot establish which retail head or ball was used.
 
 ## What the measurements support
 
@@ -29,7 +29,7 @@ Fit 12 parameters, or 14 with load-dependent tangential gains, using bounded tru
 - Ball-to-club speed ratio error divided by 0.04.
 - Two spin component errors, each in units of `R ω / (2.5 U)`, divided by 0.009. Here `R` is ball radius and `U` is club speed.
 - The chord between unit spin directions, divided by 0.2. Reduce the weight as dimensionless spin falls below 0.035. This respects angular wraparound and removes the directional penalty at zero measured spin.
-- Parameter deviations from the stated centers divided by the scales in [the implementation](../vision/clubheads/response.py). The scales control regularization and relative loss weights. They have no interpretation as measured sensor noise.
+- Parameter deviations from the stated centers divided by the scales in [the implementation](../rust/lead/src/impact/response.rs). The scales control regularization and relative loss weights. They have no interpretation as measured sensor noise.
 
 The comparison starts from the previous restrained-speed model. Retain its launch angles and propose changes to speed, spin rate and spin axis. Interpolate angular differences along the short arc and taper the proposed axis update near zero spin. Finally recover one feasible contact impulse. Apply the original contact bounds, then enforce rebound and available energy with the newly estimated angular mobilities. The projection can change any proposed value.
 
@@ -41,19 +41,14 @@ The comparison starts from the previous restrained-speed model. Retain its launc
 | `joint`, `normal` | 1 / 1 / 1 or 1 / 0 / 0 | Use the complete fitted response for the three channels or only its speed. |
 | `residual`, `residual_half`, `residual_load` | 1, 0.5 or 1 for speed | Fit both spin components using the shared robust kernel with a vertical gear correction and no fixed yaw term. The last variant uses the load-dependent contact solve. |
 
-The kernel fits use [bounded dictionaries](../vision/hybrid/local.py) with at most 384 centers, 512-row accumulation blocks and iterative robust weights. The new physical parameter count stays fixed as data grows. The study fits on complete supported deliveries. Keep partially labeled velocity training separate to avoid treating missing spin as zero.
+The kernel fits use [bounded dictionaries](../rust/lead/src/impact/kernel.rs) with at most 384 centers, streaming accumulation and iterative robust weights. The new physical parameter count stays fixed as data grows. The study fits on complete supported deliveries. Keep partially labeled velocity training separate to avoid treating missing spin as zero.
 
 ## Run and interpret the comparison
 
-Use [the project Python environment and frozen hybrid reference](HYBRID-TRAINING.md). The original file list and matching fold map are required. Write results to a new private directory.
+Follow the [private replay instructions](RUST-IMPACT.md#replay-a-frozen-comparison) with `response`.
 
-```sh
-python -m unittest tests.test_clubhead_response tests.test_clubhead_impact tests.test_clubhead_study tests.test_hybrid_impact
-python -m vision.clubheads.response_study /private/hybrid-run /private/paths.txt /private/response-run
-```
-
-The [study](../vision/clubheads/response_study.py) keeps complete dates together. It refits impact and the shared flight law on the other folds. Only shots with corresponding raw and normalized launch and complete flight and total enter the paired first-landing comparison. The miss is the horizontal distance in yards to normalized first landing, including the lateral component. The two drivers are alternate calculations on the same deliveries.
+The [study](../rust/lead/src/impact/response_study.rs) keeps complete dates together. It refits impact and the shared flight law on the other folds. Only shots with corresponding raw and normalized launch and complete flight and total enter the paired first-landing comparison. The miss is the horizontal distance in yards to normalized first landing, including the lateral component. The two drivers are alternate calculations on the same deliveries.
 
 Within the ten new variants, minimize combined no-reads first and prefer mean absolute speed error within 0.10 mph of the speed-only comparator or better. Then average the [existing impact objective](../vision/hybrid/metrics.py), axis error divided by 4°, speed error divided by 3 mph and landing miss divided by 10 yd. These weights explicitly emphasize the three requested outcomes. The development choice compares new models only. Check both controls before drawing any conclusion about replacement.
 
-`choices.json` and `frozen.json` are written before replaying later dates with the same frozen air law for every head. Use `state_for(frozen[key], choices[key])` from the study for a standalone development-trained state. For generation after scoring, `response.fit(key, inputs, y, variant)` fits on all supplied complete rows through the chosen cutoff. Use `response.predict(state, inputs)` with the [delivery input contract](HYBRID-IMPACT.md). Fitted states contain private transformed observations. Score genuinely new sessions before any future refit. A variant chosen after seeing the later replay is exploratory, even if it improved mean error on both dates.
+Selection uses development dates only. The replay reloads the frozen head states and uses the same archived air law for all heads. Read `choices.json` for the chosen variants and `frozen.json` for the snapshot. Use `lead fit-impact` for a single development fit. Use `lead fit-scenes` for a separate generation fit through the requested date. Fitted states contain private transformed observations. Score genuinely new sessions before any future refit. A variant chosen after seeing the later replay is exploratory, even if it improved mean error on both dates.

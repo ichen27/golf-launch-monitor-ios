@@ -1,6 +1,6 @@
 # From a measured club delivery to a Lead horizontal image sequence
 
-[Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). This page records the earlier synthetic pilot and its frozen inputs.
+[Generate Lead horizontal scenes from recorded TrackMan deliveries in Rust](LEAD-DELIVERIES.md). [Build a generation snapshot in Rust](RUST-IMPACT.md#fit-scenes). This page records the earlier synthetic pilot and its frozen inputs.
 
 This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5× Ultra Wide, 240 Hz**. It is designed to test a change in the physical response on the same source swing. Training and scoring use different snapshots. No camera weights, app defaults or approved detector inputs are replaced.
 
@@ -14,12 +14,12 @@ This experiment uses a separate camera dataset for **Lead, landscape, rear 0.5×
 
 ## Repeat privately
 
-Use a clean checkout of this revision with Python 3.13, dependencies in requirements-vision.txt, and OpenUSD Python bindings from usd-core 26.11. The local pass also needs an OpenGL 3.3 context. The checked camera and motion readers are pinned to a separate [source revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/2bbea15b6fae226dffc55dca1636b33603eebcb5). Use the private [Lead package](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/LEAD-RTX.md) containing Release and Variants. The project does not redistribute the private rig, measurements, fitted coefficients or sensor outputs. Unit tests need none of these assets.
+For the historical pilot only, use a clean checkout of [the archived revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/3183e89) with Python 3.13, dependencies in requirements-vision.txt, and OpenUSD Python bindings from usd-core 26.11. The local pass also needs an OpenGL 3.3 context. The checked camera and motion readers are pinned to a separate [source revision](https://github.com/ichen27/physics-informed-ml-golf-sim/tree/2bbea15b6fae226dffc55dca1636b33603eebcb5). Use the private [Lead package](https://github.com/ichen27/physics-informed-ml-golf-sim/blob/2bbea15b6fae226dffc55dca1636b33603eebcb5/docs/LEAD-RTX.md) containing Release and Variants. The project does not redistribute the private rig, measurements, fitted coefficients or sensor outputs. Unit tests need none of these assets.
 
 Use absolute paths. Set SOURCE to the clean reader checkout, PACKAGE to the checked bag, RUN to a fresh private output directory outside Git, PATHS to the ordered list of raw TrackMan file paths, and LAST to the last included recording date. Keep holdout recordings out of the list during model development. With an existing full-history freeze, score new sessions first using the instructions below.
 
 ```sh
-python -m unittest tests.test_lead_generation tests.test_lead_camera tests.test_lead_camera_rtx tests.test_lead_trajectory tests.test_clubhead_response
+python -m unittest tests.test_lead_generation tests.test_lead_camera tests.test_lead_camera_rtx tests.test_lead_trajectory
 mkdir -m 700 "$RUN"
 printf '%s\n' '{"tsi3":"combined","stealth_plus":"combined","pro241":"residual_load"}' > "$RUN/scenarios.json"
 python -m vision.lead_physics.fit "$PATHS" "$RUN/fit" --through "$LAST" --choices "$RUN/scenarios.json"
