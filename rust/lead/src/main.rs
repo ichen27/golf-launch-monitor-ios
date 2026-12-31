@@ -1,3 +1,4 @@
+use lead::impact;
 mod capture;
 mod experiment;
 mod generate;
@@ -5,7 +6,33 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [op,csv,shots,fit,pred,out] if op=="score"=>experiment::score(csv.as_ref(),shots.as_ref(),fit.as_ref(),pred.as_ref(),out.as_ref()),
+        [op, folder, paths, through, choices, new_dir] if op == "fit-scenes" => {
+            impact::scene_fit::fit(folder.as_ref(), paths.as_ref(), through, choices.as_ref(), new_dir.as_ref())
+        }
+        [op, folder] if op == "verify-evidence" => {
+            println!("{}", impact::evidence::verify(folder.as_ref())?);
+            Ok(())
+        }
+        [op, paths, output, rest @ ..] if op == "evidence" && rest.len() <= 1 => {
+            let surveys = rest.first().map(|s| s.as_ref());
+            println!("{}", impact::evidence::write_inventory(paths.as_ref(), output.as_ref(), surveys)?);
+            Ok(())
+        }
+        [op, shots, start, out] if op == "split" => {
+            impact::run::split(shots.as_ref(), start, out.as_ref())
+        }
+        [op, family, shots, sources, reference, pin, out] if op == "impact-study" => {
+            impact::study::run(family, shots.as_ref(), sources.as_ref(), reference.as_ref(), pin, out.as_ref())
+        }
+        [op, shots, folds, family, head, variant, out] if op == "fit-impact" => {
+            impact::run::fit(shots.as_ref(), folds.as_ref(), family, head, variant, out.as_ref())
+        }
+        [op, bundle, input, output] if op == "predict-impact" => {
+            impact::run::predict(bundle.as_ref(), input.as_ref(), output.as_ref())
+        }
+        [op, csv, shots, fit, pred, out] if op == "score" => {
+            experiment::score(csv.as_ref(), shots.as_ref(), fit.as_ref(), pred.as_ref(), out.as_ref())
+        }
         [op, root, out] if op == "train" => experiment::train(root.as_ref(), out.as_ref()),
         [op, model, root, out] if op == "replay" => {
             experiment::replay(model.as_ref(), root.as_ref(), out.as_ref())
@@ -29,7 +56,7 @@ fn main() -> Result<()> {
             )
         }
         _ => Err(concat!(
-            "expected generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
+            "expected fit-scenes EVIDENCE PATHS THROUGH CHOICES NEW_DIR, evidence PATHS NEW_DIR [SURVEYS], verify-evidence DIR, split SHOTS TRANSFER_FROM NEW_FOLDS, impact-study FAMILY SHOTS SOURCES REFERENCE MANIFEST_SHA256 NEW_DIR, fit-impact SHOTS FOLDS FAMILY HEAD VARIANT NEW_BUNDLE, predict-impact BUNDLE ROWS NEW_OUTPUT, generate[-raised] SHOTS FOLDS FIT_DIR PILOT PACKAGE NEW_OUTPUT",
             " or capture COLLECTION NEW_OUTPUT PER_GROUP, early RUNS FIT_DIR, pack CAPTURES, train RUN NEW_MODEL, replay MODEL FIELD NEW_PREDICTIONS, score CSV SHOTS FIT PREDICTIONS NEW_REPORT"
         )
         .into()),

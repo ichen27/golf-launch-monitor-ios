@@ -307,20 +307,32 @@ pub fn run(
     let fold_bytes = fs::read(folds)?;
     let (shots, counts) = source::read(&text, &serde_json::from_slice(&fold_bytes)?)?;
     let historical = receipt["historical"] == true;
+    // The pilot is a source of camera poses and swing rigs. For a native
+    // refit pin those original assets separately from the new coefficients.
+    let native = receipt["trainer"] == "lead-rust-v1";
+    if native
+        && (historical
+            || fit["through"] != receipt["through"]
+            || fit["choices"] != receipt["choices"])
+    {
+        return Err("inconsistent native training receipt".into());
+    }
     let mut template_hash = receipt["fit_sha256"].clone();
-    if historical {
+    if historical || native {
         checked(
             &pilot.join("collection.json"),
             &json!("8ff57ff9691bc35637a11c36cf712b7f0941e3bb2b45305a37c5a70e5fe6427e"),
         )?;
+        template_hash = json!("c7372396aaf13ec0f7622cd799fed558d9b4f966d2d7320146a5a6d7ab51f802");
+    }
+    if historical {
         checked(
             folds,
             &json!("f352eeb42b5652b591315c6a088305d08e4aec9f93557c87c006aec21229489c"),
         )?;
-        template_hash = json!("c7372396aaf13ec0f7622cd799fed558d9b4f966d2d7320146a5a6d7ab51f802");
     }
     let mut bank = templates(pilot, package_dir, &template_hash)?;
-    if historical {
+    if historical || native {
         for template in bank.values_mut().flatten() {
             template.scene["model_sha256"] = receipt["fit_sha256"].clone();
         }
@@ -352,7 +364,7 @@ pub fn run(
         }
     }
     let summary = json!({"schema":"dimple-lead-delivery-set-v2","review_only":true,
-        "historical":historical,"split_scope":if historical {"vision development only, physics through Dec 15, omit transfer dates"} else {"synthetic vision only; the frozen generation model includes all historical dates"},
+        "historical":historical,"split_scope":if historical {"vision development only, physics through Dec 15, omit transfer dates"} else if native {"synthetic vision only, check the training receipt for the inclusive cutoff"} else {"synthetic vision only; the frozen generation model includes all historical dates"},
         "model_sha256":receipt["fit_sha256"],"shots_sha256":receipt["shots_sha256"],
         "folds_sha256":sha(&fold_bytes),"pilot_sha256":sha(&fs::read(pilot.join("collection.json"))?),
         "counts":counts,"cases":cases,"rejections":rejects});

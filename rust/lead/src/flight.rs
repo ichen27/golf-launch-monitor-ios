@@ -6,9 +6,9 @@ use serde_json::{json, Value};
 use std::f64::consts::PI;
 
 const R: f64 = 0.021335;
-const G: f64 = 9.80665;
-const K: f64 = 0.4; // inertia / (mass * radius²)
-const STICK: f64 = K / (1.0 + K);
+pub(crate) const G: f64 = 9.80665;
+pub(crate) const K: f64 = 0.4; // inertia / (mass * radius²)
+pub(crate) const STICK: f64 = K / (1.0 + K);
 const FPS: f64 = 240.0;
 type Launch = [f64; 5];
 
@@ -61,6 +61,40 @@ struct AirModel {
     weights: Vec<[f64; 2]>,
 }
 
+pub(crate) fn air_features(shot: Launch) -> [f64; 90] {
+    // Same feature ordering as the historical hybrid air fit. Nine radial
+    // knots per interaction, ordered by increasing log spin ratio.
+    let [mph, elevation, _, rpm, axis] = shot;
+    let speed = ((mph * 0.44704 - 40.) / 20.).clamp(-1.25, 1.25);
+    let up = ((elevation.to_radians().sin() - 0.25) * 3.).clamp(-1., 1.);
+    let tilt = if rpm == 0. {
+        1.
+    } else {
+        axis.to_radians().cos()
+    };
+    let back = ((tilt - 0.9) * 3.).clamp(-1., 1.);
+    let side = ((0.95 - tilt * tilt) * 3.).clamp(-1., 1.);
+    let terms = [
+        1.,
+        speed,
+        up,
+        back,
+        side,
+        speed * speed,
+        up * up,
+        speed * up,
+        speed * side,
+        up * side,
+    ];
+    let z = (R * PI / 30. * rpm / (mph * 0.44704) / 0.05).ln_1p();
+    let step = (2.75 - 0.5) / 8.;
+    let hidden: [f64; 9] = std::array::from_fn(|k| {
+        let diff = (z - (0.5 + k as f64 * step)) / (0.8 * step);
+        (-0.5 * diff * diff).exp()
+    });
+    std::array::from_fn(|i| terms[i / 9] * hidden[i % 9])
+}
+
 impl AirModel {
     fn scales(&self, shot: Launch, density: f64) -> Result<[f64; 2], String> {
         let lo = [0.08, 0., 0., 0.4, 0.25, 0., 0.];
@@ -74,39 +108,8 @@ impl AirModel {
         if self.name != "rbf_ridge" || self.weights.len() != 90 {
             return Err("expected a 90 by 2 rbf_ridge air model".into());
         }
-        // Same feature ordering as the historical hybrid air fit. Nine radial
-        // knots per interaction, ordered by increasing log spin ratio.
-        let [mph, elevation, _, rpm, axis] = shot;
-        let speed = ((mph * 0.44704 - 40.) / 20.).clamp(-1.25, 1.25);
-        let up = ((elevation.to_radians().sin() - 0.25) * 3.).clamp(-1., 1.);
-        let tilt = if rpm == 0. {
-            1.
-        } else {
-            axis.to_radians().cos()
-        };
-        let back = ((tilt - 0.9) * 3.).clamp(-1., 1.);
-        let side = ((0.95 - tilt * tilt) * 3.).clamp(-1., 1.);
-        let terms = [
-            1.,
-            speed,
-            up,
-            back,
-            side,
-            speed * speed,
-            up * up,
-            speed * up,
-            speed * side,
-            up * side,
-        ];
-        let z = (R * PI / 30. * rpm / (mph * 0.44704) / 0.05).ln_1p();
-        let step = (2.75 - 0.5) / 8.;
-        let hidden: [f64; 9] = std::array::from_fn(|k| {
-            let diff = (z - (0.5 + k as f64 * step)) / (0.8 * step);
-            (-0.5 * diff * diff).exp()
-        });
         let mut logs = [0.; 2];
-        for (i, weights) in self.weights.iter().enumerate() {
-            let term = terms[i / 9] * hidden[i % 9];
+        for (term, weights) in air_features(shot).into_iter().zip(&self.weights) {
             logs[0] += term * weights[0];
             logs[1] += term * weights[1];
         }
@@ -125,19 +128,28 @@ struct Flight {
     rim: f64,
 }
 
+pub(crate) fn air_acceleration(
+    v: V,
+    axis: V,
+    profile: [f64; 7],
+    scales: [f64; 2],
+    speed: f64,
+    ratio: f64,
+) -> V {
+    let [base, spin, slow, slope, limit, saturation, low] = profile;
+    let drag = scales[0]
+        * (base + spin * ratio / (1. + saturation * ratio) + slow / (1. + (speed / 28.).powi(6)));
+    let lift =
+        scales[1] * (slope * ratio / (1. + limit * ratio) + low * ratio * (-ratio / 0.018).exp());
+    let scale = 0.5 * 1.184 * PI * R * R / 0.04593;
+    scale * speed * (lift * axis.cross(v) - drag * v) - G * V::Z
+}
+
 impl Flight {
     fn acceleration(&self, v: V, t: f64) -> V {
-        let [base, spin, slow, slope, limit, saturation, low] = self.profile;
         let speed = v.length().max(1e-7);
         let ratio = (self.rim * (-0.04 * t).exp() / speed).min(0.6);
-        let drag = self.scales[0]
-            * (base
-                + spin * ratio / (1. + saturation * ratio)
-                + slow / (1. + (speed / 28.).powi(6)));
-        let lift = self.scales[1]
-            * (slope * ratio / (1. + limit * ratio) + low * ratio * (-ratio / 0.018).exp());
-        let scale = 0.5 * 1.184 * PI * R * R / 0.04593;
-        scale * speed * (lift * self.axis.cross(v) - drag * v) - G * V::Z
+        air_acceleration(v, self.axis, self.profile, self.scales, speed, ratio)
     }
 
     fn step(&self, a: Knot, dt: f64) -> Knot {
@@ -185,61 +197,72 @@ impl GroundModel {
         if self.weights.len() != count || self.converged == Some(false) {
             return Err("invalid ground weights or failed ground fit".into());
         }
-        let [mph, up, _, rpm, axis] = shot;
-        let rim = -rpm * PI / 30. * R * axis.to_radians().cos() * (-0.04 * t).exp();
-        let x = (v.length() - 26.) / 8.;
-        let y = (angle - 30.) / 15.;
-        let z = (rim + 7.) / 6.;
-        let speed = (mph - 90.) / 40.;
-        let elevation = (up - 20.) / 15.;
-        let hang = (t - 3.) / 3.;
-        let tilt = ((if rpm == 0. { 0. } else { axis.abs() }) - 15.) / 25.;
-        let basis = [
-            x,
-            y,
-            z,
-            x * x,
-            y * y,
-            x * y,
-            z * y,
-            x * z,
-            z * z,
-            speed,
-            elevation,
-            hang,
-            tilt,
-            speed * y,
-            elevation * y,
-            hang * y,
-            tilt * y,
-            (-(y + 1.).powi(2)).exp(),
-            (-y * y).exp(),
-            (-(y - 1.).powi(2)).exp(),
-        ];
-        let prior = [0.03_f64, 0.36, 1.55, 0.025];
-        let low = [0.001, 0.15, 0.35, 0.004];
-        let high = [0.18, 0.95, 5., 0.095];
-        let mut logits: [f64; 4] = std::array::from_fn(|i| {
-            ((prior[i] - low[i]) / (high[i] - prior[i])).ln() + self.weights[i]
-        });
-        for (feature, row) in basis.iter().zip(self.weights[4..].as_chunks::<3>().0) {
-            for (&weight, i) in row.iter().zip([0, 1, 3]) {
-                logits[i] += weight * feature.clamp(-4., 4.);
-            }
-        }
-        if !logits.iter().all(|v| v.is_finite()) {
-            return Err("non-finite ground correction".into());
-        }
-        let params: [f64; 4] =
-            std::array::from_fn(|i| low[i] + (high[i] - low[i]) / (1. + (-logits[i]).exp()));
+        let (_, basis) = ground_features(shot, t, angle, v.length());
+        let params = ground_parameters(&basis, &self.weights)?;
         Ok(Turf {
             elasticity: surface[0],
-            damping: params[0] * surface[1] / prior[0],
-            mu: params[1] * surface[2] / prior[1],
-            a: params[2] * surface[3] / prior[2],
+            damping: params[0] * surface[1] / GROUND_PRIOR[0],
+            mu: params[1] * surface[2] / GROUND_PRIOR[1],
+            a: params[2] * surface[3] / GROUND_PRIOR[2],
             b: params[3],
         })
     }
+}
+
+pub(crate) const GROUND_PRIOR: [f64; 4] = [0.03, 0.36, 1.55, 0.025];
+
+pub(crate) fn ground_features(shot: Launch, t: f64, angle: f64, terminal: f64) -> (f64, [f64; 20]) {
+    let [mph, up, _, rpm, axis] = shot;
+    let rim = -rpm * PI / 30. * R * axis.to_radians().cos() * (-0.04 * t).exp();
+    let x = (terminal - 26.) / 8.;
+    let y = (angle - 30.) / 15.;
+    let z = (rim + 7.) / 6.;
+    let speed = (mph - 90.) / 40.;
+    let elevation = (up - 20.) / 15.;
+    let hang = (t - 3.) / 3.;
+    let tilt = ((if rpm == 0. { 0. } else { axis.abs() }) - 15.) / 25.;
+    let basis = [
+        x,
+        y,
+        z,
+        x * x,
+        y * y,
+        x * y,
+        z * y,
+        x * z,
+        z * z,
+        speed,
+        elevation,
+        hang,
+        tilt,
+        speed * y,
+        elevation * y,
+        hang * y,
+        tilt * y,
+        (-(y + 1.).powi(2)).exp(),
+        (-y * y).exp(),
+        (-(y - 1.).powi(2)).exp(),
+    ];
+    (rim, basis.map(|v| v.clamp(-4., 4.)))
+}
+
+pub(crate) fn ground_parameters(basis: &[f64; 20], weights: &[f64]) -> Result<[f64; 4], String> {
+    let prior = GROUND_PRIOR;
+    let low = [0.001, 0.15, 0.35, 0.004];
+    let high = [0.18, 0.95, 5., 0.095];
+    let mut logits: [f64; 4] =
+        std::array::from_fn(|i| ((prior[i] - low[i]) / (high[i] - prior[i])).ln() + weights[i]);
+    for (feature, row) in basis.iter().zip(weights[4..].as_chunks::<3>().0) {
+        for (&weight, i) in row.iter().zip([0, 1, 3]) {
+            logits[i] += weight * feature;
+        }
+    }
+    if !logits.iter().all(|v| v.is_finite()) {
+        return Err("non-finite ground correction".into());
+    }
+    let params: [f64; 4] =
+        std::array::from_fn(|i| low[i] + (high[i] - low[i]) / (1. + (-logits[i]).exp()));
+    Ok(params)
 }
 
 fn slip(v: V, w: V) -> V {

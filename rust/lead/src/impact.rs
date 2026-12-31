@@ -6,6 +6,19 @@ use glam::{DMat3 as Mat, DVec2 as V2, DVec3 as V3};
 use serde::Deserialize;
 use serde_json::Value;
 
+pub mod air;
+pub mod clubhead;
+pub mod clubhead_study;
+pub mod equipment;
+pub mod equipment_study;
+pub mod evidence;
+pub mod ground;
+mod kernel;
+pub mod response;
+pub mod response_study;
+pub mod run;
+pub mod scene_fit;
+pub mod study;
 const BALL: f64 = 0.04593;
 const RADIUS: f64 = 0.021335;
 const MPH: f64 = 0.44704;
@@ -74,13 +87,13 @@ impl Head {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, serde::Serialize)]
 struct Block {
     centers: Vec<[f64; 12]>,
     coef: Vec<Vec<f64>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, serde::Serialize)]
 struct Kernel {
     name: String,
     heads: [Block; 2],
@@ -91,50 +104,11 @@ impl Kernel {
         if self.name != expected {
             return Err("unexpected impulse kernel".into());
         }
-        let [speed, attack, path, face, loft, toe, high] = shot.delivery;
-        let mut x = [
-            (speed - 75.) / 25.,
-            attack / 8.,
-            (face - path) / 10.,
-            (loft - attack) / 24.,
-            toe / 20.,
-            high / 15.,
-            (loft - 25.) / 18.,
-            0.,
-            0.,
-            0.,
-            0.,
-            0.,
-        ];
-        x[if shot.driver { 7 } else { 10 }] = 1.;
-        let mut delta = [0.; 5];
-        let (velocity, spin) = delta.split_at_mut(3);
-        for (block, result) in self.heads.iter().zip([velocity, spin]) {
-            if !(1..=384).contains(&block.centers.len()) || block.centers.len() != block.coef.len()
-            {
-                return Err("invalid contact dictionary length".into());
-            }
-            for (center, coef) in block.centers.iter().zip(&block.coef) {
-                if coef.len() != result.len() {
-                    return Err("invalid contact coefficient width".into());
-                }
-                let distance = center
-                    .iter()
-                    .zip(x)
-                    .map(|(a, b)| (a - b).powi(2))
-                    .sum::<f64>()
-                    .sqrt();
-                let weight = (-distance / 4.).exp();
-                for (v, c) in result.iter_mut().zip(coef) {
-                    *v += c * weight;
-                }
-            }
-        }
-        Ok(delta)
+        kernel::predict(self, shot.delivery, if shot.driver { 0 } else { 3 })
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, serde::Serialize, Deserialize)]
 struct Base {
     key: String,
     variant: String,
@@ -143,11 +117,11 @@ struct Base {
     control: Kernel,
 }
 
-#[derive(Deserialize)]
-struct Response {
-    variant: String,
+#[derive(Clone, serde::Serialize, Deserialize)]
+pub struct Response {
+    pub variant: String,
     base: Base,
-    parameters: [f64; 14],
+    pub parameters: [f64; 14],
     spin: Option<Kernel>,
 }
 
@@ -391,22 +365,7 @@ impl Basis<'_> {
 impl Response {
     fn predict(&self, shot: Shot, head: Head) -> Result<Launch, String> {
         let p = &self.parameters;
-        let bounds = [
-            (0., 1.),
-            (0., 1.),
-            (0.4, 1.6),
-            (0.4, 1.6),
-            (-0.18, 0.18),
-            (0.45, 0.95),
-            (-0.18, 0.18),
-            (-0.18, 0.18),
-            (-0.18, 0.18),
-            (-0.18, 0.18),
-            (-0.18, 0.18),
-            (-0.18, 0.18),
-            (-0.3, 0.3),
-            (-0.3, 0.3),
-        ];
+        let bounds = response::BOUNDS;
         if self.base.variant != "speed"
             || p.iter()
                 .zip(bounds)
