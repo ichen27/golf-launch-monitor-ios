@@ -1,6 +1,7 @@
 //! Historical five-coefficient baseline, kept separate from the newer
 //! seven-coefficient air study. The published cohort is virtual range only.
 pub(crate) use super::contact::forest::estimate_spin;
+pub mod prior;
 use super::{fit_reference, run::save};
 use crate::{
     launch::{self, Air, Shot, OUTPUTS},

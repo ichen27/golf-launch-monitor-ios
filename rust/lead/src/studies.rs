@@ -4,6 +4,9 @@ use lead::{flight_calibration, portrait, spin_evidence, venue, video_club};
 
 type Handler = fn(&str, &[String]) -> Result<()>;
 const COMMANDS: &[(&[&str], Handler)] = &[
+    (&["spin-prior"], |_, rest| {
+        lead::impact::evaluation::prior::run(rest)
+    }),
     (&["omni-scan-export"], |_, rest| {
         venue::omni_render::scan::export::run(rest)
     }),

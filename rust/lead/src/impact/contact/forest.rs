@@ -87,6 +87,14 @@ fn seeds(seed: u32) -> impl Iterator<Item = u32> {
     std::iter::repeat_with(move || rng.draw() & 0x7fffffff).filter(|&v| v != i32::MAX as u32)
 }
 
+#[derive(Clone, Copy)]
+enum Criterion {
+    Regression { fused_squares: bool },
+    // Each target stores negative weight, positive weight and total weight.
+    // Keep the third sum separate for deterministic split tie breaking.
+    Binary,
+}
+
 struct Splitter<'a, const N: usize> {
     x: &'a [[f32; N]],
     y: &'a [Launch],
@@ -99,7 +107,7 @@ struct Splitter<'a, const N: usize> {
     leaf_size: usize,
     depth_limit: usize,
     candidate_count: usize,
-    fused_squares: bool,
+    criterion: Criterion,
 }
 
 impl<const N: usize> Splitter<'_, N> {
@@ -125,7 +133,12 @@ impl<const N: usize> Splitter<'_, N> {
         let n = index.len();
         let node = self.tree.0.len();
         let total = self.sum(index);
-        let mean: Vec<_> = total[..self.cols].iter().map(|s| s / n as f64).collect();
+        let mean: Vec<_> = match self.criterion {
+            Criterion::Binary => vec![total[1] / total[2]],
+            Criterion::Regression { .. } => {
+                total[..self.cols].iter().map(|s| s / n as f64).collect()
+            }
+        };
         self.tree.0.push(-2);
         self.tree.1.push(-2.);
         self.tree.2.push(-1);
@@ -136,17 +149,23 @@ impl<const N: usize> Splitter<'_, N> {
         }
         // A pure node consumes no splitter draws. This also keeps the
         // sequence for its sibling independent of duplicate labels.
-        let variance = index
-            .iter()
-            .map(|&i| {
-                self.tree.4[node]
+        let gini = |[a, b, w]: [f64; 3]| 1. - b.mul_add(b, a * a) / (w * w);
+        let variance = match self.criterion {
+            Criterion::Binary => gini(total),
+            Criterion::Regression { .. } => {
+                index
                     .iter()
-                    .zip(&self.y[i][self.start..])
-                    .map(|(m, t)| (t - m).powi(2))
+                    .map(|&i| {
+                        self.tree.4[node]
+                            .iter()
+                            .zip(&self.y[i][self.start..])
+                            .map(|(m, t)| (t - m).powi(2))
+                            .sum::<f64>()
+                    })
                     .sum::<f64>()
-            })
-            .sum::<f64>()
-            / (n * self.cols) as f64;
+                    / (n * self.cols) as f64
+            }
+        };
         if variance <= f64::EPSILON {
             return node as i32;
         }
@@ -209,14 +228,24 @@ impl<const N: usize> Splitter<'_, N> {
             // Preserve that arithmetic for tie-breaking, and keep the earlier
             // contact and launch baselines on their original operations.
             let squared = |values: [f64; 3]| {
-                if self.fused_squares {
+                if matches!(
+                    self.criterion,
+                    Criterion::Regression {
+                        fused_squares: true
+                    }
+                ) {
                     values.into_iter().fold(0., |sum, v| v.mul_add(v, sum))
                 } else {
                     values.into_iter().map(|v| v * v).sum::<f64>()
                 }
             };
             let right = from_fn(|j| total[j] - left[j]);
-            let candidate = squared(left) / pos as f64 + squared(right) / (n - pos) as f64;
+            let candidate = match self.criterion {
+                Criterion::Regression { .. } => {
+                    squared(left) / pos as f64 + squared(right) / (n - pos) as f64
+                }
+                Criterion::Binary => -right[2] * gini(right) - left[2] * gini(left),
+            };
             if candidate > score {
                 best = Some((j, cut, pos));
                 score = candidate;
@@ -274,7 +303,9 @@ pub(super) fn fit(x: &[Features], y: &[Launch], seed: u64) -> Result<Forest> {
                 leaf_size: LEAF,
                 depth_limit: MAX_DEPTH,
                 candidate_count: WIDTH * 8 / 10,
-                fused_squares: false,
+                criterion: Criterion::Regression {
+                    fused_squares: false,
+                },
             };
             tree.build(&mut ids.clone(), 0, 0);
             trees.push(tree.tree);
@@ -377,14 +408,19 @@ pub(crate) fn spin_forest<const N: usize>(
         depth: train.len(),
         candidates: N,
     }
-    .each_tree(train, targets, fused_squares, |tree| {
-        for (sum, x) in sums.iter_mut().zip(test) {
-            let v = tree.leaf(x, tree.0.len())?;
-            sum[0] += v[0];
-            sum[1] += v[1];
-        }
-        Ok(())
-    })?;
+    .each_tree(
+        train,
+        targets,
+        Criterion::Regression { fused_squares },
+        |tree| {
+            for (sum, x) in sums.iter_mut().zip(test) {
+                let v = tree.leaf(x, tree.0.len())?;
+                sum[0] += v[0];
+                sum[1] += v[1];
+            }
+            Ok(())
+        },
+    )?;
     Ok(sums
         .into_iter()
         .map(|v| v.map(|n| n / size as f64))
@@ -404,7 +440,7 @@ impl ForestSpec {
         &self,
         train: &[[f64; N]],
         targets: &[[f64; M]],
-        fused_squares: bool,
+        criterion: Criterion,
         mut consume: impl FnMut(Tree) -> Result<()>,
     ) -> Result<()> {
         if train.is_empty()
@@ -443,7 +479,7 @@ impl ForestSpec {
                 leaf_size: self.leaf_size,
                 depth_limit: self.depth,
                 candidate_count: self.candidates,
-                fused_squares,
+                criterion,
             };
             tree.build(&mut (0..train.len()).collect::<Vec<_>>(), 0, 0);
             consume(tree.tree)?;
@@ -457,7 +493,37 @@ impl ForestSpec {
         targets: &[[f64; M]],
     ) -> Result<Regression<M>> {
         let mut trees = Vec::with_capacity(self.size);
-        self.each_tree(train, targets, true, |tree| {
+        self.each_tree(
+            train,
+            targets,
+            Criterion::Regression {
+                fused_squares: true,
+            },
+            |tree| {
+                trees.push(tree);
+                Ok(())
+            },
+        )?;
+        Ok(Regression(trees))
+    }
+    pub(crate) fn classify<const N: usize>(
+        &self,
+        train: &[[f64; N]],
+        labels: &[(bool, f64)],
+    ) -> Result<Regression<1>> {
+        let mut targets = Vec::with_capacity(labels.len());
+        for &(class, weight) in labels {
+            if !weight.is_finite() || weight <= 0. {
+                return Err("invalid class weight".into());
+            }
+            targets.push(if class {
+                [0., weight, weight]
+            } else {
+                [weight, 0., weight]
+            });
+        }
+        let mut trees = Vec::with_capacity(self.size);
+        self.each_tree(train, &targets, Criterion::Binary, |tree| {
             trees.push(tree);
             Ok(())
         })?;
@@ -465,6 +531,7 @@ impl ForestSpec {
     }
 }
 
+#[derive(Serialize)]
 pub(crate) struct Regression<const M: usize>(Vec<Tree>);
 
 pub(crate) struct Node<'a> {

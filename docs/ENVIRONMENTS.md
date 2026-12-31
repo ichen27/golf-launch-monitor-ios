@@ -15,10 +15,10 @@ The [reference scene](OMNI-FULL-SCENE.md) binds the golfer, club, motion, contac
 Run the local release check before capture. Use new output directories for training. Keep private exports and receipts together outside the source tree. Do not relabel an old model, reuse an unchecked cache or copy a model into Fixtures. Follow the linked model guides for the complete capture and evaluation steps.
 
 ```sh
-python -m vision.omni_eval "$SCENES"
-python -m vision.ios_spin "$RECORDS_CSV" "$OUT/Spin/SpinModels.json"
-python -m unittest discover -s tests -p 'test_*source.py'
-python -m unittest discover -s tests -p 'test_current_staging.py'
+lead omni-eval "$SCENES"
+cargo run --locked --release --manifest-path rust/lead/Cargo.toml -- spin-prior "$RECORDS_CSV" "$OUT/Spin/SpinModels.json"
+cargo test --locked --manifest-path rust/lead/Cargo.toml impact::evaluation::prior
+cargo test --locked --manifest-path ci/camera/Cargo.toml models::
 ```
 
 Xcode checks the source and model hash before packaging. The app rechecks the compact camera receipt against the loaded bytes. Full training records stay private. Start from trusted archives. Hashes detect mismatches and accidental substitutions. They cannot authenticate an untrusted producer. A build with no model settings can record and replay. A missing detector leaves that camera without a model reading. An explicitly requested invalid export fails the build. A marked-ball optical measurement needs its own evidence. A missing prior or an out-of-range ordinary launch can leave spin unavailable.
